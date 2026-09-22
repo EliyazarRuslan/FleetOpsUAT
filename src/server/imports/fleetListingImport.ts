@@ -10,13 +10,8 @@
  *   - the manual HTTP route at /api/imports/fleet-listing/run
  *   - the daily cron job booted by server.ts
  *
- * Skip-if-unchanged:
- *   The runner records last_count + last_marker (MAX(statusdate)) in
- *   fc_sync_state on each successful run. The next invocation pre-flights
- *   the same aggregate against Maximo and returns early when both values
- *   match — that's the "no new vehicle, don't pull" path the cron job
- *   relies on. Pass `force=true` to bypass the check (the HTTP route does
- *   so when an operator hits "Run Import" manually).
+ * Each run reconciles the full source. COUNT + MAX(statusdate) is telemetry
+ * only: it cannot detect contract/customer/inspection edits or failed writes.
  */
 
 import sql from 'mssql';
@@ -123,7 +118,7 @@ export interface FleetListingImportResult {
   deletedStale: number;
   errors: string[];
   elapsedMs: number;
-  /** Pre-flight count from Maximo, used by skip-if-unchanged. */
+  /** Pre-flight count from Maximo, recorded for observability. */
   sourceCount?: number;
   /** Pre-flight marker (MAX(statusdate)) from Maximo. */
   sourceMarker?: string | null;
@@ -173,24 +168,6 @@ function extractYear(raw: string | null): string | null {
   return match ? match[0] : null;
 }
 
-async function readLastState(): Promise<{ lastCount: number | null; lastMarker: string | null }>{
-  try {
-    const pool = await getPool();
-    const r = await pool
-      .request()
-      .input('source', sql.NVarChar(64), SOURCE_KEY)
-      .query('SELECT last_count, last_marker FROM fc_sync_state WHERE source = @source');
-    const row = r.recordset[0];
-    if (!row) return { lastCount: null, lastMarker: null };
-    return {
-      lastCount: row.last_count ?? null,
-      lastMarker: row.last_marker ?? null,
-    };
-  } catch {
-    return { lastCount: null, lastMarker: null };
-  }
-}
-
 async function writeState(
   status: FleetListingImportResult['status'],
   count: number | null,
@@ -228,17 +205,15 @@ async function writeState(
 /**
  * Run the Maximo → fc_fleet_listing sync.
  *
- * @param force  when true, skip the count+marker pre-flight check and always
- *               execute the full sync. The HTTP route passes true for manual
- *               "Run Import" clicks; the daily cron passes false.
+ * `force` remains accepted for existing manual callers; all runs now perform
+ * full reconciliation so non-status changes and transient failures recover.
  */
 export async function runFleetListingImport(opts: { force?: boolean } = {}): Promise<FleetListingImportResult> {
-  const force = !!opts.force;
+  void opts;
   const startedAt = Date.now();
   const errors: string[] = [];
 
-  // 0. Pre-flight: cheap COUNT + MAX(statusdate) on Maximo. If both match the
-  //    last successful sync, we have no work to do.
+  // 0. Pre-flight metrics for observability, never used to suppress a sync.
   let sourceCount: number | undefined;
   let sourceMarker: string | null | undefined;
   try {
@@ -264,32 +239,6 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
     };
   }
 
-  if (!force) {
-    const { lastCount, lastMarker } = await readLastState();
-    if (
-      lastCount !== null &&
-      lastCount === sourceCount &&
-      (lastMarker ?? null) === (sourceMarker ?? null)
-    ) {
-      const msg = `Unchanged — count=${sourceCount}, marker=${sourceMarker ?? 'null'}`;
-      await writeState('SKIPPED', sourceCount, sourceMarker, msg);
-      return {
-        status: 'SKIPPED',
-        scanned: 0,
-        created: 0,
-        updated: 0,
-        skipped: 0,
-        idle: 0,
-        deletedStale: 0,
-        errors: [],
-        elapsedMs: Date.now() - startedAt,
-        sourceCount,
-        sourceMarker,
-        skipReason: msg,
-      };
-    }
-  }
-
   // 1. Pull the full result set.
   let rows: AssetRow[] = [];
   try {
@@ -299,7 +248,7 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('[fleet-listing-import] query failed:', msg);
-    await writeState('ERROR', sourceCount ?? null, sourceMarker ?? null, msg);
+    await writeState('ERROR', null, null, msg);
     return {
       status: 'ERROR',
       scanned: 0,
@@ -360,7 +309,7 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
         lta_open_date: toIsoDate(r.gb_lastinspectdate),
         lta_due_date: toIsoDate(r.gb_nextinspectdate),
         last_servicing_date: null as string | null,
-        next_servicing_date: toIsoDate(r.gb_nextinspectdate),
+        next_servicing_date: null as string | null,
         with_car_track: yesNo(r.gb_gpsbox),
         age_of_vehicle: ageFromYear(regYear),
         remarks_1: s(r.gb_internalremarks),
@@ -407,8 +356,6 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
             coe_end              = @coe_end,
             lta_open_date        = @lta_open_date,
             lta_due_date         = @lta_due_date,
-            last_servicing_date  = @last_servicing_date,
-            next_servicing_date  = @next_servicing_date,
             with_car_track       = @with_car_track,
             age_of_vehicle       = @age_of_vehicle,
             remarks_1            = @remarks_1,
@@ -471,10 +418,11 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
 
   const elapsedMs = Date.now() - startedAt;
   const summary = `scanned ${rows.length} • created ${created} • updated ${updated} • skipped ${skipped} • idle ${idleCount} • removed ${deletedStale}${errors.length ? ` • errors ${errors.length}` : ''}`;
-  await writeState('OK', sourceCount ?? null, sourceMarker ?? null, summary);
+  const status = errors.length > 0 ? 'ERROR' : 'OK';
+  await writeState(status, status === 'OK' ? sourceCount ?? null : null, status === 'OK' ? sourceMarker ?? null : null, summary);
 
   return {
-    status: 'OK',
+    status,
     scanned: rows.length,
     created,
     updated,

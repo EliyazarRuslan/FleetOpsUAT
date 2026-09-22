@@ -9,11 +9,12 @@ import { logActionAudit } from '@/server/audit';
  *
  * Super-admin manually sets a user's password (e.g. to provision mobile-app
  * access for a runner who has no SSO). Hashes with bcrypt and writes
- * users.password_hash.
+ * users.password_hash. Linked mobile password login reads this same credential;
+ * changing it also invalidates credential-versioned web/mobile sessions.
  *
  * Body: { password: string (>=8), requireChange?: boolean }
  *   requireChange=true forces the user to change it on next web login
- *   (mobile login does not enforce this flag).
+ *   (mobile password login waits until that change is complete).
  */
 const schema = z.object({
   password: z.string().min(8).max(128),

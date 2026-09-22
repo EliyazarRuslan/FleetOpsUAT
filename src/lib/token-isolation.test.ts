@@ -4,12 +4,17 @@ import type { MobileUser } from '@prisma/client';
 
 // Keep mssql / Prisma out of this test — only the jose paths matter here.
 vi.mock('@/lib/db', () => ({ getPool: vi.fn(), sql: {} }));
+vi.mock('@/server/sessionAccount', async (original) => ({
+  ...await original<object>(),
+  getSessionAccount: async () => ({ id: 1, email: 'a@b.com', role: 'manager', branch_id: null, status: 'active', password_hash: 'web-hash' }),
+  getLinkedWebAccount: async () => null,
+}));
 vi.mock('@/server/db', () => ({ db: {} }));
 
 import { signToken, verifyToken } from './auth';
 import { signMobileToken, verifyMobileToken } from './mobile-auth';
 
-const mobileUser = { id: 'mu_1', email: 'ccr@goldbell.com.sg', role: 'FIELD_OFFICER' } as unknown as MobileUser;
+const mobileUser = { id: 'mu_1', email: 'ccr@goldbell.com.sg', role: 'FIELD_OFFICER', active: true, passwordHash: 'mobile-hash' } as unknown as MobileUser;
 const webUser = { userId: 1, email: 'a@b.com', role: 'manager' as const, branchId: null };
 
 beforeAll(() => {

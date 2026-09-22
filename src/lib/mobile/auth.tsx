@@ -26,8 +26,8 @@ import {
 import { mirrorToken } from './sessionMirror';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { clearPersistedQueries } from '@/lib/offline/queryPersistence';
-import { clearAllStableClientIds, clearStableClientId } from '@/lib/offline/clientId';
-import { listQueued, retryAuthRejected } from '@/lib/offline/queue';
+import { clearStableClientId } from '@/lib/offline/clientId';
+import { retryAuthRejected } from '@/lib/offline/queue';
 import { requestImmediateFlush } from '@/lib/offline/useOfflineQueue';
 import type { LoginResponse, MobileUser } from './types';
 
@@ -57,8 +57,12 @@ async function sweepWorkerDrainedScopes(): Promise<void> {
     } catch {
       parsed = null;
     }
-    const scopes = Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : [];
-    scopes.forEach((scope) => clearStableClientId(scope));
+    // Old string markers have no owner; never let them clear another user's ID.
+    for (const entry of Array.isArray(parsed) ? parsed : []) {
+      if (entry && typeof entry.ownerId === 'string' && typeof entry.scope === 'string') {
+        clearStableClientId(entry.scope, entry.ownerId);
+      }
+    }
     await idbStorage.removeItem(DRAINED_SCOPES_KEY);
   } catch (err) {
     console.error('[auth] failed to sweep worker-drained client-id scopes', err);
@@ -96,7 +100,7 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
     if (token && stored) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot session restore from localStorage on mount; pre-existing pattern, flagged after react-hooks plugin bump
       setUser(stored); // react-doctor-disable-line react-doctor/no-initialize-state -- auth loading two-pass: session restored from localStorage after mount, so `user` intentionally flips post-hydration to stay SSR-safe
-      void mirrorToken(token);
+      void mirrorToken(token).catch((error) => console.error('[auth] failed to restore token mirror', error));
     } else {
       // Orphan token or user alone must not trip the login↔assignments gate.
       clearMobileToken();
@@ -181,22 +185,7 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
 
   const logout = useCallback(() => {
     clearMobileToken();
-    // A shared phone must not leak this user's in-progress client ids
-    // (breakdown/detailing/claim scopes) to the next login — BUT a scope
-    // whose write is still sitting in the offline queue (e.g. set aside on a
-    // 401, awaiting retryAuthRejected on the next login) must keep its id:
-    // wiping it now and reopening that job before the queue drains would
-    // mint a fresh id and let the eventual drain's write double up with a
-    // brand-new submit. Read the queue first so those scopes are spared.
-    void listQueued()
-      .then((items) => {
-        const keep = new Set(items.flatMap((item) => (item.scope ? [item.scope] : [])));
-        clearAllStableClientIds(keep);
-      })
-      .catch((err: unknown) => {
-        console.error('[auth] could not read queue before clearing client ids', err);
-        clearAllStableClientIds();
-      });
+    // Owner-namespaced IDs and unsent queue data survive logout for the original user.
     try {
       window.localStorage.removeItem(USER_KEY);
     } catch {

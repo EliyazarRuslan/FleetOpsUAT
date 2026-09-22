@@ -23,7 +23,7 @@
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { todaySg } from '@/lib/sgTime';
 import { computeGst, computeTotals, sumLineTotals } from '@/server/money';
-import { getClaimById, promoteClaimToCharge } from '@/server/customerClaims';
+import { promoteClaimToCharge } from '@/server/customerClaims';
 import { insertCharge, type ChargeExecutor } from '@/server/customerCharges';
 import { getInstanceForObject, startInstance } from '@/server/workflow';
 import type { WorkflowObjectType } from '@/server/workflow';
@@ -333,6 +333,61 @@ function lineWithTotal(line: NewBillLine): { line: NewBillLine; totalPrice: numb
   return { line, totalPrice };
 }
 
+/** Source rows are locked before a separate membership read, so concurrent
+ * creators/attachers cannot both reserve a source. All amounts come from that
+ * locked row. Sorting source acquisition also keeps lock order deterministic.
+ */
+async function prepareLines(executor: ChargeExecutor, customerCode: string, lines: NewBillLine[]) {
+  const prepared: { line: NewBillLine; totalPrice: number }[] = new Array(lines.length);
+  const seen = new Set<string>();
+  const ordered = lines.map((line, index) => ({ line, index })).sort((a, b) =>
+    `${a.line.sourceKind}:${a.line.claimId ?? a.line.chargeId ?? ''}`.localeCompare(`${b.line.sourceKind}:${b.line.claimId ?? b.line.chargeId ?? ''}`),
+  );
+  async function prepareSource(supplied: NewBillLine, index: number): Promise<void> {
+    if (supplied.sourceKind === 'ADHOC') {
+      if (supplied.claimId || supplied.chargeId) throw new Error('ADHOC lines cannot reference a source');
+      prepared[index] = lineWithTotal(supplied);
+      return;
+    }
+    const isClaim = supplied.sourceKind === 'CLAIM';
+    const sourceId = isClaim ? supplied.claimId : supplied.chargeId;
+    if (!sourceId || (isClaim ? supplied.chargeId : supplied.claimId)) throw new Error('Invalid bill source');
+    // Identifiers and status fragments are fixed constants, never caller input.
+    const sourceSql = isClaim
+      ? `SELECT id, status, customer_code, amount, category, claim_ref FROM fc_customer_claims WITH (UPDLOCK, HOLDLOCK) WHERE id = @sourceId`
+      : `SELECT id, status, customer_code, amount, description, claim_id FROM fc_customer_charges WITH (UPDLOCK, HOLDLOCK) WHERE id = @sourceId`;
+    const sourceResult = await executor.request().input('sourceId', sql.NVarChar(100), sourceId).query(sourceSql);
+    const source = sourceResult.recordset[0];
+    if (!source || source.status !== (isClaim ? 'APPROVED' : 'DRAFT')) {
+      throw new Error(`Source ${sourceId} is not APPROVED or is already attached to an active bill (or charge is not DRAFT)`);
+    }
+    const key = `${supplied.sourceKind}:${source.id}`;
+    if (seen.has(key)) throw new Error('Source is already attached in this bill');
+    seen.add(key);
+    if (!source.customer_code || source.customer_code !== customerCode) throw new Error('Source customer does not match bill customer');
+    const membership = await executor.request()
+      .input('claimId', sql.NVarChar(100), isClaim ? sourceId : source.claim_id ?? null)
+      .input('chargeId', sql.NVarChar(100), isClaim ? null : sourceId)
+      .query(`SELECT TOP 1 l.id FROM fc_customer_bill_lines l
+        JOIN fc_customer_bills b ON b.id = l.bill_id
+        WHERE (l.claim_id = @claimId OR l.charge_id = @chargeId)
+          AND b.status NOT IN ('REJECTED', 'CANCELLED')`);
+    if (membership.recordset.length) throw new Error(`Source ${sourceId} is already attached to an active bill`);
+    const amount = Number(source.amount);
+    if (!Number.isFinite(amount) || amount < 0) throw new Error('Invalid source amount');
+    prepared[index] = lineWithTotal({
+      sourceKind: supplied.sourceKind,
+      claimId: isClaim ? source.id : null,
+      chargeId: isClaim ? null : source.id,
+      description: isClaim ? `${source.category} claim ${source.claim_ref}` : source.description ?? supplied.description,
+      quantity: 1,
+      unitPrice: amount,
+    });
+  }
+  await ordered.reduce((previous, item) => previous.then(() => prepareSource(item.line, item.index)), Promise.resolve());
+  return prepared;
+}
+
 /** Insert a single bill line using the given transaction executor. */
 async function insertLine(
   executor: ChargeExecutor,
@@ -404,15 +459,15 @@ export async function recomputeBillTotals(
  */
 export async function createBill(input: CreateBillInput, userId: number): Promise<number> {
   const pool = await getPool();
-  const prepared = input.lines.map(lineWithTotal);
-  const subtotal = sumLineTotals(prepared.map((p) => ({ totalPrice: p.totalPrice })));
-  const { subtotal: roundedSubtotal, tax, total } = computeTotals(subtotal);
 
   async function tryInsert(): Promise<number> {
     const tx = new sql.Transaction(pool);
     await tx.begin();
     try {
       const executor: ChargeExecutor = { request: () => new sql.Request(tx) };
+      const prepared = await prepareLines(executor, input.customerCode, input.lines);
+      const subtotal = sumLineTotals(prepared.map((p) => ({ totalPrice: p.totalPrice })));
+      const { subtotal: roundedSubtotal, tax, total } = computeTotals(subtotal);
       const billRef = await generateBillRef(executor);
 
       const inserted = await executor
@@ -461,16 +516,6 @@ export async function createBill(input: CreateBillInput, userId: number): Promis
   }
 }
 
-/** Read a bill's current status, or null when not found. */
-async function getBillStatus(executor: ChargeExecutor, billId: number): Promise<BillStatus | null> {
-  const result = await executor
-    .request()
-    .input('id', sql.Int, billId)
-    .query(`SELECT status FROM fc_customer_bills WHERE id = @id`);
-  const row = result.recordset[0];
-  return row ? (row.status as BillStatus) : null;
-}
-
 /**
  * Append CLAIM lines to a DRAFT bill from a set of APPROVED claims, then
  * recompute totals — all in one transaction.
@@ -498,64 +543,18 @@ export async function addLinesFromClaims(
   try {
     const executor: ChargeExecutor = { request: () => new sql.Request(tx) };
 
-    const status = await getBillStatus(executor, billId);
-    if (status == null) throw new Error('Bill not found');
-    if (status !== 'DRAFT') {
-      throw new Error('Lines can only be added to a DRAFT bill');
-    }
-
+    const result = await executor.request().input('id', sql.Int, billId)
+      .query(`SELECT status, customer_code FROM fc_customer_bills WITH (UPDLOCK, HOLDLOCK) WHERE id = @id`);
+    const header = result.recordset[0];
+    if (!header) throw new Error('Bill not found');
+    if (header.status !== 'DRAFT') throw new Error('Lines can only be added to a DRAFT bill');
     const existing = await loadLines(executor, billId);
-    let sortOrder = existing.length;
-
-    for (const claimId of uniqueClaimIds) {
-      const claim = await getClaimById(claimId);
-      if (!claim) throw new Error(`Claim ${claimId} not found`);
-      if (claim.status !== 'APPROVED') {
-        throw new Error(`Claim ${claim.claimRef} is not APPROVED and cannot be billed`);
-      }
-
-      // Authoritative eligibility gate, evaluated under a row lock inside this
-      // transaction. Attaching a claim to a bill never changes the claim's
-      // status (it flips to BILLED only later, in markBillBilled), so a status
-      // check alone cannot prevent double-billing — the NOT EXISTS clause is
-      // the real guard: the claim must not already sit on a line of any active
-      // (non-REJECTED/CANCELLED) bill. The UPDLOCK on the claim row serialises
-      // concurrent attachers: the second transaction blocks until the first
-      // commits, then re-evaluates NOT EXISTS, sees the freshly inserted line,
-      // and gets zero rows. The getClaimById read above supplies the
-      // description/amount data; this locked read decides eligibility.
-      const lockedStatus = await executor
-        .request()
-        .input('claimId', sql.NVarChar(100), claim.id)
-        .query(`
-          SELECT c.status
-          FROM fc_customer_claims c WITH (UPDLOCK, ROWLOCK)
-          WHERE c.id = @claimId
-            AND c.status = 'APPROVED'
-            AND NOT EXISTS (
-              SELECT 1
-              FROM fc_customer_bill_lines l
-              JOIN fc_customer_bills b ON b.id = l.bill_id
-              WHERE l.claim_id = @claimId
-                AND b.status NOT IN ('REJECTED', 'CANCELLED')
-            )
-        `);
-      if (lockedStatus.recordset.length === 0) {
-        throw new Error(
-          `Claim ${claim.claimRef} is not APPROVED or is already attached to an active bill`,
-        );
-      }
-
-      const line: NewBillLine = {
-        sourceKind: 'CLAIM',
-        claimId: claim.id,
-        description: `${claim.category} claim ${claim.claimRef}`,
-        quantity: 1,
-        unitPrice: claim.amount,
-      };
-      await insertLine(executor, billId, line, round2(line.quantity * line.unitPrice), sortOrder);
-      sortOrder += 1;
-    }
+    const prepared = await prepareLines(executor, header.customer_code, uniqueClaimIds.map(claimId => ({
+      sourceKind: 'CLAIM', claimId, description: '', quantity: 1, unitPrice: 0,
+    })));
+    await prepared.reduce((previous, item, index) => previous.then(() =>
+      insertLine(executor, billId, item.line, item.totalPrice, existing.length + index),
+    ), Promise.resolve());
 
     await recomputeBillTotals(billId, executor);
     await tx.commit();
@@ -565,41 +564,28 @@ export async function addLinesFromClaims(
   }
 }
 
-/**
- * Submit a DRAFT bill: DRAFT → SUBMITTED, stamp submitted_at. Guarded — only
- * transitions from DRAFT.
- *
- * After the status change commits, best-effort starts the CUSTOMER_BILL
- * workflow instance. A failure there is logged but never rolls back the
- * submission (mirrors the QUOTATION startInstance hook contract).
- */
+/** Submission is projected in the workflow's transaction. A failed start
+ * leaves the bill DRAFT, and retry also repairs legacy SUBMITTED orphans. */
 export async function submitBill(billId: number, userId: number): Promise<void> {
   const pool = await getPool();
-  const result = await pool
-    .request()
-    .input('id', sql.Int, billId)
-    .query(`
-      UPDATE fc_customer_bills
-      SET status = 'SUBMITTED', submitted_at = SYSDATETIME(), updated_at = SYSDATETIME()
-      WHERE id = @id AND status = 'DRAFT'
-    `);
-
-  if (result.rowsAffected[0] === 0) {
-    throw new Error('Bill cannot be submitted (not found or not in DRAFT state)');
+  const result = await pool.request().input('id', sql.Int, billId)
+    .query(`SELECT status FROM fc_customer_bills WHERE id = @id`);
+  if (!result.recordset[0] || !['DRAFT', 'SUBMITTED'].includes(result.recordset[0].status)) {
+    throw new Error('Bill cannot be submitted (not found or not in DRAFT/SUBMITTED state)');
   }
+  const started = await startInstance({ objectType: BILL_OBJECT_TYPE, objectId: String(billId), initiatedBy: userId });
+  if (!started.success) throw new Error(started.error ?? 'Failed to start CUSTOMER_BILL workflow');
+}
 
-  try {
-    const started = await startInstance({
-      objectType: BILL_OBJECT_TYPE,
-      objectId: String(billId),
-      initiatedBy: userId,
-    });
-    if (!started.success) {
-      console.error('Failed to start CUSTOMER_BILL workflow:', started.error);
-    }
-  } catch (engineError) {
-    console.error('Failed to start CUSTOMER_BILL workflow:', engineError);
-  }
+/** Called only by onStart using the engine transaction. The UPDATE acquires
+ * the same bill header lock held by draft edits until their transaction ends. */
+export async function onBillSubmitted(billId: number, request: sql.Request): Promise<void> {
+  const result = await request.input('id', sql.Int, billId).query(`
+    UPDATE fc_customer_bills
+    SET status = 'SUBMITTED', submitted_at = COALESCE(submitted_at, SYSDATETIME()), updated_at = SYSDATETIME()
+    WHERE id = @id AND status IN ('DRAFT', 'SUBMITTED')
+  `);
+  if (result.rowsAffected[0] !== 1) throw new Error('Bill cannot be submitted (not in DRAFT/SUBMITTED state)');
 }
 
 /**
@@ -698,7 +684,7 @@ export async function markBillBilled(
       .input('id', sql.Int, billId)
       .query(`
         SELECT status, customer_code, customer_name
-        FROM fc_customer_bills
+        FROM fc_customer_bills WITH (UPDLOCK, HOLDLOCK)
         WHERE id = @id
       `);
     const header = headerResult.recordset[0];

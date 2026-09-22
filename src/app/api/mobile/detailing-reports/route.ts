@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import {
@@ -14,6 +13,7 @@ import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } f
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { getDetailingLock } from '@/server/mobile/completionLock';
+import { createDetailingReport, findDetailingReport, completeDetailingDispatch, type DetailingExecutor } from '@/server/mobile/detailingReportStore';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -159,8 +159,7 @@ async function insertMobileClaim(args: {
   mobileUserId: string;
   mobileUserEmail: string;
   overtime: OvertimeColumns | null;
-}) {
-  const pool = await getPool();
+}, pool: DetailingExecutor) {
 
   const existing = await pool
     .request()
@@ -228,8 +227,8 @@ async function insertMobileClaim(args: {
     .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
     .input('num_details', sql.Int, numDetails)
     .input('major_tier', sql.VarChar(20), majorTierLabel)
-    .input('major_amount', sql.Decimal(10, 2), majorAmount > 0 ? majorAmount : null)
-    .input('trip_total', sql.Decimal(10, 2), tripTotal)
+    .input('major_amount', sql.Decimal(12, 2), majorAmount > 0 ? majorAmount : null)
+    .input('trip_total', sql.Decimal(12, 2), tripTotal)
     .input('ccr_email', sql.VarChar(255), args.mobileUserEmail)
     // Overtime is per filed report: nulls clear a stale earlier declaration.
     .input('ot_start', sql.VarChar(5), ot?.overtimeStart ?? null)
@@ -366,354 +365,25 @@ export async function POST(request: NextRequest) {
     }
     const data = parsed.data;
 
-    // Idempotency — same clientReportId from this user → return existing row.
-    // Re-derive jobCompleted from the job's CURRENT status so a retried
-    // submit renders the same stays-open/completed outcome as the original.
-    if (data.clientReportId) {
-      const existing = await db.detailingReport.findFirst({
-        where: { mobileUserId: mobileUser.id, clientReportId: data.clientReportId },
-        select: { id: true },
-      });
-      if (existing) {
-        let jobCompleted = true;
-        if (data.detailingJobId) {
-          try {
-            const pool = await getPool();
-            const cur = await pool.request()
-              .input('jid', sql.NVarChar(100), data.detailingJobId)
-              .query<{ status: string | null }>('SELECT status FROM fc_detailing_jobs WHERE id = @jid');
-            jobCompleted = (cur.recordset[0]?.status ?? 'COMPLETED') === 'COMPLETED';
-          } catch (statusErr) {
-            console.error('[detailing-reports] dedupe status check failed:', statusErr);
-          }
-        }
-        return NextResponse.json({
-          success: true,
-          data: { id: existing.id, deduped: true, jobCompleted, scopeCompleted: !jobCompleted },
-        });
-      }
+    const transaction = new sql.Transaction(await getPool());
+    await transaction.begin();
+    let result: NextResponse;
+    try {
+      result = await submitReport(data, mobileUser, { request: () => new sql.Request(transaction) });
+      await transaction.commit();
+    } catch (error) {
+      await transaction.rollback().catch((rollbackError) => console.error('[detailing-reports] rollback failed:', rollbackError));
+      throw error;
     }
-
-    // Not a replay (the dedupe above already returned) — so this is a fresh
-    // submit, and a finished job must not take one. Deliberately AFTER the
-    // dedupe check: a queued offline retry carrying an already-accepted
-    // clientReportId still gets its original success.
-    if (data.detailingJobId) {
-      const lock = await getDetailingLock(data.detailingJobId, mobileUser);
-      if (lock !== 'NOT_FOUND' && lock.locked) {
-        return NextResponse.json(
-          { success: false, error: lock.reason, code: 'JOB_COMPLETED' },
-          { status: 409 },
-        );
-      }
+    if (result.ok) {
+      if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null })
+        .catch((error) => console.error('[detailing-reports] geocode failed:', error));
+      if (data.detailingJobId) await accrueIncentiveForJob({
+        jobType: 'DETAILING', jobId: data.detailingJobId,
+        completerName: mobileUser.fullName || mobileUser.email, role: 'ccr', sourceRef: data.detailingJobId,
+      }).catch((error) => console.error('[detailing-reports] incentive accrual failed:', error));
     }
-
-    // The filed form always wins over the scope-completed auto-claim: drop the
-    // system-generated report rows (timesheet source) and the AUTO claim for
-    // this job so the real figures replace them instead of stacking on top.
-    if (data.detailingJobId) {
-      try {
-        const pool = await getPool();
-        await pool
-          .request()
-          .input('job', sql.NVarChar(100), data.detailingJobId)
-          .input('user', sql.NVarChar(100), mobileUser.id)
-          .query(`
-            DELETE FROM detailing_reports
-            WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1;
-            DELETE FROM fc_runner_submissions
-            WHERE job_id = @job AND mobile_user_id = @user
-              AND source = 'AUTO' AND approval_status = 'PENDING';
-            -- Recovery-lane jobs: the RECOVERED press may have auto-claimed the
-            -- linked case for this SRT — the filed Recoveries Form replaces it.
-            DELETE br FROM breakdown_reports br
-            INNER JOIN breakdown_cases bc ON bc.id = br.breakdown_case_id
-            WHERE bc.source_detailing_job_id = @job
-              AND br.mobile_user_id = @user AND br.auto_claimed = 1;
-          `);
-      } catch (autoErr) {
-        console.error('[detailing-reports] auto-claim supersede failed:', autoErr);
-      }
-    }
-
-    // Derived once here: the claim mirror below reuses the same values.
-    const overtime = toOvertimeColumns(data);
-
-    const report = await db.detailingReport.create({
-      data: {
-        detailingJobId: data.detailingJobId,
-        mobileUserId: mobileUser.id,
-        clientReportId: data.clientReportId,
-        detailNo: data.detailNo,
-        vehicleNumber: data.vehicleNumber,
-        vehicleModel: data.vehicleModel,
-        addressOfDetail: data.addressOfDetail,
-        purposeOfDetail: data.purposeOfDetail,
-        jobPic: data.jobPic,
-        replacementVehicle: data.replacementVehicle,
-        replacementVehicleModel: data.replacementVehicleModel,
-        detailDate: parseSafeDate(data.detailDate),
-        startTime: data.startTime,
-        timeSlot: data.timeSlot,
-        reference: data.reference,
-        userName: data.userName,
-        contactNumber: data.contactNumber,
-        obuNumber: data.obuNumber,
-        fuelType: data.fuelType,
-        company: data.company,
-        numberOfDetail: data.numberOfDetail ?? 1,
-        majorJobClaim: data.majorJobClaim,
-        totalTripAllowance: data.totalTripAllowance,
-        signatureUrl: data.signatureUrl,
-        remarks: data.remarks,
-        // Requires the add-overtime-columns migration; the fields are omitted
-        // entirely when no overtime was declared.
-        ...(overtime ?? {}),
-        // Requires the add-vehicle-expenses-columns migration; the field is
-        // omitted entirely when no expenses were declared.
-        ...(data.vehicleExpenses && data.vehicleExpenses.length > 0
-          ? { vehicleExpenses: JSON.stringify(data.vehicleExpenses) }
-          : {}),
-        photos: data.photoUrls && data.photoUrls.length > 0
-          ? {
-              create: data.photoUrls.map((url) => ({ url })),
-            }
-          : undefined,
-      },
-      select: { id: true },
-    });
-
-    // Auto-geocode the keyed-in detail address into fc_location_pings (fire-and-forget).
-    if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null }).catch(() => {});
-
-    // Whole-job completion only when this CCR is the last outstanding one on a
-    // multi-CCR dispatch. Defaults suit the legacy single-CCR path (no pairs).
-    let jobCompleted = true;
-    let scopeCompleted = false;
-
-    // Mark dispatch COMPLETED so the card drops off the driver's queue.
-    if (data.detailingJobId) {
-      await db.mobileDispatch.updateMany({
-        where: {
-          caseType: 'DETAILING',
-          caseId: data.detailingJobId,
-          mobileUserId: mobileUser.id,
-          status: 'DISPATCHED',
-        },
-        data: {
-          status: 'COMPLETED',
-          completedAt: new Date(),
-        },
-      });
-
-      // Mirror report photos onto the planner row (append + dedupe into
-      // fc_detailing_jobs.photo_urls) so the Command Center sees them, and
-      // attribute them to the caller's current workshop visit (BEFORE the
-      // completion pass below re-reads + rewrites the pairs JSON).
-      if (data.photoUrls && data.photoUrls.length > 0) {
-        await mergeDetailingJobPhotoUrls(data.detailingJobId, data.photoUrls);
-        await appendVisitPhotos(data.detailingJobId, mobileUser, data.photoUrls);
-      }
-
-      // Vehicle Checklist shots: categorization in checklist_photos, URLs
-      // also merged into photo_urls so grids/counts stay one source of truth.
-      const checklist = data.checklistPhotos;
-      const checklistUrls = checklist
-        ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
-        : [];
-      if (checklist && checklistUrls.length > 0) {
-        await mergeChecklistPhotos(data.detailingJobId, checklist);
-        await mergeDetailingJobPhotoUrls(data.detailingJobId, checklistUrls);
-      }
-
-      // Mirror declared expenses onto the job row (append — multi-CCR jobs
-      // accumulate each visit's expenses). Best-effort: the column comes from
-      // the add-vehicle-expenses-columns migration.
-      if (data.vehicleExpenses && data.vehicleExpenses.length > 0) {
-        try {
-          const expPool = await getPool();
-          const cur = await expPool
-            .request()
-            .input('id', sql.NVarChar(100), data.detailingJobId)
-            .query<{ vehicle_expenses: string | null }>(
-              'SELECT vehicle_expenses FROM fc_detailing_jobs WHERE id = @id',
-            );
-          let existing: unknown[] = [];
-          try {
-            const parsed = JSON.parse(cur.recordset[0]?.vehicle_expenses ?? '[]');
-            if (Array.isArray(parsed)) existing = parsed;
-          } catch {
-            // Corrupt column JSON — start fresh rather than fail the report.
-          }
-          const declaredBy = mobileUser.fullName || mobileUser.email;
-          const stamped = data.vehicleExpenses.map((e) => ({
-            ...e,
-            declaredBy,
-            declaredAt: new Date().toISOString(),
-          }));
-          await expPool
-            .request()
-            .input('id', sql.NVarChar(100), data.detailingJobId)
-            .input('exp', sql.NVarChar(sql.MAX), JSON.stringify([...existing, ...stamped]))
-            .query('UPDATE fc_detailing_jobs SET vehicle_expenses = @exp WHERE id = @id');
-        } catch (expErr) {
-          console.error('[detailing-report] expense mirror failed:', expErr);
-        }
-      }
-
-      const pool = await getPool();
-
-      // Load the workshop pairs to decide whether this submit completes the
-      // whole job or only the submitting CCR's part. When several CCRs share a
-      // job, whole-job completion must wait for the LAST outstanding CCR.
-      const scopeRow = await pool
-        .request()
-        .input('id', sql.NVarChar(100), data.detailingJobId)
-        .query<{ workshop_scopes: string | null }>(
-          'SELECT workshop_scopes FROM fc_detailing_jobs WHERE id = @id',
-        );
-      const pairs = normalizeWorkshopScopes(scopeRow.recordset[0]?.workshop_scopes ?? null);
-      // Match on email (stable identity); fall back to name only for legacy
-      // pairs that carry no ccrEmail.
-      const meName = (mobileUser.fullName ?? '').trim().toLowerCase();
-      const meEmail = (mobileUser.email ?? '').trim().toLowerCase();
-      const isMine = (p: WorkshopScopePair): boolean => {
-        const pe = (p.ccrEmail ?? '').trim().toLowerCase();
-        if (pe) return meEmail !== '' && pe === meEmail;
-        return meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
-      };
-      const myPairs = pairs.filter(isMine);
-      // A pair still outstanding for another CCR blocks whole-job completion. A
-      // failed (unsuccessful) or already-completed pair is NOT outstanding.
-      const otherOutstanding = pairs.filter((p) => {
-        if (isMine(p)) return false;
-        const hasAssignee = (p.ccrEmail ?? '').trim() !== '' || (p.ccr ?? '').trim() !== '';
-        return hasAssignee && p.completed !== true && p.unsuccessful !== true;
-      });
-
-      // Flip the detailing job to COMPLETED so the planner row + completed list
-      // update, stamping the submitting CCR/SRT as the actual completer. Also
-      // close out runner_status (set to IN_PROGRESS at mobile check-in) so the
-      // CCR/SRT column matches web runner completion (DELIVERED).
-      const runFullCompletion = () =>
-        pool
-          .request()
-          .input('id', sql.NVarChar(100), data.detailingJobId)
-          .input('completed_by', sql.NVarChar(255), mobileUser.fullName || mobileUser.email)
-          .query(`
-            UPDATE fc_detailing_jobs
-            SET status = 'COMPLETED',
-                runner_status = 'DELIVERED',
-                task_status = 'DONE',
-                completed_by = @completed_by,
-                updated_at = GETDATE()
-            WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP'))
-          `);
-
-      if (pairs.length === 0 || myPairs.length === 0) {
-        // Legacy single-CCR / whole-job dispatch — complete the whole job.
-        await runFullCompletion();
-      } else {
-        // Multi-CCR: mark only this CCR's pairs completed in the JSON. The
-        // legacy mirror columns derive from workshop/scope text only, so they
-        // stay untouched here.
-        // KNOWN RACE (accepted): read-modify-write on the whole pairs JSON —
-        // two CCRs submitting in the same instant can drop the slower one's
-        // completed flag. No version column exists; the 15s planner poll +
-        // per-CCR Completed Job button make the window practically harmless.
-        scopeCompleted = true;
-        const submitIso = new Date().toISOString();
-        const next = pairs.map((p) =>
-          isMine(p)
-            ? { ...p, completed: true, ...(p.completed ? {} : { completedAt: submitIso }) }
-            : p,
-        );
-        await pool
-          .request()
-          .input('id', sql.NVarChar(100), data.detailingJobId)
-          .input('ws', sql.NVarChar, JSON.stringify(next))
-          .query(
-            'UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id',
-          );
-        if (otherOutstanding.length === 0) {
-          // This CCR was the last one outstanding — complete the whole job.
-          await runFullCompletion();
-        } else {
-          // Others still working — job stays open at WORKSHOP: this CCR's
-          // visit is done and the vehicle waits for the next scope. Guarded
-          // so a manual/terminal status is never overwritten.
-          jobCompleted = false;
-          await pool
-            .request()
-            .input('id', sql.NVarChar(100), data.detailingJobId)
-            .query(`
-              UPDATE fc_detailing_jobs
-              SET status = 'WORKSHOP', updated_at = GETDATE()
-              WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
-            `);
-        }
-      }
-
-      // Best-effort incentive accrual for the completing CCR. Never throws, but
-      // guard anyway so a failure here can't break the detailing completion.
-      try {
-        await accrueIncentiveForJob({
-          jobType: 'DETAILING',
-          jobId: data.detailingJobId,
-          completerName: mobileUser.fullName || mobileUser.email,
-          role: 'ccr',
-          sourceRef: data.detailingJobId,
-        }).catch(() => {});
-      } catch {
-        // swallow — accrual is non-critical
-      }
-
-      // If the report carries any claim or trip-allowance signal, create a
-      // PENDING entry in fc_runner_submissions so it surfaces under
-      // Incentives → Runner Claims for finance approval.
-      const hasClaim =
-        (data.numberOfDetail ?? 0) > 0 ||
-        !!data.majorJobClaim ||
-        (data.totalTripAllowance ?? 0) > 0 ||
-        overtime != null;
-      if (hasClaim) {
-        await insertMobileClaim({
-          jobId: data.detailingJobId,
-          mobileUserId: mobileUser.id,
-          mobileUserEmail: mobileUser.email,
-          overtime,
-        });
-      }
-
-      // Vehicle expenses are per-visit: this visit's rows are now in the
-      // report + mirrored onto the job, so drop them from the saved draft.
-      // Otherwise the next visit on the same job (-02 after -01) prefills the
-      // previous visit's expenses. Best-effort — never fails the submit.
-      try {
-        const draftRow = await pool
-          .request()
-          .input('id', sql.NVarChar(100), data.detailingJobId)
-          .query<{ mobile_draft: string | null }>(
-            'SELECT mobile_draft FROM fc_detailing_jobs WHERE id = @id',
-          );
-        const rawDraft = draftRow.recordset[0]?.mobile_draft;
-        if (rawDraft) {
-          const draft = JSON.parse(rawDraft) as Record<string, unknown>;
-          if ('expensesJson' in draft) {
-            delete draft.expensesJson;
-            await pool
-              .request()
-              .input('id', sql.NVarChar(100), data.detailingJobId)
-              .input('draft', sql.NVarChar(sql.MAX), JSON.stringify(draft))
-              .query('UPDATE fc_detailing_jobs SET mobile_draft = @draft WHERE id = @id');
-          }
-        }
-      } catch (draftErr) {
-        console.error('[detailing-reports] draft expense reset failed:', draftErr);
-      }
-    }
-
-    return NextResponse.json({ success: true, data: { id: report.id, jobCompleted, scopeCompleted } });
+    return result;
   } catch (error) {
     console.error('[detailing-reports] Error:', error);
     return NextResponse.json(
@@ -721,4 +391,344 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
+}
+
+
+async function submitReport(
+  data: z.infer<typeof reportSchema>,
+  mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
+  pool: DetailingExecutor,
+): Promise<NextResponse> {
+  // Serialize this caller's retries even across jobs and collation-equivalent
+  // client IDs. The job lock protects visit JSON against other callers too.
+  if (data.clientReportId) {
+    const lock = await pool.request()
+      .input('resource', sql.NVarChar(255), `detailing-report:${mobileUser.id}`)
+      .query<{ result: number }>(`DECLARE @result int;
+        EXEC @result=sys.sp_getapplock @Resource=@resource,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=5000;
+        SELECT @result result;`);
+    if (!lock.recordset[0] || lock.recordset[0].result < 0) throw new Error('Report submission is busy; retry');
+  }
+  if (data.detailingJobId) await pool.request().input('id', sql.NVarChar(100), data.detailingJobId)
+    .query('SELECT id FROM fc_detailing_jobs WITH (UPDLOCK, HOLDLOCK) WHERE id = @id');
+  // Idempotency — same clientReportId from this user → return existing row.
+  // Re-derive jobCompleted from the job's CURRENT status so a retried
+  // submit renders the same stays-open/completed outcome as the original.
+  if (data.clientReportId) {
+    const existing = await findDetailingReport(pool, mobileUser.id, data.clientReportId);
+    if (existing) {
+      if ((existing.detailingJobId ?? null) !== (data.detailingJobId ?? null)) {
+        return NextResponse.json({ success: false, error: 'Report id belongs to another job' }, { status: 409 });
+      }
+      let jobCompleted = true;
+      if (data.detailingJobId) {
+        try {
+          const cur = await pool.request()
+            .input('jid', sql.NVarChar(100), data.detailingJobId)
+            .query<{ status: string | null }>('SELECT status FROM fc_detailing_jobs WHERE id = @jid');
+          jobCompleted = (cur.recordset[0]?.status ?? 'COMPLETED') === 'COMPLETED';
+        } catch (statusErr) {
+          console.error('[detailing-reports] dedupe status check failed:', statusErr);
+          throw statusErr;
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        data: { id: existing.id, deduped: true, jobCompleted, scopeCompleted: !jobCompleted },
+      });
+    }
+  }
+
+  // Not a replay (the dedupe above already returned) — so this is a fresh
+  // submit, and a finished job must not take one. Deliberately AFTER the
+  // dedupe check: a queued offline retry carrying an already-accepted
+  // clientReportId still gets its original success.
+  if (data.detailingJobId) {
+    const lock = await getDetailingLock(data.detailingJobId, mobileUser, pool);
+    if (lock === 'NOT_FOUND') return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
+    if (lock.locked) {
+      return NextResponse.json(
+        { success: false, error: lock.reason, code: 'JOB_COMPLETED' },
+        { status: 409 },
+      );
+    }
+  }
+
+  // The filed form always wins over the scope-completed auto-claim: drop the
+  // system-generated report rows (timesheet source) and the AUTO claim for
+  // this job so the real figures replace them instead of stacking on top.
+  if (data.detailingJobId) {
+    try {
+      await pool
+        .request()
+        .input('job', sql.NVarChar(100), data.detailingJobId)
+        .input('user', sql.NVarChar(100), mobileUser.id)
+        .query(`
+          DELETE FROM detailing_reports
+          WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1;
+          DELETE FROM fc_runner_submissions
+          WHERE job_id = @job AND mobile_user_id = @user
+            AND source = 'AUTO' AND approval_status = 'PENDING';
+          -- Recovery-lane jobs: the RECOVERED press may have auto-claimed the
+          -- linked case for this SRT — the filed Recoveries Form replaces it.
+          DELETE br FROM breakdown_reports br
+          INNER JOIN breakdown_cases bc ON bc.id = br.breakdown_case_id
+          WHERE bc.source_detailing_job_id = @job
+            AND br.mobile_user_id = @user AND br.auto_claimed = 1;
+        `);
+    } catch (autoErr) {
+      console.error('[detailing-reports] auto-claim supersede failed:', autoErr);
+      throw autoErr;
+    }
+  }
+
+  // Derived once here: the claim mirror below reuses the same values.
+  const overtime = toOvertimeColumns(data);
+
+  const report = await createDetailingReport(pool, {
+    data: {
+      detailingJobId: data.detailingJobId,
+      mobileUserId: mobileUser.id,
+      clientReportId: data.clientReportId,
+      detailNo: data.detailNo,
+      vehicleNumber: data.vehicleNumber,
+      vehicleModel: data.vehicleModel,
+      addressOfDetail: data.addressOfDetail,
+      purposeOfDetail: data.purposeOfDetail,
+      jobPic: data.jobPic,
+      replacementVehicle: data.replacementVehicle,
+      replacementVehicleModel: data.replacementVehicleModel,
+      detailDate: parseSafeDate(data.detailDate),
+      startTime: data.startTime,
+      timeSlot: data.timeSlot,
+      reference: data.reference,
+      userName: data.userName,
+      contactNumber: data.contactNumber,
+      obuNumber: data.obuNumber,
+      fuelType: data.fuelType,
+      company: data.company,
+      numberOfDetail: data.numberOfDetail ?? 1,
+      majorJobClaim: data.majorJobClaim,
+      totalTripAllowance: data.totalTripAllowance,
+      signatureUrl: data.signatureUrl,
+      remarks: data.remarks,
+      // Requires the add-overtime-columns migration; the fields are omitted
+      // entirely when no overtime was declared.
+      ...(overtime ?? {}),
+      // Requires the add-vehicle-expenses-columns migration; the field is
+      // omitted entirely when no expenses were declared.
+      ...(data.vehicleExpenses && data.vehicleExpenses.length > 0
+        ? { vehicleExpenses: JSON.stringify(data.vehicleExpenses) }
+        : {}),
+      photos: data.photoUrls && data.photoUrls.length > 0
+        ? {
+            create: data.photoUrls.map((url) => ({ url })),
+          }
+        : undefined,
+    },
+  });
+
+  // Whole-job completion only when this CCR is the last outstanding one on a
+  // multi-CCR dispatch. Defaults suit the legacy single-CCR path (no pairs).
+  let jobCompleted = true;
+  let scopeCompleted = false;
+
+  // Mark dispatch COMPLETED so the card drops off the driver's queue.
+  if (data.detailingJobId) {
+    await completeDetailingDispatch(pool, data.detailingJobId, mobileUser.id);
+
+    // Mirror report photos onto the planner row (append + dedupe into
+    // fc_detailing_jobs.photo_urls) so the Command Center sees them, and
+    // attribute them to the caller's current workshop visit (BEFORE the
+    // completion pass below re-reads + rewrites the pairs JSON).
+    if (data.photoUrls && data.photoUrls.length > 0) {
+      await mergeDetailingJobPhotoUrls(data.detailingJobId, data.photoUrls, pool);
+      await appendVisitPhotos(data.detailingJobId, mobileUser, data.photoUrls, pool);
+    }
+
+    // Vehicle Checklist shots: categorization in checklist_photos, URLs
+    // also merged into photo_urls so grids/counts stay one source of truth.
+    const checklist = data.checklistPhotos;
+    const checklistUrls = checklist
+      ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
+      : [];
+    if (checklist && checklistUrls.length > 0) {
+      await mergeChecklistPhotos(data.detailingJobId, checklist, pool);
+      await mergeDetailingJobPhotoUrls(data.detailingJobId, checklistUrls, pool);
+    }
+
+    // Mirror declared expenses onto the job row (append — multi-CCR jobs
+    // accumulate each visit's expenses). Best-effort: the column comes from
+    // the add-vehicle-expenses-columns migration.
+    if (data.vehicleExpenses && data.vehicleExpenses.length > 0) {
+      try {
+        const expPool = pool;
+        const cur = await expPool
+          .request()
+          .input('id', sql.NVarChar(100), data.detailingJobId)
+          .query<{ vehicle_expenses: string | null }>(
+            'SELECT vehicle_expenses FROM fc_detailing_jobs WHERE id = @id',
+          );
+        let existing: unknown[] = [];
+        try {
+          const parsed = JSON.parse(cur.recordset[0]?.vehicle_expenses ?? '[]');
+          if (Array.isArray(parsed)) existing = parsed;
+        } catch {
+          // Corrupt column JSON — start fresh rather than fail the report.
+        }
+        const declaredBy = mobileUser.fullName || mobileUser.email;
+        const stamped = data.vehicleExpenses.map((e) => ({
+          ...e,
+          declaredBy,
+          declaredAt: new Date().toISOString(),
+        }));
+        await expPool
+          .request()
+          .input('id', sql.NVarChar(100), data.detailingJobId)
+          .input('exp', sql.NVarChar(sql.MAX), JSON.stringify([...existing, ...stamped]))
+          .query('UPDATE fc_detailing_jobs SET vehicle_expenses = @exp WHERE id = @id');
+      } catch (expErr) {
+        console.error('[detailing-report] expense mirror failed:', expErr);
+        throw expErr;
+      }
+    }
+
+
+    // Load the workshop pairs to decide whether this submit completes the
+    // whole job or only the submitting CCR's part. When several CCRs share a
+    // job, whole-job completion must wait for the LAST outstanding CCR.
+    const scopeRow = await pool
+      .request()
+      .input('id', sql.NVarChar(100), data.detailingJobId)
+      .query<{ workshop_scopes: string | null }>(
+        'SELECT workshop_scopes FROM fc_detailing_jobs WHERE id = @id',
+      );
+    const pairs = normalizeWorkshopScopes(scopeRow.recordset[0]?.workshop_scopes ?? null);
+    // Match on email (stable identity); fall back to name only for legacy
+    // pairs that carry no ccrEmail.
+    const meName = (mobileUser.fullName ?? '').trim().toLowerCase();
+    const meEmail = (mobileUser.email ?? '').trim().toLowerCase();
+    const isMine = (p: WorkshopScopePair): boolean => {
+      const pe = (p.ccrEmail ?? '').trim().toLowerCase();
+      if (pe) return meEmail !== '' && pe === meEmail;
+      return meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
+    };
+    const myPairs = pairs.filter(isMine);
+    // A pair still outstanding for another CCR blocks whole-job completion. A
+    // failed (unsuccessful) or already-completed pair is NOT outstanding.
+    const otherOutstanding = pairs.filter((p) => {
+      if (isMine(p)) return false;
+      const hasAssignee = (p.ccrEmail ?? '').trim() !== '' || (p.ccr ?? '').trim() !== '';
+      return hasAssignee && p.completed !== true && p.unsuccessful !== true;
+    });
+
+    // Flip the detailing job to COMPLETED so the planner row + completed list
+    // update, stamping the submitting CCR/SRT as the actual completer. Also
+    // close out runner_status (set to IN_PROGRESS at mobile check-in) so the
+    // CCR/SRT column matches web runner completion (DELIVERED).
+    const runFullCompletion = async () => {
+      const result = await pool
+        .request()
+        .input('id', sql.NVarChar(100), data.detailingJobId)
+        .input('completed_by', sql.NVarChar(255), mobileUser.fullName || mobileUser.email)
+        .query(`
+          UPDATE fc_detailing_jobs
+          SET status = 'COMPLETED',
+              runner_status = 'DELIVERED',
+              task_status = 'DONE',
+              completed_by = @completed_by,
+              updated_at = GETDATE()
+          WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP', 'READY_RETURN'))
+        `);
+      if (result.rowsAffected[0] !== 1) throw new Error('Job changed before completion; retry');
+    };
+
+    if (pairs.length === 0 || myPairs.length === 0) {
+      // Legacy single-CCR / whole-job dispatch — complete the whole job.
+      await runFullCompletion();
+    } else {
+      // Multi-CCR: mark only this CCR's pairs completed in the JSON. The
+      // legacy mirror columns derive from workshop/scope text only, so they
+      // stay untouched here.
+      // The retained job lock serializes the read-modify-write of visit JSON.
+      scopeCompleted = true;
+      const submitIso = new Date().toISOString();
+      const next = pairs.map((p) =>
+        isMine(p)
+          ? { ...p, completed: true, ...(p.completed ? {} : { completedAt: submitIso }) }
+          : p,
+      );
+      await pool
+        .request()
+        .input('id', sql.NVarChar(100), data.detailingJobId)
+        .input('ws', sql.NVarChar(sql.MAX), JSON.stringify(next))
+        .query(
+          'UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id',
+        );
+      if (otherOutstanding.length === 0) {
+        // This CCR was the last one outstanding — complete the whole job.
+        await runFullCompletion();
+      } else {
+        // Others still working — job stays open at WORKSHOP: this CCR's
+        // visit is done and the vehicle waits for the next scope. Guarded
+        // so a manual/terminal status is never overwritten.
+        jobCompleted = false;
+        await pool
+          .request()
+          .input('id', sql.NVarChar(100), data.detailingJobId)
+          .query(`
+            UPDATE fc_detailing_jobs
+            SET status = 'WORKSHOP', updated_at = GETDATE()
+            WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
+          `);
+      }
+    }
+
+    // If the report carries any claim or trip-allowance signal, create a
+    // PENDING entry in fc_runner_submissions so it surfaces under
+    // Incentives → Runner Claims for finance approval.
+    const hasClaim =
+      (data.numberOfDetail ?? 0) > 0 ||
+      !!data.majorJobClaim ||
+      (data.totalTripAllowance ?? 0) > 0 ||
+      overtime != null;
+    if (hasClaim) {
+      await insertMobileClaim({
+        jobId: data.detailingJobId,
+        mobileUserId: mobileUser.id,
+        mobileUserEmail: mobileUser.email,
+        overtime,
+      }, pool);
+    }
+
+    // Vehicle expenses are per-visit: this visit's rows are now in the
+    // report + mirrored onto the job, so drop them from the saved draft.
+    // Otherwise the next visit on the same job (-02 after -01) prefills the
+    // previous visit's expenses. Best-effort — never fails the submit.
+    try {
+      const draftRow = await pool
+        .request()
+        .input('id', sql.NVarChar(100), data.detailingJobId)
+        .query<{ mobile_draft: string | null }>(
+          'SELECT mobile_draft FROM fc_detailing_jobs WHERE id = @id',
+        );
+      const rawDraft = draftRow.recordset[0]?.mobile_draft;
+      if (rawDraft) {
+        const draft = JSON.parse(rawDraft) as Record<string, unknown>;
+        if ('expensesJson' in draft) {
+          delete draft.expensesJson;
+          await pool
+            .request()
+            .input('id', sql.NVarChar(100), data.detailingJobId)
+            .input('draft', sql.NVarChar(sql.MAX), JSON.stringify(draft))
+            .query('UPDATE fc_detailing_jobs SET mobile_draft = @draft WHERE id = @id');
+        }
+      }
+    } catch (draftErr) {
+      console.error('[detailing-reports] draft expense reset failed:', draftErr);
+      throw draftErr;
+    }
+  }
+
+  return NextResponse.json({ success: true, data: { id: report.id, jobCompleted, scopeCompleted } });
 }

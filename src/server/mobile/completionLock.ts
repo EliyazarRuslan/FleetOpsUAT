@@ -1,5 +1,6 @@
 import { getReadPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
+import type { DetailingExecutor } from './detailingReportStore';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -132,7 +133,23 @@ export function deriveDetailingLock(
 export async function getDetailingLock(
   jobId: string,
   caller: DetailingLockCaller & { id: string },
+  executor?: DetailingExecutor,
 ): Promise<DetailingLock | 'NOT_FOUND'> {
+  if (executor) {
+    const result = await executor.request()
+      .input('id', sql.NVarChar(100), jobId)
+      .input('user', sql.NVarChar(100), caller.id)
+      .query<{
+        status: string | null; reopenStatus: string | null; reopenRequestedAt: Date | null;
+        workshopScopes: string | null; callerFiledReport: boolean;
+      }>(`SELECT status, reopen_status AS reopenStatus, reopen_requested_at AS reopenRequestedAt,
+        workshop_scopes AS workshopScopes,
+        CAST(CASE WHEN EXISTS(SELECT 1 FROM detailing_reports WHERE detailing_job_id=@id AND mobile_user_id=@user AND auto_claimed=0)
+          THEN 1 ELSE 0 END AS bit) AS callerFiledReport
+        FROM fc_detailing_jobs WHERE id=@id`);
+    const row = result.recordset[0];
+    return row ? deriveDetailingLock(row, caller) : 'NOT_FOUND';
+  }
   const pool = await getReadPool();
   const [result, filedReport] = await Promise.all([
     pool

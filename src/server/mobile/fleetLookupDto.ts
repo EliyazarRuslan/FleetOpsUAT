@@ -1,3 +1,9 @@
+/** Row cap for the bulk snapshot — the live fleet is ~1,650 active plates
+ *  (~340 KB of JSON uncompressed for the full list), so this is a generous
+ *  ceiling, not a normal operating limit. Named so the route and its test
+ *  agree on what "truncated" means. */
+export const FLEET_PLATES_CAP = 5000;
+
 /**
  * Shared `fc_fleet_listing` row → mobile DTO mapping (Module G — offline
  * phase 2b).

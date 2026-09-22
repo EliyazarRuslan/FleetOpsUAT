@@ -10,6 +10,8 @@ const m = vi.hoisted(() => ({
   getDetailingLock: vi.fn(),
   accrueIncentiveForJob: vi.fn(),
   recordGeocodedPing: vi.fn(),
+  commit: vi.fn(),
+  rollback: vi.fn(),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({
@@ -19,17 +21,25 @@ vi.mock('@/lib/db', () => ({
   getPool: m.getPool,
   getReadPool: m.getPool,
   sql: {
+    Transaction: class {
+      constructor(public pool: { request: () => object }) {}
+      begin = vi.fn();
+      commit = m.commit;
+      rollback = m.rollback;
+    },
+    Request: class {
+      constructor(tx: { pool: { request: () => object } }) { return tx.pool.request(); }
+    },
     NVarChar: Object.assign((n: number) => `NVarChar(${n})`, { MAX: 'MAX' }),
     VarChar: (n: number) => `VarChar(${n})`,
     Int: 'Int',
     Decimal: (p: number, s: number) => `Decimal(${p},${s})`,
   },
 }));
-vi.mock('@/server/db', () => ({
-  db: {
-    detailingReport: { findFirst: m.findFirst, create: m.create },
-    mobileDispatch: { updateMany: m.updateMany },
-  },
+vi.mock('@/server/mobile/detailingReportStore', () => ({
+  findDetailingReport: (_executor: unknown, userId: string, clientId: string) => m.findFirst({ userId, clientId }),
+  createDetailingReport: (_executor: unknown, input: unknown) => m.create(input),
+  completeDetailingDispatch: () => m.updateMany(),
 }));
 vi.mock('@/server/mobile/completionLock', () => ({
   getDetailingLock: m.getDetailingLock,
@@ -49,7 +59,7 @@ function makePool(rows: Record<string, unknown>[] = []) {
     request: vi.fn(() => {
       const c: Record<string, unknown> = {};
       c.input = vi.fn(() => c);
-      c.query = vi.fn(async () => ({ recordset: rows, rowsAffected: [1] }));
+      c.query = vi.fn(async (q: string) => ({ recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : rows, rowsAffected: [1] }));
       return c;
     }),
   };
@@ -83,6 +93,8 @@ beforeEach(() => {
   m.updateMany.mockResolvedValue({ count: 1 });
   m.accrueIncentiveForJob.mockResolvedValue(undefined);
   m.getPool.mockResolvedValue(makePool());
+  m.commit.mockResolvedValue(undefined);
+  m.rollback.mockResolvedValue(undefined);
 });
 
 describe('POST /api/mobile/detailing-reports', () => {
@@ -123,7 +135,7 @@ describe('POST /api/mobile/detailing-reports', () => {
   // The offline-critical case: the completion the guard sees was caused by the
   // very submit being replayed, so dedupe has to win over the 409.
   it('still returns the original success for an idempotent replay of an accepted report', async () => {
-    m.findFirst.mockResolvedValueOnce({ id: 'rep-1' });
+    m.findFirst.mockResolvedValueOnce({ id: 'rep-1', detailingJobId: 'job-1' });
     m.getPool.mockResolvedValue(makePool([{ status: 'COMPLETED' }]));
     m.getDetailingLock.mockResolvedValue({
       locked: true,
@@ -217,7 +229,7 @@ describe('POST /api/mobile/detailing-reports', () => {
           });
           c.query = vi.fn(async (q: string) => {
             sent.push({ query: q, inputs });
-            return { recordset: answer(q), rowsAffected: [1] };
+            return { recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : answer(q), rowsAffected: [1] };
           });
           return c;
         }),
@@ -313,7 +325,7 @@ describe('POST /api/mobile/detailing-reports', () => {
   });
 
   it('replays a scope-only completion as still-open so the CCR sees the same outcome', async () => {
-    m.findFirst.mockResolvedValueOnce({ id: 'rep-2' });
+    m.findFirst.mockResolvedValueOnce({ id: 'rep-2', detailingJobId: 'job-1' });
     m.getPool.mockResolvedValue(makePool([{ status: 'IN_PROGRESS' }]));
 
     const res = await POST(reportReq(PAYLOAD));
@@ -324,5 +336,71 @@ describe('POST /api/mobile/detailing-reports', () => {
       jobCompleted: false,
       scopeCompleted: true,
     });
+  });
+});
+
+
+describe('atomic detailing completion', () => {
+  it('commits the report and required effects together', async () => {
+    expect((await POST(reportReq(PAYLOAD))).status).toBe(200);
+    expect(m.commit).toHaveBeenCalledOnce();
+    expect(m.rollback).not.toHaveBeenCalled();
+  });
+  it('rolls back the report when a required dispatch update fails', async () => {
+    m.updateMany.mockRejectedValueOnce(new Error('dispatch unavailable'));
+    expect((await POST(reportReq(PAYLOAD))).status).toBe(500);
+    expect(m.rollback).toHaveBeenCalledOnce();
+    expect(m.commit).not.toHaveBeenCalled();
+  });
+  it('retries a failed submission without acknowledging an uncommitted report', async () => {
+    m.updateMany.mockRejectedValueOnce(new Error('dispatch unavailable'));
+    expect((await POST(reportReq(PAYLOAD))).status).toBe(500);
+    expect((await POST(reportReq(PAYLOAD))).status).toBe(200);
+    expect(m.create).toHaveBeenCalledTimes(2);
+    expect(m.rollback).toHaveBeenCalledOnce();
+    expect(m.commit).toHaveBeenCalledOnce();
+  });
+  it('rolls back when claim creation fails after report and completion writes', async () => {
+    const pool = makePool();
+    const originalRequest = pool.request.getMockImplementation()!;
+    pool.request.mockImplementation(() => {
+      const req = originalRequest() as { query: ReturnType<typeof vi.fn> };
+      const query = req.query.getMockImplementation() as (q: string) => Promise<{ recordset: Record<string, unknown>[]; rowsAffected: number[] }>;
+      req.query.mockImplementation(async (q: string) => {
+        if (q.includes('INSERT INTO fc_runner_submissions')) throw new Error('claim unavailable');
+        return query(q);
+      });
+      return req;
+    });
+    m.getPool.mockResolvedValue(pool);
+    expect((await POST(reportReq({ ...PAYLOAD, numberOfDetail: 1 }))).status).toBe(500);
+    expect(m.create).toHaveBeenCalledOnce();
+    expect(m.rollback).toHaveBeenCalledOnce();
+    expect(m.commit).not.toHaveBeenCalled();
+  });
+  it('rolls back instead of claiming completion when the guarded update changes no row', async () => {
+    const pool = makePool();
+    const originalRequest = pool.request.getMockImplementation()!;
+    pool.request.mockImplementation(() => {
+      const req = originalRequest() as { query: ReturnType<typeof vi.fn> };
+      const query = req.query.getMockImplementation() as (q: string) => Promise<{ recordset: Record<string, unknown>[]; rowsAffected: number[] }>;
+      req.query.mockImplementation(async (q: string) => q.includes("SET status = 'COMPLETED'")
+        ? { recordset: [], rowsAffected: [0] } : query(q));
+      return req;
+    });
+    m.getPool.mockResolvedValue(pool);
+    expect((await POST(reportReq(PAYLOAD))).status).toBe(500);
+    expect(m.rollback).toHaveBeenCalledOnce();
+    expect(m.commit).not.toHaveBeenCalled();
+  });
+  it('accepts READY_RETURN in the authoritative completion update', async () => {
+    const pool = makePool();
+    m.getPool.mockResolvedValue(pool);
+    expect((await POST(reportReq(PAYLOAD))).status).toBe(200);
+    const queries = pool.request.mock.results.flatMap((r) => {
+      const req = r.value as { query: ReturnType<typeof vi.fn> };
+      return req.query.mock.calls.map(([q]) => String(q));
+    });
+    expect(queries.find(q => q.includes("SET status = 'COMPLETED'"))).toContain("'READY_RETURN'");
   });
 });

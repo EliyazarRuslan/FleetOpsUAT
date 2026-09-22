@@ -21,9 +21,7 @@ initSocketServer();
 console.log('[server] Socket.io server started');
 
 startCronScheduler({
-  // Daily fleet-listing sync. Skip-if-unchanged is on: the runner reads
-  // Maximo's row count + MAX(statusdate), compares against the last
-  // successful sync, and short-circuits when nothing has moved.
+  // Daily full reconciliation includes non-status changes and failed prior writes.
   fleet_listing: async () => {
     const t0 = Date.now();
     console.log('[fleet-cron] tick — checking Maximo for fleet changes…');

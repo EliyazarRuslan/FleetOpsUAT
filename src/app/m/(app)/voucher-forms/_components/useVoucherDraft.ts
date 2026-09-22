@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { MobileApiError } from '@/lib/mobile/client';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { idbStorage } from '@/lib/offline/idbStorage';
@@ -17,11 +18,11 @@ const AUTOSAVE_DELAY_MS = 800;
 
 /** Local mirror key — shared by the write in `save()` and the read in the seed effect below. */
 function voucherMirrorKey(voucherId: string): string {
-  return `voucher-draft:${voucherId}`;
+  return ownerScopedKey(`voucher-draft:${voucherId}`);
 }
 
 function draftQueueId(voucherId: string): string {
-  return `voucher:${voucherId}:draft`;
+  return ownerScopedKey(`voucher:${voucherId}:draft`);
 }
 
 /** Query key for the voucher record itself — kept in step with `detail/page.tsx`'s `useQuery`. */

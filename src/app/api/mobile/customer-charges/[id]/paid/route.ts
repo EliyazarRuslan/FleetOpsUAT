@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
+import { AuthError } from '@/lib/auth';
+import { requireMobileFinancialAction } from '@/server/mobile/financialAccess';
+import { logActionAudit } from '@/server/audit';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 
 /**
@@ -25,6 +28,8 @@ export async function POST(
         { status: 401 },
       );
     }
+
+    const actor = await requireMobileFinancialAction(mobileUser, 'customer-charges', 'mark-paid', ['cce', 'customer_service', 'finance', 'super_admin', 'branch_manager']);
 
     const { id } = await params;
 
@@ -87,6 +92,8 @@ export async function POST(
       `);
     }
 
+    await logActionAudit(actor, { action: 'UPDATE', module: 'customer-charges', recordTable: 'fc_customer_charges', recordId: id, fieldName: 'status', newValue: 'PAID', summary: 'Mobile paid by ' + mobileUser.id });
+
     return NextResponse.json({
       success: true,
       data: {
@@ -96,6 +103,7 @@ export async function POST(
       },
     });
   } catch (error) {
+    if (error instanceof AuthError) return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     console.error('[mobile/customer-charges/paid]', error);
     return NextResponse.json(
       { success: false, error: 'Failed to mark customer charge paid' },

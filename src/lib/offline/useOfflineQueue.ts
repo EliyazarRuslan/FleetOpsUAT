@@ -30,6 +30,7 @@
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { currentOwnerId } from '@/lib/mobile/sessionOwner';
 import { getMobileToken } from '@/lib/mobile/client';
 import {
   flushQueue,
@@ -57,6 +58,7 @@ interface QueueView {
 
 /** The latest known queue contents, shared by every hook instance. */
 let snapshot: QueuedItem[] = [];
+let snapshotOwner: string | null = null;
 /** Cheap fingerprint of `snapshot` — lets `refreshShared` skip rebuilding `view` when nothing changed. */
 let snapshotSig = '';
 /** True when the last IndexedDB read failed — the queue's true state is unknown. */
@@ -93,11 +95,14 @@ function notifySubscribers(): void {
  * @returns the current pending count (post-refresh, or the last known count on a failed read).
  */
 async function refreshShared(): Promise<number> {
-  const list = await listQueued().catch((err: unknown) => {
+  const ownerId = currentOwnerId();
+  const list = await listQueued(ownerId).catch((err: unknown) => {
     console.error('[offline queue] failed to read queue', err);
     storageError = true;
     return null;
   });
+
+  if (ownerId !== currentOwnerId()) return 0;
 
   if (list === null) {
     view = { items: snapshot, storageError };
@@ -110,7 +115,8 @@ async function refreshShared(): Promise<number> {
   const sig = list
     .map((i) => `${i.id}|${i.attempts ?? 0}|${i.failed ? 1 : 0}|${i.lastStatus ?? ''}|${i.claimedUntil ?? 0}`)
     .join(';');
-  if (sig !== snapshotSig || hadError) {
+  if (sig !== snapshotSig || hadError || snapshotOwner !== ownerId) {
+    snapshotOwner = ownerId;
     snapshot = list;
     snapshotSig = sig;
     view = { items: snapshot, storageError };
@@ -272,10 +278,22 @@ async function pollTick(): Promise<void> {
   if (count > 0) void flushShared();
 }
 
+function onSessionChange(): void {
+  snapshot = [];
+  snapshotSig = '';
+  snapshotOwner = currentOwnerId();
+  storageError = false;
+  view = { items: snapshot, storageError };
+  notifySubscribers();
+  void refreshShared();
+}
+
 /** Registers a subscriber; starts the shared poll timer on the first one, stops it on the last unsubscribe. */
 function subscribe(callback: () => void): () => void {
   subscribers.add(callback);
   if (timer === null) {
+    window.addEventListener('fleetops-mobile-session', onSessionChange);
+    window.addEventListener('storage', onSessionChange);
     timer = window.setInterval(() => {
       void pollTick();
     }, POLL_MS);
@@ -283,6 +301,8 @@ function subscribe(callback: () => void): () => void {
   return () => {
     subscribers.delete(callback);
     if (subscribers.size === 0 && timer !== null) {
+      window.removeEventListener('fleetops-mobile-session', onSessionChange);
+      window.removeEventListener('storage', onSessionChange);
       window.clearInterval(timer);
       timer = null;
       // Release Blob handles held by the shared snapshot once nobody is
@@ -296,7 +316,7 @@ function subscribe(callback: () => void): () => void {
 }
 
 function getSnapshot(): QueueView {
-  return view;
+  return snapshotOwner === currentOwnerId() ? view : SERVER_VIEW;
 }
 
 function getServerSnapshot(): QueueView {

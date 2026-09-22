@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { getPhotoStore } from '@/lib/photoStore';
+import { sanitizeRunnerImage } from '@/server/runnerAttachments';
 import type { Role } from '@/types/auth';
 
 const ALLOWED_ROLES: Role[] = [
@@ -59,11 +60,16 @@ export async function GET(
       );
     }
 
-    const buffer = await store.get(row.storage_path);
+    let buffer: Buffer;
+    try { buffer = await sanitizeRunnerImage(await store.get(row.storage_path)); }
+    catch { return NextResponse.json({ success: false, error: 'Invalid stored image' }, { status: 415 }); }
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
-        'Content-Type': row.mime_type ?? 'application/octet-stream',
+        'Content-Type': 'image/jpeg',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Content-Disposition': 'inline; filename="runner-photo.jpg"',
         'Cache-Control': 'private, max-age=60',
       },
     });

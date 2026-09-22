@@ -1,3 +1,4 @@
+import { getLinkedWebAccount, currentMobileRole } from '@/server/sessionAccount';
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import { db } from '@/server/db';
@@ -150,9 +151,15 @@ export async function GET(request: NextRequest) {
 
     const fullName = (name || email.split('@')[0]).slice(0, 255);
 
+    const linkedAccount = await getLinkedWebAccount(email);
+    const existingMobile = await db.mobileUser.findUnique({ where: { email } });
+    if ((linkedAccount && linkedAccount.status !== 'active') || (existingMobile && !existingMobile.active)) {
+      return fail(base, 'sso_account_inactive');
+    }
+
     const user = await db.mobileUser.upsert({
       where: { email },
-      update: { fullName, active: true, lastLoginAt: new Date() },
+      update: { fullName, lastLoginAt: new Date() },
       create: {
         email,
         fullName,
@@ -171,7 +178,7 @@ export async function GET(request: NextRequest) {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
-        role: user.role,
+        role: currentMobileRole(linkedAccount, user.role),
       }),
     ).toString('base64url');
 

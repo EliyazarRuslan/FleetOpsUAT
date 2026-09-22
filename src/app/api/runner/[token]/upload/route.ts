@@ -8,6 +8,8 @@ import {
   type PhotoKind,
 } from '@/lib/photoStore';
 
+import { sanitizeRunnerImage, signRunnerAttachment } from '@/server/runnerAttachments';
+
 type TokenRow = {
   token: string;
   job_id: string;
@@ -108,7 +110,10 @@ export async function POST(
     }
 
     const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    let buffer: Buffer;
+    try { buffer = await sanitizeRunnerImage(Buffer.from(arrayBuffer)); }
+    catch { return NextResponse.json({ success: false, error: 'Invalid image contents' }, { status: 400 }); }
+    if (buffer.length > MAX_PHOTO_BYTES) return NextResponse.json({ success: false, error: 'Image too large' }, { status: 413 });
 
     const store = getPhotoStore();
     const result = await store.put(
@@ -116,7 +121,7 @@ export async function POST(
       token,
       kindRaw as PhotoKind,
       buffer,
-      file.type,
+      'image/jpeg',
       vehicleNumber,
     );
 
@@ -124,6 +129,7 @@ export async function POST(
     return NextResponse.json({
       success: true,
       data: {
+        attachmentRef: await signRunnerAttachment({ ...result, mimeType: 'image/jpeg', kind: kindRaw as PhotoKind, jobId: row.job_id, token }),
         kind: kindRaw,
         storageType: result.storageType,
         storagePath: result.storagePath,

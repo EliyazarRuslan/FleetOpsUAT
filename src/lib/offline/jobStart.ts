@@ -43,6 +43,7 @@
  * dedupe the queue.
  */
 
+import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { MobileApiError } from '@/lib/mobile/client';
 import { submitOrQueue } from './submitOrQueue';
 
@@ -66,11 +67,11 @@ export type StartJobOutcome = { status: 'sent'; data: StartJobResponse } | { sta
  * prefixes in that order if either ever changes.
  */
 export function checkInQueueId(assignmentId: string): string {
-  return `${assignmentId}:check-in`;
+  return ownerScopedKey(`${assignmentId}:check-in`);
 }
 
 export function startQueueId(assignmentId: string, visitKey?: string): string {
-  return visitKey ? `${assignmentId}:start:${visitKey}` : `${assignmentId}:start`;
+  return ownerScopedKey(visitKey ? `${assignmentId}:start:${visitKey}` : `${assignmentId}:start`);
 }
 
 /** Check in to a job; `'queued'` when the write was parked for replay. */

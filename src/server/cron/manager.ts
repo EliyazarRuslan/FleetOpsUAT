@@ -13,7 +13,8 @@ import {
  *
  * Loads each job's schedule from fc_cron_settings (admin-configurable via
  * Settings → Scheduled Jobs), falling back to env vars / built-in defaults
- * when the table or row is missing. Re-reads the table every SYNC_INTERVAL_MS
+ * when a successful read has no row. Read failures retain current schedules.
+ * Re-reads the table every SYNC_INTERVAL_MS
  * and live-reschedules any job whose schedule / timezone / enabled flag
  * changed — no server restart needed after an admin edit.
  */
@@ -38,7 +39,7 @@ export type CronRunners = Record<string, () => Promise<void>>;
 
 let tableMissingWarned = false;
 
-async function loadDbConfigs(): Promise<Map<string, CronJobConfig>> {
+async function loadDbConfigs(): Promise<Map<string, CronJobConfig> | null> {
   const configs = new Map<string, CronJobConfig>();
   try {
     const pool = await getPool();
@@ -60,12 +61,13 @@ async function loadDbConfigs(): Promise<Map<string, CronJobConfig>> {
       if (!tableMissingWarned) {
         tableMissingWarned = true;
         console.warn(
-          '[cron] fc_cron_settings missing — run scripts/add-cron-settings.ts. Using env/default schedules.',
+          '[cron] fc_cron_settings missing — run scripts/add-cron-settings.ts. Keeping current schedules.',
         );
       }
     } else {
       console.error('[cron] failed to load fc_cron_settings — keeping current schedules:', err);
     }
+    return null;
   }
   return configs;
 }
@@ -109,6 +111,7 @@ export function startCronScheduler(runners: CronRunners): void {
 
   async function sync(): Promise<void> {
     const dbConfigs = await loadDbConfigs();
+    if (dbConfigs === null) return;
     for (const meta of CRON_JOBS) {
       const run = runners[meta.key];
       if (!run) {

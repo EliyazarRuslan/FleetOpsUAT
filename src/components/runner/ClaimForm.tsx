@@ -156,6 +156,7 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
           kind: p.kind,
           storageType: p.storageType,
           storagePath: p.storagePath,
+          attachmentRef: p.attachmentRef,
           mimeType: p.mimeType,
           sizeBytes: p.sizeBytes,
         })),

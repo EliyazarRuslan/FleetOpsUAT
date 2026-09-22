@@ -1,11 +1,22 @@
 /** @vitest-environment jsdom */
 // src/app/m/(app)/sync/page.test.tsx
 import '@testing-library/jest-dom/vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedItem } from '@/lib/offline/queue';
 import type { OfflineQueueState } from '@/lib/offline/useOfflineQueue';
 import SyncPage from './page';
+
+const { legacyCountMock } = vi.hoisted(() => ({ legacyCountMock: vi.fn<() => Promise<number>>() }));
+vi.mock('@/lib/offline/queue', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/offline/queue')>(),
+  legacyQueuedCount: legacyCountMock,
+}));
+let queryClient: QueryClient;
+function renderPage() {
+  return render(<QueryClientProvider client={queryClient}><SyncPage /></QueryClientProvider>);
+}
 
 const backMock = vi.fn();
 const replaceMock = vi.fn();
@@ -52,6 +63,8 @@ function makeQueueState(overrides: Partial<OfflineQueueState> = {}): OfflineQueu
 }
 
 beforeEach(() => {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  legacyCountMock.mockReset().mockResolvedValue(0);
   mockUseOfflineQueue.mockReset();
   // These are module-scope vi.fn()s (shared across the whole file, unlike
   // per-test fns built fresh in makeQueueState) — vi.restoreAllMocks() in
@@ -66,6 +79,7 @@ afterEach(() => {
   // this repo — clean up explicitly so each test starts from an empty
   // document (see FlashToast.test.tsx).
   cleanup();
+  queryClient.clear();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -73,10 +87,10 @@ afterEach(() => {
 describe('SyncPage — empty queue', () => {
   it('renders the empty-state copy and no "Retry all" control', () => {
     mockUseOfflineQueue.mockReturnValue(makeQueueState());
-    render(<SyncPage />);
+    renderPage();
 
-    expect(screen.getByText('Everything is synced')).toBeInTheDocument();
-    expect(screen.getByText('Nothing is waiting on this phone.')).toBeInTheDocument();
+    expect(screen.getByText('Your work is synced')).toBeInTheDocument();
+    expect(screen.getByText('Nothing is waiting for your account.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry all' })).not.toBeInTheDocument();
   });
 });
@@ -86,7 +100,7 @@ describe('SyncPage — pending/failed grouping in the header subtitle', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ online: true, pending: 2, failed: 0, items: [makeItem(), makeItem({ id: 'q-2' })] }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     expect(screen.getByText('2 waiting')).toBeInTheDocument();
   });
@@ -100,7 +114,7 @@ describe('SyncPage — pending/failed grouping in the header subtitle', () => {
         items: [makeItem(), makeItem({ id: 'q-2' }), makeItem({ id: 'q-3', failed: true })],
       }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     expect(screen.getByText('2 waiting · 1 need attention')).toBeInTheDocument();
   });
@@ -109,7 +123,7 @@ describe('SyncPage — pending/failed grouping in the header subtitle', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ online: false, pending: 4, items: [makeItem()] }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     expect(screen.getByText('Offline — 4 queued, will sync when back online')).toBeInTheDocument();
   });
@@ -120,7 +134,7 @@ describe('SyncPage — Retry all', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ online: false, pending: 2, items: [makeItem()] }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     expect(screen.getByRole('button', { name: 'Retry all' })).toBeDisabled();
   });
@@ -136,7 +150,7 @@ describe('SyncPage — Retry all', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ online: true, pending: 2, items: [makeItem()], retryAll }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     const button = screen.getByRole('button', { name: 'Retry all' });
     expect(button).not.toBeDisabled();
@@ -156,7 +170,7 @@ describe('SyncPage — Retry all', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ online: true, pending: 1, items: [makeItem()], retryAll }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry all' }));
 
@@ -176,7 +190,7 @@ describe('SyncPage — Retry all', () => {
         retryAll,
       }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry all' }));
 
@@ -191,7 +205,7 @@ describe('SyncPage — Retry all', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ online: true, pending: 1, items: [makeItem()], retryAll }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry all' }));
 
@@ -215,7 +229,7 @@ describe('SyncPage — session expired prompt', () => {
         items: [makeItem({ failed: true, lastStatus: 401, lastError: 'Unauthorized' })],
       }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     expect(screen.getByText('Session expired')).toBeInTheDocument();
 
@@ -228,7 +242,7 @@ describe('SyncPage — session expired prompt', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ pending: 1, items: [makeItem({ lastStatus: 500 })] }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     expect(screen.queryByText('Session expired')).not.toBeInTheDocument();
   });
@@ -241,7 +255,7 @@ describe('SyncPage — session expired prompt', () => {
         items: [makeItem({ kind: 'job-check-in', failed: true, lastStatus: 403, lastError: 'Forbidden' })],
       }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     expect(screen.queryByText('Session expired')).not.toBeInTheDocument();
   });
@@ -252,7 +266,7 @@ describe('SyncPage — storage error', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ storageError: true, pending: 1, items: [makeItem()] }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     expect(screen.getByText("Can't read the offline queue")).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Queued items' })).not.toBeInTheDocument();
@@ -270,7 +284,7 @@ describe('SyncPage — row actions reach the hook', () => {
         retryItem,
       }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     // Two "retry" buttons render (the header's "Retry all" and this row's
     // own action) — target the row's by its aria-label, which is derived
@@ -290,7 +304,7 @@ describe('SyncPage — row actions reach the hook', () => {
         discardItem,
       }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: /discard/i }));
 
@@ -303,10 +317,23 @@ describe('SyncPage — row actions reach the hook', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ pending: 1, items: [makeItem({ id: 'q-99' })], discardItem }),
     );
-    render(<SyncPage />);
+    renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: /discard/i }));
 
     expect(discardItem).not.toHaveBeenCalled();
   });
+});
+
+
+it('shows a count-only recovery notice for older captures without claiming they are synced', async () => {
+  legacyCountMock.mockResolvedValue(2);
+  mockUseOfflineQueue.mockReturnValue(makeQueueState());
+  renderPage();
+  expect(await screen.findByText('Older unsent work needs recovery')).toBeInTheDocument();
+  expect(screen.getByText(/This phone has 2 saved items/)).toBeInTheDocument();
+  expect(screen.getByText(/Contact the office with this phone for recovery/)).toBeInTheDocument();
+  expect(screen.getByText('No queued work for your account')).toBeInTheDocument();
+  expect(screen.queryByText('Your work is synced')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Retry all' })).not.toBeInTheDocument();
 });

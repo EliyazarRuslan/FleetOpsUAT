@@ -17,7 +17,7 @@ describe('checkInOrQueue', () => {
     submitOrQueueMock.mockResolvedValueOnce({ status: 'sent', data: { success: true } });
     await expect(checkInOrQueue('J9')).resolves.toBe('sent');
     expect(submitOrQueueMock).toHaveBeenCalledWith({
-      id: 'J9:check-in',
+      id: 'unowned:J9:check-in',
       url: '/api/mobile/assignments/J9/check-in',
       body: {},
       kind: 'job-check-in',
@@ -43,9 +43,9 @@ describe('startJobOrQueue', () => {
       .mockResolvedValueOnce({ status: 'sent', data: START_DATA });
     const outcome = await startJobOrQueue('J9');
     expect(outcome).toEqual({ status: 'sent', data: START_DATA });
-    expect(submitOrQueueMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ kind: 'job-check-in', id: 'J9:check-in' }));
+    expect(submitOrQueueMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ kind: 'job-check-in', id: 'unowned:J9:check-in' }));
     expect(submitOrQueueMock).toHaveBeenNthCalledWith(2, {
-      id: 'J9:start',
+      id: 'unowned:J9:start',
       url: '/api/mobile/assignments/J9/start',
       body: {},
       kind: 'job-start',
@@ -78,7 +78,7 @@ describe('startJobOrQueue', () => {
       .mockResolvedValueOnce({ status: 'sent', data: {} })
       .mockResolvedValueOnce({ status: 'sent', data: START_DATA });
     await startJobOrQueue('J9', { visitKey: '1' });
-    expect(submitOrQueueMock.mock.calls[1][0]).toMatchObject({ id: 'J9:start:1' });
+    expect(submitOrQueueMock.mock.calls[1][0]).toMatchObject({ id: 'unowned:J9:start:1' });
   });
 
   it('propagates a server rejection (403 / 409) unchanged', async () => {

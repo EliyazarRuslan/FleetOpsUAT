@@ -1111,6 +1111,7 @@ export default function DetailingFormPage() {
         url: '/api/mobile/detailing-reports',
         body: reportPayload,
         kind: 'detailing-report',
+        conflictOn409: true,
         // If this queues, clear the client id once the queue actually drains
         // it (flushQueue) rather than only on a live send — otherwise a
         // background drain would leave the id stuck, and a fresh mount later
@@ -1123,10 +1124,6 @@ export default function DetailingFormPage() {
         return;
       }
       if (outcome.status === 'conflict') {
-        // Unreachable in practice — this submit never sets `conflictOn409`
-        // — but `SubmitOutcome` carries the variant regardless, so this
-        // narrows the type before `.data` below and gives a clear failure
-        // if that assumption is ever wrong.
         throw new MobileApiError('Detailing report submission conflict — please retry', 409);
       }
       const res = outcome.data;

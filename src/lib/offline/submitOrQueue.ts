@@ -58,7 +58,8 @@
  * Photos are not sent through here; see `src/lib/mobile/photoUpload.ts`.
  */
 
-import { DEFAULT_WRITE_TIMEOUT_MS, MobileApiError, isOfflineError, mobileRequest } from '@/lib/mobile/client';
+import { ownerFromToken } from '@/lib/mobile/sessionOwner';
+import { getMobileToken, DEFAULT_WRITE_TIMEOUT_MS, MobileApiError, isOfflineError, mobileRequest } from '@/lib/mobile/client';
 import {
   enqueue,
   markInFlight,
@@ -137,12 +138,15 @@ function isBrowserOffline(): boolean {
 }
 
 export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
+  const token = getMobileToken();
+  const ownerId = ownerFromToken(token);
   const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
     try {
       await enqueue({
         id,
+        ownerId,
         url,
         method,
         kind,
@@ -176,11 +180,12 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
   // but a claim still cannot be held indefinitely, so that case falls back
   // to the default write timeout for the claim's TTL only.
   const requestTimeoutMs = timeoutMs === 0 ? DEFAULT_WRITE_TIMEOUT_MS : (timeoutMs ?? DEFAULT_WRITE_TIMEOUT_MS);
-  const claimed = await claimQueued(id, requestTimeoutMs + CLAIM_GRACE_MS).catch((err: unknown) => {
+  const claimed = await claimQueued(id, requestTimeoutMs + CLAIM_GRACE_MS, ownerId).catch((err: unknown) => {
     console.warn(`[submitOrQueue] failed to claim queued twin for ${kind} ${id}:`, err);
     return null;
   });
   try {
+    if (getMobileToken() !== token) return queueIt();
     const data = await mobileRequest<T>(url, { method, body, timeoutMs });
     // A prior attempt with this id may have timed out AFTER the server applied
     // it and been queued. The server now holds this newer body, so drop the
@@ -188,7 +193,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     // is an upsert with no dedupe). No-op when nothing is queued. The claimed
     // stamp (undefined if nothing was claimed) guards against removing a
     // record this call no longer owns — see the module doc.
-    await removeQueued(id, claimed?.claimedUntil).catch((err: unknown) => {
+    await removeQueued(id, claimed?.claimedUntil, ownerId).catch((err: unknown) => {
       // On a device with no IndexedDB at all, this "cleanup" fails on every
       // single successful submit (nothing was ever queued) — that's not an
       // error worth surfacing, just a quieter warn.
@@ -210,7 +215,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     throw err;
   } finally {
     clearInFlight(id);
-    await releaseClaim(id, claimed?.claimedUntil).catch((err: unknown) => {
+    await releaseClaim(id, claimed?.claimedUntil, ownerId).catch((err: unknown) => {
       console.warn(`[submitOrQueue] failed to release claim for ${kind} ${id}:`, err);
     });
   }

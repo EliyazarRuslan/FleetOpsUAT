@@ -96,7 +96,7 @@ describe('sw-replay: no session', () => {
 
 describe('sw-replay: with a mirrored token', () => {
   beforeEach(async () => {
-    await idbStorage.setItem(MIRRORED_TOKEN_KEY, 'worker-tok');
+    await idbStorage.setItem(MIRRORED_TOKEN_KEY, 'e30.eyJzdWIiOiJ0ZXN0LW93bmVyIiwidHlwZSI6Im1vYmlsZSJ9.signature');
   });
 
   it('sends a queued item, deletes it on success, and appends its scope to the drained-scopes list', async () => {
@@ -108,7 +108,7 @@ describe('sw-replay: with a mirrored token', () => {
 
     expect(result).toEqual({ incomplete: false });
     expect(await listQueued()).toEqual([]);
-    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBe(JSON.stringify(['breakdown:job-1']));
+    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBe(JSON.stringify([{ ownerId: 'test-owner', scope: 'breakdown:job-1' }]));
   });
 
   it('does not clobber a fresh resubmission that reused the same id while the worker was mid-send', async () => {
@@ -147,7 +147,7 @@ describe('sw-replay: with a mirrored token', () => {
     await swReplay.replay();
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer worker-tok');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer e30.eyJzdWIiOiJ0ZXN0LW93bmVyIiwidHlwZSI6Im1vYmlsZSJ9.signature');
   });
 
   it('skips an item still held by another replayer (page or a concurrent sync)', async () => {
@@ -225,7 +225,7 @@ describe('sw-replay: with a mirrored token', () => {
 
     expect(result).toEqual({ incomplete: false });
     expect(await listQueued()).toEqual([]);
-    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBe(JSON.stringify(['breakdown:job-1']));
+    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBe(JSON.stringify([{ ownerId: 'test-owner', scope: 'breakdown:job-1' }]));
   });
 
   it('reports incomplete: true and stops the batch on a network error', async () => {
@@ -268,5 +268,53 @@ describe('sw-replay: with a mirrored token', () => {
     syncHandlers[0]({ tag: 'some-other-tag', waitUntil: (p) => { waited = p; } });
     expect(waited).toBeUndefined();
     expect(syncRegister).not.toHaveBeenCalled();
+  });
+});
+
+vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner' }));
+
+
+describe('worker ownership boundaries', () => {
+  const token = (owner: string) => `e30.${Buffer.from(JSON.stringify({ sub: owner, type: 'mobile' })).toString('base64url')}.signature`;
+
+  it('skips other owners and ownerless legacy records, replaying only its token owner', async () => {
+    await enqueue(makeItem('owned-a', { ownerId: 'A' }));
+    await enqueue(makeItem('owned-b', { ownerId: 'B' }));
+    await enqueue(makeItem('legacy-worker', { ownerId: null }));
+    await idbStorage.setItem(MIRRORED_TOKEN_KEY, token('B'));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/mobile/things/owned-b');
+    expect(await listQueued('A')).toHaveLength(1);
+    expect(await listQueued('B')).toEqual([]);
+    await expect(enqueue(makeItem('legacy-worker'))).rejects.toThrow(/owner/);
+    await clearQueue('A');
+  });
+
+  it('stops after the current A request when B logs in during replay', async () => {
+    await enqueue(makeItem('switch-a1', { ownerId: 'A' }));
+    await enqueue(makeItem('switch-a2', { ownerId: 'A' }));
+    await idbStorage.setItem(MIRRORED_TOKEN_KEY, token('A'));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await idbStorage.setItem(MIRRORED_TOKEN_KEY, token('B'));
+      return new Response('{}');
+    });
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    expect(await listQueued('A')).toEqual([expect.objectContaining({ id: 'switch-a2' })]);
+    await clearQueue('A');
+  });
+
+  it('retains a rejected detailing report queued before conflictOn409 was set', async () => {
+    await enqueue(makeItem('old-report', { url: '/api/mobile/detailing-reports', scope: 'detailing:old' }));
+    await idbStorage.setItem(MIRRORED_TOKEN_KEY, token('test-owner'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"code":"JOB_COMPLETED"}', { status: 409 }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(await listQueued()).toEqual([expect.objectContaining({ id: 'old-report', failed: true, lastStatus: 409 })]);
+    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBeNull();
   });
 });

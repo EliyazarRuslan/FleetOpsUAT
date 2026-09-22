@@ -255,6 +255,24 @@ describe('cancel', () => {
 });
 
 describe('startInstance idempotency & race', () => {
+  it('rolls back instance and start action when the domain submission projector fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    repo.getOpenInstanceForObject.mockResolvedValue(null);
+    repo.getActiveProcessByObject.mockResolvedValue({ id: 1 });
+    repo.listSteps.mockResolvedValue([makeStep()]);
+    repo.insertInstance.mockResolvedValue(makeInstance());
+    const onStart = vi.fn().mockRejectedValue(new Error('Bill no longer DRAFT'));
+    projectionsMock.getProjection.mockReturnValue({ onStart });
+    const result = await startInstance({ objectType: 'CUSTOMER_BILL', objectId: '5', initiatedBy: 7 });
+    expect(result.success).toBe(false);
+    expect(repo.insertAction).toHaveBeenCalled();
+    expect(onStart).toHaveBeenCalled();
+    expect(fakeTx.rollback).toHaveBeenCalledOnce();
+    expect(fakeTx.commit).not.toHaveBeenCalled();
+    expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
   it('an already-open instance short-circuits without opening a transaction', async () => {
     const existing = makeInstance({ id: 2 });
     repo.getOpenInstanceForObject.mockResolvedValue(existing);

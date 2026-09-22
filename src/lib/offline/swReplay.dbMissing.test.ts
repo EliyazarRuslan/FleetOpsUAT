@@ -46,12 +46,13 @@ describe('sw-replay: never creates or migrates the page schema', () => {
     // creates it normally afterwards.
     await enqueue({
       id: 'after',
+      ownerId: 'test-owner',
       url: '/api/mobile/things/after',
       method: 'POST',
       body: {},
       kind: 'thing',
       createdAt: Date.now(),
     });
-    expect(await listQueued()).toHaveLength(1);
+    expect(await listQueued('test-owner')).toHaveLength(1);
   });
 });

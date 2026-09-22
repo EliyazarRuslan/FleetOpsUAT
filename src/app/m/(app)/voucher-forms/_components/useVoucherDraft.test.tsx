@@ -70,7 +70,7 @@ function makeForm(overrides: Partial<VehicleVoucherForm> = {}): VehicleVoucherFo
 
 function queueItem(overrides: Partial<QueuedItem> = {}): QueuedItem {
   return {
-    id: 'voucher:7:draft',
+    id: 'unowned:voucher:7:draft',
     url: '/api/mobile/voucher-forms/7',
     method: 'PATCH',
     body: {},
@@ -119,11 +119,11 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     });
 
     expect(setItemMock).toHaveBeenCalledWith(
-      'voucher-draft:7',
+      'unowned:voucher-draft:7',
       expect.stringContaining('"mileage":"1000"'),
     );
     expect(submitOrQueueMock).toHaveBeenCalledWith({
-      id: 'voucher:7:draft',
+      id: 'unowned:voucher:7:draft',
       url: '/api/mobile/voucher-forms/7',
       method: 'PATCH',
       body: { formData: { mileage: '1000' } },
@@ -132,7 +132,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     });
     expect(result.current.savedFlash).toBe(true);
     expect(result.current.savedOffline).toBe(false);
-    expect(removeItemMock).toHaveBeenCalledWith('voucher-draft:7');
+    expect(removeItemMock).toHaveBeenCalledWith('unowned:voucher-draft:7');
   });
 
   it('coalesces rapid edits into a single autosave (last write wins)', async () => {
@@ -242,7 +242,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
 
     expect(result.current.locked).toBe(true);
     expect(result.current.isDraft).toBe(false);
-    expect(removeItemMock).toHaveBeenCalledWith('voucher-draft:7');
+    expect(removeItemMock).toHaveBeenCalledWith('unowned:voucher-draft:7');
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mobile-voucher-form', '7'] });
   });
 
@@ -732,12 +732,12 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     });
 
     expect(setItemMock).toHaveBeenCalledWith(
-      'voucher-draft:7',
+      'unowned:voucher-draft:7',
       expect.stringContaining('"mileage":"typed-then-left"'),
     );
     expect(submitOrQueueMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: 'voucher:7:draft',
+        id: 'unowned:voucher:7:draft',
         url: '/api/mobile/voucher-forms/7',
         method: 'PATCH',
         body: { formData: { mileage: 'typed-then-left' } },

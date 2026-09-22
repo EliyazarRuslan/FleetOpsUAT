@@ -2,11 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ProjectionContext } from './index';
 
 const m = vi.hoisted(() => ({
+  onBillSubmitted: vi.fn(),
   onBillApproved: vi.fn(),
   onBillRejected: vi.fn(),
 }));
 
 vi.mock('@/server/customerBills', () => ({
+  onBillSubmitted: m.onBillSubmitted,
   onBillApproved: m.onBillApproved,
   onBillRejected: m.onBillRejected,
 }));
@@ -37,7 +39,7 @@ describe('customerBillProjector.onApprove', () => {
   it('forwards ctx.request by reference as the third argument to onBillApproved', async () => {
     const ctx = makeCtx();
 
-    await customerBillProjector.onApprove!('5', ctx);
+    await customerBillProjector.onComplete!('approved', '5', ctx);
 
     expect(m.onBillApproved).toHaveBeenCalledWith(5, 7, fakeRequest);
     expect(m.onBillApproved.mock.calls[0][2]).toBe(fakeRequest);
@@ -48,7 +50,7 @@ describe('customerBillProjector.onApprove', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     m.onBillApproved.mockRejectedValueOnce(new Error('bill not in SUBMITTED state'));
 
-    await expect(customerBillProjector.onApprove!('5', ctx)).rejects.toThrow(
+    await expect(customerBillProjector.onComplete!('approved', '5', ctx)).rejects.toThrow(
       'bill not in SUBMITTED state',
     );
 
@@ -59,7 +61,7 @@ describe('customerBillProjector.onApprove', () => {
   it('is a no-op for a non-numeric objectId — onBillApproved is never called', async () => {
     const ctx = makeCtx();
 
-    await expect(customerBillProjector.onApprove!('abc', ctx)).resolves.toBeUndefined();
+    await expect(customerBillProjector.onComplete!('approved', 'abc', ctx)).resolves.toBeUndefined();
 
     expect(m.onBillApproved).not.toHaveBeenCalled();
   });
@@ -69,7 +71,7 @@ describe('customerBillProjector.onReject', () => {
   it('forwards ctx.request by reference as the fourth argument to onBillRejected', async () => {
     const ctx = makeCtx();
 
-    await customerBillProjector.onReject!('5', ctx);
+    await customerBillProjector.onComplete!('rejected', '5', ctx);
 
     expect(m.onBillRejected).toHaveBeenCalledWith(5, 7, 'Late fee', fakeRequest);
     expect(m.onBillRejected.mock.calls[0][3]).toBe(fakeRequest);
@@ -80,7 +82,7 @@ describe('customerBillProjector.onReject', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     m.onBillRejected.mockRejectedValueOnce(new Error('bill not in SUBMITTED state'));
 
-    await expect(customerBillProjector.onReject!('5', ctx)).rejects.toThrow(
+    await expect(customerBillProjector.onComplete!('rejected', '5', ctx)).rejects.toThrow(
       'bill not in SUBMITTED state',
     );
 
@@ -91,8 +93,19 @@ describe('customerBillProjector.onReject', () => {
   it('is a no-op for a non-numeric objectId — onBillRejected is never called', async () => {
     const ctx = makeCtx();
 
-    await expect(customerBillProjector.onReject!('abc', ctx)).resolves.toBeUndefined();
+    await expect(customerBillProjector.onComplete!('rejected', 'abc', ctx)).resolves.toBeUndefined();
 
     expect(m.onBillRejected).not.toHaveBeenCalled();
   });
+});
+
+it('keeps intermediate approval pending, then projects final rejection', async () => {
+  await customerBillProjector.onApprove?.('5', makeCtx());
+  expect(m.onBillApproved).not.toHaveBeenCalled();
+  await customerBillProjector.onComplete?.('rejected', '5', makeCtx());
+  expect(m.onBillRejected).toHaveBeenCalledWith(5, 7, 'Late fee', fakeRequest);
+});
+it('submits inside the workflow start transaction', async () => {
+  await customerBillProjector.onStart?.('5', makeCtx());
+  expect(m.onBillSubmitted).toHaveBeenCalledWith(5, fakeRequest);
 });

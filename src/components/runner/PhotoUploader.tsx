@@ -6,6 +6,7 @@ export interface UploadedPhoto {
   kind: string;
   storageType: 'LOCAL' | 'ONEDRIVE';
   storagePath: string;
+  attachmentRef: string;
   mimeType?: string;
   sizeBytes?: number;
   previewUrl: string;
@@ -104,6 +105,7 @@ export default function PhotoUploader({
         kind: d.kind,
         storageType: d.storageType,
         storagePath: d.storagePath,
+        attachmentRef: d.attachmentRef,
         mimeType: d.mimeType,
         sizeBytes: d.sizeBytes,
         previewUrl: URL.createObjectURL(compressed),

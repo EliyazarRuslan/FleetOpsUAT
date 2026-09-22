@@ -31,7 +31,8 @@ export function setMobileToken(token: string): void {
   }
   // Mirror into IndexedDB so a service worker (no localStorage access) can
   // attach the bearer token when it replays the queue via Background Sync.
-  void mirrorToken(token);
+  window.dispatchEvent(new Event('fleetops-mobile-session'));
+  void mirrorToken(token).catch((error) => console.error('[auth] failed to mirror token', error));
 }
 
 export function clearMobileToken(): void {
@@ -41,7 +42,8 @@ export function clearMobileToken(): void {
   } catch {
     // ignore
   }
-  void clearMirroredToken();
+  window.dispatchEvent(new Event('fleetops-mobile-session'));
+  void clearMirroredToken().catch((error) => console.error('[auth] failed to clear mirrored token', error));
 }
 
 /** Thrown on a non-2xx / `success:false` API response. */

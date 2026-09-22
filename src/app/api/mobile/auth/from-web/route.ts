@@ -1,3 +1,4 @@
+import { getLinkedWebAccount } from '@/server/sessionAccount';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { signMobileToken } from '@/lib/mobile-auth';
@@ -71,12 +72,17 @@ export async function GET(request: NextRequest) {
       ? webUser.role
       : DEFAULT_MOBILE_ROLE;
 
+    const linkedAccount = await getLinkedWebAccount(email);
+    const existingMobile = await db.mobileUser.findUnique({ where: { email } });
+    if ((linkedAccount && linkedAccount.status !== 'active') || (existingMobile && !existingMobile.active)) {
+      return NextResponse.json({ success: false, error: 'Account disabled' }, { status: 401 });
+    }
+
     const user = await db.mobileUser.upsert({
       where: { email },
       // On subsequent logins, correct a previously-stored localpart when the web
       // full name is known (never clobber with a null).
       update: {
-        active: true,
         lastLoginAt: new Date(),
         role: mobileRole,
         ...(webFullName ? { fullName: webFullName } : {}),

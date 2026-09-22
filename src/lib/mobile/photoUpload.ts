@@ -1,3 +1,4 @@
+import { ownerFromToken } from './sessionOwner';
 import { enqueue, isPermanentRejection } from '@/lib/offline/queue';
 import { genId } from '@/lib/mobile/client';
 
@@ -156,13 +157,15 @@ export async function uploadOrQueuePhotosDetailed(
 ): Promise<PhotoUploadResult> {
   if (photos.length === 0) return { urls: [], queued: 0, rejected: [] };
 
+  const ownerId = ownerFromToken(token);
+
   // Already offline, or no session token to authenticate with → queue
   // everything up front, skip the network round-trips.
   if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     const parked = await Promise.all(
       photos.map((p) => {
         const clientPhotoId = genId();
-        return queuePhoto(p, withPhotoId(fields, clientPhotoId), clientPhotoId);
+        return queuePhoto(p, withPhotoId(fields, clientPhotoId), clientPhotoId, ownerId);
       }),
     );
     // `queuePhoto` never throws (see its own doc), so `queued` only counts
@@ -223,11 +226,11 @@ export async function uploadOrQueuePhotosDetailed(
             // Parking itself never throws — if it still can't be parked
             // (e.g. IndexedDB quota), that's already logged inside; either
             // way this photo is reported as rejected with its true status.
-            await queuePhotoRefused(p, res.status, sentFields, clientPhotoId);
+            await queuePhotoRefused(p, res.status, sentFields, clientPhotoId, ownerId);
             return { rejected: res.status };
           }
           console.warn(`[photo upload] transient HTTP ${res.status} — queued for replay`);
-          const parked = await queuePhoto(p, sentFields, clientPhotoId);
+          const parked = await queuePhoto(p, sentFields, clientPhotoId, ownerId);
           // If parking a "just retry later" photo itself failed, it is NOT
           // actually queued — report it as rejected (with the HTTP status
           // that triggered the queue attempt) so it isn't silently lost.
@@ -238,20 +241,20 @@ export async function uploadOrQueuePhotosDetailed(
         console.error(
           `[photo upload] malformed response (HTTP ${res.status}) for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
         );
-        await queuePhotoRefused(p, res.status, sentFields, clientPhotoId);
+        await queuePhotoRefused(p, res.status, sentFields, clientPhotoId, ownerId);
         return { rejected: res.status };
       } catch (err) {
         // Connection dropped mid-upload, or our timeout fired — stash it
         // rather than lose the photo.
         if (shouldQueue(err)) {
-          const parked = await queuePhoto(p, sentFields, clientPhotoId);
+          const parked = await queuePhoto(p, sentFields, clientPhotoId, ownerId);
           return parked ? { queued: true } : { rejected: 0 };
         }
         console.error(
           `[photo upload] unexpected error for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
           err,
         );
-        await queuePhotoRefused(p, 0, sentFields, clientPhotoId);
+        await queuePhotoRefused(p, 0, sentFields, clientPhotoId, ownerId);
         return { rejected: 0 };
       }
     }),
@@ -322,10 +325,12 @@ async function queuePhoto(
   p: PickedPhoto,
   fields: Record<string, string>,
   clientPhotoId: string,
+  ownerId: string | null,
 ): Promise<boolean> {
   try {
     await enqueue({
       id: clientPhotoId,
+      ownerId,
       url: '/api/mobile/photos',
       method: 'POST',
       kind: 'mobile-photo',
@@ -354,12 +359,14 @@ async function queuePhotoRefused(
   status: number,
   fields: Record<string, string>,
   clientPhotoId: string,
+  ownerId: string | null,
 ): Promise<boolean> {
   const now = Date.now();
   try {
     await enqueue(
       {
         id: clientPhotoId,
+        ownerId,
         url: '/api/mobile/photos',
         method: 'POST',
         kind: 'mobile-photo',

@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // rules rather than a stubbed predicate.
 const m = vi.hoisted(() => ({
   findFirst: vi.fn(),
+  lockVehicle: vi.fn(),
   transaction: vi.fn(),
   txStatusUpdateMany: vi.fn(),
   txStatusCreate: vi.fn(),
@@ -32,12 +33,14 @@ import { changeVehicleStatus } from './vehicleStatusChange';
 // can assert on, and propagates a thrown error the same way Prisma would after
 // rolling back.
 const tx = {
-  vehicleStatus: { updateMany: m.txStatusUpdateMany, create: m.txStatusCreate },
+   $queryRaw: m.lockVehicle,
+  vehicleStatus: { findFirst: m.findFirst, updateMany: m.txStatusUpdateMany, create: m.txStatusCreate },
   vehicleEvent: { create: m.txEventCreate },
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.lockVehicle.mockResolvedValue([{ id: "V-1" }]);
   m.transaction.mockImplementation(async (cb: (t: typeof tx) => unknown) => cb(tx));
   m.txStatusUpdateMany.mockResolvedValue({ count: 1 });
   m.txStatusCreate.mockResolvedValue({ id: 'STATUS-1' });
@@ -124,7 +127,7 @@ describe('changeVehicleStatus — initial status (no previous)', () => {
 });
 
 describe('changeVehicleStatus — invalid transition', () => {
-  it('throws (real transition table) and never opens a transaction or pushes', async () => {
+  it('throws inside the protected transaction without writing or pushing', async () => {
     // WORKSHOP → SHORT_TERM is not an allowed transition.
     m.findFirst.mockResolvedValue({ code: 'WORKSHOP' });
 
@@ -132,7 +135,7 @@ describe('changeVehicleStatus — invalid transition', () => {
       changeVehicleStatus({ vehicleId: 'V-3', newCode: 'SHORT_TERM', actorUserId: 1 }),
     ).rejects.toThrow('Invalid transition: WORKSHOP → SHORT_TERM');
 
-    expect(m.transaction).not.toHaveBeenCalled();
+    expect(m.txStatusCreate).not.toHaveBeenCalled();
     expect(m.pushStatusChanged).not.toHaveBeenCalled();
   });
 });
@@ -199,3 +202,11 @@ describe('changeVehicleStatus — unknown vehicle', () => {
     expect(m.pushStatusChanged).not.toHaveBeenCalled();
   });
 });
+
+ it('locks the stable vehicle before reading or validating its current state', async () => {
+  m.findFirst.mockResolvedValue({ code: 'WORKSHOP' });
+  await expect(changeVehicleStatus({vehicleId:'V-1', newCode:'SHORT_TERM',actorUserId:1})).rejects.toThrow('Invalid transition');
+  expect(m.lockVehicle).toHaveBeenCalledOnce();
+  expect(m.lockVehicle.mock.invocationCallOrder[0]).toBeLessThan(m.findFirst.mock.invocationCallOrder[0]);
+  expect(m.transaction.mock.invocationCallOrder[0]).toBeLessThan(m.findFirst.mock.invocationCallOrder[0]);
+ });

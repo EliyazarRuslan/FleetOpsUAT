@@ -15,11 +15,14 @@ import { db } from '@/server/db';
 import type { MobileUser } from '@prisma/client';
 import { getMobileJwtSecret } from '@/lib/jwt-secrets';
 
+import { getLinkedWebAccount, credentialVersion, currentMobileRole } from '@/server/sessionAccount';
+
 export interface MobilePayload {
   sub: string; // mobileUser.id
   email: string;
   role: string;
   type: 'mobile';
+  credentialVersion: string;
 }
 
 const MOBILE_TOKEN_EXPIRY = '30d';
@@ -32,11 +35,14 @@ export async function comparePassword(
 }
 
 export async function signMobileToken(user: MobileUser): Promise<string> {
+  const account = await getLinkedWebAccount(user.email);
+  if (!user.active || (account && account.status !== 'active')) throw new Error('Account disabled');
   const payload: MobilePayload = {
     sub: user.id,
     email: user.email,
-    role: user.role,
+    role: currentMobileRole(account, user.role),
     type: 'mobile',
+    credentialVersion: credentialVersion(user.passwordHash, account?.password_hash ?? ''),
   };
 
   return new SignJWT(payload as unknown as Record<string, unknown>)
@@ -85,8 +91,12 @@ export async function getMobileUserFromRequest(
   try {
     const user = await db.mobileUser.findUnique({ where: { id: payload.sub } });
     if (!user || !user.active) return null;
-    return user;
-  } catch {
+    const account = await getLinkedWebAccount(user.email);
+    if (account && account.status !== 'active') return null;
+    if (payload.credentialVersion !== credentialVersion(user.passwordHash, account?.password_hash ?? '')) return null;
+    return { ...user, role: currentMobileRole(account, user.role) };
+  } catch (error) {
+    console.error('[mobile-auth] account lookup failed:', error);
     return null;
   }
 }

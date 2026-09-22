@@ -226,7 +226,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
 
         <div className="flex items-center gap-2">
           <StatusBadge status={bill.status} />
-          {bill.status === 'SUBMITTED' && (
+          {bill.status === 'SUBMITTED' && bill.workflowStatus && (
             <span className="text-xs text-neutral-500 italic">awaiting approver</span>
           )}
         </div>
@@ -313,6 +313,27 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
 /* Status-driven action bar                                            */
 /* ------------------------------------------------------------------ */
 
+function SubmittedBillActions({ bill, working, canSubmit, onSubmit }: {
+  bill: CustomerBillDto;
+  working: boolean;
+  canSubmit: boolean;
+  onSubmit: () => void;
+}) {
+  if (!bill.workflowStatus) {
+    return (
+      <div className="space-y-3 border-t border-[var(--color-warm-border)] pt-4">
+        <p className="text-sm text-[var(--color-warning)]">Approval could not be found. Retry submission to check or start approval.</p>
+        <Button onClick={onSubmit} loading={working} disabled={!canSubmit} title={canSubmit ? undefined : 'Not permitted for your role'}>Retry submission</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
+      Submitted — awaiting approver. Approval happens in <span className="font-semibold">My Approvals</span>.
+    </div>
+  );
+}
+
 function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit, onMarkBilled, onMarkPaid, onAddClaims }: BillBodyProps) {
   const notPermittedTitle = 'Not permitted for your role';
   if (bill.status === 'DRAFT') {
@@ -334,11 +355,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
   }
 
   if (bill.status === 'SUBMITTED') {
-    return (
-      <div className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
-        Submitted — awaiting approver. Approval happens in <span className="font-semibold">My Approvals</span>.
-      </div>
-    );
+    return <SubmittedBillActions bill={bill} working={working} canSubmit={canDo('submit')} onSubmit={onSubmit} />;
   }
 
   if (bill.status === 'APPROVED') {

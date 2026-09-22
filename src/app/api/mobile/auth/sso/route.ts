@@ -1,3 +1,4 @@
+import { getLinkedWebAccount, currentMobileRole } from '@/server/sessionAccount';
 /**
  * Mobile SSO endpoint.
  *
@@ -131,11 +132,16 @@ export async function POST(request: NextRequest) {
     // cannot log in via /api/mobile/auth/login because comparePassword on the
     // sentinel will always fail.
     const SSO_SENTINEL = 'sso:azure-ad';
+    const linkedAccount = await getLinkedWebAccount(email);
+    const existingMobile = await db.mobileUser.findUnique({ where: { email } });
+    if ((linkedAccount && linkedAccount.status !== 'active') || (existingMobile && !existingMobile.active)) {
+      return NextResponse.json({ success: false, error: 'Account disabled' }, { status: 401 });
+    }
+
     const user = await db.mobileUser.upsert({
       where: { email },
       update: {
         fullName,
-        active: true,
         lastLoginAt: new Date(),
       },
       create: {
@@ -165,7 +171,7 @@ export async function POST(request: NextRequest) {
           id: user.id,
           email: user.email,
           fullName: user.fullName,
-          role: user.role,
+          role: currentMobileRole(linkedAccount, user.role),
         },
       },
     });

@@ -65,7 +65,7 @@ const QUEUE_STORE = 'queue';
 const SESSION_DB = 'fleetops-query-cache';
 const SESSION_DB_VERSION = 1; // Must match src/lib/offline/idbStorage.ts's DB_VERSION.
 const SESSION_STORE = 'kv';
-const TOKEN_KEY = 'fleetops_mobile_token'; // src/lib/mobile/sessionMirror.ts's MIRRORED_TOKEN_KEY.
+const TOKEN_KEY = 'fleetops_mobile_token_v2'; // src/lib/mobile/sessionMirror.ts's MIRRORED_TOKEN_KEY.
 const DRAINED_SCOPES_KEY = 'fleetops_drained_scopes'; // Swept by src/lib/mobile/auth.tsx on session restore.
 
 const SYNC_TAG = 'fleetops-flush'; // Must match src/lib/offline/backgroundSync.ts's BACKGROUND_SYNC_TAG.
@@ -92,6 +92,15 @@ function reqToPromise(req) {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+}
+
+function ownerFromToken(token) {
+  try {
+    const [, encoded] = token.split('.');
+    if (!encoded) return null;
+    const payload = JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')));
+    return payload.type === 'mobile' && typeof payload.sub === 'string' && payload.sub.length ? payload.sub : null;
+  } catch { return null; }
 }
 
 async function readToken(sessionDb) {
@@ -148,7 +157,7 @@ async function listItems(queueDb) {
  * `claimedUntil` (returning the stamped copy) when the item exists and is
  * not already claimed by a still-live stamp. Returns `null` otherwise.
  */
-function claimItem(queueDb, id, ttlMs) {
+function claimItem(queueDb, id, ttlMs, ownerId) {
   return new Promise((resolve, reject) => {
     const tx = queueDb.transaction(QUEUE_STORE, 'readwrite');
     const store = tx.objectStore(QUEUE_STORE);
@@ -156,7 +165,7 @@ function claimItem(queueDb, id, ttlMs) {
     let claimed = null;
     getReq.onsuccess = () => {
       const existing = getReq.result;
-      if (!existing) return;
+      if (!existing || !ownerId || existing.ownerId !== ownerId) return;
       const now = Date.now();
       if (existing.claimedUntil && existing.claimedUntil > now) return;
       const stamped = Object.assign({}, existing, { claimedUntil: now + ttlMs });
@@ -171,14 +180,14 @@ function claimItem(queueDb, id, ttlMs) {
 }
 
 /** Mirrors `queue.ts`'s `releaseClaim`: strips `claimedUntil`. No-op if the item is gone. */
-function releaseItem(queueDb, id) {
+function releaseItem(queueDb, id, ownerId, claimedUntil) {
   return new Promise((resolve, reject) => {
     const tx = queueDb.transaction(QUEUE_STORE, 'readwrite');
     const store = tx.objectStore(QUEUE_STORE);
     const getReq = store.get(id);
     getReq.onsuccess = () => {
       const existing = getReq.result;
-      if (!existing) return;
+      if (!existing || existing.ownerId !== ownerId || existing.claimedUntil !== claimedUntil) return;
       store.put(withoutClaim(existing));
     };
     getReq.onerror = () => reject(getReq.error);
@@ -222,9 +231,9 @@ function updateItem(queueDb, id, fn) {
  * claimed the item, `fn` is skipped and the write becomes a no-op (logged
  * at `debug`, not an error).
  */
-function guardStamp(id, expectedClaimedUntil, fn) {
+function guardStamp(id, expectedClaimedUntil, ownerId, fn) {
   return (current) => {
-    if (current.claimedUntil !== expectedClaimedUntil) {
+    if (current.ownerId !== ownerId || current.claimedUntil !== expectedClaimedUntil) {
       console.debug('[sw-replay] skip write-back for', id, '— claim stamp mismatch (record changed since this worker claimed it)');
       return null;
     }
@@ -238,7 +247,7 @@ function guardStamp(id, expectedClaimedUntil, fn) {
  * mirrors `queue.ts`'s `removeQueued`. Resolves `true` when an item was
  * actually deleted.
  */
-function deleteItem(queueDb, id, expectedClaimedUntil) {
+function deleteItem(queueDb, id, expectedClaimedUntil, ownerId) {
   return new Promise((resolve, reject) => {
     const tx = queueDb.transaction(QUEUE_STORE, 'readwrite');
     const store = tx.objectStore(QUEUE_STORE);
@@ -251,7 +260,7 @@ function deleteItem(queueDb, id, expectedClaimedUntil) {
       getReq.onsuccess = () => {
         const existing = getReq.result;
         if (!existing) return; // already gone.
-        if (existing.claimedUntil !== expectedClaimedUntil) {
+        if (existing.ownerId !== ownerId || existing.claimedUntil !== expectedClaimedUntil) {
           console.debug('[sw-replay] skip removing', id, '— claim stamp mismatch (record changed since this worker claimed it)');
           return;
         }
@@ -342,7 +351,8 @@ async function replay() {
     }
 
     const token = await readToken(sessionDb).catch(() => null);
-    if (!token) return { incomplete: false }; // logged out — the page's own flush handles re-login recovery.
+    const ownerId = ownerFromToken(token);
+    if (!ownerId) return { incomplete: false }; // logged out — the page's own flush handles re-login recovery.
 
     try {
       queueDb = await openDb(QUEUE_DB, QUEUE_DB_VERSION);
@@ -350,7 +360,7 @@ async function replay() {
       return { incomplete: false }; // the page hasn't created its queue DB yet.
     }
 
-    const items = await listItems(queueDb);
+    const items = (await listItems(queueDb)).filter((item) => item.ownerId === ownerId);
     const batch = items.slice(0, MAX_ITEMS_PER_SYNC);
     let stoppedOnNetworkError = false;
 
@@ -362,16 +372,20 @@ async function replay() {
       // below always has time to land before the stamp could naturally
       // expire (see the module doc). A worker killed mid-send just leaves
       // the item claimed until then — a bounded delay, not a bug.
-      const claimed = await claimItem(queueDb, snapshot.id, SYNC_TIMEOUT_MS + CLAIM_GRACE_MS).catch((err) => {
+      const claimed = await claimItem(queueDb, snapshot.id, SYNC_TIMEOUT_MS + CLAIM_GRACE_MS, ownerId).catch((err) => {
         console.error('[sw-replay] failed to claim item', snapshot.id, err);
         return null;
       });
       if (!claimed) continue;
       if (claimed.failed) {
-        await releaseItem(queueDb, claimed.id).catch(() => undefined);
+        await releaseItem(queueDb, claimed.id, ownerId, claimed.claimedUntil).catch(() => undefined);
         continue;
       }
 
+      if (await readToken(sessionDb) !== token) {
+        await updateItem(queueDb, claimed.id, guardStamp(claimed.id, claimed.claimedUntil, ownerId, withoutClaim));
+        break;
+      }
       let res;
       try {
         res = await fetch(claimed.url, buildInit(claimed, token));
@@ -382,14 +396,14 @@ async function replay() {
         await updateItem(
           queueDb,
           claimed.id,
-          guardStamp(claimed.id, claimed.claimedUntil, (current) =>
+          guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) =>
             current.lastStatus === 0 ? withoutClaim(current) : withoutClaim(recordAttempt(current, 0, 'network')),
           ),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
         break;
       }
 
-      if (res.status === 409 && claimed.conflictOn409) {
+      if (res.status === 409 && (claimed.conflictOn409 || claimed.url === '/api/mobile/detailing-reports')) {
         // Mirrors queue.ts's flushQueue: this item opted into optimistic-
         // concurrency semantics — a 409 means someone else changed the
         // record first, not "already applied". Set aside immediately, and
@@ -398,7 +412,7 @@ async function replay() {
         await updateItem(
           queueDb,
           claimed.id,
-          guardStamp(claimed.id, claimed.claimedUntil, (current) =>
+          guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) =>
             withoutClaim(Object.assign({}, recordAttempt(current, 409, 'Conflict — changed elsewhere'), { failed: true })),
           ),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
@@ -406,18 +420,18 @@ async function replay() {
         // `expectedClaimedUntil` here is the SAME identity check, expressed
         // through deleteItem's own stamp param since there is no `fn` to
         // wrap for a plain delete.
-        const removed = await deleteItem(queueDb, claimed.id, claimed.claimedUntil).catch((err) => {
+        const removed = await deleteItem(queueDb, claimed.id, claimed.claimedUntil, ownerId).catch((err) => {
           console.error('[sw-replay] failed to remove sent item', claimed.id, err);
           return false;
         });
-        if (removed && claimed.scope) await appendDrainedScope(sessionDb, claimed.scope);
+        if (removed && claimed.scope) await appendDrainedScope(sessionDb, { ownerId, scope: claimed.scope });
       } else if (isPermanentRejection(res.status)) {
         const retries = (claimed.retries || 0) + 1;
         const text = await res.text().catch(() => '');
         await updateItem(
           queueDb,
           claimed.id,
-          guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+          guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
             const next = recordAttempt(current, res.status, text);
             if (retries >= MAX_RETRIES) {
               console.warn('[sw-replay] item', claimed.id, 'rejected (' + res.status + ') after', retries, 'attempts; setting aside.');
@@ -431,7 +445,7 @@ async function replay() {
         await updateItem(
           queueDb,
           claimed.id,
-          guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+          guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
             if (current.lastStatus === res.status && current.lastError === text.slice(0, 200)) {
               return withoutClaim(current); // byte-identical to the last recorded outcome — nothing new to log.
             }

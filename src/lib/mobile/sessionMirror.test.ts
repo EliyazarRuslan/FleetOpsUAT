@@ -11,3 +11,11 @@ describe('session mirror', () => {
     expect(await idbStorage.getItem(MIRRORED_TOKEN_KEY)).toBeNull();
   });
 });
+
+
+it('retires the ownership-unaware worker key and serializes login then logout', async () => {
+  await idbStorage.setItem('fleetops_mobile_token', 'old-token');
+  await Promise.all([mirrorToken('new-token'), clearMirroredToken()]);
+  expect(await idbStorage.getItem('fleetops_mobile_token')).toBeNull();
+  expect(await idbStorage.getItem(MIRRORED_TOKEN_KEY)).toBeNull();
+});

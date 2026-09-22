@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { legacyQueuedCount } from '@/lib/offline/queue';
 import { useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -10,6 +12,7 @@ import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import { CHECK_IN_KIND, START_KIND } from '@/lib/offline/jobStart';
 import QueuedItemRow from './_components/QueuedItemRow';
+import { QueueRecoveryNotice, SyncedEmptyState } from './_components/QueueRecoveryNotice';
 
 /**
  * Sync — everything captured on this phone that has not reached the server.
@@ -26,6 +29,11 @@ import QueuedItemRow from './_components/QueuedItemRow';
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function SyncPage() {
   const router = useRouter();
+  const { data: legacyCount = 0 } = useQuery({
+    queryKey: ['mobile-legacy-queue-count'],
+    queryFn: legacyQueuedCount,
+    refetchInterval: 5000,
+  });
   const { logout } = useMobileAuth();
   const { online, items, pending, failed, storageError, retryAll, retryItem, discardItem } =
     useOfflineQueue();
@@ -82,6 +90,7 @@ export default function SyncPage() {
           ) : undefined
         }
       />
+      <QueueRecoveryNotice count={legacyCount} />
       {pageError && <p className="px-4 pt-2 text-2xs text-[var(--color-danger)]">{pageError}</p>}
       {sessionExpired && (
         <div className="mx-4 mt-3 rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] p-3 text-sm">
@@ -110,11 +119,7 @@ export default function SyncPage() {
             description="This phone's offline storage is unavailable, so pending items can't be listed. Don't assume your work was sent — reopen the app, and tell the office if this persists."
           />
         ) : items.length === 0 ? (
-          <EmptyState
-            tone="success"
-            title="Everything is synced"
-            description="Nothing is waiting on this phone."
-          />
+          <SyncedEmptyState legacyCount={legacyCount} />
         ) : (
           <ul aria-label="Queued items" className="flex flex-col gap-3">
             {items.map((item) => (

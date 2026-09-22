@@ -30,10 +30,11 @@
  * ceiling can still re-mint an id out from under a write that is old enough
  * to be queued past it — e.g. a report set aside for days by
  * `isPermanentRejection` and only retried after `retryAuthRejected`.
- * `logout`'s `keep` set (see {@link clearAllStableClientIds}) only protects
- * against the LOGOUT wipe, not against ordinary TTL expiry.
+ * IDs are partitioned by JWT owner and survive logout, but ordinary TTL
+ * expiry still applies.
  */
 
+import { currentOwnerId } from '@/lib/mobile/sessionOwner';
 import { genId } from '@/lib/mobile/client';
 
 const PREFIX = 'fleetops_client_id:';
@@ -64,8 +65,8 @@ interface StoredClientId {
   ts: number;
 }
 
-export function stableClientIdKey(scope: string): string {
-  return `${PREFIX}${scope}`;
+export function stableClientIdKey(scope: string, ownerId = currentOwnerId()): string {
+  return `${PREFIX}${ownerId ? `${encodeURIComponent(ownerId)}:` : 'unowned:'}${scope}`;
 }
 
 function storage(): Storage | null {
@@ -175,9 +176,9 @@ export function getStableClientId(
 }
 
 /** Forget the id for `scope` so the next `getStableClientId` mints a new one. */
-export function clearStableClientId(scope: string): void {
+export function clearStableClientId(scope: string, ownerId = currentOwnerId()): void {
   try {
-    storage()?.removeItem(stableClientIdKey(scope));
+    storage()?.removeItem(stableClientIdKey(scope, ownerId));
   } catch (err) {
     console.warn('[client id] could not clear id for', scope, err);
   }
@@ -185,8 +186,7 @@ export function clearStableClientId(scope: string): void {
 
 /**
  * Remove every persisted client id, except those in `keep` (matched by
- * scope, not by storage key). Called on logout so a shared phone does not
- * leak one user's in-progress ids to the next login — pass the scopes of
+ * scope, not by storage key), for the current owner only. Pass the scopes of
  * any write still sitting in the offline queue (see `auth.tsx`'s `logout`)
  * so logging out mid-queue-drain can't mint a fresh id for a scope whose
  * write the queue is still going to send, which would let a duplicate
@@ -201,8 +201,11 @@ export function clearAllStableClientIds(keep?: ReadonlySet<string>): void {
       const key = store.key(i);
       if (key && key.startsWith(PREFIX)) keys.push(key);
     }
+    const ownerId = currentOwnerId();
+    const ownerPrefix = `${PREFIX}${ownerId ? `${encodeURIComponent(ownerId)}:` : 'unowned:'}`;
     for (const key of keys) {
-      const scope = key.slice(PREFIX.length);
+      if (!key.startsWith(ownerPrefix)) continue;
+      const scope = key.slice(ownerPrefix.length);
       if (keep?.has(scope)) continue;
       store.removeItem(key);
     }

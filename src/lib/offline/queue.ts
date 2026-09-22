@@ -75,6 +75,7 @@
  * worker) — a bounded delay, not a bug.
  */
 
+import { currentOwnerId, ownerFromToken } from '@/lib/mobile/sessionOwner';
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
 import { requestBackgroundSync } from './backgroundSync';
 import { clearStableClientId } from './clientId';
@@ -98,6 +99,8 @@ export const CLAIM_GRACE_MS = 10_000;
  * branches on the runtime type.
  */
 export interface QueuedItem {
+  /** Missing on legacy records: retained, but never attributed to a new session. */
+  ownerId?: string | null;
   /** Stable client-generated id (also used by the server to dedupe). */
   id: string;
   /** Absolute or relative endpoint to replay against. */
@@ -372,10 +375,22 @@ export interface EnqueueOptions {
 }
 
 export async function enqueue(item: QueuedItem, opts: EnqueueOptions = {}): Promise<void> {
+  const owned = { ...item, ownerId: item.ownerId === undefined ? currentOwnerId() : item.ownerId };
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(item);
+    const store = tx.objectStore(STORE);
+    const request = store.get(item.id);
+    request.onsuccess = () => {
+      const previous = request.result as QueuedItem | undefined;
+      if (previous && (!owned.ownerId || previous.ownerId !== owned.ownerId)) {
+        reject(new Error('Queue ID belongs to another or unknown owner; retained original item'));
+        tx.abort();
+        return;
+      }
+      store.put(owned);
+    };
+    request.onerror = () => reject(request.error);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error('Failed to enqueue item'));
     tx.onabort = () => reject(tx.error ?? new Error('Enqueue transaction aborted'));
@@ -412,6 +427,7 @@ function withoutClaim(item: QueuedItem): QueuedItem {
 export async function claimQueued(
   id: string,
   ttlMs: number = DEFAULT_WRITE_TIMEOUT_MS + CLAIM_GRACE_MS,
+  ownerId = currentOwnerId(),
 ): Promise<QueuedItem | null> {
   const db = await openDb();
   return new Promise<QueuedItem | null>((resolve, reject) => {
@@ -421,7 +437,7 @@ export async function claimQueued(
     let claimed: QueuedItem | null = null;
     getRequest.onsuccess = () => {
       const existing = getRequest.result as QueuedItem | undefined;
-      if (!existing) return; // resolves null on complete — nothing to claim.
+      if (!existing || !ownerId || existing.ownerId !== ownerId) return; // resolves null on complete — nothing to claim.
       const now = Date.now();
       if (existing.claimedUntil != null && existing.claimedUntil > now) return; // held by someone else.
       const stamped: QueuedItem = { ...existing, claimedUntil: now + ttlMs };
@@ -443,7 +459,7 @@ export async function claimQueued(
  * re-claimed by another replayer before this runs (e.g. `submitOrQueue`'s
  * `finally`); releasing unconditionally would strip THEIR live claim.
  */
-export async function releaseClaim(id: string, expectedClaimedUntil?: number): Promise<void> {
+export async function releaseClaim(id: string, expectedClaimedUntil?: number, ownerId = currentOwnerId()): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -451,7 +467,7 @@ export async function releaseClaim(id: string, expectedClaimedUntil?: number): P
     const getRequest = store.get(id);
     getRequest.onsuccess = () => {
       const existing = getRequest.result as QueuedItem | undefined;
-      if (!existing) return;
+      if (!existing || !ownerId || existing.ownerId !== ownerId) return;
       if (expectedClaimedUntil !== undefined && existing.claimedUntil !== expectedClaimedUntil) {
         console.debug(
           '[offline queue] skip releasing claim for',
@@ -485,6 +501,7 @@ export async function releaseClaim(id: string, expectedClaimedUntil?: number): P
 export async function updateQueued(
   id: string,
   fn: (current: QueuedItem) => QueuedItem | null,
+  ownerId = currentOwnerId(),
 ): Promise<boolean> {
   const db = await openDb();
   return new Promise<boolean>((resolve, reject) => {
@@ -494,7 +511,7 @@ export async function updateQueued(
     let wrote = false;
     getRequest.onsuccess = () => {
       const existing = getRequest.result as QueuedItem | undefined;
-      if (!existing) return; // deleted meanwhile — nothing to update.
+      if (!existing || !ownerId || existing.ownerId !== ownerId) return; // deleted meanwhile — nothing to update.
       const next = fn(existing);
       if (next) {
         store.put(next);
@@ -535,13 +552,20 @@ function guardStamp(
   };
 }
 
-/** Returns all queued items in insertion (createdAt) order. */
-export async function listQueued(): Promise<QueuedItem[]> {
+/** Returns only this owner's queued items in insertion (createdAt) order. Legacy ownerless data stays quarantined. */
+export async function listQueued(ownerId = currentOwnerId()): Promise<QueuedItem[]> {
   const db = await openDb();
   const tx = db.transaction(STORE, 'readonly');
   const index = tx.objectStore(STORE).index('createdAt');
   const items = await promisifyRequest(index.getAll());
-  return items as QueuedItem[];
+  return (items as QueuedItem[]).filter((item) => ownerId && item.ownerId === ownerId);
+}
+
+/** Recovery notice only: never expose unknown-owner payloads to the signed-in user. */
+export async function legacyQueuedCount(): Promise<number> {
+  const db = await openDb();
+  const items = await promisifyRequest(db.transaction(STORE, 'readonly').objectStore(STORE).getAll()) as QueuedItem[];
+  return items.filter((item) => !item.ownerId).length;
 }
 
 /**
@@ -558,21 +582,18 @@ export async function listQueued(): Promise<QueuedItem[]> {
  *
  * @returns whether an item was actually deleted.
  */
-export async function removeQueued(id: string, expectedClaimedUntil?: number): Promise<boolean> {
+export async function removeQueued(id: string, expectedClaimedUntil?: number, ownerId = currentOwnerId()): Promise<boolean> {
   const db = await openDb();
   return new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     const store = tx.objectStore(STORE);
     let removed = false;
-    if (expectedClaimedUntil === undefined) {
-      store.delete(id);
-      removed = true;
-    } else {
+    {
       const getRequest = store.get(id);
       getRequest.onsuccess = () => {
         const existing = getRequest.result as QueuedItem | undefined;
-        if (!existing) return; // already gone — nothing to do.
-        if (existing.claimedUntil !== expectedClaimedUntil) {
+        if (!existing || !ownerId || existing.ownerId !== ownerId) return; // already gone — nothing to do.
+        if (expectedClaimedUntil !== undefined && existing.claimedUntil !== expectedClaimedUntil) {
           console.debug(
             '[offline queue] skip removing',
             id,
@@ -594,12 +615,19 @@ export async function removeQueued(id: string, expectedClaimedUntil?: number): P
   });
 }
 
-/** Removes ALL queued items. Used by the manual "Clear queue" control. Also wipes all in-memory backoff state. */
-export async function clearQueue(): Promise<void> {
+/** Removes the current owner's queued items only; other owners and legacy data remain intact. */
+export async function clearQueue(ownerId = currentOwnerId()): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).clear();
+    const store = tx.objectStore(STORE);
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      if (ownerId && cursor.value.ownerId === ownerId) cursor.delete();
+      cursor.continue();
+    };
     tx.oncomplete = () => {
       backoff.clear();
       resolve();
@@ -611,14 +639,7 @@ export async function clearQueue(): Promise<void> {
 
 /** Returns the number of items currently queued. */
 export async function queueCount(): Promise<number> {
-  try {
-    const db = await openDb();
-    const tx = db.transaction(STORE, 'readonly');
-    return await promisifyRequest(tx.objectStore(STORE).count());
-  } catch {
-    // No IndexedDB (SSR / private mode) → treat as empty rather than throwing.
-    return 0;
-  }
+  return (await listQueued()).length;
 }
 
 /**
@@ -674,7 +695,7 @@ const BODY_REFUSAL_STATUSES = new Set([400, 413, 415, 422]);
  */
 export type RetryQueuedResult = 'reset' | 'in-flight' | 'missing';
 
-export async function retryQueued(id: string): Promise<RetryQueuedResult> {
+export async function retryQueued(id: string, ownerId = currentOwnerId()): Promise<RetryQueuedResult> {
   const db = await openDb();
   return new Promise<RetryQueuedResult>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -683,7 +704,7 @@ export async function retryQueued(id: string): Promise<RetryQueuedResult> {
     let result: RetryQueuedResult = 'missing';
     getRequest.onsuccess = () => {
       const existing = getRequest.result as QueuedItem | undefined;
-      if (!existing) return; // Nothing to reset — resolves 'missing' below.
+      if (!existing || !ownerId || existing.ownerId !== ownerId) return; // Nothing to reset — resolves 'missing' below.
       if (existing.claimedUntil != null && existing.claimedUntil > Date.now()) {
         result = 'in-flight';
         return; // Live claim — leave the item untouched, see the doc above.
@@ -788,16 +809,17 @@ export async function retryAuthRejected(): Promise<number> {
  * land inside.
  */
 export async function discardQueued(id: string): Promise<void> {
+  const ownerId = currentOwnerId();
   try {
     const db = await openDb();
     const existing = (await promisifyRequest(
       db.transaction(STORE, 'readonly').objectStore(STORE).get(id),
     )) as QueuedItem | undefined;
-    if (existing?.scope) clearStableClientId(existing.scope);
+    if (ownerId && existing?.ownerId === ownerId && existing.scope) clearStableClientId(existing.scope, ownerId);
   } catch (err) {
     console.error('[offline queue] failed to read item before discard', id, err);
   }
-  await removeQueued(id);
+  await removeQueued(id, undefined, ownerId);
 }
 
 /** Builds the `fetch` init for a queued item, branching on the body shape. */
@@ -899,17 +921,21 @@ function withAttempt(item: QueuedItem, status: number, error: string): QueuedIte
 export async function flushQueue(
   getToken: () => string | null,
 ): Promise<{ sent: number; failed: number }> {
+  const token = getToken();
+  const ownerId = ownerFromToken(token);
+  if (!ownerId) return { sent: 0, failed: 0 };
   let sent = 0;
   let failed = 0;
 
   let items: QueuedItem[];
   try {
-    items = await listQueued();
+    items = await listQueued(ownerId);
   } catch {
     return { sent: 0, failed: 0 };
   }
 
   for (const snapshot of items) {
+    if (getToken() !== token) break;
     // Items that already exhausted their retries are set aside, not replayed.
     if (snapshot.failed) continue;
     // A live `submitOrQueue` send for this id is in flight right now — skip
@@ -926,18 +952,22 @@ export async function flushQueue(
     // (A replayer killed mid-send just leaves the item claimed until the
     // stamp naturally expires — a bounded delay, not a bug; see the module
     // doc.)
-    const claimed = await claimQueued(snapshot.id).catch((err: unknown) => {
+    const claimed = await claimQueued(snapshot.id, undefined, ownerId).catch((err: unknown) => {
       console.error('[offline queue] failed to claim item', snapshot.id, err);
       return null;
     });
     if (!claimed) continue; // held by another replayer, or removed meanwhile.
     if (claimed.failed) {
       // Set aside by whoever held the claim just now — release and move on.
-      await releaseClaim(claimed.id, claimed.claimedUntil).catch(() => undefined);
+      await releaseClaim(claimed.id, claimed.claimedUntil, ownerId).catch(() => undefined);
       continue;
     }
 
-    const init = buildRequestInit(claimed, getToken());
+    if (getToken() !== token) {
+      await releaseClaim(claimed.id, claimed.claimedUntil, ownerId);
+      break;
+    }
+    const init = buildRequestInit(claimed, token);
 
     let response: Response;
     try {
@@ -959,13 +989,14 @@ export async function flushQueue(
         guardStamp(claimed.id, claimed.claimedUntil, (current) =>
           current.lastStatus === 0 ? withoutClaim(current) : withoutClaim(withAttempt(current, 0, 'network')),
         ),
+        ownerId,
       ).catch((err: unknown) => {
         console.error('[offline queue] failed to record attempt', claimed.id, err);
       });
       break;
     }
 
-    if (response.status === 409 && claimed.conflictOn409) {
+    if (response.status === 409 && (claimed.conflictOn409 || claimed.url === '/api/mobile/detailing-reports')) {
       // This item opted into optimistic-concurrency semantics: a 409 means
       // someone else changed the record first, NOT "already applied, safe
       // to drop". Set aside immediately (no bounded-retry budget — retrying
@@ -977,6 +1008,7 @@ export async function flushQueue(
         guardStamp(claimed.id, claimed.claimedUntil, (current) =>
           withoutClaim({ ...withAttempt(current, 409, 'Conflict — changed elsewhere'), failed: true }),
         ),
+        ownerId,
       ).catch((err: unknown) => {
         console.error('[offline queue] failed to record attempt', claimed.id, err);
         return false;
@@ -988,7 +1020,7 @@ export async function flushQueue(
         // `expectedClaimedUntil` here is the SAME `guardStamp` identity
         // check, expressed through `removeQueued`'s own stamp param since
         // there is no `fn` to wrap for a plain delete — see the module doc.
-        const removed = await removeQueued(claimed.id, claimed.claimedUntil);
+        const removed = await removeQueued(claimed.id, claimed.claimedUntil, ownerId);
         if (removed) {
           sent += 1;
           // The write has now actually reached the server (this pass, not
@@ -996,7 +1028,7 @@ export async function flushQueue(
           // the next visit to this scope mints a fresh one instead of
           // dedupe-ing onto this now-drained record. No-op for items with
           // no scope (e.g. a detailing draft save).
-          if (claimed.scope) clearStableClientId(claimed.scope);
+          if (claimed.scope) clearStableClientId(claimed.scope, ownerId);
         }
       } catch (err) {
         // One bad IndexedDB delete must not abort the whole pass — the item
@@ -1025,6 +1057,7 @@ export async function flushQueue(
           }
           return withoutClaim({ ...next, retries });
         }),
+        ownerId,
       ).catch(recordAttempt);
       if (wrote) failed += 1;
     } else {
@@ -1043,6 +1076,7 @@ export async function flushQueue(
           }
           return withoutClaim(withAttempt(current, response.status, detail));
         }),
+        ownerId,
       ).catch((err: unknown) => {
         console.error('[offline queue] failed to record attempt', claimed.id, err);
         return false;

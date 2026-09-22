@@ -1,4 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import sharp from 'sharp';
+import { verifyRunnerAttachment } from '@/server/runnerAttachments';
 import { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => ({
@@ -58,6 +60,7 @@ function makeFile(mime: string, size: number, name = 'photo.jpg'): File {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('JWT_SECRET', 'synthetic-runner-secret-000000000000000000');
   m.put.mockResolvedValue({
     storagePath: '/local/path.jpg',
     storageType: 'LOCAL',
@@ -65,6 +68,8 @@ beforeEach(() => {
     mimeType: 'image/jpeg',
   });
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('POST /api/runner/[token]/upload', () => {
   it('401 when cookie missing', async () => {
@@ -132,19 +137,24 @@ describe('POST /api/runner/[token]/upload', () => {
     );
     const fd = new FormData();
     fd.append('kind', 'CHECKLIST_FRONT');
-    fd.append('file', makeFile('image/png', 1500, 'p.png'));
+    const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'white' } }).png().toBuffer();
+    fd.append('file', new File([new Uint8Array(png)], 'p.png', { type: 'image/png' }));
     const res = await POST(uploadReq(fd), { params });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(body.data.kind).toBe('CHECKLIST_FRONT');
     expect(body.data.storageType).toBe('LOCAL');
+    expect((await sharp(m.put.mock.calls[0][3]).metadata()).format).toBe('jpeg');
+    await expect(verifyRunnerAttachment(body.data.attachmentRef, 'JOB-1', TOKEN)).resolves.toMatchObject({
+      jobId: 'JOB-1', token: TOKEN, kind: 'CHECKLIST_FRONT', storagePath: '/local/path.jpg', mimeType: 'image/jpeg',
+    });
     expect(m.put).toHaveBeenCalledWith(
       'JOB-1',
       TOKEN,
       'CHECKLIST_FRONT',
       expect.anything(),
-      'image/png',
+      'image/jpeg',
       null,
     );
   });

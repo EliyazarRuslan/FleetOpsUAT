@@ -158,8 +158,10 @@ export function initSocketServer(): SocketServer {
 }
 
 /** Emit an event to all connected clients */
-export function emitEvent(channel: string, data: unknown): void {
+export function emitEvent(channel: string, data: unknown): boolean {
   if (io) {
     io.emit(channel, data);
+    return true;
   }
+  return false;
 }

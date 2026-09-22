@@ -7,6 +7,8 @@ import { getPool, sql } from '@/lib/db';
 import { getWebJwtSecret } from '@/lib/jwt-secrets';
 import { matchedPublicHost, parsePublicHosts } from '@/lib/public-host';
 
+import { getSessionAccount, accountPrincipal, credentialVersion } from '@/server/sessionAccount';
+
 const COOKIE_NAME = 'fleetops_token';
 const COOKIE_MAX_AGE = 60 * 60 * 8; // 8 hours — shorter than GBCR's 24h
 
@@ -22,7 +24,9 @@ export async function comparePassword(
 }
 
 export async function signToken(payload: AuthUser): Promise<string> {
-  return new SignJWT(payload as unknown as Record<string, unknown>)
+  const account = await getSessionAccount(payload.userId);
+  if (!account || account.status !== 'active') throw new AuthError('Account disabled', 401);
+  return new SignJWT({ ...accountPrincipal(account), credentialVersion: credentialVersion(account.password_hash) })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('8h')
@@ -158,8 +162,17 @@ export async function getUserFromRequest(
   const token = getTokenFromRequest(request);
   if (!token) return null;
   const user = await verifyToken(token);
-  if (user) stampActivity(user.userId);
-  return user;
+  if (!user) return null;
+  try {
+    const account = await getSessionAccount(user.userId);
+    if (!account || account.status !== 'active') return null;
+    if ((user as AuthUser & { credentialVersion?: string }).credentialVersion !== credentialVersion(account.password_hash)) return null;
+    stampActivity(account.id);
+    return accountPrincipal(account);
+  } catch (error) {
+    console.error('[auth] account lookup failed:', error);
+    return null;
+  }
 }
 
 export async function requireRole(

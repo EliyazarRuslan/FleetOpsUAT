@@ -25,7 +25,7 @@ export const CRON_JOBS: CronJobMeta[] = [
     key: 'fleet_listing',
     label: 'Fleet Listing Sync',
     description:
-      'Daily Maximo → fc_fleet_listing sync. Skip-if-unchanged: short-circuits when Maximo row count and MAX(statusdate) match the last successful run.',
+      'Daily full Maximo → fc_fleet_listing reconciliation, including non-status edits and recovery from failed runs.',
     envVar: 'FLEET_LISTING_CRON',
     tzEnvVar: 'FLEET_LISTING_CRON_TZ',
     defaultSchedule: '0 2 * * *',

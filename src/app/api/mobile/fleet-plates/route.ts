@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getReadPool } from '@/lib/db';
-import { mapFleetPlateRow, type FleetPlateRow } from '@/server/mobile/fleetLookupDto';
-
-/** Row cap for the bulk snapshot — the live fleet is ~1,650 active plates
- *  (~340 KB of JSON uncompressed for the full list), so this is a generous
- *  ceiling, not a normal operating limit. Named so the route and its test
- *  agree on what "truncated" means. */
-export const FLEET_PLATES_CAP = 5000;
+import { FLEET_PLATES_CAP, mapFleetPlateRow, type FleetPlateRow } from '@/server/mobile/fleetLookupDto';
 
 /**
  * GET /api/mobile/fleet-plates

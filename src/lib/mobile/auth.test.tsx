@@ -99,21 +99,21 @@ describe('MobileAuthProvider cache hygiene', () => {
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(await idbStorage.getItem(QUERY_CACHE_KEY)).toBeNull();
-    expect(window.localStorage.getItem('fleetops_client_id:breakdown:job-1')).toBeNull();
+    expect(window.localStorage.getItem('fleetops_client_id:breakdown:job-1')).toBeTruthy();
   });
 
   it("a new session wipes the previous user's cache before storing the new identity", async () => {
     const { queryClient, result } = await mount();
 
-    act(() => result.current.setSession({ token: 't2', user: secondUser }));
+    act(() => result.current.setSession({ token: 'e30.eyJzdWIiOiJ1c2VyLTIiLCJ0eXBlIjoibW9iaWxlIn0.signature', user: secondUser }));
     await flushIdb();
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(await idbStorage.getItem(QUERY_CACHE_KEY)).toBeNull();
-    expect(window.localStorage.getItem(TOKEN_KEY)).toBe('t2');
+    expect(window.localStorage.getItem(TOKEN_KEY)).toBe('e30.eyJzdWIiOiJ1c2VyLTIiLCJ0eXBlIjoibW9iaWxlIn0.signature');
   });
 
-  it('logout keeps the client id for a scope whose write is still queued, but clears the rest', async () => {
+  it('logout retains client IDs without exposing them to another owner', async () => {
     const { result } = await mount();
     // breakdown:job-1's report is still queued (e.g. set aside on a 401,
     // awaiting the next login's retryAuthRejected) — logging out now must not
@@ -140,7 +140,7 @@ describe('MobileAuthProvider cache hygiene', () => {
     act(() => result.current.logout());
 
     await vi.waitFor(() => {
-      expect(window.localStorage.getItem('fleetops_client_id:detailing:job-2')).toBeNull();
+      expect(window.localStorage.getItem('fleetops_client_id:detailing:job-2')).toBeTruthy();
     });
     // Spared because its write is still in the queue.
     expect(window.localStorage.getItem('fleetops_client_id:breakdown:job-1')).toBeTruthy();
@@ -150,6 +150,7 @@ describe('MobileAuthProvider cache hygiene', () => {
     const { result } = await mount();
     await enqueue({
       id: 'stale-report',
+      ownerId: 'user-2',
       url: '/api/mobile/things/stale-report',
       method: 'POST',
       body: { hello: 'world' },
@@ -160,7 +161,7 @@ describe('MobileAuthProvider cache hygiene', () => {
       lastStatus: 401,
     });
 
-    act(() => result.current.setSession({ token: 't2', user: secondUser }));
+    act(() => result.current.setSession({ token: 'e30.eyJzdWIiOiJ1c2VyLTIiLCJ0eXBlIjoibW9iaWxlIn0.signature', user: secondUser }));
 
     await vi.waitFor(async () => {
       const [item] = await listQueued();
@@ -199,19 +200,19 @@ describe('MobileAuthProvider session-restore backfill (phase 2b)', () => {
 
   it("sweeps worker-drained client-id scopes on mount: clears each drained scope's id and removes the list", async () => {
     window.localStorage.setItem(
-      'fleetops_client_id:breakdown:job-9',
+      'fleetops_client_id:user-1:breakdown:job-9',
       JSON.stringify({ id: 'drained-by-worker', ts: Date.now() }),
     );
     window.localStorage.setItem(
       'fleetops_client_id:detailing:job-2',
       JSON.stringify({ id: 'untouched', ts: Date.now() }),
     );
-    await idbStorage.setItem(DRAINED_SCOPES_KEY, JSON.stringify(['breakdown:job-9']));
+    await idbStorage.setItem(DRAINED_SCOPES_KEY, JSON.stringify([{ ownerId: 'user-1', scope: 'breakdown:job-9' }]));
 
     await mount();
 
     await vi.waitFor(() => {
-      expect(window.localStorage.getItem('fleetops_client_id:breakdown:job-9')).toBeNull();
+      expect(window.localStorage.getItem('fleetops_client_id:user-1:breakdown:job-9')).toBeNull();
     });
     expect(window.localStorage.getItem('fleetops_client_id:detailing:job-2')).toBeTruthy();
     await vi.waitFor(async () => {

@@ -49,25 +49,19 @@ export async function changeVehicleStatus(params: StatusChangeParams): Promise<S
     assignmentId,
   } = params;
 
-  // Get current status
-  const currentStatus = await db.vehicleStatus.findFirst({
-    where: { vehicleId, isCurrent: true },
-    select: { code: true },
-  });
+  // Lock the stable parent row even when no current status exists. Every
+  // transition then validates the state committed by the previous writer.
+  const { created: newStatus, previousCode } = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM vehicles WITH (UPDLOCK, HOLDLOCK) WHERE id = ${vehicleId}`;
+    const currentStatus = await tx.vehicleStatus.findFirst({
+      where: { vehicleId, isCurrent: true },
+      select: { code: true },
+    });
+    const previousCode = currentStatus?.code ?? null;
+    if (previousCode && !canTransition(previousCode, newCode)) {
+      throw new Error(`Invalid transition: ${previousCode} → ${newCode}`);
+    }
 
-  const previousCode = currentStatus?.code ?? null;
-
-  // Validate transition (skip if no previous status)
-  if (previousCode && !canTransition(previousCode, newCode)) {
-    throw new Error(`Invalid transition: ${previousCode} → ${newCode}`);
-  }
-
-  // Atomically expire current statuses, create the new current status, and log
-  // the event. Wrapping these writes in a single transaction preserves the
-  // single-current-status invariant: either all three succeed or none do.
-  // Order within the transaction is still significant — updateMany must expire
-  // previous isCurrent rows before the create sets a new one.
-  const newStatus = await db.$transaction(async (tx) => {
     // Expire all current statuses
     await tx.vehicleStatus.updateMany({
       where: { vehicleId, isCurrent: true },
@@ -110,7 +104,7 @@ export async function changeVehicleStatus(params: StatusChangeParams): Promise<S
       },
     });
 
-    return created;
+    return { created, previousCode };
   });
 
   // Push real-time event

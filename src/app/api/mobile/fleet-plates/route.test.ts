@@ -9,7 +9,8 @@ const m = vi.hoisted(() => ({
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
 vi.mock('@/lib/db', () => ({ getReadPool: m.getReadPool }));
 
-import { FLEET_PLATES_CAP, GET } from './route';
+import { GET } from './route';
+import { FLEET_PLATES_CAP } from '@/server/mobile/fleetLookupDto';
 
 function mockPool(recordset: Record<string, unknown>[]) {
   m.getReadPool.mockResolvedValue({

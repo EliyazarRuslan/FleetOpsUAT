@@ -1,4 +1,5 @@
 import { getPool, getReadPool, sql } from '@/lib/db';
+import type { DetailingExecutor } from '@/server/mobile/detailingReportStore';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -59,8 +60,9 @@ export async function getDetailingJobPhotoUrls(jobId: string): Promise<string[]>
 export async function mergeDetailingJobPhotoUrls(
   jobId: string,
   newUrls: string[],
+  executor?: DetailingExecutor,
 ): Promise<boolean> {
-  const pool = await getPool();
+  const pool = executor ?? await getPool();
 
   const current = await pool
     .request()
@@ -101,9 +103,10 @@ export async function appendVisitPhotos(
   jobId: string,
   caller: { fullName: string | null; email: string | null },
   urls: string[],
+  executor?: DetailingExecutor,
 ): Promise<void> {
   if (urls.length === 0) return;
-  const pool = await getPool();
+  const pool = executor ?? await getPool();
   const row = await pool
     .request()
     .input('id', sql.NVarChar(100), jobId)
@@ -153,8 +156,9 @@ export async function appendVisitPhotos(
 export async function mergeChecklistPhotos(
   jobId: string,
   incoming: Partial<Record<ChecklistCategory, string[]>>,
+  executor?: DetailingExecutor,
 ): Promise<boolean> {
-  const pool = await getPool();
+  const pool = executor ?? await getPool();
 
   const current = await pool
     .request()

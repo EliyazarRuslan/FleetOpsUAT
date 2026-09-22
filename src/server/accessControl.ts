@@ -95,6 +95,11 @@ export async function requireModuleAction(
   request: NextRequest, module: string, actionKey: string, opts: LegacyOpts = {},
 ): Promise<AuthUser> {
   const user = await resolveUser(request);
+  return requirePrincipalAction(user, module, actionKey, opts);
+}
+
+/** Shared desktop/mobile policy, applied to an already resolved current principal. */
+export async function requirePrincipalAction(user: AuthUser, module: string, actionKey: string, opts: LegacyOpts = {}): Promise<AuthUser> {
   const roles = rolesOf(user);
   if (roles.includes('super_admin')) return user;
 

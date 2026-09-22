@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
+import { AuthError } from '@/lib/auth';
+import { requireMobileFinancialAction } from '@/server/mobile/financialAccess';
+import { logActionAudit } from '@/server/audit';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 
 /**
@@ -42,7 +45,7 @@ export async function POST(
     const lookup = await pool
       .request()
       .input('id', sql.NVarChar(100), id)
-      .query('SELECT id, status, notes FROM fc_vouchers WHERE id = @id');
+      .query('SELECT id, type, status, notes FROM fc_vouchers WHERE id = @id');
 
     if (lookup.recordset.length === 0) {
       return NextResponse.json(
@@ -53,9 +56,12 @@ export async function POST(
 
     const voucher = lookup.recordset[0] as {
       id: string;
+      type: string;
       status: string;
       notes: string | null;
     };
+
+    const actor = await requireMobileFinancialAction(mobileUser, 'vouchers', 'void', voucher.type === 'RECOVERY' ? ['recovery_team', 'super_admin', 'branch_manager'] : ['cce', 'customer_service', 'super_admin', 'branch_manager']);
 
     if (voucher.status === 'REDEEMED') {
       return NextResponse.json(
@@ -94,11 +100,14 @@ export async function POST(
     }
 
     const row = result.recordset[0];
+    await logActionAudit(actor, { action: 'UPDATE', module: 'vouchers', recordTable: 'fc_vouchers', recordId: id, fieldName: 'status', newValue: 'VOID', summary: 'Mobile void by ' + mobileUser.id });
+
     return NextResponse.json({
       success: true,
       data: { id: row.id, status: row.status, notes: row.notes ?? null },
     });
   } catch (error) {
+    if (error instanceof AuthError) return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     console.error('[mobile/vouchers/void]', error);
     return NextResponse.json(
       { success: false, error: 'Failed to void voucher' },

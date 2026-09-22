@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
-import { PHOTO_KINDS, type PhotoKind } from '@/lib/photoStore';
+import { verifyRunnerAttachment } from '@/server/runnerAttachments';
 import { pushRunnerUpdate } from '@/server/events';
 
 type TokenRow = {
@@ -14,13 +14,7 @@ type TokenRow = {
 
 const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/u;
 
-const photoSchema = z.object({
-  kind: z.enum(PHOTO_KINDS as [PhotoKind, ...PhotoKind[]]),
-  storageType: z.enum(['LOCAL', 'ONEDRIVE']),
-  storagePath: z.string().min(1).max(1000),
-  mimeType: z.string().max(50).optional(),
-  sizeBytes: z.number().int().nonnegative().optional(),
-});
+const photoSchema = z.object({ attachmentRef: z.string().min(1).max(4096) });
 
 const claimSchema = z.object({
   startTime: z.string().regex(timeRe, 'HH:MM').optional(),
@@ -97,6 +91,10 @@ export async function POST(
     if (!tokenRow) return NextResponse.json({ success: false, error: 'Token not found' }, { status: 404 });
     if (tokenRow.revoked_at) return NextResponse.json({ success: false, error: 'Token revoked' }, { status: 403 });
     if (isExpired(tokenRow.expires_at)) return NextResponse.json({ success: false, error: 'Token expired' }, { status: 403 });
+
+    let photos;
+    try { photos = await Promise.all(c.photos.map((p) => verifyRunnerAttachment(p.attachmentRef, tokenRow.job_id, token))); }
+    catch { return NextResponse.json({ success: false, error: 'Invalid attachment reference; upload the photo again' }, { status: 400 }); }
 
     // Enforce submit-once via unique index. Check first for friendly error.
     const dup = await pool
@@ -175,7 +173,7 @@ export async function POST(
     // Link photos — pool requests are independent (no transaction here),
     // so parallel INSERTs are safe and faster.
     await Promise.all(
-      c.photos.map((p) =>
+      photos.map((p) =>
         pool
           .request()
           .input('sub', sql.Int, submissionId)

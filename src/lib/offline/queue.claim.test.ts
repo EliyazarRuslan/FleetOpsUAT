@@ -256,3 +256,6 @@ describe('flushQueue write-back stamp guard on non-success outcomes', () => {
     expect(item.lastStatus).toBeUndefined();
   });
 });
+
+// Unit fixtures run as one authenticated owner; real session isolation is covered by the audit regressions.
+vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner', ownerFromToken: () => 'test-owner' }));

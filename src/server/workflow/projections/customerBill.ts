@@ -1,27 +1,7 @@
-/**
- * CUSTOMER_BILL projector.
- *
- * Bridges the generic workflow engine to the customer-bills domain. On a
- * terminal approval/rejection transition it flips the bill's status via the
- * domain helpers in `@/server/customerBills`:
- *   - APPROVE → onBillApproved(billId, approverUserId, ctx.request): SUBMITTED
- *     → APPROVED.
- *   - REJECT  → onBillRejected(billId, approverUserId, reason, ctx.request):
- *     SUBMITTED → REJECTED, stamping the rejection reason carried on the
- *     action comment.
- *
- * Like the quotation projector, the bill helpers run their SQL inside the
- * engine transaction via `ctx.request` — the domain mutation and the
- * workflow state change commit or roll back together (INTEG-01). They are
- * wired on `onApprove`/`onReject` (not `onComplete`) and are intentionally
- * idempotent + status-guarded so a re-run is a no-op. The actor id comes
- * from `ctx.actorUserId`; the reason from `ctx.reason` (the action comment),
- * defaulting to a generic string when blank.
- */
-import { onBillApproved, onBillRejected } from '@/server/customerBills';
+import { onBillApproved, onBillRejected, onBillSubmitted } from '@/server/customerBills';
 import type { ProjectionContext, Projector } from './index';
 
-export const customerBillProjector: Projector = {
+const outcomes = {
   async onApprove(objectId: string, ctx: ProjectionContext): Promise<void> {
     const billId = Number(objectId);
     if (!Number.isFinite(billId)) return;
@@ -46,5 +26,16 @@ export const customerBillProjector: Projector = {
       console.error('CUSTOMER_BILL projector onReject failed', billId, error);
       throw error;
     }
+  },
+};
+
+/** Financial outcomes are terminal; submission shares the instance transaction. */
+export const customerBillProjector: Projector = {
+  async onStart(objectId, ctx) {
+    await onBillSubmitted(Number(objectId), ctx.request);
+  },
+  async onComplete(status, objectId, ctx) {
+    if (status === 'approved') await outcomes.onApprove(objectId, ctx);
+    else if (status === 'rejected') await outcomes.onReject(objectId, ctx);
   },
 };

@@ -6,6 +6,8 @@ import { comparePassword, signMobileToken } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/client-ip';
 
+import { getLinkedWebAccount, currentMobileRole } from '@/server/sessionAccount';
+
 const loginSchema = z.object({
   email: z.email().max(255),
   password: z.string().min(1).max(128),
@@ -81,7 +83,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const valid = await comparePassword(password, user.passwordHash);
+    // Linked accounts share the web credential, so resets take effect immediately.
+    const account = await getLinkedWebAccount(user.email);
+    if (account && (account.status !== 'active' || account.must_change_password || (account.locked_until && new Date(account.locked_until).getTime() > Date.now()))) {
+      return NextResponse.json({ success: false, error: account.must_change_password ? 'Change your password in the web console first' : genericError }, { status: 401 });
+    }
+    const valid = await comparePassword(password, account?.password_hash ?? user.passwordHash);
     if (!valid) {
       return NextResponse.json(
         { success: false, error: genericError },
@@ -95,9 +102,7 @@ export async function POST(request: NextRequest) {
         where: { id: user.id },
         data: { lastLoginAt: new Date() },
       })
-      .catch(() => {
-        // swallow — login should succeed even if the update fails
-      });
+      .catch((error) => { console.error('[mobile-login] last login stamp failed:', error); });
 
     const token = await signMobileToken(user);
 
@@ -109,7 +114,7 @@ export async function POST(request: NextRequest) {
           id: user.id,
           email: user.email,
           fullName: user.fullName,
-          role: user.role,
+          role: currentMobileRole(account, user.role),
         },
       },
     });
