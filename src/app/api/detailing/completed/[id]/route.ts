@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
+import { buildCompletedJobAttachments } from '@/server/completedJobAttachments';
 
 /* ----------------------------------------------------------------------------
  * GET /api/detailing/completed/[id]
  *
  * Read-only detail payload for the Job Completed page modal. Mirrors the field
  * set the Command Center shows for a detailing job, plus the claim submission
- * and the runner check-in / completion history (who completed it + when).
+ * the runner check-in / completion history (who completed it + when), and
+ * every photo / attachment captured on the job.
  *
  * The `id` may be either a completed detailing job (fc_detailing_jobs.id) or a
  * resolved recovery case (breakdown_cases.id). Recovery cases have no
@@ -44,6 +46,9 @@ type JobRow = {
   task_status: string | null;
   pick_up_by: string | null;
   completed_by: string | null;
+  photo_urls: string | null;
+  checklist_photos: string | null;
+  workshop_scopes: string | null;
   updated_at: Date | string | null;
 };
 
@@ -139,7 +144,8 @@ export async function GET(
           j.contact_number, j.user_email, j.address, j.job_pic, j.job_scope,
           j.job_type, j.time_slot, j.job_date, j.job_time, j.date_of_actual_detail,
           j.detail_id, j.remarks, j.status, j.runner_status, j.task_status,
-          j.pick_up_by, j.completed_by, j.updated_at
+          j.pick_up_by, j.completed_by, j.photo_urls, j.checklist_photos,
+          j.workshop_scopes, j.updated_at
         FROM fc_detailing_jobs j
         WHERE j.id = @id
       `);
@@ -215,6 +221,7 @@ export async function GET(
         completedBy: job.completed_by ?? null,
         runnerName,
         events,
+        attachments: buildCompletedJobAttachments(job),
       },
     });
   } catch (err) {
@@ -291,6 +298,7 @@ async function loadRecovery(
       submission: null,
       runnerName: rec.recovery_team,
       events: [],
+      attachments: { urls: [], captions: {} },
     },
   });
 }

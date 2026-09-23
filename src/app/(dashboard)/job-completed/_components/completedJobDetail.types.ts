@@ -1,3 +1,5 @@
+import type { PhotoCaption } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+
 export interface JobDetail {
   id: string;
   vehicleNumber: string | null;
@@ -42,6 +44,12 @@ export interface TimelineEvent {
   createdAt: string | null;
 }
 
+export interface JobAttachments {
+  urls: string[];
+  /** url → visit scope + capture time, or a Vehicle Checklist tag. */
+  captions: Record<string, PhotoCaption>;
+}
+
 export interface DetailData {
   source: string;
   completedAt: string | null;
@@ -51,6 +59,8 @@ export interface DetailData {
   completedBy?: string | null;
   runnerName: string | null;
   events: TimelineEvent[];
+  /** Photos / videos / PDFs captured on the job (mobile visits, checklist, web uploads). */
+  attachments?: JobAttachments;
 }
 
 export interface DetailResponse {

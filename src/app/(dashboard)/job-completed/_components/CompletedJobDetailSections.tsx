@@ -1,6 +1,7 @@
 'use client';
 
 import StatusBadge from '@/components/ui/StatusBadge';
+import CompletedJobPhotos from './CompletedJobPhotos';
 import { DASH, eventLabel, fmtDate, fmtDateTime, moneyOrDash, orDash, slotLabel } from './completedJobDetail.format';
 import type { DetailData, JobDetail, Submission, TimelineEvent } from './completedJobDetail.types';
 
@@ -155,8 +156,9 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
   );
 }
 
-/** Completion → Job → Customer → Claim (when submitted) → Timeline. */
+/** Completion → Job → Customer → Photos → Claim (when submitted) → Timeline. */
 export default function CompletedJobDetailSections({ data, job }: { data: DetailData; job: JobDetail }) {
+  const attachmentCount = data.attachments?.urls.length ?? 0;
   return (
     <>
       {/* History first — who completed it is the headline. */}
@@ -165,6 +167,10 @@ export default function CompletedJobDetailSections({ data, job }: { data: Detail
       <JobSection job={job} />
 
       <CustomerSection job={job} />
+
+      <Section title={`Photos & Attachments${attachmentCount > 0 ? ` · ${attachmentCount}` : ''}`}>
+        <CompletedJobPhotos jobId={job.id} attachments={data.attachments} />
+      </Section>
 
       {data.submission && <ClaimSection submission={data.submission} />}
 
