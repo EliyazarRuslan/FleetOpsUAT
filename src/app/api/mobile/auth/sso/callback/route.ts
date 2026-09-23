@@ -1,4 +1,5 @@
 import { getLinkedWebAccount, currentMobileRole } from '@/server/sessionAccount';
+import { pickMobileFullName } from '@/server/mobileDisplayName';
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import { db } from '@/server/db';
@@ -155,13 +156,19 @@ export async function GET(request: NextRequest) {
       return fail(base, 'sso_no_email');
     }
 
-    const fullName = (name || email.split('@')[0]).slice(0, 255);
-
     const linkedAccount = await getLinkedWebAccount(email);
     const existingMobile = await db.mobileUser.findUnique({ where: { email } });
     if ((linkedAccount && linkedAccount.status !== 'active') || (existingMobile && !existingMobile.active)) {
       return fail(base, 'sso_account_inactive');
     }
+
+    // Web Users name wins; a shared account's Entra "CCR_1634" never clobbers it.
+    const fullName = pickMobileFullName({
+      email,
+      webFullName: linkedAccount?.full_name,
+      existing: existingMobile?.fullName,
+      ssoName: name,
+    });
 
     const user = await db.mobileUser.upsert({
       where: { email },

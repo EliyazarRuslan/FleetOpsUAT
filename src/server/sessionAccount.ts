@@ -7,8 +7,10 @@ export interface SessionAccount {
   id: number; email: string; role: Role; roles: string | null; branch_id: number | null;
   status: string; password_hash: string; must_change_password: boolean;
   locked_until: Date | null;
+  /** Curated display name — the name master for linked mobile accounts. */
+  full_name?: string | null;
 }
-const columns = 'id, email, role, roles, branch_id, status, password_hash, must_change_password, locked_until';
+const columns = 'id, email, role, roles, branch_id, status, password_hash, must_change_password, locked_until, full_name';
 export async function getSessionAccount(id: number): Promise<SessionAccount | null> {
   const pool = await getReadPool();
   const result = await pool.request().input('id', sql.Int, id).query<SessionAccount>(`SELECT ${columns} FROM users WHERE id = @id`);

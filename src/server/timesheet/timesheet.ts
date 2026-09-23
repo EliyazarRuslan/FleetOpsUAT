@@ -27,6 +27,12 @@ import { loadRosterDutyByDay, rosterAdjustmentsTotal } from './rosterDuty';
 import { listDeductions, splitDeductionsByCategory, groupDeductionsByKind, type DeductionsByKind } from './deductions';
 import { loadReportCategories } from './reportCategories';
 
+/** Web Users name for a mobile account — the curated name master. Shared
+ *  CCR/SRT logins can carry a code-style mobile name ("CCR_1634"). */
+const WEB_NAME_APPLY = `OUTER APPLY (
+        SELECT TOP 1 u.full_name FROM users u WHERE LOWER(u.email) = LOWER(mu.email)
+      ) wu`;
+
 export interface TimesheetDay {
   date: string; // YYYY-MM-DD
   weekday: number; // Mon=1..Sun=7
@@ -217,13 +223,14 @@ export async function getTimesheetEmployee(mobileUserId: string): Promise<Timesh
     .input('id', sql.NVarChar(100), mobileUserId)
     .query(`
       SELECT mu.id AS mobileUserId,
-        COALESCE(NULLIF(LTRIM(RTRIM(mu.full_name)), ''), mu.email) AS name,
+        COALESCE(NULLIF(LTRIM(RTRIM(wu.full_name)), ''), NULLIF(LTRIM(RTRIM(mu.full_name)), ''), mu.email) AS name,
         mu.email AS email,
         p.employee_code AS employeeCode,
         p.department AS department,
         p.sat_group AS satGroup
       FROM mobile_users mu
       LEFT JOIN fc_employee_profiles p ON LOWER(p.email) = LOWER(mu.email)
+      ${WEB_NAME_APPLY}
       WHERE mu.id = @id
     `);
   const row = result.recordset[0];
@@ -531,7 +538,7 @@ export async function listTimesheetEmployees(month: string): Promise<TimesheetEm
     .input('to', sql.Date, to)
     .query(`
       SELECT mu.id AS mobileUserId,
-        COALESCE(NULLIF(LTRIM(RTRIM(mu.full_name)), ''), mu.email) AS name,
+        COALESCE(NULLIF(LTRIM(RTRIM(wu.full_name)), ''), NULLIF(LTRIM(RTRIM(mu.full_name)), ''), mu.email) AS name,
         mu.email AS email,
         p.employee_code AS employeeCode,
         p.department AS department,
@@ -549,6 +556,7 @@ export async function listTimesheetEmployees(month: string): Promise<TimesheetEm
         ) AS monthJobs
       FROM mobile_users mu
       LEFT JOIN fc_employee_profiles p ON LOWER(p.email) = LOWER(mu.email)
+      ${WEB_NAME_APPLY}
       WHERE mu.active = 1
       ORDER BY name ASC
     `);

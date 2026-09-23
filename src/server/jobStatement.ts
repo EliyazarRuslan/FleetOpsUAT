@@ -119,10 +119,11 @@ export async function getJobStatement(filter: JobStatementFilter): Promise<JobSt
       s.ccr_email,
       j.vehicle_number, j.company, j.detail_id,
       CONVERT(varchar(10), j.job_date, 23) AS job_date,
-      mu.full_name AS ccr_name
+      COALESCE(NULLIF(LTRIM(RTRIM(wu.full_name)), ''), mu.full_name) AS ccr_name
     FROM fc_runner_submissions s
     LEFT JOIN fc_detailing_jobs j ON j.id = s.job_id
     LEFT JOIN mobile_users mu ON mu.id = s.mobile_user_id
+    OUTER APPLY (SELECT TOP 1 u.full_name FROM users u WHERE LOWER(u.email) = LOWER(mu.email)) wu
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY COALESCE(j.job_date, s.submitted_at) DESC, s.id DESC
   `);
@@ -178,9 +179,10 @@ export async function getJobStatement(filter: JobStatementFilter): Promise<JobSt
         b.id, b.breakdown_id, b.vehicle_number, b.company, b.approval_status,
         b.ccr_email, b.submitted_at, b.job_type,
         CONVERT(varchar(10), COALESCE(b.activation_date, b.submitted_at), 23) AS job_date,
-        mu.full_name AS ccr_name
+        COALESCE(NULLIF(LTRIM(RTRIM(wu.full_name)), ''), mu.full_name) AS ccr_name
       FROM fc_breakdown_submissions b
       LEFT JOIN mobile_users mu ON mu.id = b.mobile_user_id
+      OUTER APPLY (SELECT TOP 1 u.full_name FROM users u WHERE LOWER(u.email) = LOWER(mu.email)) wu
       ${brkWhere.length ? `WHERE ${brkWhere.join(' AND ')}` : ''}
       ORDER BY b.submitted_at DESC
     `);

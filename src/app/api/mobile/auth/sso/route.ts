@@ -1,4 +1,5 @@
 import { getLinkedWebAccount, currentMobileRole } from '@/server/sessionAccount';
+import { pickMobileFullName } from '@/server/mobileDisplayName';
 /**
  * Mobile SSO endpoint.
  *
@@ -126,8 +127,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const fullName = (claims.name || email.split('@')[0]).slice(0, 255);
-
     // Upsert MobileUser. Password hash kept non-null with sentinel — SSO users
     // cannot log in via /api/mobile/auth/login because comparePassword on the
     // sentinel will always fail.
@@ -137,6 +136,14 @@ export async function POST(request: NextRequest) {
     if ((linkedAccount && linkedAccount.status !== 'active') || (existingMobile && !existingMobile.active)) {
       return NextResponse.json({ success: false, error: 'Account disabled' }, { status: 401 });
     }
+
+    // Web Users name wins; a shared account's Entra "CCR_1634" never clobbers it.
+    const fullName = pickMobileFullName({
+      email,
+      webFullName: linkedAccount?.full_name,
+      existing: existingMobile?.fullName,
+      ssoName: claims.name,
+    });
 
     const user = await db.mobileUser.upsert({
       where: { email },
