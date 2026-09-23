@@ -8,6 +8,7 @@ import { getDb } from '@/server/db';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import { nextJobRef, type JobRefPrefix } from '@/server/detailing/jobRef';
 import { needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
+import { canonicalExternalPublicHost } from '@/lib/sso-redirect';
 import type { Role } from '@/types/auth';
 
 const ALLOWED_ROLES: Role[] = [
@@ -46,6 +47,22 @@ function resolveBaseUrl(): string {
     return envUrl.replace(/\/+$/u, '');
   }
   return 'https://fleetopsuat.goldbell.com.sg:4010';
+}
+
+/**
+ * WhatsApp handoff target for field CCR/SRT. Prefer the App Proxy / public
+ * mobile host (`/m/login`) so staff off-VPN can open the link; fall back to
+ * the LAN app URL when no public host is configured (dev/UAT).
+ */
+function resolveHandoffUrl(isOpenRental: boolean, jobId: string): string {
+  const publicHost = canonicalExternalPublicHost();
+  if (publicHost) {
+    return `https://${publicHost}/m/login`;
+  }
+  const base = resolveBaseUrl();
+  return isOpenRental
+    ? `${base}/m/rentals?jobId=${encodeURIComponent(jobId)}`
+    : `${base}/m`;
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -260,10 +277,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    const base = resolveBaseUrl();
-    const url = isOpenRental
-      ? `${base}/m/rentals?jobId=${encodeURIComponent(jobId)}`
-      : `${base}/m`;
+    const url = resolveHandoffUrl(isOpenRental, jobId);
 
     return NextResponse.json({
       success: true,

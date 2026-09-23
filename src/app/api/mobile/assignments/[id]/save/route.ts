@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { getPool, sql } from '@/lib/db';
+import { getPool, getReadPool, sql } from '@/lib/db';
 import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { getDetailingLock } from '@/server/mobile/completionLock';
+import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
 
 /**
  * POST /api/mobile/assignments/[id]/save
@@ -129,6 +130,24 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: lock.reason, code: 'JOB_COMPLETED' },
         { status: 409 },
+      );
+    }
+
+    // Same recovery-lane gate as start/check-in — offline Save must not let a
+    // non-assigned SRT write the Recovery Form the Start route would 403.
+    const readPool = await getReadPool();
+    const startGate = await callerMayStartRecoveryJob(readPool, id, {
+      id: mobileUser.id,
+      email: mobileUser.email,
+      fullName: mobileUser.fullName,
+    });
+    if (startGate.isRecoveryLane && !startGate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Only the assigned SRT can save this job — open it to view, or wait for No. 1 to assign you',
+        },
+        { status: 403 },
       );
     }
 

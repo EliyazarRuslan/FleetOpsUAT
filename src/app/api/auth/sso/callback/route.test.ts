@@ -79,11 +79,19 @@ function setEnv(overrides: Record<string, string | undefined> = {}) {
   }
 }
 
+async function signedState(redirect = '/', redirectUri?: string) {
+  const { SignJWT } = await import('jose');
+  return new SignJWT({ redirect, ...(redirectUri ? { redirectUri } : {}) })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setExpirationTime('10m')
+    .sign(new TextEncoder().encode('jwt-secret'));
+}
+
 describe('GET /api/auth/sso/callback', () => {
   it('500 when AZURE_AD_CLIENT_SECRET missing', async () => {
     setEnv({ AZURE_AD_CLIENT_SECRET: '' });
     const { GET } = await loadRoute();
-    const res = await GET(req({ code: 'abc' }));
+    const res = await GET(req({ code: 'abc', state: await signedState() }));
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.error).toMatch(/AZURE_AD_CLIENT_SECRET/);
@@ -92,7 +100,7 @@ describe('GET /api/auth/sso/callback', () => {
   it('500 in production when no redirect URI can be resolved', async () => {
     setEnv({ PUBLIC_APP_URL: '', AZURE_AD_REDIRECT_URI: '', NODE_ENV: 'production' });
     const { GET } = await loadRoute();
-    const res = await GET(req({ code: 'abc' }));
+    const res = await GET(req({ code: 'abc', state: await signedState() }));
     expect(res.status).toBe(500);
   });
 
@@ -103,15 +111,10 @@ describe('GET /api/auth/sso/callback', () => {
       AZURE_AD_REDIRECT_URI: 'https://fleetops.goldbell.com.sg/api/auth/sso/callback',
       PUBLIC_APP_URL: 'https://fleetops.goldbell.com.sg',
     });
-    const { SignJWT } = await import('jose');
-    const state = await new SignJWT({
-      redirect: '/m/sso/bridge',
-      redirectUri:
-        'https://fleetopsmobile-goldbellcorp.msappproxy.net/api/auth/sso/callback',
-    })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setExpirationTime('10m')
-      .sign(new TextEncoder().encode('jwt-secret'));
+    const state = await signedState(
+      '/m/sso/bridge',
+      'https://fleetopsmobile-goldbellcorp.msappproxy.net/api/auth/sso/callback',
+    );
 
     global.fetch = vi.fn(async () => new Response(null, { status: 500 })) as unknown as typeof fetch;
     const { GET } = await loadRoute();
@@ -134,10 +137,18 @@ describe('GET /api/auth/sso/callback', () => {
     );
   });
 
+  it('redirects to /login?error=sso_invalid_state when state JWT is missing', async () => {
+    setEnv();
+    const { GET } = await loadRoute();
+    const res = await GET(req({ code: 'authcode' }));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toContain('error=sso_invalid_state');
+  });
+
   it('redirects to /login?error=sso_denied when error param present', async () => {
     setEnv();
     const { GET } = await loadRoute();
-    const res = await GET(req({ error: 'access_denied' }));
+    const res = await GET(req({ error: 'access_denied', state: await signedState() }));
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toBe('https://app.example.com/login?error=sso_denied');
   });
@@ -145,7 +156,7 @@ describe('GET /api/auth/sso/callback', () => {
   it('redirects to /login?error=sso_denied when code missing', async () => {
     setEnv();
     const { GET } = await loadRoute();
-    const res = await GET(req({}));
+    const res = await GET(req({ state: await signedState() }));
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toContain('error=sso_denied');
   });
@@ -155,7 +166,7 @@ describe('GET /api/auth/sso/callback', () => {
     global.fetch = vi.fn(async () => new Response(null, { status: 500 })) as unknown as typeof fetch;
     dbMocks.getPool.mockResolvedValue(makePool());
     const { GET } = await loadRoute();
-    await GET(req({ code: 'authcode' }));
+    await GET(req({ code: 'authcode', state: await signedState() }));
     const fetchCalls = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
     expect(fetchCalls[0][0]).toContain('login.microsoftonline.com/tid/oauth2/v2.0/token');
     const body = (fetchCalls[0][1] as { body: URLSearchParams }).body.toString();
@@ -168,7 +179,7 @@ describe('GET /api/auth/sso/callback', () => {
     setEnv();
     global.fetch = vi.fn(async () => new Response(null, { status: 400 })) as unknown as typeof fetch;
     const { GET } = await loadRoute();
-    const res = await GET(req({ code: 'authcode' }));
+    const res = await GET(req({ code: 'authcode', state: await signedState() }));
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toContain('error=sso_error');
   });
@@ -180,7 +191,7 @@ describe('GET /api/auth/sso/callback', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 200 })) as unknown as typeof fetch;
     const { GET } = await loadRoute();
-    const res = await GET(req({ code: 'authcode' }));
+    const res = await GET(req({ code: 'authcode', state: await signedState() }));
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toContain('error=sso_no_email');
   });
@@ -197,18 +208,35 @@ describe('GET /api/auth/sso/callback', () => {
       ) as unknown as typeof fetch;
     dbMocks.getPool.mockResolvedValue(
       makePool([
-        [{ id: 5, email: 'a@b.com', role: 'manager', branch_id: 1, status: 'active' }],
+        [{ id: 5, email: 'a@b.com', role: 'manager', branch_id: 1, status: 'active', is_locked: 0 }],
         [], // update result
       ]),
     );
     const { GET } = await loadRoute();
-    const res = await GET(req({ code: 'authcode' }));
+    const res = await GET(req({ code: 'authcode', state: await signedState() }));
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toBe('https://app.example.com/');
     expect(dbMocks.signToken).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 5, email: 'a@b.com', role: 'manager' }),
     );
     expect(dbMocks.setTokenCookie).toHaveBeenCalled();
+  });
+
+  it('redirects to /login when existing user is locked', async () => {
+    setEnv();
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'at' }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ mail: 'a@b.com' }), { status: 200 }),
+      ) as unknown as typeof fetch;
+    dbMocks.getPool.mockResolvedValue(
+      makePool([[{ id: 5, email: 'a@b.com', role: 'manager', branch_id: 1, status: 'active', is_locked: 1 }]]),
+    );
+    const { GET } = await loadRoute();
+    const res = await GET(req({ code: 'authcode', state: await signedState() }));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toContain('error=account_locked');
   });
 
   it('redirects to /login when existing user is inactive', async () => {
@@ -223,7 +251,7 @@ describe('GET /api/auth/sso/callback', () => {
       makePool([[{ id: 5, email: 'a@b.com', role: 'manager', branch_id: 1, status: 'disabled' }]]),
     );
     const { GET } = await loadRoute();
-    const res = await GET(req({ code: 'authcode' }));
+    const res = await GET(req({ code: 'authcode', state: await signedState() }));
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toContain('error=sso_account_inactive');
   });
@@ -243,7 +271,7 @@ describe('GET /api/auth/sso/callback', () => {
       ]),
     );
     const { GET } = await loadRoute();
-    const res = await GET(req({ code: 'authcode' }));
+    const res = await GET(req({ code: 'authcode', state: await signedState() }));
     expect(res.status).toBe(307);
     expect(dbMocks.hashPassword).toHaveBeenCalled();
     expect(dbMocks.logAudit).toHaveBeenCalledWith(

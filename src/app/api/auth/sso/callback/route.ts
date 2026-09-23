@@ -22,7 +22,10 @@ function getStateSecret(): Uint8Array {
   return new TextEncoder().encode(raw);
 }
 
-async function verifyState(raw: string): Promise<{ redirect: string; redirectUri?: string }> {
+async function verifyState(
+  raw: string,
+): Promise<{ redirect: string; redirectUri?: string } | null> {
+  if (!raw) return null;
   try {
     const { payload } = await jwtVerify(raw, getStateSecret());
     const redirect =
@@ -35,7 +38,7 @@ async function verifyState(raw: string): Promise<{ redirect: string; redirectUri
       typeof payload.redirectUri === 'string' ? payload.redirectUri : undefined;
     return { redirect, redirectUri };
   } catch {
-    return { redirect: '/' };
+    return null;
   }
 }
 
@@ -57,6 +60,7 @@ interface UserRow {
   roles?: string | null;
   branch_id: number | null;
   status: string;
+  is_locked?: number | boolean | null;
 }
 
 // OAuth2 mandates the redirect URI be GET; the IdP redirects the user-agent here.
@@ -82,7 +86,7 @@ export async function GET(request: NextRequest) {
 
   // Prefer redirect_uri embedded in state (public edge vs LAN). Fall back to
   // AZURE_AD_REDIRECT_URI / PUBLIC_APP_URL for legacy states.
-  const choice = resolveSsoCallbackRedirect(request, state.redirectUri, 'web');
+  const choice = resolveSsoCallbackRedirect(request, state?.redirectUri, 'web');
   if (!choice) {
     console.error(
       '[sso/callback] no redirect URI: set AZURE_AD_REDIRECT_URI / PUBLIC_APP_URL (LAN) or carry redirectUri in state from public-edge start',
@@ -93,6 +97,11 @@ export async function GET(request: NextRequest) {
     );
   }
   const { base, redirectUri } = choice;
+
+  if (!state) {
+    console.error('[sso/callback] invalid or missing state JWT');
+    return NextResponse.redirect(`${base}/login?error=sso_invalid_state`);
+  }
 
   if (error || !code) {
     console.error('SSO error:', error);
@@ -166,7 +175,8 @@ export async function GET(request: NextRequest) {
       .request()
       .input('email', sql.NVarChar(255), userEmail)
       .query<UserRow>(
-        `SELECT id, email, role, roles, branch_id, status
+        `SELECT id, email, role, roles, branch_id, status,
+                CASE WHEN locked_until IS NOT NULL AND locked_until > GETDATE() THEN 1 ELSE 0 END AS is_locked
          FROM users
          WHERE LOWER(email) = @email`,
       );
@@ -211,11 +221,23 @@ export async function GET(request: NextRequest) {
         return NextResponse.redirect(`${base}/login?error=sso_account_inactive`);
       }
 
+      if (user.is_locked) {
+        await logAudit({
+          userId: user.id,
+          action: 'SSO_LOGIN_FAILED',
+          entityType: 'user',
+          entityId: user.id,
+          newValues: { reason: 'Locked' },
+        });
+        return NextResponse.redirect(`${base}/login?error=account_locked`);
+      }
+
       await pool
         .request()
         .input('id', sql.Int, user.id)
         .query(
-          `UPDATE users SET must_change_password = 0, last_login_at = GETDATE(), updated_at = GETDATE() WHERE id = @id`,
+          `UPDATE users SET must_change_password = 0, last_login_at = GETDATE(),
+                  failed_login_count = 0, locked_until = NULL, updated_at = GETDATE() WHERE id = @id`,
         )
         .catch(() => {
           // Non-critical

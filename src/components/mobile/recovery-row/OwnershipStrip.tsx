@@ -12,7 +12,7 @@ interface OwnershipStripProps {
 /** Ownership strip: unclaimed pool / mine + lifecycle / taken by other. */
 export default function OwnershipStrip({ recovery, unclaimed, onAccept, accepting }: OwnershipStripProps) {
   return (
-    <div className="-mx-4 -mb-4 mt-1 flex items-center gap-2 border-t border-[var(--color-warm-border)] px-4 py-2">
+    <div className="relative z-10 -mx-4 -mb-4 mt-1 flex items-center gap-2 border-t border-[var(--color-warm-border)] px-4 py-2">
       {unclaimed ? (
         <>
           <span className="flex items-center gap-1.5 text-2xs font-semibold tracking-wide text-amber-700 uppercase">
@@ -22,10 +22,16 @@ export default function OwnershipStrip({ recovery, unclaimed, onAccept, acceptin
           {onAccept && (
             <button
               type="button"
-              onClick={onAccept}
+              onClick={(e) => {
+                // Keep the card-body open handler from stealing this tap
+                // (negative-margin hit area on the row body overlaps the strip).
+                e.preventDefault();
+                e.stopPropagation();
+                onAccept();
+              }}
               disabled={accepting}
               className={cn(
-                'interactive ml-auto rounded-lg bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-charcoal',
+                'interactive relative z-10 ml-auto rounded-lg bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-charcoal',
                 'active:scale-[0.97] disabled:opacity-60',
               )}
             >

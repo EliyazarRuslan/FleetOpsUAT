@@ -2,11 +2,12 @@
  * Start a mobile job (check-in → start) now, or queue both for replay.
  *
  * Both server endpoints are state-idempotent, so a replay is safe:
- *  - POST …/check-in  flips the job to IN_PROGRESS and fills `pick_up_by`
- *    only when blank (it also appends a "Checked in" timeline event — a
- *    replay after a LOST response can duplicate that one event, and can
- *    also bump `fc_runner_tokens.submissions` by one; same accepted class
- *    as today's Start re-press).
+ *  - POST …/check-in  flips the job to IN_PROGRESS only while status is still
+ *    blank/PENDING/IN_PROGRESS (never clobbers WORKSHOP / READY_RETURN /
+ *    COMPLETED) and fills `pick_up_by` only when blank (it also appends a
+ *    "Checked in" timeline event — a replay after a LOST response can
+ *    duplicate that one event, and can also bump `fc_runner_tokens.submissions`
+ *    by one; same accepted class as today's Start re-press).
  *  - POST …/start     stamps the attender, the job clock only when blank,
  *    and `startedAt` on the caller's first un-started visit only — unless
  *    a replacement decision is still pending (see below).

@@ -7,6 +7,7 @@ import { logActionAudit } from '@/server/audit';
 import { resolveLeadAccess } from '@/server/recoveries/srtWeekLead';
 import { clearHold } from '@/server/recoveries/breakdownHold';
 import { recordRecoveryAction, stampRecoveryPair } from '@/server/recoveries/recoveryJourney';
+import { resolveMobileCallerWebUser } from '@/server/mobile/resolveCallerWebUser';
 
 /**
  * POST /api/mobile/recoveries/[id]/assign
@@ -33,26 +34,6 @@ const assignSchema = z.object({
    *  RECOVERY_RETURNED on the source job's Journey instead of a plain assign. */
   reason: z.string().trim().min(1).max(500).optional(),
 });
-
-interface WebUserRow {
-  id: number;
-  full_name: string | null;
-  email: string;
-}
-
-/** Resolve a web users row from an email, case-insensitively. */
-async function findWebUserByEmail(
-  pool: sql.ConnectionPool,
-  email: string,
-): Promise<WebUserRow | undefined> {
-  const result = await pool
-    .request()
-    .input('email', sql.NVarChar(255), email)
-    .query<WebUserRow>(
-      `SELECT TOP 1 id, full_name, email FROM users WHERE LOWER(email) = LOWER(@email)`,
-    );
-  return result.recordset[0];
-}
 
 export async function POST(
   request: NextRequest,
@@ -104,7 +85,7 @@ export async function POST(
     const access = await resolveLeadAccess(caller);
     if (!access.canDispatch) {
       const pool0 = await getReadPool();
-      const callerWeb = await findWebUserByEmail(pool0, caller.email);
+      const callerWeb = await resolveMobileCallerWebUser(pool0, caller.email);
       const ownsViaCase =
         callerWeb != null && existing.assignedTo === callerWeb.id;
       const ownsViaDispatch = await db.mobileDispatch.findFirst({
@@ -143,7 +124,7 @@ export async function POST(
 
     const pool = await getReadPool();
 
-    const assigneeWebUser = await findWebUserByEmail(pool, assignee.email);
+    const assigneeWebUser = await resolveMobileCallerWebUser(pool, assignee.email);
     if (!assigneeWebUser) {
       return NextResponse.json(
         {
@@ -154,7 +135,7 @@ export async function POST(
       );
     }
 
-    const callerWebUser = await findWebUserByEmail(pool, caller.email);
+    const callerWebUser = await resolveMobileCallerWebUser(pool, caller.email);
     const previousAssignedTo = existing.assignedTo;
 
     await db.breakdownCase.update({

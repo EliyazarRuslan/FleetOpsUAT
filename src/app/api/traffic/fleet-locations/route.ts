@@ -19,7 +19,9 @@ import { getReadPool } from '@/lib/db';
 interface LivePosition {
   userName: string | null;
   vehicle: string | null;
-  jobId: string | null;
+  vehicleModel: string | null;
+  /** Human-readable Detail ID from the detailing job (not the internal cuid). */
+  jobNumber: string | null;
   lat: number;
   lon: number;
   accuracy: number | null;
@@ -37,7 +39,8 @@ const CACHE_MS = 15_000;
 interface LiveRow {
   user_name: string | null;
   vehicle: string | null;
-  job_id: string | null;
+  vehicle_model: string | null;
+  job_number: string | null;
   lat: number;
   lon: number;
   accuracy: number | null;
@@ -61,7 +64,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const [liveResult, heatResult] = await Promise.all([
       pool.request().query<LiveRow>(`
-        SELECT user_name, vehicle, job_id, lat, lon, accuracy, created_at
+        SELECT
+          latest.user_name,
+          COALESCE(NULLIF(LTRIM(RTRIM(latest.vehicle)), ''), j.vehicle_number) AS vehicle,
+          j.vehicle_model,
+          NULLIF(LTRIM(RTRIM(j.detail_id)), '') AS job_number,
+          latest.lat,
+          latest.lon,
+          latest.accuracy,
+          latest.created_at
         FROM (
           SELECT user_name, vehicle, job_id, lat, lon, accuracy, created_at,
                  ROW_NUMBER() OVER (
@@ -71,7 +82,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           WHERE source = 'PHONE'
             AND created_at > DATEADD(MINUTE, -15, GETDATE())
         ) latest
-        WHERE rn = 1
+        LEFT JOIN fc_detailing_jobs j ON j.id = latest.job_id
+        WHERE latest.rn = 1
       `),
       pool.request().query<HeatRow>(`
         SELECT TOP 5000 lat, lon
@@ -85,7 +97,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       live: liveResult.recordset.map((row) => ({
         userName: row.user_name,
         vehicle: row.vehicle,
-        jobId: row.job_id,
+        vehicleModel: row.vehicle_model,
+        jobNumber: row.job_number,
         lat: row.lat,
         lon: row.lon,
         accuracy: row.accuracy,

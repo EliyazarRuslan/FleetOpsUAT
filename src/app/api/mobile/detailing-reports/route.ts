@@ -14,6 +14,7 @@ import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { getDetailingLock } from '@/server/mobile/completionLock';
 import { createDetailingReport, findDetailingReport, completeDetailingDispatch, type DetailingExecutor } from '@/server/mobile/detailingReportStore';
+import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -450,6 +451,23 @@ async function submitReport(
       return NextResponse.json(
         { success: false, error: lock.reason, code: 'JOB_COMPLETED' },
         { status: 409 },
+      );
+    }
+
+    // Same recovery-lane gate as start/check-in/save — offline Submit must
+    // not complete a Recovery Form the Start route would 403.
+    const startGate = await callerMayStartRecoveryJob(pool, data.detailingJobId, {
+      id: mobileUser.id,
+      email: mobileUser.email,
+      fullName: mobileUser.fullName,
+    });
+    if (startGate.isRecoveryLane && !startGate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Only the assigned SRT can submit this job — open it to view, or wait for No. 1 to assign you',
+        },
+        { status: 403 },
       );
     }
   }

@@ -69,7 +69,7 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
             onClick();
           }
         }}
-        className="interactive -m-4 mb-0 flex cursor-pointer flex-col gap-2 p-4 pb-0 active:scale-[0.99]"
+        className="interactive -mx-4 -mt-4 mb-0 flex cursor-pointer flex-col gap-2 px-4 pb-0 pt-4 active:scale-[0.99]"
       >
       {/* Top row: avatar + identifiers + urgency chip */}
       <div className="flex items-start gap-3">

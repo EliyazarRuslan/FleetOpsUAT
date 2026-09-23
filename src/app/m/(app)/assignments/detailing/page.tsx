@@ -18,6 +18,7 @@ import {
   deriveVisitFlags,
   recoveryOtAutoStartDue,
 } from './_lib/detailingFormFlags';
+import { submitLockedByOutstandingPairs } from './_lib/submitFooterMode';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
@@ -1290,7 +1291,8 @@ export default function DetailingFormPage() {
         onScopeCompleted={handleScopeCompleted}
         scopeLocked={scopeLocked}
         isReadyReturn={isReadyReturn}
-        anyPairOutstanding={anyPairOutstanding}
+        // Recovery: Submit completes the job — do not wait for Ready To Return.
+        anyPairOutstanding={submitLockedByOutstandingPairs(anyPairOutstanding, isRecoveryJob)}
         notStarted={notStarted}
         starting={starting}
         onStart={handleStart}

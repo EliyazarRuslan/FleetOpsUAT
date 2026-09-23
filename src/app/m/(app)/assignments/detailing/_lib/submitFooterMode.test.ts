@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { resolveFooterMode, type FooterModeInput } from './submitFooterMode';
+import {
+  resolveFooterMode,
+  submitLockedByOutstandingPairs,
+  type FooterModeInput,
+} from './submitFooterMode';
 
 const base: FooterModeInput = {
   isCompleted: false,
@@ -42,5 +46,14 @@ describe('resolveFooterMode', () => {
     expect(resolveFooterMode({ ...base, openRental: true, closeRental: true })).toBe('open-rental');
     expect(resolveFooterMode({ ...base, closeRental: true })).toBe('close-rental');
     expect(resolveFooterMode(base)).toBe('working');
+  });
+});
+
+describe('submitLockedByOutstandingPairs', () => {
+  it('locks detailing while pairs are open; recovery visits stay unlocked', () => {
+    expect(submitLockedByOutstandingPairs(true, false)).toBe(true);
+    expect(submitLockedByOutstandingPairs(false, false)).toBe(false);
+    expect(submitLockedByOutstandingPairs(true, true)).toBe(false);
+    expect(submitLockedByOutstandingPairs(false, true)).toBe(false);
   });
 });

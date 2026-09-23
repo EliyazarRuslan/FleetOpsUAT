@@ -31,7 +31,7 @@ export interface StatusChangeResult {
  * 3. Creates new status row with isCurrent = true
  * 4. Logs to vehicle_events
  *
- * Throws if transition is invalid.
+ * Throws if transition is invalid. Same-status re-asserts are a no-op.
  */
 export async function changeVehicleStatus(params: StatusChangeParams): Promise<StatusChangeResult> {
   const {
@@ -51,13 +51,22 @@ export async function changeVehicleStatus(params: StatusChangeParams): Promise<S
 
   // Lock the stable parent row even when no current status exists. Every
   // transition then validates the state committed by the previous writer.
-  const { created: newStatus, previousCode } = await db.$transaction(async (tx) => {
+  const outcome = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM vehicles WITH (UPDLOCK, HOLDLOCK) WHERE id = ${vehicleId}`;
     const currentStatus = await tx.vehicleStatus.findFirst({
       where: { vehicleId, isCurrent: true },
-      select: { code: true },
+      select: { id: true, code: true },
     });
     const previousCode = currentStatus?.code ?? null;
+
+    // Idempotent: pool / mobile callers often re-assert the same disposition
+    // (e.g. Available → AVAILABLE). Self-transitions are not in the table and
+    // used to throw "Invalid transition: X → X", spamming logs while the pool
+    // PATCH still succeeded.
+    if (previousCode === newCode && currentStatus) {
+      return { kind: 'noop' as const, previousCode, statusId: currentStatus.id };
+    }
+
     if (previousCode && !canTransition(previousCode, newCode)) {
       throw new Error(`Invalid transition: ${previousCode} → ${newCode}`);
     }
@@ -104,15 +113,23 @@ export async function changeVehicleStatus(params: StatusChangeParams): Promise<S
       },
     });
 
-    return { created, previousCode };
+    return { kind: 'changed' as const, created, previousCode };
   });
 
+  if (outcome.kind === 'noop') {
+    return {
+      previousCode: outcome.previousCode,
+      newCode,
+      statusId: outcome.statusId,
+    };
+  }
+
   // Push real-time event
-  pushStatusChanged({ vehicleId, from: previousCode, to: newCode });
+  pushStatusChanged({ vehicleId, from: outcome.previousCode, to: newCode });
 
   return {
-    previousCode,
+    previousCode: outcome.previousCode,
     newCode,
-    statusId: newStatus.id,
+    statusId: outcome.created.id,
   };
 }

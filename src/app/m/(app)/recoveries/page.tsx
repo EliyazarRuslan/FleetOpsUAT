@@ -6,6 +6,7 @@ import { recoveryDetailRoute, recoveryJobFormRoute } from '@/lib/mobile/routes';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import RecoveryRow, { type RecoveryListItem } from '@/components/mobile/RecoveryRow';
+import { isUnclaimed } from '@/components/mobile/recovery-row/recoveryRow.helpers';
 import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
 import LeadActionsSheet from '@/components/mobile/LeadActionsSheet';
 import MemberActionsSheet from '@/components/mobile/MemberActionsSheet';
@@ -128,8 +129,9 @@ export default function RecoveriesPage() {
   );
 
   // No. 1 SRT: tapping a breakdown card opens the decision sheet (assign /
-  // proceed / pend / cancel). The assigned SRT gets open-or-return. Anyone
-  // else opens the job in review — view only, the job must not start.
+  // proceed / pend / cancel). The assigned SRT gets open-or-return. Unclaimed
+  // or another SRT's job opens in review — view only; claim via Accept Job on
+  // the row (any rostered SRT — first accept wins).
   const openRecovery = useCallback(
     (r: RecoveryListItem) => {
       const isBreakdown = (r.incidentType ?? 'BREAKDOWN').toUpperCase() !== 'ACCIDENT';
@@ -148,6 +150,20 @@ export default function RecoveriesPage() {
       navigateToRecovery(r);
     },
     [tab, isLead, navigateToRecovery],
+  );
+
+  /** Shared-pool Accept — any SRT. After claim, open the form to work it. */
+  const acceptCase = acceptMutation.mutate;
+  const handleAccept = useCallback(
+    (caseId: string) => {
+      const target = (activeQuery.data ?? []).find((r) => r.id === caseId);
+      acceptCase(caseId, {
+        onSuccess: () => {
+          if (target) navigateToRecovery(target);
+        },
+      });
+    },
+    [activeQuery.data, acceptCase, navigateToRecovery],
   );
 
   // Pool ordering: mine → unclaimed → taken; urgent first inside each band.
@@ -206,10 +222,9 @@ export default function RecoveriesPage() {
         current={current}
         displayed={displayed}
         tab={tab}
-        isLead={isLead}
         acceptingId={acceptingId}
         onOpen={openRecovery}
-        onAccept={(id) => acceptMutation.mutate(id)}
+        onAccept={handleAccept}
       />
 
       {/* No. 1 SRT decision sheet — assign / proceed / pend / cancel */}
@@ -363,7 +378,6 @@ function RecoveryListSection({
   current,
   displayed,
   tab,
-  isLead,
   acceptingId,
   onOpen,
   onAccept,
@@ -371,7 +385,6 @@ function RecoveryListSection({
   current: UseQueryResult<RecoveryListItem[], Error>;
   displayed: RecoveryListItem[];
   tab: RecoveryTab;
-  isLead: boolean;
   acceptingId: string | null;
   onOpen: (r: RecoveryListItem) => void;
   onAccept: (id: string) => void;
@@ -419,7 +432,8 @@ function RecoveryListSection({
                 recovery={r}
                 onClick={() => onOpen(r)}
                 onAccept={
-                  isLead && tab === 'active' && !r.mine && !r.assigneeName
+                  // Any SRT (1/2/3) may claim an unclaimed pool job — first Accept wins.
+                  tab === 'active' && isUnclaimed(r) && !r.mine
                     ? () => onAccept(r.id)
                     : undefined
                 }

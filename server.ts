@@ -9,7 +9,10 @@
  * src/server/cron/registry.ts.
  */
 import dotenv from 'dotenv';
-dotenv.config({ path: '.env.local' });
+// Match IIS / Next: load `.env` then `.env.local` (local wins). Socket-only
+// `.env.local` left DB_PASSWORD unset under PM2 and broke cron + escalation.
+dotenv.config({ path: '.env' });
+dotenv.config({ path: '.env.local', override: true });
 import { initSocketServer } from './src/server/socket';
 import { startCronScheduler } from './src/server/cron/manager';
 import { runFleetListingImport } from './src/server/imports/fleetListingImport';

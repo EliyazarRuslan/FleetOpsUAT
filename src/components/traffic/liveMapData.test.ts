@@ -36,7 +36,8 @@ describe('buildFleetMarkers', () => {
     return {
       userName: 'driver1',
       vehicle: 'SGX1234A',
-      jobId: 'job-1',
+      vehicleModel: 'Hiace',
+      jobNumber: 'DET-1001',
       lat: 1.3,
       lon: 103.8,
       accuracy: 10,
@@ -62,11 +63,33 @@ describe('buildFleetMarkers', () => {
 
   it('carries through position, identity, and job fields', () => {
     const now = Date.now();
-    const [marker] = buildFleetMarkers([fleet({ userName: 'driver2', vehicle: null, jobId: null, lat: 1.4, lon: 103.9, at: new Date(now).toISOString() })], now);
+    const [marker] = buildFleetMarkers([
+      fleet({
+        userName: 'driver2',
+        vehicle: null,
+        vehicleModel: null,
+        jobNumber: null,
+        lat: 1.4,
+        lon: 103.9,
+        at: new Date(now).toISOString(),
+      }),
+    ], now);
     expect(marker.position).toEqual([1.4, 103.9]);
     expect(marker.userName).toBe('driver2');
     expect(marker.vehicle).toBeNull();
-    expect(marker.jobId).toBeNull();
+    expect(marker.vehicleModel).toBeNull();
+    expect(marker.jobNumber).toBeNull();
+  });
+
+  it('surfaces the human-readable job number and vehicle model', () => {
+    const now = Date.now();
+    const [marker] = buildFleetMarkers(
+      [fleet({ jobNumber: 'DET-2048', vehicleModel: 'NV200', vehicle: 'SNG4523D' })],
+      now,
+    );
+    expect(marker.jobNumber).toBe('DET-2048');
+    expect(marker.vehicleModel).toBe('NV200');
+    expect(marker.vehicle).toBe('SNG4523D');
   });
 
   it('disambiguates keys for entries sharing userName and timestamp via index', () => {

@@ -134,7 +134,11 @@ export async function POST(
     // 4. Best-effort: flip the detailing job to IN_PROGRESS and record who
     // picked it up. pick_up_by feeds the Command Center "PICK UP BY" field —
     // only fill it when blank so later transitions never clobber an existing
-    // assignment. Harmless no-op if the id belongs to a breakdown case instead.
+    // assignment. Status guard: never clobber WORKSHOP / READY_RETURN /
+    // COMPLETED / etc. A late or replayed check-in (offline queue, double
+    // Start) used to force IN_PROGRESS after "Completed Job" had already
+    // advanced the job to WORKSHOP — planner stuck on In Progress with the
+    // pair done. Harmless no-op if the id belongs to a breakdown case instead.
     try {
       await pool
         .request()
@@ -150,6 +154,11 @@ export async function POST(
               END,
               updated_at = GETDATE()
           WHERE id = @id
+            AND (
+              status IS NULL
+              OR LTRIM(RTRIM(status)) = ''
+              OR UPPER(LTRIM(RTRIM(status))) IN ('PENDING', 'IN_PROGRESS')
+            )
         `);
     } catch (jobErr) {
       console.error('[mobile check-in] detailing job update failed:', jobErr);

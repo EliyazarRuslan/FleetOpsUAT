@@ -209,8 +209,9 @@ export function CloseRentalAction({
 
 /** Working state — milestone chips (Delivered / Collected / Completed) above
  *  Save + Submit Job. Open Rental: Delivered requires photos and completes
- *  the visit (handler + server enforce it). Submit stays locked while any
- *  workshop pair is still open. */
+ *  the visit (handler + server enforce it). Detailing Submit stays locked
+ *  while any workshop pair is still open (`anyPairOutstanding`); recovery
+ *  visits pass false so the holding SRT can file. */
 export function WorkingActions({
   busy,
   showDelivered,

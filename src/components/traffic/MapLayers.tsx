@@ -93,10 +93,27 @@ export function MapLayers({ layers, sortedBands, incidents, cameras, fleetMarker
       {layers.fleet && fleetMarkers.map((m) => (
         <Marker key={m.key} position={m.position} icon={m.icon}>
           <Popup>
-            <p className="text-xs font-bold">{m.userName}</p>
-            {m.vehicle && <p className="text-xs">{m.vehicle}</p>}
-            {m.jobId && <p className="text-xs text-neutral-500">Job {m.jobId}</p>}
-            <p className="text-xs text-neutral-400">{m.ageMin === 0 ? 'just now' : `${m.ageMin} min ago`}</p>
+            <dl className="m-0 space-y-0.5 text-xs">
+              <div>
+                <dt className="inline text-neutral-400">CCR/SRT </dt>
+                <dd className="inline m-0 font-bold text-charcoal">{m.userName || '—'}</dd>
+              </div>
+              <div>
+                <dt className="inline text-neutral-400">Vehicle </dt>
+                <dd className="inline m-0 font-semibold text-charcoal">{m.vehicle || '—'}</dd>
+              </div>
+              <div>
+                <dt className="inline text-neutral-400">Model </dt>
+                <dd className="inline m-0 text-charcoal">{m.vehicleModel || '—'}</dd>
+              </div>
+              <div>
+                <dt className="inline text-neutral-400">Job </dt>
+                <dd className="inline m-0 font-mono text-charcoal">{m.jobNumber || '—'}</dd>
+              </div>
+              <p className="m-0 pt-0.5 text-neutral-400">
+                {m.ageMin === 0 ? 'just now' : `${m.ageMin} min ago`}
+              </p>
+            </dl>
           </Popup>
         </Marker>
       ))}

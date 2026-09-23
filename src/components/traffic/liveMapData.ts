@@ -6,7 +6,8 @@ export interface FleetMarkerData {
   position: [number, number];
   userName: string;
   vehicle: string | null;
-  jobId: string | null;
+  vehicleModel: string | null;
+  jobNumber: string | null;
   ageMin: number;
   stale: boolean;
 }
@@ -43,7 +44,8 @@ export function buildFleetMarkers(live: FleetLive[], fleetUpdatedAt: number): Fl
     position: [f.lat, f.lon],
     userName: f.userName,
     vehicle: f.vehicle,
-    jobId: f.jobId,
+    vehicleModel: f.vehicleModel,
+    jobNumber: f.jobNumber,
     ageMin: minutesAgo(f.at, fleetUpdatedAt),
     stale: fleetUpdatedAt - new Date(f.at).getTime() > STALE_AFTER_MS,
   }));

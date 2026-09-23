@@ -27,7 +27,8 @@ export interface SubmitFooterProps {
    *  job is past working state. */
   isReadyReturn: boolean;
   /** ANY workshop pair still open — Submit Job stays locked until the CCE
-   *  flags Ready To Return. */
+   *  flags Ready To Return. Recovery visits ignore this (see
+   *  submitLockedByOutstandingPairs) so the holding SRT can file the report. */
   anyPairOutstanding: boolean;
   /** Job not started yet — footer shows Start Job instead of Submit/Completed
    *  (fields are locked until Start is pressed). */

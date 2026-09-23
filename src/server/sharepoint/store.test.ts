@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import path from 'node:path';
 
 const m = vi.hoisted(() => ({
   isSharePointEnabled: vi.fn(() => false),
@@ -79,13 +80,10 @@ describe('putUpload', () => {
   it('creates the nested directories for a multi-segment relativeKey on disk', async () => {
     const res = await putUpload({ ...args, relativeKey: 'breakdown-photos/unlinked/mu-1/photo-abc.jpg' });
 
-    expect(m.mkdir).toHaveBeenCalledWith('/srv/uploads/breakdown-photos/unlinked/mu-1', {
-      recursive: true,
-    });
-    expect(m.writeFile).toHaveBeenCalledWith(
-      '/srv/uploads/breakdown-photos/unlinked/mu-1/photo-abc.jpg',
-      args.buffer,
-    );
+    const dir = path.join('/srv/uploads', 'breakdown-photos', 'unlinked', 'mu-1');
+    const file = path.join(dir, 'photo-abc.jpg');
+    expect(m.mkdir).toHaveBeenCalledWith(dir, { recursive: true });
+    expect(m.writeFile).toHaveBeenCalledWith(file, args.buffer);
     expect(res.appUrl).toBe('/uploads/breakdown-photos/unlinked/mu-1/photo-abc.jpg');
     expect(res.storedInSharePoint).toBe(false);
   });

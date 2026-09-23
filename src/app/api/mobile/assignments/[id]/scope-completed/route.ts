@@ -144,7 +144,7 @@ export async function POST(
     await pool
       .request()
       .input('id', sql.NVarChar(100), id)
-      .input('ws', sql.NVarChar, JSON.stringify(next))
+      .input('ws', sql.NVarChar(sql.MAX), JSON.stringify(next))
       .query(
         `UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id`,
       );

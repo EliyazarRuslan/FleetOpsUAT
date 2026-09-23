@@ -157,22 +157,26 @@ describe('changeVehicleStatus — write failure inside the transaction', () => {
 });
 
 describe('changeVehicleStatus — idempotency / repeat call', () => {
-  it('a repeated same-status call is rejected as a self-transition; no duplicate current row', async () => {
-    // First call: initial set to WORKSHOP (no previous → validation skipped).
+  it('a repeated same-status call is a no-op; no duplicate current row or push', async () => {
     m.findFirst.mockResolvedValueOnce(null);
     await changeVehicleStatus({ vehicleId: 'V-5', newCode: 'WORKSHOP', actorUserId: 1 });
     expect(m.txStatusCreate).toHaveBeenCalledTimes(1);
 
-    // Second call with the SAME target. There is no explicit "already in this
-    // state" short-circuit; idempotency emerges from the transition table,
-    // which disallows self-transitions (WORKSHOP → WORKSHOP is not allowed).
-    m.findFirst.mockResolvedValueOnce({ code: 'WORKSHOP' });
-    await expect(
-      changeVehicleStatus({ vehicleId: 'V-5', newCode: 'WORKSHOP', actorUserId: 1 }),
-    ).rejects.toThrow(/Invalid transition/);
+    m.findFirst.mockResolvedValueOnce({ id: 'STATUS-1', code: 'WORKSHOP' });
+    const result = await changeVehicleStatus({
+      vehicleId: 'V-5',
+      newCode: 'WORKSHOP',
+      actorUserId: 1,
+    });
 
-    // No second create → no duplicate current-status row.
+    expect(result).toEqual({
+      previousCode: 'WORKSHOP',
+      newCode: 'WORKSHOP',
+      statusId: 'STATUS-1',
+    });
     expect(m.txStatusCreate).toHaveBeenCalledTimes(1);
+    expect(m.transaction).toHaveBeenCalledTimes(2);
+    expect(m.pushStatusChanged).toHaveBeenCalledTimes(1);
   });
 });
 

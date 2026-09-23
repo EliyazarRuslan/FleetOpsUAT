@@ -28,7 +28,8 @@ function getStateSecret(): Uint8Array {
 
 async function verifyState(
   raw: string,
-): Promise<{ redirect: string; redirectUri?: string }> {
+): Promise<{ redirect: string; redirectUri?: string } | null> {
+  if (!raw) return null;
   try {
     const { payload } = await jwtVerify(raw, getStateSecret());
     const redirect =
@@ -41,7 +42,7 @@ async function verifyState(
       typeof payload.redirectUri === 'string' ? payload.redirectUri : undefined;
     return { redirect, redirectUri };
   } catch {
-    return { redirect: '/m/assignments' };
+    return null;
   }
 }
 
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
   const state = await verifyState(rawState);
   const oauthError = request.nextUrl.searchParams.get('error');
 
-  const choice = resolveSsoCallbackRedirect(request, state.redirectUri, 'mobile');
+  const choice = resolveSsoCallbackRedirect(request, state?.redirectUri, 'mobile');
   if (!choice) {
     console.error('[mobile-sso/callback] no redirect URI configured');
     return NextResponse.json(
@@ -78,6 +79,11 @@ export async function GET(request: NextRequest) {
     );
   }
   const { base, redirectUri } = choice;
+
+  if (!state) {
+    console.error('[mobile-sso/callback] invalid or missing state JWT');
+    return fail(base, 'sso_invalid_state');
+  }
 
   if (!TENANT_ID || !CLIENT_ID || !CLIENT_SECRET) {
     console.error('[mobile-sso/callback] missing Azure env');

@@ -5,6 +5,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
 import { clearHold } from '@/server/recoveries/breakdownHold';
 import { recordRecoveryAction, stampRecoveryPair } from '@/server/recoveries/recoveryJourney';
+import { resolveMobileCallerWebUser } from '@/server/mobile/resolveCallerWebUser';
 
 /**
  * POST /api/mobile/recoveries/[id]/accept
@@ -41,13 +42,7 @@ export async function POST(
     }
 
     const pool = await getReadPool();
-    const webUserResult = await pool
-      .request()
-      .input('email', sql.NVarChar(255), caller.email)
-      .query<{ id: number; full_name: string | null; email: string }>(
-        'SELECT TOP 1 id, full_name, email FROM users WHERE LOWER(email) = LOWER(@email)',
-      );
-    const callerWebUser = webUserResult.recordset[0];
+    const callerWebUser = await resolveMobileCallerWebUser(pool, caller.email);
     if (!callerWebUser) {
       return NextResponse.json(
         { success: false, error: 'Your account has no web identity — ask an admin to provision one' },

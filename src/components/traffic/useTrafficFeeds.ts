@@ -32,7 +32,9 @@ export interface LivePayload {
 export interface FleetLive {
   userName: string;
   vehicle: string | null;
-  jobId: string | null;
+  vehicleModel: string | null;
+  /** Human-readable Detail ID / job number (not the internal cuid). */
+  jobNumber: string | null;
   lat: number;
   lon: number;
   accuracy: number | null;

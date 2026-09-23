@@ -54,3 +54,19 @@ export function resolveFooterMode(f: FooterModeInput): FooterMode {
   if (f.closeRental) return 'close-rental';
   return 'working';
 }
+
+/**
+ * Detailing multi-CCR: Submit stays locked while any workshop pair is still
+ * open — the SRT/CCR finishes via Completed Job, then the CCE flags Ready To
+ * Return and Submit unlocks.
+ *
+ * Recovery visits are different: Submit itself completes the recovery pair /
+ * job. Locking on outstanding pairs would leave the holding SRT stuck (Save
+ * works, Submit never unlocks) until Ready To Return.
+ */
+export function submitLockedByOutstandingPairs(
+  anyPairOutstanding: boolean,
+  isRecoveryVisit: boolean,
+): boolean {
+  return anyPairOutstanding && !isRecoveryVisit;
+}

@@ -7,9 +7,15 @@ import { z } from 'zod';
 import type { VehicleEventType } from './types';
 import { parseTypes } from './merge';
 
-/** Plates are short; the cap is a guard against a pathological query string,
- *  not a real format rule (the two masters disagree on formatting). */
-const vehicle = z.string().trim().min(1, 'vehicle is required').max(50);
+/** Plates are short; cap matches the tightest SQL bind (NVarChar(20) on
+ *  replacement-chain queries). Charset blocks probe strings that used to
+ *  reach TDS and spam `[vehicle-history] source … failed` logs. */
+const vehicle = z
+  .string()
+  .trim()
+  .min(1, 'vehicle is required')
+  .max(20)
+  .regex(/^[A-Za-z0-9-]+$/, 'vehicle must be a plate (letters, digits, hyphen)');
 
 /** Accepts a full ISO timestamp or a plain yyyy-mm-dd — the cursor round-trips
  *  our own ISO output, but a hand-typed `since` shouldn't be rejected. */
@@ -34,7 +40,12 @@ export const exportQuerySchema = z.object({
 });
 
 export const suggestQuerySchema = z.object({
-  q: z.string().trim().max(50).default(''),
+  q: z
+    .string()
+    .trim()
+    .max(20)
+    .regex(/^[A-Za-z0-9-]*$/, 'q must be a plate prefix')
+    .default(''),
 });
 
 export type TimelineQuery = z.infer<typeof timelineQuerySchema>;
