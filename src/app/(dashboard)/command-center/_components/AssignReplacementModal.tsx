@@ -344,8 +344,11 @@ function CandidateList({
 
 /* ── Data hooks — candidate registers, cover chain, assign mutations ────── */
 
-/** Vehicle Availability statuses a CCE may assign as replacement. */
-const ASSIGNABLE_AVAILABILITY_STATUSES = new Set(['Available', 'Interim']);
+/** Pool / availability statuses a CCE may assign as replacement. */
+const ASSIGNABLE_STATUSES = new Set(['Available', 'Interim']);
+
+const isAssignable = (status: string | null): boolean =>
+  status != null && ASSIGNABLE_STATUSES.has(status);
 
 const toPoolCandidate = (v: PoolVehicle): Candidate => ({
   key: `pool-${v.id}`,
@@ -357,7 +360,7 @@ const toPoolCandidate = (v: PoolVehicle): Candidate => ({
   tag: v.allocation,
   location: v.carParkLocation || v.location,
   ord: v.ord,
-  badge: 'Available',
+  badge: v.status || 'Available',
 });
 
 const toAvailCandidate = (v: AvailabilityVehicle): Candidate => ({
@@ -395,9 +398,9 @@ function useCandidateSources(): {
   error: Record<SourceTab, boolean>;
 } {
   const pool = useQuery<PoolResponse>({
-    queryKey: ['replacements', 'Available'],
+    queryKey: ['replacements', 'assignable'],
     queryFn: async () => {
-      const res = await fetch(`/api/fleet/replacements?status=Available`);
+      const res = await fetch(`/api/fleet/replacements`);
       if (!res.ok) throw new Error('Failed to load pool');
       return res.json();
     },
@@ -427,10 +430,8 @@ function useCandidateSources(): {
 
   return {
     rows: {
-      pool: (pool.data?.data ?? []).map(toPoolCandidate),
-      availability: (avail.data?.data ?? [])
-        .filter((v) => v.status != null && ASSIGNABLE_AVAILABILITY_STATUSES.has(v.status))
-        .map(toAvailCandidate),
+      pool: (pool.data?.data ?? []).filter((v) => isAssignable(v.status)).map(toPoolCandidate),
+      availability: (avail.data?.data ?? []).filter((v) => isAssignable(v.status)).map(toAvailCandidate),
       'long-term': (lt.data?.data ?? []).map(toLtCandidate),
     },
     loading: {
@@ -664,7 +665,7 @@ export default function AssignReplacementModal({
           <p className="mt-1.5 text-xs text-neutral-500">
             Showing {rows.length}{' '}
             {tab === 'pool'
-              ? 'available · pool status = Available'
+              ? 'available · pool status = Available or Interim'
               : tab === 'availability'
                 ? 'available · availability status = Available or Interim'
                 : 'long term vehicles · whole register'}
