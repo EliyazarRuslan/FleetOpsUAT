@@ -344,6 +344,9 @@ function CandidateList({
 
 /* ── Data hooks — candidate registers, cover chain, assign mutations ────── */
 
+/** Vehicle Availability statuses a CCE may assign as replacement. */
+const ASSIGNABLE_AVAILABILITY_STATUSES = new Set(['Available', 'Interim']);
+
 const toPoolCandidate = (v: PoolVehicle): Candidate => ({
   key: `pool-${v.id}`,
   source: 'pool',
@@ -367,7 +370,7 @@ const toAvailCandidate = (v: AvailabilityVehicle): Candidate => ({
   tag: v.category,
   location: v.carParkLocation || v.location,
   ord: v.ordDate,
-  badge: 'Available',
+  badge: v.status || 'Available',
 });
 
 const toLtCandidate = (v: AvailabilityVehicle): Candidate => ({
@@ -400,11 +403,12 @@ function useCandidateSources(): {
     },
   });
 
-  // Vehicle Availability register — only rows still on 'Available' status.
+  // Vehicle Availability register — only rows on an assignable status
+  // (Available, or Interim cover that can be redeployed).
   const avail = useQuery<AvailabilityResponse>({
-    queryKey: ['vehicle-availability', 'available', 'Available'],
+    queryKey: ['vehicle-availability', 'available', 'assignable'],
     queryFn: async () => {
-      const res = await fetch(`/api/vehicle-availability?tab=available&status=Available`);
+      const res = await fetch(`/api/vehicle-availability?tab=available`);
       if (!res.ok) throw new Error('Failed to load availability');
       return res.json();
     },
@@ -424,7 +428,9 @@ function useCandidateSources(): {
   return {
     rows: {
       pool: (pool.data?.data ?? []).map(toPoolCandidate),
-      availability: (avail.data?.data ?? []).map(toAvailCandidate),
+      availability: (avail.data?.data ?? [])
+        .filter((v) => v.status != null && ASSIGNABLE_AVAILABILITY_STATUSES.has(v.status))
+        .map(toAvailCandidate),
       'long-term': (lt.data?.data ?? []).map(toLtCandidate),
     },
     loading: {
@@ -660,7 +666,7 @@ export default function AssignReplacementModal({
             {tab === 'pool'
               ? 'available · pool status = Available'
               : tab === 'availability'
-                ? 'available · availability status = Available'
+                ? 'available · availability status = Available or Interim'
                 : 'long term vehicles · whole register'}
           </p>
         </div>
