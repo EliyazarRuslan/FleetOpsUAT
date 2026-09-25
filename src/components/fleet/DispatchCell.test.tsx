@@ -6,14 +6,34 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DispatchCell from './DispatchCell';
 
 afterEach(cleanup);
-it('groups dispatch choices and keeps Return secondary without changing permissions', () => {
+
+function renderCell(mode: 'fleet' | 'idle') {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
-  render(<QueryClientProvider client={client}><DispatchCell vehicleNumber="TEST123" mode="fleet" /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><DispatchCell vehicleNumber="TEST123" mode={mode} /></QueryClientProvider>);
+}
+
+it('groups dispatch choices and keeps Return secondary without changing permissions', () => {
+  renderCell('fleet');
   expect(screen.queryByRole('button', { name: /^Recovery$/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Dispatch TEST123' }));
   expect(screen.getByRole('option', { name: 'Recovery' })).toBeTruthy();
   expect(screen.getByRole('option', { name: 'Non-Recovery' })).toBeTruthy();
+  expect(screen.getByRole('option', { name: 'Availability / Replacement' })).toBeTruthy();
   fireEvent.keyDown(screen.getByRole('button', { name: 'Dispatch TEST123' }), { key: 'Escape' });
   expect(screen.queryByRole('listbox')).toBeNull();
   expect(screen.getByRole('button', { name: 'Vehicle Return' })).toBeTruthy();
+});
+
+it('opens the register modal from the dispatch menu', () => {
+  renderCell('fleet');
+  fireEvent.click(screen.getByRole('button', { name: 'Dispatch TEST123' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Availability / Replacement' }));
+  expect(screen.getByRole('dialog', { name: 'Assign TEST123 to a register' })).toBeTruthy();
+});
+
+it('idle mode offers the register action next to Open Rental', () => {
+  renderCell('idle');
+  expect(screen.getByRole('button', { name: 'Open Rental' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Availability / Replacement' }));
+  expect(screen.getByRole('dialog', { name: 'Assign TEST123 to a register' })).toBeTruthy();
 });

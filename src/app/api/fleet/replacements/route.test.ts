@@ -150,6 +150,15 @@ describe('POST /api/fleet/replacements', () => {
     expect(body.success).toBe(true);
     expect(body.data.id).toMatch(/^rp_[0-9a-f]{24}$/);
   });
+
+  it('binds an optional category into the INSERT', async () => {
+    const rec = makeRecordingReadPool();
+    m.getPool.mockResolvedValue(rec.pool);
+    const res = await POST(postReq({ vehicle: 'SBA1234X', category: 'Band A' }));
+    expect(res.status).toBe(201);
+    expect(rec.inputs).toContainEqual(['category', 'Band A']);
+    expect(rec.queries.find((q) => q.includes('INSERT INTO fc_replacement_pool'))).toContain('category');
+  });
 });
 
 describe('GET /api/fleet/replacements — search predicate', () => {

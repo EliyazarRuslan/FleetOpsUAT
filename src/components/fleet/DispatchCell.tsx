@@ -11,6 +11,8 @@ import DispatchModal from './DispatchModal';
 import RecoveryTypeModal from './RecoveryTypeModal';
 import VehicleReturnModal from './VehicleReturnModal';
 import RentalAssignModal from './RentalAssignModal';
+import AssignRegisterModal from './AssignRegisterModal';
+import { buildAssignRequest, registerLabel, type AssignRegisterInput } from './assignRegister';
 
 interface Props {
   vehicleNumber: string;
@@ -25,7 +27,7 @@ interface Props {
 }
 
 /** Which transient modal is open (only ever one at a time). */
-type ActiveModal = null | 'detailing' | 'recovery' | 'return' | 'rental';
+type ActiveModal = null | 'detailing' | 'recovery' | 'return' | 'rental' | 'register';
 
 /** Stop a row-level click/keypress from bubbling to the table row handler. */
 function stopBubble(e: React.MouseEvent | React.KeyboardEvent): void {
@@ -202,7 +204,35 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
     },
   });
 
-  const pending = detailingMutation.isPending || breakdownMutation.isPending || rentalMutation.isPending || returnMutation.isPending;
+  // Availability / Replacement → POST to the pool or availability register.
+  // Register entry only: the vehicle master status is not touched.
+  const registerMutation = useMutation({
+    mutationFn: async (input: AssignRegisterInput) => {
+      const { url, body } = buildAssignRequest({ vehicleNumber, vehicleModel, customerName }, input);
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !(json as { success?: boolean }).success) {
+        throw new Error((json as { error?: string }).error || 'Failed to assign vehicle');
+      }
+      return input.target;
+    },
+    onSuccess: (target) => {
+      queryClient.invalidateQueries({ queryKey: ['replacements'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
+      queryClient.invalidateQueries({ queryKey: ['pool-categories'] });
+      toast.success(`${vehicleNumber} → ${registerLabel(target)}`);
+      close();
+    },
+    onError: (err: Error) => {
+      toast.error(err.message);
+    },
+  });
+
+  const pending = detailingMutation.isPending || breakdownMutation.isPending || rentalMutation.isPending || returnMutation.isPending || registerMutation.isPending;
   const canReturn = canDo('vehicle-return');
 
   const initialRentalCustomer =
@@ -223,9 +253,13 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
               ariaLabel={`Dispatch ${vehicleNumber}`}
               disabled={pending}
               trigger={<span className="inline-flex min-h-9 items-center rounded-md border border-[var(--color-warm-border)] bg-[var(--color-primary-50)] px-2.5 text-xs font-semibold text-charcoal">Dispatch</span>}
-              options={[{ value: 'recovery', label: 'Recovery' }, { value: 'detailing', label: 'Non-Recovery' }]}
+              options={[
+                { value: 'recovery', label: 'Recovery' },
+                { value: 'detailing', label: 'Non-Recovery' },
+                { value: 'register', label: 'Availability / Replacement' },
+              ]}
               onSelect={(value) => {
-                if (!pending && (value === 'recovery' || value === 'detailing')) setActive(value);
+                if (!pending && (value === 'recovery' || value === 'detailing' || value === 'register')) setActive(value);
               }}
             />
             <button
@@ -255,6 +289,20 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           >
             <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />
             Open Rental
+          </button>
+        )}
+        {mode === 'idle' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              stopBubble(e);
+              if (!pending) setActive('register');
+            }}
+            disabled={pending}
+            className="interactive inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium text-neutral-600 hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+            title="Add to a Vehicle Availability & Replacement register"
+          >
+            Availability / Replacement
           </button>
         )}
       </div>
@@ -287,6 +335,15 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           customerName={customerName}
           isPending={returnMutation.isPending}
           onConfirm={(date) => returnMutation.mutate(date)}
+          onClose={close}
+        />
+      )}
+
+      {active === 'register' && (
+        <AssignRegisterModal
+          vehicleNumber={vehicleNumber}
+          isPending={registerMutation.isPending}
+          onConfirm={(input) => registerMutation.mutate(input)}
           onClose={close}
         />
       )}

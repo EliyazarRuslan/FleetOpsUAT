@@ -147,6 +147,23 @@ describe('POST /api/vehicle-availability', () => {
     const body = await res.json();
     expect(body).toEqual({ success: true, data: { id: 42 } });
   });
+
+  it('binds an optional category into the INSERT', async () => {
+    const rec = makeRecordingReadPool();
+    m.getPool.mockResolvedValue(rec.pool);
+    const res = await POST(postReq({ vehicleNo: 'SBA1234X', sourceTab: 'LOUST', category: 'Band B' }));
+    expect(res.status).toBe(201);
+    expect(rec.inputs).toContainEqual(['category', 'Band B']);
+    expect(rec.queries.find((q) => q.includes('INSERT INTO fc_vehicle_availability'))).toContain('category');
+  });
+
+  it('defaults status to Pending Close Rental when created straight into CLOSE_RENTAL', async () => {
+    const rec = makeRecordingReadPool();
+    m.getPool.mockResolvedValue(rec.pool);
+    const res = await POST(postReq({ vehicleNo: 'SBA1234X', sourceTab: 'CLOSE_RENTAL' }));
+    expect(res.status).toBe(201);
+    expect(rec.inputs).toContainEqual(['status', 'Pending Close Rental']);
+  });
 });
 
 describe('GET /api/vehicle-availability — search predicate', () => {

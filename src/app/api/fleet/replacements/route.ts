@@ -169,6 +169,8 @@ const createPoolSchema = z.object({
   customer: z.string().trim().max(255).optional(),
   le: z.string().trim().max(100).optional(),
   mileage: z.number().int().optional(),
+  /** Pool allocation band; omitted = Unallocated. */
+  category: z.string().trim().max(60).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -223,14 +225,15 @@ export async function POST(request: NextRequest) {
       .input('customer', sql.NVarChar(255), orNull(d.customer))
       .input('le', sql.NVarChar(100), orNull(d.le))
       .input('mileage', sql.Int, d.mileage ?? null)
+      .input('category', sql.NVarChar(60), orNull(d.category))
       .query(`
         INSERT INTO fc_replacement_pool (
           id, vehicle, make_model, colour, status, ownership, location,
-          car_park_location, remarks, customer, le, mileage, replacement_for,
+          car_park_location, remarks, customer, le, mileage, category, replacement_for,
           created_at, updated_at
         ) VALUES (
           @id, @vehicle, @mm, @colour, @status, @own, @location,
-          @cpl, @remarks, @customer, @le, @mileage, NULL,
+          @cpl, @remarks, @customer, @le, @mileage, @category, NULL,
           GETDATE(), GETDATE()
         )
       `);

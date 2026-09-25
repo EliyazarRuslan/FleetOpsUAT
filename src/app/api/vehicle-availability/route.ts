@@ -196,6 +196,8 @@ const createSchema = z.object({
   company: z.string().trim().max(255).optional(),
   sales: z.string().trim().max(100).optional(),
   mileage: z.string().trim().max(120).optional(),
+  /** Tab grouping band; omitted = Unallocated. */
+  category: z.string().trim().max(60).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -236,12 +238,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Close Rental rows are pending close by definition (matches /move).
+    const status = orNull(d.status) ?? (d.sourceTab === 'CLOSE_RENTAL' ? 'Pending Close Rental' : null);
+
     const insert = await pool.request()
       .input('tab', sql.NVarChar(20), d.sourceTab)
       .input('veh', sql.NVarChar(20), vehicleNo)
       .input('mm', sql.NVarChar(255), orNull(d.makeModel))
       .input('colour', sql.NVarChar(50), orNull(d.colour))
-      .input('status', sql.NVarChar(60), orNull(d.status))
+      .input('status', sql.NVarChar(60), status)
+      .input('category', sql.NVarChar(60), orNull(d.category))
       .input('own', sql.NVarChar(120), orNull(d.ownership))
       .input('loc', sql.NVarChar(120), orNull(d.location))
       .input('cust', sql.NVarChar(255), orNull(d.customer))
@@ -252,12 +258,12 @@ export async function POST(request: NextRequest) {
       .query(`
         INSERT INTO fc_vehicle_availability (
           source_tab, vehicle_no, make_model, colour, status, ownership,
-          location, customer, remarks, company, sales, mileage
+          location, customer, remarks, company, sales, mileage, category
         )
         OUTPUT INSERTED.id
         VALUES (
           @tab, @veh, @mm, @colour, @status, @own,
-          @loc, @cust, @remarks, @company, @sales, @mileage
+          @loc, @cust, @remarks, @company, @sales, @mileage, @category
         )
       `);
 
