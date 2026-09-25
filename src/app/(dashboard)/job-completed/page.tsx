@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
+import TablePager from '@/components/ui/TablePager';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -35,6 +36,9 @@ interface CompletedJob {
   reopenStatus?: string | null;
   reopenRequestedBy?: string | null;
 }
+
+// Must match the page size in /api/detailing/completed.
+const PAGE_SIZE = 30;
 
 const SLOT_LABEL: Record<string, string> = {
   '0930': '0930 – 1000',
@@ -95,6 +99,8 @@ export default function JobCompletedPage() {
   const [rows, setRows] = useState<CompletedJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -119,19 +125,28 @@ export default function JobCompletedPage() {
       if (search) params.set('q', search);
       if (from) params.set('from', from);
       if (to) params.set('to', to);
+      params.set('page', String(page));
       const res = await fetch(`/api/detailing/completed?${params}`, signal ? { signal } : undefined);
       if (!res.ok) throw new Error(`Failed to load completed jobs (HTTP ${res.status})`);
       const json = await res.json();
       if (json.success) {
+        const nextTotal: number = json.pagination?.total ?? json.data.length;
+        const nextPages = Math.max(1, Math.ceil(nextTotal / PAGE_SIZE));
+        // A reopen can empty the last page — step back instead of showing nothing.
+        if (page > nextPages) {
+          setPage(nextPages);
+          return;
+        }
         setRows(json.data);
-        setTotal(json.pagination?.total ?? json.data.length);
+        setTotal(nextTotal);
+        setPageCount(nextPages);
       }
     } catch (e) {
       if ((e as { name?: string }).name !== 'AbortError') console.error(e);
     } finally {
       setLoading(false);
     }
-  }, [search, from, to]);
+  }, [search, from, to, page]);
 
   useEffect(() => {
     const c = new AbortController();
@@ -302,20 +317,29 @@ export default function JobCompletedPage() {
         <Input
           placeholder="Search vehicle / customer / detail #"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
           className="w-full sm:w-72"
         />
         <Input
           type="date"
           value={from}
-          onChange={(e) => setFrom(e.target.value)}
+          onChange={(e) => {
+            setFrom(e.target.value);
+            setPage(1);
+          }}
           className="w-full sm:w-40"
           placeholder="From"
         />
         <Input
           type="date"
           value={to}
-          onChange={(e) => setTo(e.target.value)}
+          onChange={(e) => {
+            setTo(e.target.value);
+            setPage(1);
+          }}
           className="w-full sm:w-40"
           placeholder="To"
         />
@@ -330,6 +354,15 @@ export default function JobCompletedPage() {
         loading={loading}
         emptyTitle="No completed jobs"
         variant="list"
+      />
+
+      <TablePager
+        page={page}
+        pageCount={pageCount}
+        onPage={setPage}
+        total={total}
+        pageSize={PAGE_SIZE}
+        label="jobs"
       />
 
       <CompletedJobDetailModal jobId={detailId} onClose={() => setDetailId(null)} />
