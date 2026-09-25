@@ -34,8 +34,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const to = url.searchParams.get('to');     // YYYY-MM-DD
     const search = url.searchParams.get('q') || '';
     const pic = url.searchParams.get('pic') || '';
-    const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1'));
-    const pageSize = 50;
+    const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
+    const pageSize = 30;
     const offset = (page - 1) * pageSize;
 
     const pool = await getReadPool();
