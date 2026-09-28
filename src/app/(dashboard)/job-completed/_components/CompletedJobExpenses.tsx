@@ -25,7 +25,11 @@ export default function CompletedJobExpenses({ rows }: { rows: ReportExpenseRow[
       </thead>
       <tbody className="divide-y divide-neutral-100">
         {rows.map((r, i) => (
-          <tr key={`${r.type}-${r.amount}-${r.vehicleNumber ?? ''}-${i}`} className="text-neutral-800">
+          <tr
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- filed JSON rows carry no id; two identical receipts are legitimately distinct rows and the list never reorders
+            key={`${r.type}-${r.amount}-${r.vehicleNumber ?? ''}-${i}`}
+            className="text-neutral-800"
+          >
             <td className="py-1.5 pr-2">{r.type}</td>
             <td className="py-1.5 pr-2 tabular-nums">{moneyOrDash(r.amount)}</td>
             <td className="py-1.5 pr-2">
