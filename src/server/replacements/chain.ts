@@ -1,7 +1,7 @@
 import type { ConnectionPool } from 'mssql';
 import { sql } from '@/lib/db';
 import { parseReplacementReason } from '@/lib/replacementReasons';
-import { normalizeRootPlates, type ChainSummary } from '@/lib/replacementChain';
+import { normalizeRootPlates, deriveReplacementInfo, type ChainSummary, type CoverLoad } from '@/lib/replacementChain';
 import { coverDays } from './duration';
 
 export type { ChainHop, ChainSummary } from '@/lib/replacementChain';
@@ -41,33 +41,69 @@ export interface RecordAssignmentParams {
   assignedBy: string | null;
 }
 
+export interface OpenCover {
+  eventId: number;
+  rootVehicle: string;
+  assignedAt: Date | string | null;
+}
+
+/** Every root a cover vehicle currently holds (open events), oldest first. */
+export async function getOpenCoversOf(pool: ConnectionPool, coveringVehicle: string): Promise<OpenCover[]> {
+  const res = await pool.request()
+    .input('cover', sql.NVarChar(20), coveringVehicle.trim().toUpperCase())
+    .query(`
+      SELECT id, root_vehicle, assigned_at FROM fc_replacement_events
+      WHERE covering_vehicle = @cover AND released_at IS NULL
+      ORDER BY assigned_at ASC, id ASC
+    `);
+  return (res.recordset as Array<{ id: number; root_vehicle: string; assigned_at: Date | string | null }>)
+    .map((r) => ({ eventId: r.id, rootVehicle: String(r.root_vehicle ?? '').trim().toUpperCase(), assignedAt: r.assigned_at }))
+    .filter((r) => r.rootVehicle.length > 0);
+}
+
+export type RootResolution =
+  | { kind: 'root'; root: string }
+  | { kind: 'ambiguous'; roots: string[] };
+
 /**
- * Resolve the root contract vehicle for an assignment target. If the target
- * is itself a pool vehicle currently covering something, walk up the chain
- * (cycle-guarded) so the new cover is recorded against the true root.
+ * Resolve the root contract vehicle for an assignment target — open events
+ * first (system of record), the pool column as the legacy fallback. A target
+ * that itself covers more than one root is ambiguous: the caller must be told
+ * which root the new cover is for. Cycle-guarded.
  */
-export async function resolveRootVehicle(pool: ConnectionPool, target: string): Promise<string> {
+export async function resolveRoot(pool: ConnectionPool, target: string): Promise<RootResolution> {
   let current = target.trim().toUpperCase();
   const seen = new Set<string>([current]);
   for (let hop = 0; hop < MAX_CHAIN_HOPS; hop++) {
-    const res = await pool.request()
-      .input('veh', sql.NVarChar(50), current)
-      .query(`
-        SELECT TOP 1 replacement_for FROM fc_replacement_pool
-        WHERE UPPER(vehicle) = @veh
-          AND replacement_for IS NOT NULL AND replacement_for <> ''
-      `);
-    const parent = res.recordset[0]?.replacement_for as string | undefined;
-    if (!parent) return current;
-    const next = String(parent).trim().toUpperCase();
-    if (seen.has(next)) {
-      console.error(`[replacement chain] cycle detected at ${next} (from ${target}) — stopping`);
-      return current;
+    const open = await getOpenCoversOf(pool, current);
+    if (open.length > 1) return { kind: 'ambiguous', roots: open.map((o) => o.rootVehicle) };
+    let parent: string | null = open[0]?.rootVehicle ?? null;
+    if (!parent) {
+      const res = await pool.request()
+        .input('veh', sql.NVarChar(50), current)
+        .query(`
+          SELECT TOP 1 replacement_for FROM fc_replacement_pool
+          WHERE UPPER(vehicle) = @veh
+            AND replacement_for IS NOT NULL AND replacement_for <> ''
+        `);
+      const legacy = res.recordset[0]?.replacement_for as string | undefined;
+      parent = legacy ? String(legacy).trim().toUpperCase() : null;
     }
-    seen.add(next);
-    current = next;
+    if (!parent) return { kind: 'root', root: current };
+    if (seen.has(parent)) {
+      console.error(`[replacement chain] cycle detected at ${parent} (from ${target}) — stopping`);
+      return { kind: 'root', root: current };
+    }
+    seen.add(parent);
+    current = parent;
   }
-  return current;
+  return { kind: 'root', root: current };
+}
+
+/** String-only view of resolveRoot(); an ambiguous target resolves to its primary (earliest) root. */
+export async function resolveRootVehicle(pool: ConnectionPool, target: string): Promise<string> {
+  const r = await resolveRoot(pool, target);
+  return r.kind === 'root' ? r.root : r.roots[0];
 }
 
 /** The currently-active cover event for a root vehicle, if any. */
@@ -197,6 +233,132 @@ export async function releaseCoverEvents(
       SET released_at = GETDATE(), released_by = @by, released_status = @st
       WHERE covering_vehicle = @cover AND released_at IS NULL
     `);
+}
+
+/** Close the open events for specific roots of a cover — no pool / mirror side effects. */
+export async function closeCoverEvents(
+  pool: ConnectionPool,
+  coveringVehicle: string,
+  roots: readonly string[],
+  releasedBy: string | null,
+  releasedStatus: string | null,
+): Promise<void> {
+  const cover = coveringVehicle.trim().toUpperCase();
+  for (const root of normalizeRootPlates(roots)) {
+    await pool.request()
+      .input('cover', sql.NVarChar(20), cover)
+      .input('root', sql.NVarChar(20), root)
+      .input('by', sql.NVarChar(200), releasedBy)
+      .input('st', sql.NVarChar(50), releasedStatus)
+      .query(`
+        UPDATE fc_replacement_events
+        SET released_at = GETDATE(), released_by = @by, released_status = @st
+        WHERE covering_vehicle = @cover AND root_vehicle = @root AND released_at IS NULL
+      `);
+  }
+}
+
+/**
+ * Re-derive the cover's pool primary root (earliest open) and the availability
+ * register's replacement_info from its open events. No-op when nothing is
+ * open — full release is releasePreviousCover's job. Never throws.
+ */
+export async function reconcileCoverRow(pool: ConnectionPool, coveringVehicle: string): Promise<string[]> {
+  const cover = coveringVehicle.trim().toUpperCase();
+  try {
+    const roots = (await getOpenCoversOf(pool, cover)).map((o) => o.rootVehicle);
+    if (roots.length === 0) return [];
+    await pool.request()
+      .input('cover', sql.NVarChar(50), cover)
+      .input('primary', sql.NVarChar(20), roots[0])
+      .query(`
+        UPDATE fc_replacement_pool
+        SET replacement_for = @primary, updated_at = GETDATE()
+        WHERE UPPER(vehicle) = @cover
+      `);
+    await pool.request()
+      .input('cover', sql.NVarChar(20), cover)
+      .input('info', sql.NVarChar(255), deriveReplacementInfo(roots))
+      .query(`
+        UPDATE fc_vehicle_availability
+        SET replacement_info = @info, updated_at = GETDATE()
+        WHERE vehicle_no = @cover AND status IN ('Replacement', 'Reserved For Replacement')
+      `);
+    return roots;
+  } catch (err) {
+    console.error(`[replacement chain] reconcile of ${cover} failed:`, err);
+    return [];
+  }
+}
+
+/**
+ * Release one root from a cover. Other roots stay open and the cover stays
+ * out; when the last root closes this is a full release (releasePreviousCover).
+ * Never throws.
+ */
+export async function releaseCoverForRoot(
+  pool: ConnectionPool,
+  coveringVehicle: string,
+  rootVehicle: string,
+  opts: { releasedBy: string | null; releasedStatus?: string | null },
+): Promise<{ remainingRoots: string[] }> {
+  const cover = coveringVehicle.trim().toUpperCase();
+  const root = rootVehicle.trim().toUpperCase();
+  const status = opts.releasedStatus?.trim() || 'Workshop';
+  try {
+    await closeCoverEvents(pool, cover, [root], opts.releasedBy, status);
+    const remaining = await getOpenCoversOf(pool, cover);
+    if (remaining.length === 0) {
+      await releasePreviousCover(pool, cover, { releasedBy: opts.releasedBy, releasedStatus: status });
+      return { remainingRoots: [] };
+    }
+    return { remainingRoots: await reconcileCoverRow(pool, cover) };
+  } catch (err) {
+    console.error(`[replacement chain] release of ${cover} for ${root} failed:`, err);
+    return { remainingRoots: [] };
+  }
+}
+
+/** Open roots per cover for a page of plates — one query. Covers holding nothing are absent. */
+export async function getCoverLoads(
+  pool: ConnectionPool,
+  coveringVehicles: readonly string[],
+): Promise<Map<string, CoverLoad>> {
+  const covers = normalizeRootPlates(coveringVehicles).slice(0, MAX_CHAIN_SUMMARY_ROOTS);
+  const loads = new Map<string, CoverLoad>();
+  if (covers.length === 0) return loads;
+
+  const req = pool.request();
+  const placeholders = covers
+    .map((v, i) => {
+      req.input(`c${i}`, sql.NVarChar(20), v);
+      return `@c${i}`;
+    })
+    .join(',');
+  const res = await req.query(`
+    SELECT id, covering_vehicle, root_vehicle, assigned_at
+    FROM fc_replacement_events
+    WHERE released_at IS NULL AND covering_vehicle IN (${placeholders})
+    ORDER BY covering_vehicle, assigned_at ASC, id ASC
+  `);
+  const now = new Date();
+  for (const row of res.recordset as Array<{ id: number; covering_vehicle: string; root_vehicle: string; assigned_at: Date | string | null }>) {
+    const cover = String(row.covering_vehicle ?? '').trim().toUpperCase();
+    const root = String(row.root_vehicle ?? '').trim().toUpperCase();
+    if (!cover || !root || cover === root) continue;
+    let load = loads.get(cover);
+    if (!load) {
+      load = { coveringVehicle: cover, roots: [] };
+      loads.set(cover, load);
+    }
+    load.roots.push({
+      eventId: row.id,
+      rootVehicle: root,
+      assignedAt: toIsoOrNull(row.assigned_at),
+      days: coverDays(row.assigned_at, null, now),
+    });
+  }
+  return loads;
 }
 
 /**

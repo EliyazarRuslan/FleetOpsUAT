@@ -4,7 +4,10 @@ vi.mock('@/lib/db', () => ({
   sql: { NVarChar: (n: number) => `NVarChar(${n})` },
 }));
 
-import { getChainSummaries, resolveRootVehicle, MAX_CHAIN_SUMMARY_ROOTS } from './chain';
+import {
+  getChainSummaries, resolveRootVehicle, MAX_CHAIN_SUMMARY_ROOTS,
+  getOpenCoversOf, resolveRoot, releaseCoverForRoot, reconcileCoverRow, getCoverLoads,
+} from './chain';
 
 /**
  * Pool stub. `queries` records every SQL string + bound inputs so a test can
@@ -215,19 +218,20 @@ describe('getChainSummaries', () => {
 });
 
 describe('resolveRootVehicle', () => {
+  // Each hop reads open events first, then the legacy pool pointer.
   it('walks the pool pointers up to the contract vehicle', async () => {
     // C points at B, B points at A, A points at nothing.
     const { pool } = makePool([
-      [{ replacement_for: 'SGB2B' }],
-      [{ replacement_for: 'SGA1A' }],
-      [],
+      [], [{ replacement_for: 'SGB2B' }],
+      [], [{ replacement_for: 'SGA1A' }],
+      [], [],
     ]);
 
     expect(await resolveRootVehicle(pool as never, 'SGC3C')).toBe('SGA1A');
   });
 
   it('returns the target itself when it covers nobody', async () => {
-    const { pool } = makePool([[]]);
+    const { pool } = makePool([[], []]);
 
     expect(await resolveRootVehicle(pool as never, 'sga1a')).toBe('SGA1A');
   });
@@ -236,15 +240,141 @@ describe('resolveRootVehicle', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     // A → B → A: the second hop points back at a vehicle already seen.
     const { pool, queries } = makePool([
-      [{ replacement_for: 'SGB2B' }],
-      [{ replacement_for: 'SGA1A' }],
+      [], [{ replacement_for: 'SGB2B' }],
+      [], [{ replacement_for: 'SGA1A' }],
     ]);
 
     const root = await resolveRootVehicle(pool as never, 'SGA1A');
 
     expect(root).toBe('SGB2B');
-    expect(queries).toHaveLength(2);
+    expect(queries).toHaveLength(4);
     expect(spy).toHaveBeenCalledWith(expect.stringContaining('cycle detected'));
     spy.mockRestore();
+  });
+
+  it('resolves an ambiguous multi-root cover to its primary root', async () => {
+    const { pool } = makePool([[
+      { id: 1, root_vehicle: 'SGA1A', assigned_at: iso(3) },
+      { id: 2, root_vehicle: 'SGB2B', assigned_at: iso(1) },
+    ]]);
+    expect(await resolveRootVehicle(pool as never, 'SGZ9Z')).toBe('SGA1A');
+  });
+});
+
+describe('getOpenCoversOf', () => {
+  it('returns open roots for a cover, oldest first', async () => {
+    const { pool, queries } = makePool([[
+      { id: 7, root_vehicle: 'SGA1A', assigned_at: iso(5) },
+      { id: 9, root_vehicle: 'SGB2B', assigned_at: iso(2) },
+    ]]);
+    const open = await getOpenCoversOf(pool as never, ' sgz9z ');
+    expect(queries[0].inputs).toEqual({ cover: 'SGZ9Z' });
+    expect(queries[0].sql).toContain('released_at IS NULL');
+    expect(open.map((o) => o.rootVehicle)).toEqual(['SGA1A', 'SGB2B']);
+  });
+});
+
+describe('resolveRoot', () => {
+  it('is the target itself when it covers nothing (events and pool empty)', async () => {
+    const { pool } = makePool([[], []]);
+    expect(await resolveRoot(pool as never, 'SGA1A')).toEqual({ kind: 'root', root: 'SGA1A' });
+  });
+
+  it('walks one open event up to the contract vehicle', async () => {
+    const { pool } = makePool([
+      [{ id: 1, root_vehicle: 'SGA1A', assigned_at: iso(1) }],
+      [], [],
+    ]);
+    expect(await resolveRoot(pool as never, 'SGZ9Z')).toEqual({ kind: 'root', root: 'SGA1A' });
+  });
+
+  it('falls back to the pool column when no events exist', async () => {
+    const { pool } = makePool([
+      [], [{ replacement_for: 'SGA1A' }],
+      [], [],
+    ]);
+    expect(await resolveRoot(pool as never, 'SGZ9Z')).toEqual({ kind: 'root', root: 'SGA1A' });
+  });
+
+  it('is ambiguous when the target covers several roots', async () => {
+    const { pool } = makePool([[
+      { id: 1, root_vehicle: 'SGA1A', assigned_at: iso(3) },
+      { id: 2, root_vehicle: 'SGB2B', assigned_at: iso(1) },
+    ]]);
+    expect(await resolveRoot(pool as never, 'SGZ9Z')).toEqual({ kind: 'ambiguous', roots: ['SGA1A', 'SGB2B'] });
+  });
+
+  it('stops on a cycle', async () => {
+    const { pool } = makePool([
+      [{ id: 1, root_vehicle: 'SGB2B', assigned_at: iso(1) }],
+      [{ id: 2, root_vehicle: 'SGA1A', assigned_at: iso(1) }],
+    ]);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await resolveRoot(pool as never, 'SGA1A')).toEqual({ kind: 'root', root: 'SGB2B' });
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+});
+
+describe('releaseCoverForRoot', () => {
+  it('closes one event and repoints the primary when other roots remain', async () => {
+    // q0: close event; q1: remaining open covers; q2 (reconcile): open covers again; q3: pool repoint; q4: availability mirror
+    const { pool, queries } = makePool([
+      [],
+      [{ id: 9, root_vehicle: 'SGB2B', assigned_at: iso(2) }],
+      [{ id: 9, root_vehicle: 'SGB2B', assigned_at: iso(2) }],
+      [], [],
+    ]);
+    const result = await releaseCoverForRoot(pool as never, 'SGZ9Z', 'SGA1A', { releasedBy: 'u@x', releasedStatus: 'Available' });
+    expect(result.remainingRoots).toEqual(['SGB2B']);
+    expect(queries[0].sql).toMatch(/UPDATE fc_replacement_events[\s\S]*root_vehicle = @root/);
+    expect(queries[0].inputs).toMatchObject({ cover: 'SGZ9Z', root: 'SGA1A', by: 'u@x', st: 'Available' });
+    expect(queries[3].sql).toContain('UPDATE fc_replacement_pool');
+    expect(queries[3].inputs).toMatchObject({ primary: 'SGB2B' });
+    expect(queries[4].sql).toContain('UPDATE fc_vehicle_availability');
+    expect(queries[4].inputs).toMatchObject({ info: 'Replacement for SGB2B' });
+  });
+
+  it('performs the full release when the last root closes', async () => {
+    // q0: close; q1: remaining = none; then releasePreviousCover: q2 pool, q3 events, q4 availability
+    const { pool, queries } = makePool([[], [], [], [], []]);
+    const result = await releaseCoverForRoot(pool as never, 'SGZ9Z', 'SGA1A', { releasedBy: 'u@x', releasedStatus: 'Workshop' });
+    expect(result.remainingRoots).toEqual([]);
+    expect(queries[2].sql).toMatch(/UPDATE fc_replacement_pool[\s\S]*replacement_for = NULL/);
+    expect(queries[2].inputs).toMatchObject({ st: 'Workshop' });
+  });
+});
+
+describe('reconcileCoverRow', () => {
+  it('re-derives primary and replacement_info from open events', async () => {
+    const { pool, queries } = makePool([
+      [{ id: 1, root_vehicle: 'SGA1A', assigned_at: iso(3) }, { id: 2, root_vehicle: 'SGB2B', assigned_at: iso(1) }],
+      [], [],
+    ]);
+    await reconcileCoverRow(pool as never, 'SGZ9Z');
+    expect(queries[1].inputs).toMatchObject({ primary: 'SGA1A' });
+    expect(queries[2].inputs).toMatchObject({ info: 'Replacement for SGA1A, SGB2B' });
+  });
+
+  it('is a no-op when there are no open events', async () => {
+    const { pool, queries } = makePool([[]]);
+    await reconcileCoverRow(pool as never, 'SGZ9Z');
+    expect(queries).toHaveLength(1);
+  });
+});
+
+describe('getCoverLoads', () => {
+  it('groups open events by cover in one query', async () => {
+    const { pool, queries } = makePool([[
+      { id: 1, covering_vehicle: 'SGZ9Z', root_vehicle: 'SGA1A', assigned_at: iso(3) },
+      { id: 2, covering_vehicle: 'SGZ9Z', root_vehicle: 'SGB2B', assigned_at: iso(1) },
+      { id: 3, covering_vehicle: 'SGY8Y', root_vehicle: 'SGC3C', assigned_at: iso(1) },
+    ]]);
+    const loads = await getCoverLoads(pool as never, ['sgz9z', 'SGY8Y', 'SGX7X']);
+    expect(queries).toHaveLength(1);
+    expect(loads.get('SGZ9Z')!.roots.map((r) => r.rootVehicle)).toEqual(['SGA1A', 'SGB2B']);
+    expect(loads.get('SGZ9Z')!.roots[0].days).toBe(3);
+    expect(loads.get('SGY8Y')!.roots).toHaveLength(1);
+    expect(loads.has('SGX7X')).toBe(false);
   });
 });
