@@ -34,6 +34,7 @@ vi.mock('@/lib/db', () => ({
     VarChar: (n: number) => `VarChar(${n})`,
     Int: 'Int',
     Decimal: (p: number, s: number) => `Decimal(${p},${s})`,
+    Bit: 'Bit',
   },
 }));
 vi.mock('@/server/mobile/detailingReportStore', () => ({
@@ -51,7 +52,7 @@ vi.mock('@/server/detailingPhotos', () => ({
   appendVisitPhotos: vi.fn(),
 }));
 
-import { POST } from './route';
+import { POST, __resetVepColumnsCache } from './route';
 
 /** Pool that answers every SELECT with `rows` (empty recordset by default). */
 function makePool(rows: Record<string, unknown>[] = []) {
@@ -82,6 +83,7 @@ const PAYLOAD = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  __resetVepColumnsCache();
   m.getMobileUserFromRequest.mockResolvedValue({
     id: 'mu-1',
     email: 'ravi@goldbellcorp.com',
@@ -403,4 +405,65 @@ describe('atomic detailing completion', () => {
     });
     expect(queries.find(q => q.includes("SET status = 'COMPLETED'"))).toContain("'READY_RETURN'");
   });
+});
+
+describe('vehicle expense vehicle role + VEP fields', () => {
+  function makeRoutedPool(answer: (q: string) => Record<string, unknown>[]) {
+    const sent: { query: string; inputs: Record<string, unknown> }[] = [];
+    const pool = {
+      sent,
+      request: vi.fn(() => {
+        const inputs: Record<string, unknown> = {};
+        const c: Record<string, unknown> = {};
+        c.input = vi.fn((name: string, _type: unknown, value: unknown) => { inputs[name] = value; return c; });
+        c.query = vi.fn(async (q: string) => {
+          sent.push({ query: q, inputs });
+          return { recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : answer(q), rowsAffected: [1] };
+        });
+        return c;
+      }),
+    };
+    return pool;
+  }
+  const isVepCheck = (q: string) => /sys\.columns/i.test(q);
+  const EXPENSES = [
+    { type: 'Petrol', amount: 30.99, billableToCustomer: false, ccrClaim: true, forVehicle: 'USER', vehicleNumber: 'SGP1234A' },
+    { type: 'Car Park', amount: 2, billableToCustomer: false, ccrClaim: true, forVehicle: 'REPLACEMENT', vehicleNumber: 'SMC3685J' },
+    { type: 'ERP', amount: 4, billableToCustomer: true, ccrClaim: false },
+  ];
+
+  it('400s an unknown expense vehicle role', async () => {
+    const res = await POST(reportReq({ ...PAYLOAD, vehicleExpenses: [{ type: 'ERP', amount: 1, billableToCustomer: false, ccrClaim: false, forVehicle: 'OTHER' }] }));
+    expect(res.status).toBe(400);
+    expect(m.create).not.toHaveBeenCalled();
+  });
+
+  it('stores VEP + replacement fuel when the columns exist', async () => {
+    m.getPool.mockResolvedValue(makeRoutedPool((q) => (isVepCheck(q) ? [{ n: 3 }] : [])));
+    expect((await POST(reportReq({ ...PAYLOAD, vepNumber: 'V1', replacementVepNumber: 'V2', replacementFuelType: 'DIESEL' }))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ vepNumber: 'V1', replacementVepNumber: 'V2', replacementFuelType: 'DIESEL' });
+  });
+
+  it('drops VEP fields (and logs once) when the migration has not run', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.getPool.mockResolvedValue(makeRoutedPool((q) => (isVepCheck(q) ? [{ n: 0 }] : [])));
+    expect((await POST(reportReq({ ...PAYLOAD, vepNumber: 'V1' }))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data).not.toHaveProperty('vepNumber');
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('add-report-vep-columns'));
+    err.mockRestore();
+  });
+
+  it('mirrors CCR-claim expenses into the user / replacement buckets of the runner claim', async () => {
+    const pool = makeRoutedPool((q) => (isVepCheck(q) ? [{ n: 3 }] : /FROM detailing_reports/i.test(q) ? [{ number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2 }] : []));
+    m.getPool.mockResolvedValue(pool);
+    expect((await POST(reportReq({ ...PAYLOAD, vehicleExpenses: EXPENSES }))).status).toBe(200);
+    const insert = pool.sent.find((s) => /INSERT INTO fc_runner_submissions/i.test(s.query));
+    expect(insert).toBeDefined();
+    expect(insert!.query).toMatch(/veh_expense_amount/);
+    expect(insert!.inputs).toMatchObject({
+      veh_decl: 1, veh_amt: 30.99, veh_rem: 'SGP1234A · Petrol $30.99',
+      rpl_decl: 1, rpl_amt: 2, rpl_rem: 'SMC3685J · Car Park $2.00',
+    });
+  });
+
 });

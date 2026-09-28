@@ -14,6 +14,7 @@ import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { getDetailingLock } from '@/server/mobile/completionLock';
 import { createDetailingReport, findDetailingReport, completeDetailingDispatch, type DetailingExecutor } from '@/server/mobile/detailingReportStore';
+import { splitExpenseClaims, type FiledExpenseRow } from '@/server/mobile/expenseClaimSplit';
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
 import {
   normalizeWorkshopScopes,
@@ -71,6 +72,11 @@ const reportSchema = z.object({
   // Vehicle metadata
   obuNumber: z.string().max(100).optional(),
   fuelType: z.string().max(50).optional(),
+  /** CCR-typed VEP numbers + the replacement's fleet fuel type. Stored only
+   *  once scripts/add-report-vep-columns.ts has run (see hasVepColumns). */
+  vepNumber: z.string().trim().max(50).optional(),
+  replacementVepNumber: z.string().trim().max(50).optional(),
+  replacementFuelType: z.string().max(50).optional(),
   company: z.string().max(255).optional(),
 
   // Claim / allowance
@@ -117,6 +123,9 @@ const reportSchema = z.object({
           .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
           .max(10)
           .default([]),
+        /** Which of the job's plates the bill was for, and that plate at filing time. */
+        forVehicle: z.enum(['USER', 'REPLACEMENT']).optional(),
+        vehicleNumber: z.string().trim().max(20).optional(),
       }),
     )
     .max(20)
@@ -155,11 +164,42 @@ const OVERTIME_UPDATE_SETS =
  * claim finance has already actioned is left untouched and logged; the
  * unique index rules out a second row.
  */
+const VEP_COLUMNS = ['vep_number', 'replacement_vep_number', 'replacement_fuel_type'] as const;
+let vepColumnsReady: boolean | null = null;
+
+/** Test hook — the column check is cached per process. */
+export function __resetVepColumnsCache(): void {
+  vepColumnsReady = null;
+}
+
+/**
+ * True once scripts/add-report-vep-columns.ts has run. Checked once per
+ * process; while false the VEP / replacement-fuel keys are dropped from the
+ * report so submissions keep filing.
+ */
+async function hasVepColumns(pool: DetailingExecutor): Promise<boolean> {
+  if (vepColumnsReady != null) return vepColumnsReady;
+  const res = await pool.request().query<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM sys.columns
+     WHERE object_id = OBJECT_ID('detailing_reports')
+       AND name IN ('vep_number', 'replacement_vep_number', 'replacement_fuel_type')`,
+  );
+  vepColumnsReady = Number(res.recordset[0]?.n ?? 0) === VEP_COLUMNS.length;
+  if (!vepColumnsReady) {
+    console.error(
+      '[detailing-reports] VEP columns missing — run scripts/add-report-vep-columns.ts; VEP / replacement fuel type not stored',
+    );
+  }
+  return vepColumnsReady;
+}
+
 async function insertMobileClaim(args: {
   jobId: string;
   mobileUserId: string;
   mobileUserEmail: string;
   overtime: OvertimeColumns | null;
+  /** This visit's filed expense rows — CCR-claim rows split into user / replacement buckets. */
+  expenses: FiledExpenseRow[] | undefined;
 }, pool: DetailingExecutor) {
 
   const existing = await pool
@@ -236,6 +276,15 @@ async function insertMobileClaim(args: {
     .input('ot_end', sql.VarChar(5), ot?.overtimeEnd ?? null)
     .input('ot_hours', sql.Decimal(5, 1), ot?.overtimeHours ?? null)
     .input('ot_reason', sql.NVarChar(200), ot?.overtimeReason ?? null);
+  // Expense split is per filed report too: nulls clear a stale declaration.
+  const split = splitExpenseClaims(args.expenses);
+  request
+    .input('veh_decl', sql.Bit, split.veh.declared ? 1 : 0)
+    .input('veh_amt', sql.Decimal(10, 2), split.veh.amount)
+    .input('veh_rem', sql.NVarChar(1000), split.veh.remarks)
+    .input('rpl_decl', sql.Bit, split.rpl.declared ? 1 : 0)
+    .input('rpl_amt', sql.Decimal(10, 2), split.rpl.amount)
+    .input('rpl_rem', sql.NVarChar(1000), split.rpl.remarks);
 
   if (claim) {
     const updated = await request.input('id', sql.Int, claim.id).query(`
@@ -245,6 +294,12 @@ async function insertMobileClaim(args: {
           major_claim_amount = @major_amount,
           trip_allowance_total = @trip_total,
           ccr_email = @ccr_email,
+          veh_expense_declared = @veh_decl,
+          veh_expense_amount = @veh_amt,
+          veh_expense_remarks = @veh_rem,
+          rpl_expense_declared = @rpl_decl,
+          rpl_expense_amount = @rpl_amt,
+          rpl_expense_remarks = @rpl_rem,
           source = 'MOBILE'${OVERTIME_UPDATE_SETS}
       WHERE id = @id AND approval_status = 'PENDING'
     `);
@@ -261,13 +316,17 @@ async function insertMobileClaim(args: {
         token, job_id, num_details,
         major_claim_tier, major_claim_amount, trip_allowance_total,
         ccr_email, mobile_user_id, source,
-        veh_expense_declared, rpl_expense_declared, approval_status${OVERTIME_INSERT_COLUMNS}
+        veh_expense_declared, veh_expense_amount, veh_expense_remarks,
+        rpl_expense_declared, rpl_expense_amount, rpl_expense_remarks,
+        approval_status${OVERTIME_INSERT_COLUMNS}
       )
       VALUES (
         NULL, @job_id, @num_details,
         @major_tier, @major_amount, @trip_total,
         @ccr_email, @mobile_user_id, 'MOBILE',
-        0, 0, 'PENDING'${OVERTIME_INSERT_VALUES}
+        @veh_decl, @veh_amt, @veh_rem,
+        @rpl_decl, @rpl_amt, @rpl_rem,
+        'PENDING'${OVERTIME_INSERT_VALUES}
       )
     `);
 }
@@ -533,6 +592,14 @@ async function submitReport(
       // Requires the add-overtime-columns migration; the fields are omitted
       // entirely when no overtime was declared.
       ...(overtime ?? {}),
+      // Requires scripts/add-report-vep-columns.ts — dropped until it has run.
+      ...((await hasVepColumns(pool))
+        ? {
+            ...(data.vepNumber ? { vepNumber: data.vepNumber } : {}),
+            ...(data.replacementVepNumber ? { replacementVepNumber: data.replacementVepNumber } : {}),
+            ...(data.replacementFuelType ? { replacementFuelType: data.replacementFuelType } : {}),
+          }
+        : {}),
       // Requires the add-vehicle-expenses-columns migration; the field is
       // omitted entirely when no expenses were declared.
       ...(data.vehicleExpenses && data.vehicleExpenses.length > 0
@@ -709,13 +776,15 @@ async function submitReport(
       (data.numberOfDetail ?? 0) > 0 ||
       !!data.majorJobClaim ||
       (data.totalTripAllowance ?? 0) > 0 ||
-      overtime != null;
+      overtime != null ||
+      (data.vehicleExpenses ?? []).some((e) => e.ccrClaim);
     if (hasClaim) {
       await insertMobileClaim({
         jobId: data.detailingJobId,
         mobileUserId: mobileUser.id,
         mobileUserEmail: mobileUser.email,
         overtime,
+        expenses: data.vehicleExpenses,
       }, pool);
     }
 
