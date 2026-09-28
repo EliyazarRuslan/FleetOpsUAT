@@ -37,6 +37,14 @@ describe('detailing report transaction store', () => {
     expect(executor.sent[0].query).toContain('[vehicle_expenses]');
   });
 
+  it('writes vep / replacement fuel columns only when present', async () => {
+    const executor = recordingExecutor();
+    await createDetailingReport(executor, { data: { mobileUserId: 'u', numberOfDetail: 1, vepNumber: 'V1', replacementFuelType: 'DIESEL' } });
+    expect(executor.sent[0].query).toContain('[vep_number]');
+    expect(executor.sent[0].query).toContain('[replacement_fuel_type]');
+    expect(executor.sent[0].query).not.toContain('[replacement_vep_number]');
+  });
+
   it('looks up the caller-bound idempotency key and closes acknowledged dispatches', async () => {
     const executor = recordingExecutor();
     expect(await findDetailingReport(executor, 'owner', 'client')).toBeNull();

@@ -37,6 +37,11 @@ const OPTIONAL_FIELDS = [
   ['overtimeEnd', 'overtime_end', 'varchar(5)'],
   ['overtimeHours', 'overtime_hours', 'decimal(5,1)'],
   ['overtimeReason', 'overtime_reason', 'nvarchar(200)'],
+  // Requires scripts/add-report-vep-columns.ts; the route omits these keys
+  // until the columns exist.
+  ['vepNumber', 'vep_number', 'nvarchar(50)'],
+  ['replacementVepNumber', 'replacement_vep_number', 'nvarchar(50)'],
+  ['replacementFuelType', 'replacement_fuel_type', 'nvarchar(50)'],
 ] as const;
 
 /** The report, photos, dispatch and raw domain updates must share one connection. */
