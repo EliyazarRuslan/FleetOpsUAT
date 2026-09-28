@@ -12,70 +12,25 @@ import {
   REPLACEMENT_REASON_LABELS,
   type ReplacementReasonCode,
 } from '@/lib/replacementReasons';
-
-interface PoolVehicle {
-  id: string;
-  vehicle: string | null;
-  makeModel: string | null;
-  colour: string | null;
-  status: string | null;
-  allocation: string | null;
-  location: string | null;
-  ord: string | null;
-  carParkLocation: string | null;
-}
-
-interface PoolResponse {
-  success: boolean;
-  data: PoolVehicle[];
-}
-
-interface AvailabilityVehicle {
-  id: number;
-  vehicleNo: string | null;
-  makeModel: string | null;
-  colour: string | null;
-  status: string | null;
-  category: string | null;
-  location: string | null;
-  carParkLocation: string | null;
-  ordDate: string | null;
-  company: string | null;
-  contractEndDate: string | null;
-}
-
-interface AvailabilityResponse {
-  success: boolean;
-  data: AvailabilityVehicle[];
-}
-
-/** One candidate row — from the Replacement Pool or the Vehicle Availability register
- *  (including its Long Term tab). */
-interface Candidate {
-  key: string;
-  source: 'pool' | 'availability';
-  assignId: string | number;
-  vehicle: string | null;
-  makeModel: string | null;
-  colour: string | null;
-  tag: string | null;
-  location: string | null;
-  ord: string | null;
-  /** Badge text; anything other than 'Available' renders in the neutral tone. */
-  badge: string;
-  /** Long Term only — which customer currently holds the vehicle. */
-  company?: string | null;
-  /** Long Term only — when the current contract ends. */
-  contractEnd?: string | null;
-}
-
-type SourceTab = 'pool' | 'availability' | 'long-term';
-
-const SOURCE_TABS: { key: SourceTab; label: string }[] = [
-  { key: 'pool', label: 'Replacement Pool' },
-  { key: 'availability', label: 'Vehicle Availability' },
-  { key: 'long-term', label: 'Long Term' },
-];
+import {
+  SOURCE_TABS,
+  TAB_HINTS,
+  type AvailabilityResponse,
+  type AvailabilityVehicle,
+  type Candidate,
+  type CoverMode,
+  type PoolResponse,
+  type PoolVehicle,
+  type SourceTab,
+} from './assign-replacement/types';
+import {
+  isAssignable,
+  toAvailCandidate,
+  toLtCandidate,
+  toPoolCandidate,
+  useOnCoverCandidates,
+} from './assign-replacement/candidates';
+import ExtendCoverPanel from './assign-replacement/ExtendCoverPanel';
 
 interface Props {
   sourceVehicleNumber: string;
@@ -325,6 +280,11 @@ function CandidateList({
               {v.ord && <span>ORD: {v.ord}</span>}
               {v.company && <span>🏢 {v.company}</span>}
               {v.contractEnd && <span>Contract end: {v.contractEnd}</span>}
+              {v.coverLoad && v.coverLoad.roots.length > 0 && (
+                <span className="font-semibold text-charcoal">
+                  covers {v.coverLoad.roots.map((r) => r.rootVehicle).join(', ')}
+                </span>
+              )}
             </div>
           </div>
           <button
@@ -344,54 +304,11 @@ function CandidateList({
 
 /* ── Data hooks — candidate registers, cover chain, assign mutations ────── */
 
-/** Pool / availability statuses a CCE may assign as replacement. */
-const ASSIGNABLE_STATUSES = new Set(['Available', 'Interim']);
+// Stable empties so the on-cover merge does not re-run on every render.
+const NO_POOL_ROWS: PoolVehicle[] = [];
+const NO_AVAIL_ROWS: AvailabilityVehicle[] = [];
 
-const isAssignable = (status: string | null): boolean =>
-  status != null && ASSIGNABLE_STATUSES.has(status);
-
-const toPoolCandidate = (v: PoolVehicle): Candidate => ({
-  key: `pool-${v.id}`,
-  source: 'pool',
-  assignId: v.id,
-  vehicle: v.vehicle,
-  makeModel: v.makeModel,
-  colour: v.colour,
-  tag: v.allocation,
-  location: v.carParkLocation || v.location,
-  ord: v.ord,
-  badge: v.status || 'Available',
-});
-
-const toAvailCandidate = (v: AvailabilityVehicle): Candidate => ({
-  key: `avail-${v.id}`,
-  source: 'availability',
-  assignId: v.id,
-  vehicle: v.vehicleNo,
-  makeModel: v.makeModel,
-  colour: v.colour,
-  tag: v.category,
-  location: v.carParkLocation || v.location,
-  ord: v.ordDate,
-  badge: v.status || 'Available',
-});
-
-const toLtCandidate = (v: AvailabilityVehicle): Candidate => ({
-  key: `lt-${v.id}`,
-  source: 'availability',
-  assignId: v.id,
-  vehicle: v.vehicleNo,
-  makeModel: v.makeModel,
-  colour: v.colour,
-  tag: v.category,
-  location: v.carParkLocation || v.location,
-  ord: v.ordDate,
-  badge: v.status || 'LT',
-  company: v.company,
-  contractEnd: v.contractEndDate,
-});
-
-/** The three candidate registers, mapped to rows, with per-tab loading/error. */
+/** The four candidate registers, mapped to rows, with per-tab loading/error. */
 function useCandidateSources(): {
   rows: Record<SourceTab, Candidate[]>;
   loading: Record<SourceTab, boolean>;
@@ -428,21 +345,28 @@ function useCandidateSources(): {
     },
   });
 
+  // Already on cover — so VEH12, out for Veh 1, can be picked for Veh 2 too.
+  // Same two fetches as the pool / availability tabs, filtered the other way.
+  const onCover = useOnCoverCandidates(pool.data?.data ?? NO_POOL_ROWS, avail.data?.data ?? NO_AVAIL_ROWS);
+
   return {
     rows: {
       pool: (pool.data?.data ?? []).filter((v) => isAssignable(v.status)).map(toPoolCandidate),
       availability: (avail.data?.data ?? []).filter((v) => isAssignable(v.status)).map(toAvailCandidate),
       'long-term': (lt.data?.data ?? []).map(toLtCandidate),
+      'on-cover': onCover,
     },
     loading: {
       pool: pool.isLoading,
       availability: avail.isLoading,
       'long-term': lt.isLoading,
+      'on-cover': pool.isLoading || avail.isLoading,
     },
     error: {
       pool: pool.isError,
       availability: avail.isError,
       'long-term': lt.isError,
+      'on-cover': pool.isError || avail.isError,
     },
   };
 }
@@ -475,6 +399,11 @@ interface AssignRequest {
   onAssigned?: Props['onAssigned'];
 }
 
+interface AssignArgs {
+  id: string | number;
+  coverMode?: CoverMode;
+}
+
 /** Pool + availability assign mutations behind one `assign(row)` entry point. */
 function useAssignReplacement({
   sourceVehicleNumber,
@@ -484,7 +413,7 @@ function useAssignReplacement({
   releasedStatus,
   onClose,
   onAssigned,
-}: AssignRequest): { assign: (row: Candidate) => void; assigning: boolean } {
+}: AssignRequest): { assign: (row: Candidate, coverMode?: CoverMode) => void; assigning: boolean } {
   const queryClient = useQueryClient();
 
   const invalidateAll = () => {
@@ -494,7 +423,7 @@ function useAssignReplacement({
     queryClient.invalidateQueries({ queryKey: ['detailing'] });
   };
 
-  const postAssign = async (url: string, method: string, id: string | number) => {
+  const postAssign = async (url: string, method: string, { id, coverMode }: AssignArgs) => {
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
@@ -503,7 +432,8 @@ function useAssignReplacement({
         replacementFor: sourceVehicleNumber,
         ...(detailingJobId ? { detailingJobId } : {}),
         ...reasonPayload,
-        ...(isSwap && { releasedStatus }),
+        ...(coverMode ? { coverMode } : {}),
+        ...((isSwap || coverMode === 'swap') && { releasedStatus }),
       }),
     });
     if (!res.ok) {
@@ -522,7 +452,7 @@ function useAssignReplacement({
   };
 
   const assignPoolMutation = useMutation({
-    mutationFn: (poolId: string) => postAssign('/api/fleet/replacements', 'PATCH', poolId),
+    mutationFn: (args: AssignArgs) => postAssign('/api/fleet/replacements', 'PATCH', args),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['replacements'] });
       onAssignSuccess();
@@ -531,8 +461,8 @@ function useAssignReplacement({
   });
 
   const assignAvailabilityMutation = useMutation({
-    mutationFn: (availabilityId: number) =>
-      postAssign('/api/vehicle-availability/assign-replacement', 'POST', availabilityId),
+    mutationFn: (args: AssignArgs) =>
+      postAssign('/api/vehicle-availability/assign-replacement', 'POST', args),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
       onAssignSuccess();
@@ -540,14 +470,14 @@ function useAssignReplacement({
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const assign = (row: Candidate) => {
+  const assign = (row: Candidate, coverMode?: CoverMode) => {
     const notify = () => {
       if (row.vehicle) onAssigned?.(row.vehicle, { makeModel: row.makeModel, location: row.location });
     };
     if (row.source === 'pool') {
-      assignPoolMutation.mutate(String(row.assignId), { onSuccess: notify });
+      assignPoolMutation.mutate({ id: String(row.assignId), coverMode }, { onSuccess: notify });
     } else {
-      assignAvailabilityMutation.mutate(Number(row.assignId), { onSuccess: notify });
+      assignAvailabilityMutation.mutate({ id: Number(row.assignId), coverMode }, { onSuccess: notify });
     }
   };
 
@@ -581,6 +511,10 @@ export default function AssignReplacementModal({
   );
   const [reasonNote, setReasonNote] = useState('');
   const [releasedStatus, setReleasedStatus] = useState('Workshop');
+  // A candidate already on cover needs one more answer (also / move) before
+  // the assign fires.
+  const [pending, setPending] = useState<Candidate | null>(null);
+  const [coverMode, setCoverMode] = useState<CoverMode>('extend');
   // Picking Other without saying why is the one thing the server rejects, so
   // block it here rather than round-tripping a 400.
   const noteMissing = reasonCode === 'OTHER' && reasonNote.trim().length === 0;
@@ -598,6 +532,11 @@ export default function AssignReplacementModal({
     onClose,
     onAssigned,
   });
+
+  const onPick = (row: Candidate) => {
+    if (row.coverLoad && row.coverLoad.roots.length > 0) setPending(row);
+    else assign(row);
+  };
 
   const activeRows = sourceRows[tab];
   const q = search.trim().toLowerCase();
@@ -643,6 +582,20 @@ export default function AssignReplacementModal({
           breakdownCaseId={breakdownCaseId}
         />
 
+        {pending ? (
+          <ExtendCoverPanel
+            candidate={pending}
+            target={chain?.root ?? sourceVehicleNumber}
+            coverMode={coverMode}
+            onCoverMode={setCoverMode}
+            releasedStatus={releasedStatus}
+            onReleasedStatus={setReleasedStatus}
+            onConfirm={() => assign(pending, coverMode)}
+            onCancel={() => setPending(null)}
+            busy={assigning}
+          />
+        ) : (
+        <>
         <SourceTabBar
           tab={tab}
           onTab={setTab}
@@ -650,6 +603,7 @@ export default function AssignReplacementModal({
             pool: sourceRows.pool.length,
             availability: sourceRows.availability.length,
             'long-term': sourceRows['long-term'].length,
+            'on-cover': sourceRows['on-cover'].length,
           }}
         />
 
@@ -664,11 +618,7 @@ export default function AssignReplacementModal({
           />
           <p className="mt-1.5 text-xs text-neutral-500">
             Showing {rows.length}{' '}
-            {tab === 'pool'
-              ? 'available · pool status = Available or Interim'
-              : tab === 'availability'
-                ? 'available · availability status = Available or Interim'
-                : 'long term vehicles · whole register'}
+            {TAB_HINTS[tab]}
           </p>
         </div>
 
@@ -679,9 +629,11 @@ export default function AssignReplacementModal({
             error={error[tab]}
             assigning={assigning}
             blockedReason={noteMissing ? 'Describe the reason before assigning' : null}
-            onAssign={assign}
+            onAssign={onPick}
           />
         </div>
+        </>
+        )}
 
         <div className="border-t border-neutral-200 bg-neutral-50 px-5 py-3 flex justify-end gap-2">
           <button
