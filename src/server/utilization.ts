@@ -105,8 +105,13 @@ async function fetchFoOverlay(): Promise<Map<string, FoOverlay>> {
     FROM fc_replacement_events
     WHERE released_at IS NULL
   `);
+  // A cover may hold several roots at once (VEH12 for Veh 1 + Veh 2): list
+  // them all, but the plate is utilized exactly once.
   for (const r of events.recordset as Array<{ plate: string; root: string | null }>) {
-    if (r.plate) overlay.set(r.plate, { category: 'replacement', covers: r.root ?? null });
+    if (!r.plate) continue;
+    const existing = overlay.get(r.plate);
+    const roots = [existing?.covers, r.root].filter((x): x is string => Boolean(x));
+    overlay.set(r.plate, { category: 'replacement', covers: roots.length ? [...new Set(roots)].join(', ') : null });
   }
 
   // Pool statuses: legacy replacement rows, short-term rentals, reservations.
