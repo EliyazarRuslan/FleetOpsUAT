@@ -19,7 +19,18 @@ interface VehicleExpensesSectionProps {
   locked: boolean;
   busy: boolean;
   errors: (string | null)[];
+  /** Job's plates for the per-row Vehicle select. */
+  userVehicle: string;
+  replacementVehicle: string;
+  /** Planner marked replacement not needed — no replacement option. */
+  hideReplacement: boolean;
 }
+
+const SELECT_CLASS = cn(
+  'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
+  'appearance-none transition-colors',
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+);
 
 /** Yes/No segmented control matching the Jotform Billable/CCR Claim columns. */
 function YesNo({
@@ -78,6 +89,9 @@ export default function VehicleExpensesSection({
   locked,
   busy,
   errors,
+  userVehicle,
+  replacementVehicle,
+  hideReplacement,
 }: VehicleExpensesSectionProps) {
   return (
     <CollapsibleSection title="Vehicle Expenses">
@@ -91,6 +105,24 @@ export default function VehicleExpensesSection({
             key={i}
             className="rounded-lg border border-neutral-200 bg-white p-3"
           >
+            {/* Which of the job's plates the bill is for — finance bills by plate. */}
+            <div className="mb-3 flex flex-col gap-1.5">
+              <label htmlFor={`expense-vehicle-${i}`} className="label-th">Vehicle</label>
+              <select
+                id={`expense-vehicle-${i}`}
+                value={row.forVehicle}
+                onChange={(e) => onRowChange(i, { forVehicle: e.target.value as VehicleExpenseRow['forVehicle'] })}
+                disabled={locked}
+                className={cn(SELECT_CLASS, locked && 'bg-neutral-50 text-neutral-600')}
+              >
+                <option value="">— (unspecified)</option>
+                {userVehicle && <option value="USER">{userVehicle} (user)</option>}
+                {!hideReplacement && replacementVehicle && (
+                  <option value="REPLACEMENT">{replacementVehicle} (replacement)</option>
+                )}
+              </select>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={`expense-type-${i}`} className="label-th">Type</label>
@@ -99,12 +131,7 @@ export default function VehicleExpensesSection({
                   value={row.type}
                   onChange={(e) => onRowChange(i, { type: e.target.value })}
                   disabled={locked}
-                  className={cn(
-                    'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
-                    'appearance-none transition-colors',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-                    locked && 'bg-neutral-50 text-neutral-600',
-                  )}
+                  className={cn(SELECT_CLASS, locked && 'bg-neutral-50 text-neutral-600')}
                 >
                   <option value="">Select type…</option>
                   {EXPENSE_TYPE_OPTIONS.map((opt) => (
