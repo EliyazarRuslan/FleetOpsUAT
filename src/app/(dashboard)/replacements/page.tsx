@@ -218,8 +218,12 @@ function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFil
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(p),
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error((json as { error?: string }).error || 'Release failed');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Release failed');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Release failed');
       return json.data as { remainingRoots: string[]; fullyReleased: boolean };
     },
     onSuccess: (data, p) => {

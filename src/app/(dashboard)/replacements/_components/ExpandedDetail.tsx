@@ -120,6 +120,57 @@ interface ExpandedDetailProps {
   onReleaseRoot?: (vehicle: string, root: string, releasedStatus: string) => void;
 }
 
+/** Replacement & Rental band: chain chips, swap, editable rental fields, per-root release. */
+function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary, load, onReleaseRoot }: ExpandedDetailProps) {
+  return (
+    <>
+      <div className="mt-4 pt-3 border-t border-neutral-100">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
+            <ChainChip root={s(v.replacementFor)} summary={chainSummary} />
+            <CoverLoadChip load={load} />
+          </span>
+          <span className="flex items-center gap-2">
+          <PoolMoveActions v={v} />
+          {v.replacementFor && onSwap && (
+            <button
+              type="button"
+              onClick={() => onSwap(v.replacementFor!)}
+              disabled={!canEdit('replacementFor') || !canAssign}
+              title={!canAssign
+                ? NO_ACTION_TITLE
+                : canEdit('replacementFor')
+                  ? `Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`
+                  : NO_EDIT_TITLE}
+              className="interactive rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-amber-50"
+            >
+              Swap replacement
+            </button>
+          )}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
+          <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('replacementReason')} /></FieldRow>
+          <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
+          <FieldRow label="Test Drive Date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('testDriveDate')} /></FieldRow>
+          <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
+          <FieldRow label="Wash"><WashVehicleCheckbox vehicleNumber={v.vehicle} /></FieldRow>
+          <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
+          <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
+        </div>
+        {load && load.roots.length > 0 && onReleaseRoot && (
+          <OpenCoversList
+            load={load}
+            canRelease={canEdit('replacementFor') && canAssign}
+            onRelease={(root, status) => onReleaseRoot(v.vehicle, root, status)}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
 export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary, load, onReleaseRoot }: ExpandedDetailProps) {
   return (
     <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
@@ -169,50 +220,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
         <FieldRow label="New Remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('newRemarks')} /></FieldRow>
       </div>
 
-      {/* Replacement / Rental details */}
-      <div className="mt-4 pt-3 border-t border-neutral-100">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
-            <ChainChip root={s(v.replacementFor)} summary={chainSummary} />
-            <CoverLoadChip load={load} />
-          </span>
-          <span className="flex items-center gap-2">
-          <PoolMoveActions v={v} />
-          {v.replacementFor && onSwap && (
-            <button
-              type="button"
-              onClick={() => onSwap(v.replacementFor!)}
-              disabled={!canEdit('replacementFor') || !canAssign}
-              title={!canAssign
-                ? NO_ACTION_TITLE
-                : canEdit('replacementFor')
-                  ? `Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`
-                  : NO_EDIT_TITLE}
-              className="interactive rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-amber-50"
-            >
-              Swap replacement
-            </button>
-          )}
-          </span>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
-          <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('replacementReason')} /></FieldRow>
-          <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
-          <FieldRow label="Test Drive Date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('testDriveDate')} /></FieldRow>
-          <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
-          <FieldRow label="Wash"><WashVehicleCheckbox vehicleNumber={v.vehicle} /></FieldRow>
-          <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
-          <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
-        </div>
-        {load && load.roots.length > 0 && onReleaseRoot && (
-          <OpenCoversList
-            load={load}
-            canRelease={canEdit('replacementFor') && canAssign}
-            onRelease={(root, status) => onReleaseRoot(v.vehicle, root, status)}
-          />
-        )}
-      </div>
+      <ReplacementRentalSection v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainSummary} load={load} onReleaseRoot={onReleaseRoot} />
     </div>
   );
 }
