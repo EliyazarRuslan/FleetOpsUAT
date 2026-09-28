@@ -33,6 +33,7 @@ import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
 import { deriveTripAllowance } from './_components/tripAllowance';
 import type { FormState, VehicleExpenseRow } from './_components/types';
+import { buildExpensePayload } from './_lib/buildExpensePayload';
 import VehicleExpensesSection from './_components/VehicleExpensesSection';
 import JobSection from './_components/JobSection';
 import VehicleSection from './_components/VehicleSection';
@@ -259,6 +260,7 @@ export default function DetailingFormPage() {
         contactNumber: card.contactNumber ?? '',
         obuNumber: card.obuNumber ?? '',
         fuelType: card.fuelType ?? '',
+        replacementFuelType: card.replacementFuelType ?? '',
         company: card.company ?? '',
         remarks: card.remarks ?? '',
         detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todaySg(),
@@ -1019,19 +1021,10 @@ export default function DetailingFormPage() {
       // Upload per-expense receipts and build the expenses payload —
       // untouched blank rows are dropped.
       const expenseRows = token ? await uploadExpensePhotos(token) : form.expenses;
-      const vehicleExpenses = expenseRows.flatMap((r) => {
-        const amount = Number.parseFloat(r.amount);
-        const isEmpty =
-          !r.type && !r.amount.trim() && r.billable === '' && r.ccrClaim === '' &&
-          r.photoUrls.length === 0;
-        if (isEmpty || !r.type || !Number.isFinite(amount)) return [];
-        return [{
-          type: r.type,
-          amount,
-          billableToCustomer: r.billable === 'YES',
-          ccrClaim: r.ccrClaim === 'YES',
-          photoUrls: r.photoUrls,
-        }];
+      const noReplacement = replacementDecision === 'NONE';
+      const vehicleExpenses = buildExpensePayload(expenseRows, {
+        userVehicle: form.vehicleNumber,
+        replacementVehicle: noReplacement ? '' : form.replacementVehicle,
       });
 
       // Build majorJobClaim CSV.
@@ -1075,8 +1068,10 @@ export default function DetailingFormPage() {
         reference: form.reference || undefined,
         userName: form.userName || undefined,
         contactNumber: form.contactNumber || undefined,
-        obuNumber: form.obuNumber || undefined,
         fuelType: form.fuelType || undefined,
+        vepNumber: form.vepNumber.trim() || undefined,
+        replacementVepNumber: noReplacement ? undefined : form.replacementVepNumber.trim() || undefined,
+        replacementFuelType: form.replacementFuelType || undefined,
         company: form.company || undefined,
         numberOfDetail: parseInt(form.numberOfDetail, 10) || 1,
         majorJobClaim,
@@ -1218,7 +1213,9 @@ export default function DetailingFormPage() {
 
           <VehicleSection
             form={form}
+            set={set}
             fieldErrors={fieldErrors}
+            locked={fieldsLocked}
             hideReplacement={replacementDecision === 'NONE'}
             rentalLabels={openCloseVisit}
           />
@@ -1245,6 +1242,9 @@ export default function DetailingFormPage() {
             locked={fieldsLocked}
             busy={submitting || saving}
             errors={expenseErrors}
+            userVehicle={form.vehicleNumber}
+            replacementVehicle={form.replacementVehicle}
+            hideReplacement={replacementDecision === 'NONE'}
           />
 
           <NotesSection form={form} set={set} locked={fieldsLocked} />
