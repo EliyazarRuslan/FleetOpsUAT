@@ -8,7 +8,10 @@ import { logPatchAudit } from '@/server/audit';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import {
-  resolveRootVehicle,
+  resolveRoot,
+  getOpenCoversOf,
+  closeCoverEvents,
+  reconcileCoverRow,
   getActiveCover,
   releasePreviousCover,
   releaseOtherCovers,
@@ -55,6 +58,8 @@ const bodySchema = z
     swapReason: z.string().trim().max(200).optional(),
     /** Status the released previous cover moves to. */
     releasedStatus: z.string().trim().max(50).optional(),
+    /** When this vehicle already covers other roots: keep them (extend, default) or drop them (swap). */
+    coverMode: z.enum(['swap', 'extend']).optional(),
   })
   .refine((v) => v.reasonCode !== 'OTHER' || Boolean(v.reasonNote), {
     message: 'Describe the reason when choosing Other',
@@ -71,19 +76,13 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
-    const { id, detailingJobId, reasonCode, reasonNote, breakdownCaseId, swapReason, releasedStatus } = parsed.data;
+    const { id, detailingJobId, reasonCode, reasonNote, breakdownCaseId, swapReason, releasedStatus, coverMode } = parsed.data;
     // Structured reason wins; the free-text field stays honoured for callers
     // that predate the vocabulary.
     const chainReason = encodeReplacementReason(reasonCode, reasonNote) ?? swapReason?.trim() ?? null;
     const requestedFor = parsed.data.replacementFor.toUpperCase();
 
     const pool = await getPool();
-
-    // Resolve the ROOT contract vehicle (the target may itself be a covering
-    // vehicle) and auto-release the previous cover — one CCE action swaps the
-    // whole chain hop.
-    const replacementFor = await resolveRootVehicle(pool, requestedFor);
-    const prevCover = await getActiveCover(pool, replacementFor);
 
     const rowResult = await pool.request()
       .input('id', sql.Int, id)
@@ -104,6 +103,32 @@ export async function POST(request: NextRequest) {
     }
     const vehicleNo = String(row.vehicle_no).trim().toUpperCase();
 
+    // Resolve the ROOT contract vehicle (the target may itself be a covering
+    // vehicle). A cover already out for other roots EXTENDS by default (VEH12
+    // covers Veh 1 and now Veh 2 too) or SWAPS (drops them); either way the
+    // root invariant — one active cover per root — is enforced below.
+    const resolution = await resolveRoot(pool, requestedFor);
+    if (resolution.kind === 'ambiguous') {
+      return NextResponse.json(
+        { success: false, error: `${requestedFor} covers ${resolution.roots.join(', ')} — pick which one` },
+        { status: 400 },
+      );
+    }
+    const replacementFor = resolution.root;
+    if (replacementFor === vehicleNo) {
+      return NextResponse.json({ success: false, error: `${vehicleNo} cannot cover itself` }, { status: 400 });
+    }
+    const selfOpen = await getOpenCoversOf(pool, vehicleNo);
+    if (selfOpen.some((o) => o.rootVehicle === replacementFor)) {
+      return NextResponse.json({ success: false, error: `${vehicleNo} already covers ${replacementFor}` }, { status: 409 });
+    }
+    const otherRoots = selfOpen.map((o) => o.rootVehicle);
+    const mode: 'swap' | 'extend' | 'none' = otherRoots.length > 0 ? (coverMode ?? 'extend') : 'none';
+    if (mode === 'swap') {
+      await closeCoverEvents(pool, vehicleNo, otherRoots, user.email, releasedStatus ?? null);
+    }
+    const prevCover = await getActiveCover(pool, replacementFor);
+
     // Customer of the vehicle being replaced — fleet listing is the master.
     const custResult = await pool.request()
       .input('veh', sql.NVarChar(20), replacementFor)
@@ -113,6 +138,9 @@ export async function POST(request: NextRequest) {
     const today = todaySg();
     const replacementInfo = `Replacement for ${replacementFor}`;
 
+    // Extend: the row is already out on cover — leave status/date_out alone;
+    // replacement_info is re-derived from the open events after the hop.
+    if (mode !== 'extend') {
     await pool.request()
       .input('id', sql.Int, id)
       .input('info', sql.NVarChar(255), replacementInfo)
@@ -137,6 +165,7 @@ export async function POST(request: NextRequest) {
       { status: 'Reserved For Replacement', replacementInfo, customer: customer ?? '', dateOut: today },
       { status: 'status', replacementInfo: 'replacement_info', customer: 'customer', dateOut: 'date_out' },
     ).catch((e) => console.error('[availability assign] audit failed:', e));
+    }
 
     // Replacement chain: release the previous cover (if this is a swap) and
     // record the hop. Best-effort — never fails the assign.
@@ -160,6 +189,8 @@ export async function POST(request: NextRequest) {
       });
       // One active cover per root — sweep stragglers that bypassed the events table.
       await releaseOtherCovers(pool, replacementFor, vehicleNo, user.email, releasedStatus ?? null);
+      // Multi-root cover: primary root + replacement_info come from the open events.
+      if (mode !== 'none') await reconcileCoverRow(pool, vehicleNo);
     } catch (chainErr) {
       console.error('[availability assign] chain event failed:', chainErr);
     }
@@ -208,7 +239,7 @@ export async function POST(request: NextRequest) {
     // only, never insert; the pool remains its own curated register. The
     // replacement_for audit row is what powers Replacement History's
     // "assigned by", so log it whenever a pool row was synced.
-    try {
+    if (mode !== 'extend') try {
       const poolRowResult = await pool.request()
         .input('rv0', sql.NVarChar(50), vehicleNo)
         .query('SELECT id FROM fc_replacement_pool WHERE vehicle = @rv0');
@@ -238,7 +269,7 @@ export async function POST(request: NextRequest) {
     // DATA CONSISTENCY: cascade to the canonical vehicle_statuses store so
     // Command Center disposition counts stay fresh. Best-effort — a missing
     // vehicles row or invalid transition must never fail the assign.
-    try {
+    if (mode !== 'extend') try {
       const vehicle = await db.vehicle.findUnique({
         where: { vehicleNumber: vehicleNo },
         select: { id: true },
@@ -257,7 +288,7 @@ export async function POST(request: NextRequest) {
       console.error('[availability assign] canonical status sync failed:', statusSyncErr);
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, data: { coverMode: mode, root: replacementFor } });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ success: false, error: err.message }, { status: err.status });
