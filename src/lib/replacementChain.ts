@@ -74,3 +74,38 @@ export function chainChipLabel(summary: ChainSummary | undefined): string | null
   if (!summary || summary.hopCount < 2) return null;
   return `${ordinal(summary.hopCount)} replacement`;
 }
+
+/** One root a cover vehicle is currently out for. */
+export interface CoverLoadEntry {
+  eventId: number;
+  rootVehicle: string;
+  assignedAt: string | null;
+  /** Whole days on cover for this root, counted to now. */
+  days: number | null;
+}
+
+/** Everything one cover vehicle is holding right now — the inverse of ChainSummary. */
+export interface CoverLoad {
+  coveringVehicle: string;
+  roots: CoverLoadEntry[];
+}
+
+export const REPLACEMENT_INFO_PREFIX = 'Replacement for ';
+
+/** Derived fc_vehicle_availability.replacement_info — `Replacement for A, B`; null when empty. */
+export function deriveReplacementInfo(roots: readonly string[]): string | null {
+  const plates = normalizeRootPlates(roots);
+  return plates.length === 0 ? null : `${REPLACEMENT_INFO_PREFIX}${plates.join(', ')}`;
+}
+
+/** Inverse of deriveReplacementInfo. `Replacement for A, B` → ['A','B']; anything else → []. */
+export function replacementInfoRoots(info: string | null | undefined): string[] {
+  const match = /^replacement for\s+(.+)$/i.exec(info?.trim() ?? '');
+  return match ? normalizeRootPlates(match[1].split(',')) : [];
+}
+
+/** "Covers 3" once a cover holds two or more roots; null otherwise (single cover is normal). */
+export function coverLoadChipLabel(load: CoverLoad | undefined): string | null {
+  if (!load || load.roots.length < 2) return null;
+  return `Covers ${load.roots.length}`;
+}
