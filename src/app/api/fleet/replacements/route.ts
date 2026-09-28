@@ -11,7 +11,10 @@ import { requireModuleCreate } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import {
-  resolveRootVehicle,
+  resolveRoot,
+  getOpenCoversOf,
+  closeCoverEvents,
+  reconcileCoverRow,
   getActiveCover,
   releasePreviousCover,
   releaseOtherCovers,
@@ -265,6 +268,7 @@ export async function PATCH(request: NextRequest) {
       breakdownCaseId: rawBreakdownCaseId,
       swapReason,
       releasedStatus,
+      coverMode: rawCoverMode,
       detailingJobId: rawDetailingJobId,
       ...rawFields
     } = body;
@@ -314,7 +318,8 @@ export async function PATCH(request: NextRequest) {
     //      when the CCR taps Drive Out on the mobile job)
     //   replacementFor → empty/null ⇒  status = 'Available'
     // Explicit `status` in payload always wins to preserve manual overrides.
-    if ('replacementFor' in fields && !('status' in fields)) {
+    const callerSetStatus = 'status' in fields;
+    if ('replacementFor' in fields && !callerSetStatus) {
       const v = fields.replacementFor;
       const nonEmpty = v != null && String(v).trim() !== '';
       fields.status = nonEmpty ? 'Reserved For Replacement' : 'Available';
@@ -325,31 +330,62 @@ export async function PATCH(request: NextRequest) {
 
     // ── Replacement chain (assign path) ────────────────────────────────────
     // Resolve the ROOT contract vehicle (the target may itself be a covering
-    // vehicle — "C replaces B which covers A" ⇒ root = A), auto-release the
-    // previous cover, and remember the hop for the events insert after the
-    // UPDATE succeeds.
-    let chainHop: { root: string; replaced: string | null } | null = null;
+    // vehicle — "C replaces B which covers A" ⇒ root = A). A cover that is
+    // already out for other roots either EXTENDS (keeps them — the default:
+    // VEH12 covers Veh 1 and now Veh 2 as well) or SWAPS (drops them). The
+    // root invariant — one active cover per root — always holds.
+    const coverMode: 'swap' | 'extend' | null =
+      rawCoverMode === 'swap' ? 'swap' : rawCoverMode === 'extend' ? 'extend' : null;
+    let chainHop: { root: string; replaced: string | null; mode: 'swap' | 'extend' | 'none' } | null = null;
     const rawReplacementFor = 'replacementFor' in fields ? String(fields.replacementFor ?? '').trim() : '';
     if (rawReplacementFor) {
       const selfRow = await pool.request()
         .input('rid', sql.NVarChar(100), id)
         .query('SELECT vehicle FROM fc_replacement_pool WHERE id = @rid');
       const selfVehicle: string | null = selfRow.recordset[0]?.vehicle ?? null;
+      const self = selfVehicle ? String(selfVehicle).trim().toUpperCase() : null;
 
-      const root = await resolveRootVehicle(pool, rawReplacementFor);
-      fields.replacementFor = root;
+      const resolution = await resolveRoot(pool, rawReplacementFor);
+      if (resolution.kind === 'ambiguous') {
+        return NextResponse.json(
+          { success: false, error: `${rawReplacementFor.toUpperCase()} covers ${resolution.roots.join(', ')} — pick which one` },
+          { status: 400 },
+        );
+      }
+      const root = resolution.root;
+      if (self && self === root) {
+        return NextResponse.json({ success: false, error: `${self} cannot cover itself` }, { status: 400 });
+      }
+
+      // What this cover already holds — decides extend vs swap.
+      const selfOpen = self ? await getOpenCoversOf(pool, self) : [];
+      if (selfOpen.some((o) => o.rootVehicle === root)) {
+        return NextResponse.json({ success: false, error: `${self} already covers ${root}` }, { status: 409 });
+      }
+      const otherRoots = selfOpen.map((o) => o.rootVehicle);
+      const mode: 'swap' | 'extend' | 'none' = otherRoots.length > 0 ? (coverMode ?? 'extend') : 'none';
+
+      if (mode === 'swap' && self) {
+        await closeCoverEvents(pool, self, otherRoots, actorName, typeof releasedStatus === 'string' ? releasedStatus : null);
+      }
+      if (mode === 'extend') {
+        // Keep the primary root and the current status — the cover is already out.
+        delete fields.replacementFor;
+        if (!callerSetStatus) delete fields.status;
+      } else {
+        fields.replacementFor = root;
+      }
+
+      // Root invariant: one active cover per root — release whoever else holds it.
       const prev = await getActiveCover(pool, root);
-      const replaced =
-        prev && selfVehicle && prev.coveringVehicle.toUpperCase() !== String(selfVehicle).toUpperCase()
-          ? prev.coveringVehicle
-          : null;
+      const replaced = prev && self && prev.coveringVehicle.toUpperCase() !== self ? prev.coveringVehicle : null;
       if (replaced) {
         await releasePreviousCover(pool, replaced, {
           releasedBy: actorName,
           releasedStatus: typeof releasedStatus === 'string' ? releasedStatus : null,
         });
       }
-      chainHop = { root, replaced };
+      chainHop = { root, replaced, mode };
     }
     const req = pool.request();
     req.input('id', sql.NVarChar(100), id);
@@ -364,10 +400,13 @@ export async function PATCH(request: NextRequest) {
       req.input(p, sql.NVarChar, value == null ? null : String(value));
     }
 
-    if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });
-    setClauses.push('updated_at = GETDATE()');
-
-    await req.query(`UPDATE fc_replacement_pool SET ${setClauses.join(', ')} WHERE id = @id`);
+    if (setClauses.length === 0 && !chainHop) {
+      return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });
+    }
+    if (setClauses.length > 0) {
+      setClauses.push('updated_at = GETDATE()');
+      await req.query(`UPDATE fc_replacement_pool SET ${setClauses.join(', ')} WHERE id = @id`);
+    }
 
     // Audit log — best-effort, non-blocking.
     logPatchAudit(
@@ -404,6 +443,9 @@ export async function PATCH(request: NextRequest) {
           actorName,
           typeof releasedStatus === 'string' ? releasedStatus : null,
         );
+        // Multi-root cover: primary root + availability replacement_info are
+        // derived from the open events, never from this one PATCH.
+        if (chainHop.mode !== 'none') await reconcileCoverRow(pool, String(selfVehicle));
       } else if (
         selfVehicle &&
         (('replacementFor' in fields && !rawReplacementFor) || fields.status === 'Available')
@@ -493,9 +535,11 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Sync to Command Center: when replacementFor changes, update detailing job's replacement_vehicle
-    if ('replacementFor' in fields) {
+    if ('replacementFor' in fields || chainHop) {
       try {
-        const replacementFor = fields.replacementFor ? String(fields.replacementFor).trim().toUpperCase() : null;
+        const replacementFor = chainHop
+          ? chainHop.root
+          : fields.replacementFor ? String(fields.replacementFor).trim().toUpperCase() : null;
 
         // Get this replacement pool vehicle's number
         const selfResult = await pool.request()
@@ -619,7 +663,10 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      data: chainHop ? { id, coverMode: chainHop.mode, root: chainHop.root } : { id },
+    });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

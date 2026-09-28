@@ -52,15 +52,23 @@ vi.mock('@/server/accessControl', () => ({
 }));
 vi.mock('@/server/mutations/vehicleStatusChange', () => ({ changeVehicleStatus: m.changeVehicleStatus }));
 vi.mock('@/server/replacements/chain', () => ({
-  resolveRootVehicle: vi.fn(),
+  resolveRoot: vi.fn(),
+  getOpenCoversOf: vi.fn(),
+  closeCoverEvents: vi.fn(),
+  reconcileCoverRow: vi.fn(),
   getActiveCover: vi.fn(),
   releasePreviousCover: vi.fn(),
   releaseOtherCovers: vi.fn(),
   recordAssignment: vi.fn(),
   releaseCoverEvents: vi.fn(),
 }));
+vi.mock('@/server/detailing/rentalState', () => ({
+  findRentalLaneJobsByCover: vi.fn(async () => []),
+  recordRentalStateFlip: vi.fn(async () => {}),
+}));
 
-import { GET, POST } from './route';
+import * as chain from '@/server/replacements/chain';
+import { GET, POST, PATCH } from './route';
 
 function makePool(rowsList: unknown[][] = []) {
   let i = 0;
@@ -203,5 +211,76 @@ describe('GET /api/fleet/replacements — search predicate', () => {
     await GET(getReq(''));
 
     expect(rec.queries[0]).not.toContain('LIKE');
+  });
+});
+
+function patchReq(body: Record<string, unknown>) {
+  return new NextRequest('http://x/api/fleet/replacements', {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+}
+
+describe('PATCH coverMode', () => {
+  beforeEach(() => {
+    m.getUserFromRequest.mockResolvedValue({ email: 'cce@x', userId: 'u1', role: 'cce', roles: ['cce'] });
+    m.logPatchAudit.mockResolvedValue(undefined);
+    vi.mocked(chain.resolveRoot).mockResolvedValue({ kind: 'root', root: 'SGB2B' });
+    vi.mocked(chain.getActiveCover).mockResolvedValue(null);
+    vi.mocked(chain.reconcileCoverRow).mockResolvedValue(['SGA1A', 'SGB2B']);
+  });
+
+  it('extend: keeps replacement_for, records a second open event, reconciles', async () => {
+    const pool = makePool([[{ vehicle: 'SGZ9Z' }], [{ vehicle: 'SGZ9Z' }], [{ vehicle: 'SGZ9Z' }], [{ make_model: 'Hiace', car_park_location: null }]]);
+    m.getPool.mockResolvedValue(pool);
+    vi.mocked(chain.getOpenCoversOf).mockResolvedValue([{ eventId: 1, rootVehicle: 'SGA1A', assignedAt: null }]);
+
+    const res = await PATCH(patchReq({ id: 'p1', replacementFor: 'SGB2B', reasonCode: 'BREAKDOWN' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ success: true, data: { coverMode: 'extend', root: 'SGB2B' } });
+    expect(chain.releasePreviousCover).not.toHaveBeenCalled();
+    expect(chain.closeCoverEvents).not.toHaveBeenCalled();
+    // No pool UPDATE in extend mode — primary root and status stay put.
+    const sqls = pool.request.mock.results.map((r) => (r.value.query.mock.calls[0]?.[0] as string) ?? '');
+    expect(sqls.some((q) => q.startsWith('UPDATE fc_replacement_pool SET'))).toBe(false);
+    expect(chain.recordAssignment).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      rootVehicle: 'SGB2B', coveringVehicle: 'SGZ9Z', replacedVehicle: null, source: 'POOL',
+    }));
+    expect(chain.reconcileCoverRow).toHaveBeenCalledWith(expect.anything(), 'SGZ9Z');
+    // Command Center still learns the new root's cover.
+    expect(sqls.some((q) => q.includes('UPDATE fc_detailing_jobs') && q.includes('replacement_vehicle = @rv'))).toBe(true);
+  });
+
+  it("swap: closes the cover's other roots before assigning", async () => {
+    m.getPool.mockResolvedValue(makePool([[{ vehicle: 'SGZ9Z' }], [], [{ vehicle: 'SGZ9Z' }]]));
+    vi.mocked(chain.getOpenCoversOf).mockResolvedValue([{ eventId: 1, rootVehicle: 'SGA1A', assignedAt: null }]);
+
+    const res = await PATCH(patchReq({ id: 'p1', replacementFor: 'SGB2B', reasonCode: 'BREAKDOWN', coverMode: 'swap', releasedStatus: 'Workshop' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ data: { coverMode: 'swap' } });
+    expect(chain.closeCoverEvents).toHaveBeenCalledWith(expect.anything(), 'SGZ9Z', ['SGA1A'], 'cce@x', 'Workshop');
+  });
+
+  it('409 when the cover already holds that root', async () => {
+    m.getPool.mockResolvedValue(makePool([[{ vehicle: 'SGZ9Z' }]]));
+    vi.mocked(chain.getOpenCoversOf).mockResolvedValue([{ eventId: 1, rootVehicle: 'SGB2B', assignedAt: null }]);
+    const res = await PATCH(patchReq({ id: 'p1', replacementFor: 'SGB2B', reasonCode: 'BREAKDOWN' }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('SGZ9Z already covers SGB2B');
+  });
+
+  it('400 when the target is an ambiguous multi-root cover', async () => {
+    m.getPool.mockResolvedValue(makePool([[{ vehicle: 'SGZ9Z' }]]));
+    vi.mocked(chain.resolveRoot).mockResolvedValue({ kind: 'ambiguous', roots: ['SGA1A', 'SGB2B'] });
+    const res = await PATCH(patchReq({ id: 'p1', replacementFor: 'SGY8Y', reasonCode: 'BREAKDOWN' }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('SGY8Y covers SGA1A, SGB2B — pick which one');
+  });
+
+  it('400 when a vehicle would cover itself', async () => {
+    m.getPool.mockResolvedValue(makePool([[{ vehicle: 'SGB2B' }]]));
+    vi.mocked(chain.getOpenCoversOf).mockResolvedValue([]);
+    const res = await PATCH(patchReq({ id: 'p1', replacementFor: 'SGB2B', reasonCode: 'BREAKDOWN' }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('SGB2B cannot cover itself');
   });
 });
