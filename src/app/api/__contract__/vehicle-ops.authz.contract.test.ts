@@ -96,6 +96,11 @@ vi.mock('@/server/replacements/chain', () => ({
   releaseOtherCovers: vi.fn(),
   recordAssignment: vi.fn(),
   releaseCoverEvents: vi.fn(),
+  resolveRoot: vi.fn(async (_p: unknown, v: string) => ({ kind: 'root', root: v })),
+  getOpenCoversOf: vi.fn(async () => []),
+  closeCoverEvents: vi.fn(),
+  reconcileCoverRow: vi.fn(async () => []),
+  releaseCoverForRoot: vi.fn(async () => ({ remainingRoots: [] })),
 }));
 vi.mock('@/lib/file-storage', () => ({ saveFile: vi.fn(), deleteFile: vi.fn() }));
 vi.mock('@/server/sharepoint/store', () => ({
@@ -118,6 +123,7 @@ import { PATCH as fleetStatusPatch } from '../fleet/[id]/status/route';
 import { PATCH as fleetOverridePatch } from '../fleet/[id]/override/route';
 import { POST as vehicleReturnPost } from '../fleet/vehicle-return/route';
 import { POST as unassignPost } from '../fleet/replacements/unassign/route';
+import { POST as releaseRootPost } from '../fleet/replacements/release-root/route';
 import { POST as moveToAvailabilityPost } from '../fleet/replacements/move-to-availability/route';
 import { POST as assignReplacementPost } from '../vehicle-availability/assign-replacement/route';
 import { POST as moveToPoolPost } from '../vehicle-availability/move-to-pool/route';
@@ -173,6 +179,10 @@ const cases: RouteCase[] = [
   {
     method: 'POST', path: '/api/fleet/replacements/unassign', handler: unassignPost, gate: 'role',
     body: { vehicle: 'SBA1234X' }, correctRole: 'cce',
+  },
+  {
+    method: 'POST', path: '/api/fleet/replacements/release-root', handler: releaseRootPost, gate: 'role',
+    body: { vehicle: 'SBA1234X', root: 'SBB5678Y' }, correctRole: 'cce',
   },
   {
     method: 'POST', path: '/api/fleet/replacements/move-to-availability', handler: moveToAvailabilityPost,

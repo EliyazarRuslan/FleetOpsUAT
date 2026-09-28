@@ -4,7 +4,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
-import { releaseCoverEvents } from '@/server/replacements/chain';
+import { getOpenCoversOf, releaseCoverEvents } from '@/server/replacements/chain';
 import { canonicalAvailabilityStatus } from '@/lib/availabilityStatus';
 
 /**
@@ -53,11 +53,16 @@ export async function POST(request: NextRequest) {
     if (!vehicleNo) {
       return NextResponse.json({ success: false, error: 'Row has no vehicle number' }, { status: 400 });
     }
-    if (row.replacement_for != null && String(row.replacement_for).trim() !== '') {
+    // Open events are the truth (a cover may hold several roots); the pool
+    // column is the legacy fallback for assignments that predate the table.
+    const openRoots = (await getOpenCoversOf(pool, vehicleNo)).map((o) => o.rootVehicle);
+    const legacyRoot = row.replacement_for != null ? String(row.replacement_for).trim() : '';
+    const covering = openRoots.length > 0 ? openRoots : legacyRoot ? [legacyRoot] : [];
+    if (covering.length > 0) {
       return NextResponse.json(
         {
           success: false,
-          error: `${vehicleNo} is currently covering ${String(row.replacement_for).trim()} — release or swap it first`,
+          error: `${vehicleNo} is currently covering ${covering.join(', ')} — release or swap it first`,
         },
         { status: 409 },
       );

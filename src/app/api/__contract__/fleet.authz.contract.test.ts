@@ -81,6 +81,11 @@ vi.mock('@/server/replacements/chain', () => ({
   releaseOtherCovers: vi.fn(),
   recordAssignment: vi.fn(),
   releaseCoverEvents: vi.fn(),
+  resolveRoot: vi.fn(async (_p: unknown, v: string) => ({ kind: 'root', root: v })),
+  getOpenCoversOf: vi.fn(async () => []),
+  closeCoverEvents: vi.fn(),
+  reconcileCoverRow: vi.fn(async () => []),
+  releaseCoverForRoot: vi.fn(async () => ({ remainingRoots: [] })),
 }));
 
 import { GET as accidentsGet, POST as accidentsPost, PATCH as accidentsPatch } from '../accidents/route';
