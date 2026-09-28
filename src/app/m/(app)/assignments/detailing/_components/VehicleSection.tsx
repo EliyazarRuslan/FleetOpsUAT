@@ -1,7 +1,7 @@
 import Input from '@/components/ui/Input';
 import CollapsibleSection from './CollapsibleSection';
 import { FUEL_TYPE_OPTIONS } from './constants';
-import type { FormState, FieldErrors } from './types';
+import type { FormState, FieldErrors, SetField } from './types';
 
 /** VEHICLE labels. An Open-Close Rental visit is one trip carrying two rental
  *  vehicles — the job's vehicle is the Open Rental (delivered) and the
@@ -13,18 +13,34 @@ const LABELS = {
     vehicleModel: 'Vehicle Model',
     replacementVehicle: 'Replacement Vehicle',
     replacementVehicleModel: 'Replacement Model',
+    vepNumber: 'VEP No.',
+    fuelType: 'Fuel Type',
+    replacementVepNumber: 'Repl. VEP No.',
+    replacementFuelType: 'Repl. Fuel Type',
   },
   rental: {
     vehicleNumber: 'Open Rental Veh No',
     vehicleModel: 'Open Rental Veh Model',
     replacementVehicle: 'Close Rental Veh No',
     replacementVehicleModel: 'Close Rental Veh Model',
+    vepNumber: 'Open Rental VEP No.',
+    fuelType: 'Open Rental Fuel Type',
+    replacementVepNumber: 'Close Rental VEP No.',
+    replacementFuelType: 'Close Rental Fuel Type',
   },
 } as const;
 
+const VEP_MAX = 50;
+
+const fuelLabel = (value: string): string =>
+  FUEL_TYPE_OPTIONS.find((o) => o.value === value)?.label ?? value;
+
 interface VehicleSectionProps {
   form: FormState;
+  set: SetField;
   fieldErrors: FieldErrors;
+  /** VEP inputs render read-only — job completed OR not started yet. */
+  locked: boolean;
   /** Planner marked replacement as not needed — hide the replacement fields. */
   hideReplacement: boolean;
   /** Open-Close Rental visit — label the plates by their rental leg. */
@@ -33,7 +49,9 @@ interface VehicleSectionProps {
 
 export default function VehicleSection({
   form,
+  set,
   fieldErrors,
+  locked,
   hideReplacement,
   rentalLabels,
 }: VehicleSectionProps) {
@@ -83,24 +101,49 @@ export default function VehicleSection({
           </div>
         )}
 
-        {/* OBU + Fuel Type flow read-only from the fleet master. */}
+        {/* VEP is CCR-typed (the fleet master has no VEP number); fuel type
+            flows read-only from the fleet master for BOTH plates. */}
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="OBU Number"
+            label={labels.vepNumber}
             inputSize="lg"
-            value={form.obuNumber}
-            readOnly
-            placeholder="From fleet record"
+            value={form.vepNumber}
+            onChange={(e) => set('vepNumber', e.target.value)}
+            readOnly={locked}
+            maxLength={VEP_MAX}
+            placeholder="e.g. VEP12345"
           />
 
           <Input
-            label="Fuel Type"
+            label={labels.fuelType}
             inputSize="lg"
-            value={FUEL_TYPE_OPTIONS.find((o) => o.value === form.fuelType)?.label ?? form.fuelType}
+            value={fuelLabel(form.fuelType)}
             readOnly
             placeholder="From fleet record"
           />
         </div>
+
+        {!hideReplacement && (
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label={labels.replacementVepNumber}
+              inputSize="lg"
+              value={form.replacementVepNumber}
+              onChange={(e) => set('replacementVepNumber', e.target.value)}
+              readOnly={locked}
+              maxLength={VEP_MAX}
+              placeholder="e.g. VEP12345"
+            />
+
+            <Input
+              label={labels.replacementFuelType}
+              inputSize="lg"
+              value={fuelLabel(form.replacementFuelType)}
+              readOnly
+              placeholder="From fleet record"
+            />
+          </div>
+        )}
       </div>
     </CollapsibleSection>
   );
