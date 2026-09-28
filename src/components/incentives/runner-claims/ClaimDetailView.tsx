@@ -36,7 +36,7 @@ export default function ClaimDetailView({
 
       <TripSection claim={claim} />
       <OvertimeSection claim={claim} />
-      <VehicleExpenseSection claim={claim} />
+      <VehicleExpenseSection claim={claim} vehicle={claim.job.vehicleNumber} />
 
       {claim.job.replacementVehicle && (
         <ReplacementSection claim={claim} vehicle={claim.job.replacementVehicle} />

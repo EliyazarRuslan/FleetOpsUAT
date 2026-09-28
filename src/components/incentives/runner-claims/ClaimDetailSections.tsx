@@ -75,9 +75,10 @@ export function OvertimeSection({ claim }: { claim: ClaimDetail }) {
   );
 }
 
-export function VehicleExpenseSection({ claim }: { claim: ClaimDetail }) {
+/** Rendered with the user vehicle's plate so finance bills the right one. */
+export function VehicleExpenseSection({ claim, vehicle }: { claim: ClaimDetail; vehicle?: string | null }) {
   return (
-    <Section title="Vehicle expense">
+    <Section title={`Vehicle expense${vehicle ? ` · ${vehicle}` : ''}`}>
       {claim.vehExpenseDeclared ? (
         <div className="grid grid-cols-2 gap-3 text-sm">
           <Info label="Amount" value={claim.vehExpenseAmount != null ? formatCurrency(claim.vehExpenseAmount) : '—'} />

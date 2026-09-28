@@ -36,6 +36,26 @@ export interface Submission {
   approvedByEmail: string | null;
 }
 
+/** One vehicle expense row as filed on the mobile form. */
+export interface ReportExpenseRow {
+  type: string;
+  amount: number;
+  billableToCustomer: boolean;
+  ccrClaim: boolean;
+  forVehicle?: 'USER' | 'REPLACEMENT';
+  vehicleNumber?: string;
+}
+
+/** Snapshot of the latest filed mobile report for the job. */
+export interface ReportSnapshot {
+  vepNumber: string | null;
+  replacementVepNumber: string | null;
+  fuelType: string | null;
+  replacementFuelType: string | null;
+  replacementVehicle: string | null;
+  expenses: ReportExpenseRow[];
+}
+
 export interface TimelineEvent {
   type: string;
   status: string | null;
@@ -55,6 +75,8 @@ export interface DetailData {
   completedAt: string | null;
   job: JobDetail;
   submission: Submission | null;
+  /** Latest filed mobile report (VEP numbers, fuel types, expenses); null when none. */
+  report?: ReportSnapshot | null;
   /** Actual completer stamped at completion (web user or mobile CCR/SRT). */
   completedBy?: string | null;
   runnerName: string | null;

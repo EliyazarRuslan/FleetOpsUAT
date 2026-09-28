@@ -2,8 +2,9 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import CompletedJobPhotos from './CompletedJobPhotos';
+import CompletedJobExpenses from './CompletedJobExpenses';
 import { DASH, eventLabel, fmtDate, fmtDateTime, moneyOrDash, orDash, slotLabel } from './completedJobDetail.format';
-import type { DetailData, JobDetail, Submission, TimelineEvent } from './completedJobDetail.types';
+import type { DetailData, JobDetail, ReportSnapshot, Submission, TimelineEvent } from './completedJobDetail.types';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -54,12 +55,30 @@ function CompletionSection({ data, job }: { data: DetailData; job: JobDetail }) 
   );
 }
 
-function JobSection({ job }: { job: JobDetail }) {
+/** VEP numbers + fuel types as filed on the mobile form, for both plates. */
+function VehicleFiledFields({ report }: { report: ReportSnapshot }) {
+  return (
+    <>
+      <Field label="VEP No.">{orDash(report.vepNumber)}</Field>
+      <Field label="Fuel Type">{orDash(report.fuelType)}</Field>
+      {report.replacementVehicle && (
+        <>
+          <Field label="Replacement">{report.replacementVehicle}</Field>
+          <Field label="Repl. VEP No.">{orDash(report.replacementVepNumber)}</Field>
+          <Field label="Repl. Fuel Type">{orDash(report.replacementFuelType)}</Field>
+        </>
+      )}
+    </>
+  );
+}
+
+function JobSection({ job, report }: { job: JobDetail; report: ReportSnapshot | null | undefined }) {
   return (
     <Section title="Job">
       <Grid>
         <Field label="Vehicle">{orDash(job.vehicleNumber)}</Field>
         <Field label="Model">{orDash(job.vehicleModel)}</Field>
+        {report && <VehicleFiledFields report={report} />}
         <Field label="Job Type">{orDash(job.jobType)}</Field>
         <Field label="Time Slot">{slotLabel(job.timeSlot)}</Field>
         <Field label="Job Date">{fmtDate(job.jobDate)}</Field>
@@ -164,7 +183,7 @@ export default function CompletedJobDetailSections({ data, job }: { data: Detail
       {/* History first — who completed it is the headline. */}
       <CompletionSection data={data} job={job} />
 
-      <JobSection job={job} />
+      <JobSection job={job} report={data.report} />
 
       <CustomerSection job={job} />
 
@@ -173,6 +192,12 @@ export default function CompletedJobDetailSections({ data, job }: { data: Detail
       </Section>
 
       {data.submission && <ClaimSection submission={data.submission} />}
+
+      {data.report && data.report.expenses.length > 0 && (
+        <Section title="Vehicle Expenses">
+          <CompletedJobExpenses rows={data.report.expenses} />
+        </Section>
+      )}
 
       <Section title="History / Timeline">
         <Timeline events={data.events} />

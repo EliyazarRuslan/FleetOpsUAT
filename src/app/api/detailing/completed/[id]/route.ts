@@ -113,6 +113,91 @@ interface TimelineEvent {
   createdAt: string | null;
 }
 
+interface ReportExpenseRow {
+  type: string;
+  amount: number;
+  billableToCustomer: boolean;
+  ccrClaim: boolean;
+  forVehicle?: 'USER' | 'REPLACEMENT';
+  vehicleNumber?: string;
+}
+
+interface ReportSnapshot {
+  vepNumber: string | null;
+  replacementVepNumber: string | null;
+  fuelType: string | null;
+  replacementFuelType: string | null;
+  replacementVehicle: string | null;
+  expenses: ReportExpenseRow[];
+}
+
+/** Defensive parse of detailing_reports.vehicle_expenses (mobile-filed JSON). */
+function parseReportExpenses(raw: string | null): ReportExpenseRow[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((r): ReportExpenseRow[] => {
+      if (typeof r !== 'object' || r === null) return [];
+      const rec = r as Record<string, unknown>;
+      const type = typeof rec.type === 'string' ? rec.type : '';
+      const amount = Number(rec.amount);
+      if (!type || !Number.isFinite(amount)) return [];
+      const forVehicle = rec.forVehicle === 'USER' || rec.forVehicle === 'REPLACEMENT' ? rec.forVehicle : undefined;
+      const vehicleNumber = typeof rec.vehicleNumber === 'string' && rec.vehicleNumber.trim() ? rec.vehicleNumber.trim() : undefined;
+      return [{
+        type,
+        amount,
+        billableToCustomer: rec.billableToCustomer === true,
+        ccrClaim: rec.ccrClaim === true,
+        ...(forVehicle ? { forVehicle } : {}),
+        ...(vehicleNumber ? { vehicleNumber } : {}),
+      }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Latest filed mobile report for the job. The VEP / replacement-fuel columns
+ * come from scripts/add-report-vep-columns.ts — read in a second query so a
+ * database without them still returns the rest.
+ */
+async function loadReportSnapshot(pool: sql.ConnectionPool, jobId: string): Promise<ReportSnapshot | null> {
+  const base = await pool
+    .request()
+    .input('job_id', sql.VarChar(100), jobId)
+    .query<{ id: string; fuel_type: string | null; replacement_vehicle: string | null; vehicle_expenses: string | null }>(`
+      SELECT TOP 1 r.id, r.fuel_type, r.replacement_vehicle, r.vehicle_expenses
+      FROM detailing_reports r
+      WHERE r.detailing_job_id = @job_id
+      ORDER BY r.submitted_at DESC
+    `);
+  const row = base.recordset[0];
+  if (!row) return null;
+
+  let vep = { vep_number: null as string | null, replacement_vep_number: null as string | null, replacement_fuel_type: null as string | null };
+  try {
+    const res = await pool
+      .request()
+      .input('id', sql.NVarChar(100), row.id)
+      .query<typeof vep>('SELECT vep_number, replacement_vep_number, replacement_fuel_type FROM detailing_reports WHERE id = @id');
+    vep = res.recordset[0] ?? vep;
+  } catch (err) {
+    console.error('[detailing completed] VEP columns unavailable (run scripts/add-report-vep-columns.ts):', err);
+  }
+
+  return {
+    vepNumber: vep.vep_number ?? null,
+    replacementVepNumber: vep.replacement_vep_number ?? null,
+    fuelType: row.fuel_type ?? null,
+    replacementFuelType: vep.replacement_fuel_type ?? null,
+    replacementVehicle: row.replacement_vehicle ?? null,
+    expenses: parseReportExpenses(row.vehicle_expenses),
+  };
+}
+
 const STATUS_TO_RUNNER: Record<string, string> = {
   DISPATCHED: 'TO_START',
   ACK: 'EN_ROUTE',
@@ -173,6 +258,8 @@ export async function GET(
       `);
     const sub = subResult.recordset[0] ?? null;
 
+    const report = await loadReportSnapshot(pool, id);
+
     const { runnerName, events } = await loadTimeline(pool, id);
 
     return NextResponse.json({
@@ -203,6 +290,7 @@ export async function GET(
           taskStatus: job.task_status,
           pickUpBy: job.pick_up_by,
         },
+        report,
         submission: sub
           ? {
               ccrEmail: sub.ccr_email,
