@@ -3,6 +3,7 @@
 import { Fragment } from 'react';
 import { formatDate } from '@/lib/utils';
 import ChainChip from '@/components/replacements/ChainChip';
+import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import { poolRowTint } from '@/components/replacements/poolStatus';
 import { StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
 import ExpandedDetail from './ExpandedDetail';
@@ -89,7 +90,7 @@ interface PoolRowLgProps {
 }
 
 function PoolRowLg({ v, row }: PoolRowLgProps) {
-  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, onSwap, chainFor, expandedId, onToggleExpanded } = row;
+  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
   const isExpanded = expandedId === v.id;
   return (
     <Fragment>
@@ -130,6 +131,7 @@ function PoolRowLg({ v, row }: PoolRowLgProps) {
           <span className="flex flex-wrap items-center gap-1">
             <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={onSave} disabled={!canEdit('replacementFor')} />
             <ChainChip root={s(v.replacementFor)} summary={chainFor(v.replacementFor)} />
+            <CoverLoadChip load={loadFor(v.vehicle)} />
           </span>
         </td>
         <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -140,7 +142,7 @@ function PoolRowLg({ v, row }: PoolRowLgProps) {
       {isExpanded && (
         <tr>
           <td colSpan={assignVehicle ? 13 : 12} className="p-0" onClick={(e) => e.stopPropagation()}>
-            <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} />
+            <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} load={loadFor(v.vehicle)} onReleaseRoot={onReleaseRoot} />
           </td>
         </tr>
       )}

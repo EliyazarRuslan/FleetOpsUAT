@@ -2,6 +2,7 @@
 
 import { Fragment } from 'react';
 import ChainChip from '@/components/replacements/ChainChip';
+import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import { poolRowTint } from '@/components/replacements/poolStatus';
 import ExpandedDetail from './ExpandedDetail';
 import { EditCell } from './PoolEditCells';
@@ -11,7 +12,7 @@ import type { SortKey, SortState } from './poolSort';
 import { s, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
 function PoolRowMd({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
-  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, onSwap, chainFor, expandedId, onToggleExpanded } = row;
+  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
   const isExpanded = expandedId === v.id;
   const toggle = () => onToggleExpanded(isExpanded ? null : v.id);
   return (
@@ -50,6 +51,7 @@ function PoolRowMd({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
           <span className="flex flex-wrap items-center gap-1">
             <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={onSave} disabled={!canEdit('replacementFor')} />
             <ChainChip root={s(v.replacementFor)} summary={chainFor(v.replacementFor)} />
+            <CoverLoadChip load={loadFor(v.vehicle)} />
           </span>
         </td>
       </tr>
@@ -57,7 +59,7 @@ function PoolRowMd({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
       {isExpanded && (
         <tr>
           <td colSpan={assignVehicle ? 5 : 4} className="p-0" onClick={(e) => e.stopPropagation()}>
-            <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} />
+            <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} load={loadFor(v.vehicle)} onReleaseRoot={onReleaseRoot} />
           </td>
         </tr>
       )}

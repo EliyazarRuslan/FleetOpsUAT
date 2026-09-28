@@ -1,4 +1,4 @@
-import type { ChainSummary } from '@/lib/replacementChain';
+import type { ChainSummary, CoverLoad } from '@/lib/replacementChain';
 import { POOL_STATUS_OPTIONS } from '@/components/replacements/poolStatus';
 
 /** Shared tooltip for a field the current role cannot edit. */
@@ -70,6 +70,10 @@ export interface PoolRowContext {
   onSave: (id: string, key: string, val: string) => void;
   onSwap: (rootVehicle: string) => void;
   chainFor: (root: string | null) => ChainSummary | undefined;
+  /** Open roots a cover vehicle holds right now (multi-root cover). */
+  loadFor: (plate: string | null) => CoverLoad | undefined;
+  /** Release one root from a cover; the last root frees the vehicle to `releasedStatus`. */
+  onReleaseRoot: (vehicle: string, root: string, releasedStatus: string) => void;
   expandedId: string | null;
   onToggleExpanded: (id: string | null) => void;
 }

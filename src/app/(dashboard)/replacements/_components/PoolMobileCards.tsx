@@ -45,7 +45,7 @@ function PoolMobileAssignAction({ v, assignVehicle, canAssign, alreadyAssigned, 
 }
 
 function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
-  const { assignVehicle, assigningId, onAssign, canEdit, onSave, onSwap, chainFor, expandedId, onToggleExpanded } = row;
+  const { assignVehicle, assigningId, onAssign, canEdit, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
   const isExpanded = expandedId === v.id;
   const isAssigning = assigningId === v.id;
   // Assign-mode row gates. Note: `canAssign` here is the per-row "can this
@@ -120,7 +120,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
         />
       )}
 
-      {isExpanded && <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} />}
+      {isExpanded && <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} load={loadFor(v.vehicle)} onReleaseRoot={onReleaseRoot} />}
     </div>
   );
 }

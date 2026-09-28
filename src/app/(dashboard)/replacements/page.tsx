@@ -11,6 +11,7 @@ import ReplacementHistoryModal from '@/components/replacements/ReplacementHistor
 import CustodySearchModal from '@/components/replacements/CustodySearchModal';
 import PoolBoard from '@/components/replacements/PoolBoard';
 import { useChainSummaries } from '@/hooks/useChainSummaries';
+import { useCoverLoads } from '@/hooks/useCoverLoads';
 import ViewToggle, { type ModuleView } from '@/components/replacements/ViewToggle';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
@@ -201,6 +202,40 @@ function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFil
     (root: string | null) => (root ? chains.get(root.trim().toUpperCase()) : undefined),
     [chains],
   );
+  // Inverse lookup for the same page: every root each pool vehicle is out
+  // for, so a cover holding several contract vehicles can badge "Covers 3"
+  // and release them one at a time.
+  const coverPlates = useMemo(() => pageVehicles.map((v) => v.vehicle), [pageVehicles]);
+  const loads = useCoverLoads(coverPlates);
+  const loadFor = useCallback(
+    (plate: string | null) => (plate ? loads.get(plate.trim().toUpperCase()) : undefined),
+    [loads],
+  );
+  const releaseRootMutation = useMutation({
+    mutationFn: async (p: { vehicle: string; root: string; releasedStatus: string }) => {
+      const res = await fetch('/api/fleet/replacements/release-root', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(p),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error((json as { error?: string }).error || 'Release failed');
+      return json.data as { remainingRoots: string[]; fullyReleased: boolean };
+    },
+    onSuccess: (data, p) => {
+      toast.success(data.fullyReleased ? `${p.vehicle} released` : `${p.vehicle} no longer covers ${p.root}`);
+      queryClient.invalidateQueries({ queryKey: ['replacements'] });
+      queryClient.invalidateQueries({ queryKey: ['replacement-cover-loads'] });
+      queryClient.invalidateQueries({ queryKey: ['replacement-chains'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const onReleaseRoot = useCallback(
+    (vehicle: string, root: string, releasedStatus: string) =>
+      releaseRootMutation.mutate({ vehicle, root, releasedStatus }),
+    [releaseRootMutation],
+  );
 
   // Allocation groups (lg table) — mirrors GroupedAvailabilityTable's category
   // bands. Sorting still applies within each group; groups sort by name with
@@ -354,6 +389,8 @@ function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFil
               onSave: handleSave,
               onSwap: setSwapFor,
               chainFor,
+              loadFor,
+              onReleaseRoot,
               expandedId,
               onToggleExpanded: setExpandedId,
             }}

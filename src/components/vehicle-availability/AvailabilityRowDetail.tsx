@@ -2,9 +2,11 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import ChainChip from '@/components/replacements/ChainChip';
+import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import { useChainSummaries } from '@/hooks/useChainSummaries';
+import { useCoverLoads } from '@/hooks/useCoverLoads';
 import { availabilityStatusTone } from '@/lib/availabilityStatus';
-import type { ChainSummary } from '@/lib/replacementChain';
+import { replacementInfoRoots, type ChainSummary, type CoverLoad } from '@/lib/replacementChain';
 import { displayDate } from './helpers';
 import { CategorySelect, RemarksArea, StatusSelect, TextInput } from './InlineEditors';
 import { MoveMenu, StandbyVehButton } from './MoveAndStandby';
@@ -66,11 +68,6 @@ interface AvailabilityRowDetailProps {
 const NO_OPTIONS: string[] = [];
 const NO_ROOTS: string[] = [];
 
-/** `Replacement for SGA1A` → `SGA1A`; anything else → null. */
-function replacementInfoRoot(info: string | null): string | null {
-  const match = /^replacement for\s+(\S+)/i.exec(info?.trim() ?? '');
-  return match ? match[1].toUpperCase() : null;
-}
 const ALWAYS_EDITABLE = (): boolean => true;
 
 /** Formatted date, or null when `displayDate` has nothing to show (so the cell hides). */
@@ -116,7 +113,13 @@ function movementFields(row: AvailabilityRow): DetailField[] {
   ];
 }
 
-function rentalFields(row: AvailabilityRow, chainRoot: string | null, chainSummary: ChainSummary | undefined): DetailField[] {
+function rentalFields(
+  row: AvailabilityRow,
+  chainRoots: string[],
+  chains: Map<string, ChainSummary>,
+  load: CoverLoad | undefined,
+): DetailField[] {
+  const hasChain = chainRoots.some((r) => chains.has(r)) || (load?.roots.length ?? 0) > 1;
   return [
     { label: 'Customer', value: row.customer },
     { label: 'Reservation Date', value: row.reservationDate },
@@ -127,10 +130,13 @@ function rentalFields(row: AvailabilityRow, chainRoot: string | null, chainSumma
     {
       label: 'Replacement Info',
       value: row.replacementInfo,
-      editor: chainSummary && (
+      editor: hasChain && (
         <span className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-neutral-700">{row.replacementInfo}</span>
-          <ChainChip root={chainRoot ?? ''} summary={chainSummary} />
+          {chainRoots.map((root) => (
+            <ChainChip key={root} root={root} summary={chains.get(root)} />
+          ))}
+          <CoverLoadChip load={load} />
         </span>
       ),
     },
@@ -201,10 +207,11 @@ function RemarksCard({ row, onSave, canEdit }: EditorContext) {
 /** Expanded detail — renders plain divs (no table assumptions) so mobile can reuse it. */
 export default function AvailabilityRowDetail({ row, onSave, categoryOptions = NO_OPTIONS, canEdit = ALWAYS_EDITABLE }: AvailabilityRowDetailProps) {
   // Only the expanded row asks, so this is a single lookup, not a per-row fan-out.
-  const chainRoot = replacementInfoRoot(row.replacementInfo);
-  const chainRoots = useMemo(() => (chainRoot ? [chainRoot] : NO_ROOTS), [chainRoot]);
+  // A cover may be out for several contract vehicles (`Replacement for A, B`).
+  const chainRoots = useMemo(() => replacementInfoRoots(row.replacementInfo), [row.replacementInfo]);
   const chains = useChainSummaries(chainRoots);
-  const chainSummary = chainRoot ? chains.get(chainRoot) : undefined;
+  const coverPlates = useMemo(() => (row.vehicleNo ? [row.vehicleNo] : NO_ROOTS), [row.vehicleNo]);
+  const load = useCoverLoads(coverPlates).get(row.vehicleNo?.trim().toUpperCase() ?? '');
 
   return (
     <div className="border-b-2 border-t border-neutral-200 bg-white px-6 py-5">
@@ -215,7 +222,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
           <DetailCard title="Movement" fields={movementFields(row)} />
         </div>
         <div className="space-y-4">
-          <DetailCard title="Rental / Reservation" fields={rentalFields(row, chainRoot, chainSummary)} />
+          <DetailCard title="Rental / Reservation" fields={rentalFields(row, chainRoots, chains, load)} />
           <RemarksCard row={row} onSave={onSave} canEdit={canEdit} />
         </div>
       </div>

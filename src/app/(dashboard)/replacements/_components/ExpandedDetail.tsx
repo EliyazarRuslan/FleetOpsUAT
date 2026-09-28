@@ -5,7 +5,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatDate } from '@/lib/utils';
 import { toast } from '@/components/ui/Toast';
 import ChainChip from '@/components/replacements/ChainChip';
-import type { ChainSummary } from '@/lib/replacementChain';
+import CoverLoadChip from '@/components/replacements/CoverLoadChip';
+import OpenCoversList from '@/components/replacements/OpenCoversList';
+import type { ChainSummary, CoverLoad } from '@/lib/replacementChain';
 import { poolStatusPill } from '@/components/replacements/poolStatus';
 import { MoveMenu, StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
@@ -106,7 +108,19 @@ function CategorySelect({ v, onSave, disabled = false }: { v: ReplacementVehicle
   );
 }
 
-export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void; canEdit: (field: string) => boolean; canAssign?: boolean; chainSummary?: ChainSummary }) {
+interface ExpandedDetailProps {
+  v: ReplacementVehicle;
+  onSave: (id: string, key: string, val: string) => void;
+  onSwap?: (rootVehicle: string) => void;
+  canEdit: (field: string) => boolean;
+  canAssign?: boolean;
+  chainSummary?: ChainSummary;
+  /** Every root this vehicle is currently out for (multi-root cover). */
+  load?: CoverLoad;
+  onReleaseRoot?: (vehicle: string, root: string, releasedStatus: string) => void;
+}
+
+export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary, load, onReleaseRoot }: ExpandedDetailProps) {
   return (
     <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
       {/* Header */}
@@ -161,6 +175,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
           <span className="flex flex-wrap items-center gap-2">
             <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
             <ChainChip root={s(v.replacementFor)} summary={chainSummary} />
+            <CoverLoadChip load={load} />
           </span>
           <span className="flex items-center gap-2">
           <PoolMoveActions v={v} />
@@ -190,6 +205,13 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
           <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
           <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
         </div>
+        {load && load.roots.length > 0 && onReleaseRoot && (
+          <OpenCoversList
+            load={load}
+            canRelease={canEdit('replacementFor') && canAssign}
+            onRelease={(root, status) => onReleaseRoot(v.vehicle, root, status)}
+          />
+        )}
       </div>
     </div>
   );
