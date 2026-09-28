@@ -24,11 +24,12 @@ export function splitJobTypes(raw: string | null | undefined): string[] {
 export function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partial<FormState> {
   if (!draft) return {};
   const out: Partial<FormState> = {};
-  // obuNumber + fuelType are deliberately absent — they flow read-only from
-  // the fleet master, never from a saved draft.
+  // obuNumber, fuelType + replacementFuelType are deliberately absent — they
+  // flow read-only from the fleet master, never from a saved draft.
   const stringKeys: (keyof FormState)[] = [
     'detailNo', 'jobPic', 'reference', 'vehicleNumber', 'vehicleModel',
     'replacementVehicle', 'replacementVehicleModel',
+    'vepNumber', 'replacementVepNumber',
     'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
     'timeSlot', 'addressOfDetail', 'numberOfDetail', 'totalTripAllowance',
     'overtimeStart', 'overtimeEnd', 'overtimeReason',
@@ -62,6 +63,7 @@ export function hydrateDraft(draft: Record<string, unknown> | null | undefined):
           const rec = r as Record<string, unknown>;
           const billable = rec.billable === 'YES' || rec.billable === 'NO' ? rec.billable : '';
           const ccrClaim = rec.ccrClaim === 'YES' || rec.ccrClaim === 'NO' ? rec.ccrClaim : '';
+          const forVehicle = rec.forVehicle === 'USER' || rec.forVehicle === 'REPLACEMENT' ? rec.forVehicle : '';
           return [{
             type: typeof rec.type === 'string' ? rec.type : '',
             amount: typeof rec.amount === 'string' ? rec.amount : '',
@@ -70,6 +72,7 @@ export function hydrateDraft(draft: Record<string, unknown> | null | undefined):
             photoUrls: Array.isArray(rec.photoUrls)
               ? (rec.photoUrls as unknown[]).filter((u): u is string => typeof u === 'string')
               : [],
+            forVehicle,
           }];
         });
       }

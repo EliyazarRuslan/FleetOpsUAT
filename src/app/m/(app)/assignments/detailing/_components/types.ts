@@ -12,6 +12,8 @@ export interface VehicleExpenseRow {
   ccrClaim: '' | 'YES' | 'NO';
   /** Uploaded receipt photo URLs (/uploads/ paths). */
   photoUrls: string[];
+  /** Which of the job's plates this expense was for. '' = unspecified. */
+  forVehicle: '' | 'USER' | 'REPLACEMENT';
 }
 
 export interface FormState {
@@ -31,6 +33,11 @@ export interface FormState {
   replacementVehicleModel: string;
   obuNumber: string;
   fuelType: string;
+  /** CCR-typed VEP numbers — the fleet master has no VEP number column. */
+  vepNumber: string;
+  replacementVepNumber: string;
+  /** Read-only from the fleet master, like fuelType. */
+  replacementFuelType: string;
   // Customer
   company: string;
   userName: string;

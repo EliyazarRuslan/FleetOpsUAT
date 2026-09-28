@@ -396,7 +396,7 @@ export default function DetailingFormPage() {
   function addExpenseRow() {
     setForm((prev) => ({
       ...prev,
-      expenses: [...prev.expenses, { type: '', amount: '', billable: '', ccrClaim: '', photoUrls: [] }],
+      expenses: [...prev.expenses, { type: '', amount: '', billable: '', ccrClaim: '', photoUrls: [], forVehicle: '' }],
     }));
     setExpensePhotos((prev) => [...prev, []]);
     setExpenseErrors((prev) => [...prev, null]);
