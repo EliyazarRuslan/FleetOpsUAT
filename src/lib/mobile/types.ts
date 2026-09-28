@@ -68,6 +68,8 @@ export interface DetailingCard {
   contactNumber: string | null;
   obuNumber: string | null;
   fuelType: string | null;
+  /** Replacement vehicle's fleet fuel type; absent on older cached cards. */
+  replacementFuelType?: string | null;
   company: string | null;
   jobScope: string | null;
   remarks: string | null;

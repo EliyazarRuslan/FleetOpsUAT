@@ -58,6 +58,8 @@ export interface DetailingCard {
   contactNumber: string | null;
   obuNumber: string | null;
   fuelType: string | null;
+  /** Replacement vehicle's fleet-master fuel type (normalised code). */
+  replacementFuelType: string | null;
   company: string | null;
   jobScope: string | null;
   remarks: string | null;
@@ -172,12 +174,14 @@ export const DETAILING_COLUMNS = `
   j.completed_by, j.updated_at, j.reopen_status,
   fl.model AS live_replacement_model,
   flv.obu_number AS veh_obu_number, flv.fuel_type AS veh_fuel_type,
+  flr.fuel_type AS rpl_fuel_type,
   cust.id AS custody_id, cust.in_at AS custody_in_at, cust.notes AS custody_notes`;
 
-/** Fleet-master join for the job's PRIMARY vehicle — supplies OBU number +
- *  fuel type so the mobile form prefills from fleet. */
+/** Fleet-master joins for the job's PRIMARY vehicle (OBU number + fuel type)
+ *  and its REPLACEMENT (fuel type) so the mobile form prefills both. */
 export const VEHICLE_FLEET_JOIN = `
-  LEFT JOIN fc_fleet_listing flv ON flv.vehicle_no = j.vehicle_number`;
+  LEFT JOIN fc_fleet_listing flv ON flv.vehicle_no = j.vehicle_number
+  LEFT JOIN fc_fleet_listing flr ON flr.vehicle_no = j.replacement_vehicle`;
 
 /**
  * OUTER APPLY joined onto fc_detailing_jobs (alias `j`) to resolve the newest
@@ -297,6 +301,7 @@ export function mapDetailingRow(
     // Fleet-master snapshot for the primary vehicle (fc_fleet_listing).
     obuNumber: ((j.veh_obu_number as string | null) ?? '').trim() || null,
     fuelType: normalizeFuelType(j.veh_fuel_type),
+    replacementFuelType: normalizeFuelType(j.rpl_fuel_type),
     company: (j.company as string) ?? null,
     jobScope: (j.job_scope as string) ?? null,
     remarks: (j.remarks as string) ?? null,
