@@ -3,7 +3,7 @@
  * replacement_fuel_type to detailing_reports (mobile detailing form — VEP is
  * CCR-typed; the replacement's fuel type is snapshotted from the fleet master).
  *
- * Run: npx tsx scripts/add-report-vep-columns.ts
+ * Run: DOTENV_CONFIG_PATH=.env.local npx tsx -r dotenv/config scripts/add-report-vep-columns.ts
  */
 import sql from 'mssql';
 
