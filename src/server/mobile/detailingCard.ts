@@ -1,6 +1,7 @@
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos, type ChecklistPhotos } from '@/lib/detailingChecklist';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
+import { parseMileage } from '@/lib/mileage';
 import {
   normalizeWorkshopScopes,
   withPairSeqs,
@@ -60,6 +61,13 @@ export interface DetailingCard {
   fuelType: string | null;
   /** Replacement vehicle's fleet-master fuel type (normalised code). */
   replacementFuelType: string | null;
+  /** Primary vehicle's fleet-master service record — the Current Mileage
+   *  floor on the mobile Start gate. Null when missing or unparseable. */
+  lastServicingMileage: number | null;
+  lastServicingDate: string | null;
+  nextServicingMileage: number | null;
+  /** Latest odometer reading keyed in at a visit Start (fc_detailing_jobs.current_mileage). */
+  currentMileage: number | null;
   company: string | null;
   jobScope: string | null;
   remarks: string | null;
@@ -171,14 +179,16 @@ export const DETAILING_COLUMNS = `
   j.username, j.contact_number, j.company, j.job_scope, j.remarks,
   j.workshop_scopes, j.replacement_decision,
   j.photo_urls, j.checklist_photos, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
-  j.completed_by, j.updated_at, j.reopen_status,
+  j.completed_by, j.updated_at, j.reopen_status, j.current_mileage,
   fl.model AS live_replacement_model,
   flv.obu_number AS veh_obu_number, flv.fuel_type AS veh_fuel_type,
+  flv.last_servicing_mileage AS veh_last_svc_km, flv.last_servicing_date AS veh_last_svc_date,
+  flv.next_servicing_mileage AS veh_next_svc_km,
   flr.fuel_type AS rpl_fuel_type,
   cust.id AS custody_id, cust.in_at AS custody_in_at, cust.notes AS custody_notes`;
 
-/** Fleet-master joins for the job's PRIMARY vehicle (OBU number + fuel type)
- *  and its REPLACEMENT (fuel type) so the mobile form prefills both. */
+/** Fleet-master joins for the job's PRIMARY vehicle (OBU number, fuel type,
+ *  service mileage for the Start gate) and its REPLACEMENT (fuel type) so the mobile form prefills both. */
 export const VEHICLE_FLEET_JOIN = `
   LEFT JOIN fc_fleet_listing flv ON flv.vehicle_no = j.vehicle_number
   LEFT JOIN fc_fleet_listing flr ON flr.vehicle_no = j.replacement_vehicle`;
@@ -302,6 +312,10 @@ export function mapDetailingRow(
     obuNumber: ((j.veh_obu_number as string | null) ?? '').trim() || null,
     fuelType: normalizeFuelType(j.veh_fuel_type),
     replacementFuelType: normalizeFuelType(j.rpl_fuel_type),
+    lastServicingMileage: parseMileage(j.veh_last_svc_km),
+    lastServicingDate: ((j.veh_last_svc_date as string | null) ?? '').trim() || null,
+    nextServicingMileage: parseMileage(j.veh_next_svc_km),
+    currentMileage: parseMileage(j.current_mileage),
     company: (j.company as string) ?? null,
     jobScope: (j.job_scope as string) ?? null,
     remarks: (j.remarks as string) ?? null,

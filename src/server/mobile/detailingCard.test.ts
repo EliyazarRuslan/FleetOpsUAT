@@ -23,3 +23,30 @@ describe('detailingCard replacement fuel type', () => {
     expect(DETAILING_COLUMNS).toContain('flr.fuel_type AS rpl_fuel_type');
   });
 });
+
+describe('detailingCard service mileage', () => {
+  it('parses the fleet-master service mileage text and the job reading', () => {
+    const card = mapDetailingRow({
+      ...baseRow,
+      veh_last_svc_km: '79,858', veh_last_svc_date: ' 2026-03-05 ', veh_next_svc_km: '89858',
+      current_mileage: 81204,
+    }, null, null);
+    expect(card.lastServicingMileage).toBe(79858);
+    expect(card.lastServicingDate).toBe('2026-03-05');
+    expect(card.nextServicingMileage).toBe(89858);
+    expect(card.currentMileage).toBe(81204);
+  });
+  it('is null when the fleet row is missing or holds a placeholder', () => {
+    const card = mapDetailingRow({ ...baseRow, veh_last_svc_km: '#N/A', veh_last_svc_date: '' }, null, null);
+    expect(card.lastServicingMileage).toBeNull();
+    expect(card.lastServicingDate).toBeNull();
+    expect(card.nextServicingMileage).toBeNull();
+    expect(card.currentMileage).toBeNull();
+  });
+  it('selects the primary vehicle service columns and the job reading', () => {
+    expect(DETAILING_COLUMNS).toContain('flv.last_servicing_mileage AS veh_last_svc_km');
+    expect(DETAILING_COLUMNS).toContain('flv.next_servicing_mileage AS veh_next_svc_km');
+    expect(DETAILING_COLUMNS).toContain('flv.last_servicing_date AS veh_last_svc_date');
+    expect(DETAILING_COLUMNS).toContain('j.current_mileage');
+  });
+});

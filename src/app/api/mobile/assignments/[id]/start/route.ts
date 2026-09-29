@@ -5,6 +5,7 @@ import { pushRunnerUpdate } from '@/server/events';
 import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { callerMayStartRecoveryJob, pairIsMine } from '@/server/recoveries/recoveryStartGate';
+import { parseMileage, formatKm } from '@/lib/mileage';
 
 /**
  * POST /api/mobile/assignments/[id]/start
@@ -25,6 +26,14 @@ import { callerMayStartRecoveryJob, pairIsMine } from '@/server/recoveries/recov
  * form shows both read-only, driven by this stamp. Only BLANK values are
  * stamped: a job already clocked (e.g. started days ago, or mid-flight when
  * the Start gate shipped) keeps its original date/time on a re-press.
+ *
+ * Current mileage: body `{ currentMileage }` — the odometer reading the CCR
+ * keys in on the Start sheet (every visit; recovery-lane SRTs are exempt).
+ * Rejected below the vehicle's fleet-master last servicing mileage. Stored
+ * as the job's latest reading (current_mileage / _at / _by). A body without
+ * the key comes from a pre-mileage client (cached app shell, or a Start
+ * queued offline before this shipped) — accepted, so those runners are not
+ * stranded; the mobile form is the gate that requires it.
  */
 
 export async function POST(
@@ -41,6 +50,15 @@ export async function POST(
     }
 
     const { id } = await params;
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown> | null;
+    const mileageSent = body != null && typeof body === 'object' && 'currentMileage' in body;
+    const currentMileage = mileageSent ? parseMileage(body.currentMileage) : null;
+    if (mileageSent && currentMileage == null) {
+      return NextResponse.json(
+        { success: false, error: 'Current mileage must be a whole number of km', code: 'MILEAGE_INVALID' },
+        { status: 400 },
+      );
+    }
 
     const readPool = await getReadPool();
     const startGate = await callerMayStartRecoveryJob(readPool, id, {
@@ -68,8 +86,13 @@ export async function POST(
         replacement_vehicle: string | null;
         workshop_scopes: string | null;
         time_slot: string | null;
+        last_servicing_mileage: string | null;
       }>(
-        `SELECT replacement_decision, replacement_vehicle, workshop_scopes, time_slot FROM fc_detailing_jobs WHERE id = @id`,
+        `SELECT j.replacement_decision, j.replacement_vehicle, j.workshop_scopes, j.time_slot,
+                fl.last_servicing_mileage
+         FROM fc_detailing_jobs j
+         LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.vehicle_number
+         WHERE j.id = @id`,
       );
     const jobRow = jobCheck.recordset[0];
     if (!jobRow) {
@@ -109,6 +132,21 @@ export async function POST(
       );
     }
 
+    const lastServiceKm = parseMileage(jobRow.last_servicing_mileage);
+    if (currentMileage != null && lastServiceKm != null && currentMileage < lastServiceKm) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Current mileage cannot be less than the last servicing mileage (${formatKm(lastServiceKm)} km)`,
+          code: 'MILEAGE_BELOW_SERVICE',
+        },
+        { status: 400 },
+      );
+    }
+    if (!mileageSent && !isRecoveryLane) {
+      console.warn(`[mobile start] job ${id} started without a mileage reading (pre-mileage client)`);
+    }
+
     const userResult = await readPool
       .request()
       .input('email', sql.VarChar(256), mobileUser.email.toLowerCase())
@@ -130,6 +168,7 @@ export async function POST(
       .input('attendedBy', sql.NVarChar(255), attendedBy)
       .input('detailDate', sql.VarChar(10), detailDate)
       .input('startTime', sql.NVarChar(20), startTime)
+      .input('currentMileage', sql.Int, currentMileage)
       .query<{ date_of_actual_detail: unknown; job_time: unknown; workshop_scopes: string | null }>(`
         UPDATE fc_detailing_jobs
         SET attended_by = @attendedBy, attended_at = GETDATE(),
@@ -140,6 +179,9 @@ export async function POST(
             job_time = CASE
               WHEN job_time IS NULL OR LTRIM(RTRIM(job_time)) = ''
               THEN @startTime ELSE job_time END,
+            current_mileage = COALESCE(@currentMileage, current_mileage),
+            current_mileage_at = CASE WHEN @currentMileage IS NULL THEN current_mileage_at ELSE GETDATE() END,
+            current_mileage_by = CASE WHEN @currentMileage IS NULL THEN current_mileage_by ELSE @attendedBy END,
             updated_at = GETDATE()
         OUTPUT INSERTED.date_of_actual_detail, INSERTED.job_time, INSERTED.workshop_scopes
         WHERE id = @id
@@ -201,7 +243,9 @@ export async function POST(
           .input(
             'remarks',
             sql.NVarChar(1000),
-            startedScope ? `Started: ${startedScope} — ${attendedBy}` : `Started by ${attendedBy}`,
+            `${startedScope ? `Started: ${startedScope} — ${attendedBy}` : `Started by ${attendedBy}`}${
+              currentMileage != null ? ` · ${formatKm(currentMileage)} km` : ''
+            }`,
           )
           .query(`
             INSERT INTO fc_runner_token_events (
@@ -240,6 +284,7 @@ export async function POST(
         detailDate: persistedDate,
         startTime: persistedTime,
         visitStarted: true,
+        ...(currentMileage != null ? { currentMileage } : {}),
       },
     });
   } catch (error) {

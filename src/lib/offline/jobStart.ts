@@ -56,6 +56,7 @@ export interface StartJobResponse {
   detailDate?: string;
   startTime?: string;
   visitStarted?: boolean;
+  currentMileage?: number;
 }
 
 export type StartJobOutcome = { status: 'sent'; data: StartJobResponse } | { status: 'queued' };
@@ -96,17 +97,19 @@ export async function checkInOrQueue(assignmentId: string): Promise<'sent' | 'qu
 /**
  * Check in, then start. `visitKey` (the outstanding pair's stable `seq`)
  * scopes the start id so a second visit started offline before the first
- * replayed does not overwrite it in the queue.
+ * replayed does not overwrite it in the queue. `currentMileage` (the Start
+ * sheet's odometer reading) rides in the start body, so a queued start
+ * replays it too; omitted for recovery-lane starts.
  */
 export async function startJobOrQueue(
   assignmentId: string,
-  opts: { visitKey?: string } = {},
+  opts: { visitKey?: string; currentMileage?: number } = {},
 ): Promise<StartJobOutcome> {
   const checkIn = await checkInOrQueue(assignmentId);
   const outcome = await submitOrQueue<StartJobResponse>({
     id: startQueueId(assignmentId, opts.visitKey),
     url: `/api/mobile/assignments/${encodeURIComponent(assignmentId)}/start`,
-    body: {},
+    body: opts.currentMileage != null ? { currentMileage: opts.currentMileage } : {},
     kind: START_KIND,
     conflictOn409: true,
     ...(checkIn === 'queued' ? { forceQueue: true } : {}),

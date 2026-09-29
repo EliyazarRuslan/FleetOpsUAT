@@ -70,6 +70,12 @@ export interface DetailingCard {
   fuelType: string | null;
   /** Replacement vehicle's fleet fuel type; absent on older cached cards. */
   replacementFuelType?: string | null;
+  /** Primary vehicle's fleet service record (Start-gate mileage floor) and the
+   *  job's latest odometer reading; absent on older cached cards. */
+  lastServicingMileage?: number | null;
+  lastServicingDate?: string | null;
+  nextServicingMileage?: number | null;
+  currentMileage?: number | null;
   company: string | null;
   jobScope: string | null;
   remarks: string | null;

@@ -81,6 +81,22 @@ describe('startJobOrQueue', () => {
     expect(submitOrQueueMock.mock.calls[1][0]).toMatchObject({ id: 'unowned:J9:start:1' });
   });
 
+  it('carries the odometer reading in the start body (live and queued alike)', async () => {
+    submitOrQueueMock
+      .mockResolvedValueOnce({ status: 'sent', data: {} })
+      .mockResolvedValueOnce({ status: 'sent', data: START_DATA });
+    await startJobOrQueue('J9', { visitKey: '1', currentMileage: 81204 });
+    expect(submitOrQueueMock.mock.calls[1][0]).toMatchObject({ body: { currentMileage: 81204 } });
+  });
+
+  it('sends an empty start body when no reading is given (recovery lane)', async () => {
+    submitOrQueueMock
+      .mockResolvedValueOnce({ status: 'sent', data: {} })
+      .mockResolvedValueOnce({ status: 'sent', data: START_DATA });
+    await startJobOrQueue('J9');
+    expect(submitOrQueueMock.mock.calls[1][0].body).toEqual({});
+  });
+
   it('propagates a server rejection (403 / 409) unchanged', async () => {
     const err = Object.assign(new Error('Replacement decision pending'), { status: 409 });
     submitOrQueueMock
