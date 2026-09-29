@@ -36,6 +36,18 @@ export interface LedgerEvidence {
   note: string;
 }
 
+/** A failed visit's pay line (auto report row): the $2 per detail (and the
+ *  $12 major claim when eligible) is paid unless the CCE deducts it. */
+export interface JobFailure {
+  at: string; // ISO
+  /** Who marked the visit failed, e.g. "Ravi Kumar (CCR)". */
+  by: string | null;
+  reason: string | null;
+  /** CCE tapped OK in the day receipt; null = still to review. */
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+}
+
 export type LedgerLine =
   | {
       kind: 'JOB';
@@ -52,6 +64,8 @@ export type LedgerLine =
       tripAllowance: number;
       /** major + details×$2 (trip allowance is shown separately, not incentive). */
       amount: number;
+      /** Present on a failed visit's auto row — drives FAILED / Review in the receipt. */
+      failure?: JobFailure;
       deductions: LedgerDeduction[];
     }
   | {

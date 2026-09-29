@@ -13,6 +13,7 @@ import {
   DeductionInputError,
   LEDGER_TARGET_KINDS,
 } from '@/server/timesheet/deductions';
+import { markFailureReviewed } from '@/server/timesheet/failureReview';
 import { pushTimesheetUpdated } from '@/server/events';
 import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
@@ -92,12 +93,20 @@ const deductionDeleteSchema = z.object({
   id: z.number().int().positive(),
 });
 
+/** CCE reviewed a failed visit's pay line and let it stand (paid unless deducted). */
+const failureReviewSchema = z.object({
+  kind: z.literal('failure-review'),
+  email,
+  reportId: z.string().trim().min(1).max(100),
+});
+
 const bodySchema = z.discriminatedUnion('kind', [
   adjustmentSchema,
   profileSchema,
   incentiveRowsSchema,
   deductionSchema,
   deductionDeleteSchema,
+  failureReviewSchema,
 ]);
 
 type Body = z.infer<typeof bodySchema>;
@@ -164,6 +173,16 @@ async function applyMutation(body: Body, user: Actor): Promise<Outcome> {
         fieldName: 'deduction',
         oldValue: `${removed.amount.toFixed(2)} ${removed.remarks}`,
         summary: `Removed $${removed.amount.toFixed(2)} deduction (${removed.targetKind}) for ${body.email} on ${removed.date}`,
+      };
+    }
+    case 'failure-review': {
+      const reviewed = await markFailureReviewed(body.reportId, body.email, user.fullName || user.email);
+      if (!reviewed) throw new NotFound('Failed visit not found or already reviewed');
+      return {
+        action: 'UPDATE', table: 'detailing_reports', recordId: reviewed.reportId, month: reviewed.date.slice(0, 7),
+        fieldName: 'failure_reviewed',
+        newValue: 'OK',
+        summary: `Reviewed failed visit pay line ${reviewed.reportId} for ${body.email} on ${reviewed.date} — kept`,
       };
     }
     default:

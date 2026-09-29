@@ -6,6 +6,7 @@ import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { todaySg, sgMinutesOfDay } from '@/lib/sgTime';
 import { logPatchAudit, logActionAudit } from '@/server/audit';
+import { recordFailedVisit, newFailureEntries } from '@/server/claims/failedVisitClaim';
 import { requirePrincipalAction } from '@/server/accessControl';
 import { filterEditableFields, canEditField, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
@@ -14,7 +15,7 @@ import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos } from '@/lib/detailingChecklist';
 import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
-import { withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { ensureJobActionsTable, recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
@@ -394,7 +395,9 @@ function mapJobRow(
  *  array, or null when the payload is invalid. */
 interface WorkshopFailureJson {
   ccr?: string;
+  ccrEmail?: string;
   at: string;
+  startedAt?: string;
   reason?: string;
 }
 
@@ -444,8 +447,17 @@ function parseFailures(rec: Record<string, unknown>): WorkshopFailureJson[] {
       const at = String(fr.at ?? '').trim().slice(0, 40);
       if (!at || Number.isNaN(new Date(at).getTime())) continue;
       const ccr = String(fr.ccr ?? '').trim().slice(0, 100);
+      const ccrEmail = String(fr.ccrEmail ?? '').trim().toLowerCase().slice(0, 255);
       const reason = String(fr.reason ?? '').trim().slice(0, 400);
-      out.push({ ...(ccr ? { ccr } : {}), at, ...(reason ? { reason } : {}) });
+      const startedAt = String(fr.startedAt ?? '').trim().slice(0, 40);
+      const validStart = startedAt && !Number.isNaN(new Date(startedAt).getTime());
+      out.push({
+        ...(ccr ? { ccr } : {}),
+        ...(ccrEmail ? { ccrEmail } : {}),
+        at,
+        ...(validStart ? { startedAt } : {}),
+        ...(reason ? { reason } : {}),
+      });
     }
     return out;
   }
@@ -667,6 +679,9 @@ export async function PATCH(request: NextRequest) {
     // single-value columns (first workshop; scopes joined) so the table
     // summary column, exports, and older consumers keep working.
     let removedCcrEmails: string[] = [];
+    // Failure entries this save adds — each may earn the automatic $12
+    // major job claim once the write lands (spec 2026-09-29).
+    let addedFailures: ReturnType<typeof newFailureEntries> = [];
     if ('workshopScopes' in fields) {
       const pairs = parseWorkshopScopes(fields.workshopScopes);
       if (pairs === null) {
@@ -682,6 +697,10 @@ export async function PATCH(request: NextRequest) {
           FROM fc_detailing_jobs WHERE id = @gid
         `);
       const gateRow = gateRes.recordset[0];
+      addedFailures = newFailureEntries(
+        normalizeWorkshopScopes(gateRow?.workshop_scopes ?? null),
+        normalizeWorkshopScopes(JSON.stringify(pairs)),
+      );
       // CCR e-mails that vanish in this rewrite — a reassignment moved their
       // pair(s) to someone else. Their still-open dispatch rows are cancelled
       // after the UPDATE below, or the job lingers in the old CCR's queue.
@@ -866,6 +885,25 @@ export async function PATCH(request: NextRequest) {
         console.error('[detailing PATCH] stale-dispatch reconciliation failed:', cancelErr);
       }
     }
+
+    // Planner FAILED tick → failed-visit pay for the CCR on it ($2, plus $12
+    // when eligible). An unassigned visit has nobody to pay. Best-effort.
+    const payable = addedFailures.filter(({ failure }) => failure.ccr || failure.ccrEmail);
+    const failedByCce = payable.length > 0
+      ? `${await resolveActorName(user.userId, user.email).catch(() => user.email)} (CCE)`
+      : '';
+    await Promise.all(payable.map(({ seq, pair, failure }) =>
+      recordFailedVisit({
+        jobId: id,
+        seq,
+        ccrEmail: failure.ccrEmail ?? null,
+        ccrName: failure.ccr ?? null,
+        startedAt: failure.startedAt ?? pair.startedAt ?? null,
+        failedAt: failure.at,
+        failedBy: failedByCce,
+        reason: failure.reason ?? null,
+      }).catch((payErr) => console.error('[detailing PATCH] failed-visit pay failed:', payErr)),
+    ));
 
     if (preMove) {
       const toDate = 'jobDate' in fields ? String(fields.jobDate) : preMove.date;

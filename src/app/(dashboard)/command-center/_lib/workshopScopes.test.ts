@@ -119,3 +119,13 @@ describe('visitDotState', () => {
     expect(visitDotState(pair({ completed: true }))).toEqual({ started: false, completed: true });
   });
 });
+
+describe('normalizeWorkshopScopes — failure identity', () => {
+  it('keeps the failed CCR email and visit start through a round-trip', () => {
+    const [pair] = normalizeWorkshopScopes(JSON.stringify([{
+      workshop: 'W', scope: 'S', unsuccessful: true,
+      failures: [{ ccr: 'Ravi', ccrEmail: 'ravi@goldbellcorp.com', at: '2026-09-29T00:30:00.000Z', startedAt: '2026-09-29T00:05:00.000Z' }],
+    }]));
+    expect(pair.failures?.[0]).toMatchObject({ ccrEmail: 'ravi@goldbellcorp.com', startedAt: '2026-09-29T00:05:00.000Z' });
+  });
+});

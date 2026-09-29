@@ -19,6 +19,8 @@ import { accrueIncentiveForJob } from '@/server/incentives';
  *
  * When the CCR later files the REAL Detailing Report, the report route deletes
  * the auto rows first — the filed form always wins (see detailing-reports).
+ * Failed-visit pay rows (failed_at set, src/server/claims/failedVisitClaim.ts)
+ * are auto rows too but stand alone: never merged into here, never deleted.
  *
  * Best-effort contract: callers wrap in try/catch — a claim failure must never
  * fail the visit completion itself.
@@ -67,6 +69,7 @@ export async function autoClaimScopeVisit(args: {
     .query<{ id: string }>(`
       SELECT TOP 1 id FROM detailing_reports
       WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1
+        AND failed_at IS NULL
     `);
 
   if (existing.recordset[0]) {
@@ -113,6 +116,7 @@ export async function autoClaimScopeVisit(args: {
              COALESCE(SUM(total_trip_allowance), 0) AS tripTotal
       FROM detailing_reports
       WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1
+        AND failed_at IS NULL
     `);
   const numDetails = Number(totals.recordset[0]?.numDetails ?? 0);
   const tripTotal = Number(totals.recordset[0]?.tripTotal ?? 0);

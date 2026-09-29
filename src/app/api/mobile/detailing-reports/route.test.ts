@@ -12,7 +12,12 @@ const m = vi.hoisted(() => ({
   recordGeocodedPing: vi.fn(),
   commit: vi.fn(),
   rollback: vi.fn(),
+  resolveVisitEligibility: vi.fn(),
+  recordJobAction: vi.fn(),
 }));
+
+vi.mock('@/server/claims/visitEligibility', () => ({ resolveVisitEligibility: m.resolveVisitEligibility }));
+vi.mock('@/server/detailing/jobActions', () => ({ recordJobAction: m.recordJobAction }));
 
 vi.mock('@/lib/mobile-auth', () => ({
   getMobileUserFromRequest: m.getMobileUserFromRequest,
@@ -90,6 +95,9 @@ beforeEach(() => {
     fullName: 'Ravi Kumar',
   });
   m.getDetailingLock.mockResolvedValue({ locked: false });
+  // Default: the visit is eligible for the $25 most claim tests send.
+  m.resolveVisitEligibility.mockResolvedValue({ facts: { ordinal: 5, startedAt: null, outcome: 'COMPLETED' }, allowed: 'claim25', reason: null });
+  m.recordJobAction.mockResolvedValue(undefined);
   m.findFirst.mockResolvedValue(null);
   m.create.mockResolvedValue({ id: 'rep-1' });
   m.updateMany.mockResolvedValue({ count: 1 });
@@ -466,4 +474,43 @@ describe('vehicle expense vehicle role + VEP fields', () => {
     });
   });
 
+});
+
+describe('major job claim eligibility on submit', () => {
+  const CLAIM = { ...PAYLOAD, numberOfDetail: 1, majorJobClaim: '40', totalTripAllowance: 42 };
+
+  it('files the report with the tier lowered to what the visit allows and logs why', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue({
+      facts: { ordinal: 5, startedAt: '2026-09-29T00:10:00Z', outcome: 'COMPLETED' }, allowed: 'claim25', reason: null,
+    });
+    expect((await POST(reportReq(CLAIM))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 27 });
+    expect(m.recordJobAction).toHaveBeenCalledWith(expect.objectContaining({
+      jobId: 'job-1', action: 'CLAIM_TIER_ADJUSTED', reason: 'Major job claim $40 lowered to $25',
+    }));
+  });
+
+  it('drops the tier when the visit is not eligible, still filing the report', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue({
+      facts: { ordinal: 3, startedAt: null, outcome: 'COMPLETED' }, allowed: null,
+      reason: 'Unlocks from your 5th visit of the day — this is visit 3.',
+    });
+    expect((await POST(reportReq(CLAIM))).status).toBe(200);
+    const data = m.create.mock.calls[0][0].data;
+    expect(data.majorJobClaim).toBeUndefined();
+    expect(data.totalTripAllowance).toBe(2);
+    expect(m.recordJobAction).toHaveBeenCalledWith(expect.objectContaining({
+      reason: 'Major job claim $40 removed', detail: 'Unlocks from your 5th visit of the day — this is visit 3.',
+    }));
+  });
+
+  it('keeps an eligible tier untouched', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue({ facts: { ordinal: 6, startedAt: null, outcome: 'COMPLETED' }, allowed: 'claim40', reason: null });
+    expect((await POST(reportReq(CLAIM))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 42 });
+    expect(m.recordJobAction).not.toHaveBeenCalled();
+  });
 });

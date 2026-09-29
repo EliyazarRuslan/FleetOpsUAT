@@ -8,6 +8,7 @@ import {
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
+import { recordFailedVisit } from '@/server/claims/failedVisitClaim';
 
 const bodySchema = z.object({
   /** Why the delivery failed — goes into the pair's permanent failures log. */
@@ -118,7 +119,13 @@ export async function POST(
         unsuccessful: true as const,
         failures: [
           ...(p.failures ?? []),
-          { ccr: failedBy, at: nowIso, ...(reason ? { reason } : {}) },
+          {
+            ccr: failedBy,
+            ccrEmail: mobileUser.email.trim().toLowerCase(),
+            at: nowIso,
+            ...(p.startedAt ? { startedAt: p.startedAt } : {}),
+            ...(reason ? { reason } : {}),
+          },
         ],
       };
     });
@@ -148,6 +155,24 @@ export async function POST(
           SET status = 'FAILED', updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status NOT IN ('COMPLETED', 'CANCELLED'))
         `);
+    }
+
+    // Failed-visit pay: the $2 (paid unless the CCE deducts it) plus the $12
+    // when the visit qualifies (spec 2026-09-29). Best-effort — never fails
+    // the failure itself.
+    try {
+      await recordFailedVisit({
+        jobId: id,
+        seq: target.seq ?? null,
+        ccrEmail: mobileUser.email,
+        ccrName: failedBy,
+        startedAt: target.startedAt ?? null,
+        failedAt: nowIso,
+        failedBy: `${failedBy} (CCR)`,
+        reason: reason || null,
+      });
+    } catch (payErr) {
+      console.error('[mobile failed] failed-visit pay failed:', payErr);
     }
 
     // The failed visit is no longer the caller's — close their open dispatch

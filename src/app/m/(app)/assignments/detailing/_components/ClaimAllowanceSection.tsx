@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import CollapsibleSection from './CollapsibleSection';
 import { NUM_DETAIL_OPTIONS } from './constants';
 import type { FormState, SetField } from './types';
+import { eligibilityHint, tierAvailability, type ClaimEligibilityState } from '../_lib/claimEligibility';
 
 interface ClaimAllowanceSectionProps {
   form: FormState;
@@ -15,6 +16,8 @@ interface ClaimAllowanceSectionProps {
   showSrtTier?: boolean;
   /** Inline message for a half-filled overtime start/end pair. */
   overtimeError?: string;
+  /** Server verdict on which $12/$25/$40 tier this visit may claim. */
+  eligibility: ClaimEligibilityState;
 }
 
 /** Overtime field key → the FormState key it writes. */
@@ -41,8 +44,10 @@ export default function ClaimAllowanceSection({
   locked,
   showSrtTier = false,
   overtimeError,
+  eligibility,
 }: ClaimAllowanceSectionProps) {
   const tiers = MAJOR_CLAIM_TIERS.filter((t) => showSrtTier || !t.srtOnly);
+
 
   /** Select one tier (or none) — the others are always cleared, so the trip
    *  allowance can never sum two tiers. Clears ALL tiers (hidden $32
@@ -96,13 +101,19 @@ export default function ClaimAllowanceSection({
             the selected one clears back to the per-detail total alone. */}
         <fieldset disabled={locked} className="border-0 p-0 m-0">
           <legend className="label-th mb-2">Additional Major Job Claim</legend>
-          <div className="flex gap-6">
-            {tiers.map(({ key, label }) => (
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {tiers.map(({ key, label }) => {
+              // A read-only form shows what was filed — no eligibility overlay.
+              const { enabled } = locked ? { enabled: true } : tierAvailability(key, eligibility);
+              const eligible = !locked && enabled && key !== 'claim32';
+              const disabled = locked || !enabled;
+              return (
               <label
                 key={key}
                 className={cn(
-                  'flex items-center gap-2 select-none',
-                  locked ? 'cursor-default' : 'cursor-pointer',
+                  'flex items-center gap-2 select-none transition-opacity',
+                  disabled ? 'cursor-not-allowed' : 'cursor-pointer',
+                  !enabled && 'opacity-40',
                 )}
               >
                 <input
@@ -113,19 +124,27 @@ export default function ClaimAllowanceSection({
                   // option, so the clear-by-tapping-again path lives in onClick.
                   onClick={() => selectTier(form[key] ? null : key)}
                   onChange={() => {}}
-                  disabled={locked}
+                  disabled={disabled}
                   className={cn(
                     'size-5 border-neutral-300 text-[var(--color-primary)]',
                     'focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-1',
                   )}
                 />
                 <span className="text-sm font-medium text-neutral-700">{label}</span>
+                {eligible && (
+                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
+                    Eligible
+                  </span>
+                )}
               </label>
-            ))}
+              );
+            })}
           </div>
-          <p className="mt-1.5 text-2xs text-neutral-400">
-            Pick one tier. Tap it again to clear.
-          </p>
+          {!locked && (
+            <p className="mt-1.5 text-2xs text-neutral-500" aria-live="polite">
+              {eligibilityHint(eligibility)}
+            </p>
+          )}
         </fieldset>
 
         <OvertimeFields

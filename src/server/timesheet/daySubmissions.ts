@@ -25,6 +25,7 @@ import { SLOT_LABEL, DAY_TYPE_LABEL } from '@/lib/breakdownRoster/types';
 import type {
   DayReceipt,
   IncentiveCategory,
+  JobFailure,
   LedgerDeduction,
   LedgerLine,
 } from '@/lib/earningsLedger/types';
@@ -238,7 +239,12 @@ async function loadReports(mobileUserId: string, date: string): Promise<JobRepor
           dr.major_job_claim AS majorClaimTiers,
           COALESCE(dr.total_trip_allowance, 0) AS tripAllowance,
           dr.overtime_start AS otStart,
-          dr.overtime_end AS otEnd
+          dr.overtime_end AS otEnd,
+          dr.failed_at AS failedAt,
+          dr.failed_by AS failedBy,
+          dr.failure_reason AS failureReason,
+          dr.failure_reviewed_at AS failureReviewedAt,
+          dr.failure_reviewed_by AS failureReviewedBy
         FROM detailing_reports dr
         LEFT JOIN fc_detailing_jobs j ON j.id = dr.detailing_job_id
         WHERE dr.mobile_user_id = @id
@@ -287,6 +293,7 @@ async function loadReports(mobileUserId: string, date: string): Promise<JobRepor
       detailAmount,
       tripAllowance: round2(Number(r.tripAllowance) || 0),
       amount: round2(majorClaimAmount + detailAmount),
+      ...failureOf(r),
     };
   });
   for (const r of breakdown.recordset) {
@@ -306,6 +313,24 @@ async function loadReports(mobileUserId: string, date: string): Promise<JobRepor
     });
   }
   return reports;
+}
+
+const isoOrNull = (v: unknown): string | null =>
+  v instanceof Date ? v.toISOString() : v ? String(v) : null;
+
+/** The failed-visit marker on an auto report row, or nothing for a normal row. */
+export function failureOf(r: Record<string, unknown>): { failure?: JobFailure } {
+  const at = isoOrNull(r.failedAt);
+  if (!at) return {};
+  return {
+    failure: {
+      at,
+      by: str(r.failedBy),
+      reason: str(r.failureReason),
+      reviewedAt: isoOrNull(r.failureReviewedAt),
+      reviewedBy: str(r.failureReviewedBy),
+    },
+  };
 }
 
 async function loadLegacyDayDeduction(email: string, date: string): Promise<LegacyDayDeduction | null> {

@@ -1,7 +1,7 @@
 'use client';
 
 import { fmtSgDate } from '@/lib/sgTime';
-import { fmtMoney, lineLabel, lineRemaining } from './ledger.helpers';
+import { fmtMoney, isFailureReviewed, lineLabel, lineRemaining } from './ledger.helpers';
 import type { IncentiveCategory, LedgerDeduction, LedgerLine } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -25,6 +25,30 @@ export function CategoryTag({ category }: { category: IncentiveCategory }) {
       }`}
     >
       {category === 'RECOVERY' ? 'Recovery' : 'Detailing'}
+    </span>
+  );
+}
+
+type JobLine = Extract<LedgerLine, { kind: 'JOB' }>;
+
+/** FAILED + Review/Reviewed chips beside a failed visit's job ref. */
+export function FailureChips({ line }: { line: JobLine }) {
+  if (!line.failure) return null;
+  const reviewed = isFailureReviewed(line);
+  return (
+    <span className="ml-2 inline-flex items-center gap-1 align-middle">
+      <span className="rounded-sm bg-[var(--color-danger)] px-1.5 py-px text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-white">
+        Failed
+      </span>
+      <span
+        className={`rounded-sm px-1.5 py-px text-3xs font-bold uppercase tracking-[var(--tracking-label)] ${
+          reviewed
+            ? 'bg-[var(--color-success)]/10 text-[var(--color-success)]'
+            : 'bg-[var(--color-warning)]/10 text-[var(--color-warning)]'
+        }`}
+      >
+        {reviewed ? 'Reviewed' : 'Review'}
+      </span>
     </span>
   );
 }
@@ -58,10 +82,13 @@ export function LineAmount({ line }: { line: LedgerLine }) {
   );
 }
 
-export function JobLineRow({ line, canEdit, onDeduct }: { line: Extract<LedgerLine, { kind: 'JOB' }>; canEdit: boolean; onDeduct: (line: LedgerLine) => void }) {
+export function JobLineRow({ line, canEdit, onDeduct }: { line: JobLine; canEdit: boolean; onDeduct: (line: LedgerLine) => void }) {
   return (
-    <tr>
-      <td className={`${TD} font-mono text-xs`}>{line.jobRef ?? '—'}</td>
+    <tr className={line.failure ? 'bg-red-50/30' : undefined}>
+      <td className={`${TD} whitespace-nowrap font-mono text-xs`}>
+        {line.jobRef ?? '—'}
+        <FailureChips line={line} />
+      </td>
       <td className={TD}><CategoryTag category={line.category} /></td>
       <td className={`${TD} text-xs`}>{line.vehicleNumber ?? ''}</td>
       <td className={`${TD} text-center tabular-nums`}>{line.startTime ?? ''}</td>

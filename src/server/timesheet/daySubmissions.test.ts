@@ -144,6 +144,8 @@ describe('getDayReceipt (mocked pool)', () => {
             return Promise.resolve({ recordset: [
               { id: 101, jobRef: 'CRSVC-7', vehicleNumber: 'GBB2', startTime: '08:30', timeSlot: 'AM', numDetails: 3, majorClaimTiers: '12', tripAllowance: 10, otStart: null, otEnd: null },
               { id: 102, jobRef: 'CRSR-3', vehicleNumber: 'GBC3', startTime: '14:00', timeSlot: 'BREAKDOWN', numDetails: 1, majorClaimTiers: null, tripAllowance: 0, otStart: null, otEnd: null },
+              { id: 103, jobRef: 'CRSVC-9', vehicleNumber: 'GBD4', startTime: null, timeSlot: 'AM', numDetails: 1, majorClaimTiers: null, tripAllowance: 2, otStart: null, otEnd: null,
+                failedAt: new Date('2026-09-10T06:05:00Z'), failedBy: 'Ravi Kumar (CCR)', failureReason: 'Customer cancelled', failureReviewedAt: null, failureReviewedBy: null },
             ] });
           }
           if (text.includes('FROM breakdown_reports')) return Promise.resolve({ recordset: [] });
@@ -165,10 +167,16 @@ describe('getDayReceipt (mocked pool)', () => {
     expect(jobs.map((l) => [l.id, l.category, l.amount])).toEqual([
       ['101', 'DETAILING', 18], // 12 + 3×2
       ['102', 'RECOVERY', 2],
+      ['103', 'DETAILING', 2], // failed visit — paid unless deducted
     ]);
     expect(jobs[0].deductions[0].amount).toBe(4);
-    expect(r.lines.map((l) => l.kind)).toEqual(['JOB', 'JOB', 'DAILY_WD', 'DAILY_WD', 'ROSTER_DUTY']);
-    // 18 + 2 + 10 + 10 + 30 = 70 gross, −4
-    expect(r.totals).toMatchObject({ jobs: 2, detailingJobs: 1, recoveryJobs: 1, gross: 70, deductions: 4, net: 66, tripAllowance: 10 });
+    // Only the failed visit's auto row carries the FAILED marker.
+    expect(jobs[0].kind === 'JOB' && jobs[0].failure).toBeUndefined();
+    expect(jobs[2].kind === 'JOB' && jobs[2].failure).toEqual({
+      at: '2026-09-10T06:05:00.000Z', by: 'Ravi Kumar (CCR)', reason: 'Customer cancelled', reviewedAt: null, reviewedBy: null,
+    });
+    expect(r.lines.map((l) => l.kind)).toEqual(['JOB', 'JOB', 'JOB', 'DAILY_WD', 'DAILY_WD', 'ROSTER_DUTY']);
+    // 18 + 2 + 2 + 10 + 10 + 30 = 72 gross, −4
+    expect(r.totals).toMatchObject({ jobs: 3, detailingJobs: 2, recoveryJobs: 1, gross: 72, deductions: 4, net: 68, tripAllowance: 12 });
   });
 });

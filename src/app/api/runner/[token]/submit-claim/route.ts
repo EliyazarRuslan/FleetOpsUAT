@@ -4,10 +4,12 @@ import { getPool, sql } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
 import { verifyRunnerAttachment } from '@/server/runnerAttachments';
 import { pushRunnerUpdate } from '@/server/events';
+import { enforceRunnerTier } from '@/server/claims/runnerClaimTier';
 
 type TokenRow = {
   token: string;
   job_id: string;
+  runner_name: string | null;
   expires_at: Date | string | null;
   revoked_at: Date | string | null;
 };
@@ -83,7 +85,7 @@ export async function POST(
       .request()
       .input('token', sql.VarChar(100), token)
       .query<TokenRow>(`
-        SELECT token, job_id, expires_at, revoked_at
+        SELECT token, job_id, runner_name, expires_at, revoked_at
         FROM fc_runner_tokens
         WHERE token = @token
       `);
@@ -115,9 +117,17 @@ export async function POST(
     const rates: Record<string, number> = {};
     for (const r of ratesResult.recordset) rates[r.key_name] = Number(r.amount_sgd);
 
+    // Same major-claim eligibility as the mobile report: keep, lower or drop.
+    const majorClaimTier = await enforceRunnerTier(pool, {
+      jobId: tokenRow.job_id,
+      requested: c.majorClaimTier ?? null,
+      ccrEmail,
+      runnerName: tokenRow.runner_name,
+    });
+
     const perDetailRate = rates['per_detail'] ?? 0;
     const majorAmount =
-      c.majorClaimTier ? rates[tierMap[c.majorClaimTier]] ?? 0 : 0;
+      majorClaimTier ? rates[tierMap[majorClaimTier]] ?? 0 : 0;
     const detailsTotal = (c.numDetails ?? 0) * perDetailRate;
     const tripAllowance = Number((detailsTotal + majorAmount).toFixed(2));
 
@@ -128,8 +138,8 @@ export async function POST(
     insertReq.input('start_time', sql.VarChar(5), c.startTime ?? null);
     insertReq.input('end_time', sql.VarChar(5), c.endTime ?? null);
     insertReq.input('num_details', sql.Int, c.numDetails ?? null);
-    insertReq.input('major_tier', sql.VarChar(20), c.majorClaimTier ?? null);
-    insertReq.input('major_amount', sql.Decimal(10, 2), c.majorClaimTier ? majorAmount : null);
+    insertReq.input('major_tier', sql.VarChar(20), majorClaimTier);
+    insertReq.input('major_amount', sql.Decimal(10, 2), majorClaimTier ? majorAmount : null);
     insertReq.input('trip_total', sql.Decimal(10, 2), tripAllowance);
     insertReq.input('obu', sql.VarChar(50), c.obuNumber ?? null);
     insertReq.input('mileage', sql.Int, c.mileage ?? null);

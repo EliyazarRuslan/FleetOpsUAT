@@ -205,7 +205,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       // the live assignment.
       const entry = {
         ...(r.ccr?.trim() ? { ccr: r.ccr.trim() } : {}),
+        ...(r.ccrEmail?.trim() ? { ccrEmail: r.ccrEmail.trim().toLowerCase() } : {}),
         at: new Date().toISOString(),
+        ...(r.startedAt ? { startedAt: r.startedAt } : {}),
         ...(reason?.trim() ? { reason: reason.trim().slice(0, 400) } : {}),
       };
       const failed: WorkshopScopePair = {

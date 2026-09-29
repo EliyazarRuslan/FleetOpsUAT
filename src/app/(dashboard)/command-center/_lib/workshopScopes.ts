@@ -9,7 +9,13 @@ import { checklistCaptionLabels, type ChecklistPhotos } from '@/lib/detailingChe
  *  it was ticked, and the CCE's reason. Appended on each tick; never removed. */
 export interface WorkshopFailure {
   ccr?: string;
+  /** The failed CCR's email — the stable identity for per-CCR visit counts
+   *  (claim eligibility); `ccr` is a display-name snapshot. */
+  ccrEmail?: string;
   at: string;
+  /** The visit's CCR Start (ISO), snapshotted at failure time — the pair's
+   *  own startedAt is cleared if the visit is later reassigned. */
+  startedAt?: string;
   /** Why the visit failed — the required reason from the FAILED dialog. */
   reason?: string;
 }
@@ -89,6 +95,8 @@ function foldFailures(p: Record<string, unknown>): WorkshopFailure[] | undefined
       if (!at) return [];
       const entry: WorkshopFailure = { at };
       if (rec.ccr) entry.ccr = String(rec.ccr);
+      if (rec.ccrEmail) entry.ccrEmail = String(rec.ccrEmail);
+      if (rec.startedAt) entry.startedAt = String(rec.startedAt);
       if (rec.reason) entry.reason = String(rec.reason);
       return [entry];
     });

@@ -303,3 +303,8 @@ export function pulseDelta(monthToDate: number, previousMonth: number | null): P
 export function effectiveCcr(r: IncentiveRow, amounts: AutoAmountsView): number | null {
   return r.amountCcr ?? autoCell(r.incentiveType, amounts)?.net ?? null;
 }
+
+/** A failed visit's line counts as reviewed once the CCE tapped OK or deducted from it. */
+export function isFailureReviewed(line: Extract<LedgerLine, { kind: 'JOB' }>): boolean {
+  return Boolean(line.failure?.reviewedAt) || line.deductions.length > 0;
+}

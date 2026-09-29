@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   logActionAudit: vi.fn(),
   requirePrincipalAction: vi.fn(),
   sgMinutesOfDay: vi.fn(),
+  recordFailedVisit: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -28,6 +29,10 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: m.logPatchAudit, logActionAudit: m.logActionAudit }));
 vi.mock('@/server/accessControl', () => ({ requirePrincipalAction: m.requirePrincipalAction }));
+vi.mock('@/server/claims/failedVisitClaim', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/claims/failedVisitClaim')>()),
+  recordFailedVisit: m.recordFailedVisit,
+}));
 vi.mock('@/lib/sgTime', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/sgTime')>();
   m.sgMinutesOfDay.mockImplementation(actual.sgMinutesOfDay);
@@ -428,6 +433,44 @@ describe('PATCH /api/detailing — FAILED auto-flip from workshop pairs', () => 
     m.canEditField.mockResolvedValue(true);
     m.logPatchAudit.mockResolvedValue(undefined);
     m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('files failed-visit pay for each newly added failure', async () => {
+    m.recordFailedVisit.mockResolvedValue('CLAIMED');
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(
+      { workshop_scopes: JSON.stringify([RENTAL_PAIR]), replacement_decision: null, replacement_vehicle: null, status: 'IN_PROGRESS' },
+      calls,
+    ));
+    const failed = JSON.stringify([{
+      ...RENTAL_PAIR, unsuccessful: true,
+      failures: [{ ccr: 'Ravi', ccrEmail: 'ravi@goldbellcorp.com', at: '2026-08-12T03:00:00.000Z', startedAt: '2026-08-12T00:10:00.000Z' }],
+    }]);
+    expect((await PATCH(patchReq({ id: 'job-1', workshopScopes: failed }))).status).toBe(200);
+    expect(m.recordFailedVisit).toHaveBeenCalledWith({
+      jobId: 'job-1', seq: 1, ccrEmail: 'ravi@goldbellcorp.com', ccrName: 'Ravi',
+      startedAt: '2026-08-12T00:10:00.000Z', failedAt: '2026-08-12T03:00:00.000Z',
+      failedBy: 'u@x.com (CCE)', reason: null,
+    });
+  });
+
+  it('keeps the failed CCR email and visit start on failure entries (claim eligibility identity)', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(
+      { workshop_scopes: JSON.stringify([RENTAL_PAIR]), replacement_decision: null, replacement_vehicle: null, status: 'IN_PROGRESS' },
+      calls,
+    ));
+    const failed = JSON.stringify([{
+      ...RENTAL_PAIR, unsuccessful: true,
+      failures: [{ ccr: 'Ravi', ccrEmail: 'Ravi@GoldBellCorp.com', at: '2026-08-12T03:00:00.000Z', startedAt: '2026-08-12T00:10:00.000Z', reason: 'Customer cancelled' }],
+    }]);
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: failed }));
+    expect(res.status).toBe(200);
+    const written = calls.flatMap((c) => Object.values(c.inputs)).find(
+      (v) => typeof v === 'string' && v.includes('"failures"'),
+    ) as string;
+    const entry = JSON.parse(written)[0].failures[0];
+    expect(entry).toMatchObject({ ccrEmail: 'ravi@goldbellcorp.com', startedAt: '2026-08-12T00:10:00.000Z' });
   });
 
   it('flips IN_PROGRESS → FAILED when every real pair is unsuccessful', async () => {

@@ -19,6 +19,8 @@ const ACTION_LABEL: Record<string, string> = {
   JOB_CANCELLED: 'Job cancelled',
   JOB_REOPENED: 'Reopened from Cancelled — back to Wait List',
   RENTAL_STATE_CHANGED: 'Rental state changed',
+  CLAIM_TIER_ADJUSTED: 'Major job claim adjusted',
+  CLAIM_AUTO_FAILED: 'Failed-visit $12 claim added',
 };
 
 const CREATED = 'JOB_CREATED';

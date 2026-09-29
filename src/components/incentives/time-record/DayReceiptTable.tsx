@@ -6,6 +6,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Spinner from '@/components/ui/spinner';
 import { toast } from '@/components/ui/Toast';
 import DeductDialog from './DeductDialog';
+import { DayReceiptFailureRow } from './DayReceiptFailureRow';
 import {
   DeductionRow,
   IncentiveLineRow,
@@ -68,13 +69,32 @@ export function DayReceiptTable({
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Remove failed'),
   });
 
+  // Failed visit's pay line: CCE reviewed the reason and keeps the pay.
+  const reviewMutation = useMutation({
+    mutationFn: (line: LedgerLine) => putAdjustment({ kind: 'failure-review', email, reportId: line.id }),
+    onSuccess: () => {
+      toast.success('Failed visit reviewed — pay kept');
+      void queryClient.invalidateQueries({ queryKey: ['timesheet'] });
+      void queryClient.invalidateQueries({ queryKey: ['timesheet-day'] });
+    },
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Review failed'),
+  });
+
   return (
     <div className="overflow-x-auto rounded-lg border border-[var(--color-warm-border)] bg-white">
       <table className="w-full min-w-[820px] border-collapse">
         <ReceiptHead />
         <tbody>
           {receipt.lines.map((line) => (
-            <LineWithDeductions key={line.id} line={line} canEdit={canEdit} onDeduct={setDeducting} onDelete={setRemoving} />
+            <LineWithDeductions
+              key={line.id}
+              line={line}
+              canEdit={canEdit}
+              onDeduct={setDeducting}
+              onDelete={setRemoving}
+              reviewing={reviewMutation.isPending}
+              onReview={reviewMutation.mutate}
+            />
           ))}
           {receipt.dayDeduction && <LegacyDayDeductionRow deduction={receipt.dayDeduction} />}
           <ReceiptFooter receipt={receipt} />
@@ -123,16 +143,23 @@ function LineWithDeductions({
   canEdit,
   onDeduct,
   onDelete,
+  reviewing,
+  onReview,
 }: {
   line: LedgerLine;
   canEdit: boolean;
   onDeduct: (line: LedgerLine) => void;
   onDelete: (d: LedgerDeduction) => void;
+  reviewing: boolean;
+  onReview: (line: LedgerLine) => void;
 }) {
   return (
     <>
       {line.kind === 'JOB' ? (
-        <JobLineRow line={line} canEdit={canEdit} onDeduct={onDeduct} />
+        <>
+          <JobLineRow line={line} canEdit={canEdit} onDeduct={onDeduct} />
+          <DayReceiptFailureRow line={line} canEdit={canEdit} reviewing={reviewing} onReview={onReview} />
+        </>
       ) : (
         <IncentiveLineRow line={line} canEdit={canEdit} onDeduct={onDeduct} />
       )}

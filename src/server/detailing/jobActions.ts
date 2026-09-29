@@ -24,7 +24,11 @@ export type JobActionKind =
   | 'RECOVERY_PENDED'
   | 'RECOVERY_PEND_REPLACEMENT'
   | 'RECOVERY_CANCELLED'
-  | 'RECOVERY_STATUS';
+  | 'RECOVERY_STATUS'
+  /** Report submit lowered/removed a major-job claim tier the visit was not eligible for. */
+  | 'CLAIM_TIER_ADJUSTED'
+  /** A failed visit earned the automatic $12 major-job claim. */
+  | 'CLAIM_AUTO_FAILED';
 
 export interface JobActionEntry {
   jobId: string;

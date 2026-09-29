@@ -26,6 +26,7 @@ import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { startJobOrQueue } from '@/lib/offline/jobStart';
 import StartMileageSheet from './_components/mileage/StartMileageSheet';
 import { useStartMileage } from './_lib/useStartMileage';
+import { useClaimEligibility } from './_lib/claimEligibility';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
@@ -349,6 +350,11 @@ export default function DetailingFormPage() {
       setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
     }
   }
+
+  // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
+  const claimEligibility = useClaimEligibility({
+    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode, form, set,
+  });
 
   // ── Job type rows ─────────────────────────────────────────────────────────
 
@@ -1247,6 +1253,7 @@ export default function DetailingFormPage() {
             locked={fieldsLocked}
             showSrtTier={isRecoveryJob}
             overtimeError={fieldErrors.overtimeStart}
+            eligibility={claimEligibility}
           />
 
           <VehicleExpensesSection

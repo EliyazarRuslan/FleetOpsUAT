@@ -16,6 +16,9 @@ import { getDetailingLock } from '@/server/mobile/completionLock';
 import { createDetailingReport, findDetailingReport, completeDetailingDispatch, type DetailingExecutor } from '@/server/mobile/detailingReportStore';
 import { splitExpenseClaims, type FiledExpenseRow } from '@/server/mobile/expenseClaimSplit';
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
+import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
+import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
+import { recordJobAction } from '@/server/detailing/jobActions';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -454,6 +457,41 @@ export async function POST(request: NextRequest) {
 }
 
 
+const TIER_LABEL = { claim12: '$12', claim25: '$25', claim40: '$40' } as const;
+
+/** Re-check the report's major-claim tier against the caller's visit. A report
+ *  without a job cannot be placed in the day's visits, so its tier is dropped. */
+async function applyClaimEligibility(
+  data: z.infer<typeof reportSchema>,
+  mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
+  pool: DetailingExecutor,
+): Promise<z.infer<typeof reportSchema>> {
+  if (!data.majorJobClaim?.trim()) return data;
+  const eligibility = data.detailingJobId
+    ? await resolveVisitEligibility(pool, data.detailingJobId, { email: mobileUser.email, name: mobileUser.fullName ?? null })
+    : null;
+  const result = enforceReportClaim(
+    { majorJobClaim: data.majorJobClaim, totalTripAllowance: data.totalTripAllowance },
+    eligibility?.allowed ?? null,
+  );
+  if (!result.adjustment) return data;
+  const { from, to } = result.adjustment;
+  if (data.detailingJobId) {
+    // Best-effort History line so the CCE sees why the claim differs.
+    recordJobAction({
+      jobId: data.detailingJobId,
+      action: 'CLAIM_TIER_ADJUSTED',
+      reason: to
+        ? `Major job claim ${TIER_LABEL[from]} lowered to ${TIER_LABEL[to]}`
+        : `Major job claim ${TIER_LABEL[from]} removed`,
+      detail: eligibility?.reason ?? `Visit ${eligibility?.facts.ordinal ?? '?'} of the day`,
+      actorEmail: mobileUser.email,
+      actorName: mobileUser.fullName || mobileUser.email,
+    }).catch((err) => console.error('[detailing-reports] claim adjustment history failed:', err));
+  }
+  return { ...data, majorJobClaim: result.majorJobClaim, totalTripAllowance: result.totalTripAllowance };
+}
+
 async function submitReport(
   data: z.infer<typeof reportSchema>,
   mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
@@ -531,6 +569,10 @@ async function submitReport(
     }
   }
 
+  // Additional Major Job Claim eligibility — keep, lower or drop the tier the
+  // CCR sent; the report still files either way (spec 2026-09-29).
+  data = await applyClaimEligibility(data, mobileUser, pool);
+
   // The filed form always wins over the scope-completed auto-claim: drop the
   // system-generated report rows (timesheet source) and the AUTO claim for
   // this job so the real figures replace them instead of stacking on top.
@@ -542,7 +584,9 @@ async function submitReport(
         .input('user', sql.NVarChar(100), mobileUser.id)
         .query(`
           DELETE FROM detailing_reports
-          WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1;
+          WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1
+            -- A failed visit's pay row is its own line, not a stand-in for this form.
+            AND failed_at IS NULL;
           DELETE FROM fc_runner_submissions
           WHERE job_id = @job AND mobile_user_id = @user
             AND source = 'AUTO' AND approval_status = 'PENDING';
