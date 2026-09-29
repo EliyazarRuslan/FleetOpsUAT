@@ -2,6 +2,7 @@ import Input from '@/components/ui/Input';
 import CollapsibleSection from './CollapsibleSection';
 import { FUEL_TYPE_OPTIONS } from './constants';
 import type { FormState, FieldErrors, SetField } from './types';
+import MileageFields, { type MileageInfo } from './mileage/MileageFields';
 
 /** VEHICLE labels. An Open-Close Rental visit is one trip carrying two rental
  *  vehicles — the job's vehicle is the Open Rental (delivered) and the
@@ -45,6 +46,8 @@ interface VehicleSectionProps {
   hideReplacement: boolean;
   /** Open-Close Rental visit — label the plates by their rental leg. */
   rentalLabels: boolean;
+  /** Service mileage + this visit's reading, and the Start-sheet opener. */
+  mileage: MileageInfo & { required: boolean; onEnter: () => void };
 }
 
 export default function VehicleSection({
@@ -54,6 +57,7 @@ export default function VehicleSection({
   locked,
   hideReplacement,
   rentalLabels,
+  mileage,
 }: VehicleSectionProps) {
   const labels = rentalLabels ? LABELS.rental : LABELS.standard;
   return (
@@ -80,6 +84,17 @@ export default function VehicleSection({
             placeholder="From the job"
           />
         </div>
+
+        {/* Odometer for the job's vehicle — fleet service record beside the
+            reading captured on the Start sheet. */}
+        <MileageFields
+          lastServiceKm={mileage.lastServiceKm}
+          lastServiceDate={mileage.lastServiceDate}
+          nextServiceKm={mileage.nextServiceKm}
+          currentKm={mileage.currentKm}
+          mileageRequired={mileage.required}
+          onEnterMileage={mileage.onEnter}
+        />
 
         {!hideReplacement && (
           <div className="grid grid-cols-2 gap-3">

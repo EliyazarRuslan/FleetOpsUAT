@@ -24,6 +24,8 @@ import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { startJobOrQueue } from '@/lib/offline/jobStart';
+import StartMileageSheet from './_components/mileage/StartMileageSheet';
+import { useStartMileage } from './_lib/useStartMileage';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
@@ -137,6 +139,9 @@ export default function DetailingFormPage() {
   // Per-visit Start state — null when the caller has no outstanding pair
   // (legacy jobs fall back to the job-level attendedBy gate).
   const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
+  // Odometer for the Start gate — see useStartMileage.
+  const mileage = useStartMileage();
+  const { hydrate: hydrateMileage } = mileage;
   // Per-visit Collected state — CCR physically collected the vehicle.
   const [visitCollected, setVisitCollected] = useState<boolean | null>(null);
   const [collecting, setCollecting] = useState(false);
@@ -179,6 +184,7 @@ export default function DetailingFormPage() {
   const {
     jobLockedForMe,
     notStarted,
+    isRecoveryLane,
     isRecoveryVisit,
     replDecisionPending,
     fieldsLocked,
@@ -297,6 +303,7 @@ export default function DetailingFormPage() {
       setWorkshopPairs(card.workshopPairs ?? []);
       setReplacementDecision(card.replacementDecision ?? null);
       setVisitStarted(card.visitStarted ?? null);
+      hydrateMileage(card);
       setVisitCollected(card.visitCollected ?? null);
       setVisitReturned(card.visitReturned ?? null);
       setVisitDelivered(card.visitDelivered ?? null);
@@ -317,8 +324,8 @@ export default function DetailingFormPage() {
     } finally {
       setPrefillLoading(false);
     }
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId, queryClient, logout, router are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider); intentionally narrow so prefill re-runs only on id change
-  }, [assignmentId, queryClient, logout, router]);
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId, queryClient, logout, router are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider, hydrateMileage is a stable useCallback); intentionally narrow so prefill re-runs only on id change
+  }, [assignmentId, queryClient, logout, router, hydrateMileage]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async prefill sets state on completion; pre-existing pattern, flagged after react-hooks plugin bump
@@ -558,7 +565,7 @@ export default function DetailingFormPage() {
   // only Start Time is stamped here when blank — the server likewise stamps
   // the clock only when blank, so "now" locally matches what the replay will
   // persist on a job that was never clocked.
-  async function handleStart() {
+  async function handleStart(currentMileage?: number) {
     if (starting) return;
     setSubmitError('');
     setStarting(true);
@@ -567,10 +574,13 @@ export default function DetailingFormPage() {
       // index — the CCE can add or reorder pairs between an offline start
       // and a later reload, and a shifted index would queue a second start
       // for the same visit.
-      const outcome = await startJobOrQueue(
-        assignmentId,
-        currentVisitPair ? { visitKey: String(currentVisitPair.seq) } : {},
-      );
+      const outcome = await startJobOrQueue(assignmentId, {
+        ...(currentVisitPair ? { visitKey: String(currentVisitPair.seq) } : {}),
+        currentMileage,
+      });
+      // Sent or queued, the reading is now this visit's — the queued start
+      // replays it with the same body.
+      mileage.record(currentMileage);
       if (outcome.status === 'sent') {
         applyStart(outcome.data);
         return;
@@ -592,7 +602,13 @@ export default function DetailingFormPage() {
     }
   }
 
-  // The job starts the moment the CCR opens it — no Start Job press. Fires
+  // Every visit Start needs an odometer reading except on the recovery lane,
+  // where the SRT moves before reaching the vehicle.
+  const mileageRequired = notStarted && !isRecoveryLane;
+  const openStart = () => (mileageRequired ? mileage.openSheet() : void handleStart());
+
+  // The job starts the moment the CCR opens it — no Start Job press. Where a
+  // reading is required the Start sheet opens instead (Start fires from it). Fires
   // once per page load; on failure the footer falls back to a manual Start
   // button (submitError is set by handleStart). Held while the replacement
   // decision blocks Start (the server would 409) — the CCE's Yes/No landing
@@ -605,11 +621,11 @@ export default function DetailingFormPage() {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
     if (leadCheckPending || suppressAutoStart) return;
     autoStartAttempted.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- handleStart's synchronous `starting` flag is the manual Start button's own guard; this effect is the auto-start trigger, fired once per load
-    void handleStart();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- handleStart's synchronous `starting` flag is the manual Start button's own guard; this effect is the auto-start trigger (or Start-sheet opener), fired once per load
+    openStart();
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- handleStart is stable in behavior (guards on `starting`); the effect must fire exactly once when an unstarted visit finishes prefill
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart]);
+  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired]);
 
   // Delivered: the CCR arrived at the customer's place and handed the
   // vehicle over — records the milestone (photos optional; they attach when
@@ -1218,6 +1234,7 @@ export default function DetailingFormPage() {
             locked={fieldsLocked}
             hideReplacement={replacementDecision === 'NONE'}
             rentalLabels={openCloseVisit}
+            mileage={{ ...mileage.info(notStarted), required: mileageRequired && !reviewMode, onEnter: mileage.openSheet }}
           />
 
           <CustomerSection form={form} set={set} locked={fieldsLocked} />
@@ -1295,7 +1312,7 @@ export default function DetailingFormPage() {
         anyPairOutstanding={submitLockedByOutstandingPairs(anyPairOutstanding, isRecoveryJob)}
         notStarted={notStarted}
         starting={starting}
-        onStart={handleStart}
+        onStart={openStart}
         openRental={openRentalVisit}
         openClose={openCloseVisit}
         closeRental={closeRentalVisit}
@@ -1314,9 +1331,23 @@ export default function DetailingFormPage() {
         returned={visitReturned === true}
         onReturn={handleReturn}
         startBlockedReason={startBlockedReason}
-        manualStart={manualStart}
+        // A required reading means Start is a tap (it opens the sheet), never an auto-fire.
+        manualStart={manualStart || mileageRequired}
       />
       )}
+
+      <StartMileageSheet
+        isOpen={mileage.sheetOpen}
+        onClose={mileage.closeSheet}
+        vehicleNumber={form.vehicleNumber}
+        lastServiceKm={mileage.service.last}
+        lastServiceDate={mileage.service.lastDate}
+        nextServiceKm={mileage.service.next}
+        previousKm={mileage.jobKm}
+        starting={starting}
+        serverError={submitError}
+        onStart={(km) => void handleStart(km)}
+      />
     </div>
   );
 }
