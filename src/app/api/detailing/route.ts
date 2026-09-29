@@ -374,6 +374,10 @@ function mapJobRow(
     photoUrls: parsePhotoUrls(r.photo_urls),
     checklistPhotos: parseChecklistPhotos(r.checklist_photos),
     attendedBy: r.attended_by ?? null,
+    // Latest odometer reading keyed in on the mobile Start sheet.
+    currentMileage: typeof r.current_mileage === 'number' ? r.current_mileage : null,
+    currentMileageAt: r.current_mileage_at ?? null,
+    currentMileageBy: r.current_mileage_by ?? null,
     rplVehLocation: r.rpl_veh_location, userEmail: r.user_email,
     detailId: r.detail_id, detailLink: r.detail_link,
     jobTiming: r.job_timing, jobCreationDate: r.job_creation_date,

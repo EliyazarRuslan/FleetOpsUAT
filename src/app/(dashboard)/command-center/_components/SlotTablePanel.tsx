@@ -38,6 +38,7 @@ import ChainChip from '@/components/replacements/ChainChip';
 import { useChainSummaries } from '@/hooks/useChainSummaries';
 import EditJobModal from './EditJobModal';
 import RemoveReplacementButton from './RemoveReplacementButton';
+import CurrentMileageCell from './job-detail/CurrentMileageCell';
 
 interface SlotMeta { key: string; label: string; maxSlots?: number }
 
@@ -375,6 +376,9 @@ export default function SlotTablePanel({
                               <span className="text-xs text-neutral-700">
                                 {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
                               </span>
+                            </FieldRow>
+                            <FieldRow label="Current Mileage">
+                              <CurrentMileageCell job={j} />
                             </FieldRow>
                             <FieldRow label="Customer Name">
                               <EditCell value={s(j.username)} jobId={j.id} field="username" disabled={!canEdit('username')} onSave={handleSave} />

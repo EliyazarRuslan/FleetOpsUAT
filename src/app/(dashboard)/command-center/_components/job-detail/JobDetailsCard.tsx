@@ -8,6 +8,7 @@ import { workshopScopesKey } from '../../_lib/workshopScopes';
 import WorkshopScopeEditor from '../WorkshopScopeEditor';
 import FieldRow from '../FieldRow';
 import FailedHistory from './FailedHistory';
+import CurrentMileageCell from './CurrentMileageCell';
 
 interface JobDetailsCardProps {
   job: DetailingJob;
@@ -65,6 +66,7 @@ export default function JobDetailsCard({
             {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
           </span>
         </FieldRow>
+        <FieldRow label="Current Mileage"><CurrentMileageCell job={j} /></FieldRow>
         <div className="col-span-2">
           <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" variant="box" disabled={!canEdit('address')} onSave={handleSave} /></FieldRow>
         </div>

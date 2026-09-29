@@ -65,6 +65,10 @@ export interface DetailingJob {
   checklistPhotos?: import('@/lib/detailingChecklist').ChecklistPhotos;
   /** CCR/SRT who pressed Start on the mobile job (fc_detailing_jobs.attended_by). */
   attendedBy?: string | null;
+  /** Latest odometer reading from a mobile visit Start (fc_detailing_jobs.current_mileage), with who/when. */
+  currentMileage?: number | null;
+  currentMileageAt?: string | null;
+  currentMileageBy?: string | null;
 }
 
 /** GET /api/detailing?id= — the job in board shape plus the lane it sits in.
