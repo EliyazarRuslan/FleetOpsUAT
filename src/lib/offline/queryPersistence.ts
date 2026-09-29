@@ -26,8 +26,13 @@ import { idbStorage } from './idbStorage';
 /** Storage key under which the dehydrated cache is written. */
 export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
 
-/** Bump when the shape of cached API payloads changes incompatibly. */
-export const QUERY_CACHE_BUSTER = 'v1';
+/** Bump when the shape of cached API payloads changes — a persisted cache
+ *  from an older build is discarded on restore instead of feeding forms
+ *  cards that lack the new fields. Bumps:
+ *   v2 (2026-09-29) — DetailingCard gained lastServicingMileage /
+ *      nextServicingMileage / lastServicingDate / currentMileage; cards
+ *      cached before that deploy made the Start gate read "No service record". */
+export const QUERY_CACHE_BUSTER = 'v2';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
 export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
