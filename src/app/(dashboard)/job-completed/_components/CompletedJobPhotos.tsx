@@ -34,8 +34,12 @@ export default function CompletedJobPhotos({
     queryKey: ['detailing-attachments', jobId],
     queryFn: async () => {
       const res = await fetch(`/api/detailing/${encodeURIComponent(jobId)}/attachments`);
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed to load attachments');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error ?? 'Failed to load attachments');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error ?? 'Failed to load attachments');
       return json.data as WebAttachment[];
     },
     enabled: hasWebUploads,
