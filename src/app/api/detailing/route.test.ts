@@ -10,15 +10,29 @@ const m = vi.hoisted(() => ({
   syncDetailingToWorkshop: vi.fn(),
   pushDetailingAdded: vi.fn(),
   logPatchAudit: vi.fn(),
+  logActionAudit: vi.fn(),
+  requirePrincipalAction: vi.fn(),
+  sgMinutesOfDay: vi.fn(),
 }));
 
-vi.mock('@/lib/auth', () => ({ getUserFromRequest: m.getUserFromRequest }));
+vi.mock('@/lib/auth', () => ({
+  getUserFromRequest: m.getUserFromRequest,
+  AuthError: class AuthError extends Error {
+    constructor(message: string, public status: number) { super(message); }
+  },
+}));
 vi.mock('@/lib/db', () => ({
   getReadPool: m.getReadPool,
   getPool: m.getPool,
   sql: { VarChar: () => 'VarChar', NVarChar: Object.assign(() => 'NVarChar', { toString: () => 'NVarChar' }), Int: 'Int' },
 }));
-vi.mock('@/server/audit', () => ({ logPatchAudit: m.logPatchAudit }));
+vi.mock('@/server/audit', () => ({ logPatchAudit: m.logPatchAudit, logActionAudit: m.logActionAudit }));
+vi.mock('@/server/accessControl', () => ({ requirePrincipalAction: m.requirePrincipalAction }));
+vi.mock('@/lib/sgTime', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/sgTime')>();
+  m.sgMinutesOfDay.mockImplementation(actual.sgMinutesOfDay);
+  return { ...actual, sgMinutesOfDay: m.sgMinutesOfDay };
+});
 vi.mock('@/server/fieldPermissions', () => ({
   filterEditableFields: m.filterEditableFields,
   canEditField: m.canEditField,
@@ -33,6 +47,8 @@ vi.mock('@/server/events', () => ({
 }));
 
 import { GET, POST, PATCH, DELETE } from './route';
+import { todaySg } from '@/lib/sgTime';
+import { AuthError } from '@/lib/auth';
 
 function makePool(rowsList: unknown[][] = []) {
   let i = 0;
@@ -626,5 +642,75 @@ describe('GET /api/detailing?id= — single job lookup', () => {
     expect(body.data.job.vehicleNumber).toBe('SBA1234X');
     expect(body.data.jobDate).toBe('2026-08-10');
     expect(body.data.timeSlot).toBe('BREAKDOWN');
+  });
+});
+
+describe('PATCH /api/detailing — past-cutoff promote override', () => {
+  const TODAY = todaySg();
+  const promote = (extra: Record<string, unknown> = {}) =>
+    patchReq({ id: 'job-1', timeSlot: '0930', jobDate: TODAY, ...extra });
+
+  beforeEach(() => {
+    // 12:00 SGT — past the 0930 slot's 11:00 cutoff, before 1130's 14:00.
+    m.sgMinutesOfDay.mockReturnValue(12 * 60);
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.logActionAudit.mockResolvedValue(undefined);
+    m.requirePrincipalAction.mockImplementation(async (u) => u);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+    m.getPool.mockResolvedValue(makePool([[]]));
+  });
+
+  it('still blocks a past-cutoff slot when no override is requested', async () => {
+    const res = await PATCH(promote());
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/past today's cutoff/);
+    expect(m.logActionAudit).not.toHaveBeenCalled();
+  });
+
+  it('400 when the override carries no reason', async () => {
+    const res = await PATCH(promote({ overrideCutoff: true, overrideReason: '   ' }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/reason/i);
+  });
+
+  it('400 when the reason exceeds 500 characters', async () => {
+    const res = await PATCH(promote({ overrideCutoff: true, overrideReason: 'x'.repeat(501) }));
+    expect(res.status).toBe(400);
+  });
+
+  it('403 when the user lacks the promote-past-cutoff action', async () => {
+    m.requirePrincipalAction.mockRejectedValue(new AuthError('Insufficient permissions', 403));
+    const res = await PATCH(promote({ overrideCutoff: true, overrideReason: 'Customer arrived late' }));
+    expect(res.status).toBe(403);
+    expect(m.requirePrincipalAction).toHaveBeenCalledWith(
+      expect.anything(), 'detailing', 'promote-past-cutoff', { legacyRoles: ['cce'] },
+    );
+  });
+
+  it('promotes and writes an audit row with the reason when permitted', async () => {
+    const res = await PATCH(promote({ overrideCutoff: true, overrideReason: '  Customer arrived late  ' }));
+    expect(res.status).toBe(200);
+    // Override keys never reach the editable-field filter (they are not fields).
+    const raw = m.filterEditableFields.mock.calls[0][2];
+    expect(raw).not.toHaveProperty('overrideCutoff');
+    expect(raw).not.toHaveProperty('overrideReason');
+    await vi.waitFor(() => expect(m.logActionAudit).toHaveBeenCalledTimes(1));
+    const [, entry] = m.logActionAudit.mock.calls[0];
+    expect(entry).toMatchObject({
+      action: 'UPDATE', module: 'detailing', recordTable: 'fc_detailing_jobs',
+      recordId: 'job-1', fieldName: 'timeSlot', newValue: '0930',
+    });
+    expect(entry.summary).toContain('Customer arrived late');
+    expect(entry.summary).toContain('0930 - 1000');
+  });
+
+  it('ignores the override flag when the slot is not past its cutoff', async () => {
+    const res = await PATCH(patchReq({
+      id: 'job-1', timeSlot: '1130', jobDate: TODAY, overrideCutoff: true, overrideReason: 'n/a',
+    }));
+    expect(res.status).toBe(200);
+    expect(m.requirePrincipalAction).not.toHaveBeenCalled();
+    expect(m.logActionAudit).not.toHaveBeenCalled();
   });
 });

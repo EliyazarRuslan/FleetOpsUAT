@@ -2,10 +2,11 @@ import { rolesOf } from '@/types/auth';
 import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
-import { getUserFromRequest } from '@/lib/auth';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { todaySg, sgMinutesOfDay } from '@/lib/sgTime';
-import { logPatchAudit } from '@/server/audit';
+import { logPatchAudit, logActionAudit } from '@/server/audit';
+import { requirePrincipalAction } from '@/server/accessControl';
 import { filterEditableFields, canEditField, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 import { pushDetailingAdded } from '@/server/events';
@@ -561,6 +562,13 @@ export async function PATCH(request: NextRequest) {
     const replacementDecisionVal = hasReplacementDecision ? rawFields.replacementDecision : undefined;
     delete rawFields.replacementDecision;
 
+    // Past-cutoff override (Promote dialog "Late slot") — request flags, not
+    // job columns, so they never reach the editable-field filter.
+    const overrideCutoff = rawFields.overrideCutoff === true;
+    const overrideReason = typeof rawFields.overrideReason === 'string' ? rawFields.overrideReason.trim() : '';
+    delete rawFields.overrideCutoff;
+    delete rawFields.overrideReason;
+
     // Only three states are valid: '' / null (undecided), 'NONE' (no replacement
     // needed), 'NEEDED' (replacement needed, awaiting assign). Reject anything else.
     if (hasReplacementDecision) {
@@ -593,7 +601,9 @@ export async function PATCH(request: NextRequest) {
     const pool = await getPool();
 
     // Strict cutoff enforcement — block promotions that would put a job on a
-    // same-day slot the wall clock has already passed.
+    // same-day slot the wall clock has already passed, unless a user holding
+    // detailing::promote-past-cutoff overrides it with a reason (audited).
+    let cutoffOverride: { slot: string; jobDate: string } | null = null;
     if (fields.timeSlot && SLOT_CUTOFFS_MIN[fields.timeSlot as string] != null) {
       let jobDate: string | undefined = fields.jobDate as string | undefined;
       if (!jobDate) {
@@ -603,11 +613,31 @@ export async function PATCH(request: NextRequest) {
         jobDate = cur.recordset[0]?.job_date;
       }
       if (jobDate && isPastCutoff(fields.timeSlot as string, jobDate)) {
-        const label = { '0930': '0930 - 1000', '1130': '1130 - 1200', '1330': '1330 - 1400' }[fields.timeSlot as string];
-        return NextResponse.json(
-          { success: false, error: `Slot ${label} is past today's cutoff — pick a later slot or tomorrow.` },
-          { status: 400 },
-        );
+        const slot = fields.timeSlot as string;
+        if (!overrideCutoff) {
+          return NextResponse.json(
+            { success: false, error: `Slot ${SLOT_LABELS[slot]} is past today's cutoff — pick a later slot or tomorrow.` },
+            { status: 400 },
+          );
+        }
+        if (!overrideReason) {
+          return NextResponse.json({ success: false, error: 'A reason is required to promote past the cutoff.' }, { status: 400 });
+        }
+        if (overrideReason.length > OVERRIDE_REASON_MAX) {
+          return NextResponse.json(
+            { success: false, error: `Override reason must be ${OVERRIDE_REASON_MAX} characters or fewer.` },
+            { status: 400 },
+          );
+        }
+        try {
+          await requirePrincipalAction(user, 'detailing', 'promote-past-cutoff', { legacyRoles: ['cce'] });
+        } catch (err) {
+          if (err instanceof AuthError) {
+            return NextResponse.json({ success: false, error: 'No permission to promote past the cutoff' }, { status: err.status });
+          }
+          throw err;
+        }
+        cutoffOverride = { slot, jobDate };
       }
     }
 
@@ -895,6 +925,17 @@ export async function PATCH(request: NextRequest) {
       fields as Record<string, string>,
       EDITABLE_FIELDS,
     ).catch((e) => console.error('[detailing PATCH] audit failed:', e));
+    if (cutoffOverride) {
+      logActionAudit(user, {
+        action: 'UPDATE',
+        module: 'detailing',
+        recordTable: 'fc_detailing_jobs',
+        recordId: id,
+        fieldName: 'timeSlot',
+        newValue: cutoffOverride.slot,
+        summary: `Promoted past cutoff to ${SLOT_LABELS[cutoffOverride.slot]} on ${cutoffOverride.jobDate} — reason: ${overrideReason}`,
+      }).catch((e) => console.error('[detailing PATCH] cutoff-override audit failed:', e));
+    }
 
     // Sync to Workshop if sendToWorkshop or vehicleNumber was touched
     if ('sendToWorkshop' in fields || 'vehicleNumber' in fields) {
@@ -987,6 +1028,8 @@ const SLOT_CUTOFFS_MIN: Record<string, number> = {
   // 1330 deliberately absent — the last slot of the day stays promotable
   // after 14:00 (Traffic keeps filling it until the day ends).
 };
+const SLOT_LABELS: Record<string, string> = { '0930': '0930 - 1000', '1130': '1130 - 1200', '1330': '1330 - 1400' };
+const OVERRIDE_REASON_MAX = 500;
 function isPastCutoff(slot: string, jobDate: string): boolean {
   const cutoff = SLOT_CUTOFFS_MIN[slot];
   if (cutoff == null) return false;

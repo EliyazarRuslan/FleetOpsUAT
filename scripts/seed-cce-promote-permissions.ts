@@ -3,6 +3,8 @@
  * to a time slot in Command Center. Promote is a PATCH /api/detailing with
  * { timeSlot, jobDate }, both gated by fc_field_permissions (deny-by-default),
  * so CCE needs can_edit=1 rows for detailing::timeSlot and detailing::jobDate.
+ * The action row __action__:promote-past-cutoff lets CCE promote onto a
+ * same-day slot whose cutoff has passed (reason required, audited).
  *
  * Idempotent — MERGE upserts each (role, module, field) row.
  *
@@ -15,6 +17,7 @@ import { getPool, sql } from '../src/lib/db';
 const GRANTS: { role: string; module: string; field: string }[] = [
   { role: 'cce', module: 'detailing', field: 'timeSlot' },
   { role: 'cce', module: 'detailing', field: 'jobDate' },
+  { role: 'cce', module: 'detailing', field: '__action__:promote-past-cutoff' },
 ];
 
 async function main() {

@@ -157,6 +157,8 @@ const PRE_V2_ACTION_ROLES: Record<string, string[]> = {
   'open-rentals::exchange': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
   // literal 4-role arrays
   'detailing::approve-reopen': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
+  // detailing PATCH past-cutoff override — legacyRoles ['cce']
+  'detailing::promote-past-cutoff': ['super_admin', 'cce'],
   'vehicle-availability::move': ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'],
   'quotations::portal-link': ['super_admin', 'branch_manager', 'customer_service', 'cce'],
   // export/[type] TYPE_ROLES (bookings)

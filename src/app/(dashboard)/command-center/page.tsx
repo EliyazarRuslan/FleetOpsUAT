@@ -444,6 +444,7 @@ function CommandCenterPageInner() {
           tomorrowIso={tomorrowIso}
           tomorrowBoard={tomorrowBoard}
           timedSlots={timedSlots}
+          canOverrideCutoff={canDo('promote-past-cutoff')}
           onClose={() => setPromoteJob(null)}
         />
       )}

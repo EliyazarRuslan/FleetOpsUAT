@@ -40,6 +40,8 @@ interface PromoteJobModalProps {
   tomorrowBoard: DetailingResponse['data'] | undefined;
   /** Timed lanes with Traffic's live capacities applied. */
   timedSlots: SlotMetaLike[];
+  /** detailing::promote-past-cutoff — unlocks past-cutoff slots with a reason. */
+  canOverrideCutoff: boolean;
   onClose: () => void;
 }
 
@@ -54,6 +56,7 @@ export default function PromoteJobModal({
   tomorrowIso,
   tomorrowBoard,
   timedSlots,
+  canOverrideCutoff,
   onClose,
 }: PromoteJobModalProps) {
   const queryClient = useQueryClient();
@@ -71,7 +74,7 @@ export default function PromoteJobModal({
     ...EXTRA_BACKLOG_SLOT_META.map((m) => ({ key: m.key, label: m.label })),
   ];
 
-  const confirmPromote = async (targetDate: string, targetSlot: string) => {
+  const confirmPromote = async (targetDate: string, targetSlot: string, overrideReason?: string) => {
     try {
       const res = await fetch('/api/detailing', {
         method: 'PATCH',
@@ -80,6 +83,7 @@ export default function PromoteJobModal({
           id: job.id,
           timeSlot: targetSlot,
           jobDate: targetDate,
+          ...(overrideReason ? { overrideCutoff: true, overrideReason } : {}),
         }),
       });
       if (!res.ok) {
@@ -89,7 +93,7 @@ export default function PromoteJobModal({
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Promote failed');
       const label = SLOT_META.find((m) => m.key === targetSlot)?.label ?? targetSlot;
-      toast.success(`Promoted to ${label} · ${targetDate}`);
+      toast.success(`Promoted${overrideReason ? ' (past cutoff)' : ''} to ${label} · ${targetDate}`);
       queryClient.invalidateQueries({ queryKey: ['detailing'] });
       queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
       onClose();
@@ -104,6 +108,7 @@ export default function PromoteJobModal({
       currentDate={(job.jobDate ?? '').slice(0, 10)}
       capacityByDate={capacityByDate}
       slotMeta={slotMeta}
+      canOverrideCutoff={canOverrideCutoff}
       onClose={onClose}
       onConfirm={confirmPromote}
     />
