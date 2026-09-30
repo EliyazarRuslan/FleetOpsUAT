@@ -135,7 +135,7 @@ export default function MobilePhotoPicker({
           continue;
         }
         const mime = item.blob.type || f.type || 'image/jpeg';
-        const file = new File([item.blob], f.name || 'photo.jpg', { type: mime });
+        const file = new File([item.blob], f.name || 'photo.jpg', { type: mime, lastModified: f.lastModified });
         // react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke -- tracked in createdUrlsRef; revoked in remove() and on unmount
         added.push({ file, previewUrl: track(URL.createObjectURL(item.blob)), kind: 'image' });
       }

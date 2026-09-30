@@ -6,7 +6,10 @@ const m = vi.hoisted(() => ({
   getPool: vi.fn(),
   callerMayStartRecoveryJob: vi.fn(),
   pushRunnerUpdate: vi.fn(),
+  saveReading: vi.fn(),
 }));
+
+vi.mock('@/server/vehicleReadings/store', () => ({ saveReading: m.saveReading }));
 
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
 vi.mock('@/lib/db', () => ({
@@ -53,6 +56,7 @@ const JOB = {
   workshop_scopes: null,
   time_slot: '0930',
   last_servicing_mileage: '79,858',
+  vehicle_number: 'GBN2441A',
 };
 
 function poolFor(job: Record<string, unknown> = JOB) {
@@ -79,6 +83,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.getMobileUserFromRequest.mockResolvedValue({ id: 'mu-1', email: 'ravi@goldbellcorp.com', fullName: 'Ravi Kumar' });
   m.callerMayStartRecoveryJob.mockResolvedValue({ isRecoveryLane: false, allowed: true });
+  m.saveReading.mockResolvedValue('SAVED');
 });
 
 describe('POST /api/mobile/assignments/[id]/start — current mileage', () => {
@@ -137,5 +142,39 @@ describe('POST /api/mobile/assignments/[id]/start — current mileage', () => {
     const res = await POST(startReq(), { params });
     expect(res.status).toBe(200);
     expect(updateCall(calls)?.inputs.currentMileage).toBeNull();
+  });
+});
+
+describe('POST /api/mobile/assignments/[id]/start — dashboard reading', () => {
+  const READING = { odometer: 81204, energy: 'FUEL', fuelEighths: 5, photoTakenAt: '2026-09-30T01:00:00.000Z', clientReadingId: 'rd_start_1' };
+
+  it('stores the customer vehicle START check and uses its odometer as the mileage', async () => {
+    const { pool, calls } = poolFor();
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: READING }), { params });
+    expect(res.status).toBe(200);
+    expect(updateCall(calls)?.inputs.currentMileage).toBe(81204);
+    expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      jobId: 'job-1', role: 'USER', checkpoint: 'START', vehicleNo: 'GBN2441A', mobileUserId: 'mu-1',
+      input: expect.objectContaining({ odometer: 81204, fuelEighths: 5, clientReadingId: 'rd_start_1' }),
+    }));
+  });
+
+  it('400 on an incomplete check (no fuel level)', async () => {
+    const { pool, calls } = poolFor();
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: { ...READING, fuelEighths: undefined } }), { params });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('READING_INVALID');
+    expect(updateCall(calls)).toBeUndefined();
+    expect(m.saveReading).not.toHaveBeenCalled();
+  });
+
+  it('still rejects a check below the last servicing mileage', async () => {
+    const { pool } = poolFor();
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: { ...READING, odometer: 70000 } }), { params });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('MILEAGE_BELOW_SERVICE');
   });
 });

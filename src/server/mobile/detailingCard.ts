@@ -68,6 +68,14 @@ export interface DetailingCard {
   nextServicingMileage: number | null;
   /** Latest odometer reading keyed in at a visit Start (fc_detailing_jobs.current_mileage). */
   currentMileage: number | null;
+  /** Replacement vehicle's fleet service record (its dashboard-check floor). */
+  replacementLastServicingMileage: number | null;
+  replacementLastServicingDate: string | null;
+  replacementNextServicingMileage: number | null;
+  /** Replacement dashboard checks already filed (fc_vehicle_readings): the
+   *  HANDOVER odometer (null = not handed over yet) and whether RETURN exists. */
+  replacementHandoverKm: number | null;
+  replacementReturnDone: boolean;
   company: string | null;
   jobScope: string | null;
   remarks: string | null;
@@ -185,6 +193,13 @@ export const DETAILING_COLUMNS = `
   flv.last_servicing_mileage AS veh_last_svc_km, flv.last_servicing_date AS veh_last_svc_date,
   flv.next_servicing_mileage AS veh_next_svc_km,
   flr.fuel_type AS rpl_fuel_type,
+  flr.last_servicing_mileage AS rpl_last_svc_km, flr.last_servicing_date AS rpl_last_svc_date,
+  flr.next_servicing_mileage AS rpl_next_svc_km,
+  (SELECT TOP 1 vr.odometer_km FROM fc_vehicle_readings vr
+    WHERE vr.job_id = j.id AND vr.role = 'REPLACEMENT' AND vr.stage = 'HANDOVER'
+    ORDER BY vr.captured_at DESC) AS rpl_handover_km,
+  CASE WHEN EXISTS (SELECT 1 FROM fc_vehicle_readings vr
+    WHERE vr.job_id = j.id AND vr.role = 'REPLACEMENT' AND vr.stage = 'RETURN') THEN 1 ELSE 0 END AS rpl_return_done,
   cust.id AS custody_id, cust.in_at AS custody_in_at, cust.notes AS custody_notes`;
 
 /** Fleet-master joins for the job's PRIMARY vehicle (OBU number, fuel type,
@@ -316,6 +331,11 @@ export function mapDetailingRow(
     lastServicingDate: ((j.veh_last_svc_date as string | null) ?? '').trim() || null,
     nextServicingMileage: parseMileage(j.veh_next_svc_km),
     currentMileage: parseMileage(j.current_mileage),
+    replacementLastServicingMileage: parseMileage(j.rpl_last_svc_km),
+    replacementLastServicingDate: ((j.rpl_last_svc_date as string | null) ?? '').trim() || null,
+    replacementNextServicingMileage: parseMileage(j.rpl_next_svc_km),
+    replacementHandoverKm: parseMileage(j.rpl_handover_km),
+    replacementReturnDone: Number(j.rpl_return_done) === 1,
     company: (j.company as string) ?? null,
     jobScope: (j.job_scope as string) ?? null,
     remarks: (j.remarks as string) ?? null,

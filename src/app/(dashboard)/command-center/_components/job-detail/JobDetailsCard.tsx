@@ -9,6 +9,7 @@ import WorkshopScopeEditor from '../WorkshopScopeEditor';
 import FieldRow from '../FieldRow';
 import FailedHistory from './FailedHistory';
 import CurrentMileageCell from './CurrentMileageCell';
+import VehicleReadingsPanel from './VehicleReadingsPanel';
 
 interface JobDetailsCardProps {
   job: DetailingJob;
@@ -67,6 +68,9 @@ export default function JobDetailsCard({
           </span>
         </FieldRow>
         <FieldRow label="Current Mileage"><CurrentMileageCell job={j} /></FieldRow>
+        <div className="col-span-2">
+          <VehicleReadingsPanel jobId={j.id} />
+        </div>
         <div className="col-span-2">
           <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" variant="box" disabled={!canEdit('address')} onSave={handleSave} /></FieldRow>
         </div>

@@ -89,6 +89,15 @@ describe('startJobOrQueue', () => {
     expect(submitOrQueueMock.mock.calls[1][0]).toMatchObject({ body: { currentMileage: 81204 } });
   });
 
+  it('carries the dashboard check alongside the mileage', async () => {
+    submitOrQueueMock
+      .mockResolvedValueOnce({ status: 'sent', data: {} })
+      .mockResolvedValueOnce({ status: 'sent', data: START_DATA });
+    const reading = { odometer: 81204, energy: 'FUEL' as const, fuelEighths: 4, batteryPct: null, photoTakenAt: null, clientReadingId: 'rd_s' };
+    await startJobOrQueue('J9', { currentMileage: 81204, reading });
+    expect(submitOrQueueMock.mock.calls[1][0].body).toEqual({ currentMileage: 81204, reading });
+  });
+
   it('sends an empty start body when no reading is given (recovery lane)', async () => {
     submitOrQueueMock
       .mockResolvedValueOnce({ status: 'sent', data: {} })

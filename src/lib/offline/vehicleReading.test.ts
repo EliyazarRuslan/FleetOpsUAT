@@ -1,0 +1,28 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const submitOrQueueMock = vi.fn();
+vi.mock('./submitOrQueue', () => ({ submitOrQueue: (...a: unknown[]) => submitOrQueueMock(...a) }));
+
+import { submitReplacementReadingOrQueue } from './vehicleReading';
+
+const READING = { odometer: 5012, energy: 'EV' as const, batteryPct: 90, fuelEighths: null, photoTakenAt: null, clientReadingId: 'rd_1' };
+
+beforeEach(() => submitOrQueueMock.mockReset());
+
+describe('submitReplacementReadingOrQueue', () => {
+  it('posts the check with a stable per-job, per-checkpoint queue id', async () => {
+    submitOrQueueMock.mockResolvedValue({ status: 'sent', data: {} });
+    expect(await submitReplacementReadingOrQueue('J9', 'HANDOVER', READING)).toBe('sent');
+    expect(submitOrQueueMock.mock.calls[0][0]).toMatchObject({
+      id: 'unowned:J9:reading:HANDOVER',
+      url: '/api/mobile/assignments/J9/vehicle-reading',
+      body: { role: 'REPLACEMENT', checkpoint: 'HANDOVER', reading: READING },
+      kind: 'vehicle-reading',
+    });
+  });
+
+  it('reports queued when parked for replay', async () => {
+    submitOrQueueMock.mockResolvedValue({ status: 'queued' });
+    expect(await submitReplacementReadingOrQueue('J9', 'RETURN', READING)).toBe('queued');
+  });
+});

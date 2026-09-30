@@ -76,6 +76,12 @@ export interface DetailingCard {
   lastServicingDate?: string | null;
   nextServicingMileage?: number | null;
   currentMileage?: number | null;
+  /** Replacement fleet service record + its filed dashboard checks; absent on older cached cards. */
+  replacementLastServicingMileage?: number | null;
+  replacementLastServicingDate?: string | null;
+  replacementNextServicingMileage?: number | null;
+  replacementHandoverKm?: number | null;
+  replacementReturnDone?: boolean;
   company: string | null;
   jobScope: string | null;
   remarks: string | null;

@@ -17,7 +17,10 @@ const m = vi.hoisted(() => ({
   /** Per-call result for the write pool's `query` — override with mockResolvedValueOnce. */
   query: vi.fn(),
   queries: [] as RecordedQuery[],
+  attachReadingPhoto: vi.fn(),
 }));
+
+vi.mock('@/server/vehicleReadings/store', () => ({ attachReadingPhoto: m.attachReadingPhoto }));
 
 vi.mock('@/lib/mobile-auth', () => ({
   getMobileUserFromRequest: m.getMobileUserFromRequest,
@@ -296,5 +299,24 @@ describe('POST /api/mobile/photos — the storage key is scoped by the caller', 
     await POST(upload({ clientReportId: 'cr-1' }));
 
     expect(m.putUpload.mock.calls[0][0].sharePointFileName).toBeUndefined();
+  });
+});
+
+describe('POST /api/mobile/photos — dashboard reading photo', () => {
+  it('links the upload to its reading by device reading id', async () => {
+    const res = await POST(upload({ readingKey: 'rd_1', jobId: 'job-1' }));
+    expect(res.status).toBe(201);
+    expect(m.attachReadingPhoto).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ clientReadingId: 'rd_1', mobileUserId: 'mu-1' }));
+  });
+
+  it('400 on an unsafe reading id', async () => {
+    const res = await POST(upload({ readingKey: '../x' }));
+    expect(res.status).toBe(400);
+    expect(m.attachReadingPhoto).not.toHaveBeenCalled();
+  });
+
+  it('does not touch readings for an ordinary photo', async () => {
+    await POST(upload({ jobId: 'job-1' }));
+    expect(m.attachReadingPhoto).not.toHaveBeenCalled();
   });
 });

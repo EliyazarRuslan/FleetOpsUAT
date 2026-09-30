@@ -9,6 +9,7 @@ import Spinner from '@/components/ui/spinner';
 import { rejectedPhotoMessage, type PickedPhoto, type RejectedPhoto } from '@/lib/mobile/photoUpload';
 import { setFlash } from '@/lib/mobile/flash';
 import { uploadDetailingPhotos, uploadDetailingPhotosDetailed } from './_lib/uploadDetailingPhotos';
+import { startPayload, uploadStartCheckPhoto } from './_lib/startCheck';
 import { hydrateDraft, splitJobTypes } from './_lib/draftHydration';
 import { loadDetailingCard } from './_lib/loadDetailingCard';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
@@ -24,7 +25,9 @@ import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { startJobOrQueue } from '@/lib/offline/jobStart';
-import StartMileageSheet from './_components/mileage/StartMileageSheet';
+import DashboardCheckSheet, { type DashboardCheck } from './_components/mileage/DashboardCheckSheet';
+import { pickReplacementCard, useReplacementChecks, type ReplacementCardFields } from './_lib/useReplacementChecks';
+import { energyFor } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
 import { useClaimEligibility } from './_lib/claimEligibility';
 import { clearStableClientId } from '@/lib/offline/clientId';
@@ -143,6 +146,8 @@ export default function DetailingFormPage() {
   // Odometer for the Start gate — see useStartMileage.
   const mileage = useStartMileage();
   const { hydrate: hydrateMileage } = mileage;
+  // Replacement fields from the job card — feeds useReplacementChecks.
+  const [replacementCard, setReplacementCard] = useState<ReplacementCardFields>({});
   // Per-visit Collected state — CCR physically collected the vehicle.
   const [visitCollected, setVisitCollected] = useState<boolean | null>(null);
   const [collecting, setCollecting] = useState(false);
@@ -216,6 +221,7 @@ export default function DetailingFormPage() {
     srtLeadPending,
     replacementDecision,
   });
+
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not finished, and Start pressed → attendedBy set).
@@ -305,6 +311,7 @@ export default function DetailingFormPage() {
       setReplacementDecision(card.replacementDecision ?? null);
       setVisitStarted(card.visitStarted ?? null);
       hydrateMileage(card);
+      setReplacementCard(pickReplacementCard(card));
       setVisitCollected(card.visitCollected ?? null);
       setVisitReturned(card.visitReturned ?? null);
       setVisitDelivered(card.visitDelivered ?? null);
@@ -350,6 +357,18 @@ export default function DetailingFormPage() {
       setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
     }
   }
+
+  // Replacement dashboard checks (handover / return) — see useReplacementChecks.
+  const { guard: guardReplacement, sheet: replacementSheet } = useReplacementChecks({
+    assignmentId,
+    replacementVehicle: form.replacementVehicle,
+    replacementFuelType: form.replacementFuelType,
+    replacementDecision,
+    isRecoveryLane,
+    rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
+    isReadyReturn,
+    card: replacementCard,
+  });
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
@@ -571,7 +590,8 @@ export default function DetailingFormPage() {
   // only Start Time is stamped here when blank — the server likewise stamps
   // the clock only when blank, so "now" locally matches what the replay will
   // persist on a job that was never clocked.
-  async function handleStart(currentMileage?: number) {
+  async function handleStart(check?: DashboardCheck) {
+    const payload = startPayload(check);
     if (starting) return;
     setSubmitError('');
     setStarting(true);
@@ -582,11 +602,13 @@ export default function DetailingFormPage() {
       // for the same visit.
       const outcome = await startJobOrQueue(assignmentId, {
         ...(currentVisitPair ? { visitKey: String(currentVisitPair.seq) } : {}),
-        currentMileage,
+        ...payload,
       });
       // Sent or queued, the reading is now this visit's — the queued start
-      // replays it with the same body.
-      mileage.record(currentMileage);
+      // replays it with the same body. The dashboard photo follows, tagged
+      // with the reading id (queued behind the start when offline).
+      mileage.record(payload.currentMileage);
+      uploadStartCheckPhoto(check, form.vehicleNumber, assignmentId);
       if (outcome.status === 'sent') {
         applyStart(outcome.data);
         return;
@@ -999,6 +1021,12 @@ export default function DetailingFormPage() {
     );
   }
 
+  /** Submit behind the replacement handover/return check when one is due. */
+  function submitGuarded(e: React.FormEvent) {
+    e.preventDefault();
+    guardReplacement(() => void handleSubmit(e))();
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (jobLockedForMe) return;
@@ -1207,7 +1235,7 @@ export default function DetailingFormPage() {
       />
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={submitGuarded}
         className="flex-1 overflow-y-auto pb-32"
         noValidate
       >
@@ -1308,11 +1336,11 @@ export default function DetailingFormPage() {
         savedFlash={savedFlash}
         onReopen={handleReopen}
         onSave={handleSave}
-        onSubmit={handleSubmit}
+        onSubmit={submitGuarded}
         showScopeCompleted={hasAssignedScope}
         scopeCompleting={scopeCompleting}
         scopeCompleted={scopeCompleted}
-        onScopeCompleted={handleScopeCompleted}
+        onScopeCompleted={guardReplacement(() => void handleScopeCompleted())}
         scopeLocked={scopeLocked}
         isReadyReturn={isReadyReturn}
         // Recovery: Submit completes the job — do not wait for Ready To Return.
@@ -1336,25 +1364,32 @@ export default function DetailingFormPage() {
         showReturn={showReturn}
         returning={returning}
         returned={visitReturned === true}
-        onReturn={handleReturn}
+        onReturn={guardReplacement(() => void handleReturn())}
         startBlockedReason={startBlockedReason}
         // A required reading means Start is a tap (it opens the sheet), never an auto-fire.
         manualStart={manualStart || mileageRequired}
       />
       )}
 
-      <StartMileageSheet
+      <DashboardCheckSheet
         isOpen={mileage.sheetOpen}
         onClose={mileage.closeSheet}
+        eyebrow="Start visit · Customer vehicle"
         vehicleNumber={form.vehicleNumber}
+        energy={energyFor(form.fuelType)}
+        floorKm={mileage.service.last}
         lastServiceKm={mileage.service.last}
         lastServiceDate={mileage.service.lastDate}
         nextServiceKm={mileage.service.next}
         previousKm={mileage.jobKm}
-        starting={starting}
+        previousLabel="Previous visit"
+        confirmLabel="Start Job"
+        busyLabel="Starting…"
+        busy={starting}
         serverError={submitError}
-        onStart={(km) => void handleStart(km)}
+        onSubmit={(check) => void handleStart(check)}
       />
+      <DashboardCheckSheet key={replacementSheet.eyebrow} {...replacementSheet} />
     </div>
   );
 }

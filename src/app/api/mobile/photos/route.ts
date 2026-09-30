@@ -4,6 +4,7 @@ import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { attachClaimPhotos } from '@/server/customerClaims';
+import { attachReadingPhoto } from '@/server/vehicleReadings/store';
 import { putUpload } from '@/server/sharepoint/store';
 import {
   IMAGE_MAX_BYTES,
@@ -218,6 +219,15 @@ export async function POST(request: NextRequest) {
         ? clientPhotoIdRaw.trim()
         : null;
 
+    // Dashboard photo of a vehicle reading (mileage + fuel/EV check): the
+    // device reading id it belongs to. The reading may land before or after.
+    const readingKeyRaw = form.get('readingKey');
+    const readingKey =
+      typeof readingKeyRaw === 'string' && readingKeyRaw.trim() ? readingKeyRaw.trim() : null;
+    if (readingKey && !isSafeId(readingKey)) {
+      return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
+    }
+
     if (claimId && !isSafeId(claimId)) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
@@ -333,6 +343,10 @@ export async function POST(request: NextRequest) {
       sharePointFileName: key.sharePointFileName,
     });
     const publicUrl = stored.appUrl;
+
+    if (readingKey) {
+      await attachReadingPhoto(await getPool(), { clientReadingId: readingKey, mobileUserId: user.id, url: publicUrl });
+    }
 
     if (linkedReportId || clientReportId) {
       // A replay of the same `clientPhotoId` lands on the same url — the row

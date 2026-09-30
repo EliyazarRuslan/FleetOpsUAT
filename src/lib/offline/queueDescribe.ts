@@ -18,6 +18,7 @@ const KIND_LABELS: Record<string, string> = {
   'recovery-create': 'New recovery job',
   'job-check-in': 'Check-in',
   'job-start': 'Start job',
+  'vehicle-reading': 'Dashboard check',
 };
 
 function str(v: unknown): string | null {
@@ -89,9 +90,14 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
     case 'recovery-create': {
       return { label, target: join([str(body.vehicleNumber), str(body.scope)]) };
     }
+    case 'vehicle-reading': {
+      const job = jobFromUrl(item.url);
+      const point = str(body.checkpoint)?.toLowerCase();
+      return { label, target: join([point ? `replacement ${point}` : null, job ? `job ${job}` : null]) };
+    }
     case 'job-check-in':
     case 'job-start': {
-      // Both carry an empty body — the job id only lives in the url.
+      // The job id lives in the url (start may also carry a dashboard check).
       const job = jobFromUrl(item.url);
       return { label, target: job ? `job ${job}` : '' };
     }

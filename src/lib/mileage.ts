@@ -29,13 +29,18 @@ export function formatKm(km: number): string {
   return km.toLocaleString('en-SG');
 }
 
-/** Error message for a typed Current Mileage, or null when it is valid. */
-export function validateCurrentMileage(input: string, lastServiceKm: number | null): string | null {
+/** Error message for a typed Current Mileage, or null when it is valid.
+ *  `floorLabel` names the floor in the message (default: last servicing). */
+export function validateCurrentMileage(
+  input: string,
+  floorKm: number | null,
+  floorLabel = 'the last servicing mileage',
+): string | null {
   if (!input.trim()) return 'Current mileage is required to start the job.';
   const km = parseMileage(input);
   if (km == null) return `Enter the odometer reading as a whole number (max ${formatKm(MILEAGE_MAX)} km).`;
-  if (lastServiceKm != null && km < lastServiceKm) {
-    return `Cannot be less than the last servicing mileage (${formatKm(lastServiceKm)} km).`;
+  if (floorKm != null && km < floorKm) {
+    return `Cannot be less than ${floorLabel} (${formatKm(floorKm)} km).`;
   }
   return null;
 }

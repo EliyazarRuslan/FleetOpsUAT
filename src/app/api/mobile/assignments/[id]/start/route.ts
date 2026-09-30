@@ -6,6 +6,8 @@ import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/w
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { callerMayStartRecoveryJob, pairIsMine } from '@/server/recoveries/recoveryStartGate';
 import { parseMileage, formatKm } from '@/lib/mileage';
+import { readingInputSchema, type ReadingInput } from '@/lib/vehicleReadings';
+import { saveReading } from '@/server/vehicleReadings/store';
 
 /**
  * POST /api/mobile/assignments/[id]/start
@@ -51,8 +53,21 @@ export async function POST(
 
     const { id } = await params;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown> | null;
-    const mileageSent = body != null && typeof body === 'object' && 'currentMileage' in body;
-    const currentMileage = mileageSent ? parseMileage(body.currentMileage) : null;
+    // Dashboard check (odometer + fuel/EV + photo) — the current client sends
+    // it whole; its odometer is the visit's mileage. Incomplete → rejected.
+    let reading: ReadingInput | null = null;
+    if (body != null && typeof body === 'object' && 'reading' in body) {
+      const parsed = readingInputSchema.safeParse(body.reading);
+      if (!parsed.success) {
+        return NextResponse.json(
+          { success: false, error: parsed.error.issues[0]?.message ?? 'Incomplete dashboard check', code: 'READING_INVALID' },
+          { status: 400 },
+        );
+      }
+      reading = parsed.data;
+    }
+    const mileageSent = reading != null || (body != null && typeof body === 'object' && 'currentMileage' in body);
+    const currentMileage = reading ? reading.odometer : mileageSent ? parseMileage(body?.currentMileage) : null;
     if (mileageSent && currentMileage == null) {
       return NextResponse.json(
         { success: false, error: 'Current mileage must be a whole number of km', code: 'MILEAGE_INVALID' },
@@ -87,9 +102,10 @@ export async function POST(
         workshop_scopes: string | null;
         time_slot: string | null;
         last_servicing_mileage: string | null;
+        vehicle_number: string | null;
       }>(
         `SELECT j.replacement_decision, j.replacement_vehicle, j.workshop_scopes, j.time_slot,
-                fl.last_servicing_mileage
+                j.vehicle_number, fl.last_servicing_mileage
          FROM fc_detailing_jobs j
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.vehicle_number
          WHERE j.id = @id`,
@@ -219,6 +235,20 @@ export async function POST(
         .input('id', sql.NVarChar(100), id)
         .input('scopes', sql.NVarChar(sql.MAX), JSON.stringify(pairs))
         .query(`UPDATE fc_detailing_jobs SET workshop_scopes = @scopes WHERE id = @id`);
+    }
+
+    // ── Dashboard check for the customer vehicle (this visit's START) ─────
+    if (reading) {
+      await saveReading(pool, {
+        jobId: id,
+        visitSeq: target?.seq ?? null,
+        role: 'USER',
+        checkpoint: 'START',
+        vehicleNo: jobRow.vehicle_number,
+        input: reading,
+        mobileUserId: mobileUser.id,
+        capturedBy: attendedBy,
+      });
     }
 
     // ── CCE progress timeline event (best-effort) ─────────────────────────

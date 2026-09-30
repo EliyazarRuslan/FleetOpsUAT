@@ -31,8 +31,10 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *  cards that lack the new fields. Bumps:
  *   v2 (2026-09-29) — DetailingCard gained lastServicingMileage /
  *      nextServicingMileage / lastServicingDate / currentMileage; cards
- *      cached before that deploy made the Start gate read "No service record". */
-export const QUERY_CACHE_BUSTER = 'v2';
+ *      cached before that deploy made the Start gate read "No service record".
+ *   v3 (2026-09-30) — DetailingCard gained the replacement's service record and
+ *      its HANDOVER/RETURN dashboard-check state. */
+export const QUERY_CACHE_BUSTER = 'v3';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
 export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;

@@ -38,3 +38,22 @@ export async function uploadDetailingPhotosDetailed(
   if (jobId.trim()) fields.jobId = jobId.trim();
   return uploadOrQueuePhotosDetailed(photos, token, fields);
 }
+
+/**
+ * Upload a dashboard-check photo, tagged with its reading's device id
+ * (`readingKey`) so the server links it to that reading whether it lands
+ * live or replays later from the offline queue.
+ */
+export async function uploadReadingPhoto(
+  photo: PickedPhoto,
+  token: string,
+  vehicleNumber: string,
+  jobId: string,
+  clientReadingId: string,
+): Promise<PhotoUploadResult> {
+  const fields: Record<string, string> = { readingKey: clientReadingId };
+  const plate = vehicleNumber.trim().toUpperCase();
+  if (plate) fields.vehicleNumber = plate;
+  if (jobId.trim()) fields.jobId = jobId.trim();
+  return uploadOrQueuePhotosDetailed([photo], token, fields);
+}

@@ -91,3 +91,9 @@ describe('formatKm', () => {
     expect(formatKm(1234567)).toBe('1,234,567');
   });
 });
+
+describe('validateCurrentMileage — custom floor', () => {
+  it('names the floor it was checked against', () => {
+    expect(validateCurrentMileage('5000', 5100, 'the handover reading')).toBe('Cannot be less than the handover reading (5,100 km).');
+  });
+});

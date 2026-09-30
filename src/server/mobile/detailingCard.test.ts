@@ -50,3 +50,25 @@ describe('detailingCard service mileage', () => {
     expect(DETAILING_COLUMNS).toContain('j.current_mileage');
   });
 });
+
+describe('detailingCard replacement dashboard checks', () => {
+  it('maps the replacement service record and its filed checks', () => {
+    const card = mapDetailingRow({
+      ...baseRow, rpl_last_svc_km: '4,000', rpl_last_svc_date: '2026-06-01', rpl_next_svc_km: '14000',
+      rpl_handover_km: 5012, rpl_return_done: 1,
+    }, null, null);
+    expect(card).toMatchObject({
+      replacementLastServicingMileage: 4000, replacementLastServicingDate: '2026-06-01',
+      replacementNextServicingMileage: 14000, replacementHandoverKm: 5012, replacementReturnDone: true,
+    });
+  });
+  it('reads not-yet-handed-over when no checks exist', () => {
+    const card = mapDetailingRow({ ...baseRow, rpl_handover_km: null, rpl_return_done: 0 }, null, null);
+    expect(card.replacementHandoverKm).toBeNull();
+    expect(card.replacementReturnDone).toBe(false);
+  });
+  it('selects the checks from fc_vehicle_readings', () => {
+    expect(DETAILING_COLUMNS).toContain('AS rpl_handover_km');
+    expect(DETAILING_COLUMNS).toContain('AS rpl_return_done');
+  });
+});
