@@ -1,7 +1,8 @@
 /**
- * Rental lanes on the planner — the "Open / Close Rental" section holds three
- * user-chosen lanes (2026-09-30):
+ * Rental lanes on the planner — the "Open / Close Rental" section holds four
+ * user-chosen time_slot values (2026-09-30):
  *
+ *   RETURNS       Open / Close Rental (merged; Open vs Close derived from the plate)
  *   OPEN_RENTAL   Open Rental
  *   CLOSE_RENTAL  Close Rental
  *   SAFEKEEPING   Safekeeping Vehicle
@@ -12,10 +13,10 @@
  * the replacement moves a Close Rental job back — see
  * src/server/detailing/rentalState.ts. Safekeeping is never moved.
  *
- * Legacy: before the split every rental job sat in one lane, `RETURNS`, with
- * the state derived from the replacement plate. Those rows are backfilled by
- * scripts/backfill-rental-lanes.ts; until then they still read correctly
- * (no plate → Open, plate → Close).
+ * RETURNS is the pre-split merged lane, kept as a live choice: a job placed
+ * there reads Open (no plate) or Close (plate) and is shown folded into the
+ * matching lane on the board. scripts/backfill-rental-lanes.ts can move such
+ * rows to explicit lanes if ever wanted.
  *
  * Distinct from isOpenRentalDetailingJob() in @/lib/openRental, which answers
  * "is this job an Open Rental HANDOFF" for the mobile / runner / close-rental
@@ -25,13 +26,13 @@
 export const OPEN_RENTAL_SLOT = 'OPEN_RENTAL';
 export const CLOSE_RENTAL_SLOT = 'CLOSE_RENTAL';
 export const SAFEKEEPING_SLOT = 'SAFEKEEPING';
-/** The pre-split merged lane; read-only now (backfilled away). */
+/** The merged "Open / Close Rental" lane — state derived from the plate. */
 export const LEGACY_RENTAL_SLOT = 'RETURNS';
 
 /** The three lanes under the "Open / Close Rental" section, in display order. */
 export const RENTAL_GROUP_SLOTS = [OPEN_RENTAL_SLOT, CLOSE_RENTAL_SLOT, SAFEKEEPING_SLOT] as const;
 
-/** Every time_slot value that belongs to the rental section (incl. legacy). */
+/** Every time_slot value that belongs to the rental section (incl. merged RETURNS). */
 export const RENTAL_SECTION_SLOTS: readonly string[] = [...RENTAL_GROUP_SLOTS, LEGACY_RENTAL_SLOT];
 
 /** The rental-section lanes as a SQL literal list — built from constants only,

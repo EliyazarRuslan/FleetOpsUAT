@@ -9,7 +9,10 @@ export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: '0930', label: '0930 - 1000', maxSlots: 9 },
   { key: '1130', label: '1130 - 1200', maxSlots: 9 },
   { key: '1330', label: '1330 - 1400', maxSlots: 7 },
-  // The "Open / Close Rental" section's three lanes (see @/lib/rentalState).
+  // The "Open / Close Rental" section (see @/lib/rentalState). RETURNS is the
+  // merged lane — the pill derives from the replacement plate; the other three
+  // are chosen explicitly.
+  { key: 'RETURNS', label: 'Open / Close Rental' },
   { key: 'OPEN_RENTAL', label: 'Open Rental' },
   { key: 'CLOSE_RENTAL', label: 'Close Rental' },
   { key: 'SAFEKEEPING', label: 'Safekeeping Vehicle' },
@@ -21,7 +24,6 @@ export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
 /** Human label for a lane key; unknown/blank keys read as their raw value so
  *  a panel never claims a job sits somewhere it doesn't. */
 export function slotLabelOf(key: string): string {
-  if (key === 'RETURNS') return 'Open / Close Rental'; // pre-split legacy lane
   return SLOT_META.find((m) => m.key === key)?.label ?? key ?? '';
 }
 
