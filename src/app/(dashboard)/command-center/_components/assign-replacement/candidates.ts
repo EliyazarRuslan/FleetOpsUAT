@@ -34,6 +34,13 @@ export const toAvailCandidate = (v: AvailabilityVehicle): Candidate => ({
   badge: v.status || 'Available',
 });
 
+/** LOUST tab of the Vehicle Availability register — same row shape and
+ *  assign path (by register id); a distinct key so a plate can't collide. */
+export const toLoustCandidate = (v: AvailabilityVehicle): Candidate => ({
+  ...toAvailCandidate(v),
+  key: `loust-${v.id}`,
+});
+
 export const toLtCandidate = (v: AvailabilityVehicle): Candidate => ({
   key: `lt-${v.id}`,
   source: 'availability',

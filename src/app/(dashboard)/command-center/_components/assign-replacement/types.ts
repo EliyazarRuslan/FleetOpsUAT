@@ -39,7 +39,7 @@ export interface AvailabilityResponse {
 }
 
 /** One candidate row — from the Replacement Pool or the Vehicle Availability register
- *  (including its Long Term tab), or a vehicle already out on cover. */
+ *  (including its LOUST and Long Term tabs), or a vehicle already out on cover. */
 export interface Candidate {
   key: string;
   source: 'pool' | 'availability';
@@ -60,7 +60,7 @@ export interface Candidate {
   coverLoad?: CoverLoad;
 }
 
-export type SourceTab = 'pool' | 'availability' | 'long-term' | 'on-cover';
+export type SourceTab = 'pool' | 'availability' | 'loust' | 'long-term' | 'on-cover';
 
 /** How a vehicle that already covers other contract vehicles takes on one more. */
 export type CoverMode = 'extend' | 'swap';
@@ -68,6 +68,7 @@ export type CoverMode = 'extend' | 'swap';
 export const SOURCE_TABS: { key: SourceTab; label: string }[] = [
   { key: 'pool', label: 'Replacement Pool' },
   { key: 'availability', label: 'Vehicle Availability' },
+  { key: 'loust', label: 'LOUST' },
   { key: 'long-term', label: 'Long Term' },
   { key: 'on-cover', label: 'On cover' },
 ];
@@ -75,6 +76,7 @@ export const SOURCE_TABS: { key: SourceTab; label: string }[] = [
 export const TAB_HINTS: Record<SourceTab, string> = {
   pool: 'available · pool status = Available or Interim',
   availability: 'available · availability status = Available or Interim',
+  loust: 'available · LOUST status = Available or Interim',
   'long-term': 'long term vehicles · whole register',
   'on-cover': 'already out on cover · pick one to also cover this vehicle, or move it',
 };

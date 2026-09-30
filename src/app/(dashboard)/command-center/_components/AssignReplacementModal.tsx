@@ -2,7 +2,7 @@
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
@@ -26,6 +26,7 @@ import {
 import {
   isAssignable,
   toAvailCandidate,
+  toLoustCandidate,
   toLtCandidate,
   toPoolCandidate,
   useOnCoverCandidates,
@@ -190,7 +191,7 @@ function SourceTabBar({
   counts: Record<SourceTab, number>;
 }) {
   return (
-    <div role="tablist" aria-label="Replacement source" className="flex border-b border-neutral-200 bg-white px-5 pt-2 gap-1">
+    <div role="tablist" aria-label="Replacement source" className="flex gap-1 overflow-x-auto border-b border-neutral-200 bg-white px-5 pt-2">
       {SOURCE_TABS.map((t) => {
         const count = counts[t.key];
         const active = tab === t.key;
@@ -201,7 +202,7 @@ function SourceTabBar({
             role="tab"
             aria-selected={active}
             onClick={() => onTab(t.key)}
-            className={`interactive relative -mb-px rounded-t-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
+            className={`interactive relative -mb-px shrink-0 whitespace-nowrap rounded-t-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
               active
                 ? 'border-neutral-200 border-b-white bg-white text-charcoal'
                 : 'border-transparent text-neutral-500 hover:text-charcoal'
@@ -308,7 +309,7 @@ function CandidateList({
 const NO_POOL_ROWS: PoolVehicle[] = [];
 const NO_AVAIL_ROWS: AvailabilityVehicle[] = [];
 
-/** The four candidate registers, mapped to rows, with per-tab loading/error. */
+/** The candidate registers (pool, availability, LOUST, long term, on cover), mapped to rows, with per-tab loading/error. */
 function useCandidateSources(): {
   rows: Record<SourceTab, Candidate[]>;
   loading: Record<SourceTab, boolean>;
@@ -334,6 +335,16 @@ function useCandidateSources(): {
     },
   });
 
+  // LOUST tab of the register — same assignable filter as Vehicle Availability.
+  const loust = useQuery<AvailabilityResponse>({
+    queryKey: ['vehicle-availability', 'loust', 'assignable'],
+    queryFn: async () => {
+      const res = await fetch(`/api/vehicle-availability?tab=loust`);
+      if (!res.ok) throw new Error('Failed to load LOUST');
+      return res.json();
+    },
+  });
+
   // Long Term register — whole tab (long-term vehicles are mostly on hire, so
   // there is no 'Available' status to filter on; the CCE judges suitability).
   const lt = useQuery<AvailabilityResponse>({
@@ -347,26 +358,34 @@ function useCandidateSources(): {
 
   // Already on cover — so VEH12, out for Veh 1, can be picked for Veh 2 too.
   // Same two fetches as the pool / availability tabs, filtered the other way.
-  const onCover = useOnCoverCandidates(pool.data?.data ?? NO_POOL_ROWS, avail.data?.data ?? NO_AVAIL_ROWS);
+  // LOUST rows out on Replacement count as on cover too.
+  const availAndLoust = useMemo(
+    () => [...(avail.data?.data ?? NO_AVAIL_ROWS), ...(loust.data?.data ?? NO_AVAIL_ROWS)],
+    [avail.data, loust.data],
+  );
+  const onCover = useOnCoverCandidates(pool.data?.data ?? NO_POOL_ROWS, availAndLoust);
 
   return {
     rows: {
       pool: (pool.data?.data ?? []).filter((v) => isAssignable(v.status)).map(toPoolCandidate),
       availability: (avail.data?.data ?? []).filter((v) => isAssignable(v.status)).map(toAvailCandidate),
+      loust: (loust.data?.data ?? []).filter((v) => isAssignable(v.status)).map(toLoustCandidate),
       'long-term': (lt.data?.data ?? []).map(toLtCandidate),
       'on-cover': onCover,
     },
     loading: {
       pool: pool.isLoading,
       availability: avail.isLoading,
+      loust: loust.isLoading,
       'long-term': lt.isLoading,
-      'on-cover': pool.isLoading || avail.isLoading,
+      'on-cover': pool.isLoading || avail.isLoading || loust.isLoading,
     },
     error: {
       pool: pool.isError,
       availability: avail.isError,
+      loust: loust.isError,
       'long-term': lt.isError,
-      'on-cover': pool.isError || avail.isError,
+      'on-cover': pool.isError || avail.isError || loust.isError,
     },
   };
 }
@@ -602,6 +621,7 @@ export default function AssignReplacementModal({
           counts={{
             pool: sourceRows.pool.length,
             availability: sourceRows.availability.length,
+            loust: sourceRows.loust.length,
             'long-term': sourceRows['long-term'].length,
             'on-cover': sourceRows['on-cover'].length,
           }}
