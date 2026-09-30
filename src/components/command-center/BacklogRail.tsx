@@ -106,9 +106,12 @@ export default function BacklogRail({
   openSignal = 0,
   expandedId = null,
   renderExpanded,
+  onDuplicate,
 }: {
   /** The "Open / Close Rental" section's three lanes (Open, Close, Safekeeping). */
   rentalLanes: RentalLane[];
+  /** Duplicate a rental job into another rental lane. */
+  onDuplicate?: (jobId: string, lane: RentalLane['key']) => void;
   /** TEST_DRIVE lane — uncapped, cross-day, same treatment as the rental lane. */
   testDrive?: BacklogJob[];
   waitlist: BacklogJob[];
@@ -157,6 +160,7 @@ export default function BacklogRail({
           <PromoteAction job={job} noun="rental job" onPromote={onPromote} />
         )}
         onJobClick={onJobClick}
+        onDuplicate={onDuplicate}
       />
 
       {/* Test Drive / Self Drive — uncapped cross-day lane, same chrome as the rental lane */}

@@ -9,6 +9,7 @@ import { RENTAL_LANE_META, slotLabelOf } from '../_lib/constants';
 import { RENTAL_SECTION_SLOTS, rentalLaneBuckets, type RentalState } from '@/lib/rentalState';
 import JobDetailExpanded from './JobDetailExpanded';
 import ReasonDialog from './ReasonDialog';
+import DuplicateJobDialog, { type DuplicateTarget } from './DuplicateJobDialog';
 import { logJobAction } from '../_lib/jobActionLog';
 
 /** The uncapped, cross-day rail lanes — the merged Open / Close Rental lane
@@ -57,6 +58,7 @@ export default function BacklogRailSection({
   const queryClient = useQueryClient();
   // Wait List cancel target (job id) — the reason dialog is open while set.
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
+  const [duplicateTarget, setDuplicateTarget] = useState<DuplicateTarget | null>(null);
   if (!detail) return null;
   const slots = detail.slots;
   // Open / Close / Safekeeping, legacy RETURNS rows folded in by their plate.
@@ -116,6 +118,10 @@ export default function BacklogRailSection({
   return (
     <>
     <BacklogRail
+      onDuplicate={(jobId, lane) => {
+        const job = rentalBuckets[lane].find((j) => j.id === jobId);
+        setDuplicateTarget({ jobId, lane, vehicleNumber: job?.vehicleNumber ?? null });
+      }}
       rentalLanes={RENTAL_LANE_META.map((m) => ({
         key: m.key as RentalState,
         label: m.label,
@@ -174,6 +180,9 @@ export default function BacklogRailSection({
         onConfirm={(reason) => void confirmCancelWaitlistJob(reason)}
         onCancel={() => setCancelTarget(null)}
       />
+    )}
+    {duplicateTarget && (
+      <DuplicateJobDialog target={duplicateTarget} date={date} onClose={() => setDuplicateTarget(null)} />
     )}
     </>
   );

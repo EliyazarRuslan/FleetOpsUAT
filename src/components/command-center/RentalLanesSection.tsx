@@ -19,6 +19,28 @@ const DOT: Record<RentalState, string> = {
   SAFEKEEPING: 'bg-[var(--status-warning-fg)]',
 };
 
+/** "Duplicate" — copy this job into another rental lane (the CCE picks which). */
+function DuplicateAction({ job, onDuplicate }: { job: BacklogJob; onDuplicate: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onDuplicate();
+      }}
+      className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs font-semibold text-charcoal transition-colors hover:bg-neutral-50"
+      title="Duplicate into Open Rental, Close Rental or Safekeeping"
+      aria-label={`Duplicate ${job.vehicleNumber || 'rental job'}`}
+    >
+      <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M5 15V6a2 2 0 012-2h9" />
+      </svg>
+      Duplicate
+    </button>
+  );
+}
+
 /**
  * "Open / Close Rental" backlog section: one collapsible band holding the
  * three user-chosen lanes — Open Rental, Close Rental, Safekeeping Vehicle —
@@ -32,6 +54,7 @@ export default function RentalLanesSection({
   renderExpanded,
   renderAction,
   onJobClick,
+  onDuplicate,
 }: {
   lanes: RentalLane[];
   openSignal?: number;
@@ -39,6 +62,8 @@ export default function RentalLanesSection({
   renderExpanded?: (jobId: string) => ReactNode;
   renderAction: (job: BacklogJob) => ReactNode;
   onJobClick?: (jobId: string) => void;
+  /** Duplicate a job into another rental lane (the planner opens the lane picker). */
+  onDuplicate?: (jobId: string, lane: RentalState) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   // Force-open on KPI card click (adjust-state-during-render + seen-guard).
@@ -95,7 +120,12 @@ export default function RentalLanesSection({
                       glow={glowClass(getFresh('detailing', j.id))}
                       pill={<RentalStatePill timeSlot={lane.key} replacementVehicle={j.replacementVehicle} />}
                       // react-doctor-disable-next-line react-doctor/no-render-in-render -- renderAction is a render-prop from the rail; each call site picks its own per-row action UI
-                      action={renderAction(j)}
+                      action={
+                        <span className="flex items-center gap-1.5">
+                          {onDuplicate && <DuplicateAction job={j} onDuplicate={() => onDuplicate(j.id, lane.key)} />}
+                          {renderAction(j)}
+                        </span>
+                      }
                       onJobClick={onJobClick}
                       renderExpanded={renderExpanded}
                     />

@@ -757,3 +757,72 @@ describe('PATCH /api/detailing — past-cutoff promote override', () => {
     expect(m.logActionAudit).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /api/detailing — Duplicate into another rental lane', () => {
+  const SOURCE = {
+    vehicle_number: 'SLX7639T', vehicle_model: 'HIACE', username: 'Tan', contact_number: '9123',
+    company: 'SHEN JIE ENGINEERING', address: '1 Road', job_scope: 'Close Rental', job_type: 'Rental',
+    job_pic: 'Alice', user_email: null, remarks: null, time_slot: 'OPEN_RENTAL', replacement_vehicle: null,
+    detail_id: 'CRSVC00261', job_date_iso: '2099-01-01',
+  };
+
+  function routedPool(dupRows: unknown[] = []) {
+    const sent: { q: string; inputs: Record<string, unknown> }[] = [];
+    return {
+      sent,
+      request: () => {
+        const inputs: Record<string, unknown> = {};
+        const c: Record<string, unknown> = {};
+        c.input = (k: string, _t: unknown, v: unknown) => { inputs[k] = v; return c; };
+        c.query = async (q: string) => {
+          sent.push({ q, inputs });
+          if (q.includes('job_date_iso')) return { recordset: [SOURCE] };
+          if (q.includes('SELECT TOP 1 id, time_slot, status')) return { recordset: dupRows };
+          if (q.includes('next_order')) return { recordset: [{ next_order: 1 }] };
+          return { recordset: [], rowsAffected: [1] };
+        };
+        return c;
+      },
+    };
+  }
+
+  it('creates the sibling job from the source row in the chosen lane', async () => {
+    const pool = routedPool();
+    m.getPool.mockResolvedValue(pool);
+    // Client-sent customer fields are ignored — the server copies from the source.
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: 'CLOSE_RENTAL', duplicateOf: 'job-src', company: 'HACKED' }));
+    expect(res.status).toBe(201);
+    const insert = pool.sent.find((s) => s.q.startsWith('INSERT INTO fc_detailing_jobs'));
+    expect(insert).toBeDefined();
+    const values = Object.values(insert!.inputs);
+    expect(values).toContain('SLX7639T');
+    expect(values).toContain('SHEN JIE ENGINEERING');
+    expect(values).not.toContain('HACKED');
+    expect(values).toContain('CLOSE_RENTAL');
+    // The same-vehicle guard only looks at the target lane.
+    const guard = pool.sent.find((s) => s.q.includes('SELECT TOP 1 id, time_slot, status'));
+    expect(guard?.q).toMatch(/AND time_slot = @lane/);
+    expect(guard?.inputs.lane).toBe('CLOSE_RENTAL');
+  });
+
+  it('409 when the vehicle already has an open job in the target lane', async () => {
+    m.getPool.mockResolvedValue(routedPool([{ id: 'EXISTING-9', time_slot: 'CLOSE_RENTAL', status: 'PENDING' }]));
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: 'CLOSE_RENTAL', duplicateOf: 'job-src' }));
+    expect(res.status).toBe(409);
+  });
+
+  it('400 when duplicating into the same lane or outside the rental section', async () => {
+    m.getPool.mockResolvedValue(routedPool());
+    expect((await POST(postReq({ date: FUTURE_DATE, timeSlot: 'OPEN_RENTAL', duplicateOf: 'job-src' }))).status).toBe(400);
+    m.getPool.mockResolvedValue(routedPool());
+    expect((await POST(postReq({ date: FUTURE_DATE, timeSlot: '0930', duplicateOf: 'job-src' }))).status).toBe(400);
+  });
+
+  it('404 when the source job does not exist', async () => {
+    m.getPool.mockResolvedValue({
+      request: () => ({ input() { return this; }, query: async () => ({ recordset: [] }) }),
+    });
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: 'SAFEKEEPING', duplicateOf: 'nope' }));
+    expect(res.status).toBe(404);
+  });
+});

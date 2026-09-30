@@ -17,6 +17,7 @@ import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/lib/rentalState';
+import { DUPLICATE_COPY_COLUMNS, duplicateDate, isDuplicateTarget, loadDuplicateSource } from '@/server/detailing/duplicateJob';
 import { ensureJobActionsTable, recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
@@ -1094,8 +1095,10 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { date, timeSlot, ...fields } = body;
+    const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, ...fields } = body;
+    let date = bodyDate;
     if (!date || !timeSlot) return NextResponse.json({ success: false, error: 'date and timeSlot required' }, { status: 400 });
+    const duplicateOf = typeof duplicateOfRaw === 'string' ? duplicateOfRaw.trim().slice(0, 100) : '';
 
     // Replacement Yes/No decision from the create form — same contract as
     // PATCH: 'NEEDED' (replacement needed, awaiting assign), 'NONE' (no
@@ -1128,19 +1131,42 @@ export async function POST(request: NextRequest) {
 
     const pool = await getPool();
 
+    // Duplicate button on a rental-section job: copy the customer / vehicle
+    // facts from the source row into another rental lane (never from the
+    // client body). See src/server/detailing/duplicateJob.ts.
+    let duplicateNote: string | null = null;
+    if (duplicateOf) {
+      const source = await loadDuplicateSource(pool, duplicateOf);
+      if (!source) return NextResponse.json({ success: false, error: 'Job to duplicate not found' }, { status: 404 });
+      if (!isDuplicateTarget(timeSlot, source.lane)) {
+        return NextResponse.json(
+          { success: false, error: 'Duplicate into Open Rental, Close Rental or Safekeeping — a different lane from the original' },
+          { status: 400 },
+        );
+      }
+      for (const key of Object.keys(DUPLICATE_COPY_COLUMNS)) delete fields[key];
+      Object.assign(fields, source.fields);
+      date = duplicateDate(source.jobDate, todaySg());
+      duplicateNote = `Duplicated from ${source.ref ?? source.fields.vehicleNumber ?? 'job'}`;
+    }
+
     // Duplicate-vehicle guard — one open detailing job per vehicle per day.
     // WAITLIST entries ignore date uniqueness since the list is intentionally cross-day.
+    // A Duplicate is only blocked by an open job for the vehicle in its TARGET
+    // lane — the sibling rental lanes are the point of duplicating.
     const vehicleNumber = fields.vehicleNumber ? String(fields.vehicleNumber).trim().toUpperCase() : null;
     if (vehicleNumber && timeSlot !== 'WAITLIST') {
       const dup = await pool.request()
         .input('veh', sql.VarChar(50), vehicleNumber)
         .input('d', sql.VarChar(10), date)
+        .input('lane', sql.VarChar(30), timeSlot)
         .query(`
           SELECT TOP 1 id, time_slot, status
           FROM fc_detailing_jobs
           WHERE UPPER(LTRIM(RTRIM(vehicle_number))) = @veh
             AND job_date = @d
             AND time_slot <> 'WAITLIST'
+            ${duplicateNote ? 'AND time_slot = @lane' : ''}
             AND (status IS NULL OR status NOT IN ('COMPLETED', 'CANCELLED'))
         `);
       if (dup.recordset[0]) {
@@ -1240,7 +1266,7 @@ export async function POST(request: NextRequest) {
       await recordJobAction({
         jobId: id,
         action: 'JOB_CREATED',
-        reason: 'Job created',
+        reason: duplicateNote ?? 'Job created',
         detail: `${effectiveSlot} · ${date}`,
         actorEmail: user.email,
         actorName,
