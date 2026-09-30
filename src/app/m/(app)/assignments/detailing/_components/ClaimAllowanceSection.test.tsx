@@ -30,6 +30,12 @@ describe('ClaimAllowanceSection — tier eligibility', () => {
     expect(radio('$12').disabled).toBe(true);
   });
 
+  it('shows a drafted tier the visit no longer qualifies for as unticked, with the total to match', () => {
+    render(<ClaimAllowanceSection form={{ ...EMPTY_FORM, claim25: true, numberOfDetail: '1', totalTripAllowance: '27' }} set={vi.fn()} locked={false} eligibility={ready('claim40')} />);
+    expect(radio('$25').checked).toBe(false);
+    expect((screen.getByLabelText(/Total trip allowance/i) as HTMLInputElement).value).toBe('2');
+  });
+
   it('keeps tiers locked while offline', () => {
     render(<ClaimAllowanceSection form={EMPTY_FORM} set={vi.fn()} locked={false}
       eligibility={{ status: 'offline', allowedTier: null, reason: null, ordinal: null }} />);

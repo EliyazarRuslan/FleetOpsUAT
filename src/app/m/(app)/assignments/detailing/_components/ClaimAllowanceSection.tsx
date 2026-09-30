@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import CollapsibleSection from './CollapsibleSection';
 import { NUM_DETAIL_OPTIONS } from './constants';
 import type { FormState, SetField } from './types';
-import { eligibilityHint, tierAvailability, type ClaimEligibilityState } from '../_lib/claimEligibility';
+import { effectiveClaims, eligibilityHint, tierAvailability, type ClaimEligibilityState } from '../_lib/claimEligibility';
 
 interface ClaimAllowanceSectionProps {
   form: FormState;
@@ -47,6 +47,9 @@ export default function ClaimAllowanceSection({
   eligibility,
 }: ClaimAllowanceSectionProps) {
   const tiers = MAJOR_CLAIM_TIERS.filter((t) => showSrtTier || !t.srtOnly);
+  // What will be filed: a drafted tier the visit no longer qualifies for
+  // shows unticked, with the total to match (a read-only form shows as filed).
+  const shown = locked ? form : effectiveClaims(form, eligibility);
 
 
   /** Select one tier (or none) — the others are always cleared, so the trip
@@ -88,7 +91,7 @@ export default function ClaimAllowanceSection({
             inputSize="lg"
             type="number"
             inputMode="numeric"
-            value={form.totalTripAllowance}
+            value={shown.totalTripAllowance}
             readOnly
             aria-label="Total trip allowance, calculated automatically"
             title="Calculated automatically — per-detail total plus the checked major job claim"
@@ -119,10 +122,10 @@ export default function ClaimAllowanceSection({
                 <input
                   type="radio"
                   name="majorJobClaim"
-                  checked={form[key]}
+                  checked={shown[key]}
                   // Radios don't fire onChange when re-selecting the active
                   // option, so the clear-by-tapping-again path lives in onClick.
-                  onClick={() => selectTier(form[key] ? null : key)}
+                  onClick={() => selectTier(shown[key] ? null : key)}
                   onChange={() => {}}
                   disabled={disabled}
                   className={cn(

@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { mobileApi } from '@/lib/mobile/client';
 import type { ClaimTier } from '@/lib/claimEligibility';
+import { deriveTripAllowance } from '../_components/tripAllowance';
 
 /** $12/$25/$40 are governed by the visit rules; $32 (SRT) is not. */
 const GOVERNED = ['claim12', 'claim25', 'claim40'] as const;
@@ -38,6 +38,43 @@ export function ineligibleSelectedTiers(
   return GOVERNED.filter((k) => form[k] && e.allowedTier !== k);
 }
 
+/** The tier flags + inputs the trip total is derived from. */
+export interface ClaimFields {
+  claim12: boolean;
+  claim25: boolean;
+  claim32: boolean;
+  claim40: boolean;
+  numberOfDetail: string;
+}
+
+/**
+ * The claim as it will be filed: a governed tier the visit no longer
+ * qualifies for (e.g. restored from a draft) is dropped once the server has
+ * answered, and the trip total is re-derived to match. Before an answer the
+ * form is taken as-is (the server re-checks on submit anyway).
+ */
+export function effectiveClaims<T extends ClaimFields>(form: T, e: ClaimEligibilityState): T & { totalTripAllowance: string } {
+  const stale = ineligibleSelectedTiers(form, e);
+  const next = stale.reduce((acc, k) => ({ ...acc, [k]: false }), form);
+  return { ...next, totalTripAllowance: deriveTripAllowance(next) };
+}
+
+/** Report payload for the Additional Major Job Claim and the trip total. */
+export function claimPayload(
+  form: ClaimFields,
+  e: ClaimEligibilityState,
+): { majorJobClaim?: string; totalTripAllowance?: number } {
+  const f = effectiveClaims(form, e);
+  const parts = (['claim12', 'claim25', 'claim32', 'claim40'] as const)
+    .filter((k) => f[k])
+    .map((k) => k.slice('claim'.length));
+  const total = parseInt(f.totalTripAllowance, 10);
+  return {
+    majorJobClaim: parts.length > 0 ? parts.join(',') : undefined,
+    totalTripAllowance: Number.isFinite(total) ? total : undefined,
+  };
+}
+
 /** One line under the tiers explaining the current state. */
 export function eligibilityHint(e: ClaimEligibilityState): string {
   switch (e.status) {
@@ -72,18 +109,12 @@ interface UseClaimEligibilityArgs {
   /** Read-only form (finished job / not this CCR's) — nothing to check. */
   locked: boolean;
   reviewMode: boolean;
-  form: Record<TierKey, boolean>;
-  set: (key: ClaimTier, value: boolean) => void;
 }
 
-/**
- * Server eligibility for the caller's current visit on this job (not
- * persisted offline — offline the governed tiers stay locked). Also clears a
- * tier restored from a draft that the visit no longer qualifies for, so the
- * trip total never carries it; the page owns that state, so it happens here.
- */
+/** Server eligibility for the caller's current visit on this job. Not
+ *  persisted offline — offline the governed tiers stay locked. */
 export function useClaimEligibility({
-  assignmentId, loading, locked, reviewMode, form, set,
+  assignmentId, loading, locked, reviewMode,
 }: UseClaimEligibilityArgs): ClaimEligibilityState {
   const active = !loading && !locked && !reviewMode && Boolean(assignmentId);
   const q = useQuery<EligibilityDto>({
@@ -93,13 +124,5 @@ export function useClaimEligibility({
     enabled: active,
     staleTime: 30_000,
   });
-  const state = toState(q);
-  const stale = active ? ineligibleSelectedTiers(form, state).join(',') : '';
-  useEffect(() => {
-    if (!stale) return;
-    for (const key of stale.split(',') as ClaimTier[]) set(key, false);
-    // `set` is the page's field setter, re-created each render; `stale` is the trigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stale]);
-  return state;
+  return toState(q);
 }

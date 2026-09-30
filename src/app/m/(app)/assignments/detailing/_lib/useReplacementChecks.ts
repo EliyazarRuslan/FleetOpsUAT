@@ -47,33 +47,49 @@ export function pickReplacementCard(card: ReplacementCardFields): ReplacementCar
   };
 }
 
+/** Replacement loans get checked; no plate, decision NONE, recovery lane and rental legs do not. */
+export function isReplacementTracked(a: Pick<UseReplacementChecksArgs, 'replacementVehicle' | 'replacementDecision' | 'isRecoveryLane' | 'rentalLegs'>): boolean {
+  return a.replacementVehicle.trim() !== '' && a.replacementDecision !== 'NONE' && !a.isRecoveryLane && !a.rentalLegs.some(Boolean);
+}
+
+interface ServiceRecord { last: number | null; lastDate: string | null; next: number | null }
+
+const POINT_TEXT: Record<Checkpoint, { eyebrow: string; confirm: string }> = {
+  HANDOVER: { eyebrow: 'Replacement · Handover', confirm: 'Confirm handover' },
+  RETURN: { eyebrow: 'Replacement · Return', confirm: 'Confirm return' },
+};
+
+/** Static sheet props for a checkpoint. RETURN is floored at the handover reading when there is one. */
+export function checkSheetText(point: Checkpoint, handoverKm: number | null, service: ServiceRecord) {
+  const fromHandover = point === 'RETURN' && handoverKm != null;
+  return {
+    eyebrow: POINT_TEXT[point].eyebrow,
+    confirmLabel: POINT_TEXT[point].confirm,
+    floorKm: fromHandover ? handoverKm : service.last,
+    floorLabel: fromHandover ? 'the handover reading' : 'the last servicing mileage',
+    lastServiceKm: service.last,
+    lastServiceDate: service.lastDate,
+    nextServiceKm: service.next,
+    previousKm: handoverKm,
+    previousLabel: 'At handover',
+  };
+}
+
 export function useReplacementChecks(a: UseReplacementChecksArgs) {
   // Checks filed in this session override what the (possibly cached) card said.
   const [captured, setCaptured] = useState<{ handoverKm?: number; returned?: boolean }>({});
   const handoverKm = captured.handoverKm ?? a.card.replacementHandoverKm ?? null;
   const returnDone = captured.returned ?? a.card.replacementReturnDone ?? false;
-  const service = {
-    last: a.card.replacementLastServicingMileage ?? null,
-    lastDate: a.card.replacementLastServicingDate ?? null,
-    next: a.card.replacementNextServicingMileage ?? null,
-  };
   const [pending, setPending] = useState<{ checkpoint: Checkpoint; action: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const tracked =
-    a.replacementVehicle.trim() !== '' &&
-    a.replacementDecision !== 'NONE' &&
-    !a.isRecoveryLane &&
-    !a.rentalLegs.some(Boolean);
   const checkpoint: Checkpoint = a.isReadyReturn ? 'RETURN' : 'HANDOVER';
-  const due = tracked && (checkpoint === 'HANDOVER' ? handoverKm == null : !returnDone);
+  const filed = checkpoint === 'HANDOVER' ? handoverKm != null : returnDone;
+  const due = isReplacementTracked(a) && !filed;
 
   const guard = (action: () => void) => () => {
-    if (!due) {
-      action();
-      return;
-    }
+    if (!due) return action();
     setError('');
     setPending({ checkpoint, action });
   };
@@ -90,9 +106,8 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
       }
       const odometer = check.reading.odometer;
       setCaptured((prev) => (pending.checkpoint === 'HANDOVER' ? { ...prev, handoverKm: odometer } : { ...prev, returned: true }));
-      const { action } = pending;
       setPending(null);
-      action();
+      pending.action();
     } catch (err) {
       setError(err instanceof MobileApiError ? err.message : 'Could not save the dashboard check. Please try again.');
     } finally {
@@ -100,27 +115,22 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     }
   }
 
-  const point = pending?.checkpoint ?? checkpoint;
+  const service: ServiceRecord = {
+    last: a.card.replacementLastServicingMileage ?? null,
+    lastDate: a.card.replacementLastServicingDate ?? null,
+    next: a.card.replacementNextServicingMileage ?? null,
+  };
   const sheet = {
-        isOpen: pending != null,
-        onClose: () => setPending(null),
-        eyebrow: point === 'HANDOVER' ? 'Replacement · Handover' : 'Replacement · Return',
-        vehicleNumber: a.replacementVehicle,
-        energy: energyFor(a.replacementFuelType),
-        floorKm: point === 'RETURN' && handoverKm != null ? handoverKm : service.last,
-        floorLabel:
-          point === 'RETURN' && handoverKm != null ? 'the handover reading' : 'the last servicing mileage',
-        lastServiceKm: service.last,
-        lastServiceDate: service.lastDate,
-        nextServiceKm: service.next,
-        previousKm: handoverKm,
-        previousLabel: 'At handover',
-        confirmLabel: point === 'HANDOVER' ? 'Confirm handover' : 'Confirm return',
-        busyLabel: 'Saving…',
-        busy,
-        serverError: error,
-        onSubmit: (check: DashboardCheck) => void submit(check),
-      };
+    ...checkSheetText(pending?.checkpoint ?? checkpoint, handoverKm, service),
+    isOpen: pending != null,
+    onClose: () => setPending(null),
+    vehicleNumber: a.replacementVehicle,
+    energy: energyFor(a.replacementFuelType),
+    busyLabel: 'Saving…',
+    busy,
+    serverError: error,
+    onSubmit: (check: DashboardCheck) => void submit(check),
+  };
 
   return { guard, sheet };
 }

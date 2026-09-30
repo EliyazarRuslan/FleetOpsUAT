@@ -29,7 +29,7 @@ import DashboardCheckSheet, { type DashboardCheck } from './_components/mileage/
 import { pickReplacementCard, useReplacementChecks, type ReplacementCardFields } from './_lib/useReplacementChecks';
 import { energyFor } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
-import { useClaimEligibility } from './_lib/claimEligibility';
+import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
@@ -372,7 +372,7 @@ export default function DetailingFormPage() {
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
-    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode, form, set,
+    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode,
   });
 
   // ── Job type rows ─────────────────────────────────────────────────────────
@@ -1078,16 +1078,8 @@ export default function DetailingFormPage() {
       });
 
       // Build majorJobClaim CSV.
-      const claimParts: string[] = [];
-      if (form.claim12) claimParts.push('12');
-      if (form.claim25) claimParts.push('25');
-      if (form.claim32) claimParts.push('32');
-      if (form.claim40) claimParts.push('40');
-      const majorJobClaim = claimParts.length > 0 ? claimParts.join(',') : undefined;
-
-      const totalTripAllowance = form.totalTripAllowance
-        ? parseInt(form.totalTripAllowance, 10)
-        : undefined;
+      // A tier the visit no longer qualifies for is dropped, total re-derived.
+      const { majorJobClaim, totalTripAllowance } = claimPayload(form, claimEligibility);
 
       // Persist multi-select job types as a CSV string ("Servicing,Other") —
       // backward compatible with single-value rows.
@@ -1125,7 +1117,7 @@ export default function DetailingFormPage() {
         company: form.company || undefined,
         numberOfDetail: parseInt(form.numberOfDetail, 10) || 1,
         majorJobClaim,
-        totalTripAllowance: Number.isFinite(totalTripAllowance) ? totalTripAllowance : undefined,
+        totalTripAllowance,
         // Overtime: the times and reason only — the server derives the hours
         // from the pair so its stored value can't drift from the times.
         overtimeStart: form.overtimeStart || undefined,
