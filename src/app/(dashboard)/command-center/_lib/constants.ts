@@ -9,7 +9,10 @@ export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: '0930', label: '0930 - 1000', maxSlots: 9 },
   { key: '1130', label: '1130 - 1200', maxSlots: 9 },
   { key: '1330', label: '1330 - 1400', maxSlots: 7 },
-  { key: 'RETURNS', label: 'Open / Close Rental' },
+  // The "Open / Close Rental" section's three lanes (see @/lib/rentalState).
+  { key: 'OPEN_RENTAL', label: 'Open Rental' },
+  { key: 'CLOSE_RENTAL', label: 'Close Rental' },
+  { key: 'SAFEKEEPING', label: 'Safekeeping Vehicle' },
   { key: 'TEST_DRIVE', label: 'Test Drive / Self Drive' },
   { key: 'WAITLIST', label: 'Wait List' },
   { key: 'BREAKDOWN', label: 'Breakdown' },
@@ -18,8 +21,14 @@ export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
 /** Human label for a lane key; unknown/blank keys read as their raw value so
  *  a panel never claims a job sits somewhere it doesn't. */
 export function slotLabelOf(key: string): string {
+  if (key === 'RETURNS') return 'Open / Close Rental'; // pre-split legacy lane
   return SLOT_META.find((m) => m.key === key)?.label ?? key ?? '';
 }
+
+/** The three lanes under the "Open / Close Rental" section, in order. */
+export const RENTAL_LANE_META = SLOT_META.filter((m) =>
+  m.key === 'OPEN_RENTAL' || m.key === 'CLOSE_RENTAL' || m.key === 'SAFEKEEPING',
+);
 
 /** Untimed rail lane added alongside the merged rental lane. Kept as a named
  *  list so the rail, the Kanban columns and the Promote targets stay in step. */

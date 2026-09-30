@@ -15,6 +15,7 @@ import type { DailyJobsPayload, Window } from '@/lib/managementDashboard/types';
 import { todaySg } from '@/lib/sgTime';
 import { previousMonthOf } from '@/server/timesheet/pulse';
 import { monthBounds } from './filters';
+import { RENTAL_SECTION_SQL_LIST } from '@/lib/rentalState';
 
 interface JobQueryRow {
   id: string;
@@ -89,7 +90,7 @@ export async function loadJobSources(from: string, to: string): Promise<JobSourc
       LEFT JOIN fc_mobile_dispatches d
         ON d.case_type = 'DETAILING' AND d.case_id = j.id AND d.status <> 'CANCELLED'
       LEFT JOIN mobile_users mu ON mu.id = d.mobile_user_id
-      WHERE (j.time_slot IS NULL OR j.time_slot <> 'RETURNS') AND (${WINDOW_OR_OPEN})
+      WHERE (j.time_slot IS NULL OR j.time_slot NOT IN (${RENTAL_SECTION_SQL_LIST})) AND (${WINDOW_OR_OPEN})
       ${JOB_GROUP_BY}
     `);
   return result.recordset.map(toSource);
@@ -108,7 +109,7 @@ export async function loadJobBasics(from: string, to: string): Promise<Array<Job
     .query<JobQueryRow>(`
       SELECT ${JOB_COLUMNS}, CAST(NULL AS nvarchar(4000)) AS crew
       ${JOB_FROM}
-      WHERE (j.time_slot IS NULL OR j.time_slot <> 'RETURNS') AND (${WINDOW_ONLY})
+      WHERE (j.time_slot IS NULL OR j.time_slot NOT IN (${RENTAL_SECTION_SQL_LIST})) AND (${WINDOW_ONLY})
       ${JOB_GROUP_BY}
     `);
   return result.recordset.map((r) => ({

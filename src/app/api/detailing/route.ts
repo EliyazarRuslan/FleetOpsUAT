@@ -16,6 +16,7 @@ import { parseChecklistPhotos } from '@/lib/detailingChecklist';
 import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/lib/rentalState';
 import { ensureJobActionsTable, recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
@@ -26,9 +27,9 @@ import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERRO
 /** Untimed rail lanes that stay visible on every board from their job_date
  *  onward (see the GET condition below). WAITLIST is absent on purpose — it is
  *  served date-less by /api/detailing/waitlist, not through `slots`.
- *  RETURNS carries BOTH open and close rentals — the state is derived from the
- *  job's replacement vehicle (@/lib/rentalState), not from a separate lane. */
-const CROSS_DAY_SLOTS = ['RETURNS', 'TEST_DRIVE', 'BREAKDOWN'] as const;
+ *  The rental section's lanes (Open Rental, Close Rental, Safekeeping, and
+ *  the pre-split RETURNS) all carry over — see @/lib/rentalState. */
+const CROSS_DAY_SLOTS = [...RENTAL_SECTION_SLOTS, 'TEST_DRIVE', 'BREAKDOWN'] as const;
 
 /** Inlined into SQL — a constant literal list, never user input. */
 const CROSS_DAY_SLOT_LIST = CROSS_DAY_SLOTS.map((s) => `'${s}'`).join(', ');
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
     // "Job Completed" module), READY_RETURN (they sit in the planner's
     // Ready To Return Vehicles section instead of a slot panel) and
     // CANCELLED (removed from the board; slot capacity freed).
-    // The untimed rail lanes (RETURNS / TEST_DRIVE) follow the
+    // The untimed rail lanes (rental section / TEST_DRIVE) follow the
     // Wait List's cross-day logic: an open job keeps appearing on every board
     // from its job_date onward until it completes/cancels or moves to a timed
     // slot. They carry no appointment time, so pinning them to a single board
@@ -103,7 +104,8 @@ export async function GET(request: NextRequest) {
       ORDER BY
         CASE j.time_slot
           WHEN '0930' THEN 1 WHEN '1130' THEN 2 WHEN '1330' THEN 3
-          WHEN 'RETURNS' THEN 4 WHEN 'TEST_DRIVE' THEN 5 WHEN 'WAITLIST' THEN 6 ELSE 7
+          WHEN 'OPEN_RENTAL' THEN 4 WHEN 'CLOSE_RENTAL' THEN 4 WHEN 'SAFEKEEPING' THEN 4 WHEN 'RETURNS' THEN 4
+          WHEN 'TEST_DRIVE' THEN 5 WHEN 'WAITLIST' THEN 6 ELSE 7
         END,
         j.slot_order
     `);
@@ -115,7 +117,8 @@ export async function GET(request: NextRequest) {
     // Group by time_slot
     const slots: Record<string, Record<string, unknown>[]> = {
       '0930': [], '1130': [], '1330': [],
-      RETURNS: [], TEST_DRIVE: [], WAITLIST: [], BREAKDOWN: [],
+      OPEN_RENTAL: [], CLOSE_RENTAL: [], SAFEKEEPING: [],
+      TEST_DRIVE: [], WAITLIST: [], BREAKDOWN: [],
     };
     for (const r of result.recordset) {
       const slot = r.time_slot || '0930';
@@ -1268,12 +1271,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Open Rental bridge: a Command Center "Open Rental" dispatch (RETURNS slot,
+    // Open Rental bridge: a Command Center "Open Rental" dispatch (OPEN_RENTAL slot,
     // jobScope='Rental') also surfaces on the Open Rentals page as an unassigned
     // OPEN_RENTAL_HANDOFF job. Best-effort + de-duped per vehicle (one open
     // handoff at a time). Never fails the detailing create.
     if (
-      effectiveSlot === 'RETURNS' &&
+      (effectiveSlot === OPEN_RENTAL_SLOT || effectiveSlot === LEGACY_RENTAL_SLOT) &&
       String(fields.jobScope ?? '').toLowerCase() === 'rental' &&
       vehicleNumber
     ) {

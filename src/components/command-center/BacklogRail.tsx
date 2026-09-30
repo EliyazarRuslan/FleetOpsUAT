@@ -3,9 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 import { sgDateString, todaySg, fmtSgDateTime } from '@/lib/sgTime';
-import { RENTAL_LANE_SLOT } from '@/lib/rentalState';
-import RentalStatePill from './RentalStatePill';
 import ListPager from './ListPager';
+import BacklogRow, { type BacklogJob } from './BacklogRow';
+import RentalLanesSection, { type RentalLane } from './RentalLanesSection';
 
 /**
  * BacklogRail — right-rail sidebar that pulls the untimed lanes out of the
@@ -26,19 +26,6 @@ import ListPager from './ListPager';
  * muted rather than red — nothing in it is urgent.
  */
 
-interface BacklogJob {
-  id: string;
-  vehicleNumber: string | null;
-  company: string | null;
-  jobScope: string | null;
-  status: string;
-  jobPic: string | null;
-  replacementVehicle: string | null;
-  /** ISO date the job was placed on the waitlist (used for aging badge). */
-  waitingSince?: string | null;
-  /** Customer rejected the assigned replacement — job needs re-planning. */
-  replRejected?: boolean;
-}
 
 /** A job taken off the board. Reopenable, but carries no live schedule. */
 interface CancelledBacklogJob {
@@ -106,7 +93,7 @@ function bucketFor(days: number | null): AgeBucket | null {
 }
 
 export default function BacklogRail({
-  returns,
+  rentalLanes,
   testDrive = [],
   waitlist,
   cancelled = [],
@@ -120,8 +107,8 @@ export default function BacklogRail({
   expandedId = null,
   renderExpanded,
 }: {
-  /** The merged Open / Close Rental lane (time_slot = RETURNS). */
-  returns: BacklogJob[];
+  /** The "Open / Close Rental" section's three lanes (Open, Close, Safekeeping). */
+  rentalLanes: RentalLane[];
   /** TEST_DRIVE lane — uncapped, cross-day, same treatment as the rental lane. */
   testDrive?: BacklogJob[];
   waitlist: BacklogJob[];
@@ -159,15 +146,11 @@ export default function BacklogRail({
         openSignal={openSignal}
       />
 
-      {/* Open / Close Rental — one lane holding both. Each row's pill says
-          which it is; assigning a replacement flips it Open → Close. */}
-      <BacklogSection
-        title="Open / Close Rental"
-        subtitle="Assigning a replacement closes the rental"
-        jobs={returns}
-        empty="No rental jobs today"
+      {/* Open / Close Rental — three lanes the CCE picks: Open Rental, Close
+          Rental, Safekeeping Vehicle. Assigning a replacement moves Open → Close. */}
+      <RentalLanesSection
+        lanes={rentalLanes}
         openSignal={openSignal}
-        showRentalState
         expandedId={expandedId}
         renderExpanded={renderExpanded}
         renderAction={(job) => (
@@ -783,7 +766,7 @@ function WaitJobRow({
   );
 }
 
-// ── Generic section (Open / Close Rental, Test Drive) ──
+// ── Generic section (Test Drive) ──
 function BacklogSection({
   title,
   subtitle,
@@ -793,7 +776,6 @@ function BacklogSection({
   onJobClick,
   openSignal = 0,
   paged = false,
-  showRentalState = false,
   expandedId = null,
   renderExpanded,
 }: {
@@ -806,8 +788,6 @@ function BacklogSection({
   openSignal?: number;
   /** Page the lane 5 at a time, like Wait List and Cancelled. */
   paged?: boolean;
-  /** Show the Open Rental / Close Rental pill on each row. */
-  showRentalState?: boolean;
   expandedId?: string | null;
   renderExpanded?: (jobId: string) => React.ReactNode;
 }) {
@@ -855,57 +835,18 @@ function BacklogSection({
       ) : (
         <div id={panelId} className="rounded-b-xl border border-t-0 border-neutral-200 bg-white">
           <ul className="divide-y divide-neutral-100">
-            {rows.map((j) => {
-              const isExpanded = expandedId === j.id;
-              return (
-              <li key={j.id} className={glowClass(getFresh('detailing', j.id))}>
-                <div
-                  role="button"
-                  tabIndex={0}
-                  aria-expanded={renderExpanded ? isExpanded : undefined}
-                  onClick={() => onJobClick?.(j.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onJobClick?.(j.id);
-                    }
-                  }}
-                  aria-label={`${j.vehicleNumber || 'Unknown vehicle'}${j.company ? ` — ${j.company}` : ''}`}
-                  className={`interactive w-full cursor-pointer px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/70'}`}
-                >
-                  <div className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        {renderExpanded && (
-                          <svg className={`size-3 shrink-0 text-neutral-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                          </svg>
-                        )}
-                        <p className="truncate text-sm font-semibold text-charcoal">
-                          {j.vehicleNumber || '—'}
-                        </p>
-                        {showRentalState && <RentalStatePill timeSlot={RENTAL_LANE_SLOT} replacementVehicle={j.replacementVehicle} />}
-                      </div>
-                      <p className="truncate text-xs text-neutral-500">
-                        {j.company || '—'}
-                      </p>
-                      {j.jobScope && (
-                        <p className="mt-0.5 truncate text-xs text-neutral-400">
-                          {j.jobScope}
-                        </p>
-                      )}
-                    </div>
-                    {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- renderAction is a render-prop passed in by the parent; pattern intentionally externalizes per-row action UI so each call site picks its own action set */}
-                    <div className="shrink-0">{renderAction(j)}</div>
-                  </div>
-                </div>
-                {/* Expanded job detail — the SAME panel the slot-table rows open,
-                    injected by the planner so this file stays type-agnostic. */}
-                {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- renderExpanded is a render-prop supplied by the planner page, which owns the DetailingJob type and the dispatch/send modal state; called for the single expanded row only */}
-                {isExpanded && renderExpanded && <div>{renderExpanded(j.id)}</div>}
-              </li>
-              );
-            })}
+            {rows.map((j) => (
+              <BacklogRow
+                key={j.id}
+                job={j}
+                isExpanded={expandedId === j.id}
+                glow={glowClass(getFresh('detailing', j.id))}
+                // react-doctor-disable-next-line react-doctor/no-render-in-render -- renderAction is a render-prop passed in by the parent; each call site picks its own per-row action UI
+                action={renderAction(j)}
+                onJobClick={onJobClick}
+                renderExpanded={renderExpanded}
+              />
+            ))}
           </ul>
           {paged && (
             <ListPager

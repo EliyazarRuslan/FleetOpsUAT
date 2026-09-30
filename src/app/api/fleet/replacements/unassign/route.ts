@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     // Close Rental → Open Rental. Deliberately independent of the
     // replacement_decision reset above: clearing the plate leaves the job
     // UNDECIDED rather than re-blocked, and the rental state is not the
-    // decision field. History line only — the state itself is derived.
+    // decision field. Close Rental jobs move back to Open Rental.
     await recordRentalStateFlip({
       jobIds: rentalLaneJobIds,
       to: 'OPEN_RENTAL',

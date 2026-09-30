@@ -27,7 +27,9 @@ export const TIME_SLOT_OPTIONS: SelectOption[] = [
   { label: '0930', value: '0930' },
   { label: '1130', value: '1130' },
   { label: '1330', value: '1330' },
-  { label: 'Open / Close Rental', value: 'RETURNS' },
+  { label: 'Open Rental', value: 'OPEN_RENTAL' },
+  { label: 'Close Rental', value: 'CLOSE_RENTAL' },
+  { label: 'Safekeeping Vehicle', value: 'SAFEKEEPING' },
   { label: 'Test Drive / Self Drive', value: 'TEST_DRIVE' },
   { label: 'Waitlist', value: 'WAITLIST' },
 ];

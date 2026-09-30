@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import BacklogRail from '@/components/command-center/BacklogRail';
 import type { CancelledJob, DetailingResponse, SendTarget, WaitlistJob } from '../_lib/types';
-import { SLOT_META } from '../_lib/constants';
+import { RENTAL_LANE_META, slotLabelOf } from '../_lib/constants';
+import { RENTAL_SECTION_SLOTS, rentalLaneBuckets, type RentalState } from '@/lib/rentalState';
 import JobDetailExpanded from './JobDetailExpanded';
 import ReasonDialog from './ReasonDialog';
 import { logJobAction } from '../_lib/jobActionLog';
@@ -13,7 +14,8 @@ import { logJobAction } from '../_lib/jobActionLog';
 /** The uncapped, cross-day rail lanes — the merged Open / Close Rental lane
  *  and Test Drive. Jobs here can be promoted onto a timed slot, and their rows
  *  expand into the same detail panel a slot row does. */
-const UNTIMED_RAIL_SLOTS = ['RETURNS', 'TEST_DRIVE'] as const;
+/** Rail lanes other than the Wait List: the rental section (incl. legacy RETURNS) and Test Drive. */
+const UNTIMED_RAIL_SLOTS = [...RENTAL_SECTION_SLOTS, 'TEST_DRIVE'] as const;
 
 interface BacklogRailSectionProps {
   /** Board data; the rail renders nothing until the first fetch lands. */
@@ -57,6 +59,8 @@ export default function BacklogRailSection({
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   if (!detail) return null;
   const slots = detail.slots;
+  // Open / Close / Safekeeping, legacy RETURNS rows folded in by their plate.
+  const rentalBuckets = rentalLaneBuckets(slots);
 
   // Wait List cancel: same reason dialog as the job-detail Cancel, so every
   // cancelled job on the rail carries a reason.
@@ -112,7 +116,11 @@ export default function BacklogRailSection({
   return (
     <>
     <BacklogRail
-      returns={slots.RETURNS ?? []}
+      rentalLanes={RENTAL_LANE_META.map((m) => ({
+        key: m.key as RentalState,
+        label: m.label,
+        jobs: rentalBuckets[m.key as RentalState],
+      }))}
       testDrive={slots.TEST_DRIVE ?? []}
       cancelled={detail.cancelled ?? []}
       expandedId={expandedId}
@@ -128,7 +136,7 @@ export default function BacklogRailSection({
             job={hit.job}
             date={date}
             slotKey={hit.key}
-            slotLabel={SLOT_META.find((m) => m.key === hit.key)?.label ?? hit.key}
+            slotLabel={slotLabelOf(hit.key)}
             handleSave={handleSave}
             setSendTarget={setSendTarget}
           />

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isOpenRentalDetailingJob,
   isCloseRentalScopePair,
   isOpenCloseRentalScopePair,
   isOpenRentalScopePair,
@@ -47,5 +48,16 @@ describe('single-leg detectors vs the combined leg', () => {
     expect(isCloseRentalScopePair({ scope: 'Open Rental' })).toBe(false);
     expect(isCloseRentalScopePair({ scope: 'Close Rental' })).toBe(true);
     expect(isOpenRentalScopePair({ scope: 'Close Rental' })).toBe(false);
+  });
+});
+
+describe('isOpenRentalDetailingJob — split rental lanes (2026-09-30)', () => {
+  it('treats Open and Close Rental lane rental jobs (and legacy RETURNS) as handoffs', () => {
+    for (const timeSlot of ['OPEN_RENTAL', 'CLOSE_RENTAL', 'RETURNS']) {
+      expect(isOpenRentalDetailingJob({ timeSlot, jobScope: 'Rental' })).toBe(true);
+    }
+  });
+  it('never treats Safekeeping as a rental handoff', () => {
+    expect(isOpenRentalDetailingJob({ timeSlot: 'SAFEKEEPING', jobScope: 'Rental' })).toBe(false);
   });
 });

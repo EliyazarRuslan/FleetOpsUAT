@@ -22,6 +22,7 @@ import { cceSheets, crewSheets, incentivesSheets, jobsSheets } from '@/lib/manag
 import type { ExportSheet } from '@/lib/managementDashboard/exportSheets';
 import type { Window } from '@/lib/managementDashboard/types';
 import * as XLSX from 'xlsx';
+import { RENTAL_SECTION_SQL_LIST } from '@/lib/rentalState';
 
 type ExportType =
   | 'fleet'
@@ -580,7 +581,7 @@ async function exportJobCompleted() {
            updated_at, completed_by
     FROM fc_detailing_jobs
     WHERE status = 'COMPLETED'
-      AND (time_slot IS NULL OR (time_slot <> 'RETURNS' AND time_slot <> 'BREAKDOWN'))
+      AND (time_slot IS NULL OR time_slot NOT IN (${RENTAL_SECTION_SQL_LIST}, 'BREAKDOWN'))
       AND (detail_id IS NULL OR detail_id NOT LIKE 'CRSR%')
     ORDER BY updated_at DESC
   `);

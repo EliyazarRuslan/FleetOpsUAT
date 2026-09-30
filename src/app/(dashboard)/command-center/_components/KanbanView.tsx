@@ -7,10 +7,11 @@ import type { JobExpandData } from '@/components/command-center/JobExpandModal';
 
 import type { DetailingJob, ReturnedJob, WaitlistJob } from '../_lib/types';
 import { SLOT_META, TIMED_SLOT_META } from '../_lib/constants';
+import { RENTAL_GROUP_SLOTS, rentalLaneBuckets } from '@/lib/rentalState';
 
 /** The uncapped, cross-day lanes that get their own Kanban column, in rail
  *  order. Sourced from SLOT_META so labels can't drift from the table view. */
-const UNTIMED_LANE_KEYS = ['RETURNS', 'TEST_DRIVE'];
+const UNTIMED_LANE_KEYS: string[] = [...RENTAL_GROUP_SLOTS, 'TEST_DRIVE'];
 const UNTIMED_LANE_META = UNTIMED_LANE_KEYS.flatMap((key) => {
   const meta = SLOT_META.find((m) => m.key === key);
   return meta ? [meta] : [];
@@ -37,6 +38,12 @@ interface KanbanViewProps {
 }
 
 /** Column setup + drag/drop wiring for the Kanban view. */
+/** Jobs for a board lane; the rental lanes fold in legacy RETURNS rows by plate. */
+function boardLaneJobs(slots: Record<string, DetailingJob[]>) {
+  const rental: Record<string, DetailingJob[]> = rentalLaneBuckets(slots);
+  return (key: string): DetailingJob[] => rental[key] ?? slots[key] ?? [];
+}
+
 export default function KanbanView({
   detail,
   date,
@@ -47,6 +54,7 @@ export default function KanbanView({
   switchToTableView,
 }: KanbanViewProps) {
   const queryClient = useQueryClient();
+  const laneJobs = boardLaneJobs(detail.slots);
   return (
     <KanbanBoard
       columns={[
@@ -107,7 +115,7 @@ export default function KanbanView({
             replacementVehicle: w.replacementVehicle,
           })),
         },
-        // Open / Close Rental and Test Drive are the uncapped cross-day lanes —
+        // Open Rental / Close Rental / Safekeeping and Test Drive are the uncapped cross-day lanes —
         // same neutral treatment, no maxSlots, drops allowed.
         ...UNTIMED_LANE_META.map((lane) => ({
           key: lane.key,
@@ -115,7 +123,7 @@ export default function KanbanView({
           tone: 'neutral' as const,
           dropKey: lane.key,
           draggable: true,
-          jobs: (detail.slots[lane.key] ?? []).map((j) => ({
+          jobs: laneJobs(lane.key).map((j) => ({
             id: j.id,
             vehicleNumber: j.vehicleNumber,
             company: j.company,
@@ -144,7 +152,7 @@ export default function KanbanView({
         // Every column backed by `slots` — timed lanes plus the uncapped ones.
         // Carry each job's lane label along so the lookup stays one pass.
         const slotHit = [...TIMED_SLOT_META, ...UNTIMED_LANE_META]
-          .flatMap((sm) => (detail.slots[sm.key] ?? []).map((job) => ({ job, label: sm.label })))
+          .flatMap((sm) => laneJobs(sm.key).map((job) => ({ job, label: sm.label })))
           .find((entry) => entry.job.id === id);
         const readyReturnJob = (detail.returned ?? []).find((j) => j.id === id);
         const wl = waitlist.find((w) => w.id === id);

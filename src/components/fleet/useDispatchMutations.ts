@@ -69,12 +69,12 @@ export function useDispatchMutations(vehicle: DispatchVehicle, onSettledClose: (
     onError,
   });
 
-  // Rental → POST /api/detailing with slot=RETURNS (backing slot for Rental UI).
+  // Rental → POST /api/detailing into the Open Rental lane.
   const rental = useMutation({
     mutationFn: (customer: string) =>
       postJson<{ id: string }>('/api/detailing', {
         date: todaySg(),
-        timeSlot: 'RETURNS',
+        timeSlot: 'OPEN_RENTAL',
         vehicleNumber,
         vehicleModel: vehicleModel || undefined,
         company: customer.trim() || undefined,

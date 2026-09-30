@@ -4,7 +4,7 @@ import { SLOT_LABELS, SLOT_LIMITS, slotOrder } from './detailingSlots';
 /** Lanes that hold an appointment time and therefore a capacity. */
 const TIMED = ['0930', '1130', '1330'];
 /** Lanes with no appointment time — uncapped by construction. */
-const UNTIMED = ['RETURNS', 'TEST_DRIVE', 'WAITLIST', 'BREAKDOWN'];
+const UNTIMED = ['OPEN_RENTAL', 'CLOSE_RENTAL', 'SAFEKEEPING', 'RETURNS', 'TEST_DRIVE', 'WAITLIST', 'BREAKDOWN'];
 
 describe('slotOrder', () => {
   it('runs timed slots first, then the rail lanes in board order', () => {
@@ -13,15 +13,14 @@ describe('slotOrder', () => {
     expect([...shuffled].sort((a, b) => slotOrder(a) - slotOrder(b))).toEqual(lanes);
   });
 
-  it('places Test Drive between the rental lane and Wait List', () => {
-    expect(slotOrder('RETURNS')).toBeLessThan(slotOrder('TEST_DRIVE'));
+  it('places Test Drive between the rental section and Wait List', () => {
+    expect(slotOrder('SAFEKEEPING')).toBeLessThan(slotOrder('TEST_DRIVE'));
     expect(slotOrder('TEST_DRIVE')).toBeLessThan(slotOrder('WAITLIST'));
   });
 
-  // Close Rental is a STATE inside the RETURNS lane, not a lane of its own.
-  it('has no CLOSE_RENTAL lane', () => {
-    expect(SLOT_LABELS.CLOSE_RENTAL).toBeUndefined();
-    expect(slotOrder('CLOSE_RENTAL')).toBe(slotOrder('SOMETHING_ELSE'));
+  it('orders the rental section Open → Close → Safekeeping', () => {
+    expect(slotOrder('OPEN_RENTAL')).toBeLessThan(slotOrder('CLOSE_RENTAL'));
+    expect(slotOrder('CLOSE_RENTAL')).toBeLessThan(slotOrder('SAFEKEEPING'));
   });
 
   it('sorts an unknown lane last', () => {
@@ -36,7 +35,9 @@ describe('SLOT_LABELS', () => {
     for (const lane of [...TIMED, ...UNTIMED]) {
       expect(SLOT_LABELS[lane]).toBeTruthy();
     }
-    expect(SLOT_LABELS.RETURNS).toBe('Open / Close Rental');
+    expect(SLOT_LABELS.OPEN_RENTAL).toBe('Open Rental');
+    expect(SLOT_LABELS.CLOSE_RENTAL).toBe('Close Rental');
+    expect(SLOT_LABELS.SAFEKEEPING).toBe('Safekeeping Vehicle');
     expect(SLOT_LABELS.TEST_DRIVE).toBe('Test Drive / Self Drive');
   });
 });

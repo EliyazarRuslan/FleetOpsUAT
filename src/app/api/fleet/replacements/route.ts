@@ -588,9 +588,8 @@ export async function PATCH(request: NextRequest) {
           if (result.rowsAffected[0] === 0) {
             console.log(`[replacement sync] No detailing job found for ${replacementFor}`);
           }
-          // Open Rental → Close Rental for any rental-lane job that now
-          // carries this plate. History line only — the state is derived
-          // from the plate itself (@/lib/rentalState).
+          // Open Rental → Close Rental: any Open Rental job that now carries
+          // this plate moves lanes (@/server/detailing/rentalState).
           await recordRentalStateFlip({
             jobIds: await findRentalLaneJobsByCover(pool, String(selfVehicle)),
             to: 'CLOSE_RENTAL',

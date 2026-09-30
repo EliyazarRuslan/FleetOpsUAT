@@ -12,7 +12,7 @@ import { SLOT_LIMITS } from '@/lib/detailingSlots';
 export const MIN_SLOT_CAPACITY = 1;
 export const MAX_SLOT_CAPACITY = 30;
 
-/** Only the timed lanes carry a capacity — RETURNS/WAITLIST/BREAKDOWN stay uncapped. */
+/** Only the timed lanes carry a capacity — the rental section, WAITLIST and BREAKDOWN stay uncapped. */
 export function isCapacitySlot(slot: string): boolean {
   return Object.hasOwn(SLOT_LIMITS, slot);
 }

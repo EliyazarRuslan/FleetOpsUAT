@@ -2,6 +2,7 @@
 
 import KpiCard from './KpiCard';
 import { TIMED_SLOT_META } from '../_lib/constants';
+import { rentalLaneBuckets } from '@/lib/rentalState';
 
 interface SummaryStripProps {
   summary: { total: number; picCount: number; completed: number };
@@ -20,7 +21,10 @@ interface SummaryStripProps {
 
 /** KPI rail rendered above the search bar. Two layouts share the same KpiCard. */
 export default function SummaryStrip({ summary, detail, waitlistCount, breakdownCount, readyReturnCount, isSaving, onTotalClick, onSlotClick, onWaitlistClick, onOpenRentalClick, onBreakdownClick, onReadyReturnClick }: SummaryStripProps) {
-  const openRentalCount = (detail?.slots.RETURNS ?? []).length;
+  // Open Rental lane only (legacy RETURNS rows without a plate count too).
+  const openRentalCount = rentalLaneBuckets(
+    (detail?.slots ?? {}) as Record<string, { replacementVehicle?: string | null }[]>,
+  ).OPEN_RENTAL.length;
   return (
     <>
       {/* Narrow viewports (<md): responsive grid that expands from 2-up

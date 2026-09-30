@@ -5,7 +5,10 @@ const SLOT_LABEL: Record<string, string> = {
   '0930': '0930 – 1000',
   '1130': '1130 – 1200',
   '1330': '1330 – 1400',
-  RETURNS: 'Returns',
+  OPEN_RENTAL: 'Open Rental',
+  CLOSE_RENTAL: 'Close Rental',
+  SAFEKEEPING: 'Safekeeping Vehicle',
+  RETURNS: 'Open / Close Rental',
   WAITLIST: 'Wait List',
 };
 

@@ -221,9 +221,9 @@ export async function POST(request: NextRequest) {
       if (result.rowsAffected[0] === 0) {
         console.log(`[availability assign] No detailing job found for ${replacementFor}`);
       }
-      // Open Rental → Close Rental. The state is derived from the plate we
-      // just wrote (@/lib/rentalState), so this only records the history line
-      // — and only for jobs sitting in the rental lane.
+      // Open Rental → Close Rental: an Open Rental job that now carries this
+      // plate moves lanes (@/server/detailing/rentalState). Safekeeping and
+      // non-rental lanes are untouched.
       await recordRentalStateFlip({
         jobIds: await findRentalLaneJobsByCover(pool, vehicleNo),
         to: 'CLOSE_RENTAL',

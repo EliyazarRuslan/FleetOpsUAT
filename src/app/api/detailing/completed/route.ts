@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
+import { RENTAL_SECTION_SQL_LIST } from '@/lib/rentalState';
 
 type Row = {
   id: string;
@@ -42,12 +43,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const reqList = pool.request();
     const reqCount = pool.request();
 
-    // Completed detailing/servicing jobs only. Open Rental (RETURNS) lives
+    // Completed detailing/servicing jobs only. The rental section (Open /
+    // Close Rental, Safekeeping, legacy RETURNS) lives
     // on the rentals pages; recovery/breakdown (BREAKDOWN / CRSR) lives on
     // Recovery Completed.
     const dCond: string[] = [
       "j.status = 'COMPLETED'",
-      "(j.time_slot IS NULL OR (j.time_slot <> 'RETURNS' AND j.time_slot <> 'BREAKDOWN'))",
+      `(j.time_slot IS NULL OR j.time_slot NOT IN (${RENTAL_SECTION_SQL_LIST}, 'BREAKDOWN'))`,
       "(j.detail_id IS NULL OR j.detail_id NOT LIKE 'CRSR%')",
     ];
 

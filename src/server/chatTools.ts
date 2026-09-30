@@ -80,7 +80,7 @@ async function getDetailingJobs(date: string): Promise<unknown> {
              status, task_status, job_time, replacement_vehicle
       FROM fc_detailing_jobs
       WHERE job_date = @date AND (status IS NULL OR status <> 'COMPLETED')
-      ORDER BY CASE time_slot WHEN '0930' THEN 1 WHEN '1130' THEN 2 WHEN '1330' THEN 3 WHEN 'RETURNS' THEN 4 WHEN 'WAITLIST' THEN 5 ELSE 6 END
+      ORDER BY CASE time_slot WHEN '0930' THEN 1 WHEN '1130' THEN 2 WHEN '1330' THEN 3 WHEN 'OPEN_RENTAL' THEN 4 WHEN 'CLOSE_RENTAL' THEN 4 WHEN 'SAFEKEEPING' THEN 4 WHEN 'RETURNS' THEN 4 WHEN 'WAITLIST' THEN 5 ELSE 6 END
     `);
   return { date, count: result.recordset.length, jobs: result.recordset };
 }

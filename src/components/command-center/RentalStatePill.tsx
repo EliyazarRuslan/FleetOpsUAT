@@ -1,10 +1,21 @@
-import { rentalStateOf, RENTAL_STATE_LABEL } from '@/lib/rentalState';
+import { rentalStateOf, RENTAL_STATE_LABEL, type RentalState } from '@/lib/rentalState';
+
+const TONE: Record<RentalState, string> = {
+  OPEN_RENTAL: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  CLOSE_RENTAL: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  SAFEKEEPING: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
+};
+
+const TITLE: Record<RentalState, (plate: string | null | undefined) => string> = {
+  OPEN_RENTAL: () => 'Open Rental — assigning a replacement moves it to Close Rental',
+  CLOSE_RENTAL: (plate) => (plate ? `Close Rental — replacement ${plate} is on this job` : 'Close Rental'),
+  SAFEKEEPING: () => 'Safekeeping — vehicle held for the customer',
+};
 
 /**
- * Open Rental / Close Rental pill — one chip for every command-center surface
- * (BacklogRail, JobDetailExpanded) so the same job reads identically on both.
- * State is derived from the job's replacement vehicle — see @/lib/rentalState
- * for why there is no column.
+ * Open Rental / Close Rental / Safekeeping pill — one chip for every
+ * command-center surface (rail rows, job detail header) so the same job reads
+ * identically on both. The lane decides the state (@/lib/rentalState).
  */
 export default function RentalStatePill({
   timeSlot,
@@ -15,19 +26,10 @@ export default function RentalStatePill({
 }) {
   const state = rentalStateOf({ timeSlot, replacementVehicle });
   if (!state) return null;
-  const closed = state === 'CLOSE_RENTAL';
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${
-        closed
-          ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
-          : 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]'
-      }`}
-      title={
-        closed
-          ? `Close Rental — replacement ${replacementVehicle} is on this job`
-          : 'Open Rental — assigning a replacement closes the rental'
-      }
+      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${TONE[state]}`}
+      title={TITLE[state](replacementVehicle)}
     >
       {RENTAL_STATE_LABEL[state]}
     </span>

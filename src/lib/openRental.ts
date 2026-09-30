@@ -51,6 +51,9 @@ export function isOpenRentalDetailingJob(job: {
   const slot = (job.timeSlot ?? '').trim().toUpperCase();
   return (
     purpose === 'open rental' ||
-    (slot === 'RETURNS' && scope.includes('rental'))
+    // Open or Close Rental lane (a replacement moves Open → Close, and the
+    // close-rental check-in must still find the job) or the pre-split RETURNS.
+    // Safekeeping is never a rental handoff.
+    (['OPEN_RENTAL', 'CLOSE_RENTAL', 'RETURNS'].includes(slot) && scope.includes('rental'))
   );
 }
