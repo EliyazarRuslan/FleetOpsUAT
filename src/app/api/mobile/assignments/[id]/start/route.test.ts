@@ -57,6 +57,7 @@ const JOB = {
   time_slot: '0930',
   last_servicing_mileage: '79,858',
   vehicle_number: 'GBN2441A',
+  replacement_last_servicing_mileage: null,
 };
 
 function poolFor(job: Record<string, unknown> = JOB) {
@@ -176,5 +177,88 @@ describe('POST /api/mobile/assignments/[id]/start — dashboard reading', () => 
     const res = await POST(startReq({ reading: { ...READING, odometer: 70000 } }), { params });
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('MILEAGE_BELOW_SERVICE');
+  });
+});
+
+describe('POST /api/mobile/assignments/[id]/start — replacement vehicle reading', () => {
+  const READING = { odometer: 40100, energy: 'EV', batteryPct: 80, photoTakenAt: null, clientReadingId: 'rd_repl_1' };
+  const WITH_REPL = { ...JOB, replacement_decision: null, replacement_vehicle: 'GBR1001R', replacement_last_servicing_mileage: '38,000' };
+
+  it('stores a REPLACEMENT START check against the replacement plate and leaves the job mileage alone', async () => {
+    const { pool, calls } = poolFor(WITH_REPL);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: READING, readingRole: 'REPLACEMENT' }), { params });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.currentMileage).toBeUndefined();
+    expect(updateCall(calls)?.inputs.currentMileage).toBeNull();
+    expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      role: 'REPLACEMENT', checkpoint: 'START', vehicleNo: 'GBR1001R',
+      input: expect.objectContaining({ odometer: 40100, batteryPct: 80 }),
+    }));
+  });
+
+  it('floors a REPLACEMENT reading at the replacement\'s last servicing mileage, not the customer\'s', async () => {
+    const { pool } = poolFor(WITH_REPL);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: { ...READING, odometer: 37000 }, readingRole: 'REPLACEMENT' }), { params });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.code).toBe('MILEAGE_BELOW_SERVICE');
+    expect(body.error).toMatch(/38,000/);
+  });
+
+  it('starts WITHOUT the reading when the plate is gone (queued replay must not strand the visit)', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { pool, calls } = poolFor({ ...JOB, replacement_decision: 'NEEDED' });
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: READING, readingRole: 'REPLACEMENT' }), { params });
+    expect(res.status).toBe(200);
+    expect(updateCall(calls)?.inputs.currentMileage).toBeNull();
+    expect(m.saveReading).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/replacement reading dropped/));
+    error.mockRestore();
+  });
+
+  it('never writes the job mileage for a REPLACEMENT request, even if currentMileage is also sent', async () => {
+    const { pool, calls } = poolFor(WITH_REPL);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: READING, readingRole: 'REPLACEMENT', currentMileage: 40100 }), { params });
+    expect(res.status).toBe(200);
+    expect(updateCall(calls)?.inputs.currentMileage).toBeNull();
+  });
+
+  it('a REPLACEMENT role without a reading is ignored (plain start)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { pool, calls } = poolFor(WITH_REPL);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ readingRole: 'REPLACEMENT' }), { params });
+    expect(res.status).toBe(200);
+    expect(updateCall(calls)?.inputs.currentMileage).toBeNull();
+    expect(m.saveReading).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('accepts any replacement reading when the replacement has no service record', async () => {
+    const { pool } = poolFor({ ...WITH_REPL, replacement_last_servicing_mileage: null });
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: { ...READING, odometer: 12 }, readingRole: 'REPLACEMENT' }), { params });
+    expect(res.status).toBe(200);
+  });
+
+  it('400 on an unknown reading role', async () => {
+    const { pool } = poolFor(WITH_REPL);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: READING, readingRole: 'DRIVER' }), { params });
+    expect(res.status).toBe(400);
+  });
+
+  it('a USER role (or none) still writes the customer mileage', async () => {
+    const { pool, calls } = poolFor(WITH_REPL);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ reading: { ...READING, odometer: 81204, energy: 'FUEL', fuelEighths: 3, batteryPct: undefined }, readingRole: 'USER' }), { params });
+    expect(res.status).toBe(200);
+    expect(updateCall(calls)?.inputs.currentMileage).toBe(81204);
+    expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ role: 'USER', vehicleNo: 'GBN2441A' }));
   });
 });

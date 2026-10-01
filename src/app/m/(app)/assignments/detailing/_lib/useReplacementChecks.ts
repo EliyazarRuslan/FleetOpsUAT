@@ -132,5 +132,5 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     onSubmit: (check: DashboardCheck) => void submit(check),
   };
 
-  return { guard, sheet };
+  return { guard, sheet, tracked: isReplacementTracked(a) };
 }

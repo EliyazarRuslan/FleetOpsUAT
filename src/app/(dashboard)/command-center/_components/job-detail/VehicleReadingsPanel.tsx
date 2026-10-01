@@ -14,7 +14,8 @@ const POINT_LABEL: Record<ReadingView['checkpoint'], string> = {
 function ReadingRow({ r }: { r: ReadingView }) {
   const stale = isStalePhoto(r.photoTakenAt, r.capturedAt);
   const who = r.role === 'USER' ? 'Customer vehicle' : 'Replacement';
-  const point = `${POINT_LABEL[r.checkpoint]}${r.role === 'USER' && r.visitSeq ? ` · visit ${String(r.visitSeq).padStart(2, '0')}` : ''}`;
+  // START checks are per visit for either vehicle (the CCR may read the replacement at Start).
+  const point = `${POINT_LABEL[r.checkpoint]}${r.checkpoint === 'START' && r.visitSeq ? ` · visit ${String(r.visitSeq).padStart(2, '0')}` : ''}`;
   return (
     <li className="flex items-center gap-3 border-t border-[var(--color-warm-border)] py-2 first:border-t-0">
       {r.photoUrl ? (
@@ -59,7 +60,7 @@ function ReadingRow({ r }: { r: ReadingView }) {
 /**
  * Dashboard checks filed from mobile for this job — mileage, fuel / battery
  * and the dashboard photo for the customer vehicle (each visit Start) and the
- * replacement (handover, return), with the replacement's km driven and fuel
+ * replacement (Start when the CCR is with it, handover, return), with the replacement's km driven and fuel
  * used once it is back. Read-only.
  */
 export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {

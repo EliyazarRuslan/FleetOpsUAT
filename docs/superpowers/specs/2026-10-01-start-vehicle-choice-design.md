@@ -35,8 +35,11 @@ Jobs without a tracked replacement skip the picker — same as today.
   mileage. `fc_detailing_jobs.current_mileage` is **not** touched — that
   column is the customer vehicle's reading.
 - `USER` → unchanged behaviour.
-- A `REPLACEMENT` role on a job with no replacement plate → 409
-  `NO_REPLACEMENT`.
+- A `REPLACEMENT` reading on a job whose replacement plate is gone (cleared
+  between an offline Start and its replay) → the start still goes through
+  **without** the reading, logged with `console.error`. A queued start must
+  never be stranded behind a reading (same stance as the mileage gate). A
+  `readingRole` without a `reading` is ignored.
 - **Option A (decided):** the replacement's START reading is a separate
   checkpoint. The HANDOVER and RETURN gates are unchanged and still fire
   later; handover→return usage stays accurate.
@@ -62,4 +65,5 @@ plate when the reading is for the replacement.
 startPayload role field; offline start body carries `readingRole`; picker
 renders both plates and reports the choice; start route: REPLACEMENT saves
 the right role/plate/floor and leaves `current_mileage` null, 409 without a
-plate; panel label for a replacement START row.
+plate, starts without the reading when the plate is gone, ignores a role
+without a reading; panel label for a replacement START row.

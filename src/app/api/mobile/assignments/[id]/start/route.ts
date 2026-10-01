@@ -6,7 +6,7 @@ import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/w
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { callerMayStartRecoveryJob, pairIsMine } from '@/server/recoveries/recoveryStartGate';
 import { parseMileage, formatKm } from '@/lib/mileage';
-import { readingInputSchema, type ReadingInput } from '@/lib/vehicleReadings';
+import { readingInputSchema, type ReadingInput, type ReadingRole } from '@/lib/vehicleReadings';
 import { saveReading } from '@/server/vehicleReadings/store';
 
 /**
@@ -36,7 +36,20 @@ import { saveReading } from '@/server/vehicleReadings/store';
  * the key comes from a pre-mileage client (cached app shell, or a Start
  * queued offline before this shipped) — accepted, so those runners are not
  * stranded; the mobile form is the gate that requires it.
+ *
+ * Which vehicle: body `readingRole` — `USER` (default; the customer vehicle)
+ * or `REPLACEMENT` when the CCR is with the replacement at Start. A
+ * REPLACEMENT reading is floored at the replacement's last servicing mileage,
+ * stored as its own START checkpoint against the replacement plate, and does
+ * NOT touch the job's current_mileage (that column is the customer vehicle's).
+ * The role only means something with a `reading`; on its own it is ignored.
+ * If the plate was cleared between an offline Start and its replay, the start
+ * still goes through without the reading (logged) — a queued start must never
+ * get stuck behind a reading, same stance as the mileage gate.
+ * Spec: docs/superpowers/specs/2026-10-01-start-vehicle-choice-design.md
  */
+
+const READING_ROLES: readonly ReadingRole[] = ['USER', 'REPLACEMENT'];
 
 export async function POST(
   request: NextRequest,
@@ -66,8 +79,21 @@ export async function POST(
       }
       reading = parsed.data;
     }
-    const mileageSent = reading != null || (body != null && typeof body === 'object' && 'currentMileage' in body);
-    const currentMileage = reading ? reading.odometer : mileageSent ? parseMileage(body?.currentMileage) : null;
+    const rawRole = body != null && typeof body === 'object' && 'readingRole' in body ? body.readingRole : 'USER';
+    if (!READING_ROLES.includes(rawRole as ReadingRole)) {
+      return NextResponse.json(
+        { success: false, error: 'Unknown vehicle for the dashboard check', code: 'READING_ROLE_INVALID' },
+        { status: 400 },
+      );
+    }
+    const readingRole = rawRole as ReadingRole;
+    let replacementReading = readingRole === 'REPLACEMENT' && reading != null;
+    // The job's current mileage is the CUSTOMER vehicle's odometer only — a
+    // replacement request never writes it, whatever else the body carries.
+    const mileageSent = replacementReading
+      ? false
+      : reading != null || (body != null && typeof body === 'object' && 'currentMileage' in body);
+    const currentMileage = reading && !replacementReading ? reading.odometer : mileageSent ? parseMileage(body?.currentMileage) : null;
     if (mileageSent && currentMileage == null) {
       return NextResponse.json(
         { success: false, error: 'Current mileage must be a whole number of km', code: 'MILEAGE_INVALID' },
@@ -103,11 +129,14 @@ export async function POST(
         time_slot: string | null;
         last_servicing_mileage: string | null;
         vehicle_number: string | null;
+        replacement_last_servicing_mileage: string | null;
       }>(
         `SELECT j.replacement_decision, j.replacement_vehicle, j.workshop_scopes, j.time_slot,
-                j.vehicle_number, fl.last_servicing_mileage
+                j.vehicle_number, fl.last_servicing_mileage,
+                rfl.last_servicing_mileage AS replacement_last_servicing_mileage
          FROM fc_detailing_jobs j
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.vehicle_number
+         LEFT JOIN fc_fleet_listing rfl ON rfl.vehicle_no = j.replacement_vehicle
          WHERE j.id = @id`,
       );
     const jobRow = jobCheck.recordset[0];
@@ -148,6 +177,26 @@ export async function POST(
       );
     }
 
+    const replacementPlate = (jobRow.replacement_vehicle ?? '').trim();
+    if (replacementReading && !replacementPlate) {
+      // Plate cleared since the CCR read it (offline replay) — start anyway,
+      // without the reading, rather than strand the queued visit on a 409.
+      console.error(`[mobile start] job ${id}: replacement reading dropped — job has no replacement vehicle`);
+      replacementReading = false;
+      reading = null;
+    }
+    const replacementServiceKm = parseMileage(jobRow.replacement_last_servicing_mileage);
+    if (replacementReading && reading && replacementServiceKm != null && reading.odometer < replacementServiceKm) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Replacement mileage cannot be less than its last servicing mileage (${formatKm(replacementServiceKm)} km)`,
+          code: 'MILEAGE_BELOW_SERVICE',
+        },
+        { status: 400 },
+      );
+    }
+
     const lastServiceKm = parseMileage(jobRow.last_servicing_mileage);
     if (currentMileage != null && lastServiceKm != null && currentMileage < lastServiceKm) {
       return NextResponse.json(
@@ -159,7 +208,7 @@ export async function POST(
         { status: 400 },
       );
     }
-    if (!mileageSent && !isRecoveryLane) {
+    if (!mileageSent && !replacementReading && !isRecoveryLane) {
       console.warn(`[mobile start] job ${id} started without a mileage reading (pre-mileage client)`);
     }
 
@@ -237,14 +286,14 @@ export async function POST(
         .query(`UPDATE fc_detailing_jobs SET workshop_scopes = @scopes WHERE id = @id`);
     }
 
-    // ── Dashboard check for the customer vehicle (this visit's START) ─────
+    // ── Dashboard check at this visit's START — customer or replacement ───
     if (reading) {
       await saveReading(pool, {
         jobId: id,
         visitSeq: target?.seq ?? null,
-        role: 'USER',
+        role: readingRole,
         checkpoint: 'START',
-        vehicleNo: jobRow.vehicle_number,
+        vehicleNo: replacementReading ? replacementPlate : jobRow.vehicle_number,
         input: reading,
         mobileUserId: mobileUser.id,
         capturedBy: attendedBy,
@@ -275,7 +324,7 @@ export async function POST(
             sql.NVarChar(1000),
             `${startedScope ? `Started: ${startedScope} — ${attendedBy}` : `Started by ${attendedBy}`}${
               currentMileage != null ? ` · ${formatKm(currentMileage)} km` : ''
-            }`,
+            }${replacementReading && reading ? ` · replacement ${replacementPlate} ${formatKm(reading.odometer)} km` : ''}`,
           )
           .query(`
             INSERT INTO fc_runner_token_events (

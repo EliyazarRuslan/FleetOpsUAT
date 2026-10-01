@@ -10,6 +10,8 @@ import { rejectedPhotoMessage, type PickedPhoto, type RejectedPhoto } from '@/li
 import { setFlash } from '@/lib/mobile/flash';
 import { uploadDetailingPhotos, uploadDetailingPhotosDetailed } from './_lib/uploadDetailingPhotos';
 import { startPayload, uploadStartCheckPhoto } from './_lib/startCheck';
+import { startSheetVehicleProps } from './_lib/startSheet';
+import StartVehiclePicker from './_components/start/StartVehiclePicker';
 import { hydrateDraft, splitJobTypes } from './_lib/draftHydration';
 import { loadDetailingCard } from './_lib/loadDetailingCard';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
@@ -27,7 +29,7 @@ import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { startJobOrQueue } from '@/lib/offline/jobStart';
 import DashboardCheckSheet, { type DashboardCheck } from './_components/mileage/DashboardCheckSheet';
 import { pickReplacementCard, useReplacementChecks, type ReplacementCardFields } from './_lib/useReplacementChecks';
-import { energyFor } from '@/lib/vehicleReadings';
+import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
 import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
 import { clearStableClientId } from '@/lib/offline/clientId';
@@ -146,7 +148,13 @@ export default function DetailingFormPage() {
   // Odometer for the Start gate — see useStartMileage.
   const mileage = useStartMileage();
   const { hydrate: hydrateMileage } = mileage;
-  // Replacement fields from the job card — feeds useReplacementChecks.
+  // Which vehicle the Start check reads — the CCR picks when the job has a
+  // tracked replacement (spec 2026-10-01); customer vehicle otherwise.
+  const [startRole, setStartRole] = useState<ReadingRole>('USER');
+  const [startPickerOpen, setStartPickerOpen] = useState(false);
+  // Replacement fields from the job card — feeds useReplacementChecks. Set in
+  // the same prefill batch as `prefillLoading` — the once-per-load auto-start
+  // effect reads `replacementTracked` from that render, so keep it batched.
   const [replacementCard, setReplacementCard] = useState<ReplacementCardFields>({});
   // Per-visit Collected state — CCR physically collected the vehicle.
   const [visitCollected, setVisitCollected] = useState<boolean | null>(null);
@@ -359,7 +367,7 @@ export default function DetailingFormPage() {
   }
 
   // Replacement dashboard checks (handover / return) — see useReplacementChecks.
-  const { guard: guardReplacement, sheet: replacementSheet } = useReplacementChecks({
+  const { guard: guardReplacement, sheet: replacementSheet, tracked: replacementTracked } = useReplacementChecks({
     assignmentId,
     replacementVehicle: form.replacementVehicle,
     replacementFuelType: form.replacementFuelType,
@@ -591,7 +599,7 @@ export default function DetailingFormPage() {
   // the clock only when blank, so "now" locally matches what the replay will
   // persist on a job that was never clocked.
   async function handleStart(check?: DashboardCheck) {
-    const payload = startPayload(check);
+    const payload = startPayload(check, startRole);
     if (starting) return;
     setSubmitError('');
     setStarting(true);
@@ -607,8 +615,11 @@ export default function DetailingFormPage() {
       // Sent or queued, the reading is now this visit's — the queued start
       // replays it with the same body. The dashboard photo follows, tagged
       // with the reading id (queued behind the start when offline).
+      // Only a customer reading is the job's mileage (the vehicle-section
+      // view); a replacement reading carries none, so close the sheet here.
       mileage.record(payload.currentMileage);
-      uploadStartCheckPhoto(check, form.vehicleNumber, assignmentId);
+      if (check) mileage.closeSheet();
+      uploadStartCheckPhoto(check, startRole === 'REPLACEMENT' ? form.replacementVehicle : form.vehicleNumber, assignmentId);
       if (outcome.status === 'sent') {
         applyStart(outcome.data);
         return;
@@ -633,7 +644,22 @@ export default function DetailingFormPage() {
   // Every visit Start needs an odometer reading except on the recovery lane,
   // where the SRT moves before reaching the vehicle.
   const mileageRequired = notStarted && !isRecoveryLane;
-  const openStart = () => (mileageRequired ? mileage.openSheet() : void handleStart());
+  // With a tracked replacement the CCR first picks which vehicle they are with.
+  const openStart = () => {
+    if (!mileageRequired) return void handleStart();
+    if (replacementTracked) return setStartPickerOpen(true);
+    setStartRole('USER');
+    mileage.openSheet();
+  };
+  const pickStartVehicle = (role: ReadingRole) => {
+    setStartRole(role);
+    setStartPickerOpen(false);
+    mileage.openSheet();
+  };
+  const startSheetVehicle = startSheetVehicleProps(startRole, {
+    customer: { vehicleNumber: form.vehicleNumber, fuelType: form.fuelType, service: mileage.service, jobKm: mileage.jobKm },
+    replacement: { vehicleNumber: form.replacementVehicle, fuelType: form.replacementFuelType, card: replacementCard },
+  });
 
   // The job starts the moment the CCR opens it — no Start Job press. Where a
   // reading is required the Start sheet opens instead (Start fires from it). Fires
@@ -1363,18 +1389,19 @@ export default function DetailingFormPage() {
       />
       )}
 
+      <StartVehiclePicker
+        isOpen={startPickerOpen}
+        onClose={() => setStartPickerOpen(false)}
+        customer={{ vehicleNumber: form.vehicleNumber, vehicleModel: form.vehicleModel }}
+        replacement={{ vehicleNumber: form.replacementVehicle, vehicleModel: form.replacementVehicleModel }}
+        onPick={pickStartVehicle}
+      />
       <DashboardCheckSheet
+        // Remount on a vehicle switch so a half-filled check never carries over.
+        key={startRole}
         isOpen={mileage.sheetOpen}
         onClose={mileage.closeSheet}
-        eyebrow="Start visit · Customer vehicle"
-        vehicleNumber={form.vehicleNumber}
-        energy={energyFor(form.fuelType)}
-        floorKm={mileage.service.last}
-        lastServiceKm={mileage.service.last}
-        lastServiceDate={mileage.service.lastDate}
-        nextServiceKm={mileage.service.next}
-        previousKm={mileage.jobKm}
-        previousLabel="Previous visit"
+        {...startSheetVehicle}
         confirmLabel="Start Job"
         busyLabel="Starting…"
         busy={starting}

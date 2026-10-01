@@ -45,7 +45,7 @@
  */
 
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
-import type { ReadingInput } from '@/lib/vehicleReadings';
+import type { ReadingInput, ReadingRole } from '@/lib/vehicleReadings';
 import { MobileApiError } from '@/lib/mobile/client';
 import { submitOrQueue } from './submitOrQueue';
 
@@ -104,7 +104,7 @@ export async function checkInOrQueue(assignmentId: string): Promise<'sent' | 'qu
  */
 export async function startJobOrQueue(
   assignmentId: string,
-  opts: { visitKey?: string; currentMileage?: number; reading?: ReadingInput } = {},
+  opts: { visitKey?: string; currentMileage?: number; reading?: ReadingInput; readingRole?: ReadingRole } = {},
 ): Promise<StartJobOutcome> {
   const checkIn = await checkInOrQueue(assignmentId);
   const outcome = await submitOrQueue<StartJobResponse>({
@@ -112,9 +112,11 @@ export async function startJobOrQueue(
     url: `/api/mobile/assignments/${encodeURIComponent(assignmentId)}/start`,
     body: {
       ...(opts.currentMileage != null ? { currentMileage: opts.currentMileage } : {}),
-      // The customer vehicle's dashboard check (mileage + fuel/EV); its photo
-      // uploads separately, tagged with reading.clientReadingId.
+      // The dashboard check (mileage + fuel/EV) and which vehicle it reads —
+      // customer (USER, default) or the replacement; its photo uploads
+      // separately, tagged with reading.clientReadingId.
       ...(opts.reading ? { reading: opts.reading } : {}),
+      ...(opts.reading && opts.readingRole ? { readingRole: opts.readingRole } : {}),
     },
     kind: START_KIND,
     conflictOn409: true,

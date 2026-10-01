@@ -1,10 +1,25 @@
 import { getMobileToken } from '@/lib/mobile/client';
+import type { ReadingInput, ReadingRole } from '@/lib/vehicleReadings';
 import type { DashboardCheck } from '../_components/mileage/DashboardCheckSheet';
 import { uploadReadingPhoto } from './uploadDetailingPhotos';
 
-/** Start body additions for a visit Start: the mileage and the full dashboard check. */
-export function startPayload(check?: DashboardCheck): { currentMileage?: number; reading?: DashboardCheck['reading'] } {
-  return check ? { currentMileage: check.reading.odometer, reading: check.reading } : {};
+/** Start body additions for a visit Start: the dashboard check and which vehicle it reads. */
+export interface StartBody {
+  currentMileage?: number;
+  reading?: ReadingInput;
+  readingRole?: ReadingRole;
+}
+
+/**
+ * The Start body for a check. `currentMileage` is only the customer vehicle's
+ * — a REPLACEMENT reading must not update the job's current mileage, so it
+ * rides as the reading alone with its role.
+ */
+export function startPayload(check?: DashboardCheck, role: ReadingRole = 'USER'): StartBody {
+  if (!check) return {};
+  return role === 'USER'
+    ? { currentMileage: check.reading.odometer, reading: check.reading, readingRole: 'USER' }
+    : { reading: check.reading, readingRole: 'REPLACEMENT' };
 }
 
 /**

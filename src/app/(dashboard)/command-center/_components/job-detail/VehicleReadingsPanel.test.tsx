@@ -33,6 +33,12 @@ describe('VehicleReadingsPanel', () => {
     expect(screen.getAllByRole('link', { name: /Dashboard photo/ })).toHaveLength(2);
   });
 
+  it('labels a replacement read at Start with its visit number', async () => {
+    renderWith([row({ role: 'REPLACEMENT', checkpoint: 'START', visitSeq: 2, vehicleNo: 'GBJ5048D', odometer: 5012 })]);
+    expect(await screen.findByText(/Start · visit 02/)).toBeTruthy();
+    expect(screen.getByText(/^Replacement/)).toBeTruthy();
+  });
+
   it('says when nothing is filed yet', async () => {
     renderWith([]);
     expect(await screen.findByText('No dashboard checks filed yet.')).toBeTruthy();

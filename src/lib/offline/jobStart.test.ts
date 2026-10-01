@@ -98,6 +98,15 @@ describe('startJobOrQueue', () => {
     expect(submitOrQueueMock.mock.calls[1][0].body).toEqual({ currentMileage: 81204, reading });
   });
 
+  it('carries the reading role so a queued replacement check replays as one', async () => {
+    submitOrQueueMock
+      .mockResolvedValueOnce({ status: 'sent', data: {} })
+      .mockResolvedValueOnce({ status: 'sent', data: START_DATA });
+    const reading = { odometer: 40100, energy: 'EV' as const, fuelEighths: null, batteryPct: 80, photoTakenAt: null, clientReadingId: 'rd_r' };
+    await startJobOrQueue('J9', { reading, readingRole: 'REPLACEMENT' });
+    expect(submitOrQueueMock.mock.calls[1][0].body).toEqual({ reading, readingRole: 'REPLACEMENT' });
+  });
+
   it('sends an empty start body when no reading is given (recovery lane)', async () => {
     submitOrQueueMock
       .mockResolvedValueOnce({ status: 'sent', data: {} })
