@@ -79,7 +79,7 @@ export function seriesColor(index: number): string {
 
 export function statusColor(s: string): string {
   if (s === 'COMPLETED' || s === 'AVAILABLE' || s === 'APPROVED' || s === 'CLOSED') return CHART.emerald;
-  if (s === 'PENDING_QC' || s === 'REPLACEMENT_OUT' || s === 'PENDING' || s === 'ONGOING') return CHART.amber;
+  if (s === 'PENDING_QC' || s === 'REPLACEMENT_OUT' || s === 'PENDING' || s === 'ONGOING' || s === 'SAFEKEEPING') return CHART.amber;
   if (s === 'IN_PROGRESS' || s === 'OPEN') return CHART.sky;
   if (s === 'CANCELLED' || s === 'WORKSHOP' || s === 'FAILED' || s === 'REJECTED' || s === 'BREAKDOWN' || s === 'OVERDUE') return CHART.red;
   if (s === 'PENDING_CLOSE' || s === 'ADDITIONAL_QUOTE') return CHART.orange;
@@ -91,7 +91,7 @@ export function statusColor(s: string): string {
 // or an entity list (categorical palette).
 const SEMANTIC_STATUSES = new Set([
   'COMPLETED', 'AVAILABLE', 'APPROVED', 'CLOSED',
-  'PENDING_QC', 'REPLACEMENT_OUT', 'PENDING', 'ONGOING',
+  'PENDING_QC', 'REPLACEMENT_OUT', 'PENDING', 'ONGOING', 'SAFEKEEPING',
   'IN_PROGRESS', 'OPEN',
   'CANCELLED', 'WORKSHOP', 'FAILED', 'REJECTED', 'BREAKDOWN', 'OVERDUE',
   'PENDING_CLOSE', 'ADDITIONAL_QUOTE',

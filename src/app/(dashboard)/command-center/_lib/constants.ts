@@ -46,6 +46,7 @@ export const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'IN_PROGRESS', label: 'In Progress' },
   { value: 'WORKSHOP', label: 'Workshop' },
+  { value: 'SAFEKEEPING', label: 'Safekeeping' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'FAILED', label: 'Failed' },
 ];
@@ -54,6 +55,7 @@ export const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Pending',
   IN_PROGRESS: 'In Progress',
   WORKSHOP: 'Workshop',
+  SAFEKEEPING: 'Safekeeping',
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
   FAILED: 'Failed',
@@ -66,6 +68,8 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   PENDING: 'neutral',
   IN_PROGRESS: 'warning',
   WORKSHOP: 'info',
+  // Vehicle held at GBCR between legs — still an open job, like Workshop.
+  SAFEKEEPING: 'info',
   COMPLETED: 'success',
   CANCELLED: 'danger',
   FAILED: 'danger',
