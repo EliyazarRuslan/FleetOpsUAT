@@ -17,18 +17,31 @@ export interface KindRendererProps {
 }
 
 const CHIP_BASE =
-  'interactive min-h-[44px] rounded-lg border px-3 text-sm font-medium transition-colors';
-const CHIP_ON = 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-charcoal)]';
-const CHIP_OFF = 'border-[var(--color-warm-border)] bg-white text-neutral-600';
+  'interactive min-h-[44px] rounded-lg border px-3.5 font-mono text-xs font-semibold uppercase tracking-label transition-[background-color,color,box-shadow] active:scale-[0.98]';
+const CHIP_ON =
+  'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-charcoal)] shadow-[inset_0_-2px_0_var(--color-primary-dark)]';
+const CHIP_OFF = 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-neutral-400';
 
 const INPUT_CLS =
-  'interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:outline-none disabled:bg-neutral-50 disabled:text-neutral-500';
+  'interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:shadow-[0_0_0_3px_var(--color-primary-100)] focus:outline-none disabled:bg-neutral-50 disabled:text-neutral-500';
 
-export function FieldLabel({ field }: { field: VoucherField }) {
+/** "Is this answered?" — for the gold dot beside the label. */
+function isAnswered(value: VoucherFieldValue | undefined): boolean {
+  return value !== null && value !== undefined && value !== '' && value !== false;
+}
+
+export function FieldLabel({ field, value }: { field: VoucherField; value?: VoucherFieldValue }) {
+  const answered = isAnswered(value);
   return (
-    <span className="label-section mb-1.5 block">
-      {field.label}
-      {field.required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
+    <span className="mb-1.5 flex items-center gap-1.5">
+      <span
+        aria-hidden
+        className={`size-1.5 shrink-0 rounded-full transition-colors ${answered ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-warm-border)]'}`}
+      />
+      <span className="label-section">
+        {field.label}
+        {field.required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
+      </span>
     </span>
   );
 }
@@ -36,7 +49,7 @@ export function FieldLabel({ field }: { field: VoucherField }) {
 export function TextareaField({ field, text, onChange, disabled }: KindRendererProps) {
   return (
     <div>
-      <FieldLabel field={field} />
+      <FieldLabel field={field} value={text} />
       <textarea
         value={text}
         onChange={(e) => onChange(e.target.value)}
@@ -53,7 +66,7 @@ export function TextareaField({ field, text, onChange, disabled }: KindRendererP
 export function TextField({ field, text, onChange, disabled }: KindRendererProps) {
   return (
     <div>
-      <FieldLabel field={field} />
+      <FieldLabel field={field} value={text} />
       <input
         type={field.kind === 'number' ? 'number' : field.kind}
         inputMode={field.kind === 'number' ? 'decimal' : undefined}
@@ -99,7 +112,7 @@ export function QtyField({ field, value, text, onChange, disabled }: KindRendere
   const step = (delta: number) => onChange(Math.max(0, count + delta));
   return (
     <div>
-      <FieldLabel field={field} />
+      <FieldLabel field={field} value={value} />
       <div className="inline-flex items-stretch overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
         <button
           type="button"
@@ -110,7 +123,7 @@ export function QtyField({ field, value, text, onChange, disabled }: KindRendere
         >
           −
         </button>
-        <span className="flex min-w-[3rem] items-center justify-center border-x border-[var(--color-warm-border)] text-base font-semibold tabular-nums text-[var(--color-charcoal)]">
+        <span className="flex min-w-[3.25rem] items-center justify-center border-x border-[var(--color-warm-border)] font-mono text-lg font-semibold tabular-nums text-[var(--color-charcoal)]">
           {count}
         </span>
         <button
@@ -131,8 +144,8 @@ export function FuelField({ field, text, onChange, disabled }: KindRendererProps
   const index = FUEL_LEVELS.indexOf(text as (typeof FUEL_LEVELS)[number]);
   return (
     <div>
-      <FieldLabel field={field} />
-      <div className="grid grid-cols-9 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+      <FieldLabel field={field} value={text} />
+      <div className="grid grid-cols-9 overflow-hidden rounded-lg border border-[var(--color-charcoal)] bg-white shadow-[inset_0_2px_4px_rgba(28,28,30,0.08)]">
         {FUEL_LEVELS.map((level, i) => {
           const lit = index >= 0 && i <= index;
           return (
@@ -145,11 +158,13 @@ export function FuelField({ field, text, onChange, disabled }: KindRendererProps
               disabled={disabled}
               aria-pressed={i === index}
               aria-label={`Fuel level ${level}`}
-              className={`interactive min-h-[44px] border-l border-[var(--color-warm-border)] text-3xs font-semibold first:border-l-0 ${
+              className={`interactive min-h-[44px] border-l border-[var(--color-warm-border)] font-mono text-3xs font-bold first:border-l-0 ${
                 lit
                   ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
                   : 'bg-white text-neutral-400'
-              } ${i === index ? 'ring-1 ring-inset ring-[var(--color-primary-dark)]' : ''}`}
+              } ${i === index ? 'shadow-[inset_0_-3px_0_var(--color-primary-dark)]' : ''} ${
+                i === 0 || i === FUEL_LEVELS.length - 1 ? 'text-[0.7rem]' : ''
+              }`}
             >
               {level}
             </button>
@@ -163,7 +178,7 @@ export function FuelField({ field, text, onChange, disabled }: KindRendererProps
 export function EvField({ field, text, onChange, disabled }: KindRendererProps) {
   return (
     <div>
-      <FieldLabel field={field} />
+      <FieldLabel field={field} value={text} />
       <div className="flex flex-wrap gap-2">
         {EV_LEVELS.map((level) => (
           <button
@@ -188,7 +203,7 @@ export function SelectField({ field, text, detail, onChange, onDetailChange, dis
   const options = field.options ?? [];
   return (
     <div>
-      <FieldLabel field={field} />
+      <FieldLabel field={field} value={text} />
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <button

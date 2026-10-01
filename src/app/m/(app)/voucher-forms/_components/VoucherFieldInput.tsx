@@ -72,7 +72,7 @@ export default function VoucherFieldInput({
   if (readOnly) {
     return (
       <div>
-        <FieldLabel field={field} />
+        <FieldLabel field={field} value={value} />
         <p className="text-sm text-[var(--color-charcoal)]">{readOnlyText(field, value, detail)}</p>
       </div>
     );

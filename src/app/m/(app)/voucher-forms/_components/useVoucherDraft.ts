@@ -84,6 +84,8 @@ export interface VoucherDraftState {
   /** The voucher left DRAFT on the server while this device still had it open (signed/voided elsewhere). */
   locked: boolean;
   handleChange: (key: string, value: VoucherFieldValue) => void;
+  /** Several fields in one edit (e.g. a section's "All OK") — one state update, one autosave. */
+  handleChanges: (patch: Record<string, VoucherFieldValue>) => void;
 }
 
 /**
@@ -348,9 +350,9 @@ export function useVoucherDraft(
     }
   }
 
-  function handleChange(key: string, value: VoucherFieldValue) {
+  function handleChanges(patch: Record<string, VoucherFieldValue>) {
     dirtyRef.current = true;
-    const next = { ...formData, [key]: value };
+    const next = { ...formData, ...patch };
     setFormData(next);
     setHasPendingEdit(true);
     // Any edit invalidates the last save's status, whether it landed live or offline.
@@ -362,5 +364,9 @@ export function useVoucherDraft(
     saveTimer.current = setTimeout(() => void save(next), AUTOSAVE_DELAY_MS);
   }
 
-  return { formData, isDraft, saving, savedFlash, savedOffline, saveError, locked, handleChange };
+  function handleChange(key: string, value: VoucherFieldValue) {
+    handleChanges({ [key]: value });
+  }
+
+  return { formData, isDraft, saving, savedFlash, savedOffline, saveError, locked, handleChange, handleChanges };
 }

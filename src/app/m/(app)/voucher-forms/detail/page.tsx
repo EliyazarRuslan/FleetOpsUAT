@@ -15,6 +15,8 @@ import type {
   VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
 import VoucherSectionCard from '../_components/VoucherSectionCard';
+import VoucherMasthead from '../_components/VoucherMasthead';
+import { sectionStage } from '../_components/voucherLegs';
 import SignatureSlotCard from '../_components/SignatureSlotCard';
 import VoucherEditorHeader from '../_components/VoucherEditorHeader';
 import VoucherEditorFooter from '../_components/VoucherEditorFooter';
@@ -164,6 +166,8 @@ export default function VoucherFormEditorPage() {
       />
 
       <div className="flex-1 space-y-3 p-4 pb-8">
+        <VoucherMasthead template={template} form={form} formData={draft.formData} />
+
         {draft.saveError && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {draft.saveError}
@@ -177,6 +181,9 @@ export default function VoucherFormEditorPage() {
             index={i + 1}
             data={draft.formData}
             onChange={draft.handleChange}
+            onChangeMany={draft.handleChanges}
+            stage={sectionStage(section, template, form.signatures)}
+            delayMs={80 + i * 60}
             readOnly={readOnly}
           />
         ))}
@@ -225,12 +232,15 @@ function SignaturesSection({
 }) {
   if (slots.length === 0) return null;
   return (
-    <section className="space-y-3 pt-2">
-      <div className="flex items-center gap-2">
-        <span className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+    <section className="animate-voucher-rise space-y-3 pt-2" style={{ animationDelay: '320ms' }}>
+      <div className="flex items-center gap-3">
+        <span className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
           Signatures
         </span>
         <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
+        <span className="font-mono text-3xs text-neutral-500">
+          {[...signatureBySlot.keys()].filter((k) => slots.some((s) => s.slot.key === k)).length}/{slots.length} signed
+        </span>
       </div>
 
       {slots.map((entry) => (

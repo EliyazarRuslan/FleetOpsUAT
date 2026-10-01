@@ -1,14 +1,9 @@
 'use client';
 
-import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
-import StatusBadge from '@/components/ui/StatusBadge';
-import type {
-  VehicleVoucherForm,
-  VoucherFormData,
-  VoucherTemplate,
-} from '@/lib/vehicleVouchers/types';
+import type { VehicleVoucherForm, VoucherFormData, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { sectionProgress } from './formHelpers';
+import { sectionAnchorId, sectionStage, type SectionStage } from './voucherLegs';
 
 interface VoucherEditorHeaderProps {
   template: VoucherTemplate;
@@ -22,16 +17,34 @@ interface VoucherEditorHeaderProps {
   onBack: () => void;
 }
 
-/** Autosave indicator copy — blank once neither state applies. */
-function saveStatusLabel(saving: boolean, savedFlash: boolean, savedOffline: boolean): string {
-  if (saving) return 'Saving…';
-  if (savedOffline) return 'Saved on phone ✓';
-  return savedFlash ? 'Saved ✓' : '';
+/** Autosave indicator — a dot + word, blank once neither state applies. */
+function SaveState({ saving, savedFlash, savedOffline }: { saving: boolean; savedFlash: boolean; savedOffline: boolean }) {
+  const label = saving ? 'Saving' : savedOffline ? 'On phone' : savedFlash ? 'Saved' : '';
+  if (!label) return null;
+  const dot = saving
+    ? 'bg-[var(--color-primary)] animate-pulse'
+    : savedOffline
+      ? 'bg-[var(--color-warning)]'
+      : 'bg-[var(--color-success)]';
+  return (
+    <span role="status" className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-label text-neutral-500">
+      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />
+      {label}
+    </span>
+  );
 }
 
+const STAGE_RING: Record<SectionStage, string> = {
+  active: 'border-[var(--color-primary)]',
+  plain: 'border-[var(--color-primary)]',
+  done: 'border-[var(--color-success)]',
+  upcoming: 'border-dashed border-neutral-300',
+};
+
 /**
- * Sticky header + section progress rail. Wrapping them in one sticky box
- * avoids pinning the rail to a hardcoded header height.
+ * Sticky top: a thin identity bar (back · voucher no. · autosave) and the
+ * section rail — one tappable segment per block showing its number, title
+ * and filled count, so the CCR always knows where they are and what is left.
  */
 export default function VoucherEditorHeader({
   template,
@@ -43,36 +56,62 @@ export default function VoucherEditorHeader({
   savedOffline = false,
   onBack,
 }: VoucherEditorHeaderProps) {
-  return (
-    <div className="sticky top-0 z-30">
-      <MobileHeader
-        title={template.shortTitle}
-        subtitle={[form.voucherNo, form.vehicleNumber].filter(Boolean).join(' · ')}
-        leading={<MobileBackButton onClick={onBack} label="Back to vouchers" />}
-        actions={<StatusBadge tone={form.status === 'SIGNED' ? 'success' : 'warning'} size="sm">{form.status}</StatusBadge>}
-      />
+  const jump = (key: string) => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(sectionAnchorId(key))?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  };
 
-      {/* One bar per section, filled as that section completes. */}
-      <div className="flex items-center gap-2 border-b border-[var(--color-warm-border)] bg-white/95 px-4 py-2 backdrop-blur">
-        <div className="flex flex-1 gap-1.5">
-          {template.sections.map((section) => (
-            <span
-              key={section.key}
-              title={section.title}
-              className={`h-1.5 flex-1 rounded-full ${
-                sectionProgress(section, formData).complete
-                  ? 'bg-[var(--color-primary)]'
-                  : 'bg-[var(--color-warm-border)]'
-              }`}
-            />
-          ))}
+  return (
+    <div className="sticky top-0 z-30 border-b border-[var(--color-warm-border)] bg-[var(--color-cream)]/95 backdrop-blur">
+      <div className="flex items-center gap-2 px-3 pt-2">
+        <MobileBackButton onClick={onBack} label="Back to vouchers" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-sm font-semibold text-[var(--color-charcoal)]">{template.shortTitle}</p>
         </div>
-        {isDraft && (
-          <span className="shrink-0 text-3xs font-semibold uppercase tracking-label text-neutral-400">
-            {saveStatusLabel(saving, savedFlash, savedOffline)}
-          </span>
-        )}
+        <span className="font-mono text-xs font-semibold text-[var(--color-charcoal)]">{form.voucherNo}</span>
+        {isDraft && <SaveState saving={saving} savedFlash={savedFlash} savedOffline={savedOffline} />}
       </div>
+
+      <nav aria-label="Voucher sections" className="scrollbar-none flex gap-2 overflow-x-auto px-3 pb-2 pt-2">
+        {template.sections.map((section, i) => {
+          const progress = sectionProgress(section, formData);
+          const stage = sectionStage(section, template, form.signatures);
+          const complete = progress.total > 0 && progress.complete;
+          const state = stage === 'done' ? 'signed' : complete ? 'complete' : stage === 'upcoming' ? 'next visit' : `${progress.filled} of ${progress.total} filled`;
+          return (
+            <button
+              key={section.key}
+              type="button"
+              onClick={() => jump(section.key)}
+              aria-current={stage === 'active' ? 'step' : undefined}
+              aria-label={`${i + 1}. ${section.title} — ${state}`}
+              className={`interactive flex shrink-0 items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-3 text-left ${STAGE_RING[stage]} ${
+                stage === 'upcoming' ? 'opacity-70' : ''
+              }`}
+            >
+              <span
+                className={`flex size-6 items-center justify-center rounded-full font-mono text-2xs font-bold ${
+                  complete || stage === 'done'
+                    ? 'bg-[var(--color-success)] text-white'
+                    : stage === 'upcoming'
+                      ? 'bg-neutral-100 text-neutral-400'
+                      : 'bg-[var(--color-charcoal)] text-[var(--color-primary)]'
+                }`}
+              >
+                <span aria-hidden>{complete || stage === 'done' ? '✓' : i + 1}</span>
+              </span>
+              <span className="leading-tight" aria-hidden>
+                <span className="block max-w-[9rem] truncate text-xs font-semibold text-[var(--color-charcoal)]">{section.title}</span>
+                {progress.total > 0 && (
+                  <span className="block font-mono text-3xs tabular-nums text-neutral-500">
+                    {progress.filled}/{progress.total}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

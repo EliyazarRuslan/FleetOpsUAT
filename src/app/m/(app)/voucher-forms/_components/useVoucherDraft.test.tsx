@@ -106,6 +106,25 @@ afterEach(() => {
 });
 
 describe('useVoucherDraft — autosave through the offline queue', () => {
+  it('handleChanges applies a multi-key patch in one update and one debounced save', async () => {
+    const { result } = renderVoucherDraft(makeForm(), '7');
+
+    act(() => {
+      result.current.handleChanges({ 'open.wiper': 'OK', 'open.lamp': 'OK', 'open.tyre': 'Yes' });
+    });
+    expect(result.current.formData).toMatchObject({ 'open.wiper': 'OK', 'open.lamp': 'OK', 'open.tyre': 'Yes' });
+    expect(submitOrQueueMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+    expect(submitOrQueueMock).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { formData: expect.objectContaining({ 'open.wiper': 'OK', 'open.lamp': 'OK', 'open.tyre': 'Yes' }) } }),
+    );
+  });
+
   it('debounces edits 800ms then submits through submitOrQueue and mirrors the draft locally', async () => {
     const { result } = renderVoucherDraft(makeForm(), '7');
 
