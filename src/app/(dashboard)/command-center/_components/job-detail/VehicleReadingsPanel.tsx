@@ -7,6 +7,7 @@ import { formatEnergy, isStalePhoto, replacementUsage, type ReadingView } from '
 
 const POINT_LABEL: Record<ReadingView['checkpoint'], string> = {
   START: 'Start',
+  COLLECTED: 'Collected',
   HANDOVER: 'Handover',
   RETURN: 'Return',
 };
@@ -14,8 +15,8 @@ const POINT_LABEL: Record<ReadingView['checkpoint'], string> = {
 function ReadingRow({ r }: { r: ReadingView }) {
   const stale = isStalePhoto(r.photoTakenAt, r.capturedAt);
   const who = r.role === 'USER' ? 'Customer vehicle' : 'Replacement';
-  // START checks are per visit for either vehicle (the CCR may read the replacement at Start).
-  const point = `${POINT_LABEL[r.checkpoint]}${r.checkpoint === 'START' && r.visitSeq ? ` · visit ${String(r.visitSeq).padStart(2, '0')}` : ''}`;
+  // Per-visit checks (Start for either vehicle, customer Collected) carry their visit number.
+  const point = `${POINT_LABEL[r.checkpoint]}${r.visitSeq ? ` · visit ${String(r.visitSeq).padStart(2, '0')}` : ''}`;
   return (
     <li className="flex items-center gap-3 border-t border-[var(--color-warm-border)] py-2 first:border-t-0">
       {r.photoUrl ? (

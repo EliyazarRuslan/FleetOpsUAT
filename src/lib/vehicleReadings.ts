@@ -6,7 +6,9 @@ import { z } from 'zod';
 import { MILEAGE_MAX } from './mileage';
 
 export type ReadingRole = 'USER' | 'REPLACEMENT';
-export type ReadingCheckpoint = 'START' | 'HANDOVER' | 'RETURN';
+/** START = read at visit Start (either vehicle); COLLECTED = customer vehicle read when the CCR
+ *  took it mid-visit (Start was spent on the replacement); HANDOVER / RETURN = replacement. */
+export type ReadingCheckpoint = 'START' | 'COLLECTED' | 'HANDOVER' | 'RETURN';
 export type Energy = 'FUEL' | 'EV';
 
 /** Gauge positions, 0 = E … 8 = F (fuel is stored in eighths). */

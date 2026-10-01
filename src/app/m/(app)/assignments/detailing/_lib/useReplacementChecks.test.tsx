@@ -66,6 +66,22 @@ describe('useReplacementChecks', () => {
     expect(result.current.sheet.isOpen).toBe(false);
   });
 
+  it('Delivered asks for the HANDOVER check when the replacement was not read at Start', () => {
+    const action = vi.fn();
+    const { result } = renderHook(() => useReplacementChecks(BASE));
+    act(() => result.current.guardDelivery(action)());
+    expect(action).not.toHaveBeenCalled();
+    expect(result.current.sheet).toMatchObject({ isOpen: true, eyebrow: 'Replacement · Handover' });
+  });
+
+  it('Delivered passes straight through when this visit\'s Start read the replacement', () => {
+    const action = vi.fn();
+    const { result } = renderHook(() => useReplacementChecks({ ...BASE, card: { ...BASE.card, replacementReadAtStartThisVisit: true } }));
+    act(() => result.current.guardDelivery(action)());
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(result.current.sheet.isOpen).toBe(false);
+  });
+
   it('keeps the sheet open with the error when saving fails', async () => {
     m.submit.mockRejectedValue(new Error('boom'));
     const action = vi.fn();

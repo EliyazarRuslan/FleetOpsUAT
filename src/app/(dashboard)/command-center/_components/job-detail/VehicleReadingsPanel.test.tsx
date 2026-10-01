@@ -39,6 +39,11 @@ describe('VehicleReadingsPanel', () => {
     expect(screen.getByText(/^Replacement/)).toBeTruthy();
   });
 
+  it('labels a customer vehicle read at Collected', async () => {
+    renderWith([row({ checkpoint: 'COLLECTED', visitSeq: 2 })]);
+    expect(await screen.findByText(/Collected · visit 02/)).toBeTruthy();
+  });
+
   it('says when nothing is filed yet', async () => {
     renderWith([]);
     expect(await screen.findByText('No dashboard checks filed yet.')).toBeTruthy();

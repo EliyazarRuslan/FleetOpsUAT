@@ -29,6 +29,8 @@ import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { startJobOrQueue } from '@/lib/offline/jobStart';
 import DashboardCheckSheet, { type DashboardCheck } from './_components/mileage/DashboardCheckSheet';
 import { pickReplacementCard, useReplacementChecks, type ReplacementCardFields } from './_lib/useReplacementChecks';
+import { useCustomerCheck } from './_lib/useCustomerCheck';
+import { useStartVehicle } from './_lib/useStartVehicle';
 import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
 import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
@@ -148,10 +150,6 @@ export default function DetailingFormPage() {
   // Odometer for the Start gate — see useStartMileage.
   const mileage = useStartMileage();
   const { hydrate: hydrateMileage } = mileage;
-  // Which vehicle the Start check reads — the CCR picks when the job has a
-  // tracked replacement (spec 2026-10-01); customer vehicle otherwise.
-  const [startRole, setStartRole] = useState<ReadingRole>('USER');
-  const [startPickerOpen, setStartPickerOpen] = useState(false);
   // Replacement fields from the job card — feeds useReplacementChecks. Set in
   // the same prefill batch as `prefillLoading` — the once-per-load auto-start
   // effect reads `replacementTracked` from that render, so keep it batched.
@@ -188,6 +186,9 @@ export default function DetailingFormPage() {
     openRentalVisit,
     closeRentalVisit,
   } = deriveVisitFlags(workshopPairs, savedPhotoUrls);
+  // Which vehicle the Start reads + what each visit already had read — see useStartVehicle.
+  const startVehicle = useStartVehicle(currentVisitPair?.seq);
+  const { hydrate: hydrateStartVehicle } = startVehicle;
   const [delivering, setDelivering] = useState(false);
   const [failing, setFailing] = useState(false);
 
@@ -320,6 +321,7 @@ export default function DetailingFormPage() {
       setVisitStarted(card.visitStarted ?? null);
       hydrateMileage(card);
       setReplacementCard(pickReplacementCard(card));
+      hydrateStartVehicle(card);
       setVisitCollected(card.visitCollected ?? null);
       setVisitReturned(card.visitReturned ?? null);
       setVisitDelivered(card.visitDelivered ?? null);
@@ -340,8 +342,8 @@ export default function DetailingFormPage() {
     } finally {
       setPrefillLoading(false);
     }
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId, queryClient, logout, router are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider, hydrateMileage is a stable useCallback); intentionally narrow so prefill re-runs only on id change
-  }, [assignmentId, queryClient, logout, router, hydrateMileage]);
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId, queryClient, logout, router are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider, hydrateMileage/hydrateStartVehicle are stable useCallbacks); intentionally narrow so prefill re-runs only on id change
+  }, [assignmentId, queryClient, logout, router, hydrateMileage, hydrateStartVehicle]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async prefill sets state on completion; pre-existing pattern, flagged after react-hooks plugin bump
@@ -367,7 +369,7 @@ export default function DetailingFormPage() {
   }
 
   // Replacement dashboard checks (handover / return) — see useReplacementChecks.
-  const { guard: guardReplacement, sheet: replacementSheet, tracked: replacementTracked } = useReplacementChecks({
+  const { guard: guardReplacement, guardDelivery: guardReplacementDelivery, sheet: replacementSheet, tracked: replacementTracked } = useReplacementChecks({
     assignmentId,
     replacementVehicle: form.replacementVehicle,
     replacementFuelType: form.replacementFuelType,
@@ -375,8 +377,26 @@ export default function DetailingFormPage() {
     isRecoveryLane,
     rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
     isReadyReturn,
-    card: replacementCard,
+    card: { ...replacementCard, replacementReadAtStartThisVisit: startVehicle.replacementReadAtStart },
   });
+
+  // Customer-vehicle check at Collected (and the Completed Job / Submit
+  // fallback) for a visit whose Start read the replacement — see useCustomerCheck.
+  const { guard: guardCustomer, sheet: customerSheet } = useCustomerCheck({
+    assignmentId,
+    vehicleNumber: form.vehicleNumber,
+    fuelType: form.fuelType,
+    service: mileage.service,
+    jobKm: mileage.jobKm,
+    visitSeq: startVehicle.visitSeq,
+    readThisVisit: startVehicle.customerRead,
+    started: !notStarted,
+    isRecoveryLane,
+    rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
+    onFiled: mileage.record,
+  });
+  // Completed Job / Submit: whichever vehicle is still unread gets asked, customer first.
+  const guardAllReadings = (action: () => void) => guardCustomer(guardReplacement(action));
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
@@ -599,7 +619,7 @@ export default function DetailingFormPage() {
   // the clock only when blank, so "now" locally matches what the replay will
   // persist on a job that was never clocked.
   async function handleStart(check?: DashboardCheck) {
-    const payload = startPayload(check, startRole);
+    const payload = startPayload(check, startVehicle.role);
     if (starting) return;
     setSubmitError('');
     setStarting(true);
@@ -618,8 +638,9 @@ export default function DetailingFormPage() {
       // Only a customer reading is the job's mileage (the vehicle-section
       // view); a replacement reading carries none, so close the sheet here.
       mileage.record(payload.currentMileage);
-      if (check) mileage.closeSheet();
-      uploadStartCheckPhoto(check, startRole === 'REPLACEMENT' ? form.replacementVehicle : form.vehicleNumber, assignmentId);
+      mileage.closeSheet();
+      startVehicle.recordStart(check != null);
+      uploadStartCheckPhoto(check, startSheetVehicle.vehicleNumber, assignmentId);
       if (outcome.status === 'sent') {
         applyStart(outcome.data);
         return;
@@ -645,18 +666,8 @@ export default function DetailingFormPage() {
   // where the SRT moves before reaching the vehicle.
   const mileageRequired = notStarted && !isRecoveryLane;
   // With a tracked replacement the CCR first picks which vehicle they are with.
-  const openStart = () => {
-    if (!mileageRequired) return void handleStart();
-    if (replacementTracked) return setStartPickerOpen(true);
-    setStartRole('USER');
-    mileage.openSheet();
-  };
-  const pickStartVehicle = (role: ReadingRole) => {
-    setStartRole(role);
-    setStartPickerOpen(false);
-    mileage.openSheet();
-  };
-  const startSheetVehicle = startSheetVehicleProps(startRole, {
+  const openStart = () => (mileageRequired ? startVehicle.begin(replacementTracked, mileage.openSheet) : void handleStart());
+  const startSheetVehicle = startSheetVehicleProps(startVehicle.role, {
     customer: { vehicleNumber: form.vehicleNumber, fuelType: form.fuelType, service: mileage.service, jobKm: mileage.jobKm },
     replacement: { vehicleNumber: form.replacementVehicle, fuelType: form.replacementFuelType, card: replacementCard },
   });
@@ -1050,7 +1061,7 @@ export default function DetailingFormPage() {
   /** Submit behind the replacement handover/return check when one is due. */
   function submitGuarded(e: React.FormEvent) {
     e.preventDefault();
-    guardReplacement(() => void handleSubmit(e))();
+    guardAllReadings(() => void handleSubmit(e))();
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -1358,7 +1369,7 @@ export default function DetailingFormPage() {
         showScopeCompleted={hasAssignedScope}
         scopeCompleting={scopeCompleting}
         scopeCompleted={scopeCompleted}
-        onScopeCompleted={guardReplacement(() => void handleScopeCompleted())}
+        onScopeCompleted={guardAllReadings(() => void handleScopeCompleted())}
         scopeLocked={scopeLocked}
         isReadyReturn={isReadyReturn}
         // Recovery: Submit completes the job — do not wait for Ready To Return.
@@ -1372,13 +1383,13 @@ export default function DetailingFormPage() {
         showDelivered={visitDelivered != null}
         delivering={delivering}
         delivered={visitDelivered === true}
-        onDelivered={handleDelivered}
+        onDelivered={guardReplacementDelivery(() => void handleDelivered())}
         failing={failing}
         onFailed={handleFailedJob}
         showCollected={visitCollected != null}
         collecting={collecting}
         collected={visitCollected === true}
-        onCollected={handleCollected}
+        onCollected={guardCustomer(() => void handleCollected())}
         showReturn={showReturn}
         returning={returning}
         returned={visitReturned === true}
@@ -1390,15 +1401,15 @@ export default function DetailingFormPage() {
       )}
 
       <StartVehiclePicker
-        isOpen={startPickerOpen}
-        onClose={() => setStartPickerOpen(false)}
+        isOpen={startVehicle.pickerOpen}
+        onClose={startVehicle.closePicker}
         customer={{ vehicleNumber: form.vehicleNumber, vehicleModel: form.vehicleModel }}
         replacement={{ vehicleNumber: form.replacementVehicle, vehicleModel: form.replacementVehicleModel }}
-        onPick={pickStartVehicle}
+        onPick={(role: ReadingRole) => startVehicle.pick(role, mileage.openSheet)}
       />
       <DashboardCheckSheet
         // Remount on a vehicle switch so a half-filled check never carries over.
-        key={startRole}
+        key={startVehicle.role}
         isOpen={mileage.sheetOpen}
         onClose={mileage.closeSheet}
         {...startSheetVehicle}
@@ -1409,6 +1420,7 @@ export default function DetailingFormPage() {
         onSubmit={(check) => void handleStart(check)}
       />
       <DashboardCheckSheet key={replacementSheet.eyebrow} {...replacementSheet} />
+      <DashboardCheckSheet key="collected-customer" {...customerSheet} />
     </div>
   );
 }

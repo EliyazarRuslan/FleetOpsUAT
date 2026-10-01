@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ sql: {} }));
 
-import { mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS } from './detailingCard';
+import { mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList } from './detailingCard';
 
 const baseRow = {
   id: 'j1', vehicle_number: 'SNN8731G', replacement_vehicle: 'SMC3685J',
@@ -70,5 +70,21 @@ describe('detailingCard replacement dashboard checks', () => {
   it('selects the checks from fc_vehicle_readings', () => {
     expect(DETAILING_COLUMNS).toContain('AS rpl_handover_km');
     expect(DETAILING_COLUMNS).toContain('AS rpl_return_done');
+    expect(DETAILING_COLUMNS).toContain('AS user_read_seqs');
+    expect(DETAILING_COLUMNS).toContain('AS rpl_start_seqs');
+  });
+});
+
+describe('detailingCard per-visit reading seqs', () => {
+  it('lists the visits with a customer reading and those whose Start read the replacement', () => {
+    expect(mapDetailingRow({ ...baseRow, user_read_seqs: '1,2,2', rpl_start_seqs: '2' }, null, null)).toMatchObject({
+      customerReadVisitSeqs: [1, 2], replacementStartVisitSeqs: [2],
+    });
+  });
+  it('keeps a legacy no-visit row as 0 and is empty without readings', () => {
+    expect(parseSeqList('0,3')).toEqual([0, 3]);
+    expect(parseSeqList(null)).toEqual([]);
+    expect(parseSeqList('')).toEqual([]);
+    expect(parseSeqList('x,-1,2')).toEqual([2]);
   });
 });

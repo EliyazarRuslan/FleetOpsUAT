@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const m = vi.hoisted(() => ({ getMobileUserFromRequest: vi.fn(), getPool: vi.fn(), saveReading: vi.fn(), job: vi.fn() }));
+const m = vi.hoisted(() => ({
+  getMobileUserFromRequest: vi.fn(), getPool: vi.fn(), saveReading: vi.fn(), job: vi.fn(),
+  queries: [] as { sql: string; inputs: Record<string, unknown> }[],
+}));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
 vi.mock('@/lib/db', () => ({
   getPool: m.getPool,
-  sql: { NVarChar: () => 'NVarChar' },
+  sql: { NVarChar: () => 'NVarChar', Int: 'Int' },
 }));
 vi.mock('@/server/vehicleReadings/store', () => ({ saveReading: m.saveReading }));
 
@@ -15,14 +18,31 @@ const params = Promise.resolve({ id: 'job-1' });
 const req = (body: unknown) => new NextRequest('http://localhost/api/mobile/assignments/job-1/vehicle-reading', {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
 });
+const SCOPES = JSON.stringify([
+  { seq: 1, workshop: 'Detailing', scope: 'Polish', ccrEmail: 'ravi@x.com', completed: true },
+  { seq: 2, workshop: 'Detailing', scope: 'Interior', ccrEmail: 'ravi@x.com' },
+]);
+const JOB = {
+  vehicle_number: 'GBN2441A', replacement_vehicle: 'GBJ5048D', workshop_scopes: SCOPES,
+  veh_last_servicing_mileage: '79,858', rpl_last_servicing_mileage: '4,000', handover_km: null,
+};
 const READING = { odometer: 5012, energy: 'EV', batteryPct: 90, photoTakenAt: '2026-09-30T01:00:00.000Z', clientReadingId: 'rd_h1' };
 
 beforeEach(() => {
   vi.clearAllMocks();
   m.getMobileUserFromRequest.mockResolvedValue({ id: 'mu-1', email: 'ravi@x.com', fullName: 'Ravi Kumar' });
   m.saveReading.mockResolvedValue('SAVED');
-  m.job.mockReturnValue({ replacement_vehicle: 'GBJ5048D', last_servicing_mileage: '4,000', handover_km: null });
-  m.getPool.mockResolvedValue({ request: () => ({ input() { return this; }, query: async () => ({ recordset: [m.job()] }) }) });
+  m.job.mockReturnValue(JOB);
+  m.queries.length = 0;
+  m.getPool.mockResolvedValue({
+    request: () => {
+      const inputs: Record<string, unknown> = {};
+      return {
+        input(name: string, _t: unknown, v: unknown) { inputs[name] = v; return this; },
+        query: async (q: string) => { m.queries.push({ sql: q, inputs }); return { recordset: [m.job()] }; },
+      };
+    },
+  });
 });
 
 describe('POST vehicle-reading (replacement)', () => {
@@ -42,13 +62,13 @@ describe('POST vehicle-reading (replacement)', () => {
   });
 
   it('409 when the job has no replacement vehicle', async () => {
-    m.job.mockReturnValue({ replacement_vehicle: null, last_servicing_mileage: null, handover_km: null });
+    m.job.mockReturnValue({ ...JOB, replacement_vehicle: null });
     const res = await POST(req({ role: 'REPLACEMENT', checkpoint: 'HANDOVER', reading: READING }), { params });
     expect(res.status).toBe(409);
   });
 
   it('rejects a return below the handover mileage', async () => {
-    m.job.mockReturnValue({ replacement_vehicle: 'GBJ5048D', last_servicing_mileage: '4,000', handover_km: 5100 });
+    m.job.mockReturnValue({ ...JOB, handover_km: 5100 });
     const res = await POST(req({ role: 'REPLACEMENT', checkpoint: 'RETURN', reading: READING }), { params });
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('MILEAGE_BELOW_HANDOVER');
@@ -62,5 +82,62 @@ describe('POST vehicle-reading (replacement)', () => {
   it('401 without a session', async () => {
     m.getMobileUserFromRequest.mockResolvedValue(null);
     expect((await POST(req({}), { params })).status).toBe(401);
+  });
+});
+
+describe('POST vehicle-reading (customer vehicle, COLLECTED)', () => {
+  const CUSTOMER = { odometer: 81204, energy: 'FUEL', fuelEighths: 5, photoTakenAt: null, clientReadingId: 'rd_c1' };
+  const mileageUpdate = () => m.queries.find((q) => /UPDATE fc_detailing_jobs SET current_mileage/.test(q.sql));
+
+  it('stores the customer COLLECTED check on the current visit and sets the job mileage', async () => {
+    const res = await POST(req({ role: 'USER', checkpoint: 'COLLECTED', reading: CUSTOMER }), { params });
+    expect(res.status).toBe(200);
+    expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      role: 'USER', checkpoint: 'COLLECTED', vehicleNo: 'GBN2441A', visitSeq: 2, capturedBy: 'Ravi Kumar',
+    }));
+    expect(mileageUpdate()?.inputs).toMatchObject({ km: 81204, by: 'Ravi Kumar', id: 'job-1' });
+  });
+
+  it('lands a replayed reading on the visit it was taken for, even after that pair completed', async () => {
+    const res = await POST(req({ role: 'USER', checkpoint: 'COLLECTED', reading: CUSTOMER, visitSeq: 1 }), { params });
+    expect(res.status).toBe(200);
+    expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ visitSeq: 1 }));
+  });
+
+  it("ignores a visitSeq that is not one of the caller's pairs and falls back to the open one", async () => {
+    await POST(req({ role: 'USER', checkpoint: 'COLLECTED', reading: CUSTOMER, visitSeq: 9 }), { params });
+    expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ visitSeq: 2 }));
+  });
+
+  it('saves with a null visit on a legacy job without pairs', async () => {
+    m.job.mockReturnValue({ ...JOB, workshop_scopes: null });
+    const res = await POST(req({ role: 'USER', checkpoint: 'COLLECTED', reading: CUSTOMER }), { params });
+    expect(res.status).toBe(200);
+    expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ visitSeq: null }));
+  });
+
+  it("floors at the CUSTOMER vehicle's last servicing mileage", async () => {
+    const res = await POST(req({ role: 'USER', checkpoint: 'COLLECTED', reading: { ...CUSTOMER, odometer: 70000 } }), { params });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/79,858/);
+    expect(m.saveReading).not.toHaveBeenCalled();
+  });
+
+  it('does not touch the job mileage on a replayed duplicate', async () => {
+    m.saveReading.mockResolvedValue('DUPLICATE');
+    const res = await POST(req({ role: 'USER', checkpoint: 'COLLECTED', reading: CUSTOMER }), { params });
+    expect((await res.json()).data.deduped).toBe(true);
+    expect(mileageUpdate()).toBeUndefined();
+  });
+
+  it('works without a replacement plate (customer vehicle only)', async () => {
+    m.job.mockReturnValue({ ...JOB, replacement_vehicle: null });
+    const res = await POST(req({ role: 'USER', checkpoint: 'COLLECTED', reading: CUSTOMER }), { params });
+    expect(res.status).toBe(200);
+  });
+
+  it('400 on USER with a replacement checkpoint', async () => {
+    const res = await POST(req({ role: 'USER', checkpoint: 'HANDOVER', reading: CUSTOMER }), { params });
+    expect(res.status).toBe(400);
   });
 });

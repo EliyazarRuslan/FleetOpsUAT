@@ -76,6 +76,10 @@ export interface DetailingCard {
    *  HANDOVER odometer (null = not handed over yet) and whether RETURN exists. */
   replacementHandoverKm: number | null;
   replacementReturnDone: boolean;
+  /** Visit seqs with a customer-vehicle reading (START or COLLECTED); 0 = a legacy row with no visit. */
+  customerReadVisitSeqs: number[];
+  /** Visit seqs whose Start read the REPLACEMENT — Delivered need not ask for its handover there. */
+  replacementStartVisitSeqs: number[];
   company: string | null;
   jobScope: string | null;
   remarks: string | null;
@@ -200,6 +204,10 @@ export const DETAILING_COLUMNS = `
     ORDER BY vr.captured_at DESC) AS rpl_handover_km,
   CASE WHEN EXISTS (SELECT 1 FROM fc_vehicle_readings vr
     WHERE vr.job_id = j.id AND vr.role = 'REPLACEMENT' AND vr.stage = 'RETURN') THEN 1 ELSE 0 END AS rpl_return_done,
+  (SELECT STRING_AGG(CAST(ISNULL(vr.visit_seq, 0) AS VARCHAR(10)), ',') FROM fc_vehicle_readings vr
+    WHERE vr.job_id = j.id AND vr.role = 'USER') AS user_read_seqs,
+  (SELECT STRING_AGG(CAST(ISNULL(vr.visit_seq, 0) AS VARCHAR(10)), ',') FROM fc_vehicle_readings vr
+    WHERE vr.job_id = j.id AND vr.role = 'REPLACEMENT' AND vr.stage = 'START') AS rpl_start_seqs,
   cust.id AS custody_id, cust.in_at AS custody_in_at, cust.notes AS custody_notes`;
 
 /** Fleet-master joins for the job's PRIMARY vehicle (OBU number, fuel type,
@@ -227,6 +235,12 @@ export const CUSTODY_APPLY = `
  *  its `ccrEmail` matches the caller's email (the stable identity key); when a
  *  pair has no `ccrEmail` (legacy rows), fall back to matching `ccr` against the
  *  caller's full name. */
+/** `"1,0,3"` (STRING_AGG of visit seqs, 0 = legacy NULL) → distinct numbers. */
+export function parseSeqList(list: unknown): number[] {
+  if (typeof list !== 'string' || !list.trim()) return [];
+  return [...new Set(list.split(',').map((v) => Number(v.trim())).filter((n) => Number.isInteger(n) && n >= 0))];
+}
+
 export function mapDetailingRow(
   j: Record<string, unknown>,
   ccrName: string | null,
@@ -336,6 +350,8 @@ export function mapDetailingRow(
     replacementNextServicingMileage: parseMileage(j.rpl_next_svc_km),
     replacementHandoverKm: parseMileage(j.rpl_handover_km),
     replacementReturnDone: Number(j.rpl_return_done) === 1,
+    customerReadVisitSeqs: parseSeqList(j.user_read_seqs),
+    replacementStartVisitSeqs: parseSeqList(j.rpl_start_seqs),
     company: (j.company as string) ?? null,
     jobScope: (j.job_scope as string) ?? null,
     remarks: (j.remarks as string) ?? null,

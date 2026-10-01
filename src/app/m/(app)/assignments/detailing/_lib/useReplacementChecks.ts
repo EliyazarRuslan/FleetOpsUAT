@@ -14,6 +14,8 @@ export interface ReplacementCardFields {
   replacementLastServicingMileage?: number | null;
   replacementLastServicingDate?: string | null;
   replacementNextServicingMileage?: number | null;
+  /** This visit's Start already read the replacement — Delivered skips the handover check. */
+  replacementReadAtStartThisVisit?: boolean;
 }
 
 interface UseReplacementChecksArgs {
@@ -44,6 +46,7 @@ export function pickReplacementCard(card: ReplacementCardFields): ReplacementCar
     replacementLastServicingMileage: card.replacementLastServicingMileage,
     replacementLastServicingDate: card.replacementLastServicingDate,
     replacementNextServicingMileage: card.replacementNextServicingMileage,
+    replacementReadAtStartThisVisit: card.replacementReadAtStartThisVisit,
   };
 }
 
@@ -93,6 +96,13 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     setError('');
     setPending({ checkpoint, action });
   };
+  // Delivered = the replacement changes hands. Ask for its HANDOVER check
+  // there unless this visit's Start already read the replacement (the CCR
+  // drove it out) — Completed Job still files the handover later (option A).
+  const guardDelivery = (action: () => void) => () => {
+    if (checkpoint !== 'HANDOVER' || a.card.replacementReadAtStartThisVisit) return action();
+    return guard(action)();
+  };
 
   async function submit(check: DashboardCheck) {
     if (!pending || busy) return;
@@ -132,5 +142,5 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     onSubmit: (check: DashboardCheck) => void submit(check),
   };
 
-  return { guard, sheet, tracked: isReplacementTracked(a) };
+  return { guard, guardDelivery, sheet, tracked: isReplacementTracked(a) };
 }
