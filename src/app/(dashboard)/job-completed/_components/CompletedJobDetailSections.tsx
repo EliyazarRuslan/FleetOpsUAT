@@ -92,6 +92,11 @@ function JobSection({ job, report }: { job: JobDetail; report: ReportSnapshot | 
         <Wide>
           <Field label="Job Scope">{orDash(job.jobScope)}</Field>
         </Wide>
+        {job.actionTaken && (
+          <Wide>
+            <Field label="Action Taken">{job.actionTaken}</Field>
+          </Wide>
+        )}
         {job.remarks && (
           <Wide>
             <Field label="Remarks">{job.remarks}</Field>

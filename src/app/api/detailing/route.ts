@@ -376,6 +376,7 @@ function mapJobRow(
       : pairs,
     pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
     vehReplRemarks: r.veh_repl_remarks ?? null,
+    actionTaken: r.action_taken ?? null,
     photoUrls: parsePhotoUrls(r.photo_urls),
     checklistPhotos: parseChecklistPhotos(r.checklist_photos),
     attendedBy: r.attended_by ?? null,

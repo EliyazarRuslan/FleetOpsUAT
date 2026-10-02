@@ -19,4 +19,9 @@ describe('hydrateDraft', () => {
     expect(out).not.toHaveProperty('replacementFuelType');
     expect(out.expenses?.map((r) => r.forVehicle)).toEqual(['REPLACEMENT', '', '']);
   });
+
+  it('restores Action Taken from a saved draft', () => {
+    expect(hydrateDraft({ actionTaken: 'Jump started, battery replaced' }).actionTaken).toBe('Jump started, battery replaced');
+    expect(hydrateDraft({ actionTaken: 42 })).not.toHaveProperty('actionTaken');
+  });
 });

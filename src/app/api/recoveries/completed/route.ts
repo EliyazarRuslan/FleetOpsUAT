@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
       req.query(`
         SELECT j.id, j.detail_id, j.vehicle_number, j.vehicle_model, j.company,
           j.username, j.contact_number, j.address, j.job_pic, j.completed_by,
-          j.attended_by, j.job_scope, j.send_to_workshop, j.remarks,
+          j.attended_by, j.job_scope, j.send_to_workshop, j.remarks, j.action_taken,
           j.replacement_vehicle, j.replacement_vehicle_model, j.workshop_scopes,
           j.job_time, j.ret_by, j.back_to_back, j.rpl_veh_location,
           j.user_email, CAST(NULL AS nvarchar(500)) AS veh_repl_remarks,

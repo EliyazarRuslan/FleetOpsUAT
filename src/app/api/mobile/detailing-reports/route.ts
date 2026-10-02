@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { warnBlankRequired } from '@/server/formRules/warn';
 import {
   OVERTIME_PAIR_MESSAGE,
   hasCompleteOvertimePair,
@@ -93,6 +94,8 @@ const reportSchema = z.object({
   // Capture
   signatureUrl: z.string().max(500).optional(),
   remarks: z.string().max(2000).optional(),
+  /** What was done on the job — mirrored onto fc_detailing_jobs.action_taken. */
+  actionTaken: z.string().max(2000).optional(),
 
   // Photos already uploaded via /api/mobile/photos. App-relative upload paths
   // only — these render as <a href>/<img src> in the CCE dashboard, so
@@ -427,6 +430,9 @@ export async function POST(request: NextRequest) {
       );
     }
     const data = parsed.data;
+    // Required-field rules are enforced on the phone; the server only logs a
+    // blank so a queued offline submission is never stranded by a rule change.
+    warnBlankRequired('mobile-detailing-job', data as unknown as Record<string, unknown>, data.detailingJobId ?? 'no-job');
 
     const transaction = new sql.Transaction(await getPool());
     await transaction.begin();
@@ -719,6 +725,23 @@ async function submitReport(
       } catch (expErr) {
         console.error('[detailing-report] expense mirror failed:', expErr);
         throw expErr;
+      }
+    }
+
+    // Action Taken → the job row (Command Center / Completed pages read it
+    // from fc_detailing_jobs). Best-effort: the report is already filed.
+    // Same executor as the rest of the submit — the job row is already
+    // locked by this transaction, so a second connection would wait on it.
+    if (data.actionTaken?.trim()) {
+      try {
+        await pool
+          .request()
+          .input('id', sql.NVarChar(100), data.detailingJobId)
+          .input('at', sql.NVarChar(2000), data.actionTaken.trim())
+          .query('UPDATE fc_detailing_jobs SET action_taken = @at, updated_at = GETDATE() WHERE id = @id');
+      } catch (atErr) {
+        console.error('[detailing-report] action_taken mirror failed:', atErr);
+        throw atErr;
       }
     }
 

@@ -58,6 +58,8 @@ export interface BreakdownCase {
     callerName: string;
     callerPhone: string;
     breakdownDetails: string;
+    /** What the SRT did on site (mobile report). */
+    actionTaken?: string | null;
     remarks: string | null;
     workshop: string | null;
     towingVendor: string | null;

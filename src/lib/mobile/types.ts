@@ -89,6 +89,8 @@ export interface DetailingCard {
   company: string | null;
   jobScope: string | null;
   remarks: string | null;
+  /** fc_detailing_jobs.action_taken — what was done on the job. */
+  actionTaken?: string | null;
   detailDate: string | null;
   dispatchedAt: string;
   jobRef: string | null;

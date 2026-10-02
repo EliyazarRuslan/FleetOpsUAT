@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { warnBlankRequired } from '@/server/formRules/warn';
 import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
@@ -35,7 +36,8 @@ const reportSchema = z.object({
   // POST and the photo POSTs queue independently while offline; they share this
   // id so the photos can be reconciled onto the report when it lands.
   clientReportId: z.string().max(100).optional(),
-  summary: z.string().min(1).max(2000),
+  // Blank allowed: Breakdown Details / Remarks may both be optional by admin rule.
+  summary: z.string().max(2000).optional().default(''),
   severity: z.string().max(32).optional(),
   reportedAt: z.string().max(40).optional(),
   photoIds: z.array(z.string().max(100)).optional(),
@@ -56,6 +58,7 @@ const richSchema = z.looseObject({
   callerHp: z.string().optional(),
   location: z.string().optional(),
   breakdownDetails: z.string().optional(),
+  actionTaken: z.string().nullish(),
   remarks: z.string().optional(),
   needReplacementVehicle: z.boolean().optional(),
   workshop: z.string().nullish(),
@@ -183,6 +186,11 @@ export async function POST(
     }
 
     const breakdownDetails = nonEmpty(rich?.breakdownDetails) ?? input.summary;
+    warnBlankRequired('mobile-breakdown-report', {
+      callTakenBy: rich?.callTakenBy, jobType: rich?.jobType, model: rich?.model, company: rich?.company,
+      location: rich?.location, breakdownDetails, actionTaken: rich?.actionTaken, remarks: rich?.remarks,
+      replacementNeeded: rich?.needReplacementVehicle ?? null, workshop: rich?.workshop, towingVendor: rich?.towingVendor,
+    }, input.assignmentId);
 
     const overtimeParsed = overtimeSchema.safeParse(overtimeInput(rich));
     if (!overtimeParsed.success) {
@@ -271,6 +279,7 @@ export async function POST(
         callerPhone: nonEmpty(rich?.callerHp) ?? breakdownCase.customerPhone ?? '—',
         location: nonEmpty(rich?.location) ?? breakdownCase.location ?? '—',
         breakdownDetails,
+        actionTaken: nonEmpty(rich?.actionTaken)?.slice(0, 2000) ?? null,
         remarks: nonEmpty(rich?.remarks) ?? '',
         replacementNeeded: rich?.needReplacementVehicle ?? false,
         workshop: nonEmpty(rich?.workshop),

@@ -33,7 +33,7 @@ export function hydrateDraft(draft: Record<string, unknown> | null | undefined):
     'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
     'timeSlot', 'addressOfDetail', 'numberOfDetail', 'totalTripAllowance',
     'overtimeStart', 'overtimeEnd', 'overtimeReason',
-    'remarks',
+    'remarks', 'actionTaken',
   ];
   for (const key of stringKeys) {
     const v = draft[key];

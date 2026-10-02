@@ -48,6 +48,8 @@ export interface FormState {
   timeSlot: string;
   addressOfDetail: string;
   // Claim / Allowance
+  /** What was done on the job — required by default (Settings → Required Fields). */
+  actionTaken: string;
   numberOfDetail: string;
   claim12: boolean;
   claim25: boolean;

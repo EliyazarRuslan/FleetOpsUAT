@@ -26,23 +26,25 @@ const reportSchema = z.object({
   // Activation
   activationDate: optionalDateString,
   activationTime: z.string().max(10).optional(),
-  callTakenBy: z.string().min(1).max(255),
+  callTakenBy: z.string().max(255).optional().default(''),
   jobType: z.string().min(1).max(50),
 
   // Vehicle
   vehicleNumber: z.string().max(50).optional(),
-  model: z.string().min(1).max(255),
-  company: z.string().min(1).max(255),
+  model: z.string().max(255).optional().default(''),
+  company: z.string().max(255).optional().default(''),
 
   // Caller
   callerName: z.string().min(1).max(255),
   callerPhone: z.string().min(1).max(50),
 
   // Incident
-  location: z.string().min(1).max(500),
-  breakdownDetails: z.string().min(1).max(2000),
-  remarks: z.string().min(1).max(2000),
-  replacementNeeded: z.boolean(),
+  // Configurable in Settings → Required Fields — the phone enforces, the server accepts blank.
+  location: z.string().max(500).optional().default(''),
+  breakdownDetails: z.string().max(2000).optional().default(''),
+  actionTaken: z.string().max(2000).optional(),
+  remarks: z.string().max(2000).optional().default(''),
+  replacementNeeded: z.boolean().optional().default(false),
 
   // Workshop Info
   workshop: z.string().max(255).optional(),
@@ -151,6 +153,7 @@ export async function POST(request: NextRequest) {
       callerPhone: input.callerPhone,
       location: input.location,
       breakdownDetails: input.breakdownDetails,
+      actionTaken: input.actionTaken?.trim() || null,
       remarks: input.remarks,
       replacementNeeded: input.replacementNeeded,
       workshop: input.workshop ?? null,

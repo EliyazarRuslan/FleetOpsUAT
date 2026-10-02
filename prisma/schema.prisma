@@ -726,6 +726,8 @@ model BreakdownReport {
   location          String  @db.NVarChar(500)
   breakdownDetails  String  @map("breakdown_details") @db.NVarChar(2000)
   remarks           String  @db.NVarChar(2000)
+  /// What the SRT did on site. Requires scripts/add-action-taken-and-form-rules.ts.
+  actionTaken       String? @map("action_taken") @db.NVarChar(2000)
   replacementNeeded Boolean @map("replacement_needed")
 
   // Workshop Info

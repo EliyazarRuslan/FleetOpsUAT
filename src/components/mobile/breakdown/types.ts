@@ -9,6 +9,9 @@
  */
 
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
+import { isBlank, isRequired, type FormRules } from '@/lib/formRules/catalog';
+
+export const BREAKDOWN_FORM_KEY = 'mobile-breakdown-report' as const;
 
 export interface BreakdownFormState {
   // ── Breakdown / Accident ──────────────────────────────────────────────
@@ -23,6 +26,8 @@ export interface BreakdownFormState {
   callerPhone: string;
   location: string;
   breakdownDetails: string;
+  /** What the SRT did on site — required by default (Settings → Required Fields). */
+  actionTaken: string;
   remarks: string;
   replacementNeeded: boolean | null;
   /** Plate of the chosen replacement vehicle; "" until the CCE/runner picks one. */
@@ -54,23 +59,14 @@ export interface BreakdownFormState {
   noReplClause: boolean;
 }
 
-/**
- * Keys that block submit (mirrors native `validate`). Every one but
- * `overtimeStart` blocks until filled; overtime is optional as a block and
- * blocks only when half the start/end pair is filled.
- */
-export type RequiredFieldKey =
-  | 'callTakenBy'
-  | 'jobType'
-  | 'model'
-  | 'company'
-  | 'location'
-  | 'breakdownDetails'
-  | 'remarks'
-  | 'replacementNeeded'
-  | 'overtimeStart';
+/** Per-field validation messages. */
+export type ValidationErrors = Partial<Record<keyof BreakdownFormState, string>>;
 
-export type ValidationErrors = Partial<Record<RequiredFieldKey, string>>;
+/** Catalog-configurable fields, in form order (Settings → Required Fields decides). */
+const RULE_FIELDS: readonly (keyof BreakdownFormState)[] = [
+  'callTakenBy', 'jobType', 'model', 'company', 'location', 'breakdownDetails', 'actionTaken', 'remarks',
+  'replacementNeeded', 'workshop', 'towingVendor',
+];
 
 export const INITIAL_BREAKDOWN_STATE: BreakdownFormState = {
   activationDate: '',
@@ -84,6 +80,7 @@ export const INITIAL_BREAKDOWN_STATE: BreakdownFormState = {
   callerPhone: '',
   location: '',
   breakdownDetails: '',
+  actionTaken: '',
   remarks: '',
   replacementNeeded: null,
   replacementVehicle: '',
@@ -131,24 +128,25 @@ export function sanitizePrefill(raw: Record<string, unknown> | null | undefined)
   return out;
 }
 
+/** Is this field required right now? Catalog defaults until the rules load. */
+export function breakdownFieldRequired(rules: FormRules | undefined, key: keyof BreakdownFormState): boolean {
+  return isRequired(rules, BREAKDOWN_FORM_KEY, key, false);
+}
+
 /**
  * Validate the required fields. Returns a map of field → message; an empty
- * object means the form may be submitted. Mirrors native
- * `BreakdownFormViewModel.validate`.
+ * object means the form may be submitted. Which fields are required comes
+ * from the admin rules (Settings → Required Fields); the catalog defaults
+ * mirror the native `BreakdownFormViewModel.validate`.
  */
-export function validateBreakdown(s: BreakdownFormState): ValidationErrors {
+export function validateBreakdown(s: BreakdownFormState, rules?: FormRules): ValidationErrors {
   const errors: ValidationErrors = {};
-  if (!s.callTakenBy.trim()) errors.callTakenBy = 'Required';
-  if (!s.jobType.trim()) errors.jobType = 'Required';
-  if (!s.model.trim()) errors.model = 'Required';
-  if (!s.company.trim()) errors.company = 'Required';
   // callerName / callerPhone are intentionally NOT validated: they are
   // read-only customer fields prefilled from the assignment card, so an
   // empty prefill must not block submission.
-  if (!s.location.trim()) errors.location = 'Required';
-  if (!s.breakdownDetails.trim()) errors.breakdownDetails = 'Required';
-  if (!s.remarks.trim()) errors.remarks = 'Required';
-  if (s.replacementNeeded === null) errors.replacementNeeded = 'Required';
+  for (const key of RULE_FIELDS) {
+    if (breakdownFieldRequired(rules, key) && isBlank(s[key])) errors[key] = 'Required';
+  }
   // Overtime is optional as a block, but half a pair can't be costed.
   if (overtimePairIncomplete(s.overtimeStart, s.overtimeEnd)) {
     errors.overtimeStart = OVERTIME_PAIR_MESSAGE;
@@ -180,6 +178,7 @@ export function toRichNotes(s: BreakdownFormState, assignmentId: string) {
     callerHp: s.callerPhone.trim(),
     location: s.location.trim(),
     breakdownDetails: s.breakdownDetails.trim(),
+    actionTaken: trimOrNull(s.actionTaken),
     remarks: s.remarks.trim(),
     needReplacementVehicle: s.replacementNeeded === true,
     replacementVehicle: trimOrNull(s.replacementVehicle),

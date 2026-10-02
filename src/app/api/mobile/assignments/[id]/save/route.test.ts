@@ -80,6 +80,26 @@ describe('POST /api/mobile/assignments/[id]/save', () => {
     expect(query).toHaveBeenCalled();
   });
 
+  it('writes Action Taken to the job, and NULL (not empty text) when the field is blank', async () => {
+    const seen: Record<string, unknown>[] = [];
+    const pool = {
+      request: vi.fn(() => {
+        const inputs: Record<string, unknown> = {};
+        const c: Record<string, unknown> = {};
+        c.input = vi.fn((name: string, _t: unknown, v: unknown) => { inputs[name] = v; return c; });
+        c.query = vi.fn(async (q: string) => { seen.push({ q, ...inputs }); return { rowsAffected: [1], recordset: [] }; });
+        return c;
+      }),
+    };
+    m.getPool.mockResolvedValue(pool);
+    expect((await POST(saveReq({ remarks: 'r', actionTaken: 'Towed to HQ' }), { params })).status).toBe(200);
+    expect((await POST(saveReq({ remarks: 'r', actionTaken: '   ' }), { params })).status).toBe(200);
+    const updates = seen.filter((c) => /action_taken = @actionTaken/.test(String(c.q)));
+    expect(updates).toHaveLength(2);
+    expect(updates[0].actionTaken).toBe('Towed to HQ');
+    expect(updates[1].actionTaken).toBeNull();
+  });
+
   it('409s a write against a completed job instead of updating it', async () => {
     const { pool, query } = makePool();
     m.getPool.mockResolvedValue(pool);

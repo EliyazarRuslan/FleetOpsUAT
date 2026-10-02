@@ -1,10 +1,14 @@
 'use client';
 
 import Input from '@/components/ui/Input';
-import type { BreakdownFormState } from './types';
+import { breakdownFieldRequired, type BreakdownFormState, type ValidationErrors } from './types';
+import type { FormRules } from '@/lib/formRules/catalog';
 
 interface SectionProps {
   state: BreakdownFormState;
+  errors?: ValidationErrors;
+  /** Effective required-field rules — Workshop / Towing Vendor can be made mandatory. */
+  rules?: FormRules;
   onChange: <K extends keyof BreakdownFormState>(key: K, value: BreakdownFormState[K]) => void;
   disabled?: boolean;
 }
@@ -13,11 +17,13 @@ interface SectionProps {
  * Section 2 — Workshop Information. Mirrors the native `WorkshopSection`: all
  * four fields are optional post-dispatch logistics.
  */
-export default function WorkshopSection({ state, onChange, disabled }: SectionProps) {
+export default function WorkshopSection({ state, errors = {}, rules, onChange, disabled }: SectionProps) {
   return (
     <div className="flex flex-col gap-3">
       <Input
         label="Workshop"
+        required={breakdownFieldRequired(rules, 'workshop')}
+        error={errors.workshop}
         value={state.workshop}
         disabled={disabled}
         onChange={(e) => onChange('workshop', e.target.value)}
@@ -30,6 +36,8 @@ export default function WorkshopSection({ state, onChange, disabled }: SectionPr
       />
       <Input
         label="Towing Vendor"
+        required={breakdownFieldRequired(rules, 'towingVendor')}
+        error={errors.towingVendor}
         value={state.towingVendor}
         disabled={disabled}
         onChange={(e) => onChange('towingVendor', e.target.value)}

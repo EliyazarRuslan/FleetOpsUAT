@@ -33,8 +33,11 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *      nextServicingMileage / lastServicingDate / currentMileage; cards
  *      cached before that deploy made the Start gate read "No service record".
  *   v3 (2026-09-30) — DetailingCard gained the replacement's service record and
- *      its HANDOVER/RETURN dashboard-check state. */
-export const QUERY_CACHE_BUSTER = 'v4';
+ *      its HANDOVER/RETURN dashboard-check state.
+ *   v4 (2026-10-01) — DetailingCard gained customerReadVisitSeqs /
+ *      replacementStartVisitSeqs (per-visit reading state).
+ *   v5 (2026-10-02) — DetailingCard gained actionTaken. */
+export const QUERY_CACHE_BUSTER = 'v5';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
 export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -47,6 +50,7 @@ export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  */
 export const PERSISTED_QUERY_KEY_PREFIXES: readonly string[] = [
   'mobile-assignments',
+  'mobile-form-rules',
   'mobile-recoveries',
   'mobile-recovery',
   'mobile-recovery-fallback',

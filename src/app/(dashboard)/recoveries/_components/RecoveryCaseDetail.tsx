@@ -148,6 +148,9 @@ export default function RecoveryCaseDetail({
           {c.mobileReport.breakdownDetails && (
             <p className="mt-1 text-xs text-neutral-600">{c.mobileReport.breakdownDetails}</p>
           )}
+          {c.mobileReport.actionTaken && (
+            <p className="mt-1 text-xs text-charcoal"><span className="font-semibold">Action taken:</span> {c.mobileReport.actionTaken}</p>
+          )}
           {c.mobileReport.remarks && (
             <p className="mt-0.5 text-xs text-neutral-500">Remarks: {c.mobileReport.remarks}</p>
           )}

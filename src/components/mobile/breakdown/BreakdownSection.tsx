@@ -6,10 +6,14 @@ import Textarea from '@/components/ui/textarea';
 import Field from '@/components/ui/Field';
 import { YesNoRadioRow } from './FormControls';
 import type { BreakdownFormState, ValidationErrors } from './types';
+import { breakdownFieldRequired } from './types';
+import type { FormRules } from '@/lib/formRules/catalog';
 
 interface SectionProps {
   state: BreakdownFormState;
   errors: ValidationErrors;
+  /** Effective required-field rules (Settings → Required Fields). */
+  rules?: FormRules;
   onChange: <K extends keyof BreakdownFormState>(key: K, value: BreakdownFormState[K]) => void;
   disabled?: boolean;
   /**
@@ -25,7 +29,8 @@ interface SectionProps {
  * field-for-field: activation metadata, caller details, narrative, and the
  * tri-valued replacement-needed question.
  */
-export default function BreakdownSection({ state, errors, onChange, disabled, onPickReplacement }: SectionProps) {
+export default function BreakdownSection({ state, errors, rules, onChange, disabled, onPickReplacement }: SectionProps) {
+  const req = (key: keyof BreakdownFormState) => breakdownFieldRequired(rules, key);
   return (
     <div className="flex flex-col gap-3">
       <Field label="Activation Date">
@@ -111,7 +116,7 @@ export default function BreakdownSection({ state, errors, onChange, disabled, on
 
       <Textarea
         label="Location"
-        required
+        required={req('location')}
         rows={2}
         value={state.location}
         error={errors.location}
@@ -121,7 +126,7 @@ export default function BreakdownSection({ state, errors, onChange, disabled, on
 
       <Textarea
         label="Breakdown Details"
-        required
+        required={req('breakdownDetails')}
         rows={3}
         value={state.breakdownDetails}
         error={errors.breakdownDetails}
@@ -130,8 +135,19 @@ export default function BreakdownSection({ state, errors, onChange, disabled, on
       />
 
       <Textarea
+        label="Action Taken"
+        required={req('actionTaken')}
+        rows={3}
+        value={state.actionTaken}
+        error={errors.actionTaken}
+        disabled={disabled}
+        placeholder="What was done on site — e.g. jump start, tyre changed, towed to workshop"
+        onChange={(e) => onChange('actionTaken', e.target.value)}
+      />
+
+      <Textarea
         label="Remarks"
-        required
+        required={req('remarks')}
         rows={2}
         value={state.remarks}
         error={errors.remarks}
@@ -141,7 +157,7 @@ export default function BreakdownSection({ state, errors, onChange, disabled, on
 
       <YesNoRadioRow
         label="Replacement Needed"
-        required
+        required={req('replacementNeeded')}
         value={state.replacementNeeded}
         error={errors.replacementNeeded}
         disabled={disabled}

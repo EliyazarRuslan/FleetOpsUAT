@@ -21,6 +21,7 @@ import EmailSettingsSection from './EmailSettingsSection';
 import VendorsSection from './VendorsSection';
 import CronSettingsSection from './CronSettingsSection';
 import JobTypesSection from './JobTypesSection';
+import RequiredFieldsSection from './RequiredFieldsSection';
 import WorkshopsSection from './WorkshopsSection';
 
 /** Data Sync pane stacks the trigger panel over the live sync status. */
@@ -45,6 +46,7 @@ const SECTION_PANES: Record<string, ComponentType> = {
   cce: CceUsersSection,
   salespersons: SalespersonsSection,
   'job-types': JobTypesSection,
+  'required-fields': RequiredFieldsSection,
   workshops: WorkshopsSection,
   approvals: ApprovalsSection,
   workflows: WorkflowsSection,

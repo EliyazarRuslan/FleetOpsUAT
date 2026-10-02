@@ -31,6 +31,8 @@ import DashboardCheckSheet, { type DashboardCheck } from './_components/mileage/
 import { pickReplacementCard, useReplacementChecks, type ReplacementCardFields } from './_lib/useReplacementChecks';
 import { useCustomerCheck } from './_lib/useCustomerCheck';
 import { useStartVehicle } from './_lib/useStartVehicle';
+import { useFormRules } from '@/lib/mobile/useFormRules';
+import { findFieldSpec, missingRequired } from '@/lib/formRules/catalog';
 import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
 import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
@@ -148,6 +150,7 @@ export default function DetailingFormPage() {
   // (legacy jobs fall back to the job-level attendedBy gate).
   const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
   // Odometer for the Start gate — see useStartMileage.
+  const formRules = useFormRules();
   const mileage = useStartMileage();
   const { hydrate: hydrateMileage } = mileage;
   // Replacement fields from the job card — feeds useReplacementChecks. Set in
@@ -285,6 +288,10 @@ export default function DetailingFormPage() {
         replacementFuelType: card.replacementFuelType ?? '',
         company: card.company ?? '',
         remarks: card.remarks ?? '',
+        // Each visit writes its own Action Taken (job column = latest). Only a
+        // completed job shows the stored text; an open one starts blank so a
+        // later visit cannot submit on the previous CCR's words.
+        actionTaken: card.status === 'COMPLETED' ? card.actionTaken ?? '' : '',
         detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todaySg(),
         // A saved mid-job draft restores the exact form state — it wins over
         // the job-card values for every field it carries. (OBU + fuel type
@@ -583,7 +590,11 @@ export default function DetailingFormPage() {
   function validate(overtimeEndOverride?: string): boolean {
     const errors: Partial<Record<keyof FormState, string>> = {};
     if (!form.vehicleNumber.trim()) errors.vehicleNumber = 'Vehicle number is required.';
-    if (!form.jobPic.trim()) errors.jobPic = 'Job PIC is required.';
+    // Admin-configurable required fields (Settings → Required Fields).
+    for (const key of missingRequired(formRules, 'mobile-detailing-job', form as unknown as Record<string, unknown>)) {
+      const label = findFieldSpec('mobile-detailing-job', key)?.label ?? key;
+      errors[key as keyof FormState] = `${label} is required.`;
+    }
     // Overtime is optional as a block, but half a pair can't be costed. The
     // recovery auto-trigger may supply the end time at submit (state hasn't
     // flushed yet), so it validates against the effective value.
@@ -715,6 +726,7 @@ export default function DetailingFormPage() {
       try {
         await mobileApi.post(`/api/mobile/assignments/${assignmentId}/save`, {
           remarks: form.remarks,
+          actionTaken: form.actionTaken,
           ...(photoUrls.length > 0 ? { photoUrls } : {}),
         });
       } catch (saveErr) {
@@ -982,6 +994,7 @@ export default function DetailingFormPage() {
       draftFields.expensesJson = JSON.stringify(expenseRows);
       const savePayload = {
         remarks: form.remarks,
+        actionTaken: form.actionTaken,
         purposeOfDetail: purposeOfDetailCsv,
         detailNo: form.detailNo,
         vehicleNumber: form.vehicleNumber,
@@ -1161,6 +1174,7 @@ export default function DetailingFormPage() {
         overtimeEnd: form.overtimeEnd || autoOvertimeEnd || undefined,
         overtimeReason: form.overtimeReason.trim() || undefined,
         remarks: form.remarks || undefined,
+        actionTaken: form.actionTaken.trim() || undefined,
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
         checklistPhotos: hasChecklist ? checklistUploaded : undefined,
         vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
@@ -1328,7 +1342,7 @@ export default function DetailingFormPage() {
             hideReplacement={replacementDecision === 'NONE'}
           />
 
-          <NotesSection form={form} set={set} locked={fieldsLocked} />
+          <NotesSection form={form} set={set} locked={fieldsLocked} rules={formRules} fieldErrors={fieldErrors} />
 
           <PhotosSection
             previousVisits={previousVisitGroups}

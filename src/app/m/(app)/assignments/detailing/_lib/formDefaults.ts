@@ -36,6 +36,7 @@ export const EMPTY_FORM: FormState = {
   overtimeReason: '',
   expenses: [],
   remarks: '',
+  actionTaken: '',
 };
 
 /** SGT wall clock as "HH:mm" — formatter built once at module scope. */

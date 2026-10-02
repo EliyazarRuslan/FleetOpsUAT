@@ -11,6 +11,7 @@ import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import { useBreakdownCard } from './useBreakdownCard';
 import { useBreakdownReport } from './useBreakdownReport';
+import { useFormRules } from '@/lib/mobile/useFormRules';
 import { isFormLocked } from './formLock';
 import { FormTopNotices, SubmitErrorNotice, SubmitFooter } from './_components/FormChrome';
 import BreakdownSection from '@/components/mobile/breakdown/BreakdownSection';
@@ -52,6 +53,7 @@ export default function BreakdownFormPage() {
   // static page the service worker precaches — see src/lib/mobile/routes.ts.
   const id = useSearchParams().get('id') ?? '';
   const router = useRouter();
+  const formRules = useFormRules();
 
   const [checkedIn, setCheckedIn] = useState(false);
   // Stable client report id for idempotent retry/offline replay — persisted
@@ -138,7 +140,7 @@ export default function BreakdownFormPage() {
     if (locked) return;
     if (mutation.isPending) return;
     setSubmitError(null);
-    const found = validateBreakdown(state);
+    const found = validateBreakdown(state, formRules);
     if (Object.keys(found).length > 0) {
       setErrors(found);
       setSubmitError('Please complete the required fields.');
@@ -146,7 +148,7 @@ export default function BreakdownFormPage() {
     }
     setErrors({});
     mutation.mutate();
-  }, [locked, mutation, state]);
+  }, [locked, mutation, state, formRules]);
 
   const submitting = mutation.isPending;
   // Every control on the form reads this — busy OR closed both mean hands off.
@@ -193,12 +195,12 @@ export default function BreakdownFormPage() {
 
         <section className="card flex flex-col gap-3 p-4">
           <h2 className="label-section text-neutral-600">Breakdown / Accident</h2>
-          <BreakdownSection state={state} errors={errors} onChange={handleChange} disabled={inputsDisabled} />
+          <BreakdownSection state={state} errors={errors} rules={formRules} onChange={handleChange} disabled={inputsDisabled} />
         </section>
 
         <section className="card flex flex-col gap-3 p-4">
           <h2 className="label-section text-neutral-600">Workshop Information</h2>
-          <WorkshopSection state={state} onChange={handleChange} disabled={inputsDisabled} />
+          <WorkshopSection state={state} errors={errors} rules={formRules} onChange={handleChange} disabled={inputsDisabled} />
         </section>
 
         <section className="card flex flex-col gap-3 p-4">

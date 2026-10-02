@@ -44,6 +44,8 @@ export interface DetailingJob {
   remarks: string | null;
   /** Notes about the REPLACEMENT vehicle — separate from the job's `remarks`. */
   vehReplRemarks?: string | null;
+  /** What was done on the job — mobile Action Taken (read-only here). */
+  actionTaken?: string | null;
   rplVehLocation: string | null;
   userEmail: string | null;
   detailId: string | null;

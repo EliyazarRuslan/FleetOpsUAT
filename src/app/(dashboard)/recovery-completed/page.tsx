@@ -34,6 +34,7 @@ interface CompletedRecovery {
   job_scope: string | null;
   send_to_workshop: string | null;
   remarks: string | null;
+  action_taken: string | null;
   replacement_vehicle: string | null;
   replacement_vehicle_model: string | null;
   workshop_scopes: string | null;
@@ -310,6 +311,7 @@ function ExpandedDetail({
         <Field label="Back to Back" value={r.back_to_back} />
         <Field label="Recovery Status" value={r.recovery_status} />
         <Field label="Incident" value={r.case_summary} />
+        <Field label="Action Taken" value={r.action_taken} />
         <Field label="Remarks" value={r.remarks} />
         <Field label="Veh Repl Remarks" value={r.veh_repl_remarks} />
       </div>

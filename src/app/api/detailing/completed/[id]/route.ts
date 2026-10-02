@@ -41,6 +41,7 @@ type JobRow = {
   date_of_actual_detail: string | null;
   detail_id: string | null;
   remarks: string | null;
+  action_taken: string | null;
   status: string | null;
   runner_status: string | null;
   task_status: string | null;
@@ -228,7 +229,7 @@ export async function GET(
           j.id, j.vehicle_number, j.vehicle_model, j.company, j.username,
           j.contact_number, j.user_email, j.address, j.job_pic, j.job_scope,
           j.job_type, j.time_slot, j.job_date, j.job_time, j.date_of_actual_detail,
-          j.detail_id, j.remarks, j.status, j.runner_status, j.task_status,
+          j.detail_id, j.remarks, j.action_taken, j.status, j.runner_status, j.task_status,
           j.pick_up_by, j.completed_by, j.photo_urls, j.checklist_photos,
           j.workshop_scopes, j.updated_at
         FROM fc_detailing_jobs j
@@ -285,6 +286,7 @@ export async function GET(
           dateOfActualDetail: job.date_of_actual_detail,
           detailId: job.detail_id,
           remarks: job.remarks,
+          actionTaken: job.action_taken ?? null,
           status: job.status,
           runnerStatus: job.runner_status,
           taskStatus: job.task_status,

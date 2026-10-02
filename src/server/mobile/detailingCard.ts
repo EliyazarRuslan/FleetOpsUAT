@@ -83,6 +83,8 @@ export interface DetailingCard {
   company: string | null;
   jobScope: string | null;
   remarks: string | null;
+  /** What was done on the job (mobile Action Taken). */
+  actionTaken: string | null;
   detailDate: string | null;
   dispatchedAt: string;
   jobRef: string | null;
@@ -188,7 +190,7 @@ export const DETAILING_COLUMNS = `
   j.id, j.job_date, j.date_of_actual_detail, j.detail_id, j.vehicle_number,
   j.vehicle_model, j.address, j.job_type, j.job_pic, j.replacement_vehicle,
   j.replacement_vehicle_model, j.job_time, j.time_slot, j.job_timing,
-  j.username, j.contact_number, j.company, j.job_scope, j.remarks,
+  j.username, j.contact_number, j.company, j.job_scope, j.remarks, j.action_taken,
   j.workshop_scopes, j.replacement_decision,
   j.photo_urls, j.checklist_photos, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
   j.completed_by, j.updated_at, j.reopen_status, j.current_mileage,
@@ -355,6 +357,7 @@ export function mapDetailingRow(
     company: (j.company as string) ?? null,
     jobScope: (j.job_scope as string) ?? null,
     remarks: (j.remarks as string) ?? null,
+    actionTaken: (j.action_taken as string | null) ?? null,
     detailDate,
     dispatchedAt: detailDate ?? jobDate ?? '',
     jobRef: null,

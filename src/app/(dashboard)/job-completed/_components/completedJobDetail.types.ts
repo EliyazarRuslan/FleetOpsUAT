@@ -18,6 +18,8 @@ export interface JobDetail {
   dateOfActualDetail: string | null;
   detailId: string | null;
   remarks: string | null;
+  /** Mobile Action Taken. */
+  actionTaken?: string | null;
   status: string | null;
   runnerStatus: string | null;
   taskStatus: string | null;

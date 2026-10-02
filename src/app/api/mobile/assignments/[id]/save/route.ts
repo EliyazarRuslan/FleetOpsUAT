@@ -34,6 +34,7 @@ const uploadPath = z
 
 const saveSchema = z.object({
   remarks: z.string().max(1000).optional().default(''),
+  actionTaken: optStr(2000),
 
   // Planner-visible fields → synced to fc_detailing_jobs columns.
   purposeOfDetail: optStr(255), // CSV of job types → job_type
@@ -75,8 +76,9 @@ const saveSchema = z.object({
 });
 
 // Schema key → fc_detailing_jobs column for the synced planner fields.
-const COLUMN_MAP: Record<string, { col: string; max: number }> = {
+const COLUMN_MAP: Record<string, { col: string; max: number; nullable?: boolean }> = {
   remarks: { col: 'remarks', max: 1000 },
+  actionTaken: { col: 'action_taken', max: 2000, nullable: true },
   purposeOfDetail: { col: 'job_type', max: 255 },
   detailNo: { col: 'detail_id', max: 100 },
   vehicleNumber: { col: 'vehicle_number', max: 50 },
@@ -163,10 +165,10 @@ export async function POST(
     const req = pool.request().input('id', sql.NVarChar(100), id);
 
     const sets: string[] = ['updated_at = GETDATE()'];
-    for (const [key, { col, max }] of Object.entries(COLUMN_MAP)) {
+    for (const [key, { col, max, nullable }] of Object.entries(COLUMN_MAP)) {
       const value = (parsed.data as Record<string, unknown>)[key];
       if (typeof value === 'string') {
-        req.input(key, sql.NVarChar(max), value);
+        req.input(key, sql.NVarChar(max), nullable && value.trim() === '' ? null : value);
         sets.push(`${col} = @${key}`);
       }
     }
