@@ -4,6 +4,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import type { Role } from '@/types/auth';
 
+import { TENANT } from '@/lib/tenant';
 const READ_ROLES: Role[] = ['super_admin', 'branch_manager'];
 
 export async function GET(request: NextRequest) {
@@ -21,8 +22,8 @@ export async function GET(request: NextRequest) {
           SELECT a.assetnum, a.gb_assetregistrationno as gb_regno,
             SUM(ABS(lt.linecost)) as totalcost
           FROM labtrans lt
-          INNER JOIN asset a ON lt.assetnum = a.assetnum AND a.siteid = 'GBCR'
-          WHERE lt.siteid = 'GBCR'
+          INNER JOIN asset a ON lt.assetnum = a.assetnum AND a.siteid = '${TENANT.code}'
+          WHERE lt.siteid = '${TENANT.code}'
           GROUP BY a.assetnum, a.gb_assetregistrationno
           HAVING SUM(ABS(lt.linecost)) > 0
         ),
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
         INNER JOIN asset a ON wo.assetnum = a.assetnum AND wo.siteid = a.siteid
         WHERE wo.worktype IN ('REPAIR','BREAKDOWN')
           AND wo.reportdate >= DATEADD(MONTH, -6, GETDATE())
-          AND a.siteid = 'GBCR'
+          AND a.siteid = '${TENANT.code}'
         GROUP BY a.assetnum, a.gb_assetregistrationno
         HAVING COUNT(*) >= 5
         ORDER BY COUNT(*) DESC
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
         SELECT assetnum, gb_assetregistrationno as gb_regno,
           DATEDIFF(DAY, statusdate, GETDATE()) as idleDays
         FROM asset
-        WHERE status = 'IDLE' AND siteid = 'GBCR'
+        WHERE status = 'IDLE' AND siteid = '${TENANT.code}'
           AND statusdate IS NOT NULL
           AND DATEDIFF(DAY, statusdate, GETDATE()) > 90
         ORDER BY idleDays DESC

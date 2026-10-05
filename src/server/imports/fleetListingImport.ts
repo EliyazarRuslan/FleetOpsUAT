@@ -18,12 +18,13 @@ import sql from 'mssql';
 import { getMaxPool } from '@/lib/maxdb';
 import { getPool } from '@/lib/db';
 
+import { TENANT } from '@/lib/tenant';
 const SOURCE_KEY = 'fleet-listing-maximo';
 const DELETE_STALE_ENABLED =
   /^(1|true|yes|on)$/i.test(process.env.FLEET_LISTING_DELETE_STALE ?? '');
 
 const FILTER_WHERE = `
-  a.siteid = 'GBCR'
+  a.siteid = '${TENANT.code}'
   AND UPPER(a.status) IN ('LAID UP','TO BE SOLD','NOT READY','BOOKED','HIRED OUT','IDLE','INREPLACE','PDI','WORKSHOP')
   AND a.gb_fixedasset <> 'NULL'
   AND a.gb_isfixedasset = 0

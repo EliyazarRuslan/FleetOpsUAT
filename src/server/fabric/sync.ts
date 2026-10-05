@@ -18,6 +18,7 @@ import crypto from 'crypto';
 import { buildFabricSqlConfig } from '@/lib/fabric-auth';
 import type { FabricVehicleRow, FabricSyncResult } from './types';
 
+import { TENANT } from '@/lib/tenant';
 function cuid(): string {
   const ts = Date.now().toString(36);
   const rand = crypto.randomBytes(8).toString('hex');
@@ -67,7 +68,7 @@ async function fetchFromFabric(fabricPool: sql.ConnectionPool): Promise<FabricVe
       EQ1, EQ2, EQ3, EQ5,
       CHANGEBY, CHANGEDATE
     FROM dbo.ASSET
-    WHERE SITEID = 'GBCR'
+    WHERE SITEID = '${TENANT.code}'
       AND STATUS IN ('OPERATING', 'ACTIVE', 'NOT READY')
   `);
 

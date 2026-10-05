@@ -2,6 +2,7 @@ import type sql from 'mssql';
 
 import { eligibleFleetAssetWhereWithAlias } from '@/lib/fleet-filters';
 
+import { TENANT } from '@/lib/tenant';
 export interface FleetStatsSummary {
   total: number;
   hiredOut: number;
@@ -20,7 +21,7 @@ export const gbcrHiredAssetsCte = `
      AND a.agreement = b.canum
      AND a.revisionnum = b.carevisionnum
     WHERE a.status = 'ACTIVE'
-      AND a.gb_entity = 'GBCR'
+      AND a.gb_entity = '${TENANT.code}'
       AND a.agreement NOT LIKE '%~%'
   )
 `;

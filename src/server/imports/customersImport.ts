@@ -13,6 +13,7 @@ import sql from 'mssql';
 import { getMaxPool } from '@/lib/maxdb';
 import { getPool } from '@/lib/db';
 
+import { TENANT } from '@/lib/tenant';
 function cuid(): string {
   return `c${Date.now().toString(36)}${crypto.randomBytes(8).toString('hex')}`;
 }
@@ -32,7 +33,7 @@ const AGREEMENTS_QUERY = `
     SELECT a.customer, a.agreement, a.startdate, a.enddate, a.gb_salesmancode,
            ROW_NUMBER() OVER (PARTITION BY a.agreement ORDER BY a.revisionnum DESC) rn
     FROM pluspagreement a
-    WHERE a.gb_entity = 'GBCR'
+    WHERE a.gb_entity = '${TENANT.code}'
       AND a.status = 'ACTIVE'
       AND a.agreement NOT LIKE '%~%'
       AND a.customer IS NOT NULL
@@ -66,13 +67,13 @@ const AGREEMENT_LINES_QUERY = `
            gb_airsideinsurance, gb_collisondamage, gb_personaccidentinsure,
            ROW_NUMBER() OVER (PARTITION BY agreement ORDER BY revisionnum DESC) rn
     FROM pluspagreement
-    WHERE gb_entity = 'GBCR' AND status = 'ACTIVE' AND agreement NOT LIKE '%~%'
+    WHERE gb_entity = '${TENANT.code}' AND status = 'ACTIVE' AND agreement NOT LIKE '%~%'
   ),
   cv AS (
     SELECT c.canum, c.vehiclenum, c.gb_assetregistrationno, c.gb_unitrate, c.gb_excessamount,
            c.gb_windexcess, c.gb_malayexcess, c.gb_startdate, c.gb_enddate,
            ROW_NUMBER() OVER (PARTITION BY c.canum, c.vehiclenum ORDER BY c.carevisionnum DESC) rn
-    FROM gb_cavehicles c WHERE c.siteid = 'GBCR'
+    FROM gb_cavehicles c WHERE c.siteid = '${TENANT.code}'
   )
   SELECT cv.canum AS agreement, ag.customer AS customer_code, ag.status,
          COALESCE(cv.gb_startdate, ag.startdate) AS startdate,

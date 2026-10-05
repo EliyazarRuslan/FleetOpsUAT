@@ -4,6 +4,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import type { Role } from '@/types/auth';
 
+import { TENANT } from '@/lib/tenant';
 const READ_ROLES: Role[] = ['super_admin', 'branch_manager'];
 
 function exponentialSmoothing(data: number[], alpha: number = 0.3, periods: number = 6): { forecast: number[]; lower: number[]; upper: number[] } {
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
       SELECT FORMAT(reportdate, 'yyyy-MM') as month, COUNT(*) as count
       FROM workorder
       WHERE reportdate >= DATEADD(MONTH, -24, GETDATE())
-        AND siteid = 'GBCR'
+        AND siteid = '${TENANT.code}'
       GROUP BY FORMAT(reportdate, 'yyyy-MM')
       ORDER BY month
     `);
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
         SUM(CASE WHEN status = 'HIRED OUT' THEN 1 ELSE 0 END) as hiredCount
       FROM asset
       WHERE changedate >= DATEADD(MONTH, -24, GETDATE())
-        AND siteid = 'GBCR'
+        AND siteid = '${TENANT.code}'
       GROUP BY FORMAT(changedate, 'yyyy-MM')
       ORDER BY month
     `);

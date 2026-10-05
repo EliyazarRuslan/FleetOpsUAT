@@ -5,6 +5,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import type { Role } from '@/types/auth';
 
+import { TENANT } from '@/lib/tenant';
 const READ_ROLES: Role[] = ['super_admin', 'branch_manager'];
 
 export async function GET(request: NextRequest) {
@@ -17,10 +18,10 @@ export async function GET(request: NextRequest) {
       SELECT TOP 50
         a.assetnum, a.gb_assetregistrationno as gb_regno, a.description, a.status, a.installdate,
         a.totalcost, a.purchaseprice,
-        (SELECT TOP 1 actfinish FROM workorder WHERE assetnum = a.assetnum AND siteid = 'GBCR' AND worktype IN ('PM','CM') AND actfinish IS NOT NULL ORDER BY actfinish DESC) as lastService,
-        (SELECT COUNT(*) FROM workorder WHERE assetnum = a.assetnum AND siteid = 'GBCR' AND worktype IN ('CM','EM') AND reportdate >= DATEADD(YEAR, -1, GETDATE())) as repairCount12mo,
-        (SELECT COALESCE(SUM(actlabcost + actmatcost), 0) FROM workorder WHERE assetnum = a.assetnum AND siteid = 'GBCR' AND reportdate >= DATEADD(YEAR, -1, GETDATE())) as costLast12mo,
-        (SELECT COUNT(*) FROM workorder WHERE assetnum = a.assetnum AND siteid = 'GBCR' AND status IN ('APPR','WMATL','INPRG')) as openWOs
+        (SELECT TOP 1 actfinish FROM workorder WHERE assetnum = a.assetnum AND siteid = '${TENANT.code}' AND worktype IN ('PM','CM') AND actfinish IS NOT NULL ORDER BY actfinish DESC) as lastService,
+        (SELECT COUNT(*) FROM workorder WHERE assetnum = a.assetnum AND siteid = '${TENANT.code}' AND worktype IN ('CM','EM') AND reportdate >= DATEADD(YEAR, -1, GETDATE())) as repairCount12mo,
+        (SELECT COALESCE(SUM(actlabcost + actmatcost), 0) FROM workorder WHERE assetnum = a.assetnum AND siteid = '${TENANT.code}' AND reportdate >= DATEADD(YEAR, -1, GETDATE())) as costLast12mo,
+        (SELECT COUNT(*) FROM workorder WHERE assetnum = a.assetnum AND siteid = '${TENANT.code}' AND status IN ('APPR','WMATL','INPRG')) as openWOs
       FROM asset a
       WHERE ${eligibleFleetAssetWhereWithAlias}
       ORDER BY a.totalcost DESC
