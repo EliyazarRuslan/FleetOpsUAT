@@ -19,7 +19,7 @@
  * the client re-sends the file plus the confirmed mapping on commit.
  */
 
-import * as XLSX from 'xlsx';
+import { readWorkbook, rowsToObjects, writeWorkbook } from '@/lib/spreadsheet';
 import { getPool, sql } from '@/lib/db';
 import { loadCceNormalizer, loadSalesmanNormalizer, type NameNormalizer } from './nameNormalization';
 
@@ -366,28 +366,23 @@ export interface ParsedWorkbook {
 
 /**
  * Read the first non-empty sheet. Headers come from row 1; data rows are
- * returned as objects keyed by header (xlsx default object mode, defval:null).
+ * returned as objects keyed by header (SheetJS-style object mode, null for blanks).
  */
-export function parseWorkbook(buffer: Buffer): ParsedWorkbook {
-  const wb = XLSX.read(buffer, { cellDates: true });
-  if (!wb.SheetNames || wb.SheetNames.length === 0) {
+export async function parseWorkbook(buffer: Buffer): Promise<ParsedWorkbook> {
+  const wb = await readWorkbook(buffer, { dates: 'text' });
+  if (wb.sheetNames.length === 0) {
     return { headers: [], rows: [] };
   }
 
-  for (const name of wb.SheetNames) {
-    const ws = wb.Sheets[name];
-    if (!ws) continue;
+  for (const name of wb.sheetNames) {
+    const sheet = wb.sheets.get(name);
+    if (!sheet) continue;
 
-    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, {
-      defval: null,
-      raw: false,
-      dateNF: 'yyyy-mm-dd',
-    });
+    const rows = rowsToObjects(sheet.rows);
     if (rows.length === 0) continue;
 
     // Header order from the sheet's first row (object keys can reorder).
-    const aoa = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: null });
-    const headerRow = (aoa[0] ?? []) as unknown[];
+    const headerRow = sheet.rows[0] ?? [];
     const headers = headerRow.flatMap((h) => {
       const t = h === null || h === undefined ? '' : String(h).trim();
       return t.length > 0 ? [t] : [];
@@ -425,7 +420,7 @@ function extractVehicleNo(
 }
 
 export async function previewUpload(buffer: Buffer): Promise<PreviewResult> {
-  const { headers, rows } = parseWorkbook(buffer);
+  const { headers, rows } = await parseWorkbook(buffer);
   const suggestedMapping = suggestMapping(headers);
 
   // Headers the suggested mapping routes to vehicle_no.
@@ -548,7 +543,7 @@ export async function commitUpload(
   // reserved for future audit logging of upload commits.
   void actorUserId;
 
-  const { rows } = parseWorkbook(buffer);
+  const { rows } = await parseWorkbook(buffer);
   const pairs = sanitizeMapping(mapping);
   const errors: string[] = [];
 
@@ -701,10 +696,7 @@ export async function commitUpload(
  * Build an .xlsx template buffer with a single header row of the importable
  * field labels, so users start from a correctly-shaped sheet.
  */
-export function buildTemplateBuffer(): Buffer {
+export async function buildTemplateBuffer(): Promise<Buffer> {
   const headerRow = TARGET_FIELDS.map((f) => f.label);
-  const ws = XLSX.utils.aoa_to_sheet([headerRow]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Fleet');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return writeWorkbook([{ name: 'Fleet', rows: [headerRow] }]);
 }

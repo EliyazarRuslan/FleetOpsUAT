@@ -13,7 +13,8 @@
  * Pass --apply to write. Else dry-run.
  * Run: tsx -r dotenv/config scripts/import-servicing-from-sheet.ts [--apply]
  */
-import * as XLSX from 'xlsx';
+import fs from 'node:fs';
+import { colIndex, readWorkbook } from '../src/lib/spreadsheet';
 import sql from 'mssql';
 
 const APPLY = process.argv.includes('--apply');
@@ -44,9 +45,9 @@ function toISO(v: unknown): string | null {
 }
 
 async function run() {
-  const wb = XLSX.readFile('/Users/eliyazar/Downloads/CCE fleet Listing.xlsx');
-  const rows: (string | null)[][] = XLSX.utils.sheet_to_json(wb.Sheets['Fleet Listing'], { header: 1, raw: false, defval: null });
-  const col = (r: (string | null)[], L: string) => r[XLSX.utils.decode_col(L)];
+  const wb = await readWorkbook(fs.readFileSync('/Users/eliyazar/Downloads/CCE fleet Listing.xlsx'), { dates: 'text' });
+  const rows = (wb.sheets.get('Fleet Listing')?.rows ?? []) as (string | null)[][];
+  const col = (r: (string | null)[], L: string) => r[colIndex(L)];
 
   const data = rows.slice(1).filter((r) => r && r[0]).map((r) => ({
     vno: String(r[0]).trim().toUpperCase(),

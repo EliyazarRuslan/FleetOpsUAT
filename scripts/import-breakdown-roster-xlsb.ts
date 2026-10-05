@@ -4,6 +4,7 @@
  * Reads every month sheet ("Jan 24" … "Sep 26"; names vary — "Feb24", "Mar 24 ",
  * "March 25", "June 25", "July 26"), skipping sheets whose name contains
  * "Formula" or "Incentive". Layout per sheet: header row 2, data rows 3..33.
+ * Input must be .xlsx (save the .xlsb as .xlsx from Excel first); the reader is exceljs.
  *   A  weekday text, "Thursday(PH)" / "Thursday (PH)" marks a public holiday
  *   B  date cell — read with LOCAL date parts; toISOString() shifts SGT back a day
  *   C… slot columns located by the row-2 labels (never by fixed position):
@@ -33,7 +34,8 @@
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 dotenv.config({ path: '.env' });
-import * as XLSX from 'xlsx';
+import fs from 'node:fs';
+import { colIndex, readWorkbook, type CellValue, type SheetData, type WorkbookData } from '../src/lib/spreadsheet';
 import { getPool, getReadPool, sql } from '../src/lib/db';
 import { computePayout } from '../src/lib/breakdownRoster/payout';
 import { monthRange } from '../src/lib/breakdownRoster/rotation';
@@ -45,7 +47,7 @@ const APPLY = args.includes('--apply');
 const CHECK_HOLIDAYS = APPLY || args.includes('--check-holidays');
 const KEN_ID = args.find((a) => a.startsWith('--ken='))?.slice(6) ?? null;
 const MAP_ARG = args.find((a) => a.startsWith('--map='))?.slice(6) ?? '';
-const FILE = args.find((a) => !a.startsWith('--')) ?? '/Users/eliyazar/Downloads/Breakdown Rooster 2026.xlsb';
+const FILE = args.find((a) => !a.startsWith('--')) ?? '/Users/eliyazar/Downloads/Breakdown Rooster 2026.xlsx';
 
 const HEADER_ROW = 2;
 const FIRST_DATA_ROW = 3;
@@ -115,17 +117,17 @@ function buildRates(): RosterRate[] {
 }
 
 // ---- workbook parsing -------------------------------------------------------
-type Cell = XLSX.CellObject | undefined;
-const cellAt = (ws: XLSX.WorkSheet, col: string, row: number): Cell => ws[`${col}${row}`] as Cell;
-const text = (c: Cell): string => (c?.v == null ? '' : String(c.v).trim());
+type Cell = CellValue;
+const cellAt = (ws: SheetData, col: string, row: number): Cell => ws.rows[row - 1]?.[colIndex(col)] ?? null;
+const text = (c: Cell): string => (c == null ? '' : String(c).trim());
 const pad2 = (n: number) => String(n).padStart(2, '0');
-/** Local date parts — the driver hands back SGT midnight; UTC conversion would land on the previous day. */
-const localIso = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+/** exceljs hands back date-only cells as UTC midnight, so read the UTC parts. */
+const localIso = (d: Date) => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 
 interface SheetLayout { main: string; standby2: string | null; standby3: string | null; remarks: string | null }
 
 /** Locate slot columns from the row-2 labels ("Main", "Standby", "Standby 2/3", "Remarks"). */
-function detectLayout(ws: XLSX.WorkSheet): SheetLayout | null {
+function detectLayout(ws: SheetData): SheetLayout | null {
   let main: string | null = null;
   let standby2: string | null = null;
   let standby3: string | null = null;
@@ -168,7 +170,7 @@ interface ParsedSheet {
   workbookTotals: Array<{ name: string; total: number }>;
 }
 
-function readWorkbookTotals(ws: XLSX.WorkSheet): Array<{ name: string; total: number }> {
+function readWorkbookTotals(ws: SheetData): Array<{ name: string; total: number }> {
   const labelCol = TOTALS_COLS.find((c) => /^total$/i.test(text(cellAt(ws, c, TOTALS_LABEL_ROW))));
   if (!labelCol) return [];
   const nameCol = String.fromCharCode(labelCol.charCodeAt(0) - 1);
@@ -176,7 +178,7 @@ function readWorkbookTotals(ws: XLSX.WorkSheet): Array<{ name: string; total: nu
   for (let r = TOTALS_LABEL_ROW + 1; r <= TOTALS_LABEL_ROW + 6; r++) {
     const name = text(cellAt(ws, nameCol, r));
     const value = cellAt(ws, labelCol, r);
-    if (name && value?.t === 'n') out.push({ name: canonicalName(name), total: Number(value.v) });
+    if (name && typeof value === 'number') out.push({ name: canonicalName(name), total: value });
   }
   return out;
 }
@@ -187,28 +189,29 @@ function appendNote(remarks: string | null, label: string, note: string | null):
   return joined.slice(0, REMARKS_MAX);
 }
 
-function parseSheet(wb: XLSX.WorkBook, sheet: string): ParsedSheet | { sheet: string; error: string } {
-  const ws = wb.Sheets[sheet];
+function parseSheet(wb: WorkbookData, sheet: string): ParsedSheet | { sheet: string; error: string } {
+  const ws = wb.sheets.get(sheet);
+  if (!ws) return { sheet, error: 'sheet missing from workbook' };
   const layout = detectLayout(ws);
   if (!layout) return { sheet, error: 'no "Main" header found in row 2' };
   const first = cellAt(ws, 'B', FIRST_DATA_ROW);
-  if (first?.t !== 'd') return { sheet, error: 'B3 is not a date cell' };
-  const month = localIso(first.v as Date).slice(0, 7);
+  if (!(first instanceof Date)) return { sheet, error: 'B3 is not a date cell' };
+  const month = localIso(first).slice(0, 7);
 
   const parsed: ParsedSheet = { sheet, month, layout, days: [], phDates: [], phRemarkDates: [], skippedOutOfMonth: [], weekdayMismatches: [], unmapped: new Map(), workbookTotals: readWorkbookTotals(ws) };
 
   for (let r = FIRST_DATA_ROW; r <= LAST_DATA_ROW; r++) {
     const dateCell = cellAt(ws, 'B', r);
-    if (dateCell?.t !== 'd') continue;
-    const dateObj = dateCell.v as Date;
+    if (!(dateCell instanceof Date)) continue;
+    const dateObj = dateCell;
     const date = localIso(dateObj);
     if (date.slice(0, 7) !== month) { parsed.skippedOutOfMonth.push(`r${r} ${date}`); continue; }
 
     const dayText = text(cellAt(ws, 'A', r));
     if (/\(\s*PH\s*\)/i.test(dayText)) parsed.phDates.push(date);
     const weekdayWord = dayText.match(/^[A-Za-z]+/)?.[0] ?? '';
-    if (weekdayWord && weekdayWord.toLowerCase() !== WEEKDAY_NAME[dateObj.getDay()].toLowerCase()) {
-      parsed.weekdayMismatches.push(`${date} says "${dayText}" (is ${WEEKDAY_NAME[dateObj.getDay()]})`);
+    if (weekdayWord && weekdayWord.toLowerCase() !== WEEKDAY_NAME[dateObj.getUTCDay()].toLowerCase()) {
+      parsed.weekdayMismatches.push(`${date} says "${dayText}" (is ${WEEKDAY_NAME[dateObj.getUTCDay()]})`);
     }
 
     let remarks: string | null = layout.remarks ? text(cellAt(ws, layout.remarks, r)) || null : null;
@@ -370,9 +373,9 @@ async function applyImport(sheets: ParsedSheet[]): Promise<void> {
 
 // ---- main -------------------------------------------------------------------
 async function run(): Promise<void> {
-  const wb = XLSX.readFile(FILE, { cellDates: true });
-  const monthSheets = wb.SheetNames.filter((n) => !/formula|incentive/i.test(n));
-  console.log(`${FILE}\n${wb.SheetNames.length} sheets, ${monthSheets.length} month sheets; skipped: ${wb.SheetNames.filter((n) => !monthSheets.includes(n)).map((n) => `"${n}"`).join(', ')}`);
+  const wb = await readWorkbook(fs.readFileSync(FILE), { dates: 'date' });
+  const monthSheets = wb.sheetNames.filter((n) => !/formula|incentive/i.test(n));
+  console.log(`${FILE}\n${wb.sheetNames.length} sheets, ${monthSheets.length} month sheets; skipped: ${wb.sheetNames.filter((n) => !monthSheets.includes(n)).map((n) => `"${n}"`).join(', ')}`);
   console.log(NAME_TO_ID.size ? `--map: ${[...NAME_TO_ID.entries()].map(([n, id]) => `${n}=${id}`).join(', ')}` : '--map not given: every name counts as unmapped; payout comparison uses "name:<Name>" placeholders');
 
   const rates = buildRates();

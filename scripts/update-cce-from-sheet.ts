@@ -6,7 +6,8 @@
  * Pass --apply to write; without it, dry-run report only.
  * Run: tsx -r dotenv/config scripts/update-cce-from-sheet.ts [--apply]
  */
-import * as XLSX from 'xlsx';
+import fs from 'node:fs';
+import { readWorkbook } from '../src/lib/spreadsheet';
 import sql from 'mssql';
 
 const XLSX_PATH = '/Users/eliyazar/Downloads/CCE fleet Listing.xlsx';
@@ -44,8 +45,8 @@ function toCode(v: string | null): { code: string | null; token: string } {
 }
 
 async function run() {
-  const wb = XLSX.readFile(XLSX_PATH);
-  const rows: (string | null)[][] = XLSX.utils.sheet_to_json(wb.Sheets['Fleet Listing'], { header: 1, raw: false, defval: null });
+  const wb = await readWorkbook(fs.readFileSync(XLSX_PATH), { dates: 'text' });
+  const rows = (wb.sheets.get('Fleet Listing')?.rows ?? []) as (string | null)[][];
   const data = rows.slice(1)
     .filter((r) => r && r[0])
     .map((r) => ({ vno: String(r[0]).trim().toUpperCase(), d: r[3] ? String(r[3]).trim() : null, e: r[4] ? String(r[4]).trim() : null }));

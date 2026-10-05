@@ -33,7 +33,7 @@ export async function GET(
     }
 
     const { sheets } = await report.build(parsed.data);
-    const buffer = buildWorkbook(sheets);
+    const buffer = await buildWorkbook(sheets);
     const filename = `fleetops-${report.key}-${parsed.data.from}-${parsed.data.to}.xlsx`;
 
     return new NextResponse(new Uint8Array(buffer), {

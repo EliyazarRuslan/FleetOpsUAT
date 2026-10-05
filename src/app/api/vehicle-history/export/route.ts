@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       vehicle, since, before, types: typesOf(types),
     });
 
-    const buffer = buildWorkbook(buildVehicleHistorySheets(plate, summary, events, truncated));
+    const buffer = await buildWorkbook(buildVehicleHistorySheets(plate, summary, events, truncated));
     // Plate-derived, so strip anything that isn't plate-shaped before it
     // reaches a Content-Disposition header.
     const safePlate = plate.replace(/[^A-Z0-9-]/g, '') || 'vehicle';

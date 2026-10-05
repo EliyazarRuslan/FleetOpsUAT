@@ -16,7 +16,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import * as XLSX from 'xlsx';
+import { readWorkbook } from '@/lib/spreadsheet';
 import { getPool, sql } from '@/lib/db';
 import type { FixedUploadPreview, FixedUploadCommitResult } from './fixedUploadTypes';
 
@@ -105,15 +105,17 @@ function resolveColumns(headerRow: unknown[]): { vehicleIdx: number; hits: Colum
   return { vehicleIdx, hits };
 }
 
-export function parseWorkbook(buffer: Buffer): { rows: PoolRow[]; skipped: number; mappedCols: string[] } {
-  const wb = XLSX.read(buffer, { cellDates: true });
-  const ws = wb.Sheets[SHEET];
+export async function parseWorkbook(
+  buffer: Buffer,
+): Promise<{ rows: PoolRow[]; skipped: number; mappedCols: string[] }> {
+  const wb = await readWorkbook(buffer, { dates: 'date' });
+  const ws = wb.sheets.get(SHEET);
   if (!ws) {
     throw new Error(
-      `Sheet "${SHEET}" not found. Sheets in file: ${wb.SheetNames.map((n) => `"${n}"`).join(', ')}`,
+      `Sheet "${SHEET}" not found. Sheets in file: ${wb.sheetNames.map((n) => `"${n}"`).join(', ')}`,
     );
   }
-  const raw = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: null });
+  const raw: unknown[][] = ws.rows;
 
   // Locate the header row: first row (within the scan window) containing both
   // "Vehicle" and "Allocation" — the workbook has KPI/summary rows above it.
@@ -167,7 +169,7 @@ const DATE_COLS = new Set(['ord', 'date_out', 'date_ready_to_return', 'reservati
 const INT_COLS = new Set(['mileage']);
 
 export async function previewReplacementPoolUpload(buffer: Buffer): Promise<FixedUploadPreview> {
-  const { rows, skipped } = parseWorkbook(buffer);
+  const { rows, skipped } = await parseWorkbook(buffer);
 
   const pool = await getPool();
   const existing = await pool.request().query('SELECT vehicle FROM fc_replacement_pool');
@@ -206,7 +208,7 @@ export async function previewReplacementPoolUpload(buffer: Buffer): Promise<Fixe
 }
 
 export async function commitReplacementPoolUpload(buffer: Buffer): Promise<FixedUploadCommitResult> {
-  const { rows, skipped, mappedCols } = parseWorkbook(buffer);
+  const { rows, skipped, mappedCols } = await parseWorkbook(buffer);
   const pool = await getPool();
 
   let created = 0;

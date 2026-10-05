@@ -13,7 +13,8 @@
  * Pass --apply to write. Else dry-run.
  * Run: DOTENV_CONFIG_PATH=.env.local tsx -r dotenv/config scripts/import-fleet-listing-full-from-sheet.ts [--apply]
  */
-import * as XLSX from 'xlsx';
+import fs from 'node:fs';
+import { readWorkbook, type WorkbookData } from '../src/lib/spreadsheet';
 import sql from 'mssql';
 
 const APPLY = process.argv.includes('--apply');
@@ -151,8 +152,8 @@ const MAP: Array<{ header: string; db: string; coerce: Coerce }> = [
  * VehicleNo normalized uppercase/trim; dates coerced like the main sheet; blanks/#N/A → null.
  * First occurrence wins on duplicate plates.
  */
-function readRecallMap(wb: XLSX.WorkBook): Map<string, { date_of_recall: string | null; recall_campaign: string | null }> {
-  const rows: unknown[][] = XLSX.utils.sheet_to_json(wb.Sheets[SHEET_RECALL], { header: 1, raw: true, defval: null });
+function readRecallMap(wb: WorkbookData): Map<string, { date_of_recall: string | null; recall_campaign: string | null }> {
+  const rows: unknown[][] = wb.sheets.get(SHEET_RECALL)?.rows ?? [];
   const headers = (rows[0] as unknown[]).map((h) => String(h ?? '').trim());
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
   const colIdx = new Map(headers.map((h, i) => [norm(h), i]));
@@ -177,7 +178,7 @@ function readRecallMap(wb: XLSX.WorkBook): Map<string, { date_of_recall: string 
  * every other row is cleared to NULL so stale recalls don't linger. `seen` is the
  * set of live plates (= DB rows after the main upsert/delete). Dry-run only reports.
  */
-async function syncRecall(pool: sql.ConnectionPool, wb: XLSX.WorkBook, seen: Set<string>) {
+async function syncRecall(pool: sql.ConnectionPool, wb: WorkbookData, seen: Set<string>) {
   const recall = readRecallMap(wb);
   const matched = [...recall.keys()].filter((p) => seen.has(p));
   const unmatched = [...recall.keys()].filter((p) => !seen.has(p));
@@ -201,8 +202,8 @@ async function syncRecall(pool: sql.ConnectionPool, wb: XLSX.WorkBook, seen: Set
 }
 
 async function run() {
-  const wb = XLSX.readFile(FILE);
-  const rows: unknown[][] = XLSX.utils.sheet_to_json(wb.Sheets[SHEET], { header: 1, raw: true, defval: null });
+  const wb = await readWorkbook(fs.readFileSync(FILE), { dates: 'serial' });
+  const rows: unknown[][] = wb.sheets.get(SHEET)?.rows ?? [];
   const headers = (rows[0] as unknown[]).map((h) => String(h ?? '').trim());
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
   const colIdx = new Map(headers.map((h, i) => [norm(h), i]));

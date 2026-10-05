@@ -20,7 +20,8 @@
  * counts + category breakdown.
  * Run: DOTENV_CONFIG_PATH=.env.local tsx -r dotenv/config scripts/import-vehicle-availability-from-sheet.ts [--apply] [path-to-xlsx]
  */
-import * as XLSX from 'xlsx';
+import fs from 'node:fs';
+import { readWorkbook, type WorkbookData } from '../src/lib/spreadsheet';
 import sql from 'mssql';
 
 const APPLY = process.argv.includes('--apply');
@@ -175,10 +176,10 @@ const DATA_COLS = Object.keys(COL_SIZE);
 
 interface ParsedRow { plate: string; values: Record<string, string | null> }
 
-function parseTab(wb: XLSX.WorkBook, spec: TabSpec): { rows: ParsedRow[]; skipped: number } {
-  const ws = wb.Sheets[spec.sheet];
-  if (!ws) throw new Error(`Sheet not found: "${spec.sheet}" (found: ${wb.SheetNames.map((n) => `"${n}"`).join(', ')})`);
-  const raw: unknown[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+function parseTab(wb: WorkbookData, spec: TabSpec): { rows: ParsedRow[]; skipped: number } {
+  const ws = wb.sheets.get(spec.sheet);
+  if (!ws) throw new Error(`Sheet not found: "${spec.sheet}" (found: ${wb.sheetNames.map((n) => `"${n}"`).join(', ')})`);
+  const raw: unknown[][] = ws.rows;
 
   const rows: ParsedRow[] = [];
   let skipped = 0;
@@ -202,7 +203,7 @@ function categoryBreakdown(rows: ParsedRow[]): Array<[string, number]> {
 }
 
 async function run() {
-  const wb = XLSX.readFile(FILE);
+  const wb = await readWorkbook(fs.readFileSync(FILE), { dates: 'serial' });
   const parsed = TABS.map((spec) => ({ spec, ...parseTab(wb, spec) }));
 
   for (const p of parsed) {

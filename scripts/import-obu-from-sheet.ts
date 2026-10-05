@@ -8,7 +8,8 @@
  * Pass --apply to write (clears fc_obu_records first). Else dry-run.
  * Run: tsx -r dotenv/config scripts/import-obu-from-sheet.ts [--apply]
  */
-import * as XLSX from 'xlsx';
+import fs from 'node:fs';
+import { readWorkbook } from '../src/lib/spreadsheet';
 import sql from 'mssql';
 import { randomUUID } from 'node:crypto';
 
@@ -41,8 +42,8 @@ function toISO(v: unknown): string | null {
 }
 
 async function run() {
-  const wb = XLSX.readFile(XLSX_PATH);
-  const rows: (string | null)[][] = XLSX.utils.sheet_to_json(wb.Sheets['OBU'], { header: 1, raw: false, defval: null });
+  const wb = await readWorkbook(fs.readFileSync(XLSX_PATH), { dates: 'text' });
+  const rows = (wb.sheets.get('OBU')?.rows ?? []) as (string | null)[][];
 
   // Build per-vehicle record (last wins on dup)
   const byVehicle = new Map<string, { vno: string; arrange: string | null; status: string | null; location: string | null; install: string | null; obuLabel: string | null; cashCard: string | null }>();

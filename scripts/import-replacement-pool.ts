@@ -9,7 +9,8 @@
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 import { randomBytes } from 'node:crypto';
-import XLSX from 'xlsx';
+import fs from 'node:fs';
+import { readWorkbook } from '../src/lib/spreadsheet';
 import sql from 'mssql';
 import { getPool } from '../src/lib/db';
 
@@ -31,10 +32,10 @@ function cleanDate(v: unknown): string | null {
 }
 
 async function main() {
-  const wb = XLSX.readFile(FILE, { cellDates: true });
-  const ws = wb.Sheets['Replacement Pool'];
+  const wb = await readWorkbook(fs.readFileSync(FILE), { dates: 'date' });
+  const ws = wb.sheets.get('Replacement Pool');
   if (!ws) throw new Error('Sheet "Replacement Pool" not found');
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1 });
+  const rows: unknown[][] = ws.rows;
 
   const pool = await getPool();
   const existing = await pool.request().query('SELECT vehicle FROM fc_replacement_pool');

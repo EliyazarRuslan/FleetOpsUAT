@@ -19,7 +19,7 @@
  * Stateless: preview and commit both re-parse the uploaded buffer.
  */
 
-import * as XLSX from 'xlsx';
+import { readWorkbook } from '@/lib/spreadsheet';
 import { getPool, sql } from '@/lib/db';
 import type { FixedUploadPreview, FixedUploadCommitResult } from './fixedUploadTypes';
 
@@ -207,16 +207,18 @@ export function clampNVarChar(size: number, value: string | null | undefined): s
 interface ParsedRow { plate: string; values: Record<string, string | null> }
 interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number }
 
-export function parseWorkbook(buffer: Buffer): ParsedTab[] {
-  const wb = XLSX.read(buffer, { raw: true });
+export async function parseWorkbook(buffer: Buffer): Promise<ParsedTab[]> {
+  // Dates as Excel serials: the coercers below (toDateText/toDateTimeText)
+  // speak serial numbers, matching the raw SheetJS read this replaced.
+  const wb = await readWorkbook(buffer, { dates: 'serial' });
   return TABS.map((spec) => {
-    const ws = wb.Sheets[spec.sheet];
+    const ws = wb.sheets.get(spec.sheet);
     if (!ws) {
       throw new Error(
-        `Sheet "${spec.sheet}" not found. Sheets in file: ${wb.SheetNames.map((n) => `"${n}"`).join(', ')}`,
+        `Sheet "${spec.sheet}" not found. Sheets in file: ${wb.sheetNames.map((n) => `"${n}"`).join(', ')}`,
       );
     }
-    const raw: unknown[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    const raw: unknown[][] = ws.rows;
     const header = raw[0] ?? [];
     const drift: string[] = [];
     for (const [idx, expected] of Object.entries(spec.headerChecks)) {
@@ -247,7 +249,7 @@ export function parseWorkbook(buffer: Buffer): ParsedTab[] {
 }
 
 export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<FixedUploadPreview> {
-  const parsed = parseWorkbook(buffer);
+  const parsed = await parseWorkbook(buffer);
   const first = parsed[0];
   return {
     tabs: parsed.map((p) => ({
@@ -274,7 +276,7 @@ export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<
 }
 
 export async function commitVehicleAvailabilityUpload(buffer: Buffer): Promise<FixedUploadCommitResult> {
-  const parsed = parseWorkbook(buffer);
+  const parsed = await parseWorkbook(buffer);
   const pool = await getPool();
 
   const results: FixedUploadCommitResult['results'] = [];

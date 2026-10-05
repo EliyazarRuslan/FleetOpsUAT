@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     await requireRole(request, ['super_admin']);
 
-    const buffer = buildTemplateBuffer();
+    const buffer = await buildTemplateBuffer();
     const body = new Uint8Array(buffer);
 
     return new NextResponse(body, {

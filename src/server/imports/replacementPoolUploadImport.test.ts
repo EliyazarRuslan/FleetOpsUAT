@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import * as XLSX from 'xlsx';
+import { writeWorkbook } from '@/lib/spreadsheet';
 import { parseWorkbook } from './replacementPoolUploadImport';
 
 /** Build a "Replacement Pool" workbook with KPI rows above the header, like the ops file. */
-function buildWorkbook(header: unknown[], rows: unknown[][]): Buffer {
+function buildWorkbook(header: unknown[], rows: unknown[][]): Promise<Buffer> {
   const aoa: unknown[][] = [
     [null, null, null, null, null, 'Total Replacement out =', null, 31],
     [null, null, null, null, null, 'RPL ready , not collected ='],
@@ -12,10 +12,7 @@ function buildWorkbook(header: unknown[], rows: unknown[][]): Buffer {
     [null, null, null, null, 'Permanant Replacement Fleet'], // section divider (no plate)
     ...rows,
   ];
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Replacement Pool');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return writeWorkbook([{ name: 'Replacement Pool', rows: aoa }]);
 }
 
 const HEADER = [
@@ -27,15 +24,15 @@ const HEADER = [
 ];
 
 describe('parseWorkbook — Replacement Pool "Parking" → car_park_location', () => {
-  it('maps the Parking column onto car_park_location and ignores the sheet "Car Park Location" column', () => {
-    const buf = buildWorkbook(HEADER, [
+  it('maps the Parking column onto car_park_location and ignores the sheet "Car Park Location" column', async () => {
+    const buf = await buildWorkbook(HEADER, [
       ['PV BMPV', 'Lv4', 1128131735, 'SLV2003X', 'ALPHARD', 'White', null, 'Replacement',
         null, 'Done', null, -11, null, null, 'remark', 'Spottis', '#REF!'],
       ['PV BMPV', 3, 1128418927, 'SLZ9147Y', 'ALPHARD', 'Black', null, 'Available',
         null, 'Done', null, '', null, null, null, 'Spottis', null],
       ['Daily Standby', 'TPY Lv1', null, 'SBB8989K', 'CAMRY', null, null, 'Available'],
     ]);
-    const { rows, mappedCols } = parseWorkbook(buf);
+    const { rows, mappedCols } = await parseWorkbook(buf);
 
     expect(mappedCols).toContain('car_park_location');
     expect(mappedCols).toContain('car_park_driver');
@@ -51,13 +48,13 @@ describe('parseWorkbook — Replacement Pool "Parking" → car_park_location', (
     expect(byPlate.SLV2003X.car_park_driver).toBeNull();
   });
 
-  it('leaves car_park_location unmapped when the sheet has no Parking column (older layout)', () => {
+  it('leaves car_park_location unmapped when the sheet has no Parking column (older layout)', async () => {
     const header = HEADER.filter((h) => h !== 'Parking');
-    const buf = buildWorkbook(header, [
+    const buf = await buildWorkbook(header, [
       ['PV BMPV', 1128131735, 'SLV2003X', 'ALPHARD', 'White', null, 'Replacement',
         null, 'Done', null, -11, null, null, 'remark', 'Spottis', null],
     ]);
-    const { rows, mappedCols } = parseWorkbook(buf);
+    const { rows, mappedCols } = await parseWorkbook(buf);
     expect(mappedCols).not.toContain('car_park_location');
     expect(rows[0].vehicle).toBe('SLV2003X');
     expect(rows[0].values.car_park_location).toBeUndefined();

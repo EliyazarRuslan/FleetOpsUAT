@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import * as XLSX from 'xlsx';
+import { writeWorkbook } from '@/lib/spreadsheet';
 import { parseWorkbook } from './vehicleAvailabilityUploadImport';
 
 // Header rows mirror the live ops workbook ("Availability As Of 2024.xlsx"):
@@ -28,20 +28,16 @@ function buildWorkbook(rows: {
   loust?: unknown[][];
   longTerm?: unknown[][];
   availableHeader?: unknown[];
-}): Buffer {
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(
-    wb,
-    XLSX.utils.aoa_to_sheet([rows.availableHeader ?? AVAILABLE_HEADER, ...(rows.available ?? [])]),
-    'Available  ST  TD  Workshop',
-  );
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([LOUST_HEADER, ...(rows.loust ?? [])]), 'LOUST');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([LONG_TERM_HEADER, ...(rows.longTerm ?? [])]), 'Long Term ');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+}): Promise<Buffer> {
+  return writeWorkbook([
+    { name: 'Available  ST  TD  Workshop', rows: [rows.availableHeader ?? AVAILABLE_HEADER, ...(rows.available ?? [])] },
+    { name: 'LOUST', rows: [LOUST_HEADER, ...(rows.loust ?? [])] },
+    { name: 'Long Term ', rows: [LONG_TERM_HEADER, ...(rows.longTerm ?? [])] },
+  ]);
 }
 
 describe('parseWorkbook — AVAILABLE sheet (Parking column at index 1)', () => {
-  it('maps every field to the right column', () => {
+  it('maps every field to the right column', async () => {
     // Excel serial 45000 = 2023-03-15
     const row = [
       'Available', 'TPY Lv3', 1224486208, 'SNR2634Y', 'BMW 420I', 'Black', 45000, 'Short Term',
@@ -49,7 +45,7 @@ describe('parseWorkbook — AVAILABLE sheet (Parking column at index 1)', () => 
       'B2-11', null, 'Cam', 'GBCR', 264320, 'Yard', 'Repl info', 'LE1', 'ACME PTE LTD',
       45004, 45005.5, 45006, 'ST period', 'LT period',
     ];
-    const [available] = parseWorkbook(buildWorkbook({ available: [row] }));
+    const [available] = await parseWorkbook(await buildWorkbook({ available: [row] }));
     expect(available.rows).toHaveLength(1);
     const v = available.rows[0].values;
     expect(available.rows[0].plate).toBe('SNR2634Y');
@@ -85,12 +81,12 @@ describe('parseWorkbook — AVAILABLE sheet (Parking column at index 1)', () => 
 });
 
 describe('parseWorkbook — LOUST sheet (Parking column at index 3)', () => {
-  it('maps every field to the right column', () => {
+  it('maps every field to the right column', async () => {
     const row = [
       'AIG Standby', 1225080504, 'SPC9289U', 'LV3', 'MAZDA3', 'White', 45000, 'Short Term',
       'Done', 45001, 45002, -5, 45003, null, 'loust remark',
     ];
-    const [, loust] = parseWorkbook(buildWorkbook({ loust: [row] }));
+    const [, loust] = await parseWorkbook(await buildWorkbook({ loust: [row] }));
     expect(loust.rows).toHaveLength(1);
     const v = loust.rows[0].values;
     expect(loust.rows[0].plate).toBe('SPC9289U');
@@ -109,9 +105,9 @@ describe('parseWorkbook — LOUST sheet (Parking column at index 3)', () => {
 });
 
 describe('parseWorkbook — LONG_TERM sheet (unchanged layout)', () => {
-  it('maps every field to the right column', () => {
+  it('maps every field to the right column', async () => {
     const row = [1550321706, 'PC4760H', 'NISSAN NV350', 'White', 45000, 'LT', 45001, 'AETOS', 'ElynnGoh', 45002];
-    const [, , longTerm] = parseWorkbook(buildWorkbook({ longTerm: [row] }));
+    const [, , longTerm] = await parseWorkbook(await buildWorkbook({ longTerm: [row] }));
     expect(longTerm.rows).toHaveLength(1);
     const v = longTerm.rows[0].values;
     expect(v.make_model).toBe('NISSAN NV350');
@@ -123,14 +119,14 @@ describe('parseWorkbook — LONG_TERM sheet (unchanged layout)', () => {
 });
 
 describe('parseWorkbook — header drift guard', () => {
-  it('rejects a workbook whose columns no longer match the contract', () => {
+  it('rejects a workbook whose columns no longer match the contract', async () => {
     // Old pre-Parking layout: "Make & Model" sits at index 3.
     const oldHeader = AVAILABLE_HEADER.filter((h) => h !== 'Parking');
-    expect(() => parseWorkbook(buildWorkbook({ availableHeader: oldHeader }))).toThrow(/header/i);
+    await expect(parseWorkbook(await buildWorkbook({ availableHeader: oldHeader }))).rejects.toThrow(/header/i);
   });
 
-  it('rejects the previous layout that had Parking at index 3', () => {
+  it('rejects the previous layout that had Parking at index 3', async () => {
     const midHeader = [' ', 'OBU Unit ', 'Vehicle No.', 'Parking', ...AVAILABLE_HEADER.slice(4)];
-    expect(() => parseWorkbook(buildWorkbook({ availableHeader: midHeader }))).toThrow(/parking/i);
+    await expect(parseWorkbook(await buildWorkbook({ availableHeader: midHeader }))).rejects.toThrow(/parking/i);
   });
 });

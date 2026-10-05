@@ -1,8 +1,8 @@
-// Sheet definitions → an xlsx buffer. Follows the same `xlsx` idiom as
+// Sheet definitions → an xlsx buffer. Follows the same idiom as
 // /api/export/[type], but writes from an explicit column list so the header
 // row and column order are part of the report definition rather than an
 // accident of object key order.
-import * as XLSX from 'xlsx';
+import { writeWorkbook, type SheetSpec } from '@/lib/spreadsheet';
 import type { ReportSheet } from './types';
 
 /** Excel rejects these characters in sheet names and caps them at 31 chars. */
@@ -23,23 +23,18 @@ function sheetName(name: string, taken: Set<string>): string {
   return base;
 }
 
-export function buildWorkbook(sheets: readonly ReportSheet[]): Buffer {
-  const workbook = XLSX.utils.book_new();
+export async function buildWorkbook(sheets: readonly ReportSheet[]): Promise<Buffer> {
   const taken = new Set<string>();
-
-  for (const sheet of sheets) {
+  const specs: SheetSpec[] = sheets.map((sheet) => {
     const header = sheet.columns.map((column) => column.label);
     const body = sheet.rows.map((row) => sheet.columns.map((column) => normalize(row[column.key])));
-    const aoa: unknown[][] = sheet.note ? [[sheet.note], [], header, ...body] : [header, ...body];
-
-    const worksheet = XLSX.utils.aoa_to_sheet(aoa);
-    worksheet['!cols'] = sheet.columns.map((column, index) => ({
-      wch: Math.min(46, Math.max(column.label.length + 2, widestCell(body, index))),
-    }));
-    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName(sheet.name, taken));
-  }
-
-  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    const rows: unknown[][] = sheet.note ? [[sheet.note], [], header, ...body] : [header, ...body];
+    const widths = sheet.columns.map((column, index) =>
+      Math.min(46, Math.max(column.label.length + 2, widestCell(body, index))),
+    );
+    return { name: sheetName(sheet.name, taken), rows, widths };
+  });
+  return writeWorkbook(specs);
 }
 
 function normalize(value: unknown): string | number | boolean | null {

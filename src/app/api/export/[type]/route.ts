@@ -21,7 +21,7 @@ import { loadIncentives } from '@/server/managementDashboard/incentives';
 import { cceSheets, crewSheets, incentivesSheets, jobsSheets } from '@/lib/managementDashboard/exportSheets';
 import type { ExportSheet } from '@/lib/managementDashboard/exportSheets';
 import type { Window } from '@/lib/managementDashboard/types';
-import * as XLSX from 'xlsx';
+import { objectsToRows, writeWorkbook, type SheetSpec } from '@/lib/spreadsheet';
 import { RENTAL_SECTION_SQL_LIST } from '@/lib/rentalState';
 
 type ExportType =
@@ -847,7 +847,7 @@ export async function GET(
       legacyRoles: allowedRoles,
     });
 
-    const wb = XLSX.utils.book_new();
+    const sheetSpecs: SheetSpec[] = [];
     let filename = `fleetops_${type}_${todaySg()}.xlsx`;
 
     if (isMgmtDash(exportType) || exportType === 'breakdown-roster-payout') {
@@ -865,22 +865,19 @@ export async function GET(
         filename = `fleetops_breakdown-roster-payout_${month}.xlsx`;
       }
       for (const sheet of sheets) {
-        const ws = XLSX.utils.json_to_sheet(sheet.rows);
-        XLSX.utils.book_append_sheet(wb, ws, sheetName(sheet.name));
+        sheetSpecs.push({ name: sheetName(sheet.name), rows: objectsToRows(sheet.rows) });
       }
     } else {
       const rows = await EXPORTERS[exportType]();
-      const ws = XLSX.utils.json_to_sheet(rows);
-      XLSX.utils.book_append_sheet(
-        wb,
-        ws,
-        sheetName(type.charAt(0).toUpperCase() + type.slice(1)),
-      );
+      sheetSpecs.push({
+        name: sheetName(type.charAt(0).toUpperCase() + type.slice(1)),
+        rows: objectsToRows(rows),
+      });
     }
 
-    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const buffer = await writeWorkbook(sheetSpecs);
 
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${filename}"`,
