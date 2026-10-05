@@ -3,6 +3,7 @@
 import { use, useEffect, useRef, useState } from 'react';
 import Spinner from '@/components/ui/spinner';
 
+import { TENANT, pageTitle } from '@/lib/tenant';
 interface JobContext {
   workshopName: string | null;
   woNum: string | null;
@@ -131,9 +132,9 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
       <div className="mx-auto w-full max-w-2xl">
         <div className="mb-6 flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- small static brand SVG */}
-          <img src="/goldbell-group-logo.svg" alt="Goldbell" className="size-9" />
+          <img src={TENANT.logo.svg} alt={TENANT.name} className="size-9" />
           <div className="leading-none">
-            <p className="text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell</p>
+            <p className="text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">{TENANT.name}</p>
             <h1 className="font-display mt-0.5 text-lg font-semibold text-charcoal">Workshop Quotation</h1>
           </div>
         </div>
@@ -190,7 +191,7 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
             >
               {submitting ? 'Submitting…' : 'Submit Quotation'}
             </button>
-            <p className="text-center text-xs text-neutral-400">Goldbell FleetOps · this link is private to your workshop</p>
+            <p className="text-center text-xs text-neutral-400">{pageTitle()} · this link is private to your workshop</p>
           </div>
         )}
       </div>
@@ -207,7 +208,7 @@ function SubmittedCard({ done }: { done: { ref: string; total: number } }) {
       </div>
       <h2 className="font-display text-xl font-semibold text-charcoal">Quotation submitted</h2>
       <p className="mt-1 text-sm text-neutral-600">Ref <span className="font-semibold">{done.ref}</span> · {money(done.total)}</p>
-      <p className="mt-3 text-sm text-neutral-500">Goldbell will review and approve it. You can close this page.</p>
+      <p className="mt-3 text-sm text-neutral-500">{TENANT.name} will review and approve it. You can close this page.</p>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import type { Role } from '@/types/auth';
 import { z } from 'zod';
 import { configuredChatProvider, streamInsightDeltas } from '@/server/chatLlm';
 
+import { TENANT } from '@/lib/tenant';
 const messageSchema = z.object({
   role: z.enum(['user', 'assistant', 'system']),
   content: z.string().min(1).max(4000),
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
     const messages = parsed.data.messages;
     const fleetContext = await getFleetContext();
 
-    const systemPrompt = `You are an AI assistant for Goldbell Car Rental (GBCR) fleet management platform. You help with fleet analysis, booking optimization, maintenance planning, and cost reduction.
+    const systemPrompt = `You are an AI assistant for ${TENANT.tradingName} (${TENANT.code}) fleet management platform. You help with fleet analysis, booking optimization, maintenance planning, and cost reduction.
 
 Live Fleet Data:
 ${fleetContext}

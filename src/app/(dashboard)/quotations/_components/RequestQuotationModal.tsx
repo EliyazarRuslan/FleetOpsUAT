@@ -6,6 +6,7 @@ import Modal from '@/components/ui/modal';
 import { toast } from '@/components/ui/Toast';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 
+import { TENANT } from '@/lib/tenant';
 interface WorkshopJob {
   id: string;
   workshopName: string | null;
@@ -74,7 +75,7 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
 
   function whatsapp() {
     if (!link) return;
-    const msg = `Goldbell workshop quotation request for ${link.vehicle}. Please submit your quotation here (link valid 7 days):\n${link.url}`;
+    const msg = `${TENANT.name} workshop quotation request for ${link.vehicle}. Please submit your quotation here (link valid 7 days):\n${link.url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   }
 

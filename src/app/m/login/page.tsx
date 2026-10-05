@@ -7,6 +7,7 @@ import Input from '@/components/ui/Input';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { MobileApiError } from '@/lib/mobile/client';
 
+import { staffEmailPlaceholder } from '@/lib/tenant';
 const SSO_ERRORS: Record<string, string> = {
   sso_denied: 'Microsoft sign-in was cancelled.',
   sso_error: 'Microsoft sign-in failed. Try again.',
@@ -97,7 +98,7 @@ export default function MobileLoginPage() {
           inputSize="lg"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@goldbellcorp.com"
+          placeholder={staffEmailPlaceholder()}
           required
         />
 

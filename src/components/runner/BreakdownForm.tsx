@@ -4,6 +4,7 @@ import { useId, useMemo, useState, FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 import { todaySg } from '@/lib/sgTime';
 
+import { brandLine } from '@/lib/tenant';
 export interface BreakdownPrefill {
   id: number;
   vehicleNumber: string | null;
@@ -181,7 +182,7 @@ export default function BreakdownForm({
       <section className="crm-card overflow-hidden rounded-2xl border border-red-200 bg-white shadow-sm">
         <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-charcoal,#1a1a1a)] px-5 py-4 text-white">
           <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Goldbell · Breakdown &amp; Recovery
+            {brandLine('Breakdown & Recovery')}
           </p>
           <h2 className="font-display mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
             {breakdownCase.vehicleNumber ?? '—'}
@@ -442,7 +443,7 @@ function SubmittedBreakdownCard({
         className={`rounded-2xl border ${tone.border} ${tone.bg} p-6 text-center shadow-sm`}
       >
         <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
-          Goldbell · Breakdown submitted
+          {brandLine('Breakdown submitted')}
         </p>
         <h1
           className={`font-display mt-3 text-2xl font-extrabold tracking-tight ${tone.text}`}

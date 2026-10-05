@@ -39,6 +39,7 @@ import {
   type VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
 
+import { TENANT } from '@/lib/tenant';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
 const PAGE_W = 595.28;
@@ -57,8 +58,8 @@ const GOLD_RULE_H = 3;
 const IDENTITY_H = 22;
 
 const ADDRESS_LINES = [
-  'Goldbell Car Rental Pte Ltd  ·  10 Raeburn Park #02-01 Singapore 088702',
-  'Tel +65 6838 6300  ·  www.gbcr.com.sg',
+  `${TENANT.legalName}  ·  ${TENANT.address}`,
+  `Tel ${TENANT.phone}  ·  ${TENANT.website}`,
 ];
 
 /* ── Palette (literal mirrors of the globals.css design tokens) ─────────── */

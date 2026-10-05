@@ -1,3 +1,4 @@
+import { TENANT, brandLine } from '@/lib/tenant';
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-[100dvh] lg:grid-cols-2 bg-surface">
@@ -21,7 +22,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               GB
             </span>
             <div>
-              <p className="text-xs uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell · Est. 1980</p>
+              <p className="text-xs uppercase tracking-eyebrow text-[var(--color-primary)]">{brandLine(TENANT.tagline)}</p>
               <p className="text-sm font-semibold tracking-tight text-white/90">Car Rental · Singapore</p>
             </div>
           </div>

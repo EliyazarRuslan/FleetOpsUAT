@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
+import { brandLine, pageTitle } from '@/lib/tenant';
 export const metadata: Metadata = {
-  title: 'Goldbell FleetOps — CCR/SRT Task',
+  title: pageTitle('CCR/SRT Task'),
   robots: { index: false, follow: false },
 };
 
@@ -26,7 +27,7 @@ export default async function RunnerLayout({ children }: { children: React.React
       <div className="min-h-[100dvh] bg-[var(--color-surface)] flex items-center justify-center px-5 py-10">
         <div className="w-full max-w-sm rounded-2xl border border-black/5 bg-white p-6 text-center shadow-sm sm:p-8">
           <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
-            Goldbell · Fleet Ops
+            {brandLine('Fleet Ops')}
           </p>
           <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight text-[var(--color-neutral-800)]">
             Open on your phone

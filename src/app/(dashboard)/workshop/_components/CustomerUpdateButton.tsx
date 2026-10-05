@@ -1,5 +1,6 @@
 'use client';
 
+import { TENANT } from '@/lib/tenant';
 interface CustomerUpdateJob {
   id: string;
   workshopName: string;
@@ -24,7 +25,7 @@ function buildCustomerMessage(job: CustomerUpdateJob): string {
     ? new Date(job.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' })
     : 'TBA';
   const lines = [
-    '*Goldbell Workshop Update*',
+    `*${TENANT.name} Workshop Update*`,
     `Vehicle: ${job.vehicle.vehicleNumber}`,
     `Workshop: ${job.workshopName}`,
     `Status: ${statusLabel}`,

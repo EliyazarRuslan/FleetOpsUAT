@@ -4,6 +4,7 @@ import Dialog from '@/components/ui/Dialog';
 import { NavList } from './NavItems';
 import type { Role } from '@/types/auth';
 
+import { TENANT } from '@/lib/tenant';
 interface MobileNavProps {
   userRoles: Role[];
   isOpen: boolean;
@@ -23,7 +24,7 @@ export default function MobileNav({ userRoles, isOpen, onClose }: MobileNavProps
         <div className="shell-divider flex h-16 items-center justify-between gap-3 px-5 border-b">
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- small static brand SVG; Next Image is overkill and needs SVG config */}
-            <img src="/goldbell-group-logo.svg" alt="Goldbell" className="size-8 shrink-0" />
+            <img src={TENANT.logo.svg} alt={TENANT.name} className="size-8 shrink-0" />
             <span className="text-sm font-bold tracking-tight">FleetOps</span>
           </div>
           <button

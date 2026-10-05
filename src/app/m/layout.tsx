@@ -3,8 +3,9 @@ import MobileQueryProvider from '@/components/providers/MobileQueryProvider';
 import { MobileAuthProvider } from '@/lib/mobile/auth';
 import AppProxyServiceWorkerTeardown from '@/components/mobile/AppProxyServiceWorkerTeardown';
 
+import { TENANT } from '@/lib/tenant';
 export const metadata: Metadata = {
-  title: 'FleetOps Mobile — Goldbell',
+  title: `${TENANT.productName} Mobile — ${TENANT.name}`,
   manifest: '/manifest.webmanifest',
   robots: { index: false, follow: false },
 };

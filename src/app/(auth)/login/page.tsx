@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
 import PasswordVisibilityToggle from '../_components/PasswordVisibilityToggle';
 
+import { TENANT, brandLine, staffEmailPlaceholder } from '@/lib/tenant';
 const SSO_ERROR_MESSAGES: Record<string, string> = {
   sso_denied: 'Sign-in was cancelled.',
   sso_error: 'SSO sign-in failed. Please try again.',
@@ -83,10 +84,10 @@ export default function LoginPage() {
         <div className="font-display mb-6 flex size-10 items-center justify-center rounded-sm bg-[var(--color-primary)] text-sm font-black text-black lg:hidden">
           GB
         </div>
-        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">Goldbell · FleetOps</p>
+        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">{brandLine(TENANT.productName)}</p>
         <h1 className="font-display mt-2 text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--color-neutral-700)]">Sign in</h1>
         <div className="mt-3 h-[2px] w-12 bg-[var(--color-primary)]" />
-        <p className="mt-4 text-sm text-neutral-500">Use your Goldbell credentials to continue.</p>
+        <p className="mt-4 text-sm text-neutral-500">Use your {TENANT.name} credentials to continue.</p>
       </div>
 
       {error && (
@@ -130,7 +131,7 @@ export default function LoginPage() {
             maxLength={255}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@goldbell.com"
+            placeholder={staffEmailPlaceholder()}
           />
         </Field>
 

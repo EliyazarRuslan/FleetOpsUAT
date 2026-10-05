@@ -6,13 +6,14 @@ import EmptyState from '@/components/ui/EmptyState';
 import { TableRowSkeleton } from './skeletons';
 import type { CceForm, CceUserRow, CceUsersMutations } from './useCceUsers';
 
+import { staffEmailPlaceholder } from '@/lib/tenant';
 /* Presentational pieces of the CCE roster section: field grid, add form,
  * list body (skeleton / empty / table), edit dialog and remove confirm. */
 
 const FIELDS: { key: keyof CceForm; label: string; type?: string; required?: boolean; placeholder?: string }[] = [
   { key: 'fullName', label: 'Full Name', required: true, placeholder: 'e.g. Tan Wei Ming' },
   { key: 'cce', label: 'CCE', placeholder: 'CCE code / name' },
-  { key: 'email', label: 'Email', type: 'email', placeholder: 'name@goldbellcorp.com' },
+  { key: 'email', label: 'Email', type: 'email', placeholder: staffEmailPlaceholder('name') },
   { key: 'mobile', label: 'Mobile', type: 'tel', placeholder: '+65 9xxx xxxx' },
   { key: 'workPhone', label: 'Work Phone', type: 'tel', placeholder: '+65 6xxx xxxx' },
 ];

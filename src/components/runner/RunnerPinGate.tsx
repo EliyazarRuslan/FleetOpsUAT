@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 
+import { brandLine } from '@/lib/tenant';
 interface RunnerPinGateProps {
   token: string;
   onVerified: () => void;
@@ -192,7 +193,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
       <div className="flex min-h-[100dvh] items-center justify-center px-5 py-10 sm:px-8">
         <div className="text-center">
           <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
-            Goldbell · Fleet Ops
+            {brandLine('Fleet Ops')}
           </p>
           <p className="mt-3 text-sm text-neutral-500" role="status">
             Opening task…
@@ -206,7 +207,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
     <div className="flex min-h-[100dvh] flex-col px-5 py-10 sm:px-8">
       <header className="mb-10 sm:mb-14">
         <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
-          Goldbell · Fleet Ops
+          {brandLine('Fleet Ops')}
         </p>
         <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[var(--color-neutral-800)] sm:text-4xl">
           Enter Access PIN

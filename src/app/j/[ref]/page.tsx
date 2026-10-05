@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getPool, sql } from '@/lib/db';
 
+import { pageTitle } from '@/lib/tenant';
 type Row = {
   token: string;
   revoked_at: Date | string | null;
@@ -9,7 +10,7 @@ type Row = {
 };
 
 export const metadata: Metadata = {
-  title: 'Goldbell FleetOps — CCR/SRT Job',
+  title: pageTitle('CCR/SRT Job'),
   description: 'Short-link redirect for CCR/SRT job tokens.',
   robots: { index: false, follow: false },
 };

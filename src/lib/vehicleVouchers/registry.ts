@@ -19,6 +19,7 @@ import type {
   VoucherTypeId,
 } from './types';
 
+import { TENANT } from '@/lib/tenant';
 /* ── Field builders ────────────────────────────────────────────────────────
  * Every builder returns a fresh object so that checklists reused across the
  * open/close sections of a voucher never share references.
@@ -131,7 +132,7 @@ const CLOSE_ACK =
   'A final inspection on the above said vehicle will be carried out at our Service Centre. We will inform you accordingly should we discover any additional damages on the vehicle. This voucher is used in conjunction with the rental agreement terms and conditions.';
 
 const SWOP_ACK =
-  "I acknowledge & confirm that I have examined the above said vehicle and that the same is in the condition stated, together with the accessories/items listed. 1. Fuel/EV level incurred during maintenance process will be at the hirer's expenses. 2. I have been reminded to remove all personal belongings or other items from the vehicle and agree that Goldbell Car Rental will not be responsible for loss or damage to any of the Hirer's belongings or other items left in the vehicle.";
+  `I acknowledge & confirm that I have examined the above said vehicle and that the same is in the condition stated, together with the accessories/items listed. 1. Fuel/EV level incurred during maintenance process will be at the hirer's expenses. 2. I have been reminded to remove all personal belongings or other items from the vehicle and agree that ${TENANT.tradingName} will not be responsible for loss or damage to any of the Hirer's belongings or other items left in the vehicle.`;
 
 const SPARE_KEY_ACK =
   'We are agreeable to the provision of an additional vehicle key subject to your acceptance of the following: 1) The hirer shall be liable for all associated recovery/repair/replacement costs in the event that the key is misplaced, damaged or locked inside the vehicle.';

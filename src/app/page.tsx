@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
+import { TENANT } from '@/lib/tenant';
 export const metadata: Metadata = {
-  title: 'Goldbell FleetOps Command Center',
-  description: 'Goldbell FleetOps Command Center — operations dashboard.',
+  title: `${TENANT.name} ${TENANT.productName} Command Center`,
+  description: `${TENANT.name} ${TENANT.productName} Command Center — operations dashboard.`,
 };
 
 export default function RootPage() {

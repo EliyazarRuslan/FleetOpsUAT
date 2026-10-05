@@ -3,6 +3,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { db } from '@/server/db';
 
+import { TENANT } from '@/lib/tenant';
 /**
  * GET /api/vouchers/[breakdownCaseId]
  *
@@ -76,7 +77,7 @@ export async function GET(
 <body>
   <div class="header">
     <div class="logo">
-      Goldbell Car Rental
+      ${TENANT.tradingName}
       <small>FleetOps Command Center</small>
     </div>
     <div class="ref">

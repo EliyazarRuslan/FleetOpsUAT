@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 import ClaimForm, { type ClaimJobPrefill } from './ClaimForm';
 
+import { brandLine } from '@/lib/tenant';
 export type RunnerStatus = 'TO_START' | 'EN_ROUTE' | 'PICKED_UP' | 'DELIVERED' | 'ISSUE';
 
 export interface RunnerJob {
@@ -247,7 +248,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
         <div className="industrial-pattern pointer-events-none absolute inset-0 opacity-80" aria-hidden />
         <div className="relative">
           <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Goldbell · Runner Task
+            {brandLine('Runner Task')}
           </p>
           <h2
             id="runner-vehicle-heading"
@@ -485,7 +486,7 @@ function SubmittedClaimCard({
     <div className="mx-auto w-full max-w-xl px-4 py-10 sm:px-6">
       <div className={`rounded-2xl border ${tone.border} ${tone.bg} p-6 text-center shadow-sm`}>
         <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
-          Goldbell · Claim submitted
+          {brandLine('Claim submitted')}
         </p>
         <h1 className={`font-display mt-3 text-2xl font-extrabold tracking-tight ${tone.text}`}>
           {tone.label}

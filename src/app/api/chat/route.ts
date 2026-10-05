@@ -4,6 +4,7 @@ import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { configuredChatProvider, runAssistantChat } from '@/server/chatLlm';
 
+import { TENANT } from '@/lib/tenant';
 const messageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string().min(1).max(4000),
@@ -17,7 +18,7 @@ function buildSystemPrompt(): string {
   const now = new Date();
   const sgDate = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' }); // YYYY-MM-DD
   const sgDay = now.toLocaleDateString('en-SG', { weekday: 'long', timeZone: 'Asia/Singapore' });
-  return `You are the FleetOps assistant, an AI helper embedded in the Goldbell Car Rental (GBCR) FleetOps Command Center — an internal operations platform used by dispatchers, traffic controllers, workshop staff, recovery teams, inspectors, rental officers, and managers.
+  return `You are the FleetOps assistant, an AI helper embedded in the ${TENANT.tradingName} (${TENANT.code}) ${TENANT.productName} Command Center — an internal operations platform used by dispatchers, traffic controllers, workshop staff, recovery teams, inspectors, rental officers, and managers.
 
 Today is ${sgDay}, ${sgDate} (Asia/Singapore). Resolve relative dates like "today" and "tomorrow" from this before calling tools.
 

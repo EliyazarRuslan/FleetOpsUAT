@@ -3,6 +3,7 @@
 import { NavList } from './NavItems';
 import type { Role } from '@/types/auth';
 
+import { TENANT, brandLine } from '@/lib/tenant';
 interface SidebarProps {
   userRoles: Role[];
   collapsed: boolean;
@@ -14,10 +15,10 @@ export default function Sidebar({ userRoles, collapsed }: SidebarProps) {
       <div className={`shell-divider relative flex h-16 items-center border-b ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
         <span className="absolute bottom-0 left-0 h-[2px] w-full bg-[var(--color-primary)]" aria-hidden />
         {/* eslint-disable-next-line @next/next/no-img-element -- small static brand SVG; Next Image is overkill and needs SVG config */}
-        <img src="/goldbell-group-logo.svg" alt="Goldbell" className="size-8 shrink-0" />
+        <img src={TENANT.logo.svg} alt={TENANT.name} className="size-8 shrink-0" />
         {!collapsed && (
           <div className="flex flex-col leading-none">
-            <span className="text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell</span>
+            <span className="text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">{TENANT.name}</span>
             <span className="font-display mt-0.5 text-sm font-extrabold tracking-tight">FleetOps</span>
           </div>
         )}
@@ -29,7 +30,7 @@ export default function Sidebar({ userRoles, collapsed }: SidebarProps) {
 
       {!collapsed && (
         <div className="shell-divider border-t px-5 py-3">
-          <p className="shell-muted text-xs uppercase tracking-eyebrow">Goldbell · Est. 1980</p>
+          <p className="shell-muted text-xs uppercase tracking-eyebrow">{brandLine(TENANT.tagline)}</p>
         </div>
       )}
     </aside>

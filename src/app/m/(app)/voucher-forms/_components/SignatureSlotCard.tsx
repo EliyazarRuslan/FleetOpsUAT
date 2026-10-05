@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { fmtSgDateTime } from '@/lib/sgTime';
 import type { SignatureSlot, VoucherSignature } from '@/lib/vehicleVouchers/types';
 
+import { TENANT } from '@/lib/tenant';
 interface SignatureSlotCardProps {
   slot: SignatureSlot;
   /** Legal copy printed above the signature block on the paper voucher. */
@@ -60,7 +61,7 @@ export default function SignatureSlotCard({
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[var(--color-charcoal)]">{slot.label}</p>
           <p className="text-3xs font-semibold uppercase tracking-label text-neutral-400">
-            {isCustomer ? 'Customer' : 'Goldbell staff'}
+            {isCustomer ? 'Customer' : `${TENANT.name} staff`}
             {slot.required ? ' · Required' : ''}
           </p>
         </div>
