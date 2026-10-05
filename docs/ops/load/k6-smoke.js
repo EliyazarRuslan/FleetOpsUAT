@@ -69,7 +69,8 @@ export default function (data) {
     group('signed-in reads', () => {
       json('/api/auth/me', jar);
       json('/api/fleet?limit=50', jar);
-      json('/api/recoveries?limit=50', jar);
+      json('/api/replacements?limit=50', jar);
+      json('/api/customer-charges?limit=50', jar);
       json('/api/workshop?limit=50', jar);
       page('/command-center');
     });
