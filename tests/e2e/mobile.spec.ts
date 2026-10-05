@@ -1,7 +1,8 @@
 import { devices, expect, test } from '@playwright/test';
 
 // `defaultBrowserType` is a project-level option; test.use() rejects it.
-const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 13'];
+const { defaultBrowserType, ...iphone } = devices['iPhone 13'];
+void defaultBrowserType;
 
 test.describe('mobile shell (/m)', () => {
   test.use(iphone);

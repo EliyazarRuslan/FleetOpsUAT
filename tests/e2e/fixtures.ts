@@ -27,9 +27,11 @@ export async function loginViaForm(page: Page): Promise<void> {
  * `authedTest`, never plain `test` in the same file.
  */
 export const authedTest = base.extend({
-  page: async ({ page }, use, testInfo) => {
+  // Playwright names this callback `use`; the React hooks lint rule reads
+  // that as a hook, so it is called `provide` here.
+  page: async ({ page }, provide, testInfo) => {
     testInfo.skip(!hasCredentials, 'E2E_EMAIL / E2E_PASSWORD not set');
-    await use(page);
+    await provide(page);
   },
 });
 
