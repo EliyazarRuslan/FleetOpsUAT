@@ -14,6 +14,8 @@ export default defineConfig({
   use: {
     baseURL,
     headless: true,
+    // UAT serves a self-signed certificate on :4010.
+    ignoreHTTPSErrors: baseURL.startsWith('https://'),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
