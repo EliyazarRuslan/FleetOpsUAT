@@ -169,9 +169,7 @@ const DATE_COLS = new Set(['ord', 'date_out', 'date_ready_to_return', 'reservati
 const INT_COLS = new Set(['mileage']);
 
 export async function previewReplacementPoolUpload(buffer: Buffer): Promise<FixedUploadPreview> {
-  const { rows, skipped } = await parseWorkbook(buffer);
-
-  const pool = await getPool();
+  const [{ rows, skipped }, pool] = await Promise.all([parseWorkbook(buffer), getPool()]);
   const existing = await pool.request().query('SELECT vehicle FROM fc_replacement_pool');
   const existingPlates = new Set(
     (existing.recordset as Array<{ vehicle: string | null }>).map((r) =>
@@ -208,8 +206,7 @@ export async function previewReplacementPoolUpload(buffer: Buffer): Promise<Fixe
 }
 
 export async function commitReplacementPoolUpload(buffer: Buffer): Promise<FixedUploadCommitResult> {
-  const { rows, skipped, mappedCols } = await parseWorkbook(buffer);
-  const pool = await getPool();
+  const [{ rows, skipped, mappedCols }, pool] = await Promise.all([parseWorkbook(buffer), getPool()]);
 
   let created = 0;
   let updated = 0;

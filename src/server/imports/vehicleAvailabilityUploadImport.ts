@@ -276,8 +276,7 @@ export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<
 }
 
 export async function commitVehicleAvailabilityUpload(buffer: Buffer): Promise<FixedUploadCommitResult> {
-  const parsed = await parseWorkbook(buffer);
-  const pool = await getPool();
+  const [parsed, pool] = await Promise.all([parseWorkbook(buffer), getPool()]);
 
   const results: FixedUploadCommitResult['results'] = [];
   const errors: string[] = [];
