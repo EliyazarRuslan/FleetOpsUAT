@@ -35,6 +35,9 @@ const round2 = (n: number) => Number(n.toFixed(2));
 
 const STATUS_CHANGED = 'projectRunnerClaim: claim status changed mid-amendment';
 
+/** Legacy rows carry a NULL approval_status; finance treats them as PENDING. */
+const effectiveStatus = (claim: ClaimRow): string => claim.approval_status ?? 'PENDING';
+
 /** The claim row is locked by findClaim; a zero-row UPDATE still means someone actioned it first. */
 function assertRowTouched(result: { rowsAffected: number[] }): void {
   if ((result.rowsAffected[0] ?? 0) === 0) throw new Error(STATUS_CHANGED);
@@ -49,11 +52,19 @@ async function loadRates(executor: ClaimExecutor): Promise<Record<string, number
   return Object.fromEntries(r.recordset.map((row) => [row.key_name, Number(row.amount_sgd)]));
 }
 
+type ReportKind = 'real' | 'auto' | 'failed';
+
+const KIND_PREDICATE: Record<ReportKind, string> = {
+  real: 'dr.auto_claimed = 0 AND dr.failed_at IS NULL',
+  auto: 'dr.auto_claimed = 1 AND dr.failed_at IS NULL',
+  failed: 'dr.auto_claimed = 1 AND dr.failed_at IS NOT NULL',
+};
+
 async function loadEffective(
   executor: ClaimExecutor,
   jobId: string,
   mobileUserId: string,
-  auto: 0 | 1,
+  kind: ReportKind,
 ): Promise<ReportRow[]> {
   const r = await executor
     .request()
@@ -63,8 +74,7 @@ async function loadEffective(
       SELECT dr.id, dr.number_of_detail, dr.major_job_claim, dr.total_trip_allowance, dr.supersedes_report_id
       FROM detailing_reports dr
       WHERE dr.detailing_job_id = @job_id AND dr.mobile_user_id = @mobile_user_id
-        AND dr.auto_claimed = ${auto === 0 ? '0' : '1'}
-        AND dr.failed_at IS NULL
+        AND ${KIND_PREDICATE[kind]}
         AND ${effectiveReportPredicate('dr')}
       ORDER BY dr.submitted_at, dr.id
     `);
@@ -74,8 +84,14 @@ async function loadEffective(
 /**
  * Totals for the CCR's claim on a job from the effective reports. Real
  * (filed) reports win; auto-claimed visit rows only count while no real
- * report exists (same rule the submit route and autoClaim apply). Failed
- * visits are their own TIER_1 claim and never roll in here.
+ * report exists (same rule the submit route and autoClaim apply).
+ *
+ * Failed visits (auto rows with failed_at) ride on the SAME claim row the
+ * way failedVisitClaim.upsertTierOneClaim writes them: only the $12 TIER_1
+ * money (the row's major_job_claim via fc_runner_rates.major_tier_1) is
+ * added to majorAmount and tripTotal, and TIER_1 joins the label. Their $2
+ * per-detail line is paid through the Timesheet day receipt, so neither
+ * number_of_detail nor total_trip_allowance of a failed row counts here.
  */
 export async function computeClaimTotals(
   executor: ClaimExecutor,
@@ -85,8 +101,10 @@ export async function computeClaimTotals(
   // connection) and mssql/tedious cannot run concurrent requests on it.
   const rates = await loadRates(executor);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
-  const real = await loadEffective(executor, args.jobId, args.mobileUserId, 0);
-  const rows = real.length > 0 ? real : await loadEffective(executor, args.jobId, args.mobileUserId, 1);
+  const real = await loadEffective(executor, args.jobId, args.mobileUserId, 'real');
+  const rows = real.length > 0 ? real : await loadEffective(executor, args.jobId, args.mobileUserId, 'auto');
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const failed = await loadEffective(executor, args.jobId, args.mobileUserId, 'failed');
 
   let numDetails = 0;
   let majorAmount = 0;
@@ -105,13 +123,19 @@ export async function computeClaimTotals(
         ? Number(r.total_trip_allowance)
         : details * (rates['per_detail'] ?? 0) + tier.amount;
   }
+  for (const f of failed) {
+    const tier = sumTiers(f.major_job_claim, rates);
+    majorAmount += tier.amount;
+    tripTotal += tier.amount;
+    if (tier.label) tierSlugs.push(tier.label);
+  }
   return {
     numDetails,
     majorAmount: round2(majorAmount),
     // Audit label only (VarChar(20)); the $ figure is authoritative.
     majorTierLabel: tierSlugs.length > 0 ? [...new Set(tierSlugs)].join('+').slice(0, 20) : null,
     tripTotal: round2(tripTotal),
-    reportIds: rows.map((r) => r.id),
+    reportIds: [...rows, ...failed].map((r) => r.id),
     amendmentCount: rows.filter((r) => r.supersedes_report_id != null).length,
   };
 }
@@ -184,6 +208,7 @@ async function writeDelta(
   args: ProjectionArgs,
   claim: ClaimRow,
   totals: ClaimTotals,
+  derived: string,
 ): Promise<void> {
   const detailsDelta = totals.numDetails - Number(claim.num_details ?? 0);
   const amountDelta = round2(totals.tripTotal - Number(claim.trip_allowance_total ?? 0));
@@ -202,9 +227,10 @@ async function writeDelta(
     .request()
     .input('id', sql.Int, claim.id)
     .input('amendment_count', sql.Int, totals.amendmentCount)
+    .input('derived', sql.NVarChar(400), derived)
     .query(`
       UPDATE fc_runner_submissions
-      SET amendment_count = @amendment_count, projected_at = GETDATE()
+      SET amendment_count = @amendment_count, derived_from_report_ids = @derived, projected_at = GETDATE()
       WHERE id = @id AND approval_status = 'APPROVED'
     `);
   assertRowTouched(bumped);
@@ -221,7 +247,7 @@ async function rewriteClaim(
   const updated = await executor
     .request()
     .input('id', sql.Int, claim.id)
-    .input('expected_status', sql.VarChar(20), claim.approval_status)
+    .input('expected_status', sql.VarChar(20), effectiveStatus(claim))
     .input('num_details', sql.Int, totals.numDetails)
     .input('major_tier', sql.VarChar(20), totals.majorTierLabel)
     .input('major_amount', sql.Decimal(12, 2), totals.majorAmount > 0 ? totals.majorAmount : null)
@@ -239,8 +265,10 @@ async function rewriteClaim(
           derived_from_report_ids = @derived,
           amendment_count = @amendment_count,
           projected_at = GETDATE(),
+          source = 'MOBILE',
           approval_status = 'PENDING'${reopen ? ', approved_by = NULL, approved_at = NULL, rejection_reason = NULL' : ''}
-      WHERE id = @id AND approval_status = @expected_status
+      WHERE id = @id
+        AND (approval_status = @expected_status OR (approval_status IS NULL AND @expected_status = 'PENDING'))
     `);
   assertRowTouched(updated);
 }
@@ -259,19 +287,22 @@ export async function projectRunnerClaim(
   executor: ClaimExecutor,
   args: ProjectionArgs,
 ): Promise<ProjectionOutcome> {
-  const totals = await computeClaimTotals(executor, args);
-  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial (findClaim also takes the row lock)
+  // Lock the claim row FIRST so concurrent amendments on the same job+CCR
+  // queue behind each other before any totals are read.
   const claim = await findClaim(executor, args);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial (and must follow the row lock)
+  const totals = await computeClaimTotals(executor, args);
   const derived = JSON.stringify(totals.reportIds).slice(0, 400);
 
   if (!claim) {
     return { outcome: 'inserted', claimId: await insertClaim(executor, args, totals, derived) };
   }
-  if (claim.approval_status === 'APPROVED') {
-    await writeDelta(executor, args, claim, totals);
+  const status = effectiveStatus(claim);
+  if (status === 'APPROVED') {
+    await writeDelta(executor, args, claim, totals, derived);
     return { outcome: 'delta', claimId: claim.id };
   }
-  const reopen = claim.approval_status === 'REJECTED';
+  const reopen = status === 'REJECTED';
   await rewriteClaim(executor, args, claim, totals, derived, reopen);
   return { outcome: reopen ? 'reopened' : 'updated', claimId: claim.id };
 }

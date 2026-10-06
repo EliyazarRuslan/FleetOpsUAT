@@ -256,8 +256,9 @@ describe('POST /api/mobile/detailing-reports', () => {
 
     const isClaimLookup = (q: string) => /FROM fc_runner_submissions/i.test(q);
     // The effective-reports SELECT (computeClaimTotals) — aliased `dr`, so the
-    // AUTO-cleanup DELETE on the same table does not match.
-    const isFiledReports = (q: string) => /FROM detailing_reports dr\b/i.test(q);
+    // AUTO-cleanup DELETE on the same table does not match; the failed-visit
+    // SELECT (failed_at IS NOT NULL) is excluded so its money is not doubled.
+    const isFiledReports = (q: string) => /FROM detailing_reports dr\b/i.test(q) && !/failed_at IS NOT NULL/i.test(q);
     const insertOf = (pool: ReturnType<typeof makeRoutedPool>) =>
       pool.sent.find((s) => /INSERT INTO fc_runner_submissions/i.test(s.query));
     const updateOf = (pool: ReturnType<typeof makeRoutedPool>) =>

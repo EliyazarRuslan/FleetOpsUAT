@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { computeClaimTotals, projectRunnerClaim, type ClaimExecutor } from './projectRunnerClaim';
 
 type Call = { query: string; inputs: Record<string, unknown> };
@@ -28,9 +28,17 @@ function makeExecutor(
   return { executor, calls };
 }
 
-const RATES = [{ key_name: 'per_detail', amount_sgd: 2 }, { key_name: 'major_tier_2', amount_sgd: 25 }];
+const RATES = [
+  { key_name: 'per_detail', amount_sgd: 2 },
+  { key_name: 'major_tier_1', amount_sgd: 12 },
+  { key_name: 'major_tier_2', amount_sgd: 25 },
+];
+const ARGS = { jobId: 'J1', mobileUserId: 'U1', ccrEmail: 'c@gb.com', reason: 'x', reportId: 'r2' };
+const claimRow = (approval_status: string | null) => [{ id: 7, approval_status, num_details: 1, trip_allowance_total: 2 }];
 const isRates = (q: string) => q.includes('FROM fc_runner_rates');
-const isEffective = (q: string) => q.includes('FROM detailing_reports') && q.includes('superseded_at IS NULL');
+const isEffective = (q: string) =>
+  q.includes('FROM detailing_reports') && q.includes('superseded_at IS NULL') && !q.includes('failed_at IS NOT NULL');
+const isFailed = (q: string) => q.includes('FROM detailing_reports') && q.includes('failed_at IS NOT NULL');
 const isClaimLookup = (q: string) => q.includes('FROM fc_runner_submissions');
 const updateOf = (calls: Call[]) => calls.find((c) => /UPDATE fc_runner_submissions\s+SET num_details/.test(c.query));
 const deltaInsertOf = (calls: Call[]) => calls.find((c) => /INSERT INTO fc_runner_submission_deltas/.test(c.query));
@@ -75,12 +83,44 @@ describe('computeClaimTotals', () => {
     expect(t.numDetails).toBe(2);
     expect(t.reportIds).toEqual(['a1']);
   });
+
+  it('adds only the TIER_1 money of effective failed visits, like failedVisitClaim does', async () => {
+    const { executor } = makeExecutor((q) =>
+      isRates(q)
+        ? RATES
+        : isFailed(q)
+          ? [{ id: 'drfail_1', number_of_detail: 1, major_job_claim: '12', total_trip_allowance: 14, supersedes_report_id: null }]
+          : isEffective(q)
+            ? [{ id: 'r2', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: null }]
+            : [],
+    );
+    const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
+    expect(t).toEqual({
+      numDetails: 2,
+      majorAmount: 12,
+      majorTierLabel: 'TIER_1',
+      tripTotal: 16,
+      reportIds: ['r2', 'drfail_1'],
+      amendmentCount: 0,
+    });
+  });
+
+  it('composes a legacy row without a stored trip total from details × per_detail + tier', async () => {
+    const { executor } = makeExecutor((q) =>
+      isRates(q)
+        ? RATES
+        : isEffective(q)
+          ? [{ id: 'r1', number_of_detail: 3, major_job_claim: '25', total_trip_allowance: null, supersedes_report_id: null }]
+          : [],
+    );
+    const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
+    expect(t.tripTotal).toBe(31);
+    expect(t.majorAmount).toBe(25);
+  });
 });
 
 describe('projectRunnerClaim', () => {
   const effective = [{ id: 'r2', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: 'r1' }];
-
-  beforeEach(() => vi.clearAllMocks());
 
   it('PENDING: updates the claim row in place', async () => {
     const { executor, calls } = makeExecutor((q) =>
@@ -211,5 +251,47 @@ describe('projectRunnerClaim', () => {
     });
     expect(r.outcome).toBe('inserted');
     expect(calls.some((c) => /INSERT INTO fc_runner_submissions/.test(c.query))).toBe(true);
+  });
+
+  it('no claim row yet: throws when the INSERT yields no id', async () => {
+    const { executor } = makeExecutor((q) => (isRates(q) ? RATES : isEffective(q) ? effective : []));
+    await expect(projectRunnerClaim(executor, ARGS)).rejects.toThrow(/INSERT returned no id/);
+  });
+
+  it('locks the claim row before computing totals', async () => {
+    const { executor, calls } = makeExecutor((q) =>
+      isRates(q) ? RATES : isEffective(q) ? effective : isClaimLookup(q) ? claimRow('PENDING') : [],
+    );
+    await projectRunnerClaim(executor, ARGS);
+    expect(calls[0].query).toMatch(/FROM fc_runner_submissions WITH \(UPDLOCK, ROWLOCK\)/);
+  });
+
+  it('legacy NULL status is treated as PENDING', async () => {
+    const { executor, calls } = makeExecutor((q) =>
+      isRates(q) ? RATES : isEffective(q) ? effective : isClaimLookup(q) ? claimRow(null) : [],
+    );
+    const r = await projectRunnerClaim(executor, ARGS);
+    expect(r).toEqual({ outcome: 'updated', claimId: 7 });
+    expect(updateOf(calls)!.inputs).toMatchObject({ expected_status: 'PENDING' });
+    expect(updateOf(calls)!.query).toMatch(/approval_status IS NULL AND @expected_status = 'PENDING'/);
+    expect(updateOf(calls)!.query).toMatch(/source = 'MOBILE'/);
+  });
+
+  it('APPROVED: an amendment that lowers the count writes a negative delta and stamps derived ids', async () => {
+    const { executor, calls } = makeExecutor((q) =>
+      isRates(q)
+        ? RATES
+        : isEffective(q)
+          ? effective
+          : isClaimLookup(q)
+            ? [{ id: 7, approval_status: 'APPROVED', num_details: 4, trip_allowance_total: 8 }]
+            : [],
+    );
+    const r = await projectRunnerClaim(executor, ARGS);
+    expect(r).toEqual({ outcome: 'delta', claimId: 7 });
+    expect(deltaInsertOf(calls)!.inputs).toMatchObject({ details_delta: -2, amount_delta: -4 });
+    const bump = calls.find((c) => /SET amendment_count = @amendment_count/.test(c.query))!;
+    expect(bump.query).toMatch(/derived_from_report_ids = @derived/);
+    expect(bump.inputs).toMatchObject({ derived: '["r2"]' });
   });
 });
