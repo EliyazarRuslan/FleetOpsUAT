@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   getPool: vi.fn(),
   projectRunnerClaim: vi.fn(),
   logAudit: vi.fn().mockResolvedValue(undefined),
+  resolveVisitEligibility: vi.fn(),
 }));
 vi.mock('@/lib/db', () => {
   class Transaction {
@@ -40,6 +41,7 @@ vi.mock('@/lib/db', () => {
 });
 vi.mock('@/server/claims/projectRunnerClaim', () => ({ projectRunnerClaim: m.projectRunnerClaim }));
 vi.mock('@/server/audit', () => ({ logAudit: m.logAudit }));
+vi.mock('@/server/claims/visitEligibility', () => ({ resolveVisitEligibility: m.resolveVisitEligibility }));
 
 import { amendDetailingReport, AmendError, resetColumnCache } from './amendReport';
 
@@ -88,7 +90,13 @@ const COLUMNS = [
   'auto_claimed', 'failed_at', 'failed_by', 'failure_reason', 'failure_reviewed_at', 'failure_reviewed_by',
 ].map((c) => ({ COLUMN_NAME: c }));
 const WEB = { kind: 'WEB' as const, userId: 3, email: 'cce@gb.com', fullName: 'CCE One' };
-const MOBILE = { kind: 'MOBILE' as const, mobileUserId: 'U1', email: 'yusni@gb.com' };
+const MOBILE = { kind: 'MOBILE' as const, mobileUserId: 'U1', email: 'yusni@gb.com', fullName: 'Yusni' };
+const ALL_RATES = [
+  { key_name: 'per_detail', amount_sgd: 2 },
+  { key_name: 'major_tier_1', amount_sgd: 12 },
+  { key_name: 'major_tier_2', amount_sgd: 25 },
+  { key_name: 'major_tier_3', amount_sgd: 40 },
+];
 const happyRoute = (q: string) =>
   isTarget(q) ? [TARGET]
     : isColumns(q) ? COLUMNS
@@ -288,6 +296,47 @@ describe('amendDetailingReport', () => {
     })).rejects.toThrow('boom');
     expect(txSpies.rollback).toHaveBeenCalled();
     expect(txSpies.commit).not.toHaveBeenCalled();
+  });
+
+  describe('mobile tier eligibility', () => {
+    const eligible12 = { facts: { ordinal: 5, startedAt: null, outcome: 'COMPLETED' }, allowed: 'claim12', reason: null };
+
+    it('a CCR raising the tier gets what the visit qualifies for, checked on the transaction', async () => {
+      m.resolveVisitEligibility.mockResolvedValue(eligible12);
+      const { pool, calls } = makePool((q) => (isRates(q) ? ALL_RATES : happyRoute(q)));
+      m.getPool.mockResolvedValue(pool);
+      const r = await amendDetailingReport({
+        reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 1, majorJobClaim: '40' }, changeReason: 'forgot the major job claim',
+      });
+      expect(r.current).toEqual({ numberOfDetail: 1, majorJobClaim: '12', totalTripAllowance: 14 });
+      expect(calls.find((c) => /INSERT INTO detailing_reports/.test(c.query))!.inputs)
+        .toMatchObject({ major_job_claim: '12', total_trip_allowance: 14 });
+      expect(m.resolveVisitEligibility).toHaveBeenCalledWith(
+        expect.objectContaining({ request: expect.any(Function) }), 'J1', { email: 'yusni@gb.com', name: 'Yusni' },
+      );
+      expect(txSpies.commit).toHaveBeenCalled();
+    });
+
+    it('a CCR lowering or keeping the tier is not re-gated (it was enforced at submit)', async () => {
+      const { pool } = makePool((q) =>
+        isTarget(q) ? [{ ...TARGET, major_job_claim: '40', total_trip_allowance: 42 }] : isRates(q) ? ALL_RATES : happyRoute(q));
+      m.getPool.mockResolvedValue(pool);
+      const r = await amendDetailingReport({
+        reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 1, majorJobClaim: '25' }, changeReason: 'over-claimed, correcting',
+      });
+      expect(r.current.majorJobClaim).toBe('25');
+      expect(m.resolveVisitEligibility).not.toHaveBeenCalled();
+    });
+
+    it('a WEB actor (CCE) is trusted and skips eligibility', async () => {
+      const { pool } = makePool((q) => (isRates(q) ? ALL_RATES : happyRoute(q)));
+      m.getPool.mockResolvedValue(pool);
+      const r = await amendDetailingReport({
+        reportId: 'r1', actor: WEB, patch: { numberOfDetail: 1, majorJobClaim: '40' }, changeReason: 'CCE confirmed the major job',
+      });
+      expect(r.current).toEqual({ numberOfDetail: 1, majorJobClaim: '40', totalTripAllowance: 42 });
+      expect(m.resolveVisitEligibility).not.toHaveBeenCalled();
+    });
   });
 
   it('AmendError exposes a stable name and status', () => {

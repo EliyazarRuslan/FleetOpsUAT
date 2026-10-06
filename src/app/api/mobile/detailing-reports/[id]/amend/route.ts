@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { amendDetailingReport, AmendError } from '@/server/detailing/amendReport';
-import { amendSchema } from '@/server/detailing/amendSchema';
+import { amendSchema, normaliseTierCsv } from '@/server/detailing/amendSchema';
 
 /** CCR amends their own filed detailing claim (No. of detail / tier / remarks) with a mandatory reason. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -18,8 +18,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const result = await amendDetailingReport({
       reportId: id,
-      actor: { kind: 'MOBILE', mobileUserId: mobileUser.id, email: mobileUser.email },
-      patch: { numberOfDetail, majorJobClaim, remarks },
+      actor: { kind: 'MOBILE', mobileUserId: mobileUser.id, email: mobileUser.email, fullName: mobileUser.fullName ?? null },
+      patch: { numberOfDetail, majorJobClaim: normaliseTierCsv(majorJobClaim), remarks },
       changeReason,
       clientReportId,
     });

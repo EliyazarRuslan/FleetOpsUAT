@@ -35,9 +35,25 @@ describe('POST /api/mobile/detailing-reports/[id]/amend', () => {
     const res = await POST(req({ numberOfDetail: 2, changeReason: 'customer added a car', clientReportId: '3f0b1c2e-5d4a-4f6e-8a9b-0c1d2e3f4a5b' }), { params });
     expect(res.status).toBe(200);
     expect(m.amendDetailingReport).toHaveBeenCalledWith(expect.objectContaining({
-      reportId: 'r1', actor: { kind: 'MOBILE', mobileUserId: 'U1', email: 'yusni@gb.com' }, patch: expect.objectContaining({ numberOfDetail: 2 }), changeReason: 'customer added a car', clientReportId: '3f0b1c2e-5d4a-4f6e-8a9b-0c1d2e3f4a5b',
+      reportId: 'r1', actor: { kind: 'MOBILE', mobileUserId: 'U1', email: 'yusni@gb.com', fullName: 'Yusni' }, patch: expect.objectContaining({ numberOfDetail: 2 }), changeReason: 'customer added a car', clientReportId: '3f0b1c2e-5d4a-4f6e-8a9b-0c1d2e3f4a5b',
     }));
     expect((await res.json()).data.reportId).toBe('r2');
+  });
+
+  it('400 on a tier that is not 12, 25, 32 or 40', async () => {
+    const res = await POST(req({ numberOfDetail: 2, majorJobClaim: '99', changeReason: 'customer added a car' }), { params });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/12, 25, 32 or 40/);
+    expect(m.amendDetailingReport).not.toHaveBeenCalled();
+  });
+
+  it('normalises a repeated tier token before amending', async () => {
+    m.amendDetailingReport.mockResolvedValue({ reportId: 'r2' });
+    expect((await POST(req({ numberOfDetail: 2, majorJobClaim: '40,40', changeReason: 'customer added a car' }), { params })).status).toBe(200);
+    expect(m.amendDetailingReport).toHaveBeenCalledWith(expect.objectContaining({
+      actor: expect.objectContaining({ fullName: 'Yusni' }),
+      patch: expect.objectContaining({ majorJobClaim: '40' }),
+    }));
   });
 
   it('maps AmendError to its status', async () => {

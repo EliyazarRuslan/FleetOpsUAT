@@ -7,6 +7,9 @@ import {
   type ProjectionOutcome,
 } from '@/server/claims/projectRunnerClaim';
 import { sumTiers } from '@/server/claims/tiers';
+import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
+import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
+import { TIER_AMOUNTS } from '@/lib/claimEligibility';
 
 /**
  * Amend a filed detailing report's claim figures.
@@ -19,7 +22,7 @@ import { sumTiers } from '@/server/claims/tiers';
  */
 
 export type AmendActor =
-  | { kind: 'MOBILE'; mobileUserId: string; email: string }
+  | { kind: 'MOBILE'; mobileUserId: string; email: string; fullName?: string | null }
   | { kind: 'WEB'; userId: number; email: string; fullName?: string };
 
 export interface AmendPatch {
@@ -190,11 +193,43 @@ async function loadTarget(
   return { ...target, detailing_job_id: target.detailing_job_id };
 }
 
+/** Highest governed ($12/$25/$40) amount in a tier CSV; the $32 SRT tier is not gated. */
+function governedMax(csv: string | null | undefined): number {
+  const governed = new Set<string>(Object.values(TIER_AMOUNTS).map(String));
+  return (csv ?? '')
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => governed.has(t))
+    .reduce((max, t) => Math.max(max, Number(t)), 0);
+}
+
+/**
+ * A CCR may not amend their way to a tier the visit never qualified for.
+ * Only a RAISE is gated (the target's tier was already enforced at submit, so
+ * keeping or lowering it needs no visit lookup); the same enforcer as the
+ * submit route keeps, lowers or drops the requested tier — never rejects.
+ * WEB actors (CCE) are trusted and skip this.
+ */
+async function gateMobileTier(
+  executor: ClaimExecutor,
+  actor: AmendActor,
+  target: TargetRow & { detailing_job_id: string },
+  requested: string | null,
+): Promise<string | null> {
+  if (actor.kind !== 'MOBILE' || governedMax(requested) <= governedMax(target.major_job_claim)) return requested;
+  const eligibility = await resolveVisitEligibility(executor, target.detailing_job_id, {
+    email: actor.email,
+    name: actor.fullName ?? null,
+  });
+  return enforceReportClaim({ majorJobClaim: requested ?? undefined }, eligibility.allowed).majorJobClaim ?? null;
+}
+
 /** Trip allowance = $2 × details + tier money, from the active rate card. */
 async function computeFigures(
   executor: ClaimExecutor,
-  target: TargetRow,
+  target: TargetRow & { detailing_job_id: string },
   patch: AmendPatch,
+  actor: AmendActor,
 ): Promise<ClaimFigures> {
   const r = await executor
     .request()
@@ -203,7 +238,9 @@ async function computeFigures(
     );
   const rates = Object.fromEntries(r.recordset.map((row) => [row.key_name, Number(row.amount_sgd)]));
   const perDetail = rates.per_detail ?? 0;
-  const majorJobClaim = patch.majorJobClaim === undefined ? target.major_job_claim : patch.majorJobClaim;
+  const requested = patch.majorJobClaim === undefined ? target.major_job_claim : patch.majorJobClaim;
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const majorJobClaim = await gateMobileTier(executor, actor, target, requested);
   const totalTripAllowance = ROUND_2(
     patch.numberOfDetail * perDetail + sumTiers(majorJobClaim, rates).amount,
   );
@@ -281,7 +318,7 @@ async function runAmendment(
 ): Promise<{ target: TargetRow; newId: string; figures: ClaimFigures; projection: ProjectionOutcome }> {
   const target = await loadTarget(executor, input.reportId, input.actor);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
-  const figures = await computeFigures(executor, target, input.patch);
+  const figures = await computeFigures(executor, target, input.patch, input.actor);
   const newId = randomUUID();
   await insertRevision(executor, { newId, target, figures, input });
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial

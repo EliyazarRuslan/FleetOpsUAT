@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
 import { amendDetailingReport, AmendError } from '@/server/detailing/amendReport';
-import { amendSchema } from '@/server/detailing/amendSchema';
+import { amendSchema, normaliseTierCsv } from '@/server/detailing/amendSchema';
 import type { Role } from '@/types/auth';
 
 const AMEND_ROLES: Role[] = ['super_admin', 'branch_manager', 'cce'];
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const result = await amendDetailingReport({
       reportId: id,
       actor: { kind: 'WEB', userId: user.userId, email: user.email },
-      patch: { numberOfDetail, majorJobClaim, remarks },
+      patch: { numberOfDetail, majorJobClaim: normaliseTierCsv(majorJobClaim), remarks },
       changeReason,
     });
     return NextResponse.json({ success: true, data: result });
