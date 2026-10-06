@@ -42,6 +42,8 @@ const OPTIONAL_FIELDS = [
   ['vepNumber', 'vep_number', 'nvarchar(50)'],
   ['replacementVepNumber', 'replacement_vep_number', 'nvarchar(50)'],
   ['replacementFuelType', 'replacement_fuel_type', 'nvarchar(50)'],
+  // Scope pair seq the visit was dispatched for (amendment chain groups on it).
+  ['visitSeq', 'visit_seq', 'int'],
 ] as const;
 
 /** The report, photos, dispatch and raw domain updates must share one connection. */

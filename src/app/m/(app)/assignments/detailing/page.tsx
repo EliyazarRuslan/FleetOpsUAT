@@ -168,6 +168,9 @@ export default function DetailingFormPage() {
 
   // "Completed Job" — per-CCR scope completion (job stays open for others).
   const [hasAssignedScope, setHasAssignedScope] = useState(false);
+  // Scope pair seq this visit was dispatched for — sent as visitSeq so the
+  // report is pinned to its visit (amendment chain groups on it).
+  const [assignedPairSeq, setAssignedPairSeq] = useState<number | null>(null);
   const [scopeCompleting, setScopeCompleting] = useState(false);
   const [scopeCompleted, setScopeCompleted] = useState(false);
   // Submit landed as a scope-only completion (job stays open for other CCRs).
@@ -322,6 +325,7 @@ export default function DetailingFormPage() {
       setAttendedBy(card.attendedBy ?? null);
       setPickUpBy(card.pickUpBy ?? null);
       setHasAssignedScope(card.assignedPairSeq != null);
+      setAssignedPairSeq(card.assignedPairSeq ?? null);
       setScopeCompleted(card.assignedScopeCompleted ?? false);
       setWorkshopPairs(card.workshopPairs ?? []);
       setReplacementDecision(card.replacementDecision ?? null);
@@ -1145,6 +1149,7 @@ export default function DetailingFormPage() {
       const reportPayload = {
         clientReportId,
         detailingJobId: form.detailingJobId || undefined,
+        visitSeq: assignedPairSeq ?? undefined,
         dispatchId: form.dispatchId || undefined,
         detailNo: form.detailNo || undefined,
         vehicleNumber: form.vehicleNumber || undefined,

@@ -228,8 +228,10 @@ describe('POST /api/mobile/detailing-reports', () => {
      *  (query, inputs) pair so the test can assert on the SQL actually sent. */
     function makeRoutedPool(answer: (q: string) => Record<string, unknown>[]) {
       const sent: { query: string; inputs: Record<string, unknown> }[] = [];
+      const queries: string[] = [];
       const pool = {
         sent,
+        queries,
         request: vi.fn(() => {
           const inputs: Record<string, unknown> = {};
           const c: Record<string, unknown> = {};
@@ -239,6 +241,7 @@ describe('POST /api/mobile/detailing-reports', () => {
           });
           c.query = vi.fn(async (q: string) => {
             sent.push({ query: q, inputs });
+            queries.push(q);
             return { recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : answer(q), rowsAffected: [1] };
           });
           return c;
@@ -252,7 +255,9 @@ describe('POST /api/mobile/detailing-reports', () => {
     const FILED_25 = { number_of_detail: 1, major_job_claim: '25', total_trip_allowance: 27 };
 
     const isClaimLookup = (q: string) => /FROM fc_runner_submissions/i.test(q);
-    const isFiledReports = (q: string) => /FROM detailing_reports/i.test(q);
+    // The effective-reports SELECT (computeClaimTotals) — aliased `dr`, so the
+    // AUTO-cleanup DELETE on the same table does not match.
+    const isFiledReports = (q: string) => /FROM detailing_reports dr\b/i.test(q);
     const insertOf = (pool: ReturnType<typeof makeRoutedPool>) =>
       pool.sent.find((s) => /INSERT INTO fc_runner_submissions/i.test(s.query));
     const updateOf = (pool: ReturnType<typeof makeRoutedPool>) =>
@@ -331,6 +336,35 @@ describe('POST /api/mobile/detailing-reports', () => {
       expect(updateOf(pool)).toBeUndefined();
       expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('already APPROVED'));
       errorSpy.mockRestore();
+    });
+
+    it('ignores superseded reports when mirroring the claim', async () => {
+      const pool = makeRoutedPool((q) =>
+        isClaimLookup(q) ? [{ id: 7, approval_status: 'PENDING' }]
+        : isFiledReports(q) ? [{ id: 'r2', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: 'r1' }]
+        : [],
+      );
+      m.getPool.mockResolvedValue(pool);
+      expect((await POST(reportReq(CLAIM_PAYLOAD))).status).toBe(200);
+      const filedQuery = pool.queries.find((q: string) => isFiledReports(q))!;
+      expect(filedQuery).toMatch(/superseded_at IS NULL/);
+      expect(updateOf(pool)!.inputs).toMatchObject({ num_details: 2 });
+    });
+
+    it('stores the visit seq on the report', async () => {
+      m.getPool.mockResolvedValue(makeRoutedPool(() => []));
+      expect((await POST(reportReq({ ...CLAIM_PAYLOAD, visitSeq: 2 }))).status).toBe(200);
+      expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ visitSeq: 2 }) }));
+    });
+
+    it('does not delete the failed-visit claim when the form is filed', async () => {
+      const pool = makeRoutedPool(() => []);
+      m.getPool.mockResolvedValue(pool);
+      await POST(reportReq(CLAIM_PAYLOAD));
+      const cleanup = pool.queries.find((q: string) => /DELETE FROM fc_runner_submissions/.test(q))!;
+      expect(cleanup).toMatch(/source = 'AUTO'/);
+      expect(cleanup).toMatch(/NOT EXISTS/);
+      expect(cleanup).toMatch(/failed_at IS NOT NULL/);
     });
   });
 

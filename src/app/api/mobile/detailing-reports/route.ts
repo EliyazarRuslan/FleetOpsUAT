@@ -19,7 +19,7 @@ import { splitExpenseClaims, type FiledExpenseRow } from '@/server/mobile/expens
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
 import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
 import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
-import { sumTiers } from '@/server/claims/tiers';
+import { computeClaimTotals } from '@/server/claims/projectRunnerClaim';
 import { recordJobAction } from '@/server/detailing/jobActions';
 import {
   normalizeWorkshopScopes,
@@ -51,6 +51,8 @@ const reportSchema = z.object({
   detailingJobId: z.string().max(100).optional(),
   dispatchId: z.string().max(100).optional(),
   clientReportId: z.string().max(100).optional(),
+  /** Scope pair seq this visit was dispatched for (card.assignedPairSeq). */
+  visitSeq: z.number().int().min(0).max(99).optional(),
 
   // Job identification
   detailNo: z.string().max(100).optional(),
@@ -225,48 +227,10 @@ async function insertMobileClaim(args: {
     return;
   }
 
-  const rates: Record<string, number> = {};
-  const ratesResult = await pool.request().query<{ key_name: string; amount_sgd: number }>(
-    'SELECT key_name, amount_sgd FROM fc_runner_rates WHERE active = 1',
-  );
-  for (const r of ratesResult.recordset) rates[r.key_name] = Number(r.amount_sgd);
-
-  // Every report this CCR has filed on the job (the one being filed now is
-  // already inserted). AUTO placeholder rows were deleted earlier in POST.
-  const filed = await pool
-    .request()
-    .input('job_id', sql.NVarChar(100), args.jobId)
-    .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
-    .query<{ number_of_detail: number | null; major_job_claim: string | null; total_trip_allowance: number | null }>(
-      `SELECT number_of_detail, major_job_claim, total_trip_allowance
-       FROM detailing_reports
-       WHERE detailing_job_id = @job_id AND mobile_user_id = @mobile_user_id AND auto_claimed = 0`,
-    );
-
-  // Mobile sends majorJobClaim as a CSV of tier amounts ("12", "25", "40")
-  // — CCE may tick MULTIPLE checkboxes. Sum each selected tier so the
-  // additional major-job claim adds on top of the base trip allowance.
-  let numDetails = 0;
-  let majorAmount = 0;
-  let tripTotal = 0;
-  const tierSlugs: string[] = [];
-  for (const r of filed.recordset) {
-    numDetails += Number(r.number_of_detail ?? 0);
-    const tier = sumTiers(r.major_job_claim, rates);
-    majorAmount += tier.amount;
-    if (tier.label) tierSlugs.push(tier.label);
-    // Business rule 2026-08-18: the mobile form derives Total Trip Allowance
-    // itself ($2 × details + tier) and stores it on the report, so the stored
-    // total is already the FULL figure. Legacy rows without one compose it.
-    tripTotal +=
-      r.total_trip_allowance != null
-        ? Number(r.total_trip_allowance)
-        : Number(r.number_of_detail ?? 0) * (rates['per_detail'] ?? 0) + tier.amount;
-  }
-  majorAmount = Number(majorAmount.toFixed(2));
-  tripTotal = Number(tripTotal.toFixed(2));
-  // Audit label only (VarChar(20)); the $ figure above is authoritative.
-  const majorTierLabel = tierSlugs.length > 0 ? [...new Set(tierSlugs)].join('+').slice(0, 20) : null;
+  // Effective (non-superseded, non-failed) reports this CCR filed on the job;
+  // the one being filed now is already inserted. Shared with the projector.
+  const totals = await computeClaimTotals(pool, { jobId: args.jobId, mobileUserId: args.mobileUserId });
+  const { numDetails, majorAmount, majorTierLabel, tripTotal } = totals;
 
   const ot = args.overtime;
   const request = pool
@@ -278,6 +242,8 @@ async function insertMobileClaim(args: {
     .input('major_amount', sql.Decimal(12, 2), majorAmount > 0 ? majorAmount : null)
     .input('trip_total', sql.Decimal(12, 2), tripTotal)
     .input('ccr_email', sql.VarChar(255), args.mobileUserEmail)
+    .input('derived', sql.NVarChar(400), JSON.stringify(totals.reportIds).slice(0, 400))
+    .input('amendment_count', sql.Int, totals.amendmentCount)
     // Overtime is per filed report: nulls clear a stale earlier declaration.
     .input('ot_start', sql.VarChar(5), ot?.overtimeStart ?? null)
     .input('ot_end', sql.VarChar(5), ot?.overtimeEnd ?? null)
@@ -307,6 +273,9 @@ async function insertMobileClaim(args: {
           rpl_expense_declared = @rpl_decl,
           rpl_expense_amount = @rpl_amt,
           rpl_expense_remarks = @rpl_rem,
+          derived_from_report_ids = @derived,
+          amendment_count = @amendment_count,
+          projected_at = GETDATE(),
           source = 'MOBILE'${OVERTIME_UPDATE_SETS}
       WHERE id = @id AND approval_status = 'PENDING'
     `);
@@ -325,6 +294,7 @@ async function insertMobileClaim(args: {
         ccr_email, mobile_user_id, source,
         veh_expense_declared, veh_expense_amount, veh_expense_remarks,
         rpl_expense_declared, rpl_expense_amount, rpl_expense_remarks,
+        derived_from_report_ids, projected_at, amendment_count,
         approval_status${OVERTIME_INSERT_COLUMNS}
       )
       VALUES (
@@ -333,6 +303,7 @@ async function insertMobileClaim(args: {
         @ccr_email, @mobile_user_id, 'MOBILE',
         @veh_decl, @veh_amt, @veh_rem,
         @rpl_decl, @rpl_amt, @rpl_rem,
+        @derived, GETDATE(), @amendment_count,
         'PENDING'${OVERTIME_INSERT_VALUES}
       )
     `);
@@ -549,9 +520,16 @@ async function submitReport(
           WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1
             -- A failed visit's pay row is its own line, not a stand-in for this form.
             AND failed_at IS NULL;
+          -- The failed-visit TIER_1 claim stands on its own (failedVisitClaim.ts):
+          -- only drop the AUTO claim when no failed-visit row backs it.
           DELETE FROM fc_runner_submissions
           WHERE job_id = @job AND mobile_user_id = @user
-            AND source = 'AUTO' AND approval_status = 'PENDING';
+            AND source = 'AUTO' AND approval_status = 'PENDING'
+            AND NOT EXISTS (
+              SELECT 1 FROM detailing_reports f
+              WHERE f.detailing_job_id = @job AND f.mobile_user_id = @user
+                AND f.auto_claimed = 1 AND f.failed_at IS NOT NULL
+            );
           -- Recovery-lane jobs: the RECOVERED press may have auto-claimed the
           -- linked case for this SRT — the filed Recoveries Form replaces it.
           DELETE br FROM breakdown_reports br
@@ -591,6 +569,7 @@ async function submitReport(
       fuelType: data.fuelType,
       company: data.company,
       numberOfDetail: data.numberOfDetail ?? 1,
+      ...(data.visitSeq != null ? { visitSeq: data.visitSeq } : {}),
       majorJobClaim: data.majorJobClaim,
       totalTripAllowance: data.totalTripAllowance,
       signatureUrl: data.signatureUrl,
