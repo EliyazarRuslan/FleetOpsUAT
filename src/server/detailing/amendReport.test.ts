@@ -73,6 +73,7 @@ const TARGET = {
   total_trip_allowance: 2,
   visit_seq: 1,
   superseded_at: null,
+  failed_at: null,
   auto_claimed: 0,
 };
 const isTarget = (q: string) => q.includes('FROM detailing_reports WITH (UPDLOCK, ROWLOCK)');
@@ -84,7 +85,7 @@ const COLUMNS = [
   'id', 'detailing_job_id', 'mobile_user_id', 'vehicle_number', 'number_of_detail', 'major_job_claim',
   'total_trip_allowance', 'remarks', 'visit_seq', 'detail_date', 'submitted_at', 'created_at', 'updated_at',
   'supersedes_report_id', 'superseded_at', 'change_reason', 'amended_by', 'amended_via', 'client_report_id',
-  'auto_claimed',
+  'auto_claimed', 'failed_at', 'failed_by', 'failure_reason', 'failure_reviewed_at', 'failure_reviewed_by',
 ].map((c) => ({ COLUMN_NAME: c }));
 const WEB = { kind: 'WEB' as const, userId: 3, email: 'cce@gb.com', fullName: 'CCE One' };
 const MOBILE = { kind: 'MOBILE' as const, mobileUserId: 'U1', email: 'yusni@gb.com' };
@@ -179,6 +180,37 @@ describe('amendDetailingReport', () => {
       reportId: 'r1', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
     })).rejects.toMatchObject({ status: 409 });
     expect(txSpies.rollback).toHaveBeenCalled();
+  });
+
+  it('409 when the target is a failed-visit pay row (reviewed in the Timesheet instead)', async () => {
+    const { pool } = makePool((q) => (isTarget(q) ? [{ ...TARGET, failed_at: new Date() }] : []));
+    m.getPool.mockResolvedValue(pool);
+    await expect(amendDetailingReport({
+      reportId: 'r1', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+    })).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/Timesheet/) });
+    expect(txSpies.rollback).toHaveBeenCalled();
+    expect(txSpies.commit).not.toHaveBeenCalled();
+  });
+
+  it('never copies the failed-visit columns onto a revision', async () => {
+    const { pool, calls } = makePool(happyRoute);
+    m.getPool.mockResolvedValue(pool);
+    await amendDetailingReport({
+      reportId: 'r1', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+    });
+    const insert = calls.find((c) => /INSERT INTO detailing_reports/.test(c.query))!;
+    for (const col of ['failed_at', 'failed_by', 'failure_reason', 'failure_reviewed_at', 'failure_reviewed_by']) {
+      expect(insert.query).not.toContain(`[${col}]`);
+    }
+    expect(calls.find((c) => isTarget(c.query))!.query).toMatch(/failed_at/);
+  });
+
+  it("403 (not 409) when a mobile user probes another CCR's superseded or failed row", async () => {
+    const { pool } = makePool((q) => (isTarget(q) ? [{ ...TARGET, superseded_at: new Date(), failed_at: new Date() }] : []));
+    m.getPool.mockResolvedValue(pool);
+    await expect(amendDetailingReport({
+      reportId: 'r1', actor: { ...MOBILE, mobileUserId: 'U2' }, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+    })).rejects.toMatchObject({ status: 403 });
   });
 
   it("403 when a mobile user amends another CCR's report", async () => {

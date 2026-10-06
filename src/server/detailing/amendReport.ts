@@ -73,6 +73,7 @@ type TargetRow = {
   total_trip_allowance: number | null;
   visit_seq: number | null;
   superseded_at: Date | null;
+  failed_at: Date | null;
   auto_claimed: number | boolean | null;
 };
 
@@ -90,6 +91,8 @@ const NOT_COPIED = new Set([
   'number_of_detail', 'major_job_claim', 'total_trip_allowance', 'remarks',
   'supersedes_report_id', 'superseded_at', 'change_reason', 'amended_by', 'amended_via',
   'client_report_id', 'auto_claimed',
+  // A revision is never a failed-visit pay row (loadTarget refuses those).
+  'failed_at', 'failed_by', 'failure_reason', 'failure_reviewed_at', 'failure_reviewed_by',
 ]);
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ROUND_2 = (n: number) => Number(n.toFixed(2));
@@ -167,17 +170,21 @@ async function loadTarget(
     .input('id', sql.NVarChar(100), reportId)
     .query<TargetRow>(`
       SELECT id, detailing_job_id, mobile_user_id, number_of_detail, major_job_claim,
-             total_trip_allowance, visit_seq, superseded_at, auto_claimed
+             total_trip_allowance, visit_seq, superseded_at, failed_at, auto_claimed
       FROM detailing_reports WITH (UPDLOCK, ROWLOCK)
       WHERE id = @id
     `);
   const target = r.recordset[0];
   if (!target) throw new AmendError('Report not found', 404);
+  // Ownership first: another CCR must not learn a row's state by probing it.
+  if (actor.kind === 'MOBILE' && actor.mobileUserId !== target.mobile_user_id) {
+    throw new AmendError('You can only amend your own report', 403);
+  }
   if (target.superseded_at) {
     throw new AmendError('This report was already amended — reload and amend the latest version', 409);
   }
-  if (actor.kind === 'MOBILE' && actor.mobileUserId !== target.mobile_user_id) {
-    throw new AmendError('You can only amend your own report', 403);
+  if (target.failed_at) {
+    throw new AmendError('Failed-visit pay rows are reviewed in the Timesheet, not amended', 409);
   }
   if (!target.detailing_job_id) throw new AmendError('Report is not linked to a job', 409);
   return { ...target, detailing_job_id: target.detailing_job_id };
