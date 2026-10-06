@@ -349,7 +349,7 @@ function ExpandedDetail({
         </div>
       </div>
 
-      <ClaimAllowanceCard jobId={r.id} className="bg-white" />
+      <ClaimAllowanceCard jobId={r.id} jobLabel={r.detail_id ?? undefined} className="bg-white" />
 
       <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
         <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">

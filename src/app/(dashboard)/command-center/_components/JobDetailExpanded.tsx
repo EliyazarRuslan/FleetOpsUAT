@@ -121,7 +121,7 @@ export default function JobDetailExpanded({
 
       {/* Claim / Allowance — read-only mirror of the mobile form's claim
           section, so Finance can review the claimed amounts on the job. */}
-      <ClaimAllowanceCard jobId={j.id} />
+      <ClaimAllowanceCard jobId={j.id} jobLabel={j.latestJobRef ?? j.detailId ?? undefined} />
 
       {/* Job Journey — full movement history: created,
           carried-forward hops, reschedules, return. */}
