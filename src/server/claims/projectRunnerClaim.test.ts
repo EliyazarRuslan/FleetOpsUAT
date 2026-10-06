@@ -88,6 +88,92 @@ describe('computeClaimTotals', () => {
     expect(t.reportIds).toEqual(['a1']);
   });
 
+  describe('per-visit merge of real and auto rows', () => {
+    const isReal = (q: string) => isEffective(q) && q.includes('auto_claimed = 0');
+    const isAuto = (q: string) => isEffective(q) && q.includes('auto_claimed = 1');
+
+    it('visit 1 filed + visit 2 auto-claimed: both visits count', async () => {
+      const { executor } = makeExecutor((q) =>
+        isRates(q)
+          ? RATES
+          : isReal(q)
+            ? [{ id: 'r1', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: null, visit_seq: 1, submitted_at: '2026-10-01T10:00:00Z' }]
+            : isAuto(q)
+              ? [{ id: 'drauto_2', number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2, supersedes_report_id: null, visit_seq: 2, submitted_at: '2026-10-02T10:00:00Z' }]
+              : [],
+      );
+      const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
+      expect(t.numDetails).toBe(3);
+      expect(t.tripTotal).toBe(6);
+      expect(t.reportIds).toEqual(['r1', 'drauto_2']);
+    });
+
+    it('same visit filed and auto-claimed: only the filed row counts', async () => {
+      const { executor } = makeExecutor((q) =>
+        isRates(q)
+          ? RATES
+          : isReal(q)
+            ? [{ id: 'r1', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: null, visit_seq: 1, submitted_at: '2026-10-01T12:00:00Z' }]
+            : isAuto(q)
+              ? [{ id: 'drauto_1', number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2, supersedes_report_id: null, visit_seq: 1, submitted_at: '2026-10-01T10:00:00Z' }]
+              : [],
+      );
+      const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
+      expect(t.numDetails).toBe(2);
+      expect(t.tripTotal).toBe(4);
+      expect(t.reportIds).toEqual(['r1']);
+    });
+
+    it('merged rows are ordered by submitted_at then id across kinds', async () => {
+      const { executor } = makeExecutor((q) =>
+        isRates(q)
+          ? RATES
+          : isReal(q)
+            ? [{ id: 'r2', number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2, supersedes_report_id: null, visit_seq: 2, submitted_at: '2026-10-03T10:00:00Z' }]
+            : isAuto(q)
+              ? [{ id: 'drauto_1', number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2, supersedes_report_id: null, visit_seq: 1, submitted_at: '2026-10-01T10:00:00Z' }]
+              : [],
+      );
+      const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
+      expect(t.reportIds).toEqual(['drauto_1', 'r2']);
+    });
+
+    it('no visit_seq on either side (legacy rows): the filed rows win wholesale', async () => {
+      const { executor } = makeExecutor((q) =>
+        isRates(q)
+          ? RATES
+          : isReal(q)
+            ? [{ id: 'r1', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: null, visit_seq: null }]
+            : isAuto(q)
+              ? [
+                  { id: 'drauto_a', number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2, supersedes_report_id: null, visit_seq: null },
+                  { id: 'drauto_b', number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2, supersedes_report_id: null, visit_seq: null },
+                ]
+              : [],
+      );
+      const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
+      expect(t.numDetails).toBe(2);
+      expect(t.reportIds).toEqual(['r1']);
+    });
+
+    it('legacySchema: never selects visit_seq and still lets real rows win wholesale', async () => {
+      const { executor, calls } = makeExecutor((q) =>
+        isRates(q)
+          ? RATES
+          : q.includes('FROM detailing_reports') && q.includes('auto_claimed = 0')
+            ? [{ id: 'r1', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4 }]
+            : q.includes('FROM detailing_reports') && !q.includes('failed_at IS NOT NULL')
+              ? [{ id: 'drauto_a', number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2 }]
+              : [],
+      );
+      const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' }, { legacySchema: true });
+      expect(t.reportIds).toEqual(['r1']);
+      for (const c of calls.filter((c) => c.query.includes('FROM detailing_reports'))) {
+        expect(c.query).not.toMatch(/visit_seq/);
+      }
+    });
+  });
+
   it('adds only the TIER_1 money of effective failed visits, like failedVisitClaim does', async () => {
     const { executor } = makeExecutor((q) =>
       isRates(q)

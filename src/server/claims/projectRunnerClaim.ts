@@ -22,6 +22,9 @@ type ReportRow = {
   major_job_claim: string | null;
   total_trip_allowance: number | null;
   supersedes_report_id?: string | null;
+  /** Visit this row pays for (pair seq); null on legacy rows and pre-migration schemas. */
+  visit_seq?: number | null;
+  submitted_at?: Date | string | null;
 };
 
 type ClaimRow = {
@@ -73,7 +76,8 @@ export interface ClaimTotalsOptions {
   rates?: Record<string, number>;
 }
 
-const SUPERSEDES_COLUMN = ', dr.supersedes_report_id';
+/** Amendment-migration columns (scripts/add-claim-amendments.ts). Fixed literals. */
+const AMENDMENT_COLUMNS = ', dr.supersedes_report_id, dr.visit_seq';
 
 async function loadEffective(
   executor: ClaimExecutor,
@@ -82,14 +86,14 @@ async function loadEffective(
   kind: ReportKind,
   opts: ClaimTotalsOptions,
 ): Promise<ReportRow[]> {
-  const supersedesColumn = opts.legacySchema ? '' : SUPERSEDES_COLUMN;
+  const amendmentColumns = opts.legacySchema ? '' : AMENDMENT_COLUMNS;
   const effective = opts.legacySchema ? '' : `AND ${effectiveReportPredicate('dr')}`;
   const r = await executor
     .request()
     .input('job_id', sql.NVarChar(100), jobId)
     .input('mobile_user_id', sql.NVarChar(100), mobileUserId)
     .query<ReportRow>(`
-      SELECT dr.id, dr.number_of_detail, dr.major_job_claim, dr.total_trip_allowance${supersedesColumn}
+      SELECT dr.id, dr.number_of_detail, dr.major_job_claim, dr.total_trip_allowance, dr.submitted_at${amendmentColumns}
       FROM detailing_reports dr
       WHERE dr.detailing_job_id = @job_id AND dr.mobile_user_id = @mobile_user_id
         AND ${KIND_PREDICATE[kind]}
@@ -99,10 +103,36 @@ async function loadEffective(
   return r.recordset;
 }
 
+const NO_VISIT_KEY = '__none__';
+
+const visitKey = (r: ReportRow): string => (r.visit_seq == null ? NO_VISIT_KEY : String(r.visit_seq));
+
+const submittedMs = (r: ReportRow): number => {
+  if (r.submitted_at == null) return 0;
+  const t = new Date(r.submitted_at).getTime();
+  return Number.isNaN(t) ? 0 : t;
+};
+
+const bySubmittedThenId = (a: ReportRow, b: ReportRow): number =>
+  submittedMs(a) - submittedMs(b) || String(a.id ?? '').localeCompare(String(b.id ?? ''));
+
 /**
- * Totals for the CCR's claim on a job from the effective reports. Real
- * (filed) reports win; auto-claimed visit rows only count while no real
- * report exists (same rule the submit route and autoClaim apply).
+ * Per-visit merge: for each visit_seq a filed (real) row beats the auto row
+ * autoClaim wrote for the same visit; a visit that only has an auto row still
+ * counts. Rows without a seq share one bucket, so legacy data (no visit_seq
+ * anywhere) keeps the old rule — real rows win wholesale.
+ */
+function mergeByVisit(real: ReportRow[], auto: ReportRow[]): ReportRow[] {
+  const filedVisits = new Set(real.map(visitKey));
+  const autoOnly = auto.filter((r) => !filedVisits.has(visitKey(r)));
+  return [...real, ...autoOnly].sort(bySubmittedThenId);
+}
+
+/**
+ * Totals for the CCR's claim on a job from the effective reports, merged
+ * per visit (see mergeByVisit): a filed report replaces the auto-claimed
+ * row of its own visit only, so visit 1 filed + visit 2 auto-claimed pays
+ * both.
  *
  * Failed visits (auto rows with failed_at) ride on the SAME claim row the
  * way failedVisitClaim.upsertTierOneClaim writes them: only the $12 TIER_1
@@ -122,7 +152,9 @@ export async function computeClaimTotals(
   const rates = opts.rates ?? (await loadRates(executor));
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
   const real = await loadEffective(executor, args.jobId, args.mobileUserId, 'real', opts);
-  const rows = real.length > 0 ? real : await loadEffective(executor, args.jobId, args.mobileUserId, 'auto', opts);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const auto = await loadEffective(executor, args.jobId, args.mobileUserId, 'auto', opts);
+  const rows = mergeByVisit(real, auto);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
   const failed = await loadEffective(executor, args.jobId, args.mobileUserId, 'failed', opts);
 

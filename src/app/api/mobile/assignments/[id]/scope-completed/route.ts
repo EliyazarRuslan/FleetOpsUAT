@@ -5,6 +5,7 @@ import { getPool, sql } from '@/lib/db';
 import { mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import {
   normalizeWorkshopScopes,
+  withPairSeqs,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
@@ -109,12 +110,17 @@ export async function POST(
     let matched = 0;
     let stamped = false;
     let claimVisit = false;
+    // Stable visit number of the pair completed here — the same numbering
+    // the mobile card's assignedPairSeq / the filed report's visit_seq use.
+    let visitSeq: number | null = null;
+    const seqs = withPairSeqs(pairs);
     const nowIso = new Date().toISOString();
-    const next = pairs.map((p) => {
+    const next = pairs.map((p, i) => {
       if (!isMine(p)) return p;
       matched++;
       if (stamped || p.completed === true || p.unsuccessful === true) return p;
       stamped = true;
+      visitSeq = seqs[i]?.seq ?? null;
       // Auto-claim the trip incentive for this visit — once per pair, ever
       // (a Return press may have claimed it already on an RTR leg).
       claimVisit = !p.incentiveClaimedAt;
@@ -176,6 +182,7 @@ export async function POST(
           mobileUserId: mobileUser.id,
           email: mobileUser.email,
           fullName: mobileUser.fullName,
+          visitSeq,
         });
       } catch (claimErr) {
         console.error('[mobile scope-completed] auto-claim failed:', claimErr);

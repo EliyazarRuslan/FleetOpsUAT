@@ -5,6 +5,7 @@ import { pushRunnerUpdate } from '@/server/events';
 import { autoClaimScopeVisit } from '@/server/detailing/autoClaim';
 import {
   normalizeWorkshopScopes,
+  withPairSeqs,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
@@ -95,6 +96,9 @@ export async function POST(
     }
     let returnedScope: string | null = null;
     let claimVisit = false;
+    // Stable visit number of the returned pair (same numbering as the mobile
+    // card's assignedPairSeq / the filed report's visit_seq).
+    const visitSeq = target ? (withPairSeqs(pairs)[pairs.indexOf(target)]?.seq ?? null) : null;
     if (target) {
       target.returnedAt = now.toISOString();
       target.returnedBy = returnedBy;
@@ -120,6 +124,7 @@ export async function POST(
           mobileUserId: mobileUser.id,
           email: mobileUser.email,
           fullName: mobileUser.fullName,
+          visitSeq,
         });
       } catch (claimErr) {
         console.error('[mobile return] auto-claim failed:', claimErr);

@@ -11,15 +11,24 @@ import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
  * finished via the visit buttons earned nothing until they filed the form.
  * This writes the same money trail the form would, without the form:
  *
- *   1. detailing_reports row (auto_claimed = 1) — one per (job, CCR); a second
- *      completed visit increments number_of_detail and the allowance. Feeds
- *      the Incentives → Timesheet grid.
- *   2. fc_runner_submissions PENDING claim (source 'AUTO', one per job) —
- *      surfaces under Incentives → CCR Claims for approval.
+ *   1. detailing_reports row (auto_claimed = 1) — ONE PER VISIT (job, CCR,
+ *      visit_seq), dated the day the visit was completed, 1 detail + the
+ *      per-detail allowance. Feeds the Incentives → Timesheet grid and the
+ *      per-visit claim projection (projectRunnerClaim merges real and auto
+ *      rows by visit_seq, so a filed form for visit 1 and an auto row for
+ *      visit 2 both count).
+ *   2. fc_runner_submissions PENDING claim (source 'AUTO', one per job+CCR) —
+ *      surfaces under Incentives → CCR Claims for approval; totals are the
+ *      sum of the CCR's effective auto rows on the job.
  *   3. fc_incentives ledger accrual (idempotent, one per job).
  *
- * When the CCR later files the REAL Detailing Report, the report route deletes
- * the auto rows first — the filed form always wins (see detailing-reports).
+ * Guards are scoped to the visit: a real (filed, effective) report for THIS
+ * visit_seq blocks the auto row, and a second press on the same visit is a
+ * no-op. Pairs without a seq (legacy) match only NULL-seq rows. Note the
+ * mobile submit route (detailing-reports) still deletes ALL of the CCR's
+ * auto rows on the job when any form is filed — that wholesale replace is
+ * left as is; the projection rule above is what keeps per-visit money right
+ * once the form carries its visit_seq.
  * Failed-visit pay rows (failed_at set, src/server/claims/failedVisitClaim.ts)
  * are auto rows too but stand alone: never merged into here, never deleted.
  *
@@ -31,21 +40,41 @@ export async function autoClaimScopeVisit(args: {
   mobileUserId: string;
   email: string;
   fullName: string | null;
+  /** Stable pair seq of the visit being completed (withPairSeqs); null for a legacy pair. */
+  visitSeq: number | null;
 }): Promise<void> {
-  const { jobId, mobileUserId } = args;
+  const { jobId, mobileUserId, visitSeq } = args;
   const pool = await getPool();
 
-  // The CCR already filed a real report for this job — nothing to auto-claim.
+  // The CCR already filed a real report for THIS visit — nothing to
+  // auto-claim. A filed row without a seq (pre-migration form) blocks too.
   const real = await pool
     .request()
     .input('job', sql.NVarChar(100), jobId)
     .input('user', sql.NVarChar(100), mobileUserId)
+    .input('seq', sql.Int, visitSeq)
     .query(`
       SELECT TOP 1 id FROM detailing_reports dr
       WHERE dr.detailing_job_id = @job AND dr.mobile_user_id = @user AND dr.auto_claimed = 0
         AND ${effectiveReportPredicate('dr')}
+        AND (@seq IS NULL OR dr.visit_seq = @seq OR dr.visit_seq IS NULL)
     `);
   if (real.recordset[0]) return;
+
+  // One auto row per visit, ever — a Return press followed by Completed Job
+  // on the same pair must not pay twice.
+  const existing = await pool
+    .request()
+    .input('job', sql.NVarChar(100), jobId)
+    .input('user', sql.NVarChar(100), mobileUserId)
+    .input('seq', sql.Int, visitSeq)
+    .query<{ id: string }>(`
+      SELECT TOP 1 id FROM detailing_reports dr
+      WHERE dr.detailing_job_id = @job AND dr.mobile_user_id = @user AND dr.auto_claimed = 1
+        AND dr.failed_at IS NULL AND ${effectiveReportPredicate('dr')}
+        AND ((@seq IS NULL AND dr.visit_seq IS NULL) OR dr.visit_seq = @seq)
+    `);
+  if (existing.recordset[0]) return;
 
   const rateResult = await pool
     .request()
@@ -62,49 +91,25 @@ export async function autoClaimScopeVisit(args: {
     );
   const vehicleNumber = jobRow.recordset[0]?.vehicle_number ?? null;
 
-  // One auto report row per (job, CCR); each further completed visit on the
-  // same job adds a detail + another per-detail allowance.
-  const existing = await pool
+  await pool
     .request()
+    .input('id', sql.NVarChar(100), `drauto_${randomUUID()}`)
     .input('job', sql.NVarChar(100), jobId)
     .input('user', sql.NVarChar(100), mobileUserId)
-    .query<{ id: string }>(`
-      SELECT TOP 1 id FROM detailing_reports
-      WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1
-        AND failed_at IS NULL
+    .input('veh', sql.NVarChar(50), vehicleNumber)
+    .input('rate', sql.Decimal(10, 2), perDetail)
+    .input('seq', sql.Int, visitSeq)
+    .query(`
+      INSERT INTO detailing_reports (
+        id, detailing_job_id, mobile_user_id, vehicle_number,
+        detail_date, number_of_detail, total_trip_allowance,
+        auto_claimed, submitted_at, visit_seq
+      ) VALUES (
+        @id, @job, @user, @veh,
+        CAST(GETDATE() AS DATE), 1, @rate,
+        1, GETDATE(), @seq
+      )
     `);
-
-  if (existing.recordset[0]) {
-    await pool
-      .request()
-      .input('id', sql.NVarChar(100), existing.recordset[0].id)
-      .input('rate', sql.Decimal(10, 2), perDetail)
-      .query(`
-        UPDATE detailing_reports
-        SET number_of_detail = COALESCE(number_of_detail, 0) + 1,
-            total_trip_allowance = COALESCE(total_trip_allowance, 0) + @rate
-        WHERE id = @id
-      `);
-  } else {
-    await pool
-      .request()
-      .input('id', sql.NVarChar(100), `drauto_${randomUUID()}`)
-      .input('job', sql.NVarChar(100), jobId)
-      .input('user', sql.NVarChar(100), mobileUserId)
-      .input('veh', sql.NVarChar(50), vehicleNumber)
-      .input('rate', sql.Decimal(10, 2), perDetail)
-      .query(`
-        INSERT INTO detailing_reports (
-          id, detailing_job_id, mobile_user_id, vehicle_number,
-          detail_date, number_of_detail, total_trip_allowance,
-          auto_claimed, submitted_at
-        ) VALUES (
-          @id, @job, @user, @veh,
-          CAST(GETDATE() AS DATE), 1, @rate,
-          1, GETDATE()
-        )
-      `);
-  }
 
   // Claim for finance approval — one AUTO row per (job, CCR). A second CCR
   // on the same job must not overwrite the first (the old uq_rs_job unique
@@ -118,7 +123,7 @@ export async function autoClaimScopeVisit(args: {
              COALESCE(SUM(total_trip_allowance), 0) AS tripTotal
       FROM detailing_reports
       WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1
-        AND failed_at IS NULL
+        AND failed_at IS NULL AND superseded_at IS NULL
     `);
   const numDetails = Number(totals.recordset[0]?.numDetails ?? 0);
   const tripTotal = Number(totals.recordset[0]?.tripTotal ?? 0);
