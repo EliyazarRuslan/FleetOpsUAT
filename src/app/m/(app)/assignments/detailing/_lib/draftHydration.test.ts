@@ -25,3 +25,10 @@ describe('hydrateDraft', () => {
     expect(hydrateDraft({ actionTaken: 42 })).not.toHaveProperty('actionTaken');
   });
 });
+
+describe('hydrateDraft — detail-count reason', () => {
+  it('restores the reason from a saved draft', () => {
+    expect(hydrateDraft({ numberOfDetail: '3', detailReason: '3 sub jobs done' })).toMatchObject({ numberOfDetail: '3', detailReason: '3 sub jobs done' });
+    expect(hydrateDraft({ detailReason: 7 })).not.toHaveProperty('detailReason');
+  });
+});

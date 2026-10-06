@@ -26,6 +26,7 @@ export const EMPTY_FORM: FormState = {
   timeSlot: '',
   addressOfDetail: '',
   numberOfDetail: '1',
+  detailReason: '',
   claim12: false,
   claim25: false,
   claim32: false,

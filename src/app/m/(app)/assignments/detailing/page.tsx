@@ -36,6 +36,7 @@ import { findFieldSpec, missingRequired } from '@/lib/formRules/catalog';
 import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
 import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
+import { DETAIL_REASON_MESSAGE, detailReasonMissing } from './_lib/claimValidation';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
@@ -1103,6 +1104,10 @@ export default function DetailingFormPage() {
       }
     }
     if (!validate(autoOvertimeEnd)) return;
+    if (detailReasonMissing(form)) {
+      setSubmitError(DETAIL_REASON_MESSAGE);
+      return;
+    }
     if (!validateExpenses()) {
       setSubmitError('Complete the vehicle expense rows before submitting.');
       return;
@@ -1177,6 +1182,7 @@ export default function DetailingFormPage() {
         replacementFuelType: form.replacementFuelType || undefined,
         company: form.company || undefined,
         numberOfDetail: parseInt(form.numberOfDetail, 10) || 1,
+        detailReason: form.detailReason.trim() || undefined,
         majorJobClaim,
         totalTripAllowance,
         // Overtime: the times and reason only — the server derives the hours

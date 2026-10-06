@@ -31,7 +31,7 @@ export function hydrateDraft(draft: Record<string, unknown> | null | undefined):
     'replacementVehicle', 'replacementVehicleModel',
     'vepNumber', 'replacementVepNumber',
     'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
-    'timeSlot', 'addressOfDetail', 'numberOfDetail', 'totalTripAllowance',
+    'timeSlot', 'addressOfDetail', 'numberOfDetail', 'detailReason', 'totalTripAllowance',
     'overtimeStart', 'overtimeEnd', 'overtimeReason',
     'remarks', 'actionTaken',
   ];

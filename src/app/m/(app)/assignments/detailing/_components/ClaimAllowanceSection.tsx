@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import Input from '@/components/ui/Input';
 import OvertimeFields, { type OvertimeField } from '@/components/mobile/OvertimeFields';
 import { cn } from '@/lib/utils';
 import CollapsibleSection from './CollapsibleSection';
+import DetailReasonSheet from './DetailReasonSheet';
 import { NUM_DETAIL_OPTIONS } from './constants';
 import type { FormState, SetField } from './types';
 import { effectiveClaims, eligibilityHint, tierAvailability, type ClaimEligibilityState } from '../_lib/claimEligibility';
@@ -59,6 +61,32 @@ export default function ClaimAllowanceSection({
     for (const { key } of MAJOR_CLAIM_TIERS) set(key, key === picked);
   };
 
+  // No. of Detail above 1 needs a reason for the approver. The count the CCR
+  // picked waits here until the sheet is saved; cancelling leaves the form's
+  // value untouched. `null` = sheet closed.
+  const [pendingCount, setPendingCount] = useState<string | null>(null);
+  const hasReason = form.detailReason.trim().length > 0;
+
+  const changeDetailCount = (value: string): void => {
+    const count = parseInt(value, 10) || 1;
+    if (count <= 1) {
+      set('numberOfDetail', '1');
+      set('detailReason', '');
+      return;
+    }
+    if (hasReason) {
+      set('numberOfDetail', value);
+      return;
+    }
+    setPendingCount(value);
+  };
+
+  const saveDetailReason = (reason: string): void => {
+    set('numberOfDetail', pendingCount ?? form.numberOfDetail);
+    set('detailReason', reason);
+    setPendingCount(null);
+  };
+
   return (
     <>
       <CollapsibleSection title="Claim / Allowance">
@@ -69,7 +97,7 @@ export default function ClaimAllowanceSection({
             <select
               id="numberOfDetail"
               value={form.numberOfDetail}
-              onChange={(e) => set('numberOfDetail', e.target.value)}
+              onChange={(e) => changeDetailCount(e.target.value)}
               disabled={locked}
               className={cn(
                 'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
@@ -82,6 +110,23 @@ export default function ClaimAllowanceSection({
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
+            {hasReason && (
+              <p className="text-2xs text-neutral-600">
+                Reason: &ldquo;{form.detailReason}&rdquo;
+                {!locked && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      onClick={() => setPendingCount(form.numberOfDetail)}
+                      className="font-semibold text-[var(--color-primary-dark)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:underline"
+                    >
+                      Edit
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
           </div>
 
           {/* Derived, never typed: $2 per detail PLUS the checked major-job
@@ -160,6 +205,15 @@ export default function ClaimAllowanceSection({
         />
       </div>
     </CollapsibleSection>
+      {pendingCount !== null && (
+        <DetailReasonSheet
+          open
+          count={parseInt(pendingCount, 10) || 1}
+          initial={form.detailReason}
+          onCancel={() => setPendingCount(null)}
+          onSave={saveDetailReason}
+        />
+      )}
     </>
   );
 }

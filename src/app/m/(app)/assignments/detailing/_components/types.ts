@@ -51,6 +51,8 @@ export interface FormState {
   /** What was done on the job — required by default (Settings → Required Fields). */
   actionTaken: string;
   numberOfDetail: string;
+  /** Why No. of Detail is above 1 — required by the form once it is; '' at 1. */
+  detailReason: string;
   claim12: boolean;
   claim25: boolean;
   /** SRT-only tier — offered on Recovery/Breakdown (CRSR) jobs, never on
