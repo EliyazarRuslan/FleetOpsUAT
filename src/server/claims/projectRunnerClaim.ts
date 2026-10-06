@@ -142,6 +142,30 @@ function mergeByVisit(real: ReportRow[], auto: ReportRow[]): ReportRow[] {
  * per-detail line is paid through the Timesheet day receipt, so neither
  * number_of_detail nor total_trip_allowance of a failed row counts here.
  */
+/**
+ * Number of amendment hops on this (job, CCR): every superseded row is one
+ * hop, whatever its kind. Counting effective rows would always give 1 because
+ * only the newest revision stays effective.
+ */
+async function countAmendmentHops(
+  executor: ClaimExecutor,
+  jobId: string,
+  mobileUserId: string,
+  opts: ClaimTotalsOptions,
+): Promise<number> {
+  if (opts.legacySchema) return 0;
+  const r = await executor
+    .request()
+    .input('job_id', sql.NVarChar(100), jobId)
+    .input('mobile_user_id', sql.NVarChar(100), mobileUserId)
+    .query<{ n: number }>(`
+      SELECT COUNT(*) AS n FROM detailing_reports dr
+      WHERE dr.detailing_job_id = @job_id AND dr.mobile_user_id = @mobile_user_id
+        AND dr.superseded_at IS NOT NULL
+    `);
+  return Number(r.recordset[0]?.n ?? 0);
+}
+
 export async function computeClaimTotals(
   executor: ClaimExecutor,
   args: { jobId: string; mobileUserId: string },
@@ -157,6 +181,8 @@ export async function computeClaimTotals(
   const rows = mergeByVisit(real, auto);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
   const failed = await loadEffective(executor, args.jobId, args.mobileUserId, 'failed', opts);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const amendmentCount = await countAmendmentHops(executor, args.jobId, args.mobileUserId, opts);
 
   let numDetails = 0;
   let majorAmount = 0;
@@ -193,7 +219,7 @@ export async function computeClaimTotals(
     majorTierLabel: tierSlugs.length > 0 ? [...new Set(tierSlugs)].join('+').slice(0, 20) : null,
     tripTotal: round2(tripTotal),
     reportIds: [...rows, ...failed].map((r) => r.id),
-    amendmentCount: rows.filter((r) => r.supersedes_report_id != null).length,
+    amendmentCount,
   };
 }
 

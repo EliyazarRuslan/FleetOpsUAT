@@ -40,6 +40,7 @@ const isEffective = (q: string) =>
   q.includes('FROM detailing_reports') && q.includes('superseded_at IS NULL') && !q.includes('failed_at IS NOT NULL');
 const isFailed = (q: string) => q.includes('FROM detailing_reports') && q.includes('failed_at IS NOT NULL');
 const isClaimLookup = (q: string) => q.includes('FROM fc_runner_submissions');
+const isHopCount = (q: string) => q.includes('superseded_at IS NOT NULL');
 const updateOf = (calls: Call[]) => calls.find((c) => /UPDATE fc_runner_submissions\s+SET num_details/.test(c.query));
 const deltaInsertOf = (calls: Call[]) => calls.find((c) => /INSERT INTO fc_runner_submission_deltas/.test(c.query));
 const isApprovedDeltaSum = (q: string) =>
@@ -50,7 +51,7 @@ const voidOf = (calls: Call[]) =>
 describe('computeClaimTotals', () => {
   it('sums only effective, non-failed reports and counts amendments', async () => {
     const { executor, calls } = makeExecutor((q) =>
-      isRates(q)
+      isHopCount(q) ? [{ n: 1 }] : isRates(q)
         ? RATES
         : isEffective(q)
           ? [
@@ -269,7 +270,7 @@ describe('projectRunnerClaim', () => {
 
   it('PENDING: updates the claim row in place', async () => {
     const { executor, calls } = makeExecutor((q) =>
-      isRates(q)
+      isHopCount(q) ? [{ n: 1 }] : isRates(q)
         ? RATES
         : isEffective(q)
           ? effective
