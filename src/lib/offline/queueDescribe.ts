@@ -11,6 +11,7 @@ export interface QueuedItemDescription {
 const KIND_LABELS: Record<string, string> = {
   'breakdown-report': 'Breakdown report',
   'detailing-report': 'Detailing report',
+  'detailing-report-amend': 'Claim amendment',
   'detailing-save': 'Detailing save',
   'customer-claim': 'Customer claim',
   'mobile-photo': 'Photo',

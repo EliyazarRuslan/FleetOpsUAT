@@ -141,6 +141,17 @@ describe('describeQueuedItem', () => {
     expect(d.target).toBe('voucher 7');
   });
 
+  it('labels a queued claim amendment (mobile Amend claim sheet)', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'amend:r1:c1',
+      kind: 'detailing-report-amend',
+      url: '/api/mobile/detailing-reports/r1/amend',
+      body: { numberOfDetail: 2, reason: 'customer added a car', clientReportId: 'c1' },
+    } as QueuedItem);
+    expect(d.label).toBe('Claim amendment');
+  });
+
   it('labels an offline recovery job creation by plate and scope', () => {
     const d = describeQueuedItem({
       ...base,
