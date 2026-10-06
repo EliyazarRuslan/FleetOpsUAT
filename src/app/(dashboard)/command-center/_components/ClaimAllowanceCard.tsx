@@ -2,71 +2,35 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import StatusBadge from '@/components/ui/StatusBadge';
-
-interface ClaimSubmission {
-  id: number;
-  submittedBy: string | null;
-  numDetails: number | null;
-  majorClaimTier: string | null;
-  majorClaimAmount: number | null;
-  tripAllowanceTotal: number | null;
-  overtimeStart: string | null;
-  overtimeEnd: string | null;
-  overtimeHours: number | null;
-  overtimeReason: string | null;
-  approvalStatus: string | null;
-  approvedByName: string | null;
-  rejectionReason: string | null;
-  submittedAt: string | null;
-  source: string | null;
-}
-
-function fmtAt(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-SG', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Singapore',
-  });
-}
-
-function fmtMoney(n: number | null): string {
-  return n == null ? '—' : `$${n.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-/** Small labelled value cell inside a submission row. */
-function ClaimCell({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <span className="block text-3xs font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
-      <span className="text-xs text-neutral-700 tabular-nums">{children}</span>
-    </div>
-  );
-}
+import { useModulePermissions } from '@/hooks/useModulePermissions';
+import type { ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
+import AmendClaimDialog from './AmendClaimDialog';
+import ClaimSubmissionRow from './ClaimSubmissionRow';
 
 /**
- * Claim / Allowance — read-only mirror of the mobile form's claim section
- * (fc_runner_submissions) so Finance can see what each CCR/SRT claimed on a
- * job without leaving the Command Center. Approval stays in Incentives →
- * Runner Claims; this card only reports.
+ * Claim / Allowance — mirror of the mobile form's claim section
+ * (fc_runner_submissions) so a CCE can see what each CCR/SRT claimed on a
+ * job, how it was amended and why, without leaving the Command Center. A CCE
+ * holding incentives:ccr-amend can amend the No. of Detail with a reason;
+ * approval stays in Incentives → Runner Claims.
  */
 export default function ClaimAllowanceCard({
   jobId,
+  jobLabel,
   className = 'mt-4',
 }: {
   jobId: string;
+  /** Job reference for the amend dialog header; falls back to the id. */
+  jobLabel?: string;
   /** Outer spacing — defaults to the Command Center card stack's mt-4. */
   className?: string;
 }) {
   // Collapsed by default, same as CCR/SRT Progress; the query only fires
   // once the CCE actually opens the section.
   const [collapsed, setCollapsed] = useState(true);
+  const [amending, setAmending] = useState<ClaimReport | null>(null);
+  const { canDo } = useModulePermissions('incentives');
+  const canAmend = canDo('ccr-amend');
   const { data, isLoading, isError } = useQuery<{ success: boolean; data?: ClaimSubmission[] }>({
     queryKey: ['job-claims', jobId],
     queryFn: async () => {
@@ -74,7 +38,8 @@ export default function ClaimAllowanceCard({
       if (!res.ok) throw new Error('Failed to load claim submissions');
       return res.json();
     },
-    staleTime: 30_000,
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
     enabled: !collapsed,
   });
 
@@ -105,42 +70,21 @@ export default function ClaimAllowanceCard({
           )}
           {subs.length > 0 && (
             <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
-              {subs.map((s) => {
-                const overtime = s.overtimeStart || s.overtimeEnd
-                  ? `${s.overtimeStart ?? '—'} – ${s.overtimeEnd ?? '—'}${s.overtimeHours != null ? ` (${s.overtimeHours}h)` : ''}`
-                  : null;
-                return (
-                  <div key={s.id} className="px-3 py-2">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-xs font-semibold text-charcoal">{s.submittedBy ?? 'Unknown'}</span>
-                      <span className="text-2xs tabular-nums text-neutral-500">{fmtAt(s.submittedAt)}</span>
-                      {s.approvalStatus && <StatusBadge status={s.approvalStatus} size="sm" />}
-                      {s.approvedByName && (
-                        <span className="text-2xs text-neutral-500">by {s.approvedByName}</span>
-                      )}
-                    </div>
-                    <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
-                      <ClaimCell label="No. of Detail ($2)">{s.numDetails ?? '—'}</ClaimCell>
-                      <ClaimCell label="Major Job Claim">
-                        {s.majorClaimTier
-                          ? `${s.majorClaimTier}${s.majorClaimAmount != null ? ` · ${fmtMoney(s.majorClaimAmount)}` : ''}`
-                          : '—'}
-                      </ClaimCell>
-                      <ClaimCell label="Total Trip Allowance">{fmtMoney(s.tripAllowanceTotal)}</ClaimCell>
-                      <ClaimCell label="Overtime">{overtime ?? '—'}</ClaimCell>
-                    </div>
-                    {s.overtimeReason && (
-                      <p className="mt-1 text-2xs italic text-neutral-500">OT: “{s.overtimeReason}”</p>
-                    )}
-                    {s.rejectionReason && (
-                      <p className="mt-1 text-2xs italic text-red-700/80">Rejected: “{s.rejectionReason}”</p>
-                    )}
-                  </div>
-                );
-              })}
+              {subs.map((s) => (
+                <ClaimSubmissionRow key={s.id} s={s} canAmend={canAmend} onAmend={setAmending} />
+              ))}
             </div>
           )}
         </div>
+      )}
+      {amending && (
+        <AmendClaimDialog
+          key={amending.id}
+          jobId={jobId}
+          jobLabel={jobLabel}
+          report={amending}
+          onClose={() => setAmending(null)}
+        />
       )}
     </div>
   );
