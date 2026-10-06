@@ -44,6 +44,8 @@ const OPTIONAL_FIELDS = [
   ['replacementFuelType', 'replacement_fuel_type', 'nvarchar(50)'],
   // Scope pair seq the visit was dispatched for (amendment chain groups on it).
   ['visitSeq', 'visit_seq', 'int'],
+  // Why No. of Detail is above 1 (scripts/add-detail-reason.ts).
+  ['detailReason', 'detail_reason', 'nvarchar(500)'],
 ] as const;
 
 /** The report, photos, dispatch and raw domain updates must share one connection. */

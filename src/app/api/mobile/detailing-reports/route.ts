@@ -88,6 +88,9 @@ const reportSchema = z.object({
 
   // Claim / allowance
   numberOfDetail: z.number().int().min(1).max(20).optional(),
+  /** Why more than one detail was filed. The client requires it above 1;
+   *  the server stays lenient so queued offline submissions still land. */
+  detailReason: z.string().trim().max(500).optional(),
   majorJobClaim: z.string().max(50).optional(), // "12" | "25" | "40" | "12,25" etc.
   totalTripAllowance: z.number().int().min(0).max(10000).optional(),
 
@@ -621,6 +624,8 @@ async function submitReport(
       company: data.company,
       numberOfDetail: data.numberOfDetail ?? 1,
       ...(amendmentColumns && data.visitSeq != null ? { visitSeq: data.visitSeq } : {}),
+      // Requires scripts/add-detail-reason.ts; omitted when blank.
+      ...(data.detailReason ? { detailReason: data.detailReason } : {}),
       majorJobClaim: data.majorJobClaim,
       totalTripAllowance: data.totalTripAllowance,
       signatureUrl: data.signatureUrl,

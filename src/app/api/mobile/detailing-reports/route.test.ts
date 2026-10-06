@@ -120,6 +120,18 @@ describe('POST /api/mobile/detailing-reports', () => {
     expect(m.create).toHaveBeenCalledOnce();
   });
 
+  describe('detail-count reason', () => {
+    it('stores the reason the CCR gave for filing more than one detail', async () => {
+      expect((await POST(reportReq({ ...PAYLOAD, numberOfDetail: 3, detailReason: '3 sub jobs done' }))).status).toBe(200);
+      expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ detailReason: '3 sub jobs done' }) }));
+    });
+
+    it('omits the column when no reason was sent (older queued submissions)', async () => {
+      expect((await POST(reportReq({ ...PAYLOAD, numberOfDetail: 3 }))).status).toBe(200);
+      expect(m.create.mock.calls[0][0].data).not.toHaveProperty('detailReason');
+    });
+  });
+
   it('409s a fresh submit against an already-completed job', async () => {
     m.getDetailingLock.mockResolvedValueOnce({
       locked: true,
