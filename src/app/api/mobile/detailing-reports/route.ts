@@ -232,6 +232,10 @@ async function hasAmendmentColumns(pool: DetailingExecutor): Promise<boolean> {
   return amendmentColumnsReady;
 }
 
+/** Auto-row cleanup fragments gated on hasAmendmentColumns(). Fixed literals. */
+const AUTO_CLEANUP_SUPERSEDED = ' AND superseded_at IS NULL';
+const AUTO_CLEANUP_VISIT_SCOPE = ' AND (visit_seq IS NULL OR visit_seq = @visit_seq)';
+
 /** Amendment-chain columns on fc_runner_submissions (scripts/add-claim-amendments.ts). Fixed literals. */
 const AMENDMENT_INSERT_COLUMNS = 'derived_from_report_ids, projected_at, amendment_count, ';
 const AMENDMENT_INSERT_VALUES = '@derived, GETDATE(), @amendment_count, ';
@@ -543,20 +547,30 @@ async function submitReport(
   // CCR sent; the report still files either way (spec 2026-09-29).
   data = await applyClaimEligibility(data, mobileUser, pool);
 
+  // Requires scripts/add-claim-amendments.ts — visitSeq, the amendment
+  // columns and the visit-scoped auto-row cleanup are dropped until it has run.
+  const amendmentColumns = await hasAmendmentColumns(pool);
+
   // The filed form always wins over the scope-completed auto-claim: drop the
   // system-generated report rows (timesheet source) and the AUTO claim for
   // this job so the real figures replace them instead of stacking on top.
+  // Superseded auto rows are history on an amendment chain and stay; with a
+  // visit seq only THIS visit's auto row (or a legacy NULL-seq row) goes.
   if (data.detailingJobId) {
+    const visitSeq = amendmentColumns ? data.visitSeq ?? null : null;
+    const superseded = amendmentColumns ? AUTO_CLEANUP_SUPERSEDED : '';
+    const visitScope = visitSeq != null ? AUTO_CLEANUP_VISIT_SCOPE : '';
     try {
-      await pool
+      const cleanup = pool
         .request()
         .input('job', sql.NVarChar(100), data.detailingJobId)
-        .input('user', sql.NVarChar(100), mobileUser.id)
-        .query(`
+        .input('user', sql.NVarChar(100), mobileUser.id);
+      if (visitSeq != null) cleanup.input('visit_seq', sql.Int, visitSeq);
+      await cleanup.query(`
           DELETE FROM detailing_reports
           WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1
             -- A failed visit's pay row is its own line, not a stand-in for this form.
-            AND failed_at IS NULL;
+            AND failed_at IS NULL${superseded}${visitScope};
           -- The failed-visit TIER_1 claim stands on its own (failedVisitClaim.ts):
           -- only drop the AUTO claim when no failed-visit row backs it.
           DELETE FROM fc_runner_submissions
@@ -582,9 +596,6 @@ async function submitReport(
 
   // Derived once here: the claim mirror below reuses the same values.
   const overtime = toOvertimeColumns(data);
-  // Requires scripts/add-claim-amendments.ts — visitSeq and the amendment
-  // columns are dropped until it has run.
-  const amendmentColumns = await hasAmendmentColumns(pool);
 
   const report = await createDetailingReport(pool, {
     data: {

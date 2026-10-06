@@ -24,11 +24,10 @@ import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
  *
  * Guards are scoped to the visit: a real (filed, effective) report for THIS
  * visit_seq blocks the auto row, and a second press on the same visit is a
- * no-op. Pairs without a seq (legacy) match only NULL-seq rows. Note the
- * mobile submit route (detailing-reports) still deletes ALL of the CCR's
- * auto rows on the job when any form is filed — that wholesale replace is
- * left as is; the projection rule above is what keeps per-visit money right
- * once the form carries its visit_seq.
+ * no-op. Pairs without a seq (legacy) match only NULL-seq rows. The mobile
+ * submit route (detailing-reports) drops the auto row for the visit the form
+ * carries (all of the CCR's effective auto rows on the job when the form has
+ * no visit_seq); superseded auto rows are history and are never deleted.
  * Failed-visit pay rows (failed_at set, src/server/claims/failedVisitClaim.ts)
  * are auto rows too but stand alone: never merged into here, never deleted.
  *

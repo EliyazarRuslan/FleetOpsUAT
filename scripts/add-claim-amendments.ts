@@ -3,6 +3,7 @@
  *   detailing_reports        + visit_seq, supersedes_report_id, superseded_at,
  *                              change_reason, amended_by, amended_via
  *                            + filtered index on the effective rows
+ *                            + FK_dr_supersedes (supersedes_report_id → id)
  *   fc_runner_submissions    + derived_from_report_ids, projected_at, amendment_count
  *   fc_runner_submission_deltas (new) — PENDING top-ups on APPROVED claims
  *
@@ -45,6 +46,15 @@ async function main() {
         WHERE supersedes_report_id IS NOT NULL;
   `);
   console.log('[migrate] detailing_reports indexes ensured');
+
+  // The chain must point at a real row: a dangling supersedes_report_id would
+  // orphan the amendment history the day receipt walks.
+  await pool.request().query(`
+    IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_dr_supersedes')
+      ALTER TABLE detailing_reports ADD CONSTRAINT FK_dr_supersedes
+        FOREIGN KEY (supersedes_report_id) REFERENCES detailing_reports(id);
+  `);
+  console.log('[migrate] FK_dr_supersedes ensured');
 
   await pool.request().query(`
     IF COL_LENGTH('fc_runner_submissions', 'derived_from_report_ids') IS NULL

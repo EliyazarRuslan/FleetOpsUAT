@@ -399,6 +399,42 @@ describe('POST /api/mobile/detailing-reports', () => {
       });
     });
 
+    describe('auto-row cleanup on submit', () => {
+      const cleanupOf = (pool: ReturnType<typeof makeRoutedPool>) =>
+        pool.sent.find((s) => /DELETE FROM detailing_reports/.test(s.query))!;
+
+      it('never deletes a superseded auto row', async () => {
+        const pool = makeRoutedPool(() => []);
+        m.getPool.mockResolvedValue(pool);
+        expect((await POST(reportReq(CLAIM_PAYLOAD))).status).toBe(200);
+        const cleanup = cleanupOf(pool);
+        expect(cleanup.query).toMatch(/auto_claimed = 1/);
+        expect(cleanup.query).toMatch(/superseded_at IS NULL/);
+        expect(cleanup.query).not.toMatch(/visit_seq = @visit_seq/);
+      });
+
+      it('scopes the cleanup to the filed visit when the form carries a visit seq', async () => {
+        const pool = makeRoutedPool(() => []);
+        m.getPool.mockResolvedValue(pool);
+        expect((await POST(reportReq({ ...CLAIM_PAYLOAD, visitSeq: 2 }))).status).toBe(200);
+        const cleanup = cleanupOf(pool);
+        expect(cleanup.query).toMatch(/\(visit_seq IS NULL OR visit_seq = @visit_seq\)/);
+        expect(cleanup.inputs).toMatchObject({ visit_seq: 2 });
+      });
+
+      it('keeps the old DELETE text until scripts/add-claim-amendments.ts has run', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const isAmendCheck = (q: string) => /COL_LENGTH\('fc_runner_submissions',\s*'amendment_count'\)/.test(q);
+        const pool = makeRoutedPool((q) => (isAmendCheck(q) ? [{ ready: 0 }] : []));
+        m.getPool.mockResolvedValue(pool);
+        expect((await POST(reportReq({ ...CLAIM_PAYLOAD, visitSeq: 2 }))).status).toBe(200);
+        const cleanup = cleanupOf(pool);
+        expect(cleanup.query).not.toMatch(/superseded_at/);
+        expect(cleanup.query).not.toMatch(/visit_seq/);
+        vi.mocked(console.error).mockRestore();
+      });
+    });
+
     it('does not delete the failed-visit claim when the form is filed', async () => {
       const pool = makeRoutedPool(() => []);
       m.getPool.mockResolvedValue(pool);
