@@ -3,6 +3,33 @@ import { getPool, sql } from '@/lib/db';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
 
+let amendmentSchemaReady: boolean | null = null;
+
+/** Test seam — the schema check is cached per process. */
+export function __resetAutoClaimSchemaCache(): void {
+  amendmentSchemaReady = null;
+}
+
+/**
+ * True once scripts/add-claim-amendments.ts has run (visit_seq and the
+ * superseded predicate below need its columns). Checked once per process;
+ * while false auto-claim writes nothing and logs once so a visit completion
+ * on a half-migrated database never throws or files a malformed row.
+ */
+async function hasAmendmentSchema(pool: Awaited<ReturnType<typeof getPool>>): Promise<boolean> {
+  if (amendmentSchemaReady != null) return amendmentSchemaReady;
+  const res = await pool
+    .request()
+    .query<{ ready: number }>(
+      "SELECT CASE WHEN COL_LENGTH('detailing_reports', 'visit_seq') IS NOT NULL THEN 1 ELSE 0 END AS ready",
+    );
+  amendmentSchemaReady = Number(res.recordset[0]?.ready ?? 0) === 1;
+  if (!amendmentSchemaReady) {
+    console.error('[autoClaim] amendment columns missing — run scripts/add-claim-amendments.ts — auto-claim disabled until then');
+  }
+  return amendmentSchemaReady;
+}
+
 /**
  * Auto-claim the trip incentive when a CCR completes a job scope on mobile
  * (scope-completed "Completed Job" press, or the Return press on an RTR leg).
@@ -44,6 +71,7 @@ export async function autoClaimScopeVisit(args: {
 }): Promise<void> {
   const { jobId, mobileUserId, visitSeq } = args;
   const pool = await getPool();
+  if (!(await hasAmendmentSchema(pool))) return;
 
   // The CCR already filed a real report for THIS visit — nothing to
   // auto-claim. A filed row without a seq (pre-migration form) blocks too.
@@ -120,9 +148,9 @@ export async function autoClaimScopeVisit(args: {
     .query<{ numDetails: number; tripTotal: number }>(`
       SELECT COALESCE(SUM(number_of_detail), 0) AS numDetails,
              COALESCE(SUM(total_trip_allowance), 0) AS tripTotal
-      FROM detailing_reports
-      WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1
-        AND failed_at IS NULL AND superseded_at IS NULL
+      FROM detailing_reports dr
+      WHERE dr.detailing_job_id = @job AND dr.mobile_user_id = @user AND dr.auto_claimed = 1
+        AND dr.failed_at IS NULL AND ${effectiveReportPredicate('dr')}
     `);
   const numDetails = Number(totals.recordset[0]?.numDetails ?? 0);
   const tripTotal = Number(totals.recordset[0]?.tripTotal ?? 0);

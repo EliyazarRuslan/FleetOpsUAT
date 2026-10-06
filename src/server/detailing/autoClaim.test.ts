@@ -13,7 +13,7 @@ vi.mock('@/lib/db', () => {
 });
 vi.mock('@/server/incentives', () => ({ accrueIncentiveForJob: m.accrueIncentiveForJob }));
 
-import { autoClaimScopeVisit } from './autoClaim';
+import { autoClaimScopeVisit, __resetAutoClaimSchemaCache } from './autoClaim';
 
 type Call = { query: string; inputs: Record<string, unknown> };
 
@@ -48,14 +48,17 @@ const isRates = (q: string) => q.includes('FROM fc_runner_rates');
 const isJob = (q: string) => q.includes('FROM fc_detailing_jobs');
 const isTotals = (q: string) => /SUM\(number_of_detail\)/.test(q);
 const isClaimLookup = (q: string) => /SELECT TOP 1 id, source FROM fc_runner_submissions/.test(q);
+const isSchemaCheck = (q: string) => /COL_LENGTH\('detailing_reports',\s*'visit_seq'\)/.test(q);
 const insertOf = (calls: Call[]) => calls.find((c) => /INSERT INTO detailing_reports/.test(c.query));
 const bumpOf = (calls: Call[]) =>
   calls.find((c) => /number_of_detail = COALESCE\(number_of_detail, 0\) \+ 1/.test(c.query));
 
 /** Happy-path routing; `overrides` wins for the guard / existing-auto lookups. */
-function routeWith(overrides: { real?: unknown[]; existing?: unknown[] } = {}) {
+function routeWith(overrides: { real?: unknown[]; existing?: unknown[]; ready?: number } = {}) {
   return (q: string) =>
-    isRealGuard(q)
+    isSchemaCheck(q)
+      ? [{ ready: overrides.ready ?? 1 }]
+      : isRealGuard(q)
       ? (overrides.real ?? [])
       : isExistingAuto(q)
         ? (overrides.existing ?? [])
@@ -71,7 +74,31 @@ function routeWith(overrides: { real?: unknown[]; existing?: unknown[] } = {}) {
 }
 
 describe('autoClaimScopeVisit', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    __resetAutoClaimSchemaCache();
+  });
+
+  it('skips quietly (one console.error, no writes) until scripts/add-claim-amendments.ts has run', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { pool, calls } = makePool(routeWith({ ready: 0 }));
+    m.getPool.mockResolvedValue(pool);
+    await autoClaimScopeVisit(ARGS);
+    await autoClaimScopeVisit(ARGS);
+    expect(calls.filter((c) => isSchemaCheck(c.query))).toHaveLength(1); // cached per process
+    expect(calls.some((c) => /INSERT|UPDATE/.test(c.query))).toBe(false);
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('add-claim-amendments'));
+    expect(m.accrueIncentiveForJob).not.toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it('the AUTO claim totals use the shared effective-report predicate', async () => {
+    const { pool, calls } = makePool(routeWith());
+    m.getPool.mockResolvedValue(pool);
+    await autoClaimScopeVisit(ARGS);
+    expect(calls.find((c) => isTotals(c.query))!.query).toMatch(/dr\.superseded_at IS NULL/);
+  });
 
   it('inserts one auto row per visit with its own date and visit_seq', async () => {
     const { pool, calls } = makePool(routeWith());
