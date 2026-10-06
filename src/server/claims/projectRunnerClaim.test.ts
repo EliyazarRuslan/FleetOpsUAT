@@ -4,7 +4,10 @@ import { computeClaimTotals, projectRunnerClaim, type ClaimExecutor } from './pr
 type Call = { query: string; inputs: Record<string, unknown> };
 
 /** Minimal mssql-shaped executor: routes each query text to a recordset and records calls. */
-function makeExecutor(route: (q: string, inputs: Record<string, unknown>) => unknown[]) {
+function makeExecutor(
+  route: (q: string, inputs: Record<string, unknown>) => unknown[],
+  rowsAffectedFor: (q: string) => number = () => 1,
+) {
   const calls: Call[] = [];
   const executor: ClaimExecutor = {
     request: () => {
@@ -16,7 +19,7 @@ function makeExecutor(route: (q: string, inputs: Record<string, unknown>) => unk
         },
         query: async (q: string) => {
           calls.push({ query: q, inputs });
-          return { recordset: route(q, inputs), rowsAffected: [1] };
+          return { recordset: route(q, inputs), rowsAffected: [rowsAffectedFor(q)] };
         },
       };
       return req as unknown as ReturnType<ClaimExecutor['request']>;
@@ -93,9 +96,66 @@ describe('projectRunnerClaim', () => {
       jobId: 'J1', mobileUserId: 'U1', ccrEmail: 'c@gb.com', reason: 'customer added a car', reportId: 'r2',
     });
     expect(r).toEqual({ outcome: 'updated', claimId: 7 });
-    expect(updateOf(calls)!.inputs).toMatchObject({ id: 7, num_details: 2, trip_total: 4, amendment_count: 1 });
+    expect(updateOf(calls)!.inputs).toMatchObject({
+      id: 7, num_details: 2, trip_total: 4, amendment_count: 1, expected_status: 'PENDING',
+    });
     expect(updateOf(calls)!.query).toMatch(/approval_status = 'PENDING'/);
+    expect(updateOf(calls)!.query).toMatch(/approval_status = @expected_status/);
     expect(deltaInsertOf(calls)).toBeUndefined();
+  });
+
+  it('locks the claim row for the transaction', async () => {
+    const { executor, calls } = makeExecutor((q) =>
+      isRates(q)
+        ? RATES
+        : isEffective(q)
+          ? effective
+          : isClaimLookup(q)
+            ? [{ id: 7, approval_status: 'PENDING', num_details: 1, trip_allowance_total: 2 }]
+            : [],
+    );
+    await projectRunnerClaim(executor, {
+      jobId: 'J1', mobileUserId: 'U1', ccrEmail: 'c@gb.com', reason: 'x', reportId: 'r2',
+    });
+    expect(calls.find((c) => isClaimLookup(c.query))!.query).toMatch(/WITH \(UPDLOCK, ROWLOCK\)/);
+  });
+
+  it('rejects when the claim status changed between read and write', async () => {
+    const { executor } = makeExecutor(
+      (q) =>
+        isRates(q)
+          ? RATES
+          : isEffective(q)
+            ? effective
+            : isClaimLookup(q)
+              ? [{ id: 7, approval_status: 'PENDING', num_details: 1, trip_allowance_total: 2 }]
+              : [],
+      (q) => (/UPDATE fc_runner_submissions/.test(q) ? 0 : 1),
+    );
+    await expect(
+      projectRunnerClaim(executor, {
+        jobId: 'J1', mobileUserId: 'U1', ccrEmail: 'c@gb.com', reason: 'x', reportId: 'r2',
+      }),
+    ).rejects.toThrow(/status changed/);
+  });
+
+  it('APPROVED: rejects when the row was un-approved mid-amendment', async () => {
+    const { executor } = makeExecutor(
+      (q) =>
+        isRates(q)
+          ? RATES
+          : isEffective(q)
+            ? effective
+            : isClaimLookup(q)
+              ? [{ id: 7, approval_status: 'APPROVED', num_details: 1, trip_allowance_total: 2 }]
+              : [],
+      (q) => (/UPDATE fc_runner_submissions/.test(q) ? 0 : 1),
+    );
+    await expect(
+      projectRunnerClaim(executor, {
+        jobId: 'J1', mobileUserId: 'U1', ccrEmail: 'c@gb.com', reason: 'x', reportId: 'r2',
+      }),
+    ).rejects.toThrow(/status changed/);
   });
 
   it('APPROVED: leaves the row and writes a PENDING delta for the difference', async () => {

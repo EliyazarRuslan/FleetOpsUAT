@@ -33,6 +33,13 @@ type ClaimRow = {
 
 const round2 = (n: number) => Number(n.toFixed(2));
 
+const STATUS_CHANGED = 'projectRunnerClaim: claim status changed mid-amendment';
+
+/** The claim row is locked by findClaim; a zero-row UPDATE still means someone actioned it first. */
+function assertRowTouched(result: { rowsAffected: number[] }): void {
+  if ((result.rowsAffected[0] ?? 0) === 0) throw new Error(STATUS_CHANGED);
+}
+
 async function loadRates(executor: ClaimExecutor): Promise<Record<string, number>> {
   const r = await executor
     .request()
@@ -128,7 +135,8 @@ async function findClaim(executor: ClaimExecutor, args: ProjectionArgs): Promise
     .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
     .query<ClaimRow>(
       `SELECT TOP 1 id, approval_status, num_details, trip_allowance_total
-       FROM fc_runner_submissions WHERE job_id = @job_id AND mobile_user_id = @mobile_user_id`,
+       FROM fc_runner_submissions WITH (UPDLOCK, ROWLOCK)
+       WHERE job_id = @job_id AND mobile_user_id = @mobile_user_id`,
     );
   return r.recordset[0];
 }
@@ -189,13 +197,16 @@ async function writeDelta(
       INSERT INTO fc_runner_submission_deltas (submission_id, report_id, details_delta, amount_delta, reason, approval_status)
       VALUES (@submission_id, @report_id, @details_delta, @amount_delta, @reason, 'PENDING')
     `);
-  await executor
+  const bumped = await executor
     .request()
     .input('id', sql.Int, claim.id)
     .input('amendment_count', sql.Int, totals.amendmentCount)
-    .query(
-      'UPDATE fc_runner_submissions SET amendment_count = @amendment_count, projected_at = GETDATE() WHERE id = @id',
-    );
+    .query(`
+      UPDATE fc_runner_submissions
+      SET amendment_count = @amendment_count, projected_at = GETDATE()
+      WHERE id = @id AND approval_status = 'APPROVED'
+    `);
+  assertRowTouched(bumped);
 }
 
 async function rewriteClaim(
@@ -206,9 +217,10 @@ async function rewriteClaim(
   derived: string,
   reopen: boolean,
 ): Promise<void> {
-  await executor
+  const updated = await executor
     .request()
     .input('id', sql.Int, claim.id)
+    .input('expected_status', sql.VarChar(20), claim.approval_status)
     .input('num_details', sql.Int, totals.numDetails)
     .input('major_tier', sql.VarChar(20), totals.majorTierLabel)
     .input('major_amount', sql.Decimal(12, 2), totals.majorAmount > 0 ? totals.majorAmount : null)
@@ -227,8 +239,9 @@ async function rewriteClaim(
           amendment_count = @amendment_count,
           projected_at = GETDATE(),
           approval_status = 'PENDING'${reopen ? ', approved_by = NULL, approved_at = NULL, rejection_reason = NULL' : ''}
-      WHERE id = @id
+      WHERE id = @id AND approval_status = @expected_status
     `);
+  assertRowTouched(updated);
 }
 
 /**
