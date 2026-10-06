@@ -13,6 +13,9 @@
  *   TOTAL row      — column sums, so Σ Net = Σ Gross − Σ Deduction holds on
  *                    the sheet itself (the per-day ≥ 0 clamp of the receipt
  *                    totals is deliberately not applied to an itemised list).
+ *   Visit / Amended / Change reason / Remarks — job-line evidence only:
+ *                    visit number on multi-visit jobs, every amendment hop as
+ *                    "old → new" with its reason, and the CCR's remarks.
  */
 import type { DayReceipt, IncentiveCategory, LedgerDeduction, LedgerLine } from '@/lib/earningsLedger/types';
 import { DAY_TYPE_LABEL, SLOT_LABEL } from '@/lib/breakdownRoster/types';
@@ -22,7 +25,8 @@ import type { TimesheetDay } from './timesheet';
 export type StatementDay = Pick<TimesheetDay, 'date' | 'weekday' | 'publicHoliday'>;
 
 export const STATEMENT_COLUMNS = [
-  'Date', 'Line', 'Category', 'Job / Slot', 'Evidence', 'Gross $', 'Deduction $', 'Reason', 'Net $',
+  'Date', 'Line', 'Category', 'Job / Slot', 'Visit', 'Evidence', 'Gross $', 'Deduction $', 'Reason', 'Net $',
+  'Amended', 'Change reason', 'Remarks',
 ] as const;
 
 export interface StatementRow {
@@ -30,11 +34,33 @@ export interface StatementRow {
   line: string;
   category: IncentiveCategory | '';
   ref: string;
+  /** "02" on a multi-visit job line, else ''. */
+  visit: string;
   evidence: string;
   gross: number | null;
   deduction: number | null;
   reason: string;
   net: number | null;
+  /** "1 → 2; 2 → 3" — every amendment hop of the line, else ''. */
+  amended: string;
+  /** The amendment reasons, in the same order as `amended`. */
+  changeReason: string;
+  remarks: string;
+}
+
+/** The four amendment-evidence columns, blank on every non-job row. */
+const NO_AMENDMENT = { visit: '', amended: '', changeReason: '', remarks: '' } as const;
+
+type JobLine = Extract<LedgerLine, { kind: 'JOB' }>;
+
+function jobAmendmentColumns(line: JobLine): Pick<StatementRow, keyof typeof NO_AMENDMENT> {
+  const amendments = line.amendments ?? [];
+  return {
+    visit: line.visitSeq ? String(line.visitSeq).padStart(2, '0') : '',
+    amended: amendments.map((a) => `${a.fromDetails} → ${a.toDetails}`).join('; '),
+    changeReason: amendments.map((a) => a.reason).join('; '),
+    remarks: line.remarks ?? '',
+  };
 }
 
 const LINE_LABEL: Record<LedgerLine['kind'], string> = {
@@ -99,6 +125,7 @@ function lineRows(date: string, line: LedgerLine): StatementRow[] {
     deduction: null,
     reason: '',
     net: round2(line.amount - deducted),
+    ...(line.kind === 'JOB' ? jobAmendmentColumns(line) : NO_AMENDMENT),
   };
   const rows = line.deductions.map<StatementRow>((d) => ({
     date,
@@ -110,6 +137,7 @@ function lineRows(date: string, line: LedgerLine): StatementRow[] {
     deduction: d.amount,
     reason: deductionReason(d),
     net: null,
+    ...NO_AMENDMENT,
   }));
   return [head, ...rows];
 }
@@ -125,6 +153,7 @@ function legacyDayRow(date: string, d: LedgerDeduction): StatementRow {
     deduction: d.amount,
     reason: deductionReason(d),
     net: -d.amount,
+    ...NO_AMENDMENT,
   };
 }
 
@@ -141,6 +170,7 @@ function totalsRow(rows: readonly StatementRow[]): StatementRow {
     deduction: sum((r) => r.deduction),
     reason: '',
     net: sum((r) => r.net),
+    ...NO_AMENDMENT,
   };
 }
 

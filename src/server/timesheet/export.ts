@@ -54,9 +54,10 @@ function clockCell(clock: string): Date | null {
 const MIDNIGHT = new Date(Date.UTC(1899, 11, 30, 0, 0));
 
 /** Excel column widths for the Statement sheet, in STATEMENT_COLUMNS order. */
-const STATEMENT_WIDTHS = [14, 26, 11, 26, 40, 10, 12, 44, 10] as const;
+const STATEMENT_WIDTHS = [14, 26, 11, 26, 8, 40, 10, 12, 44, 10, 14, 32, 32] as const;
 const MONEY_FORMAT = '#,##0.00;-#,##0.00;""';
-const STATEMENT_MONEY_COLUMNS = [6, 7, 9] as const;
+/** 1-based Excel columns of Gross $, Deduction $, Net $. */
+const STATEMENT_MONEY_COLUMNS = [7, 8, 10] as const;
 
 /**
  * Days that can carry a ledger line or a deduction — the only ones worth a
@@ -106,7 +107,10 @@ async function loadReceipts(ts: Timesheet, loadReceipt: ReceiptLoader): Promise<
 }
 
 function statementCells(row: StatementRow): Array<string | number | null> {
-  return [row.date, row.line, row.category, row.ref, row.evidence, row.gross, row.deduction, row.reason, row.net];
+  return [
+    row.date, row.line, row.category, row.ref, row.visit, row.evidence, row.gross, row.deduction, row.reason, row.net,
+    row.amended, row.changeReason, row.remarks,
+  ];
 }
 
 /** Append "Statement <MMM YYYY>": header, one row per line / deduction, bold TOTAL. */

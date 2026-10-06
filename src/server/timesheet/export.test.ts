@@ -36,7 +36,8 @@ function receiptFor(date: string): DayReceipt {
       {
         kind: 'JOB', id: `rep-${date}`, category: 'DETAILING', jobRef: 'CRSVC-1', vehicleNumber: 'SBA1A',
         startTime: '09:00', otStart: null, otEnd: null, numDetails: 2, majorClaimAmount: 12, detailAmount: 4,
-        tripAllowance: 0, amount: 16,
+        tripAllowance: 0, amount: 16, visitSeq: 1, remarks: 'left keys at counter',
+        amendments: [{ fromDetails: 1, toDetails: 2, by: 'Yusni', at: `${date}T09:30:00.000Z`, reason: 'second car', via: 'MOBILE' }],
         deductions: [{ id: 1, date, targetKind: 'JOB', targetRef: `rep-${date}`, amount: 6, remarks: 'Rework', byName: 'CCE', at: `${date}T10:00:00.000Z` }],
       },
       { kind: 'DAILY_WD', id: 'DAILY_WD:DETAILING', category: 'DETAILING', amount: 10, evidence: { jobRefs: ['CRSVC-1'], note: '1 job assigned by CCE' }, deductions: [] },
@@ -161,21 +162,24 @@ describe('buildTimesheetWorkbook', () => {
     await wb.xlsx.load(buffer as unknown as ArrayBuffer);
     const ws = wb.getWorksheet('Statement JUL 2026')!;
     expect(ws.getRow(1).values).toEqual([
-      undefined, 'Date', 'Line', 'Category', 'Job / Slot', 'Evidence', 'Gross $', 'Deduction $', 'Reason', 'Net $',
+      undefined, 'Date', 'Line', 'Category', 'Job / Slot', 'Visit', 'Evidence', 'Gross $', 'Deduction $', 'Reason', 'Net $',
+      'Amended', 'Change reason', 'Remarks',
     ]);
     // 2 days × (job + its deduction + Daily WD) + TOTAL.
     expect(ws.rowCount).toBe(1 + 6 + 1);
     expect(ws.getRow(2).values).toEqual([
-      undefined, 'Wed 01 Jul', 'Job report', 'DETAILING', 'CRSVC-1 · SBA1A',
+      undefined, 'Wed 01 Jul', 'Job report', 'DETAILING', 'CRSVC-1 · SBA1A', '01',
       'start 09:00 · major $12.00 · 2 details', 16, undefined, '', 10,
+      '1 → 2', 'second car', 'left keys at counter',
     ]);
-    expect(ws.getRow(3).getCell(7).value).toBe(6);
-    expect(ws.getRow(3).getCell(8).value).toBe('Rework · by CCE · 2026-07-01');
+    expect(ws.getRow(3).getCell(8).value).toBe(6);
+    expect(ws.getRow(3).getCell(9).value).toBe('Rework · by CCE · 2026-07-01');
+    expect(ws.getRow(3).getCell(11).value).toBe('');
     const total = ws.getRow(8);
     expect(total.getCell(1).value).toBe('TOTAL');
-    expect(total.getCell(6).value).toBe(52);
-    expect(total.getCell(7).value).toBe(12);
-    expect(total.getCell(9).value).toBe(40);
+    expect(total.getCell(7).value).toBe(52);
+    expect(total.getCell(8).value).toBe(12);
+    expect(total.getCell(10).value).toBe(40);
     expect(total.font?.bold).toBe(true);
   });
 
