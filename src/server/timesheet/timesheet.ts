@@ -16,6 +16,7 @@ import sql from 'mssql';
 import { getReadPool, getPool } from '@/lib/db';
 import type { DayType, RosterSlot } from '@/lib/breakdownRoster/types';
 import type { LedgerDeduction } from '@/lib/earningsLedger/types';
+import { EFFECTIVE_REPORT_SQL } from '@/server/detailing/effectiveReports';
 import {
   clockToMin,
   minToClock,
@@ -289,6 +290,7 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
         WHERE dr.mobile_user_id = @id
           AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) >= @from
           AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) < @to
+          AND ${EFFECTIVE_REPORT_SQL}
         GROUP BY CONVERT(varchar(10), COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)), 23)
       `),
     pool
@@ -352,10 +354,11 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
       .query(`
       SELECT CONVERT(varchar(10), COALESCE(detail_date, CAST(submitted_at AS DATE)), 23) AS d,
         overtime_reason AS reason
-      FROM detailing_reports
-      WHERE mobile_user_id = @id AND overtime_reason IS NOT NULL
-        AND COALESCE(detail_date, CAST(submitted_at AS DATE)) >= @from
-        AND COALESCE(detail_date, CAST(submitted_at AS DATE)) < @to
+      FROM detailing_reports dr
+      WHERE dr.mobile_user_id = @id AND dr.overtime_reason IS NOT NULL
+        AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) >= @from
+        AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) < @to
+        AND ${EFFECTIVE_REPORT_SQL}
       UNION ALL
       SELECT CONVERT(varchar(10), COALESCE(activation_date, CAST(submitted_at AS DATE)), 23) AS d,
         overtime_reason AS reason
@@ -548,6 +551,7 @@ export async function listTimesheetEmployees(month: string): Promise<TimesheetEm
           WHERE dr.mobile_user_id = mu.id
             AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) >= @from
             AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) < @to
+            AND ${EFFECTIVE_REPORT_SQL}
         ) + (
           SELECT COUNT(*) FROM breakdown_reports br
           WHERE br.mobile_user_id = mu.id

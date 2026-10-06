@@ -40,6 +40,7 @@ import { DETAIL_RATE } from '@/lib/earningsLedger/rates';
 import { loadAssignedJobsByDay, type DayAssignments } from './assignments';
 import { loadRosterDutyByDay, type RosterDuty } from './rosterDuty';
 import { listDeductions } from './deductions';
+import { EFFECTIVE_REPORT_SQL } from '@/server/detailing/effectiveReports';
 
 type JobLine = Extract<LedgerLine, { kind: 'JOB' }>;
 
@@ -249,6 +250,7 @@ async function loadReports(mobileUserId: string, date: string): Promise<JobRepor
         LEFT JOIN fc_detailing_jobs j ON j.id = dr.detailing_job_id
         WHERE dr.mobile_user_id = @id
           AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) = @date
+          AND ${EFFECTIVE_REPORT_SQL}
         ORDER BY dr.start_time ASC, dr.submitted_at ASC
       `),
     pool

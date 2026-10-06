@@ -134,12 +134,15 @@ describe('sumTierCsv', () => {
 });
 
 describe('getDayReceipt (mocked pool)', () => {
+  const queries: string[] = [];
   beforeEach(() => {
     vi.clearAllMocks();
+    queries.length = 0;
     m.getReadPool.mockResolvedValue({
       request: () => ({
         input() { return this; },
         query: (text: string) => {
+          queries.push(text);
           if (text.includes('FROM detailing_reports')) {
             return Promise.resolve({ recordset: [
               { id: 101, jobRef: 'CRSVC-7', vehicleNumber: 'GBB2', startTime: '08:30', timeSlot: 'AM', numDetails: 3, majorClaimTiers: '12', tripAllowance: 10, otStart: null, otEnd: null },
@@ -178,5 +181,11 @@ describe('getDayReceipt (mocked pool)', () => {
     expect(r.lines.map((l) => l.kind)).toEqual(['JOB', 'JOB', 'JOB', 'DAILY_WD', 'DAILY_WD', 'ROSTER_DUTY']);
     // 18 + 2 + 2 + 10 + 10 + 30 = 72 gross, −4
     expect(r.totals).toMatchObject({ jobs: 3, detailingJobs: 2, recoveryJobs: 1, gross: 72, deductions: 4, net: 68, tripAllowance: 12 });
+  });
+
+  it('reads only effective (un-superseded) reports', async () => {
+    await getDayReceipt('mu-1', 'ccr@gb.com', DATE);
+    const q = queries.find((t) => t.includes('FROM detailing_reports'))!;
+    expect(q).toMatch(/dr\.superseded_at IS NULL/);
   });
 });

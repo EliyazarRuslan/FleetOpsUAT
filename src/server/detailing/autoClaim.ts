@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { getPool, sql } from '@/lib/db';
 import { accrueIncentiveForJob } from '@/server/incentives';
+import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
 
 /**
  * Auto-claim the trip incentive when a CCR completes a job scope on mobile
@@ -40,8 +41,9 @@ export async function autoClaimScopeVisit(args: {
     .input('job', sql.NVarChar(100), jobId)
     .input('user', sql.NVarChar(100), mobileUserId)
     .query(`
-      SELECT TOP 1 id FROM detailing_reports
-      WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 0
+      SELECT TOP 1 id FROM detailing_reports dr
+      WHERE dr.detailing_job_id = @job AND dr.mobile_user_id = @user AND dr.auto_claimed = 0
+        AND ${effectiveReportPredicate('dr')}
     `);
   if (real.recordset[0]) return;
 
