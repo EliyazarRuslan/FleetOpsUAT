@@ -23,23 +23,20 @@
  */
 
 import { useState } from 'react';
-import {
-  Archivo,
-  Plus_Jakarta_Sans,
-  Inter_Tight,
-  IBM_Plex_Mono,
-  Cormorant_Garamond,
-  Inter,
-  Space_Grotesk,
-} from 'next/font/google';
 
-const archivo = Archivo({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800', '900'], variable: '--f-archivo', display: 'swap' });
-const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'], variable: '--f-jakarta', display: 'swap' });
-const interTight = Inter_Tight({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'], variable: '--f-inter-tight', display: 'swap' });
-const plexMono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], variable: '--f-plex-mono', display: 'swap' });
-const cormorant = Cormorant_Garamond({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], variable: '--f-cormorant', display: 'swap' });
-const inter = Inter({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700', '800'], variable: '--f-inter', display: 'swap' });
-const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], variable: '--f-space', display: 'swap' });
+// Design-preview only: font stacks are plain CSS so this showcase page never
+// pulls Google Fonts at build time (that network dependency broke the Docker
+// image build). The app's real self-hosted fonts stand in where they fit;
+// the rest fall back to system faces unless installed locally.
+const PREVIEW_FONT_VARS: React.CSSProperties = {
+  ['--f-archivo' as string]: "'Archivo', var(--font-inter-tight), system-ui, sans-serif",
+  ['--f-jakarta' as string]: "'Plus Jakarta Sans', var(--font-inter-tight), system-ui, sans-serif",
+  ['--f-inter-tight' as string]: 'var(--font-inter-tight), system-ui, sans-serif',
+  ['--f-plex-mono' as string]: "'IBM Plex Mono', var(--font-jetbrains-mono), ui-monospace, monospace",
+  ['--f-cormorant' as string]: "'Cormorant Garamond', var(--font-fraunces), Georgia, serif",
+  ['--f-inter' as string]: "'Inter', var(--font-inter-tight), system-ui, sans-serif",
+  ['--f-space' as string]: "'Space Grotesk', var(--font-inter-tight), system-ui, sans-serif",
+};
 
 // ── Brand palette (shared) ───────────────────────────────────
 const BRAND = {
@@ -108,7 +105,7 @@ export default function DesignPreviewPage() {
 
   return (
     <div
-      className={`${archivo.variable} ${jakarta.variable} ${interTight.variable} ${plexMono.variable} ${cormorant.variable} ${inter.variable} ${spaceGrotesk.variable}`}
+      style={PREVIEW_FONT_VARS}
     >
       {/* ── Sticky tab switcher ── */}
       <div

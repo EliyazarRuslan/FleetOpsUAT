@@ -1,28 +1,29 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter_Tight, JetBrains_Mono, Fraunces } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
 import { TENANT } from '@/lib/tenant';
 // Aligned with the GBCR CRM type system: Inter Tight (sans body) + Fraunces
-// (serif display/headings).
-const interTight = Inter_Tight({
+// (serif display/headings). Self-hosted (src/app/fonts) so builds have no
+// Google Fonts network dependency.
+const interTight = localFont({
+  src: './fonts/InterTight-latin.woff2',
   variable: '--font-inter-tight',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: '100 900',
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const jetbrainsMono = localFont({
+  src: './fonts/JetBrainsMono-latin.woff2',
   variable: '--font-jetbrains-mono',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: '100 800',
   display: 'swap',
 });
 
-const fraunces = Fraunces({
+const fraunces = localFont({
+  src: './fonts/Fraunces-latin.woff2',
   variable: '--font-fraunces',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: '100 900',
   display: 'swap',
 });
 
