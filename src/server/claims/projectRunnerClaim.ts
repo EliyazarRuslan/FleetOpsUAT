@@ -206,7 +206,64 @@ async function insertClaim(
   return id;
 }
 
-/** APPROVED claim: the row is frozen; a PENDING delta carries the difference. */
+/** Money finance has already signed off: the frozen row plus every APPROVED delta. */
+async function approvedBaseline(
+  executor: ClaimExecutor,
+  claim: ClaimRow,
+): Promise<{ details: number; amount: number }> {
+  const r = await executor
+    .request()
+    .input('submission_id', sql.Int, claim.id)
+    .query<{ details: number; amount: number }>(`
+      SELECT COALESCE(SUM(details_delta), 0) AS details, COALESCE(SUM(amount_delta), 0) AS amount
+      FROM fc_runner_submission_deltas
+      WHERE submission_id = @submission_id AND approval_status = 'APPROVED'
+    `);
+  const sum = r.recordset[0];
+  return {
+    details: Number(claim.num_details ?? 0) + Number(sum?.details ?? 0),
+    amount: round2(Number(claim.trip_allowance_total ?? 0) + Number(sum?.amount ?? 0)),
+  };
+}
+
+/** Only one PENDING delta may stand per claim: earlier unreviewed ones are voided. */
+async function voidPendingDeltas(executor: ClaimExecutor, claim: ClaimRow): Promise<void> {
+  await executor
+    .request()
+    .input('submission_id', sql.Int, claim.id)
+    .query(`
+      UPDATE fc_runner_submission_deltas
+      SET approval_status = 'REJECTED', rejection_reason = 'Superseded by a later amendment', approved_at = GETDATE()
+      WHERE submission_id = @submission_id AND approval_status = 'PENDING'
+    `);
+}
+
+async function insertDelta(
+  executor: ClaimExecutor,
+  args: ProjectionArgs,
+  claim: ClaimRow,
+  delta: { details: number; amount: number },
+): Promise<void> {
+  await executor
+    .request()
+    .input('submission_id', sql.Int, claim.id)
+    .input('report_id', sql.NVarChar(100), args.reportId)
+    .input('details_delta', sql.Int, delta.details)
+    .input('amount_delta', sql.Decimal(12, 2), delta.amount)
+    .input('reason', sql.NVarChar(500), args.reason)
+    .query(`
+      INSERT INTO fc_runner_submission_deltas (submission_id, report_id, details_delta, amount_delta, reason, approval_status)
+      VALUES (@submission_id, @report_id, @details_delta, @amount_delta, @reason, 'PENDING')
+    `);
+}
+
+/**
+ * APPROVED claim: the row is frozen; one net PENDING delta carries the
+ * difference between the effective reports and the money already approved
+ * (row + APPROVED deltas). Stale PENDING deltas are voided first so a
+ * reviewer never sees two top-ups for the same claim; a zero net difference
+ * leaves no delta at all.
+ */
 async function writeDelta(
   executor: ClaimExecutor,
   args: ProjectionArgs,
@@ -214,19 +271,11 @@ async function writeDelta(
   totals: ClaimTotals,
   derived: string,
 ): Promise<void> {
-  const detailsDelta = totals.numDetails - Number(claim.num_details ?? 0);
-  const amountDelta = round2(totals.tripTotal - Number(claim.trip_allowance_total ?? 0));
-  await executor
-    .request()
-    .input('submission_id', sql.Int, claim.id)
-    .input('report_id', sql.NVarChar(100), args.reportId)
-    .input('details_delta', sql.Int, detailsDelta)
-    .input('amount_delta', sql.Decimal(12, 2), amountDelta)
-    .input('reason', sql.NVarChar(500), args.reason)
-    .query(`
-      INSERT INTO fc_runner_submission_deltas (submission_id, report_id, details_delta, amount_delta, reason, approval_status)
-      VALUES (@submission_id, @report_id, @details_delta, @amount_delta, @reason, 'PENDING')
-    `);
+  const baseline = await approvedBaseline(executor, claim);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  await voidPendingDeltas(executor, claim);
+  const delta = { details: totals.numDetails - baseline.details, amount: round2(totals.tripTotal - baseline.amount) };
+  if (delta.details !== 0 || delta.amount !== 0) await insertDelta(executor, args, claim, delta);
   const bumped = await executor
     .request()
     .input('id', sql.Int, claim.id)
@@ -285,7 +334,8 @@ async function rewriteClaim(
  *   PENDING   → totals rewritten in place
  *   REJECTED  → same row back to PENDING with the new totals (unique index
  *               forbids a second row per job+CCR)
- *   APPROVED  → row untouched; a PENDING delta carries the difference
+ *   APPROVED  → row untouched; one net PENDING delta carries the difference
+ *               against the approved money (stale PENDING deltas voided)
  */
 export async function projectRunnerClaim(
   executor: ClaimExecutor,

@@ -42,6 +42,10 @@ const isFailed = (q: string) => q.includes('FROM detailing_reports') && q.includ
 const isClaimLookup = (q: string) => q.includes('FROM fc_runner_submissions');
 const updateOf = (calls: Call[]) => calls.find((c) => /UPDATE fc_runner_submissions\s+SET num_details/.test(c.query));
 const deltaInsertOf = (calls: Call[]) => calls.find((c) => /INSERT INTO fc_runner_submission_deltas/.test(c.query));
+const isApprovedDeltaSum = (q: string) =>
+  q.includes('FROM fc_runner_submission_deltas') && q.includes("approval_status = 'APPROVED'") && /SUM\(/.test(q);
+const voidOf = (calls: Call[]) =>
+  calls.find((c) => /UPDATE fc_runner_submission_deltas\s+SET approval_status = 'REJECTED'/.test(c.query));
 
 describe('computeClaimTotals', () => {
   it('sums only effective, non-failed reports and counts amendments', async () => {
@@ -313,5 +317,61 @@ describe('projectRunnerClaim', () => {
     const bump = calls.find((c) => /SET amendment_count = @amendment_count/.test(c.query))!;
     expect(bump.query).toMatch(/derived_from_report_ids = @derived/);
     expect(bump.inputs).toMatchObject({ derived: '["r2"]' });
+  });
+
+  describe('APPROVED: one net PENDING delta per claim', () => {
+    const approvedClaim = [{ id: 7, approval_status: 'APPROVED', num_details: 1, trip_allowance_total: 2 }];
+    const reports = (n: number) => [
+      { id: 'r9', number_of_detail: n, major_job_claim: null, total_trip_allowance: n * 2, supersedes_report_id: 'r1' },
+    ];
+
+    it('a second amendment voids the still-PENDING delta and writes the net against approved money', async () => {
+      // Run 1: approved row has 1 detail, the report now says 2 → +1 PENDING.
+      const first = makeExecutor((q) =>
+        isRates(q) ? RATES : isEffective(q) ? reports(2) : isClaimLookup(q) ? approvedClaim
+          : isApprovedDeltaSum(q) ? [{ details: 0, amount: 0 }] : [],
+      );
+      await projectRunnerClaim(first.executor, ARGS);
+      expect(deltaInsertOf(first.calls)!.inputs).toMatchObject({ details_delta: 1, amount_delta: 2 });
+
+      // Run 2: the +1 is still PENDING (not in the approved sum); report now says 3.
+      const second = makeExecutor((q) =>
+        isRates(q) ? RATES : isEffective(q) ? reports(3) : isClaimLookup(q) ? approvedClaim
+          : isApprovedDeltaSum(q) ? [{ details: 0, amount: 0 }] : [],
+      );
+      const r = await projectRunnerClaim(second.executor, ARGS);
+      expect(r).toEqual({ outcome: 'delta', claimId: 7 });
+      const voided = voidOf(second.calls)!;
+      expect(voided.query).toMatch(/WHERE submission_id = @submission_id AND approval_status = 'PENDING'/);
+      expect(voided.query).toMatch(/rejection_reason = 'Superseded by a later amendment'/);
+      expect(voided.inputs).toMatchObject({ submission_id: 7 });
+      expect(deltaInsertOf(second.calls)!.inputs).toMatchObject({ details_delta: 2, amount_delta: 4 });
+      // Void before insert so the new delta is the only PENDING one.
+      expect(second.calls.indexOf(voided)).toBeLessThan(second.calls.indexOf(deltaInsertOf(second.calls)!));
+    });
+
+    it('an already-APPROVED delta is part of the baseline, so the new delta is only the increment', async () => {
+      const { executor, calls } = makeExecutor((q) =>
+        isRates(q) ? RATES : isEffective(q) ? reports(3) : isClaimLookup(q) ? approvedClaim
+          : isApprovedDeltaSum(q) ? [{ details: 1, amount: 2 }] : [],
+      );
+      await projectRunnerClaim(executor, ARGS);
+      const sum = calls.find((c) => isApprovedDeltaSum(c.query))!;
+      expect(sum.query).toMatch(/COALESCE\(SUM\(/);
+      expect(sum.inputs).toMatchObject({ submission_id: 7 });
+      expect(deltaInsertOf(calls)!.inputs).toMatchObject({ details_delta: 1, amount_delta: 2 });
+    });
+
+    it('a zero net delta voids stale PENDING deltas but inserts nothing', async () => {
+      const { executor, calls } = makeExecutor((q) =>
+        isRates(q) ? RATES : isEffective(q) ? reports(2) : isClaimLookup(q) ? approvedClaim
+          : isApprovedDeltaSum(q) ? [{ details: 1, amount: 2 }] : [],
+      );
+      const r = await projectRunnerClaim(executor, ARGS);
+      expect(r).toEqual({ outcome: 'delta', claimId: 7 });
+      expect(voidOf(calls)).toBeDefined();
+      expect(deltaInsertOf(calls)).toBeUndefined();
+      expect(calls.some((c) => /SET amendment_count = @amendment_count/.test(c.query))).toBe(true);
+    });
   });
 });
