@@ -163,7 +163,7 @@ export default function RecoveryCasesTable({ cases, onCloseCase, closingCaseId }
       {/* Desktop table (md+): one flat list of open cases, rows expandable */}
       {/* No `overflow-hidden` on the panel — it would trap the scroller's
           sticky proxy bar; the header row rounds its own outer corners. */}
-      <WideTableScroller label="open recovery cases" className="card hidden md:block">
+      <WideTableScroller label="open recovery cases" className="card hidden md:block [--clip-radius:var(--radius-lg)] [--clip-radius-top:var(--radius-lg)]">
         <table className="w-full text-xs">
           <thead>
             <tr className="bg-neutral-50/80 [&>th:first-child]:rounded-tl-[var(--radius-lg)] [&>th:last-child]:rounded-tr-[var(--radius-lg)]">

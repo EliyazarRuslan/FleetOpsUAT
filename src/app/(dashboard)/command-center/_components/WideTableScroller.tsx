@@ -70,8 +70,12 @@ export default function WideTableScroller({
     };
   }, []);
 
+  // clip-to-radius: row accents (TASK_ROW border-l rails, fresh glows) are
+  // clipped to the panel's rounded corners instead of bleeding past the curve.
+  // clip-path, not overflow-hidden, so the sticky scrollbar below keeps its
+  // viewport-relative stickiness.
   return (
-    <div id={id} className={className}>
+    <div id={id} className={`clip-to-radius ${className ?? ''}`.trim()}>
       <div ref={scrollerRef} className="overflow-x-auto">
         {children}
       </div>

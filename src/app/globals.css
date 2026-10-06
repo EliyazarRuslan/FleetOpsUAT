@@ -338,6 +338,18 @@ body {
   background-attachment: scroll, scroll;
 }
 
+/* Clip children to the element's own rounded box. Tables inside rounded
+   panels draw row accents (border-l rails, inset glows) as straight lines;
+   overflow-hidden would break sticky descendants, clip-path does not.
+   Defaults match a panel body under a square-bottomed header (rounded-b-xl):
+   set --clip-radius / --clip-radius-top on the element for other shapes. */
+.clip-to-radius {
+  clip-path: inset(
+    0 round var(--clip-radius-top, 0) var(--clip-radius-top, 0)
+    var(--clip-radius, var(--radius-xl)) var(--clip-radius, var(--radius-xl))
+  );
+}
+
 /* Sticky first column — pins the first <th>/<td> against left edge.
    Full-row (colspanned) cells are intentionally excluded so expansion rows
    keep their natural flow. */
