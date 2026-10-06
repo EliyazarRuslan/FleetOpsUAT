@@ -20,6 +20,8 @@ export interface ClaimListRow {
   photoCount: number;
   vehExpenseAmount: number | null;
   rplExpenseAmount: number | null;
+  /** Times the claim's figures were amended after filing (0 = never). */
+  amendmentCount: number;
 }
 
 export interface ClaimTimeline {

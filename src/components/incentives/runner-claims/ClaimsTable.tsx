@@ -6,6 +6,20 @@ import Button from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/utils';
 import type { ClaimListRow } from './types';
 
+/** Detail count plus an "amended ×N" marker once the figures were changed after filing. */
+function DetailsCell({ row }: { row: ClaimListRow }) {
+  return (
+    <span className="font-mono text-sm text-neutral-800">
+      {row.numDetails ?? '—'}
+      {row.amendmentCount > 0 && (
+        <span className="ml-1 text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-primary-accessible)]">
+          amended ×{row.amendmentCount}
+        </span>
+      )}
+    </span>
+  );
+}
+
 interface ClaimsTableProps {
   rows: ClaimListRow[];
   loading: boolean;
@@ -42,6 +56,11 @@ export default function ClaimsTable({ rows, loading, onReview }: ClaimsTableProp
         <span className="font-mono text-xs text-neutral-600">{r.detailId ?? '—'}</span>
       ),
       hideOnMd: true,
+    },
+    {
+      key: 'details',
+      header: 'Details',
+      cell: (r) => <DetailsCell row={r} />,
     },
     {
       key: 'total',
@@ -99,8 +118,11 @@ export default function ClaimsTable({ rows, loading, onReview }: ClaimsTableProp
         <StatusBadge status={r.approvalStatus} />
       </div>
       <div className="mt-2 flex items-center justify-between">
-        <span className="font-mono text-sm font-bold text-neutral-900">
-          {r.tripAllowanceTotal != null ? formatCurrency(r.tripAllowanceTotal) : '—'}
+        <span className="flex items-baseline gap-2">
+          <span className="font-mono text-sm font-bold text-neutral-900">
+            {r.tripAllowanceTotal != null ? formatCurrency(r.tripAllowanceTotal) : '—'}
+          </span>
+          <DetailsCell row={r} />
         </span>
         <Button
           variant="ghost"

@@ -9,6 +9,7 @@ import { formatCurrency } from '@/lib/utils';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import ClaimsTable from './runner-claims/ClaimsTable';
 import ClaimDetailView from './runner-claims/ClaimDetailView';
+import AmendedFilterChip from './runner-claims/AmendedFilterChip';
 import type { ClaimDetail, ClaimListRow } from './runner-claims/types';
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/filter/modal state; each useState has independent lifecycle (data fetch vs. UI toggles)
@@ -18,6 +19,7 @@ export default function RunnerClaimsTab() {
   const [rows, setRows] = useState<ClaimListRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<string>('PENDING');
+  const [amendedOnly, setAmendedOnly] = useState(false);
   const [selected, setSelected] = useState<ClaimDetail | null>(null);
   const [actionError, setActionError] = useState('');
   const [confirmReject, setConfirmReject] = useState<ClaimDetail | null>(null);
@@ -29,6 +31,7 @@ export default function RunnerClaimsTab() {
     try {
       const params = new URLSearchParams();
       if (status) params.set('status', status);
+      if (amendedOnly) params.set('amended', '1');
       const res = await fetch(`/api/runner/submissions?${params}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
@@ -38,7 +41,7 @@ export default function RunnerClaimsTab() {
     } finally {
       setLoading(false);
     }
-  }, [status]);
+  }, [status, amendedOnly]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
@@ -134,17 +137,20 @@ export default function RunnerClaimsTab() {
         </div>
       )}
 
-      <Select
-        value={status}
-        onChange={(e) => setStatus(e.target.value)}
-        options={[
-          { label: 'All', value: '' },
-          { label: 'Pending', value: 'PENDING' },
-          { label: 'Approved', value: 'APPROVED' },
-          { label: 'Rejected', value: 'REJECTED' },
-        ]}
-        className="w-48"
-      />
+      <div className="flex flex-wrap items-center gap-3">
+        <Select
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          options={[
+            { label: 'All', value: '' },
+            { label: 'Pending', value: 'PENDING' },
+            { label: 'Approved', value: 'APPROVED' },
+            { label: 'Rejected', value: 'REJECTED' },
+          ]}
+          className="w-48"
+        />
+        <AmendedFilterChip active={amendedOnly} onToggle={() => setAmendedOnly((v) => !v)} />
+      </div>
 
       <ClaimsTable rows={rows} loading={loading} onReview={(id) => void openDetail(id)} />
 

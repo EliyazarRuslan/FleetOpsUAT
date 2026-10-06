@@ -34,6 +34,7 @@ type Row = {
   photo_count: number;
   veh_expense_amount: number | null;
   rpl_expense_amount: number | null;
+  amendment_count: number | null;
 };
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -46,6 +47,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
+    const amendedOnly = searchParams.get('amended') === '1';
     const page = Math.max(1, parseInt(searchParams.get('page') ?? '1'));
     const pageSize = 50;
     const offset = (page - 1) * pageSize;
@@ -60,13 +62,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       req.input('status', sql.VarChar(20), status);
       where.push('s.approval_status = @status');
     }
+    // Claims whose figures were amended after filing (projectRunnerClaim).
+    if (amendedOnly) where.push('s.amendment_count > 0');
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
     const listQuery = `
       SELECT s.id, s.job_id, s.submitted_at, s.approval_status,
              s.trip_allowance_total, s.num_details, s.major_claim_tier,
              s.ccr_email, s.token, s.source,
-             s.veh_expense_amount, s.rpl_expense_amount,
+             s.veh_expense_amount, s.rpl_expense_amount, s.amendment_count,
              j.vehicle_number, j.company, j.job_date, j.detail_id, j.job_pic,
              t.runner_name,
              mu.full_name AS mobile_user_name,
@@ -109,6 +113,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       photoCount: r.photo_count,
       vehExpenseAmount: r.veh_expense_amount != null ? Number(r.veh_expense_amount) : null,
       rplExpenseAmount: r.rpl_expense_amount != null ? Number(r.rpl_expense_amount) : null,
+      amendmentCount: r.amendment_count ?? 0,
     }));
 
     return NextResponse.json({
