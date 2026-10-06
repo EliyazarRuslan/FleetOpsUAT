@@ -129,6 +129,23 @@ describe('computeClaimTotals', () => {
     expect(t.reportIds).toEqual(['r2', 'drfail_1', 'drfail_2']);
   });
 
+  it('skips the failed-visit TIER_1 when a real report already carries a tier (mirrors upsertTierOneClaim)', async () => {
+    const { executor } = makeExecutor((q) =>
+      isRates(q)
+        ? RATES
+        : isFailed(q)
+          ? [{ id: 'drfail_1', number_of_detail: 1, major_job_claim: '12', total_trip_allowance: 14, supersedes_report_id: null }]
+          : isEffective(q)
+            ? [{ id: 'r2', number_of_detail: 2, major_job_claim: '25', total_trip_allowance: 29, supersedes_report_id: null }]
+            : [],
+    );
+    const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
+    expect(t.majorAmount).toBe(25);
+    expect(t.tripTotal).toBe(29);
+    expect(t.majorTierLabel).toBe('TIER_2');
+    expect(t.reportIds).toEqual(['r2', 'drfail_1']);
+  });
+
   it('composes a legacy row without a stored trip total from details × per_detail + tier', async () => {
     const { executor } = makeExecutor((q) =>
       isRates(q)

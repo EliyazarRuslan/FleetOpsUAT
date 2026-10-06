@@ -89,8 +89,8 @@ async function loadEffective(
  * Failed visits (auto rows with failed_at) ride on the SAME claim row the
  * way failedVisitClaim.upsertTierOneClaim writes them: only the $12 TIER_1
  * money (the row's major_job_claim via fc_runner_rates.major_tier_1) is
- * added to majorAmount and tripTotal, at most once per claim, and TIER_1
- * joins the label. Every failed row id still lands in reportIds. Their $2
+ * added to majorAmount and tripTotal, at most once per claim and only when
+ * no real report already carries a tier, and TIER_1 joins the label. Every failed row id still lands in reportIds. Their $2
  * per-detail line is paid through the Timesheet day receipt, so neither
  * number_of_detail nor total_trip_allowance of a failed row counts here.
  */
@@ -124,11 +124,13 @@ export async function computeClaimTotals(
         ? Number(r.total_trip_allowance)
         : details * (rates['per_detail'] ?? 0) + tier.amount;
   }
-  // Cap: mirrors upsertTierOneClaim — one TIER_1 per claim row (it skips once
-  // major_claim_tier is set), so the first qualifying failed visit (by
-  // submitted_at, id) wins; per-visit pay would be a Finance rule change.
-  for (const f of failed.filter((r) => r.major_job_claim).slice(0, 1)) {
-    const tier = sumTiers(f.major_job_claim, rates);
+  // Cap: mirrors upsertTierOneClaim — it returns false once major_claim_tier
+  // is set, so the failed-visit $12 is added only when no real/auto row
+  // contributed a tier, and at most once per claim row (first qualifying
+  // failed visit by submitted_at, id); per-visit pay would be a Finance rule change.
+  const failedTier = tierSlugs.length === 0 ? failed.find((r) => r.major_job_claim) : undefined;
+  if (failedTier) {
+    const tier = sumTiers(failedTier.major_job_claim, rates);
     majorAmount += tier.amount;
     tripTotal += tier.amount;
     if (tier.label) tierSlugs.push(tier.label);
