@@ -105,6 +105,26 @@ describe('computeClaimTotals', () => {
     });
   });
 
+  it('caps failed-visit TIER_1 at one per claim, like upsertTierOneClaim', async () => {
+    const { executor } = makeExecutor((q) =>
+      isRates(q)
+        ? RATES
+        : isFailed(q)
+          ? [
+              { id: 'drfail_1', number_of_detail: 1, major_job_claim: '12', total_trip_allowance: 14, supersedes_report_id: null },
+              { id: 'drfail_2', number_of_detail: 1, major_job_claim: '12', total_trip_allowance: 14, supersedes_report_id: null },
+            ]
+          : isEffective(q)
+            ? [{ id: 'r2', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: null }]
+            : [],
+    );
+    const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
+    expect(t.majorAmount).toBe(12);
+    expect(t.tripTotal).toBe(16);
+    expect(t.majorTierLabel).toBe('TIER_1');
+    expect(t.reportIds).toEqual(['r2', 'drfail_1', 'drfail_2']);
+  });
+
   it('composes a legacy row without a stored trip total from details × per_detail + tier', async () => {
     const { executor } = makeExecutor((q) =>
       isRates(q)
