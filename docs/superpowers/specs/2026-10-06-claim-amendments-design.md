@@ -56,7 +56,7 @@ Riding-along defects found in the same code path:
 | Column | Type | Meaning |
 |---|---|---|
 | `visit_seq` | INT | Pair seq from `workshop_scopes` at submit time. Backfilled. |
-| `supersedes_report_id` | INT, FK → `detailing_reports.id` | Set on an amendment row. |
+| `supersedes_report_id` | NVARCHAR(100), FK → `detailing_reports.id` | Set on an amendment row (report ids are NVARCHAR, not INT). |
 | `superseded_at` | DATETIME | Set on the row that was amended. SGT wall time (`GETDATE()`). |
 | `change_reason` | NVARCHAR(500) | Required on amendment rows. |
 | `amended_by` | NVARCHAR(255) | Email of the amender (mobile user or web user). |
@@ -76,6 +76,7 @@ Columns stay. `num_details`, `major_job_claim`, `total_trip_allowance` are
 recomputed from the CCR's effective reports for the job, inside the same
 transaction as every report insert or amendment, by
 `projectRunnerClaim(tx, jobId, mobileUserId)` in `src/server/claims/projectRunnerClaim.ts`.
+Failed-visit pay (`failed_at IS NOT NULL` auto rows, written by `failedVisitClaim.ts` onto the same claim row) is a preserved term in the totals, never dropped by a rewrite.
 New column `derived_from_report_ids NVARCHAR(400)` (JSON array) for traceability.
 `submitted_at` keeps the first submit; new `projected_at DATETIME` records the last
 recompute.
@@ -86,7 +87,7 @@ Rules by `approval_status`:
 |---|---|
 | `PENDING` | Projection updated in place. |
 | `APPROVED` | Projection untouched. A delta row is written (below). |
-| `REJECTED` | A fresh PENDING claim is created from the effective set; old row keeps `REJECTED`. |
+| `REJECTED` | The same row is reopened as `PENDING` with recomputed totals; `approved_by`/`rejection_reason` cleared. (A second row per job+CCR is impossible: unique index `ux_rs_job_user`.) The rejection stays in `fc_audit_log`. |
 
 ### `fc_runner_submission_deltas` (new)
 
@@ -94,7 +95,7 @@ Rules by `approval_status`:
 |---|---|
 | `id` | INT IDENTITY PK |
 | `submission_id` | INT FK → `fc_runner_submissions.id` |
-| `report_id` | INT FK → `detailing_reports.id` (the amendment row) |
+| `report_id` | NVARCHAR(100) FK → `detailing_reports.id` (the amendment row) |
 | `details_delta` | INT |
 | `amount_delta` | DECIMAL(12,2) SGD |
 | `reason` | NVARCHAR(500) NOT NULL |
