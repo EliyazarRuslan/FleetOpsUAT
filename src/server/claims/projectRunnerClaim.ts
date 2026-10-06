@@ -1,0 +1,262 @@
+import { sql } from '@/lib/db';
+import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
+import { sumTiers } from './tiers';
+
+/** Anything with an mssql `request()` — a pool or a `{ request: () => new sql.Request(tx) }` wrapper. */
+export interface ClaimExecutor {
+  request(): sql.Request;
+}
+
+export interface ClaimTotals {
+  numDetails: number;
+  majorAmount: number;
+  majorTierLabel: string | null;
+  tripTotal: number;
+  reportIds: string[];
+  amendmentCount: number;
+}
+
+type ReportRow = {
+  id: string;
+  number_of_detail: number | null;
+  major_job_claim: string | null;
+  total_trip_allowance: number | null;
+  supersedes_report_id: string | null;
+};
+
+type ClaimRow = {
+  id: number;
+  approval_status: string | null;
+  num_details: number | null;
+  trip_allowance_total: number | null;
+};
+
+const round2 = (n: number) => Number(n.toFixed(2));
+
+async function loadRates(executor: ClaimExecutor): Promise<Record<string, number>> {
+  const r = await executor
+    .request()
+    .query<{ key_name: string; amount_sgd: number }>(
+      'SELECT key_name, amount_sgd FROM fc_runner_rates WHERE active = 1',
+    );
+  return Object.fromEntries(r.recordset.map((row) => [row.key_name, Number(row.amount_sgd)]));
+}
+
+async function loadEffective(
+  executor: ClaimExecutor,
+  jobId: string,
+  mobileUserId: string,
+  auto: 0 | 1,
+): Promise<ReportRow[]> {
+  const r = await executor
+    .request()
+    .input('job_id', sql.NVarChar(100), jobId)
+    .input('mobile_user_id', sql.NVarChar(100), mobileUserId)
+    .query<ReportRow>(`
+      SELECT dr.id, dr.number_of_detail, dr.major_job_claim, dr.total_trip_allowance, dr.supersedes_report_id
+      FROM detailing_reports dr
+      WHERE dr.detailing_job_id = @job_id AND dr.mobile_user_id = @mobile_user_id
+        AND dr.auto_claimed = ${auto === 0 ? '0' : '1'}
+        AND dr.failed_at IS NULL
+        AND ${effectiveReportPredicate('dr')}
+      ORDER BY dr.submitted_at, dr.id
+    `);
+  return r.recordset;
+}
+
+/**
+ * Totals for the CCR's claim on a job from the effective reports. Real
+ * (filed) reports win; auto-claimed visit rows only count while no real
+ * report exists (same rule the submit route and autoClaim apply). Failed
+ * visits are their own TIER_1 claim and never roll in here.
+ */
+export async function computeClaimTotals(
+  executor: ClaimExecutor,
+  args: { jobId: string; mobileUserId: string },
+): Promise<ClaimTotals> {
+  const [rates, real] = await Promise.all([
+    loadRates(executor),
+    loadEffective(executor, args.jobId, args.mobileUserId, 0),
+  ]);
+  const rows = real.length > 0 ? real : await loadEffective(executor, args.jobId, args.mobileUserId, 1);
+
+  let numDetails = 0;
+  let majorAmount = 0;
+  let tripTotal = 0;
+  const tierSlugs: string[] = [];
+  for (const r of rows) {
+    const details = Number(r.number_of_detail ?? 0);
+    const tier = sumTiers(r.major_job_claim, rates);
+    numDetails += details;
+    majorAmount += tier.amount;
+    if (tier.label) tierSlugs.push(tier.label);
+    // The mobile form stores the FULL trip allowance ($2 × details + tier);
+    // legacy rows without one compose it (mirrors the submit route).
+    tripTotal +=
+      r.total_trip_allowance != null
+        ? Number(r.total_trip_allowance)
+        : details * (rates['per_detail'] ?? 0) + tier.amount;
+  }
+  return {
+    numDetails,
+    majorAmount: round2(majorAmount),
+    // Audit label only (VarChar(20)); the $ figure is authoritative.
+    majorTierLabel: tierSlugs.length > 0 ? [...new Set(tierSlugs)].join('+').slice(0, 20) : null,
+    tripTotal: round2(tripTotal),
+    reportIds: rows.map((r) => r.id),
+    amendmentCount: rows.filter((r) => r.supersedes_report_id != null).length,
+  };
+}
+
+export type ProjectionOutcome = {
+  outcome: 'updated' | 'reopened' | 'inserted' | 'delta';
+  claimId: number;
+};
+
+type ProjectionArgs = {
+  jobId: string;
+  mobileUserId: string;
+  ccrEmail: string;
+  reason: string;
+  reportId: string;
+};
+
+async function findClaim(executor: ClaimExecutor, args: ProjectionArgs): Promise<ClaimRow | undefined> {
+  const r = await executor
+    .request()
+    .input('job_id', sql.NVarChar(100), args.jobId)
+    .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
+    .query<ClaimRow>(
+      `SELECT TOP 1 id, approval_status, num_details, trip_allowance_total
+       FROM fc_runner_submissions WHERE job_id = @job_id AND mobile_user_id = @mobile_user_id`,
+    );
+  return r.recordset[0];
+}
+
+/** Column list mirrors insertMobileClaim in the mobile detailing-reports route. */
+async function insertClaim(
+  executor: ClaimExecutor,
+  args: ProjectionArgs,
+  totals: ClaimTotals,
+  derived: string,
+): Promise<number> {
+  const ins = await executor
+    .request()
+    .input('job_id', sql.NVarChar(100), args.jobId)
+    .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
+    .input('ccr_email', sql.VarChar(255), args.ccrEmail)
+    .input('num_details', sql.Int, totals.numDetails)
+    .input('major_tier', sql.VarChar(20), totals.majorTierLabel)
+    .input('major_amount', sql.Decimal(12, 2), totals.majorAmount > 0 ? totals.majorAmount : null)
+    .input('trip_total', sql.Decimal(12, 2), totals.tripTotal)
+    .input('derived', sql.NVarChar(400), derived)
+    .input('amendment_count', sql.Int, totals.amendmentCount)
+    .query<{ id: number }>(`
+      INSERT INTO fc_runner_submissions (
+        token, job_id, num_details, major_claim_tier, major_claim_amount, trip_allowance_total,
+        ccr_email, mobile_user_id, source, veh_expense_declared, rpl_expense_declared,
+        approval_status, derived_from_report_ids, projected_at, amendment_count
+      )
+      OUTPUT INSERTED.id
+      VALUES (
+        NULL, @job_id, @num_details, @major_tier, @major_amount, @trip_total,
+        @ccr_email, @mobile_user_id, 'MOBILE', 0, 0,
+        'PENDING', @derived, GETDATE(), @amendment_count
+      )
+    `);
+  const id = ins.recordset[0]?.id;
+  if (id == null) throw new Error('projectRunnerClaim: INSERT returned no id');
+  return id;
+}
+
+/** APPROVED claim: the row is frozen; a PENDING delta carries the difference. */
+async function writeDelta(
+  executor: ClaimExecutor,
+  args: ProjectionArgs,
+  claim: ClaimRow,
+  totals: ClaimTotals,
+): Promise<void> {
+  const detailsDelta = totals.numDetails - Number(claim.num_details ?? 0);
+  const amountDelta = round2(totals.tripTotal - Number(claim.trip_allowance_total ?? 0));
+  await executor
+    .request()
+    .input('submission_id', sql.Int, claim.id)
+    .input('report_id', sql.NVarChar(100), args.reportId)
+    .input('details_delta', sql.Int, detailsDelta)
+    .input('amount_delta', sql.Decimal(12, 2), amountDelta)
+    .input('reason', sql.NVarChar(500), args.reason)
+    .query(`
+      INSERT INTO fc_runner_submission_deltas (submission_id, report_id, details_delta, amount_delta, reason, approval_status)
+      VALUES (@submission_id, @report_id, @details_delta, @amount_delta, @reason, 'PENDING')
+    `);
+  await executor
+    .request()
+    .input('id', sql.Int, claim.id)
+    .input('amendment_count', sql.Int, totals.amendmentCount)
+    .query(
+      'UPDATE fc_runner_submissions SET amendment_count = @amendment_count, projected_at = GETDATE() WHERE id = @id',
+    );
+}
+
+async function rewriteClaim(
+  executor: ClaimExecutor,
+  args: ProjectionArgs,
+  claim: ClaimRow,
+  totals: ClaimTotals,
+  derived: string,
+  reopen: boolean,
+): Promise<void> {
+  await executor
+    .request()
+    .input('id', sql.Int, claim.id)
+    .input('num_details', sql.Int, totals.numDetails)
+    .input('major_tier', sql.VarChar(20), totals.majorTierLabel)
+    .input('major_amount', sql.Decimal(12, 2), totals.majorAmount > 0 ? totals.majorAmount : null)
+    .input('trip_total', sql.Decimal(12, 2), totals.tripTotal)
+    .input('ccr_email', sql.VarChar(255), args.ccrEmail)
+    .input('derived', sql.NVarChar(400), derived)
+    .input('amendment_count', sql.Int, totals.amendmentCount)
+    .query(`
+      UPDATE fc_runner_submissions
+      SET num_details = @num_details,
+          major_claim_tier = @major_tier,
+          major_claim_amount = @major_amount,
+          trip_allowance_total = @trip_total,
+          ccr_email = @ccr_email,
+          derived_from_report_ids = @derived,
+          amendment_count = @amendment_count,
+          projected_at = GETDATE(),
+          approval_status = 'PENDING'${reopen ? ', approved_by = NULL, approved_at = NULL, rejection_reason = NULL' : ''}
+      WHERE id = @id
+    `);
+}
+
+/**
+ * Re-project the (job, CCR) claim row from the effective reports after an
+ * amendment. Must run on the same executor (transaction) as the amendment.
+ * Overtime and expense columns stay owned by the submit route.
+ *
+ *   PENDING   → totals rewritten in place
+ *   REJECTED  → same row back to PENDING with the new totals (unique index
+ *               forbids a second row per job+CCR)
+ *   APPROVED  → row untouched; a PENDING delta carries the difference
+ */
+export async function projectRunnerClaim(
+  executor: ClaimExecutor,
+  args: ProjectionArgs,
+): Promise<ProjectionOutcome> {
+  const totals = await computeClaimTotals(executor, args);
+  const claim = await findClaim(executor, args);
+  const derived = JSON.stringify(totals.reportIds).slice(0, 400);
+
+  if (!claim) {
+    return { outcome: 'inserted', claimId: await insertClaim(executor, args, totals, derived) };
+  }
+  if (claim.approval_status === 'APPROVED') {
+    await writeDelta(executor, args, claim, totals);
+    return { outcome: 'delta', claimId: claim.id };
+  }
+  const reopen = claim.approval_status === 'REJECTED';
+  await rewriteClaim(executor, args, claim, totals, derived, reopen);
+  return { outcome: reopen ? 'reopened' : 'updated', claimId: claim.id };
+}
