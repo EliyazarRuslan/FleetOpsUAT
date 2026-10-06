@@ -12,6 +12,8 @@ export interface ClaimReport {
   majorJobClaim: string | null;
   totalTripAllowance: number;
   remarks: string | null;
+  /** Why No. of Detail is above 1, in the CCR's words. */
+  detailReason: string | null;
   /** Amendment chain, newest first. */
   amendments: LineAmendment[];
 }

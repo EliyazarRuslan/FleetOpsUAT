@@ -158,7 +158,7 @@ describe('getDayReceipt (mocked pool)', () => {
           if (text.includes('FROM detailing_reports')) {
             return Promise.resolve({ recordset: [
               { id: 101, jobRef: 'CRSVC-7', vehicleNumber: 'GBB2', startTime: '08:30', timeSlot: 'AM', numDetails: 3, majorClaimTiers: '12', tripAllowance: 10, otStart: null, otEnd: null,
-                visitSeq: 1, remarks: 'customer waited', supersedesReportId: 'r0' },
+                visitSeq: 1, remarks: 'customer waited', detailReason: '3 sub jobs done', supersedesReportId: 'r0' },
               { id: 102, jobRef: 'CRSR-3', vehicleNumber: 'GBC3', startTime: '14:00', timeSlot: 'BREAKDOWN', numDetails: 1, majorClaimTiers: null, tripAllowance: 0, otStart: null, otEnd: null },
               { id: 103, jobRef: 'CRSVC-9', vehicleNumber: 'GBD4', startTime: null, timeSlot: 'AM', numDetails: 1, majorClaimTiers: null, tripAllowance: 2, otStart: null, otEnd: null,
                 failedAt: new Date('2026-09-10T06:05:00Z'), failedBy: 'Ravi Kumar (CCR)', failureReason: 'Customer cancelled', failureReviewedAt: null, failureReviewedBy: null },
@@ -200,6 +200,7 @@ describe('getDayReceipt (mocked pool)', () => {
     await getDayReceipt('mu-1', 'ccr@gb.com', DATE);
     const q = queries.find((t) => t.includes('FROM detailing_reports'))!;
     expect(q).toMatch(/dr\.superseded_at IS NULL/);
+    expect(q).toMatch(/dr\.detail_reason AS detailReason/);
   });
 
   it('carries visit seq, remarks, the amendment chain and the pending delta on the line', async () => {
@@ -207,6 +208,9 @@ describe('getDayReceipt (mocked pool)', () => {
     const line = r.lines.find((l) => l.kind === 'JOB' && l.id === '101')!;
     expect(line.kind === 'JOB' && line.visitSeq).toBe(1);
     expect(line.kind === 'JOB' && line.remarks).toBe('customer waited');
+    expect(line.kind === 'JOB' && line.detailReason).toBe('3 sub jobs done');
+    const recovery = r.lines.find((l) => l.kind === 'JOB' && l.id === '102')!;
+    expect(recovery.kind === 'JOB' && recovery.detailReason).toBeNull();
     expect(line.kind === 'JOB' && line.amendments).toEqual([
       { fromDetails: 1, toDetails: 3, by: 'yusni@gb.com', at: '2026-09-10T07:00:00.000Z', reason: 'customer added a car', via: 'MOBILE' },
     ]);

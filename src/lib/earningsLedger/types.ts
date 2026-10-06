@@ -93,6 +93,8 @@ export type LedgerLine =
       visitSeq?: number | null;
       /** CCR remarks from the effective report. */
       remarks?: string | null;
+      /** Why No. of Detail is above 1, as the CCR explained it on the form. */
+      detailReason?: string | null;
       amendments?: LineAmendment[];
       /** Latest post-approval delta on this line; see LinePendingDelta. */
       pendingDelta?: LinePendingDelta | null;

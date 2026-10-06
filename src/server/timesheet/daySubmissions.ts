@@ -278,6 +278,7 @@ async function loadReports(mobileUserId: string, date: string): Promise<LoadedRe
           dr.failure_reviewed_by AS failureReviewedBy,
           dr.visit_seq AS visitSeq,
           dr.remarks AS remarks,
+          dr.detail_reason AS detailReason,
           dr.supersedes_report_id AS supersedesReportId
         FROM detailing_reports dr
         LEFT JOIN fc_detailing_jobs j ON j.id = dr.detailing_job_id
@@ -335,6 +336,7 @@ async function loadReports(mobileUserId: string, date: string): Promise<LoadedRe
       ...failureOf(r),
       visitSeq: r.visitSeq == null ? null : Number(r.visitSeq),
       remarks: str(r.remarks),
+      detailReason: str(r.detailReason),
       ...amendmentsOf(chain, String(r.id)),
       pendingDelta,
     };

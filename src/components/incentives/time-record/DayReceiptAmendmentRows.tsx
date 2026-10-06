@@ -29,6 +29,18 @@ function AmendmentRow({ amendment: a }: { amendment: LineAmendment }) {
   );
 }
 
+/** What the extra details were — the CCR's reason for a No. of Detail above 1. */
+function DetailReasonRow({ reason }: { reason: string }) {
+  return (
+    <tr>
+      <td className={SUB} colSpan={RECEIPT_COLUMNS}>
+        <span aria-hidden className="mr-1 text-[var(--color-primary-dark)]">↳</span>
+        <span className="italic text-neutral-700">{`details: “${reason}”`}</span>
+      </td>
+    </tr>
+  );
+}
+
 /** The CCR's free-text remarks on the effective report. */
 function RemarksRow({ remarks }: { remarks: string }) {
   return (
@@ -87,7 +99,7 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
 
 /**
  * Evidence under an amended job line: every hop of the revision chain (who,
- * when, old → new, why), the CCR's remarks, and — when the claim was already
+ * when, old → new, why), the detail-count reason, the CCR's remarks, and — when the claim was already
  * approved — the PENDING top-up the approver signs separately.
  */
 export function DayReceiptAmendmentRows({ line, canDecide, deciding, onDecide }: {
@@ -98,10 +110,11 @@ export function DayReceiptAmendmentRows({ line, canDecide, deciding, onDecide }:
 }) {
   const amendments = line.amendments ?? [];
   const delta = line.pendingDelta;
-  if (amendments.length === 0 && !line.remarks && !delta) return null;
+  if (amendments.length === 0 && !line.detailReason && !line.remarks && !delta) return null;
   return (
     <>
       {amendments.map((a, i) => <AmendmentRow key={`${line.id}-amend-${i}`} amendment={a} />)}
+      {line.detailReason && <DetailReasonRow reason={line.detailReason} />}
       {line.remarks && <RemarksRow remarks={line.remarks} />}
       {delta && <DeltaRow delta={delta} canDecide={canDecide} deciding={deciding} onDecide={onDecide} />}
     </>

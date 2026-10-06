@@ -13,9 +13,10 @@
  *   TOTAL row      — column sums, so Σ Net = Σ Gross − Σ Deduction holds on
  *                    the sheet itself (the per-day ≥ 0 clamp of the receipt
  *                    totals is deliberately not applied to an itemised list).
- *   Visit / Amended / Change reason / Remarks — job-line evidence only:
- *                    visit number on multi-visit jobs, every amendment hop as
- *                    "old → new" with its reason, and the CCR's remarks.
+ *   Visit / Amended / Change reason / Detail reason / Remarks — job-line
+ *                    evidence only: visit number on multi-visit jobs, every
+ *                    amendment hop as "old → new" with its reason, why No. of
+ *                    Detail is above 1, and the CCR's remarks.
  */
 import type { DayReceipt, IncentiveCategory, LedgerDeduction, LedgerLine } from '@/lib/earningsLedger/types';
 import { DAY_TYPE_LABEL, SLOT_LABEL } from '@/lib/breakdownRoster/types';
@@ -26,7 +27,7 @@ export type StatementDay = Pick<TimesheetDay, 'date' | 'weekday' | 'publicHolida
 
 export const STATEMENT_COLUMNS = [
   'Date', 'Line', 'Category', 'Job / Slot', 'Visit', 'Evidence', 'Gross $', 'Deduction $', 'Reason', 'Net $',
-  'Amended', 'Change reason', 'Remarks',
+  'Amended', 'Change reason', 'Detail reason', 'Remarks',
 ] as const;
 
 export interface StatementRow {
@@ -45,11 +46,12 @@ export interface StatementRow {
   amended: string;
   /** The amendment reasons, in the same order as `amended`. */
   changeReason: string;
+  detailReason: string;
   remarks: string;
 }
 
 /** The four amendment-evidence columns, blank on every non-job row. */
-const NO_AMENDMENT = { visit: '', amended: '', changeReason: '', remarks: '' } as const;
+const NO_AMENDMENT = { visit: '', amended: '', changeReason: '', detailReason: '', remarks: '' } as const;
 
 type JobLine = Extract<LedgerLine, { kind: 'JOB' }>;
 
@@ -59,6 +61,7 @@ function jobAmendmentColumns(line: JobLine): Pick<StatementRow, keyof typeof NO_
     visit: line.visitSeq ? String(line.visitSeq).padStart(2, '0') : '',
     amended: amendments.map((a) => `${a.fromDetails} → ${a.toDetails}`).join('; '),
     changeReason: amendments.map((a) => a.reason).join('; '),
+    detailReason: line.detailReason ?? '',
     remarks: line.remarks ?? '',
   };
 }

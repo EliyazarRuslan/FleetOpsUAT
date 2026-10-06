@@ -71,21 +71,24 @@ function ClaimReportList({ reports, canAmend, onAmend }: {
   return (
     <ul className="mt-1.5 space-y-0.5">
       {reports.map((r) => (
-        <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-neutral-600">
-          <span className="tabular-nums">
-            {r.visitSeq != null ? `Visit ${r.visitSeq} · ` : ''}{r.numberOfDetail} {plural(r.numberOfDetail, 'detail')}
-          </span>
-          {r.remarks && <span className="italic text-neutral-500">“{r.remarks}”</span>}
-          {canAmend && (
-            <button
-              type="button"
-              onClick={() => onAmend(r)}
-              className="interactive rounded px-1 text-xs font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
-              aria-label={`Amend claim${r.visitSeq != null ? ` for visit ${r.visitSeq}` : ''}`}
-            >
-              Amend
-            </button>
-          )}
+        <li key={r.id} className="text-2xs text-neutral-600">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="tabular-nums">
+              {r.visitSeq != null ? `Visit ${r.visitSeq} · ` : ''}{r.numberOfDetail} {plural(r.numberOfDetail, 'detail')}
+            </span>
+            {r.remarks && <span className="italic text-neutral-500">“{r.remarks}”</span>}
+            {canAmend && (
+              <button
+                type="button"
+                onClick={() => onAmend(r)}
+                className="interactive rounded px-1 text-xs font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+                aria-label={`Amend claim${r.visitSeq != null ? ` for visit ${r.visitSeq}` : ''}`}
+              >
+                Amend
+              </button>
+            )}
+          </div>
+          {r.detailReason && <p className="pl-3 italic text-2xs text-neutral-600">“{r.detailReason}”</p>}
         </li>
       ))}
     </ul>

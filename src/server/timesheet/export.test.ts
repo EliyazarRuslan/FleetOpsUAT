@@ -36,7 +36,7 @@ function receiptFor(date: string): DayReceipt {
       {
         kind: 'JOB', id: `rep-${date}`, category: 'DETAILING', jobRef: 'CRSVC-1', vehicleNumber: 'SBA1A',
         startTime: '09:00', otStart: null, otEnd: null, numDetails: 2, majorClaimAmount: 12, detailAmount: 4,
-        tripAllowance: 0, amount: 16, visitSeq: 1, remarks: 'left keys at counter',
+        tripAllowance: 0, amount: 16, visitSeq: 1, remarks: 'left keys at counter', detailReason: 'washed the second car',
         amendments: [{ fromDetails: 1, toDetails: 2, by: 'Yusni', at: `${date}T09:30:00.000Z`, reason: 'second car', via: 'MOBILE' }],
         deductions: [{ id: 1, date, targetKind: 'JOB', targetRef: `rep-${date}`, amount: 6, remarks: 'Rework', byName: 'CCE', at: `${date}T10:00:00.000Z` }],
       },
@@ -163,14 +163,14 @@ describe('buildTimesheetWorkbook', () => {
     const ws = wb.getWorksheet('Statement JUL 2026')!;
     expect(ws.getRow(1).values).toEqual([
       undefined, 'Date', 'Line', 'Category', 'Job / Slot', 'Visit', 'Evidence', 'Gross $', 'Deduction $', 'Reason', 'Net $',
-      'Amended', 'Change reason', 'Remarks',
+      'Amended', 'Change reason', 'Detail reason', 'Remarks',
     ]);
     // 2 days × (job + its deduction + Daily WD) + TOTAL.
     expect(ws.rowCount).toBe(1 + 6 + 1);
     expect(ws.getRow(2).values).toEqual([
       undefined, 'Wed 01 Jul', 'Job report', 'DETAILING', 'CRSVC-1 · SBA1A', '01',
       'start 09:00 · major $12.00 · 2 details', 16, undefined, '', 10,
-      '1 → 2', 'second car', 'left keys at counter',
+      '1 → 2', 'second car', 'washed the second car', 'left keys at counter',
     ]);
     expect(ws.getRow(3).getCell(8).value).toBe(6);
     expect(ws.getRow(3).getCell(9).value).toBe('Rework · by CCE · 2026-07-01');

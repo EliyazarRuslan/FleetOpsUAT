@@ -47,6 +47,7 @@ type ReportRow = {
   major_job_claim: string | null;
   total_trip_allowance: number | string | null;
   remarks: string | null;
+  detail_reason: string | null;
   supersedes_report_id: string | null;
 };
 
@@ -89,7 +90,7 @@ const SUBMISSIONS_SQL = `
 /** Effective real (non auto-claimed, non-failed) reports on the job. */
 const REPORTS_SQL = `
   SELECT dr.id, dr.mobile_user_id, dr.visit_seq, dr.number_of_detail, dr.major_job_claim,
-    dr.total_trip_allowance, dr.remarks, dr.supersedes_report_id
+    dr.total_trip_allowance, dr.remarks, dr.detail_reason, dr.supersedes_report_id
   FROM detailing_reports dr
   WHERE dr.detailing_job_id = @job_id AND dr.auto_claimed = 0 AND dr.failed_at IS NULL
     AND dr.superseded_at IS NULL
@@ -173,6 +174,7 @@ function groupReports(rows: ReportRow[], amendments: Map<string, LineAmendment[]
       majorJobClaim: r.major_job_claim,
       totalTripAllowance: toNum(r.total_trip_allowance) ?? 0,
       remarks: r.remarks,
+      detailReason: r.detail_reason ?? null,
       amendments: amendments.get(String(r.id)) ?? [],
     };
     out.set(key, [...(out.get(key) ?? []), report]);

@@ -87,7 +87,8 @@ const receipts: DayReceipt[] = [
 describe('statementRows', () => {
   it('lists every line and deduction in date order with a TOTAL row', () => {
     const rows = statementRows(days, receipts);
-    expect(STATEMENT_COLUMNS).toHaveLength(13);
+    expect(STATEMENT_COLUMNS).toHaveLength(14);
+    expect(STATEMENT_COLUMNS.indexOf('Detail reason')).toBe(STATEMENT_COLUMNS.indexOf('Change reason') + 1);
 
     // 4 lines + 2 deductions + 1 legacy on the 1st, 1 line on the 5th, totals.
     expect(rows).toHaveLength(9);
@@ -129,6 +130,7 @@ describe('statementRows', () => {
     const amended = jobLine({
       visitSeq: 2,
       remarks: 'customer waited',
+      detailReason: '3 sub jobs done',
       amendments: [
         { fromDetails: 2, toDetails: 3, by: 'Yusni', at: '2026-10-05T07:10:00.000Z', reason: 'third car', via: 'WEB' },
         { fromDetails: 1, toDetails: 2, by: 'Yusni', at: '2026-10-05T06:37:00.000Z', reason: 'second car', via: 'MOBILE' },
@@ -137,21 +139,21 @@ describe('statementRows', () => {
     });
     const receipt: DayReceipt = { ...receipts[1], lines: [amended] };
     const [row, deductionRow, legacy, total] = statementRows(days, [receipt]);
-    expect(row).toMatchObject({ visit: '02', amended: '2 → 3; 1 → 2', changeReason: 'third car; second car', remarks: 'customer waited' });
+    expect(row).toMatchObject({ visit: '02', amended: '2 → 3; 1 → 2', changeReason: 'third car; second car', detailReason: '3 sub jobs done', remarks: 'customer waited' });
     for (const r of [deductionRow, legacy, total]) {
-      expect(r).toMatchObject({ visit: '', amended: '', changeReason: '', remarks: '' });
+      expect(r).toMatchObject({ visit: '', amended: '', changeReason: '', detailReason: '', remarks: '' });
     }
   });
 
   it('plain job and incentive lines leave the amendment columns blank', () => {
     const [job, , , dailyWd] = statementRows(days, receipts);
-    expect(job).toMatchObject({ visit: '', amended: '', changeReason: '', remarks: '' });
-    expect(dailyWd).toMatchObject({ visit: '', amended: '', changeReason: '', remarks: '' });
+    expect(job).toMatchObject({ visit: '', amended: '', changeReason: '', detailReason: '', remarks: '' });
+    expect(dailyWd).toMatchObject({ visit: '', amended: '', changeReason: '', detailReason: '', remarks: '' });
   });
 
   it('produces only a zero TOTAL row when the month has no activity', () => {
     expect(statementRows(days, [])).toEqual([
-      { date: 'TOTAL', line: '', category: '', ref: '', visit: '', evidence: '0 rows', gross: 0, deduction: 0, reason: '', net: 0, amended: '', changeReason: '', remarks: '' },
+      { date: 'TOTAL', line: '', category: '', ref: '', visit: '', evidence: '0 rows', gross: 0, deduction: 0, reason: '', net: 0, amended: '', changeReason: '', detailReason: '', remarks: '' },
     ]);
   });
 

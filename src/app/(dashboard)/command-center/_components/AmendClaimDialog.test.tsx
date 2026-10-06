@@ -11,7 +11,7 @@ vi.mock('@/components/ui/Toast', () => ({ toast: m.toast }));
 import AmendClaimDialog from './AmendClaimDialog';
 
 const report: ClaimReport = {
-  id: 'r2', visitSeq: 1, numberOfDetail: 2, majorJobClaim: null, totalTripAllowance: 4, remarks: null, amendments: [],
+  id: 'r2', visitSeq: 1, numberOfDetail: 2, majorJobClaim: null, totalTripAllowance: 4, remarks: null, detailReason: null, amendments: [],
 };
 
 function setup(fetchImpl: typeof fetch, onSaved = vi.fn(), onClose = vi.fn()) {

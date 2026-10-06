@@ -24,7 +24,7 @@ const SUBMISSION = {
 };
 const REPORT = {
   id: 'r2', mobile_user_id: 'U1', visit_seq: 1, number_of_detail: 2, major_job_claim: null,
-  total_trip_allowance: 4, remarks: 'customer waited', supersedes_report_id: 'r1',
+  total_trip_allowance: 4, remarks: 'customer waited', detail_reason: 'second car on site', supersedes_report_id: 'r1',
 };
 const CHAIN = [
   { line_id: 'r2', id: 'r2', prev_id: 'r1', number_of_detail: 2, amended_by: 'y@gb.com', amended_via: 'MOBILE', change_reason: 'second car', submitted_at: new Date('2026-10-05T06:37:00Z'), depth: 0 },
@@ -64,6 +64,7 @@ describe('GET /api/detailing/[id]/claims', () => {
     expect(sub.amendmentCount).toBe(1);
     expect(sub.reports[0]).toEqual({
       id: 'r2', visitSeq: 1, numberOfDetail: 2, majorJobClaim: null, totalTripAllowance: 4, remarks: 'customer waited',
+      detailReason: 'second car on site',
       amendments: [{ fromDetails: 1, toDetails: 2, by: 'y@gb.com', at: '2026-10-05T06:37:00.000Z', reason: 'second car', via: 'MOBILE' }],
     });
     expect(sub.deltas[0]).toEqual({ id: 9, detailsDelta: 1, amountDelta: 2, reason: 'second car', approvalStatus: 'PENDING' });
