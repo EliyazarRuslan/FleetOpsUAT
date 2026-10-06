@@ -181,7 +181,7 @@ describe('getDayReceipt (mocked pool)', () => {
     expect(m.listDeductions).toHaveBeenCalledWith('ccr@gb.com', DATE, DATE);
     const jobs = r.lines.filter((l) => l.kind === 'JOB');
     expect(jobs.map((l) => [l.id, l.category, l.amount])).toEqual([
-      ['101', 'DETAILING', 18], // 12 + 3×2
+      ['101', 'DETAILING', 14], // 12 + 3×2, minus the +4 delta still PENDING approval
       ['102', 'RECOVERY', 2],
       ['103', 'DETAILING', 2], // failed visit — paid unless deducted
     ]);
@@ -192,8 +192,8 @@ describe('getDayReceipt (mocked pool)', () => {
       at: '2026-09-10T06:05:00.000Z', by: 'Ravi Kumar (CCR)', reason: 'Customer cancelled', reviewedAt: null, reviewedBy: null,
     });
     expect(r.lines.map((l) => l.kind)).toEqual(['JOB', 'JOB', 'JOB', 'DAILY_WD', 'DAILY_WD', 'ROSTER_DUTY']);
-    // 18 + 2 + 2 + 10 + 10 + 30 = 72 gross, −4
-    expect(r.totals).toMatchObject({ jobs: 3, detailingJobs: 2, recoveryJobs: 1, gross: 72, deductions: 4, net: 68, tripAllowance: 12 });
+    // 14 + 2 + 2 + 10 + 10 + 30 = 68 gross, −4
+    expect(r.totals).toMatchObject({ jobs: 3, detailingJobs: 2, recoveryJobs: 1, gross: 68, deductions: 4, net: 64, tripAllowance: 12 });
   });
 
   it('reads only effective (un-superseded) reports', async () => {
@@ -219,5 +219,78 @@ describe('getDayReceipt (mocked pool)', () => {
     const line = r.lines.find((l) => l.kind === 'JOB' && l.id === '101')!;
     expect(line.deductions.map((d) => d.amount)).toEqual([4]);
     expect(r.lines.some((l) => l.kind === 'JOB' && l.id === 'r0')).toBe(false);
+  });
+});
+
+describe('getDayReceipt delta netting (post-approval amendments pay only once APPROVED)', () => {
+  type DeltaRow = { id: number; details_delta: number; amount_delta: number; approval_status: string; created_at?: Date };
+  function poolWith(numDetails: number, deltas: DeltaRow[]) {
+    return {
+      request: () => ({
+        input() { return this; },
+        query: (text: string) => {
+          if (text.includes('FROM fc_runner_submission_deltas')) {
+            return Promise.resolve({ recordset: deltas.map((d) => ({ ...d, report_id: '101', reason: 'r' })) });
+          }
+          if (text.includes('WITH chain') || text.includes('WITH live')) return Promise.resolve({ recordset: [] });
+          if (text.includes('FROM detailing_reports')) {
+            return Promise.resolve({ recordset: [
+              { id: 101, jobRef: 'CRSVC-7', vehicleNumber: 'GBB2', startTime: '08:30', timeSlot: 'AM', numDetails, majorClaimTiers: null, tripAllowance: 0, otStart: null, otEnd: null, visitSeq: 1, remarks: null, supersedesReportId: 'r0' },
+            ] });
+          }
+          return Promise.resolve({ recordset: [] });
+        },
+      }),
+    };
+  }
+  const line = async (numDetails: number, deltas: DeltaRow[]) => {
+    m.getReadPool.mockResolvedValue(poolWith(numDetails, deltas));
+    const r = await getDayReceipt('mu-1', 'ccr@gb.com', DATE);
+    const l = r.lines.find((x) => x.kind === 'JOB' && x.id === '101')!;
+    if (l.kind !== 'JOB') throw new Error('not a JOB line');
+    return l;
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.loadAssignedJobsByDay.mockResolvedValue(new Map());
+    m.loadRosterDutyByDay.mockResolvedValue(new Map());
+    m.listDeductions.mockResolvedValue([]);
+  });
+
+  it('a PENDING +1 detail delta on a 2-detail line is netted out of the line', async () => {
+    const l = await line(2, [{ id: 1, details_delta: 1, amount_delta: 2, approval_status: 'PENDING' }]);
+    expect(l).toMatchObject({ amount: 2, detailAmount: 2, numDetails: 2 });
+    expect(l.pendingDelta).toMatchObject({ id: 1, approvalStatus: 'PENDING', amountDelta: 2 });
+  });
+
+  it('a REJECTED delta is netted out the same way and still surfaces on the line', async () => {
+    const l = await line(2, [{ id: 1, details_delta: 1, amount_delta: 2, approval_status: 'REJECTED' }]);
+    expect(l).toMatchObject({ amount: 2, detailAmount: 2 });
+    expect(l.pendingDelta).toMatchObject({ id: 1, approvalStatus: 'REJECTED' });
+  });
+
+  it('an APPROVED delta leaves the line whole', async () => {
+    const l = await line(2, [{ id: 1, details_delta: 1, amount_delta: 2, approval_status: 'APPROVED' }]);
+    expect(l).toMatchObject({ amount: 4, detailAmount: 4 });
+    expect(l.pendingDelta).toMatchObject({ id: 1, approvalStatus: 'APPROVED' });
+  });
+
+  it('a negative PENDING delta (claim lowered) adds the money back until approved', async () => {
+    const l = await line(1, [{ id: 1, details_delta: -1, amount_delta: -2, approval_status: 'PENDING' }]);
+    expect(l).toMatchObject({ amount: 4, detailAmount: 4 });
+  });
+
+  it('only the most recent delta counts (rows arrive newest first); never below zero', async () => {
+    const l = await line(1, [
+      { id: 2, details_delta: 3, amount_delta: 6, approval_status: 'PENDING' },
+      { id: 1, details_delta: 1, amount_delta: 2, approval_status: 'APPROVED' },
+    ]);
+    expect(l).toMatchObject({ amount: 0, detailAmount: 0 });
+    expect(l.pendingDelta).toMatchObject({ id: 2, approvalStatus: 'PENDING' });
+  });
+
+  it('no delta: no netting, pendingDelta null', async () => {
+    const l = await line(2, []);
+    expect(l).toMatchObject({ amount: 4, detailAmount: 4, pendingDelta: null });
   });
 });

@@ -151,12 +151,15 @@ row carries `auto_claimed = 0`.
 ### Mobile UI
 
 Filed visit card (`/m/assignments/detailing`): new secondary action **Amend claim**
-when the visit has an effective report and the claim is not `REJECTED`. Opens the
+when the visit has an effective report. Opens the
 existing `ClaimAllowanceSection` pre-filled from the effective row, plus a
 required **Reason for change** textarea. Submit calls the amend endpoint through
 the offline queue (same `clientReportId` discipline). Success toast shows
 "Claim updated · 1 → 2 details". Bump `QUERY_CACHE_BUSTER` because the card shape
 gains `effectiveReport` and `amendable`.
+
+Amend is offered for PENDING, APPROVED and REJECTED claims (REJECTED reopens
+the claim).
 
 ### Web UI
 
@@ -194,8 +197,10 @@ Three new columns on line rows: `Visit`, `Amended (old → new)`, `Reason`, plus
 ### Month grid / auto-incentives
 
 Read effective rows only. Numbers change for any day that has a superseded row
-(they stop double counting). Month-level major-claim dollars keep coming from
-`fc_runner_submissions` plus approved deltas.
+(they stop double counting). Month-level major-claim dollars come from the
+frozen `fc_runner_submissions` row; post-approval amendments surface as deltas
+on the receipt line and are paid there only once APPROVED (pending or rejected
+deltas are netted out of the line).
 
 ## Riding-along fixes
 
@@ -232,9 +237,10 @@ Read effective rows only. Numbers change for any day that has a superseded row
 ## Rollout
 
 1. Dev DB migration + backfill, run full test suite.
-2. Push `uat main`, rebuild UAT, run migration on UAT, E2E authed run.
+2. Push `uat main`; run the migration on UAT (same DB as dev, already applied),
+   run the v2 permission seed, THEN rebuild UAT; E2E authed run.
 3. Approver (Jia Hui) checks one amended day on UAT.
-4. PROD migration with sign-off, PROD rebuild.
+4. PROD: migration + seed with sign-off, THEN rebuild.
 
 ## Open follow-up (not in this spec)
 

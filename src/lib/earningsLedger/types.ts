@@ -58,7 +58,11 @@ export interface LineAmendment {
   via: 'MOBILE' | 'WEB' | null;
 }
 
-/** PENDING top-up created when a claim was amended after approval. */
+/**
+ * The most recent delta created when a claim was amended after approval,
+ * whatever its status (the name predates that). The receipt line nets the
+ * money out while it is PENDING or REJECTED and pays it once APPROVED.
+ */
 export interface LinePendingDelta {
   id: number;
   detailsDelta: number;
@@ -90,6 +94,7 @@ export type LedgerLine =
       /** CCR remarks from the effective report. */
       remarks?: string | null;
       amendments?: LineAmendment[];
+      /** Latest post-approval delta on this line; see LinePendingDelta. */
       pendingDelta?: LinePendingDelta | null;
       deductions: LedgerDeduction[];
     }

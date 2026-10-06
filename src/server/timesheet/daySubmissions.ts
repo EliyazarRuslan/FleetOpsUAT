@@ -16,10 +16,13 @@
  * zero-amount line so it still counts and can still be removed.
  *
  * Only effective reports (superseded_at IS NULL) are read; each amended line
- * also carries its visit seq, CCR remarks, the amendment chain and any PENDING
- * top-up delta awaiting approval. The legacy whole-day deduction
- * (fc_timesheet_adjustments.incentive_deduction) is `dayDeduction` until a
- * migrated DAY row supersedes it.
+ * also carries its visit seq, CCR remarks, the amendment chain and its most
+ * recent post-approval delta (`pendingDelta`, whatever its status). A
+ * post-approval amendment's money is paid only once its delta is APPROVED:
+ * while the latest delta is PENDING or REJECTED its amountDelta is netted
+ * out of the line (a negative delta therefore adds the money back). The
+ * legacy whole-day deduction (fc_timesheet_adjustments.incentive_deduction)
+ * is `dayDeduction` until a migrated DAY row supersedes it.
  *
  * All money DECIMAL(12,2) SGD.
  * Spec: docs/superpowers/specs/2026-09-04-earnings-ledger-design.md
@@ -313,7 +316,9 @@ async function loadReports(mobileUserId: string, date: string): Promise<LoadedRe
       String(r.timeSlot ?? '').toUpperCase() === 'BREAKDOWN' || (jobRef ?? '').toUpperCase().startsWith('CRSR');
     const majorClaimAmount = sumTierCsv(str(r.majorClaimTiers));
     const numDetails = Number(r.numDetails) || 0;
-    const detailAmount = round2(numDetails * DETAIL_RATE);
+    const pendingDelta = chain.latestDeltas.get(String(r.id)) ?? null;
+    const unapproved = unapprovedAmount(pendingDelta);
+    const detailAmount = clampMoney(numDetails * DETAIL_RATE - unapproved);
     return {
       id: String(r.id),
       category: isRecovery ? 'RECOVERY' : 'DETAILING',
@@ -326,12 +331,12 @@ async function loadReports(mobileUserId: string, date: string): Promise<LoadedRe
       majorClaimAmount,
       detailAmount,
       tripAllowance: round2(Number(r.tripAllowance) || 0),
-      amount: round2(majorClaimAmount + detailAmount),
+      amount: clampMoney(majorClaimAmount + numDetails * DETAIL_RATE - unapproved),
       ...failureOf(r),
       visitSeq: r.visitSeq == null ? null : Number(r.visitSeq),
       remarks: str(r.remarks),
       ...amendmentsOf(chain, String(r.id)),
-      pendingDelta: chain.pendingDeltas.get(String(r.id)) ?? null,
+      pendingDelta,
     };
   });
   for (const r of breakdown.recordset) {
@@ -358,13 +363,21 @@ async function loadReports(mobileUserId: string, date: string): Promise<LoadedRe
 interface AmendmentChain {
   /** Live report id → amendments, newest first. */
   amendments: ReadonlyMap<string, LineAmendment[]>;
-  /** Live report id → the first PENDING top-up on it. */
-  pendingDeltas: ReadonlyMap<string, LinePendingDelta>;
+  /** Live report id → its most recent post-approval delta, whatever its status. */
+  latestDeltas: ReadonlyMap<string, LinePendingDelta>;
   /** Superseded report id → live report id. */
   supersededIds: Map<string, string>;
 }
 
-const EMPTY_CHAIN: AmendmentChain = { amendments: new Map(), pendingDeltas: new Map(), supersededIds: new Map() };
+const EMPTY_CHAIN: AmendmentChain = { amendments: new Map(), latestDeltas: new Map(), supersededIds: new Map() };
+
+const clampMoney = (n: number) => Math.max(0, round2(n));
+
+/** Money on the line that finance has not signed off: the latest delta unless it is APPROVED. */
+function unapprovedAmount(delta: LinePendingDelta | null): number {
+  if (!delta || delta.approvalStatus === 'APPROVED') return 0;
+  return delta.amountDelta;
+}
 
 type ReadPool = Awaited<ReturnType<typeof getReadPool>>;
 
@@ -422,7 +435,7 @@ async function loadAmendmentChain(pool: ReadPool, mobileUserId: string, date: st
   ]);
   return {
     amendments: groupAmendments(chain.recordset),
-    pendingDeltas: firstPendingDeltas(deltas.recordset),
+    latestDeltas: latestDeltas(deltas.recordset),
     supersededIds: new Map(aliases.recordset.map((r) => [String(r.old_id), String(r.new_id)])),
   };
 }
@@ -456,18 +469,21 @@ function groupAmendments(rows: Record<string, unknown>[]): Map<string, LineAmend
   return out;
 }
 
-/** First PENDING delta per live report (rows arrive newest first). */
-function firstPendingDeltas(rows: Record<string, unknown>[]): Map<string, LinePendingDelta> {
+const statusOf = (v: unknown): LinePendingDelta['approvalStatus'] =>
+  v === 'APPROVED' || v === 'REJECTED' ? v : 'PENDING';
+
+/** Most recent delta per live report, whatever its status (rows arrive newest first). */
+function latestDeltas(rows: Record<string, unknown>[]): Map<string, LinePendingDelta> {
   const out = new Map<string, LinePendingDelta>();
   for (const row of rows) {
     const reportId = String(row.report_id);
-    if (row.approval_status !== 'PENDING' || out.has(reportId)) continue;
+    if (out.has(reportId)) continue;
     out.set(reportId, {
       id: Number(row.id),
       detailsDelta: Number(row.details_delta) || 0,
       amountDelta: round2(Number(row.amount_delta) || 0),
       reason: str(row.reason) ?? '',
-      approvalStatus: 'PENDING',
+      approvalStatus: statusOf(row.approval_status),
     });
   }
   return out;
