@@ -1,4 +1,4 @@
-import { authedTest, expect, loginViaForm } from './fixtures';
+import { authedTest, expect, skipWithoutCredentials } from './fixtures';
 
 // Every core module page must render for a signed-in super_admin: no redirect
 // back to /login, no Next.js error overlay, a <main> landmark on screen.
@@ -20,9 +20,7 @@ const PAGES = [
 ];
 
 authedTest.describe('core pages render for a signed-in admin', () => {
-  authedTest.beforeEach(async ({ page }) => {
-    await loginViaForm(page);
-  });
+  authedTest.beforeEach(({}, testInfo) => skipWithoutCredentials(testInfo));
 
   for (const path of PAGES) {
     authedTest(`${path} renders`, async ({ page }) => {

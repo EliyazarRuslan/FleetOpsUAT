@@ -54,7 +54,7 @@ export function setup() {
   return { authed: ok, cookies: ok ? jar.cookiesForURL(BASE_URL) : null };
 }
 
-export default function (data) {
+export default function scenario(data) {
   group('public', () => {
     page('/login');
     page('/m/login');

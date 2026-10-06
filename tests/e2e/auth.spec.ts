@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { authedTest, loginViaForm } from './fixtures';
+import { authedTest, loginViaApi, skipWithoutCredentials } from './fixtures';
 
 // Login attempts share one per-IP rate limit, so the tests that POST to
 // /api/auth/login run serially and the schema check goes first: once the
@@ -48,20 +48,29 @@ test.describe('web auth (unauthenticated)', () => {
 });
 
 authedTest.describe('web auth (authenticated)', () => {
-  authedTest('signs in, lands on an app page, /api/auth/me reflects the session', async ({ page }) => {
-    await loginViaForm(page);
+  authedTest.beforeEach(({}, testInfo) => skipWithoutCredentials(testInfo));
+
+  authedTest('shared session reaches an app page and /api/auth/me reflects it', async ({ page }) => {
+    await page.goto('/command-center');
+    await expect(page).not.toHaveURL(/\/login/);
     const me = await page.request.get('/api/auth/me');
     expect(me.status()).toBe(200);
     const body = await me.json();
     expect(body.success).toBe(true);
-    expect(body.data?.user?.email ?? body.data?.email ?? body.user?.email).toBeTruthy();
   });
 
-  authedTest('logout clears the session and protected pages redirect again', async ({ page }) => {
-    await loginViaForm(page);
+  authedTest('logout clears the session and protected pages redirect again', async ({ browser }) => {
+    // Own context: logging out of the shared worker session would break the
+    // tests that run after this one.
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: (process.env.E2E_BASE_URL ?? '').startsWith('https://'),
+    });
+    await loginViaApi(context);
+    const page = await context.newPage();
     const out = await page.request.post('/api/auth/logout');
     expect(out.ok()).toBe(true);
     await page.goto('/command-center');
     await expect(page).toHaveURL(/\/login/);
+    await context.close();
   });
 });

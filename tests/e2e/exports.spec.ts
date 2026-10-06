@@ -1,4 +1,4 @@
-import { authedTest, expect, loginViaForm } from './fixtures';
+import { authedTest, expect, skipWithoutCredentials } from './fixtures';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -8,9 +8,7 @@ function isZip(body: Buffer): boolean {
 }
 
 authedTest.describe('xlsx exports (exceljs-backed)', () => {
-  authedTest.beforeEach(async ({ page }) => {
-    await loginViaForm(page);
-  });
+  authedTest.beforeEach(({}, testInfo) => skipWithoutCredentials(testInfo));
 
   for (const type of ['fleet', 'workshop', 'recovery', 'servicing']) {
     authedTest(`/api/export/${type} streams a real .xlsx`, async ({ page }) => {

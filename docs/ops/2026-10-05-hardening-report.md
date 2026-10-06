@@ -72,3 +72,16 @@ npm audit --omit=dev --audit-level=high   exit 0
 ```
 
 `npm run build` is gated in CI (see "Still open" for the local Mac caveat).
+
+## UAT run (2026-10-06, after the UAT server rebuild)
+
+```
+CI (FleetOpsUAT main)   lint, audit, tsc+test, build — green
+playwright, unauth      17 passed
+playwright, authed      22 passed  (super_admin, --workers=1)
+```
+
+Authenticated runs against UAT must use `--workers=1`: the login limiter is
+5 POSTs per 15 minutes per client IP, and everyone on the office VPN shares one
+egress address. The fixture logs in once per worker through `/api/auth/login`
+and reuses the cookie, so a full run costs a single attempt.
