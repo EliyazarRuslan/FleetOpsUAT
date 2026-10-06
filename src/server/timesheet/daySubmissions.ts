@@ -10,9 +10,14 @@
  *   ROSTER_DUTY  when the employee held a Breakdown Roster slot (RECOVERY)
  *
  * Deductions (fc_timesheet_deductions) attach to their line by
- * (targetKind, targetRef); a deduction whose line no longer exists (report
- * deleted, assignment cancelled) is kept visible on a zero-amount line so it
- * still counts and can still be removed. The legacy whole-day deduction
+ * (targetKind, targetRef); a JOB deduction filed against a since-amended
+ * report follows the supersedes chain to the live row. A deduction whose line
+ * no longer exists (report deleted, assignment cancelled) is kept visible on a
+ * zero-amount line so it still counts and can still be removed.
+ *
+ * Only effective reports (superseded_at IS NULL) are read; each amended line
+ * also carries its visit seq, CCR remarks, the amendment chain and any PENDING
+ * top-up delta awaiting approval. The legacy whole-day deduction
  * (fc_timesheet_adjustments.incentive_deduction) is `dayDeduction` until a
  * migrated DAY row supersedes it.
  *
@@ -28,6 +33,8 @@ import type {
   JobFailure,
   LedgerDeduction,
   LedgerLine,
+  LineAmendment,
+  LinePendingDelta,
 } from '@/lib/earningsLedger/types';
 import {
   DAILY_WD_AMOUNT,
@@ -60,6 +67,8 @@ export interface DayReceiptInputs {
   duty: RosterDuty | undefined;
   deductions: readonly LedgerDeduction[];
   legacy: LegacyDayDeduction | null;
+  /** Superseded report id → live report id, so old deductions follow the amendment chain. */
+  supersededIds?: ReadonlyMap<string, string>;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -159,10 +168,22 @@ function lineFor(lines: LedgerLine[], d: LedgerDeduction): LedgerLine | undefine
   return undefined;
 }
 
-function attachDeductions(lines: LedgerLine[], deductions: readonly LedgerDeduction[]): LedgerLine[] {
+/** A JOB deduction filed against a since-amended report re-targets the live row. */
+function followChain(d: LedgerDeduction, supersededIds: ReadonlyMap<string, string> | undefined): LedgerDeduction {
+  if (d.targetKind !== 'JOB' || !d.targetRef) return d;
+  const live = supersededIds?.get(d.targetRef);
+  return live ? { ...d, targetRef: live } : d;
+}
+
+function attachDeductions(
+  lines: LedgerLine[],
+  deductions: readonly LedgerDeduction[],
+  supersededIds?: ReadonlyMap<string, string>,
+): LedgerLine[] {
   const out = lines.map((l) => ({ ...l, deductions: [...l.deductions] })) as LedgerLine[];
-  for (const d of deductions) {
-    if (d.targetKind === 'DAY') continue;
+  for (const raw of deductions) {
+    if (raw.targetKind === 'DAY') continue;
+    const d = followChain(raw, supersededIds);
     let line = lineFor(out, d);
     if (!line) {
       const orphan = orphanLine(d);
@@ -180,7 +201,7 @@ export function buildDayReceipt(input: DayReceiptInputs): DayReceipt {
   const jobLines: LedgerLine[] = input.reports.map((r) => ({ ...r, kind: 'JOB', deductions: [] }));
   const roster = rosterLine(input.duty);
   const base = [...jobLines, ...dailyLines(input.date, input.assignments), ...(roster ? [roster] : [])];
-  const lines = attachDeductions(base, input.deductions);
+  const lines = attachDeductions(base, input.deductions, input.supersededIds);
 
   // Migrated DAY rows supersede the legacy whole-day figure (never both);
   // the first row is shown, every row counts.
@@ -223,7 +244,13 @@ export function buildDayReceipt(input: DayReceiptInputs): DayReceipt {
 
 const str = (v: unknown): string | null => (v == null ? null : String(v));
 
-async function loadReports(mobileUserId: string, date: string): Promise<JobReport[]> {
+interface LoadedReports {
+  reports: JobReport[];
+  /** Superseded report id → live report id for every amended line of the day. */
+  supersededIds: Map<string, string>;
+}
+
+async function loadReports(mobileUserId: string, date: string): Promise<LoadedReports> {
   const pool = await getReadPool();
   const [detailing, breakdown] = await Promise.all([
     pool
@@ -245,7 +272,10 @@ async function loadReports(mobileUserId: string, date: string): Promise<JobRepor
           dr.failed_by AS failedBy,
           dr.failure_reason AS failureReason,
           dr.failure_reviewed_at AS failureReviewedAt,
-          dr.failure_reviewed_by AS failureReviewedBy
+          dr.failure_reviewed_by AS failureReviewedBy,
+          dr.visit_seq AS visitSeq,
+          dr.remarks AS remarks,
+          dr.supersedes_report_id AS supersedesReportId
         FROM detailing_reports dr
         LEFT JOIN fc_detailing_jobs j ON j.id = dr.detailing_job_id
         WHERE dr.mobile_user_id = @id
@@ -273,6 +303,8 @@ async function loadReports(mobileUserId: string, date: string): Promise<JobRepor
       `),
   ]);
 
+  const chain = detailing.recordset.length ? await loadAmendmentChain(pool, mobileUserId, date) : EMPTY_CHAIN;
+
   const reports: JobReport[] = detailing.recordset.map((r) => {
     const jobRef = str(r.jobRef);
     // Same identity rule as the timesheet split: CRSR ref / BREAKDOWN slot
@@ -296,6 +328,10 @@ async function loadReports(mobileUserId: string, date: string): Promise<JobRepor
       tripAllowance: round2(Number(r.tripAllowance) || 0),
       amount: round2(majorClaimAmount + detailAmount),
       ...failureOf(r),
+      visitSeq: r.visitSeq == null ? null : Number(r.visitSeq),
+      remarks: str(r.remarks),
+      ...amendmentsOf(chain, String(r.id)),
+      pendingDelta: chain.pendingDeltas.get(String(r.id)) ?? null,
     };
   });
   for (const r of breakdown.recordset) {
@@ -314,7 +350,133 @@ async function loadReports(mobileUserId: string, date: string): Promise<JobRepor
       amount: 0,
     });
   }
-  return reports;
+  return { reports, supersededIds: chain.supersededIds };
+}
+
+/* ── Amendment chain ─────────────────────────────────────────────────────── */
+
+interface AmendmentChain {
+  /** Live report id → amendments, newest first. */
+  amendments: ReadonlyMap<string, LineAmendment[]>;
+  /** Live report id → the first PENDING top-up on it. */
+  pendingDeltas: ReadonlyMap<string, LinePendingDelta>;
+  /** Superseded report id → live report id. */
+  supersededIds: Map<string, string>;
+}
+
+const EMPTY_CHAIN: AmendmentChain = { amendments: new Map(), pendingDeltas: new Map(), supersededIds: new Map() };
+
+type ReadPool = Awaited<ReturnType<typeof getReadPool>>;
+
+const dayRequest = (pool: ReadPool, mobileUserId: string, date: string) =>
+  pool.request().input('id', sql.NVarChar(100), mobileUserId).input('date', sql.Date, date);
+
+/** Each live amended report's chain of predecessors (depth 0 = the live row). */
+const CHAIN_SQL = `
+  ;WITH chain AS (
+    SELECT cur.id AS line_id, cur.id, cur.supersedes_report_id, cur.number_of_detail, cur.amended_by,
+      cur.amended_via, cur.change_reason, cur.submitted_at, 0 AS depth
+    FROM detailing_reports cur
+    WHERE cur.mobile_user_id = @id AND cur.superseded_at IS NULL AND cur.supersedes_report_id IS NOT NULL
+      AND COALESCE(cur.detail_date, CAST(cur.submitted_at AS DATE)) = @date
+    UNION ALL
+    SELECT c.line_id, p.id, p.supersedes_report_id, p.number_of_detail, p.amended_by,
+      p.amended_via, p.change_reason, p.submitted_at, c.depth + 1
+    FROM chain c JOIN detailing_reports p ON p.id = c.supersedes_report_id
+  )
+  SELECT line_id, id, supersedes_report_id AS prev_id, number_of_detail, amended_by, amended_via,
+    change_reason, submitted_at, depth
+  FROM chain ORDER BY line_id, depth
+`;
+
+/** Top-ups on the day's live reports, newest first. */
+const DELTAS_SQL = `
+  SELECT d.id, d.report_id, d.details_delta, d.amount_delta, d.reason, d.approval_status
+  FROM fc_runner_submission_deltas d
+  JOIN detailing_reports dr ON dr.id = d.report_id
+  WHERE dr.mobile_user_id = @id AND dr.superseded_at IS NULL
+    AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) = @date
+  ORDER BY d.created_at DESC
+`;
+
+/** Every superseded id behind each of the day's live reports. */
+const ALIAS_SQL = `
+  ;WITH live AS (
+    SELECT id FROM detailing_reports WHERE mobile_user_id = @id AND superseded_at IS NULL
+      AND COALESCE(detail_date, CAST(submitted_at AS DATE)) = @date
+  ), chain AS (
+    SELECT l.id AS new_id, r.supersedes_report_id AS old_id
+    FROM live l JOIN detailing_reports r ON r.id = l.id WHERE r.supersedes_report_id IS NOT NULL
+    UNION ALL
+    SELECT c.new_id, p.supersedes_report_id
+    FROM chain c JOIN detailing_reports p ON p.id = c.old_id WHERE p.supersedes_report_id IS NOT NULL
+  )
+  SELECT old_id, new_id FROM chain WHERE old_id IS NOT NULL
+`;
+
+async function loadAmendmentChain(pool: ReadPool, mobileUserId: string, date: string): Promise<AmendmentChain> {
+  const [chain, deltas, aliases] = await Promise.all([
+    dayRequest(pool, mobileUserId, date).query(CHAIN_SQL),
+    dayRequest(pool, mobileUserId, date).query(DELTAS_SQL),
+    dayRequest(pool, mobileUserId, date).query(ALIAS_SQL),
+  ]);
+  return {
+    amendments: groupAmendments(chain.recordset),
+    pendingDeltas: firstPendingDeltas(deltas.recordset),
+    supersededIds: new Map(aliases.recordset.map((r) => [String(r.old_id), String(r.new_id)])),
+  };
+}
+
+const viaOf = (v: unknown): LineAmendment['via'] => (v === 'MOBILE' || v === 'WEB' ? v : null);
+
+/** Chain rows (ordered line_id, depth) → one hop per (row, predecessor) pair, newest first. */
+function groupAmendments(rows: Record<string, unknown>[]): Map<string, LineAmendment[]> {
+  const byLine = new Map<string, Record<string, unknown>[]>();
+  for (const row of rows) {
+    const key = String(row.line_id);
+    byLine.set(key, [...(byLine.get(key) ?? []), row]);
+  }
+  const out = new Map<string, LineAmendment[]>();
+  for (const [lineId, hops] of byLine) {
+    const sorted = [...hops].sort((a, b) => Number(a.depth) - Number(b.depth));
+    const amendments = sorted.flatMap((row, i) => {
+      const prev = sorted[i + 1];
+      if (!prev) return [];
+      return [{
+        fromDetails: Number(prev.number_of_detail ?? 0),
+        toDetails: Number(row.number_of_detail ?? 0),
+        by: str(row.amended_by),
+        at: isoOrNull(row.submitted_at) ?? '',
+        reason: str(row.change_reason) ?? '',
+        via: viaOf(row.amended_via),
+      }];
+    });
+    if (amendments.length) out.set(lineId, amendments);
+  }
+  return out;
+}
+
+/** First PENDING delta per live report (rows arrive newest first). */
+function firstPendingDeltas(rows: Record<string, unknown>[]): Map<string, LinePendingDelta> {
+  const out = new Map<string, LinePendingDelta>();
+  for (const row of rows) {
+    const reportId = String(row.report_id);
+    if (row.approval_status !== 'PENDING' || out.has(reportId)) continue;
+    out.set(reportId, {
+      id: Number(row.id),
+      detailsDelta: Number(row.details_delta) || 0,
+      amountDelta: round2(Number(row.amount_delta) || 0),
+      reason: str(row.reason) ?? '',
+      approvalStatus: 'PENDING',
+    });
+  }
+  return out;
+}
+
+/** The `amendments` key only when the line has a chain (keeps unamended lines unchanged). */
+function amendmentsOf(chain: AmendmentChain, reportId: string): { amendments?: LineAmendment[] } {
+  const amendments = chain.amendments.get(reportId);
+  return amendments ? { amendments } : {};
 }
 
 const isoOrNull = (v: unknown): string | null =>
@@ -354,7 +516,7 @@ async function loadLegacyDayDeduction(email: string, date: string): Promise<Lega
 
 /** One employee's itemised receipt for one day. */
 export async function getDayReceipt(mobileUserId: string, email: string, date: string): Promise<DayReceipt> {
-  const [reports, assignments, duty, deductions, legacy] = await Promise.all([
+  const [loaded, assignments, duty, deductions, legacy] = await Promise.all([
     loadReports(mobileUserId, date),
     loadAssignedJobsByDay(mobileUserId, email, date, date),
     loadRosterDutyByDay(mobileUserId, date, date),
@@ -363,10 +525,11 @@ export async function getDayReceipt(mobileUserId: string, email: string, date: s
   ]);
   return buildDayReceipt({
     date,
-    reports,
+    reports: loaded.reports,
     assignments: assignments.get(date),
     duty: duty.get(date),
     deductions,
     legacy,
+    supersededIds: loaded.supersededIds,
   });
 }

@@ -143,9 +143,22 @@ describe('getDayReceipt (mocked pool)', () => {
         input() { return this; },
         query: (text: string) => {
           queries.push(text);
+          if (text.includes('WITH chain')) {
+            return Promise.resolve({ recordset: [
+              { line_id: '101', id: '101', prev_id: 'r0', number_of_detail: 3, amended_by: 'yusni@gb.com', amended_via: 'MOBILE', change_reason: 'customer added a car', submitted_at: new Date('2026-09-10T07:00:00Z'), depth: 0 },
+              { line_id: '101', id: 'r0', prev_id: null, number_of_detail: 1, amended_by: null, amended_via: null, change_reason: null, submitted_at: new Date('2026-09-10T06:00:00Z'), depth: 1 },
+            ] });
+          }
+          if (text.includes('FROM fc_runner_submission_deltas')) {
+            return Promise.resolve({ recordset: [
+              { id: 9, report_id: '101', details_delta: 2, amount_delta: 4, reason: 'customer added a car', approval_status: 'PENDING' },
+            ] });
+          }
+          if (text.includes('WITH live')) return Promise.resolve({ recordset: [{ old_id: 'r0', new_id: '101' }] });
           if (text.includes('FROM detailing_reports')) {
             return Promise.resolve({ recordset: [
-              { id: 101, jobRef: 'CRSVC-7', vehicleNumber: 'GBB2', startTime: '08:30', timeSlot: 'AM', numDetails: 3, majorClaimTiers: '12', tripAllowance: 10, otStart: null, otEnd: null },
+              { id: 101, jobRef: 'CRSVC-7', vehicleNumber: 'GBB2', startTime: '08:30', timeSlot: 'AM', numDetails: 3, majorClaimTiers: '12', tripAllowance: 10, otStart: null, otEnd: null,
+                visitSeq: 1, remarks: 'customer waited', supersedesReportId: 'r0' },
               { id: 102, jobRef: 'CRSR-3', vehicleNumber: 'GBC3', startTime: '14:00', timeSlot: 'BREAKDOWN', numDetails: 1, majorClaimTiers: null, tripAllowance: 0, otStart: null, otEnd: null },
               { id: 103, jobRef: 'CRSVC-9', vehicleNumber: 'GBD4', startTime: null, timeSlot: 'AM', numDetails: 1, majorClaimTiers: null, tripAllowance: 2, otStart: null, otEnd: null,
                 failedAt: new Date('2026-09-10T06:05:00Z'), failedBy: 'Ravi Kumar (CCR)', failureReason: 'Customer cancelled', failureReviewedAt: null, failureReviewedBy: null },
@@ -187,5 +200,24 @@ describe('getDayReceipt (mocked pool)', () => {
     await getDayReceipt('mu-1', 'ccr@gb.com', DATE);
     const q = queries.find((t) => t.includes('FROM detailing_reports'))!;
     expect(q).toMatch(/dr\.superseded_at IS NULL/);
+  });
+
+  it('carries visit seq, remarks, the amendment chain and the pending delta on the line', async () => {
+    const r = await getDayReceipt('mu-1', 'ccr@gb.com', DATE);
+    const line = r.lines.find((l) => l.kind === 'JOB' && l.id === '101')!;
+    expect(line.kind === 'JOB' && line.visitSeq).toBe(1);
+    expect(line.kind === 'JOB' && line.remarks).toBe('customer waited');
+    expect(line.kind === 'JOB' && line.amendments).toEqual([
+      { fromDetails: 1, toDetails: 3, by: 'yusni@gb.com', at: '2026-09-10T07:00:00.000Z', reason: 'customer added a car', via: 'MOBILE' },
+    ]);
+    expect(line.kind === 'JOB' && line.pendingDelta).toEqual({ id: 9, detailsDelta: 2, amountDelta: 4, reason: 'customer added a car', approvalStatus: 'PENDING' });
+  });
+
+  it('a deduction targeting a superseded report follows the chain to the live line', async () => {
+    m.listDeductions.mockResolvedValue([ded({ targetRef: 'r0', amount: 4 })]);
+    const r = await getDayReceipt('mu-1', 'ccr@gb.com', DATE);
+    const line = r.lines.find((l) => l.kind === 'JOB' && l.id === '101')!;
+    expect(line.deductions.map((d) => d.amount)).toEqual([4]);
+    expect(r.lines.some((l) => l.kind === 'JOB' && l.id === 'r0')).toBe(false);
   });
 });

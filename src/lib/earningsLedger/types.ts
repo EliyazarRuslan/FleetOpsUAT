@@ -48,6 +48,25 @@ export interface JobFailure {
   reviewedBy: string | null;
 }
 
+/** One hop of a report's amendment chain, newest first on the line. */
+export interface LineAmendment {
+  fromDetails: number;
+  toDetails: number;
+  by: string | null;
+  at: string; // ISO
+  reason: string;
+  via: 'MOBILE' | 'WEB' | null;
+}
+
+/** PENDING top-up created when a claim was amended after approval. */
+export interface LinePendingDelta {
+  id: number;
+  detailsDelta: number;
+  amountDelta: number;
+  reason: string;
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+}
+
 export type LedgerLine =
   | {
       kind: 'JOB';
@@ -66,6 +85,12 @@ export type LedgerLine =
       amount: number;
       /** Present on a failed visit's auto row — drives FAILED / Review in the receipt. */
       failure?: JobFailure;
+      /** Stable visit number on the job (-01, -02 …); null on legacy rows. */
+      visitSeq?: number | null;
+      /** CCR remarks from the effective report. */
+      remarks?: string | null;
+      amendments?: LineAmendment[];
+      pendingDelta?: LinePendingDelta | null;
       deductions: LedgerDeduction[];
     }
   | {
