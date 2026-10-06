@@ -124,6 +124,17 @@ export interface DetailingCard {
   /** Stable visit number of this CCR's current pair (-01…-10) — continues
    *  across the job's lifetime, so a later visit never renumbers to -01. */
   assignedPairSeq?: number | null;
+  /** This CCR's effective (un-amended) filed report for the card's visit; absent on older cached cards. */
+  effectiveReport?: {
+    id: string;
+    visitSeq: number | null;
+    numberOfDetail: number;
+    majorJobClaim: string | null;
+    totalTripAllowance: number;
+    /** false for failed-visit rows (reviewed in the Timesheet, never amended). */
+    amendable: boolean;
+    claimStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+  } | null;
   /** Per-CCR job number, e.g. CRSVC00037-01 ({jobRef|detailNo}-pairSeq). */
   assignedDetailNo?: string | null;
   /** True when every pair assigned to this CCR is already marked completed. */

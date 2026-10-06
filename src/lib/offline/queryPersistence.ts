@@ -36,8 +36,10 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *      its HANDOVER/RETURN dashboard-check state.
  *   v4 (2026-10-01) — DetailingCard gained customerReadVisitSeqs /
  *      replacementStartVisitSeqs (per-visit reading state).
- *   v5 (2026-10-02) — DetailingCard gained actionTaken. */
-export const QUERY_CACHE_BUSTER = 'v5';
+ *   v5 (2026-10-02) — DetailingCard gained actionTaken.
+ *   v6 (2026-10-06) — completed-tab DetailingCard gained effectiveReport
+ *      (this CCR's filed report + amendable flag for "Amend claim"). */
+export const QUERY_CACHE_BUSTER = 'v6';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
 export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;

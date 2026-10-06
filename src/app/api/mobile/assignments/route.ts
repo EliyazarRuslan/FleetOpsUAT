@@ -13,8 +13,10 @@ import {
   VEHICLE_FLEET_JOIN,
   CUSTODY_APPLY,
   mapDetailingRow,
+  attachEffectiveReports,
   type AssignmentCard,
   type DetailingCard,
+  type EffectiveReportRow,
 } from '@/server/mobile/detailingCard';
 
 /**
@@ -75,6 +77,41 @@ function stampAssignedDetailNos(cards: AssignmentCard[]): void {
     const base = c.jobRef || c.detailNo;
     if (base) c.assignedDetailNo = `${base}-${String(c.assignedPairSeq).padStart(2, '0')}`;
   }
+}
+
+/** Completed tab: this CCR's effective (un-amended, non-auto) filed report
+ *  per visit, so the card can offer "Amend claim". One query, IN-list capped
+ *  at EFFECTIVE_REPORT_ID_CAP job ids (the tab itself tops out at 300 rows). */
+const EFFECTIVE_REPORT_ID_CAP = 500;
+
+async function loadEffectiveReports(
+  pool: Awaited<ReturnType<typeof getReadPool>>,
+  mobileUserId: string,
+  jobIds: readonly string[],
+): Promise<EffectiveReportRow[]> {
+  if (jobIds.length === 0) return [];
+  if (jobIds.length > EFFECTIVE_REPORT_ID_CAP) {
+    console.warn(
+      `[mobile-assignments] effective-report lookup truncated to ${EFFECTIVE_REPORT_ID_CAP} of ${jobIds.length} jobs`,
+    );
+  }
+  const ids = jobIds.slice(0, EFFECTIVE_REPORT_ID_CAP);
+  const req = pool.request();
+  req.input('user', sql.NVarChar(100), mobileUserId);
+  const inParams = ids.map((id, i) => {
+    req.input(`j${i}`, sql.NVarChar(100), id);
+    return `@j${i}`;
+  });
+  const res = await req.query<EffectiveReportRow>(
+    `SELECT dr.id, dr.detailing_job_id, dr.visit_seq, dr.number_of_detail, dr.major_job_claim,
+            dr.total_trip_allowance, dr.failed_at, s.approval_status
+     FROM detailing_reports dr
+     LEFT JOIN fc_runner_submissions s
+       ON s.job_id = dr.detailing_job_id AND s.mobile_user_id = dr.mobile_user_id
+     WHERE dr.mobile_user_id = @user AND dr.auto_claimed = 0 AND dr.superseded_at IS NULL
+       AND dr.detailing_job_id IN (${inParams.join(', ')})`,
+  );
+  return res.recordset;
 }
 
 // Per-IN-query parameter cap. Cards span two sources (Prisma breakdowns +
@@ -264,7 +301,15 @@ export async function GET(request: NextRequest) {
 
       await enrichJobRefs(pool, out);
       stampAssignedDetailNos(out);
-      return NextResponse.json({ success: true, data: out }, {
+      // Every card on this tab is a DETAILING card (breakdowns are skipped).
+      const completedCards = out.filter((c): c is DetailingCard => c.type === 'DETAILING');
+      const reportRows = await loadEffectiveReports(
+        pool,
+        mobileUser.id,
+        [...new Set(completedCards.map((c) => c.id))],
+      );
+      const withReports: AssignmentCard[] = attachEffectiveReports(completedCards, reportRows);
+      return NextResponse.json({ success: true, data: withReports }, {
         headers: { 'Cache-Control': 'no-store' },
       });
     }

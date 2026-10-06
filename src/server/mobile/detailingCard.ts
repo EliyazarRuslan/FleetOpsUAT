@@ -40,6 +40,18 @@ export interface BreakdownCard {
   prefill: Record<string, unknown> | null;
 }
 
+/** This CCR's effective (un-amended) detailing_reports row for a completed visit. */
+export interface EffectiveReport {
+  id: string;
+  visitSeq: number | null;
+  numberOfDetail: number;
+  majorJobClaim: string | null;
+  totalTripAllowance: number;
+  /** false for failed-visit rows (reviewed in the Timesheet, never amended). */
+  amendable: boolean;
+  claimStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+}
+
 export interface DetailingCard {
   type: 'DETAILING';
   category: 'DETAILING';
@@ -146,6 +158,9 @@ export interface DetailingCard {
   /** Whether the caller's CURRENT visit has had Delivered pressed (vehicle
    *  handed to the customer). Null when the caller has no outstanding pair. */
   visitDelivered: boolean | null;
+  /** Completed tab only: this CCR's effective filed report for the card's
+   *  visit (null on the active feed and when nothing matches). */
+  effectiveReport: EffectiveReport | null;
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;
@@ -402,6 +417,64 @@ export function mapDetailingRow(
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].returnedAt) : null,
     visitDelivered:
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].deliveredAt) : null,
+    effectiveReport: null, // filled by attachEffectiveReports on the completed tab
   };
+}
+
+/** Row shape of the completed-tab effective-reports query (see the
+ *  assignments route): detailing_reports LEFT JOIN fc_runner_submissions. */
+export interface EffectiveReportRow {
+  id: string;
+  detailing_job_id: string;
+  visit_seq: number | null;
+  number_of_detail: number | null;
+  major_job_claim: string | null;
+  total_trip_allowance: number | string | null;
+  failed_at: Date | string | null;
+  approval_status: string | null;
+}
+
+const CLAIM_STATUSES = new Set(['PENDING', 'APPROVED', 'REJECTED']);
+
+function toEffectiveReport(r: EffectiveReportRow): EffectiveReport {
+  const status = String(r.approval_status ?? '').trim().toUpperCase();
+  return {
+    id: r.id,
+    visitSeq: r.visit_seq ?? null,
+    numberOfDetail: Number(r.number_of_detail ?? 0),
+    majorJobClaim: ((r.major_job_claim as string | null) ?? '').trim() || null,
+    totalTripAllowance: Number(r.total_trip_allowance ?? 0),
+    amendable: r.failed_at == null,
+    claimStatus: CLAIM_STATUSES.has(status) ? (status as EffectiveReport['claimStatus']) : null,
+  };
+}
+
+/**
+ * Pair each completed-visit card with this CCR's effective report: match on
+ * `detailing_job_id === card.id` and `visit_seq === card.assignedPairSeq`. A
+ * legacy row with no visit_seq attaches only when it is the job's sole row
+ * AND the job has a single card — otherwise the card gets null. Returns new
+ * card objects; the input is not mutated.
+ */
+export function attachEffectiveReports(
+  cards: readonly DetailingCard[],
+  rows: readonly EffectiveReportRow[],
+): DetailingCard[] {
+  const byJob = new Map<string, EffectiveReportRow[]>();
+  for (const r of rows) byJob.set(r.detailing_job_id, [...(byJob.get(r.detailing_job_id) ?? []), r]);
+  const cardsPerJob = new Map<string, number>();
+  for (const c of cards) cardsPerJob.set(c.id, (cardsPerJob.get(c.id) ?? 0) + 1);
+
+  return cards.map((card) => {
+    const jobRows = byJob.get(card.id) ?? [];
+    const exact = card.assignedPairSeq != null
+      ? jobRows.find((r) => r.visit_seq === card.assignedPairSeq)
+      : undefined;
+    const legacy = !exact && jobRows.length === 1 && jobRows[0].visit_seq == null && cardsPerJob.get(card.id) === 1
+      ? jobRows[0]
+      : undefined;
+    const match = exact ?? legacy;
+    return { ...card, effectiveReport: match ? toEffectiveReport(match) : null };
+  });
 }
 

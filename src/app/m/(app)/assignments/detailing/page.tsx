@@ -41,7 +41,7 @@ import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
-import type { MobileWorkshopPair } from '@/lib/mobile/types';
+import type { DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
 import { deriveTripAllowance } from './_components/tripAllowance';
 import type { FormState, VehicleExpenseRow } from './_components/types';
@@ -52,6 +52,8 @@ import VehicleSection from './_components/VehicleSection';
 import CustomerSection from './_components/CustomerSection';
 import ScheduleSection from './_components/ScheduleSection';
 import ClaimAllowanceSection from './_components/ClaimAllowanceSection';
+import { AmendClaimPrompt } from './_components/AmendClaimSheet';
+import { useAmendClaim } from './_lib/useAmendClaim';
 import NotesSection from './_components/NotesSection';
 import PhotosSection from './_components/PhotosSection';
 import { EMPTY_PICKED_CHECKLIST, type PickedChecklist } from './_lib/pickedChecklist';
@@ -171,6 +173,9 @@ export default function DetailingFormPage() {
   // Scope pair seq this visit was dispatched for — sent as visitSeq so the
   // report is pinned to its visit (amendment chain groups on it).
   const assignedPairSeqRef = useRef<number | null>(null);
+  // This CCR's effective filed report for a completed visit (completed tab
+  // only) — drives the "Amend claim" affordance and the sheet's defaults.
+  const [effectiveReport, setEffectiveReport] = useState<DetailingCard['effectiveReport']>(null);
   const [scopeCompleting, setScopeCompleting] = useState(false);
   const [scopeCompleted, setScopeCompleted] = useState(false);
   // Submit landed as a scope-only completion (job stays open for other CCRs).
@@ -326,6 +331,7 @@ export default function DetailingFormPage() {
       setPickUpBy(card.pickUpBy ?? null);
       setHasAssignedScope(card.assignedPairSeq != null);
       assignedPairSeqRef.current = card.assignedPairSeq ?? null;
+      setEffectiveReport(card.effectiveReport);
       setScopeCompleted(card.assignedScopeCompleted ?? false);
       setWorkshopPairs(card.workshopPairs ?? []);
       setReplacementDecision(card.replacementDecision ?? null);
@@ -1249,6 +1255,20 @@ export default function DetailingFormPage() {
     }
   }
 
+  // ── Amend claim (filed visit) ─────────────────────────────────────────────
+
+  // Offered on the completed (locked) view only — review mode stays read-only.
+  const amend = useAmendClaim({
+    assignmentId,
+    report: effectiveReport,
+    locked: fieldsLocked,
+    reviewMode,
+    onAmended: () => {
+      void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] }).catch(console.error);
+      router.replace(homePath);
+    },
+  });
+
   // ── Back button ───────────────────────────────────────────────────────────
 
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
@@ -1331,6 +1351,8 @@ export default function DetailingFormPage() {
             overtimeError={fieldErrors.overtimeStart}
             eligibility={claimEligibility}
           />
+
+          <AmendClaimPrompt amend={amend} />
 
           <VehicleExpensesSection
             rows={form.expenses}

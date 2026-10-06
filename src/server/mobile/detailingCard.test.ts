@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ sql: {} }));
 
-import { mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList } from './detailingCard';
+import { mapDetailingRow, VEHICLE_FLEET_JOIN, DETAILING_COLUMNS, parseSeqList, attachEffectiveReports, type EffectiveReportRow } from './detailingCard';
 
 const baseRow = {
   id: 'j1', vehicle_number: 'SNN8731G', replacement_vehicle: 'SMC3685J',
@@ -86,5 +86,38 @@ describe('detailingCard per-visit reading seqs', () => {
     expect(parseSeqList(null)).toEqual([]);
     expect(parseSeqList('')).toEqual([]);
     expect(parseSeqList('x,-1,2')).toEqual([2]);
+  });
+});
+
+describe('attachEffectiveReports', () => {
+  const card = (id: string, seq: number | null) =>
+    ({ ...mapDetailingRow({ ...baseRow, id }, null, null, 'completed'), assignedPairSeq: seq });
+  const row = (over: Partial<EffectiveReportRow>): EffectiveReportRow => ({
+    id: 'r1', detailing_job_id: 'J1', visit_seq: 2, number_of_detail: 3, major_job_claim: '$25',
+    total_trip_allowance: 31, failed_at: null, approval_status: 'PENDING', ...over,
+  });
+
+  it('attaches a report only to the card whose job and visit match', () => {
+    const out = attachEffectiveReports([card('J1', 1), card('J1', 2)], [row({})]);
+    expect(out[0].effectiveReport).toBeNull();
+    expect(out[1].effectiveReport).toEqual({
+      id: 'r1', visitSeq: 2, numberOfDetail: 3, majorJobClaim: '$25',
+      totalTripAllowance: 31, amendable: true, claimStatus: 'PENDING',
+    });
+  });
+  it('attaches a legacy null-visit row to the job’s only card, never to a multi-visit job', () => {
+    const single = attachEffectiveReports([card('J1', 1)], [row({ visit_seq: null })]);
+    expect(single[0].effectiveReport?.id).toBe('r1');
+    const multi = attachEffectiveReports([card('J1', 1), card('J1', 2)], [row({ visit_seq: null })]);
+    expect(multi.map((c) => c.effectiveReport)).toEqual([null, null]);
+  });
+  it('marks failed-visit rows not amendable and normalises unknown statuses to null', () => {
+    const out = attachEffectiveReports([card('J1', 2)], [row({ failed_at: new Date(), approval_status: 'weird' })]);
+    expect(out[0].effectiveReport).toMatchObject({ amendable: false, claimStatus: null });
+  });
+  it('does not mutate the input cards', () => {
+    const input = [card('J1', 2)];
+    attachEffectiveReports(input, [row({})]);
+    expect(input[0].effectiveReport).toBeNull();
   });
 });
