@@ -51,8 +51,8 @@ const reportSchema = z.object({
   detailingJobId: z.string().max(100).optional(),
   dispatchId: z.string().max(100).optional(),
   clientReportId: z.string().max(100).optional(),
-  /** Scope pair seq this visit was dispatched for (card.assignedPairSeq). */
-  visitSeq: z.number().int().min(0).max(99).optional(),
+  /** Scope pair seq this visit was dispatched for (card.assignedPairSeq, 1-based). */
+  visitSeq: z.number().int().min(1).max(99).optional(),
 
   // Job identification
   detailNo: z.string().max(100).optional(),

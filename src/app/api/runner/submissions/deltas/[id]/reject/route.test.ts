@@ -44,4 +44,14 @@ describe('POST /api/runner/submissions/deltas/[id]/reject', () => {
   it('400 on a bad id', async () => {
     expect((await POST(req({ reason: 'no' }), { params: Promise.resolve({ id: 'x' }) })).status).toBe(400);
   });
+
+  it('500 with a generic message (and a log line) when the database fails', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.getPool.mockRejectedValue(new Error('login failed for user WriteUser'));
+    const res = await POST(req({ reason: 'no' }), { params });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ success: false, error: 'Reject failed' });
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('delta reject'), expect.any(Error));
+    err.mockRestore();
+  });
 });

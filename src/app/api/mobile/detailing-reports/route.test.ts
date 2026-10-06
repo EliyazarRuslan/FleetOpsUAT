@@ -353,6 +353,11 @@ describe('POST /api/mobile/detailing-reports', () => {
       expect(updateOf(pool)!.inputs).toMatchObject({ num_details: 2 });
     });
 
+    it('400s a visit seq below 1 (pair seqs are 1-based)', async () => {
+      expect((await POST(reportReq({ ...CLAIM_PAYLOAD, visitSeq: 0 }))).status).toBe(400);
+      expect(m.create).not.toHaveBeenCalled();
+    });
+
     it('stores the visit seq on the report', async () => {
       m.getPool.mockResolvedValue(makeRoutedPool(() => []));
       expect((await POST(reportReq({ ...CLAIM_PAYLOAD, visitSeq: 2 }))).status).toBe(200);

@@ -31,7 +31,8 @@ type ClaimRow = {
   trip_allowance_total: number | null;
 };
 
-const round2 = (n: number) => Number(n.toFixed(2));
+/** Money is DECIMAL(12,2) SGD — round to cents, never work in cents. */
+export const round2 = (n: number): number => Number(n.toFixed(2));
 
 const STATUS_CHANGED = 'projectRunnerClaim: claim status changed mid-amendment';
 
@@ -43,7 +44,8 @@ function assertRowTouched(result: { rowsAffected: number[] }): void {
   if ((result.rowsAffected[0] ?? 0) === 0) throw new Error(STATUS_CHANGED);
 }
 
-async function loadRates(executor: ClaimExecutor): Promise<Record<string, number>> {
+/** Active rate card as key_name → amount_sgd. */
+export async function loadRates(executor: ClaimExecutor): Promise<Record<string, number>> {
   const r = await executor
     .request()
     .query<{ key_name: string; amount_sgd: number }>(
@@ -67,6 +69,8 @@ export interface ClaimTotalsOptions {
    * and amendmentCount is 0. Identifiers are fixed literals either way.
    */
   legacySchema?: boolean;
+  /** Rate card already loaded by the caller (one SELECT per transaction). */
+  rates?: Record<string, number>;
 }
 
 const SUPERSEDES_COLUMN = ', dr.supersedes_report_id';
@@ -115,7 +119,7 @@ export async function computeClaimTotals(
 ): Promise<ClaimTotals> {
   // Sequential on purpose: the executor may be an sql.Transaction (one
   // connection) and mssql/tedious cannot run concurrent requests on it.
-  const rates = await loadRates(executor);
+  const rates = opts.rates ?? (await loadRates(executor));
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
   const real = await loadEffective(executor, args.jobId, args.mobileUserId, 'real', opts);
   const rows = real.length > 0 ? real : await loadEffective(executor, args.jobId, args.mobileUserId, 'auto', opts);
@@ -357,12 +361,13 @@ async function rewriteClaim(
 export async function projectRunnerClaim(
   executor: ClaimExecutor,
   args: ProjectionArgs,
+  opts: Pick<ClaimTotalsOptions, 'rates'> = {},
 ): Promise<ProjectionOutcome> {
   // Lock the claim row FIRST so concurrent amendments on the same job+CCR
   // queue behind each other before any totals are read.
   const claim = await findClaim(executor, args);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial (and must follow the row lock)
-  const totals = await computeClaimTotals(executor, args);
+  const totals = await computeClaimTotals(executor, args, opts);
   const derived = JSON.stringify(totals.reportIds).slice(0, 400);
 
   if (!claim) {

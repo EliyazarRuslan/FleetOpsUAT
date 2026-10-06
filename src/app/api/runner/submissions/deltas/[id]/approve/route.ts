@@ -28,6 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true });
   } catch (err) {
     if (err instanceof AuthError) return NextResponse.json({ success: false, error: err.message }, { status: err.status });
-    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Approve failed' }, { status: 500 });
+    console.error('[delta approve] failed:', err);
+    return NextResponse.json({ success: false, error: 'Approve failed' }, { status: 500 });
   }
 }

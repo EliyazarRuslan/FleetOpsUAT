@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeClaimTotals, projectRunnerClaim, type ClaimExecutor } from './projectRunnerClaim';
+import { computeClaimTotals, loadRates, projectRunnerClaim, round2, type ClaimExecutor } from './projectRunnerClaim';
 
 type Call = { query: string; inputs: Record<string, unknown> };
 
@@ -325,6 +325,15 @@ describe('projectRunnerClaim', () => {
     expect(calls[0].query).toMatch(/FROM fc_runner_submissions WITH \(UPDLOCK, ROWLOCK\)/);
   });
 
+  it('uses rates handed in instead of loading the rate card again', async () => {
+    const { executor, calls } = makeExecutor((q) =>
+      isRates(q) ? RATES : isEffective(q) ? effective : isClaimLookup(q) ? claimRow('PENDING') : [],
+    );
+    const r = await projectRunnerClaim(executor, ARGS, { rates: { per_detail: 2 } });
+    expect(r).toEqual({ outcome: 'updated', claimId: 7 });
+    expect(calls.some((c) => isRates(c.query))).toBe(false);
+  });
+
   it('legacy NULL status is treated as PENDING', async () => {
     const { executor, calls } = makeExecutor((q) =>
       isRates(q) ? RATES : isEffective(q) ? effective : isClaimLookup(q) ? claimRow(null) : [],
@@ -408,5 +417,19 @@ describe('projectRunnerClaim', () => {
       expect(deltaInsertOf(calls)).toBeUndefined();
       expect(calls.some((c) => /SET amendment_count = @amendment_count/.test(c.query))).toBe(true);
     });
+  });
+});
+
+describe('shared helpers', () => {
+  it('round2 rounds to cents', () => {
+    expect(round2(1.005)).toBe(1); // float: 1.005 is 1.00499…
+    expect(round2(2.675)).toBe(2.67);
+    expect(round2(0.1 + 0.2)).toBe(0.3);
+  });
+
+  it('loadRates reads the active rate card as a key → amount map', async () => {
+    const { executor, calls } = makeExecutor((q) => (isRates(q) ? RATES : []));
+    expect(await loadRates(executor)).toEqual({ per_detail: 2, major_tier_1: 12, major_tier_2: 25 });
+    expect(calls[0].query).toMatch(/active = 1/);
   });
 });

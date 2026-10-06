@@ -2,7 +2,9 @@ import { randomUUID } from 'crypto';
 import { getPool, sql } from '@/lib/db';
 import { logAudit } from '@/server/audit';
 import {
+  loadRates,
   projectRunnerClaim,
+  round2,
   type ClaimExecutor,
   type ProjectionOutcome,
 } from '@/server/claims/projectRunnerClaim';
@@ -86,6 +88,9 @@ type DedupeRow = {
   major_job_claim: string | null;
   total_trip_allowance: number | null;
   supersedes_report_id: string;
+  prev_number_of_detail: number | null;
+  prev_major_job_claim: string | null;
+  prev_total_trip_allowance: number | null;
 };
 
 /** Columns never copied onto the revision row (regenerated or set explicitly). */
@@ -98,7 +103,6 @@ const NOT_COPIED = new Set([
   'failed_at', 'failed_by', 'failure_reason', 'failure_reviewed_at', 'failure_reviewed_by',
 ]);
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const ROUND_2 = (n: number) => Number(n.toFixed(2));
 const ROLLBACK_LOG = '[amendReport] rollback failed:';
 const AUDIT_LOG = '[amendReport] audit failed:';
 
@@ -110,7 +114,7 @@ async function copyableColumns(executor: ClaimExecutor): Promise<string[]> {
   const r = await executor
     .request()
     .query<{ COLUMN_NAME: string }>(
-      "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'detailing_reports'",
+      "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'detailing_reports'",
     );
   columnCache = r.recordset
     .map((c) => c.COLUMN_NAME)
@@ -138,12 +142,15 @@ async function findDeduped(
     .input('client_report_id', sql.NVarChar(100), input.clientReportId)
     .input('report_id', sql.NVarChar(100), input.reportId);
   if (actor.kind === 'MOBILE') req.input('mobile_user_id', sql.NVarChar(100), actor.mobileUserId);
-  const ccrFilter = actor.kind === 'MOBILE' ? 'AND mobile_user_id = @mobile_user_id' : '';
+  const ccrFilter = actor.kind === 'MOBILE' ? 'AND r.mobile_user_id = @mobile_user_id' : '';
   const r = await req.query<DedupeRow>(`
-      SELECT TOP 1 id, number_of_detail, major_job_claim, total_trip_allowance, supersedes_report_id
-      FROM detailing_reports
-      WHERE client_report_id = @client_report_id
-        AND supersedes_report_id = @report_id
+      SELECT TOP 1 r.id, r.number_of_detail, r.major_job_claim, r.total_trip_allowance, r.supersedes_report_id,
+             p.number_of_detail AS prev_number_of_detail, p.major_job_claim AS prev_major_job_claim,
+             p.total_trip_allowance AS prev_total_trip_allowance
+      FROM detailing_reports r
+      INNER JOIN detailing_reports p ON p.id = r.supersedes_report_id
+      WHERE r.client_report_id = @client_report_id
+        AND r.supersedes_report_id = @report_id
         ${ccrFilter}
     `);
   const row = r.recordset[0];
@@ -153,7 +160,11 @@ async function findDeduped(
     supersededReportId: row.supersedes_report_id,
     deduped: true,
     projection: null,
-    previous: { numberOfDetail: 0, majorJobClaim: null, totalTripAllowance: 0 },
+    previous: {
+      numberOfDetail: Number(row.prev_number_of_detail ?? 0),
+      majorJobClaim: row.prev_major_job_claim,
+      totalTripAllowance: Number(row.prev_total_trip_allowance ?? 0),
+    },
     current: {
       numberOfDetail: Number(row.number_of_detail ?? 0),
       majorJobClaim: row.major_job_claim,
@@ -230,18 +241,12 @@ async function computeFigures(
   target: TargetRow & { detailing_job_id: string },
   patch: AmendPatch,
   actor: AmendActor,
+  rates: Record<string, number>,
 ): Promise<ClaimFigures> {
-  const r = await executor
-    .request()
-    .query<{ key_name: string; amount_sgd: number }>(
-      'SELECT key_name, amount_sgd FROM fc_runner_rates WHERE active = 1',
-    );
-  const rates = Object.fromEntries(r.recordset.map((row) => [row.key_name, Number(row.amount_sgd)]));
   const perDetail = rates.per_detail ?? 0;
   const requested = patch.majorJobClaim === undefined ? target.major_job_claim : patch.majorJobClaim;
-  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
   const majorJobClaim = await gateMobileTier(executor, actor, target, requested);
-  const totalTripAllowance = ROUND_2(
+  const totalTripAllowance = round2(
     patch.numberOfDetail * perDetail + sumTiers(majorJobClaim, rates).amount,
   );
   return { numberOfDetail: patch.numberOfDetail, majorJobClaim, totalTripAllowance };
@@ -308,7 +313,9 @@ async function resolveCcrEmail(
     .request()
     .input('id', sql.NVarChar(100), mobileUserId)
     .query<{ email: string | null }>('SELECT email FROM mobile_users WHERE id = @id');
-  return r.recordset[0]?.email ?? '';
+  const email = r.recordset[0]?.email;
+  if (!email) throw new AmendError('CCR account not found for this report', 409);
+  return email;
 }
 
 /** Everything that must succeed or fail together; runs inside the open transaction. */
@@ -318,7 +325,9 @@ async function runAmendment(
 ): Promise<{ target: TargetRow; newId: string; figures: ClaimFigures; projection: ProjectionOutcome }> {
   const target = await loadTarget(executor, input.reportId, input.actor);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
-  const figures = await computeFigures(executor, target, input.patch, input.actor);
+  const rates = await loadRates(executor);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const figures = await computeFigures(executor, target, input.patch, input.actor, rates);
   const newId = randomUUID();
   await insertRevision(executor, { newId, target, figures, input });
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
@@ -332,7 +341,7 @@ async function runAmendment(
     ccrEmail,
     reason: input.changeReason,
     reportId: newId,
-  });
+  }, { rates });
   return { target, newId, figures, projection };
 }
 
