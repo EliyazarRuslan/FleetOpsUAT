@@ -210,6 +210,7 @@ const UNGATED_ACTION_ROLES: Record<string, string[]> = {
   // incentives CCR/SRT claim decisions — /incentives nav list
   'incentives::ccr-approve': ['super_admin', 'branch_manager', 'finance', 'cce'],
   'incentives::ccr-reject': ['super_admin', 'branch_manager', 'finance', 'cce'],
+  'incentives::ccr-amend': ['super_admin', 'branch_manager', 'cce'],
   'incentives::srt-approve': ['super_admin', 'branch_manager', 'finance', 'cce'],
   'incentives::srt-reject': ['super_admin', 'branch_manager', 'finance', 'cce'],
 };

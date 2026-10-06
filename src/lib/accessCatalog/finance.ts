@@ -59,6 +59,7 @@ export const FINANCE_MODULES: AccessModule[] = [
   { module: 'incentives', label: 'Incentives', group: 'finance', navHref: '/incentives', fields: [], actions: [
     { key: 'ccr-approve', label: 'Approve CCR Claim', sensitive: true },
     { key: 'ccr-reject', label: 'Reject CCR Claim', sensitive: true },
+    { key: 'ccr-amend', label: 'Amend CCR Claim', sensitive: true },
     { key: 'srt-approve', label: 'Approve SRT Claim', sensitive: true },
     { key: 'srt-reject', label: 'Reject SRT Claim', sensitive: true },
     { key: 'ledger-approve', label: 'Approve Ledger Entry', sensitive: true },
