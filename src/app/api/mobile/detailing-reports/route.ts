@@ -19,6 +19,7 @@ import { splitExpenseClaims, type FiledExpenseRow } from '@/server/mobile/expens
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
 import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
 import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
+import { sumTiers } from '@/server/claims/tiers';
 import { recordJobAction } from '@/server/detailing/jobActions';
 import {
   normalizeWorkshopScopes,
@@ -357,51 +358,6 @@ function parseSafeDate(raw: string | null | undefined): Date | null {
     if (!isNaN(d.getTime())) return d;
   }
   return null;
-}
-
-/**
- * Sum every tier amount the CCE ticked. Each tier maps to a configurable rate
- * in fc_runner_rates (major_tier_1=12, major_tier_2=25, major_tier_3=40 by
- * default). Multiple selections add up — "12,25" → $37 added.
- *
- * Returns `{ amount, label }` where label is a CSV of tier slugs (e.g.
- * "TIER_1+TIER_2") for audit, or null if nothing selected.
- */
-function sumTiers(
-  raw: string | null,
-  rates: Record<string, number>,
-): { amount: number; label: string | null } {
-  if (!raw) return { amount: 0, label: null };
-  const amounts = raw
-    .split(',')
-    .map((s) => parseInt(s.trim(), 10))
-    .filter((n) => Number.isFinite(n) && n > 0);
-  if (amounts.length === 0) return { amount: 0, label: null };
-
-  const tierFor = (
-    n: number,
-  ): { key: string; slug: 'TIER_1' | 'TIER_2' | 'TIER_SRT' | 'TIER_3' } | null => {
-    if (n >= 40) return { key: 'major_tier_3', slug: 'TIER_3' };
-    // SRT-only tier ($32) on Recovery/Breakdown jobs — sits between tier 2
-    // and 3. Missing rate row falls back to the sent amount below.
-    if (n >= 32) return { key: 'major_tier_srt', slug: 'TIER_SRT' };
-    if (n >= 25) return { key: 'major_tier_2', slug: 'TIER_2' };
-    if (n >= 12) return { key: 'major_tier_1', slug: 'TIER_1' };
-    return null;
-  };
-
-  let total = 0;
-  const slugs: string[] = [];
-  for (const n of amounts) {
-    const t = tierFor(n);
-    if (!t) continue;
-    total += rates[t.key] ?? n;
-    slugs.push(t.slug);
-  }
-  return {
-    amount: Number(total.toFixed(2)),
-    label: slugs.length > 0 ? slugs.join('+') : null,
-  };
 }
 
 export async function POST(request: NextRequest) {
