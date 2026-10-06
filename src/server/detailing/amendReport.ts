@@ -1,0 +1,336 @@
+import { randomUUID } from 'crypto';
+import { getPool, sql } from '@/lib/db';
+import { logAudit } from '@/server/audit';
+import {
+  projectRunnerClaim,
+  type ClaimExecutor,
+  type ProjectionOutcome,
+} from '@/server/claims/projectRunnerClaim';
+import { sumTiers } from '@/server/claims/tiers';
+
+/**
+ * Amend a filed detailing report's claim figures.
+ *
+ * Nothing is overwritten: a new detailing_reports row is inserted as a copy of
+ * the target with the patch applied and `supersedes_report_id` pointing back;
+ * the target gets `superseded_at`. The (job, CCR) claim row is re-projected
+ * on the same transaction (PENDING → rewritten, APPROVED → PENDING delta,
+ * REJECTED → reopened). Spec: docs/superpowers/specs/2026-10-06-claim-amendments-design.md
+ */
+
+export type AmendActor =
+  | { kind: 'MOBILE'; mobileUserId: string; email: string }
+  | { kind: 'WEB'; userId: number; email: string; fullName?: string };
+
+export interface AmendPatch {
+  numberOfDetail: number;
+  /** Tier CSV as the mobile form sends it ("12", "25", "40", "32"); undefined keeps the target's. */
+  majorJobClaim?: string | null;
+  /** undefined keeps the target's remarks. */
+  remarks?: string | null;
+}
+
+export interface AmendInput {
+  reportId: string;
+  actor: AmendActor;
+  patch: AmendPatch;
+  changeReason: string;
+  /** Mobile idempotency key; a repeat returns the existing amendment. */
+  clientReportId?: string;
+}
+
+export interface ClaimFigures {
+  numberOfDetail: number;
+  majorJobClaim: string | null;
+  totalTripAllowance: number;
+}
+
+export interface AmendResult {
+  reportId: string;
+  supersededReportId: string;
+  previous: ClaimFigures;
+  current: ClaimFigures;
+  projection: ProjectionOutcome | null;
+  deduped: boolean;
+}
+
+export class AmendError extends Error {
+  constructor(
+    message: string,
+    public readonly status: 403 | 404 | 409,
+  ) {
+    super(message);
+    this.name = 'AmendError';
+  }
+}
+
+type TargetRow = {
+  id: string;
+  detailing_job_id: string | null;
+  mobile_user_id: string;
+  number_of_detail: number | null;
+  major_job_claim: string | null;
+  total_trip_allowance: number | null;
+  visit_seq: number | null;
+  superseded_at: Date | null;
+  auto_claimed: number | boolean | null;
+};
+
+type DedupeRow = {
+  id: string;
+  number_of_detail: number | null;
+  major_job_claim: string | null;
+  total_trip_allowance: number | null;
+  supersedes_report_id: string;
+};
+
+/** Columns never copied onto the revision row (regenerated or set explicitly). */
+const NOT_COPIED = new Set([
+  'id', 'submitted_at', 'created_at', 'updated_at',
+  'number_of_detail', 'major_job_claim', 'total_trip_allowance', 'remarks',
+  'supersedes_report_id', 'superseded_at', 'change_reason', 'amended_by', 'amended_via',
+  'client_report_id', 'auto_claimed',
+]);
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const ROUND_2 = (n: number) => Number(n.toFixed(2));
+const ROLLBACK_LOG = '[amendReport] rollback failed:';
+const AUDIT_LOG = '[amendReport] audit failed:';
+
+let columnCache: string[] | null = null;
+
+/** Copyable column names from the catalog, cached per process. Identifiers come from the sys catalog, never from input. */
+async function copyableColumns(executor: ClaimExecutor): Promise<string[]> {
+  if (columnCache) return columnCache;
+  const r = await executor
+    .request()
+    .query<{ COLUMN_NAME: string }>(
+      "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'detailing_reports'",
+    );
+  columnCache = r.recordset
+    .map((c) => c.COLUMN_NAME)
+    .filter((c) => IDENT.test(c) && !NOT_COPIED.has(c));
+  return columnCache;
+}
+
+/** Test seam. */
+export function resetColumnCache(): void {
+  columnCache = null;
+}
+
+/** A repeated mobile submission returns the amendment it already produced. */
+async function findDeduped(
+  executor: ClaimExecutor,
+  clientReportId: string,
+): Promise<AmendResult | null> {
+  const r = await executor
+    .request()
+    .input('client_report_id', sql.NVarChar(100), clientReportId)
+    .query<DedupeRow>(`
+      SELECT TOP 1 id, number_of_detail, major_job_claim, total_trip_allowance, supersedes_report_id
+      FROM detailing_reports
+      WHERE client_report_id = @client_report_id AND supersedes_report_id IS NOT NULL
+    `);
+  const row = r.recordset[0];
+  if (!row) return null;
+  return {
+    reportId: row.id,
+    supersededReportId: row.supersedes_report_id,
+    deduped: true,
+    projection: null,
+    previous: { numberOfDetail: 0, majorJobClaim: null, totalTripAllowance: 0 },
+    current: {
+      numberOfDetail: Number(row.number_of_detail ?? 0),
+      majorJobClaim: row.major_job_claim,
+      totalTripAllowance: Number(row.total_trip_allowance ?? 0),
+    },
+  };
+}
+
+/** Lock and validate the target row; every rejection maps to an HTTP status. */
+async function loadTarget(
+  executor: ClaimExecutor,
+  reportId: string,
+  actor: AmendActor,
+): Promise<TargetRow & { detailing_job_id: string }> {
+  const r = await executor
+    .request()
+    .input('id', sql.NVarChar(100), reportId)
+    .query<TargetRow>(`
+      SELECT id, detailing_job_id, mobile_user_id, number_of_detail, major_job_claim,
+             total_trip_allowance, visit_seq, superseded_at, auto_claimed
+      FROM detailing_reports WITH (UPDLOCK, ROWLOCK)
+      WHERE id = @id
+    `);
+  const target = r.recordset[0];
+  if (!target) throw new AmendError('Report not found', 404);
+  if (target.superseded_at) {
+    throw new AmendError('This report was already amended — reload and amend the latest version', 409);
+  }
+  if (actor.kind === 'MOBILE' && actor.mobileUserId !== target.mobile_user_id) {
+    throw new AmendError('You can only amend your own report', 403);
+  }
+  if (!target.detailing_job_id) throw new AmendError('Report is not linked to a job', 409);
+  return { ...target, detailing_job_id: target.detailing_job_id };
+}
+
+/** Trip allowance = $2 × details + tier money, from the active rate card. */
+async function computeFigures(
+  executor: ClaimExecutor,
+  target: TargetRow,
+  patch: AmendPatch,
+): Promise<ClaimFigures> {
+  const r = await executor
+    .request()
+    .query<{ key_name: string; amount_sgd: number }>(
+      'SELECT key_name, amount_sgd FROM fc_runner_rates WHERE active = 1',
+    );
+  const rates = Object.fromEntries(r.recordset.map((row) => [row.key_name, Number(row.amount_sgd)]));
+  const perDetail = rates.per_detail ?? 0;
+  const majorJobClaim = patch.majorJobClaim === undefined ? target.major_job_claim : patch.majorJobClaim;
+  const totalTripAllowance = ROUND_2(
+    patch.numberOfDetail * perDetail + sumTiers(majorJobClaim, rates).amount,
+  );
+  return { numberOfDetail: patch.numberOfDetail, majorJobClaim, totalTripAllowance };
+}
+
+type RevisionArgs = {
+  newId: string;
+  target: TargetRow;
+  figures: ClaimFigures;
+  input: AmendInput;
+};
+
+/** INSERT … SELECT: copy the target row, overlay the patch, link back. */
+async function insertRevision(executor: ClaimExecutor, args: RevisionArgs): Promise<void> {
+  const { newId, target, figures, input } = args;
+  const columns = await copyableColumns(executor);
+  const cols = columns.map((c) => `[${c}]`).join(', ');
+  const remarksSql = input.patch.remarks === undefined ? '[remarks]' : '@remarks';
+  const req = executor
+    .request()
+    .input('new_id', sql.NVarChar(100), newId)
+    .input('target', sql.NVarChar(100), target.id)
+    .input('number_of_detail', sql.Int, figures.numberOfDetail)
+    .input('major_job_claim', sql.NVarChar(50), figures.majorJobClaim)
+    .input('total_trip_allowance', sql.Decimal(12, 2), figures.totalTripAllowance)
+    .input('change_reason', sql.NVarChar(500), input.changeReason)
+    .input('amended_by', sql.NVarChar(255), input.actor.email)
+    .input('amended_via', sql.VarChar(10), input.actor.kind)
+    .input('client_report_id', sql.NVarChar(100), input.clientReportId ?? null);
+  if (input.patch.remarks !== undefined) req.input('remarks', sql.NVarChar(2000), input.patch.remarks);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  await req.query(`
+      INSERT INTO detailing_reports (
+        [id], ${cols}, [number_of_detail], [major_job_claim], [total_trip_allowance], [remarks],
+        [supersedes_report_id], [change_reason], [amended_by], [amended_via], [client_report_id], [auto_claimed],
+        [submitted_at], [created_at], [updated_at]
+      )
+      SELECT @new_id, ${cols}, @number_of_detail, @major_job_claim, @total_trip_allowance, ${remarksSql},
+             @target, @change_reason, @amended_by, @amended_via, @client_report_id, 0,
+             GETDATE(), GETDATE(), GETDATE()
+      FROM detailing_reports WHERE id = @target
+  `);
+}
+
+async function stampSuperseded(executor: ClaimExecutor, targetId: string): Promise<void> {
+  await executor
+    .request()
+    .input('id', sql.NVarChar(100), targetId)
+    .query(`
+      UPDATE detailing_reports
+      SET superseded_at = GETDATE()
+      WHERE id = @id AND superseded_at IS NULL
+    `);
+}
+
+/** The projection keys the claim on the CCR's email; a WEB actor is not the CCR. */
+async function resolveCcrEmail(
+  executor: ClaimExecutor,
+  actor: AmendActor,
+  mobileUserId: string,
+): Promise<string> {
+  if (actor.kind === 'MOBILE') return actor.email;
+  const r = await executor
+    .request()
+    .input('id', sql.NVarChar(100), mobileUserId)
+    .query<{ email: string | null }>('SELECT email FROM mobile_users WHERE id = @id');
+  return r.recordset[0]?.email ?? '';
+}
+
+/** Everything that must succeed or fail together; runs inside the open transaction. */
+async function runAmendment(
+  executor: ClaimExecutor,
+  input: AmendInput,
+): Promise<{ target: TargetRow; newId: string; figures: ClaimFigures; projection: ProjectionOutcome }> {
+  const target = await loadTarget(executor, input.reportId, input.actor);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const figures = await computeFigures(executor, target, input.patch);
+  const newId = randomUUID();
+  await insertRevision(executor, { newId, target, figures, input });
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  await stampSuperseded(executor, target.id);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const ccrEmail = await resolveCcrEmail(executor, input.actor, target.mobile_user_id);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const projection = await projectRunnerClaim(executor, {
+    jobId: target.detailing_job_id,
+    mobileUserId: target.mobile_user_id,
+    ccrEmail,
+    reason: input.changeReason,
+    reportId: newId,
+  });
+  return { target, newId, figures, projection };
+}
+
+function auditAmendment(input: AmendInput, target: TargetRow, newId: string): void {
+  const { actor } = input;
+  const isWeb = actor.kind === 'WEB';
+  logAudit({
+    userId: isWeb ? actor.userId : 0,
+    userEmail: actor.email,
+    userName: isWeb ? actor.fullName || actor.email : actor.email,
+    action: 'UPDATE',
+    module: 'incentives',
+    recordTable: 'detailing_reports',
+    recordId: target.id,
+    fieldName: 'number_of_detail',
+    oldValue: String(target.number_of_detail ?? 0),
+    newValue: String(input.patch.numberOfDetail),
+    summary: `Amended claim on report ${target.id} → ${newId} (${actor.kind}): ${input.changeReason}`,
+  }).catch((e) => console.error(AUDIT_LOG, e));
+}
+
+export async function amendDetailingReport(input: AmendInput): Promise<AmendResult> {
+  const pool = await getPool();
+  if (input.clientReportId) {
+    const deduped = await findDeduped(pool, input.clientReportId);
+    if (deduped) return deduped;
+  }
+
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  const executor: ClaimExecutor = { request: () => new sql.Request(tx) };
+  let done: Awaited<ReturnType<typeof runAmendment>>;
+  try {
+    done = await runAmendment(executor, input);
+    await tx.commit();
+  } catch (err) {
+    await tx.rollback().catch((e) => console.error(ROLLBACK_LOG, e));
+    throw err;
+  }
+
+  const { target, newId, figures, projection } = done;
+  auditAmendment(input, target, newId);
+  return {
+    reportId: newId,
+    supersededReportId: target.id,
+    deduped: false,
+    previous: {
+      numberOfDetail: Number(target.number_of_detail ?? 0),
+      majorJobClaim: target.major_job_claim,
+      totalTripAllowance: Number(target.total_trip_allowance ?? 0),
+    },
+    current: figures,
+    projection,
+  };
+}

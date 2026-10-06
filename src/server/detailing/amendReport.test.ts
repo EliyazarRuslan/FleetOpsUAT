@@ -1,0 +1,230 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const txSpies = vi.hoisted(() => ({
+  begin: vi.fn(),
+  commit: vi.fn(),
+  rollback: vi.fn().mockResolvedValue(undefined),
+}));
+const m = vi.hoisted(() => ({
+  getPool: vi.fn(),
+  projectRunnerClaim: vi.fn(),
+  logAudit: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('@/lib/db', () => {
+  class Transaction {
+    constructor(public pool: { request: () => unknown }) {}
+    begin = txSpies.begin;
+    commit = txSpies.commit;
+    rollback = txSpies.rollback;
+  }
+  class Request {
+    constructor(tx: { pool: { request: () => unknown } }) {
+      return tx.pool.request() as never;
+    }
+  }
+  const type = (name: string) => () => name;
+  return {
+    getPool: m.getPool,
+    sql: {
+      Transaction,
+      Request,
+      NVarChar: type('nvarchar'),
+      VarChar: type('varchar'),
+      Decimal: type('decimal'),
+      Int: 'int',
+      Bit: 'bit',
+      DateTime: 'datetime',
+      MAX: 'max',
+    },
+  };
+});
+vi.mock('@/server/claims/projectRunnerClaim', () => ({ projectRunnerClaim: m.projectRunnerClaim }));
+vi.mock('@/server/audit', () => ({ logAudit: m.logAudit }));
+
+import { amendDetailingReport, AmendError, resetColumnCache } from './amendReport';
+
+type Call = { query: string; inputs: Record<string, unknown> };
+
+function makePool(route: (q: string, inputs: Record<string, unknown>) => unknown[]) {
+  const calls: Call[] = [];
+  const request = () => {
+    const inputs: Record<string, unknown> = {};
+    const req = {
+      input(name: string, _t: unknown, v?: unknown) {
+        inputs[name] = v === undefined ? _t : v;
+        return req;
+      },
+      query: async (q: string) => {
+        calls.push({ query: q, inputs });
+        return { recordset: route(q, inputs), rowsAffected: [1] };
+      },
+    };
+    return req;
+  };
+  return { pool: { request } as never, calls };
+}
+
+const TARGET = {
+  id: 'r1',
+  detailing_job_id: 'J1',
+  mobile_user_id: 'U1',
+  number_of_detail: 1,
+  major_job_claim: null,
+  total_trip_allowance: 2,
+  visit_seq: 1,
+  superseded_at: null,
+  auto_claimed: 0,
+};
+const isTarget = (q: string) => q.includes('FROM detailing_reports WITH (UPDLOCK, ROWLOCK)');
+const isColumns = (q: string) => q.includes('INFORMATION_SCHEMA.COLUMNS');
+const isRates = (q: string) => q.includes('FROM fc_runner_rates');
+const isDedupe = (q: string) => q.includes('client_report_id = @client_report_id');
+const isEmailLookup = (q: string) => q.includes('FROM mobile_users');
+const COLUMNS = [
+  'id', 'detailing_job_id', 'mobile_user_id', 'vehicle_number', 'number_of_detail', 'major_job_claim',
+  'total_trip_allowance', 'remarks', 'visit_seq', 'detail_date', 'submitted_at', 'created_at', 'updated_at',
+  'supersedes_report_id', 'superseded_at', 'change_reason', 'amended_by', 'amended_via', 'client_report_id',
+  'auto_claimed',
+].map((c) => ({ COLUMN_NAME: c }));
+const WEB = { kind: 'WEB' as const, userId: 3, email: 'cce@gb.com', fullName: 'CCE One' };
+const MOBILE = { kind: 'MOBILE' as const, mobileUserId: 'U1', email: 'yusni@gb.com' };
+const happyRoute = (q: string) =>
+  isTarget(q) ? [TARGET]
+    : isColumns(q) ? COLUMNS
+      : isRates(q) ? [{ key_name: 'per_detail', amount_sgd: 2 }]
+        : isDedupe(q) ? []
+          : isEmailLookup(q) ? [{ email: 'yusni@gb.com' }]
+            : [];
+
+describe('amendDetailingReport', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetColumnCache();
+    m.projectRunnerClaim.mockResolvedValue({ outcome: 'updated', claimId: 7 });
+  });
+
+  it('inserts the revision, stamps the target, reprojects and audits — all on one transaction', async () => {
+    const { pool, calls } = makePool(happyRoute);
+    m.getPool.mockResolvedValue(pool);
+    const r = await amendDetailingReport({
+      reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 2 }, changeReason: 'customer added a second car',
+    });
+    expect(r).toMatchObject({
+      supersededReportId: 'r1',
+      deduped: false,
+      previous: { numberOfDetail: 1, totalTripAllowance: 2 },
+      current: { numberOfDetail: 2, totalTripAllowance: 4 },
+      projection: { outcome: 'updated' },
+    });
+    expect(r.reportId).not.toBe('r1');
+    const insert = calls.find((c) => /INSERT INTO detailing_reports/.test(c.query))!;
+    expect(insert.inputs).toMatchObject({
+      target: 'r1', number_of_detail: 2, total_trip_allowance: 4,
+      change_reason: 'customer added a second car', amended_by: 'yusni@gb.com', amended_via: 'MOBILE',
+    });
+    expect(insert.query).toMatch(/\[vehicle_number\]/); // copyable columns are carried over
+    expect(insert.query).not.toMatch(/\[submitted_at\],\s*\[submitted_at\]/); // not copied: regenerated
+    expect(insert.query).toMatch(/supersedes_report_id/);
+    const stamp = calls.find((c) => /UPDATE detailing_reports\s+SET superseded_at = GETDATE\(\)/.test(c.query))!;
+    expect(stamp.inputs).toMatchObject({ id: 'r1' });
+    expect(calls.findIndex((c) => isTarget(c.query)))
+      .toBeLessThan(calls.findIndex((c) => /INSERT INTO detailing_reports/.test(c.query)));
+    expect(m.projectRunnerClaim).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        jobId: 'J1', mobileUserId: 'U1', ccrEmail: 'yusni@gb.com',
+        reason: 'customer added a second car', reportId: r.reportId,
+      }),
+    );
+    expect(txSpies.begin).toHaveBeenCalled();
+    expect(txSpies.commit).toHaveBeenCalled();
+    expect(txSpies.rollback).not.toHaveBeenCalled();
+    expect(m.logAudit).toHaveBeenCalledWith(expect.objectContaining({
+      recordTable: 'detailing_reports', recordId: 'r1', fieldName: 'number_of_detail', oldValue: '1', newValue: '2',
+    }));
+  });
+
+  it('WEB actor: resolves the CCR email from mobile_users for the projection', async () => {
+    const { pool } = makePool(happyRoute);
+    m.getPool.mockResolvedValue(pool);
+    await amendDetailingReport({
+      reportId: 'r1', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction by CCE',
+    });
+    expect(m.projectRunnerClaim).toHaveBeenCalledWith(
+      expect.anything(), expect.objectContaining({ ccrEmail: 'yusni@gb.com' }),
+    );
+    expect(m.logAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 3, userEmail: 'cce@gb.com', userName: 'CCE One' }),
+    );
+  });
+
+  it('keeps the tier when the patch omits it and recomputes the trip allowance from rates', async () => {
+    const { pool, calls } = makePool((q) =>
+      isTarget(q) ? [{ ...TARGET, major_job_claim: '25', total_trip_allowance: 27 }]
+        : isRates(q) ? [{ key_name: 'per_detail', amount_sgd: 2 }, { key_name: 'major_tier_2', amount_sgd: 25 }]
+          : happyRoute(q));
+    m.getPool.mockResolvedValue(pool);
+    const r = await amendDetailingReport({
+      reportId: 'r1', actor: WEB, patch: { numberOfDetail: 3 }, changeReason: 'three cars on site',
+    });
+    expect(r.current).toEqual({ numberOfDetail: 3, majorJobClaim: '25', totalTripAllowance: 31 });
+    expect(calls.find((c) => /INSERT INTO detailing_reports/.test(c.query))!.inputs)
+      .toMatchObject({ major_job_claim: '25', total_trip_allowance: 31 });
+  });
+
+  it('409 when the target was already superseded', async () => {
+    const { pool } = makePool((q) => (isTarget(q) ? [{ ...TARGET, superseded_at: new Date() }] : []));
+    m.getPool.mockResolvedValue(pool);
+    await expect(amendDetailingReport({
+      reportId: 'r1', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+    })).rejects.toMatchObject({ status: 409 });
+    expect(txSpies.rollback).toHaveBeenCalled();
+  });
+
+  it("403 when a mobile user amends another CCR's report", async () => {
+    const { pool } = makePool((q) => (isTarget(q) ? [TARGET] : []));
+    m.getPool.mockResolvedValue(pool);
+    await expect(amendDetailingReport({
+      reportId: 'r1', actor: { ...MOBILE, mobileUserId: 'U2' }, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+    })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('404 when the report does not exist', async () => {
+    const { pool } = makePool(() => []);
+    m.getPool.mockResolvedValue(pool);
+    await expect(amendDetailingReport({
+      reportId: 'nope', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+    })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('returns the existing amendment on a repeated clientReportId without opening a transaction', async () => {
+    const { pool, calls } = makePool((q) => (isDedupe(q)
+      ? [{ id: 'r2', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: 'r1' }]
+      : []));
+    m.getPool.mockResolvedValue(pool);
+    const r = await amendDetailingReport({
+      reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+      clientReportId: '3f0b1c2e-5d4a-4f6e-8a9b-0c1d2e3f4a5b',
+    });
+    expect(r).toMatchObject({ reportId: 'r2', supersededReportId: 'r1', deduped: true, projection: null });
+    expect(calls.some((c) => /INSERT INTO detailing_reports/.test(c.query))).toBe(false);
+    expect(txSpies.begin).not.toHaveBeenCalled();
+  });
+
+  it('rolls back when the projection throws', async () => {
+    const { pool } = makePool(happyRoute);
+    m.getPool.mockResolvedValue(pool);
+    m.projectRunnerClaim.mockRejectedValue(new Error('boom'));
+    await expect(amendDetailingReport({
+      reportId: 'r1', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+    })).rejects.toThrow('boom');
+    expect(txSpies.rollback).toHaveBeenCalled();
+    expect(txSpies.commit).not.toHaveBeenCalled();
+  });
+
+  it('AmendError exposes a stable name and status', () => {
+    const e = new AmendError('x', 409);
+    expect(e.name).toBe('AmendError');
+    expect(e.status).toBe(409);
+  });
+});
