@@ -96,6 +96,10 @@ type DedupeRow = {
 /** Columns never copied onto the revision row (regenerated or set explicitly). */
 const NOT_COPIED = new Set([
   'id', 'submitted_at', 'created_at', 'updated_at',
+  // Set explicitly: the revision keeps the ORIGINAL report day. A null-dated
+  // original falls back to its submit day, so its money never moves to the
+  // day the amendment was filed.
+  'detail_date',
   'number_of_detail', 'major_job_claim', 'total_trip_allowance', 'remarks',
   'supersedes_report_id', 'superseded_at', 'change_reason', 'amended_by', 'amended_via',
   'client_report_id', 'auto_claimed',
@@ -280,11 +284,13 @@ async function insertRevision(executor: ClaimExecutor, args: RevisionArgs): Prom
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
   await req.query(`
       INSERT INTO detailing_reports (
-        [id], ${cols}, [number_of_detail], [major_job_claim], [total_trip_allowance], [remarks],
+        [id], ${cols}, [detail_date],
+        [number_of_detail], [major_job_claim], [total_trip_allowance], [remarks],
         [supersedes_report_id], [change_reason], [amended_by], [amended_via], [client_report_id], [auto_claimed],
         [submitted_at], [created_at], [updated_at]
       )
-      SELECT @new_id, ${cols}, @number_of_detail, @major_job_claim, @total_trip_allowance, ${remarksSql},
+      SELECT @new_id, ${cols}, COALESCE([detail_date], CAST([submitted_at] AS DATE)),
+             @number_of_detail, @major_job_claim, @total_trip_allowance, ${remarksSql},
              @target, @change_reason, @amended_by, @amended_via, @client_report_id, 0,
              GETDATE(), GETDATE(), GETDATE()
       FROM detailing_reports WHERE id = @target

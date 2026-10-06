@@ -392,6 +392,19 @@ describe('amendDetailingReport', () => {
     expect(copied.query).toMatch(/@total_trip_allowance, \[remarks\],/);
   });
 
+  it('keeps the original report day: detail_date is set explicitly, never copied as-is', async () => {
+    const { pool, calls } = makePool(happyRoute);
+    m.getPool.mockResolvedValue(pool);
+    await amendDetailingReport({
+      reportId: 'r1', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction by CCE',
+    });
+    const insert = calls.find((c) => /INSERT INTO detailing_reports/.test(c.query))!;
+    expect(insert.query).toMatch(/COALESCE\(\[detail_date\], CAST\(\[submitted_at\] AS DATE\)\)/);
+    // Exactly one [detail_date] in the column list (the explicit one) — not also in the generic copy list.
+    expect(insert.query.match(/\[detail_date\]/g)).toHaveLength(2); // column list + the COALESCE source
+    expect(insert.query).not.toMatch(/\[detail_date\],\s*\[submitted_at\]/);
+  });
+
   it('AmendError exposes a stable name and status', () => {
     const e = new AmendError('x', 409);
     expect(e.name).toBe('AmendError');
