@@ -207,8 +207,44 @@ describe('amendDetailingReport', () => {
       clientReportId: '3f0b1c2e-5d4a-4f6e-8a9b-0c1d2e3f4a5b',
     });
     expect(r).toMatchObject({ reportId: 'r2', supersededReportId: 'r1', deduped: true, projection: null });
+    const dedupe = calls.find((c) => isDedupe(c.query))!;
+    expect(dedupe.inputs).toMatchObject({ report_id: 'r1', mobile_user_id: 'U1' });
+    expect(dedupe.query).toMatch(/supersedes_report_id = @report_id/);
+    expect(dedupe.query).toMatch(/mobile_user_id = @mobile_user_id/);
     expect(calls.some((c) => /INSERT INTO detailing_reports/.test(c.query))).toBe(false);
     expect(txSpies.begin).not.toHaveBeenCalled();
+  });
+
+  it('does not dedupe when the stored amendment with that clientReportId supersedes a different report', async () => {
+    // The DB filters on supersedes_report_id = @report_id; the stored row is for r0, so r1 gets no match.
+    const stored = { id: 'r2', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: 'r0' };
+    const { pool, calls } = makePool((q, inputs) =>
+      isDedupe(q) ? (inputs.report_id === 'r0' ? [stored] : []) : happyRoute(q));
+    m.getPool.mockResolvedValue(pool);
+    const r = await amendDetailingReport({
+      reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+      clientReportId: '3f0b1c2e-5d4a-4f6e-8a9b-0c1d2e3f4a5b',
+    });
+    expect(r).toMatchObject({ supersededReportId: 'r1', deduped: false, projection: { outcome: 'updated' } });
+    expect(r.reportId).not.toBe('r2');
+    expect(calls.find((c) => isDedupe(c.query))!.inputs).toMatchObject({ report_id: 'r1', mobile_user_id: 'U1' });
+    expect(calls.some((c) => /INSERT INTO detailing_reports/.test(c.query))).toBe(true);
+    expect(txSpies.begin).toHaveBeenCalled();
+  });
+
+  it('WEB actor dedupe is scoped to the report but not to a CCR', async () => {
+    const { pool, calls } = makePool((q) => (isDedupe(q)
+      ? [{ id: 'r2', number_of_detail: 2, major_job_claim: null, total_trip_allowance: 4, supersedes_report_id: 'r1' }]
+      : []));
+    m.getPool.mockResolvedValue(pool);
+    await amendDetailingReport({
+      reportId: 'r1', actor: WEB, patch: { numberOfDetail: 2 }, changeReason: 'late correction',
+      clientReportId: '3f0b1c2e-5d4a-4f6e-8a9b-0c1d2e3f4a5b',
+    });
+    const dedupe = calls.find((c) => isDedupe(c.query))!;
+    expect(dedupe.inputs).toMatchObject({ report_id: 'r1' });
+    expect(dedupe.inputs).not.toHaveProperty('mobile_user_id');
+    expect(dedupe.query).not.toMatch(/mobile_user_id = @mobile_user_id/);
   });
 
   it('rolls back when the projection throws', async () => {

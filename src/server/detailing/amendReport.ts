@@ -117,18 +117,28 @@ export function resetColumnCache(): void {
   columnCache = null;
 }
 
-/** A repeated mobile submission returns the amendment it already produced. */
+/**
+ * A repeated mobile submission returns the amendment it already produced.
+ * Scoped to the requested report (and, for a mobile actor, to that CCR) so a
+ * reused client id can never surface someone else's amendment.
+ */
 async function findDeduped(
   executor: ClaimExecutor,
-  clientReportId: string,
+  input: AmendInput & { clientReportId: string },
 ): Promise<AmendResult | null> {
-  const r = await executor
+  const { actor } = input;
+  const req = executor
     .request()
-    .input('client_report_id', sql.NVarChar(100), clientReportId)
-    .query<DedupeRow>(`
+    .input('client_report_id', sql.NVarChar(100), input.clientReportId)
+    .input('report_id', sql.NVarChar(100), input.reportId);
+  if (actor.kind === 'MOBILE') req.input('mobile_user_id', sql.NVarChar(100), actor.mobileUserId);
+  const ccrFilter = actor.kind === 'MOBILE' ? 'AND mobile_user_id = @mobile_user_id' : '';
+  const r = await req.query<DedupeRow>(`
       SELECT TOP 1 id, number_of_detail, major_job_claim, total_trip_allowance, supersedes_report_id
       FROM detailing_reports
-      WHERE client_report_id = @client_report_id AND supersedes_report_id IS NOT NULL
+      WHERE client_report_id = @client_report_id
+        AND supersedes_report_id = @report_id
+        ${ccrFilter}
     `);
   const row = r.recordset[0];
   if (!row) return null;
@@ -303,7 +313,7 @@ function auditAmendment(input: AmendInput, target: TargetRow, newId: string): vo
 export async function amendDetailingReport(input: AmendInput): Promise<AmendResult> {
   const pool = await getPool();
   if (input.clientReportId) {
-    const deduped = await findDeduped(pool, input.clientReportId);
+    const deduped = await findDeduped(pool, { ...input, clientReportId: input.clientReportId });
     if (deduped) return deduped;
   }
 
