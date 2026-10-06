@@ -81,10 +81,11 @@ export async function computeClaimTotals(
   executor: ClaimExecutor,
   args: { jobId: string; mobileUserId: string },
 ): Promise<ClaimTotals> {
-  const [rates, real] = await Promise.all([
-    loadRates(executor),
-    loadEffective(executor, args.jobId, args.mobileUserId, 0),
-  ]);
+  // Sequential on purpose: the executor may be an sql.Transaction (one
+  // connection) and mssql/tedious cannot run concurrent requests on it.
+  const rates = await loadRates(executor);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
+  const real = await loadEffective(executor, args.jobId, args.mobileUserId, 0);
   const rows = real.length > 0 ? real : await loadEffective(executor, args.jobId, args.mobileUserId, 1);
 
   let numDetails = 0;
@@ -259,6 +260,7 @@ export async function projectRunnerClaim(
   args: ProjectionArgs,
 ): Promise<ProjectionOutcome> {
   const totals = await computeClaimTotals(executor, args);
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial (findClaim also takes the row lock)
   const claim = await findClaim(executor, args);
   const derived = JSON.stringify(totals.reportIds).slice(0, 400);
 
