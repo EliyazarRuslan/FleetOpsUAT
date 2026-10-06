@@ -21,7 +21,7 @@ type ReportRow = {
   number_of_detail: number | null;
   major_job_claim: string | null;
   total_trip_allowance: number | null;
-  supersedes_report_id: string | null;
+  supersedes_report_id?: string | null;
 };
 
 type ClaimRow = {
@@ -60,22 +60,36 @@ const KIND_PREDICATE: Record<ReportKind, string> = {
   failed: 'dr.auto_claimed = 1 AND dr.failed_at IS NOT NULL',
 };
 
+export interface ClaimTotalsOptions {
+  /**
+   * True until scripts/add-claim-amendments.ts has run: the effective-report
+   * predicate and the supersedes column do not exist yet, so every row counts
+   * and amendmentCount is 0. Identifiers are fixed literals either way.
+   */
+  legacySchema?: boolean;
+}
+
+const SUPERSEDES_COLUMN = ', dr.supersedes_report_id';
+
 async function loadEffective(
   executor: ClaimExecutor,
   jobId: string,
   mobileUserId: string,
   kind: ReportKind,
+  opts: ClaimTotalsOptions,
 ): Promise<ReportRow[]> {
+  const supersedesColumn = opts.legacySchema ? '' : SUPERSEDES_COLUMN;
+  const effective = opts.legacySchema ? '' : `AND ${effectiveReportPredicate('dr')}`;
   const r = await executor
     .request()
     .input('job_id', sql.NVarChar(100), jobId)
     .input('mobile_user_id', sql.NVarChar(100), mobileUserId)
     .query<ReportRow>(`
-      SELECT dr.id, dr.number_of_detail, dr.major_job_claim, dr.total_trip_allowance, dr.supersedes_report_id
+      SELECT dr.id, dr.number_of_detail, dr.major_job_claim, dr.total_trip_allowance${supersedesColumn}
       FROM detailing_reports dr
       WHERE dr.detailing_job_id = @job_id AND dr.mobile_user_id = @mobile_user_id
         AND ${KIND_PREDICATE[kind]}
-        AND ${effectiveReportPredicate('dr')}
+        ${effective}
       ORDER BY dr.submitted_at, dr.id
     `);
   return r.recordset;
@@ -97,15 +111,16 @@ async function loadEffective(
 export async function computeClaimTotals(
   executor: ClaimExecutor,
   args: { jobId: string; mobileUserId: string },
+  opts: ClaimTotalsOptions = {},
 ): Promise<ClaimTotals> {
   // Sequential on purpose: the executor may be an sql.Transaction (one
   // connection) and mssql/tedious cannot run concurrent requests on it.
   const rates = await loadRates(executor);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
-  const real = await loadEffective(executor, args.jobId, args.mobileUserId, 'real');
-  const rows = real.length > 0 ? real : await loadEffective(executor, args.jobId, args.mobileUserId, 'auto');
+  const real = await loadEffective(executor, args.jobId, args.mobileUserId, 'real', opts);
+  const rows = real.length > 0 ? real : await loadEffective(executor, args.jobId, args.mobileUserId, 'auto', opts);
   // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- transaction executor is a single connection; requests must be serial
-  const failed = await loadEffective(executor, args.jobId, args.mobileUserId, 'failed');
+  const failed = await loadEffective(executor, args.jobId, args.mobileUserId, 'failed', opts);
 
   let numDetails = 0;
   let majorAmount = 0;

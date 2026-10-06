@@ -202,6 +202,42 @@ async function hasVepColumns(pool: DetailingExecutor): Promise<boolean> {
   return vepColumnsReady;
 }
 
+let amendmentColumnsReady: boolean | null = null;
+
+/** Test hook — the column check is cached per process. */
+export function __resetAmendmentColumnsCache(): void {
+  amendmentColumnsReady = null;
+}
+
+/**
+ * True once scripts/add-claim-amendments.ts has run. Checked once per
+ * process; while false the claim mirror omits the amendment columns, the
+ * totals ignore the (absent) superseded predicate and visitSeq is dropped
+ * from the report so submissions keep filing.
+ */
+async function hasAmendmentColumns(pool: DetailingExecutor): Promise<boolean> {
+  if (amendmentColumnsReady != null) return amendmentColumnsReady;
+  const res = await pool.request().query<{ ready: number }>(
+    `SELECT CASE
+       WHEN COL_LENGTH('fc_runner_submissions', 'amendment_count') IS NOT NULL
+        AND COL_LENGTH('detailing_reports', 'visit_seq') IS NOT NULL
+       THEN 1 ELSE 0 END AS ready`,
+  );
+  amendmentColumnsReady = Number(res.recordset[0]?.ready ?? 0) === 1;
+  if (!amendmentColumnsReady) {
+    console.error(
+      '[detailing-reports] claim amendment columns missing — run scripts/add-claim-amendments.ts; visit seq and amendment chain not stored',
+    );
+  }
+  return amendmentColumnsReady;
+}
+
+/** Amendment-chain columns on fc_runner_submissions (scripts/add-claim-amendments.ts). Fixed literals. */
+const AMENDMENT_INSERT_COLUMNS = 'derived_from_report_ids, projected_at, amendment_count, ';
+const AMENDMENT_INSERT_VALUES = '@derived, GETDATE(), @amendment_count, ';
+const AMENDMENT_UPDATE_SETS =
+  'derived_from_report_ids = @derived, amendment_count = @amendment_count, projected_at = GETDATE(), ';
+
 async function insertMobileClaim(args: {
   jobId: string;
   mobileUserId: string;
@@ -209,6 +245,8 @@ async function insertMobileClaim(args: {
   overtime: OvertimeColumns | null;
   /** This visit's filed expense rows — CCR-claim rows split into user / replacement buckets. */
   expenses: FiledExpenseRow[] | undefined;
+  /** hasAmendmentColumns(): false omits the amendment columns and the superseded predicate. */
+  amendmentColumns: boolean;
 }, pool: DetailingExecutor) {
 
   const existing = await pool
@@ -229,7 +267,11 @@ async function insertMobileClaim(args: {
 
   // Effective (non-superseded, non-failed) reports this CCR filed on the job;
   // the one being filed now is already inserted. Shared with the projector.
-  const totals = await computeClaimTotals(pool, { jobId: args.jobId, mobileUserId: args.mobileUserId });
+  const totals = await computeClaimTotals(
+    pool,
+    { jobId: args.jobId, mobileUserId: args.mobileUserId },
+    { legacySchema: !args.amendmentColumns },
+  );
   const { numDetails, majorAmount, majorTierLabel, tripTotal } = totals;
 
   const ot = args.overtime;
@@ -273,10 +315,7 @@ async function insertMobileClaim(args: {
           rpl_expense_declared = @rpl_decl,
           rpl_expense_amount = @rpl_amt,
           rpl_expense_remarks = @rpl_rem,
-          derived_from_report_ids = @derived,
-          amendment_count = @amendment_count,
-          projected_at = GETDATE(),
-          source = 'MOBILE'${OVERTIME_UPDATE_SETS}
+          ${args.amendmentColumns ? AMENDMENT_UPDATE_SETS : ''}source = 'MOBILE'${OVERTIME_UPDATE_SETS}
       WHERE id = @id AND approval_status = 'PENDING'
     `);
     if ((updated.rowsAffected[0] ?? 0) === 0) {
@@ -294,8 +333,7 @@ async function insertMobileClaim(args: {
         ccr_email, mobile_user_id, source,
         veh_expense_declared, veh_expense_amount, veh_expense_remarks,
         rpl_expense_declared, rpl_expense_amount, rpl_expense_remarks,
-        derived_from_report_ids, projected_at, amendment_count,
-        approval_status${OVERTIME_INSERT_COLUMNS}
+        ${args.amendmentColumns ? AMENDMENT_INSERT_COLUMNS : ''}approval_status${OVERTIME_INSERT_COLUMNS}
       )
       VALUES (
         NULL, @job_id, @num_details,
@@ -303,8 +341,7 @@ async function insertMobileClaim(args: {
         @ccr_email, @mobile_user_id, 'MOBILE',
         @veh_decl, @veh_amt, @veh_rem,
         @rpl_decl, @rpl_amt, @rpl_rem,
-        @derived, GETDATE(), @amendment_count,
-        'PENDING'${OVERTIME_INSERT_VALUES}
+        ${args.amendmentColumns ? AMENDMENT_INSERT_VALUES : ''}'PENDING'${OVERTIME_INSERT_VALUES}
       )
     `);
 }
@@ -545,6 +582,9 @@ async function submitReport(
 
   // Derived once here: the claim mirror below reuses the same values.
   const overtime = toOvertimeColumns(data);
+  // Requires scripts/add-claim-amendments.ts — visitSeq and the amendment
+  // columns are dropped until it has run.
+  const amendmentColumns = await hasAmendmentColumns(pool);
 
   const report = await createDetailingReport(pool, {
     data: {
@@ -569,7 +609,7 @@ async function submitReport(
       fuelType: data.fuelType,
       company: data.company,
       numberOfDetail: data.numberOfDetail ?? 1,
-      ...(data.visitSeq != null ? { visitSeq: data.visitSeq } : {}),
+      ...(amendmentColumns && data.visitSeq != null ? { visitSeq: data.visitSeq } : {}),
       majorJobClaim: data.majorJobClaim,
       totalTripAllowance: data.totalTripAllowance,
       signatureUrl: data.signatureUrl,
@@ -787,6 +827,7 @@ async function submitReport(
         mobileUserEmail: mobileUser.email,
         overtime,
         expenses: data.vehicleExpenses,
+        amendmentColumns,
       }, pool);
     }
 

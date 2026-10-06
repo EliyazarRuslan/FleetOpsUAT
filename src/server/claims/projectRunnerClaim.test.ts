@@ -146,6 +146,24 @@ describe('computeClaimTotals', () => {
     expect(t.reportIds).toEqual(['r2', 'drfail_1']);
   });
 
+  it('legacySchema: sums without the superseded predicate or the supersedes column', async () => {
+    const { executor, calls } = makeExecutor((q) =>
+      isRates(q)
+        ? RATES
+        : q.includes('FROM detailing_reports') && !q.includes('failed_at IS NOT NULL')
+          ? [{ id: 'r1', number_of_detail: 2, major_job_claim: '25', total_trip_allowance: 29 }]
+          : [],
+    );
+    const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' }, { legacySchema: true });
+    expect(t).toMatchObject({ numDetails: 2, majorAmount: 25, tripTotal: 29, amendmentCount: 0, reportIds: ['r1'] });
+    const reportQueries = calls.filter((c) => c.query.includes('FROM detailing_reports')).map((c) => c.query);
+    expect(reportQueries.length).toBeGreaterThan(0);
+    for (const q of reportQueries) {
+      expect(q).not.toMatch(/superseded_at|supersedes_report_id/);
+      expect(q).toMatch(/auto_claimed/);
+    }
+  });
+
   it('composes a legacy row without a stored trip total from details × per_detail + tier', async () => {
     const { executor } = makeExecutor((q) =>
       isRates(q)

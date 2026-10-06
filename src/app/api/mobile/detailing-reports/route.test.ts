@@ -57,7 +57,7 @@ vi.mock('@/server/detailingPhotos', () => ({
   appendVisitPhotos: vi.fn(),
 }));
 
-import { POST, __resetVepColumnsCache } from './route';
+import { POST, __resetVepColumnsCache, __resetAmendmentColumnsCache } from './route';
 
 /** Pool that answers every SELECT with `rows` (empty recordset by default). */
 function makePool(rows: Record<string, unknown>[] = []) {
@@ -65,7 +65,7 @@ function makePool(rows: Record<string, unknown>[] = []) {
     request: vi.fn(() => {
       const c: Record<string, unknown> = {};
       c.input = vi.fn(() => c);
-      c.query = vi.fn(async (q: string) => ({ recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : rows, rowsAffected: [1] }));
+      c.query = vi.fn(async (q: string) => ({ recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : q.includes('COL_LENGTH') ? [{ ready: 1 }] : rows, rowsAffected: [1] }));
       return c;
     }),
   };
@@ -89,6 +89,7 @@ const PAYLOAD = {
 beforeEach(() => {
   vi.clearAllMocks();
   __resetVepColumnsCache();
+  __resetAmendmentColumnsCache();
   m.getMobileUserFromRequest.mockResolvedValue({
     id: 'mu-1',
     email: 'ravi@goldbellcorp.com',
@@ -242,7 +243,7 @@ describe('POST /api/mobile/detailing-reports', () => {
           c.query = vi.fn(async (q: string) => {
             sent.push({ query: q, inputs });
             queries.push(q);
-            return { recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : answer(q), rowsAffected: [1] };
+            return { recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : q.includes('COL_LENGTH') && !answer(q).length ? [{ ready: 1 }] : answer(q), rowsAffected: [1] };
           });
           return c;
         }),
@@ -358,6 +359,41 @@ describe('POST /api/mobile/detailing-reports', () => {
       expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ visitSeq: 2 }) }));
     });
 
+    describe('until scripts/add-claim-amendments.ts has run', () => {
+      const isAmendCheck = (q: string) => /COL_LENGTH\('fc_runner_submissions',\s*'amendment_count'\)/.test(q);
+      const legacyPool = (claim: Record<string, unknown>[]) =>
+        makeRoutedPool((q) => (isAmendCheck(q) ? [{ ready: 0 }] : isClaimLookup(q) ? claim : isFiledReports(q) ? [FILED_25] : []));
+
+      it('updates the claim without the amendment columns, sums without the superseded predicate, drops visitSeq and logs once', async () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const pool = legacyPool([{ id: 7, approval_status: 'PENDING' }]);
+        m.getPool.mockResolvedValue(pool);
+        expect((await POST(reportReq({ ...CLAIM_PAYLOAD, visitSeq: 2 }))).status).toBe(200);
+        const check = pool.queries.find((q: string) => isAmendCheck(q))!;
+        expect(check).toMatch(/COL_LENGTH\('detailing_reports',\s*'visit_seq'\)/);
+        const update = updateOf(pool)!;
+        expect(update.query).not.toMatch(/amendment_count|derived_from_report_ids|projected_at/);
+        expect(update.inputs).toMatchObject({ major_tier: 'TIER_2', trip_total: 27 });
+        const filed = pool.queries.find((q: string) => isFiledReports(q))!;
+        expect(filed).not.toMatch(/superseded_at|supersedes_report_id/);
+        expect(m.create.mock.calls[0][0].data).not.toHaveProperty('visitSeq');
+        expect(err).toHaveBeenCalledWith(expect.stringContaining('add-claim-amendments'));
+        err.mockRestore();
+      });
+
+      it('inserts the claim without the amendment columns', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const pool = legacyPool([]);
+        m.getPool.mockResolvedValue(pool);
+        expect((await POST(reportReq(CLAIM_PAYLOAD))).status).toBe(200);
+        const insert = insertOf(pool)!;
+        expect(insert.query).not.toMatch(/amendment_count|derived_from_report_ids|projected_at/);
+        expect(insert.query).toMatch(/approval_status/);
+        expect(insert.inputs).toMatchObject({ major_tier: 'TIER_2', num_details: 1 });
+        vi.mocked(console.error).mockRestore();
+      });
+    });
+
     it('does not delete the failed-visit claim when the form is filed', async () => {
       const pool = makeRoutedPool(() => []);
       m.getPool.mockResolvedValue(pool);
@@ -461,7 +497,7 @@ describe('vehicle expense vehicle role + VEP fields', () => {
         c.input = vi.fn((name: string, _type: unknown, value: unknown) => { inputs[name] = value; return c; });
         c.query = vi.fn(async (q: string) => {
           sent.push({ query: q, inputs });
-          return { recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : answer(q), rowsAffected: [1] };
+          return { recordset: q.includes('sp_getapplock') ? [{ result: 0 }] : q.includes('COL_LENGTH') && !answer(q).length ? [{ ready: 1 }] : answer(q), rowsAffected: [1] };
         });
         return c;
       }),
