@@ -180,10 +180,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         FROM fc_mobile_dispatches md
         LEFT JOIN mobile_users mu ON mu.id = md.mobile_user_id
         OUTER APPLY (
+          -- The original filing: amendment rows (supersedes_report_id set) are
+          -- excluded so the timeline keeps the first submit time.
           SELECT TOP 1 id, submitted_at
           FROM detailing_reports r
           WHERE r.detailing_job_id = md.case_id
             AND r.mobile_user_id = md.mobile_user_id
+            AND r.supersedes_report_id IS NULL
           ORDER BY r.submitted_at DESC
         ) dr
         WHERE md.case_id = @case_id

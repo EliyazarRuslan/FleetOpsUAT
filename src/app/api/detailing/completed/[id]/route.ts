@@ -173,6 +173,7 @@ async function loadReportSnapshot(pool: sql.ConnectionPool, jobId: string): Prom
       SELECT TOP 1 r.id, r.fuel_type, r.replacement_vehicle, r.vehicle_expenses
       FROM detailing_reports r
       WHERE r.detailing_job_id = @job_id
+        AND r.supersedes_report_id IS NULL
       ORDER BY r.submitted_at DESC
     `);
   const row = base.recordset[0];
@@ -448,10 +449,13 @@ async function loadTimeline(
       FROM fc_mobile_dispatches md
       LEFT JOIN mobile_users mu ON mu.id = md.mobile_user_id
       OUTER APPLY (
+        -- The original filing: amendment rows (supersedes_report_id set) are
+        -- excluded so the timeline keeps the first submit time.
         SELECT TOP 1 submitted_at
         FROM detailing_reports r
         WHERE r.detailing_job_id = md.case_id
           AND r.mobile_user_id = md.mobile_user_id
+          AND r.supersedes_report_id IS NULL
         ORDER BY r.submitted_at DESC
       ) dr
       WHERE md.case_type = 'DETAILING' AND md.case_id = @case_id

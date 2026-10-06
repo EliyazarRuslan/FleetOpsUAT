@@ -286,7 +286,7 @@ async function voidPendingDeltas(executor: ClaimExecutor, claim: ClaimRow): Prom
     .input('submission_id', sql.Int, claim.id)
     .query(`
       UPDATE fc_runner_submission_deltas
-      SET approval_status = 'REJECTED', rejection_reason = 'Superseded by a later amendment', approved_at = GETDATE()
+      SET approval_status = 'REJECTED', rejection_reason = 'Superseded by a later amendment'
       WHERE submission_id = @submission_id AND approval_status = 'PENDING'
     `);
 }

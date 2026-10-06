@@ -474,6 +474,7 @@ describe('projectRunnerClaim', () => {
       const voided = voidOf(second.calls)!;
       expect(voided.query).toMatch(/WHERE submission_id = @submission_id AND approval_status = 'PENDING'/);
       expect(voided.query).toMatch(/rejection_reason = 'Superseded by a later amendment'/);
+      expect(voided.query).not.toMatch(/approved_at/); // nobody approved it — a void is not a decision
       expect(voided.inputs).toMatchObject({ submission_id: 7 });
       expect(deltaInsertOf(second.calls)!.inputs).toMatchObject({ details_delta: 2, amount_delta: 4 });
       // Void before insert so the new delta is the only PENDING one.
