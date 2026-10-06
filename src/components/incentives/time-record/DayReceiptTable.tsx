@@ -5,8 +5,10 @@ import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/reac
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Spinner from '@/components/ui/spinner';
 import { toast } from '@/components/ui/Toast';
-import DeductDialog from './DeductDialog';
+import { DayReceiptAmendmentRows } from './DayReceiptAmendmentRows';
 import { DayReceiptFailureRow } from './DayReceiptFailureRow';
+import DeductDialog from './DeductDialog';
+import DeltaRejectDialog from './DeltaRejectDialog';
 import {
   DeductionRow,
   IncentiveLineRow,
@@ -16,8 +18,11 @@ import {
   TD,
   TH,
 } from './DayReceiptRows';
-import { fmtMoney } from './ledger.helpers';
-import { putAdjustment, type ApiResponse, type DayReceipt, type LedgerDeduction, type LedgerLine } from './types';
+import { fmtMoney, groupedLines } from './ledger.helpers';
+import { putAdjustment, putDeltaDecision, type ApiResponse, type DayReceipt, type LedgerDeduction, type LedgerLine } from './types';
+
+type DeltaDecision = 'approve' | 'reject';
+type DeltaDecisionInput = { id: number; decision: DeltaDecision; reason?: string };
 
 /* ------------------------------------------------------------------ *
  * Loading / error / empty states for the day receipt.
@@ -57,6 +62,10 @@ export function DayReceiptTable({
   const queryClient = useQueryClient();
   const [deducting, setDeducting] = useState<LedgerLine | null>(null);
   const [removing, setRemoving] = useState<LedgerDeduction | null>(null);
+  const [rejectingDelta, setRejectingDelta] = useState<number | null>(null);
+  const deltaMutation = useDeltaDecision(() => setRejectingDelta(null));
+  const onDecide = (id: number, decision: DeltaDecision) =>
+    decision === 'approve' ? deltaMutation.mutate({ id, decision }) : setRejectingDelta(id);
 
   const removeMutation = useMutation({
     mutationFn: (d: LedgerDeduction) => putAdjustment({ kind: 'deduction-delete', email, id: d.id }),
@@ -85,17 +94,23 @@ export function DayReceiptTable({
       <table className="w-full min-w-[820px] border-collapse">
         <ReceiptHead />
         <tbody>
-          {receipt.lines.map((line) => (
-            <LineWithDeductions
-              key={line.id}
-              line={line}
-              canEdit={canEdit}
-              onDeduct={setDeducting}
-              onDelete={setRemoving}
-              reviewing={reviewMutation.isPending}
-              onReview={reviewMutation.mutate}
-            />
-          ))}
+          {groupedLines(receipt.lines).map((item) =>
+            item.kind === 'group' ? (
+              <JobGroupRow key={`group-${item.ref}`} jobRef={item.ref} visits={item.visits} />
+            ) : (
+              <LineWithDeductions
+                key={item.line.id}
+                line={item.line}
+                canEdit={canEdit}
+                onDeduct={setDeducting}
+                onDelete={setRemoving}
+                reviewing={reviewMutation.isPending}
+                onReview={reviewMutation.mutate}
+                deciding={deltaMutation.isPending}
+                onDecide={onDecide}
+              />
+            ),
+          )}
           {receipt.dayDeduction && <LegacyDayDeductionRow deduction={receipt.dayDeduction} />}
           <ReceiptFooter receipt={receipt} />
         </tbody>
@@ -114,7 +129,41 @@ export function DayReceiptTable({
         variant="danger"
         loading={removeMutation.isPending}
       />
+      <DeltaRejectDialog
+        key={rejectingDelta ?? 'closed'}
+        deltaId={rejectingDelta}
+        loading={deltaMutation.isPending}
+        onClose={() => setRejectingDelta(null)}
+        onConfirm={(id, reason) => deltaMutation.mutate({ id, decision: 'reject', reason })}
+      />
     </div>
+  );
+}
+
+/** Approve / reject a PENDING claim delta; refreshes the receipt, month grid and claims list. */
+function useDeltaDecision(onDone: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, reason }: DeltaDecisionInput) => putDeltaDecision(id, decision, reason),
+    onSuccess: (_data, { decision }) => {
+      toast.success(decision === 'approve' ? 'Delta approved — top-up added' : 'Delta rejected');
+      onDone();
+      void queryClient.invalidateQueries({ queryKey: ['timesheet'] });
+      void queryClient.invalidateQueries({ queryKey: ['timesheet-day'] });
+      void queryClient.invalidateQueries({ queryKey: ['job-claims'] });
+    },
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Decision failed'),
+  });
+}
+
+/** "CRSVC00310 · 2 visits" band above the first visit line of a multi-visit job. */
+function JobGroupRow({ jobRef, visits }: { jobRef: string; visits: number }) {
+  return (
+    <tr className="bg-neutral-50">
+      <td className={`${TD} font-mono text-2xs font-semibold text-neutral-500`} colSpan={RECEIPT_COLUMNS}>
+        {jobRef} · {visits} visits
+      </td>
+    </tr>
   );
 }
 
@@ -145,6 +194,8 @@ function LineWithDeductions({
   onDelete,
   reviewing,
   onReview,
+  deciding,
+  onDecide,
 }: {
   line: LedgerLine;
   canEdit: boolean;
@@ -152,6 +203,8 @@ function LineWithDeductions({
   onDelete: (d: LedgerDeduction) => void;
   reviewing: boolean;
   onReview: (line: LedgerLine) => void;
+  deciding: boolean;
+  onDecide: (deltaId: number, decision: DeltaDecision) => void;
 }) {
   return (
     <>
@@ -159,6 +212,7 @@ function LineWithDeductions({
         <>
           <JobLineRow line={line} canEdit={canEdit} onDeduct={onDeduct} />
           <DayReceiptFailureRow line={line} canEdit={canEdit} reviewing={reviewing} onReview={onReview} />
+          <DayReceiptAmendmentRows line={line} canDecide={canEdit} deciding={deciding} onDecide={onDecide} />
         </>
       ) : (
         <IncentiveLineRow line={line} canEdit={canEdit} onDeduct={onDeduct} />

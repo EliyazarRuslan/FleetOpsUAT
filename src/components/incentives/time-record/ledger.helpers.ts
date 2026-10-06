@@ -304,6 +304,27 @@ export function effectiveCcr(r: IncentiveRow, amounts: AutoAmountsView): number 
   return r.amountCcr ?? autoCell(r.incentiveType, amounts)?.net ?? null;
 }
 
+/** Receipt body item: a job-group header before the first visit of a multi-visit job, or a line. */
+export type ReceiptItem =
+  | { kind: 'group'; ref: string; visits: number }
+  | { kind: 'line'; line: LedgerLine };
+
+/** Lines in receipt order, with one "<ref> · n visits" header before the first line of every job that has 2+ visit lines. */
+export function groupedLines(lines: readonly LedgerLine[]): ReceiptItem[] {
+  const visitsByRef = new Map<string, number>();
+  for (const line of lines) {
+    if (line.kind === 'JOB' && line.jobRef) visitsByRef.set(line.jobRef, (visitsByRef.get(line.jobRef) ?? 0) + 1);
+  }
+  const headed = new Set<string>();
+  return lines.flatMap<ReceiptItem>((line) => {
+    const ref = line.kind === 'JOB' ? line.jobRef : null;
+    const visits = ref ? visitsByRef.get(ref) ?? 0 : 0;
+    if (!ref || visits < 2 || headed.has(ref)) return [{ kind: 'line', line }];
+    headed.add(ref);
+    return [{ kind: 'group', ref, visits }, { kind: 'line', line }];
+  });
+}
+
 /** A failed visit's line counts as reviewed once the CCE tapped OK or deducted from it. */
 export function isFailureReviewed(line: Extract<LedgerLine, { kind: 'JOB' }>): boolean {
   return Boolean(line.failure?.reviewedAt) || line.deductions.length > 0;

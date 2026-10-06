@@ -82,11 +82,36 @@ export function LineAmount({ line }: { line: LedgerLine }) {
   );
 }
 
+/** "CRSVC00310-02": the job ref plus the visit number on multi-visit jobs. */
+export function JobRefLabel({ line }: { line: JobLine }) {
+  const seq = line.visitSeq ?? 0;
+  return (
+    <>
+      {line.jobRef ?? '—'}
+      {seq > 0 && <span className="text-neutral-400">-{String(seq).padStart(2, '0')}</span>}
+    </>
+  );
+}
+
+/** Gold "Amended" chip beside a job ref whose claim was revised after submission. */
+export function AmendedChip({ line }: { line: JobLine }) {
+  if (!line.amendments?.length) return null;
+  return (
+    <span
+      title="This claim was amended"
+      className="ml-2 rounded-sm bg-[var(--color-primary)]/15 px-1.5 py-px text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-primary-accessible)]"
+    >
+      Amended
+    </span>
+  );
+}
+
 export function JobLineRow({ line, canEdit, onDeduct }: { line: JobLine; canEdit: boolean; onDeduct: (line: LedgerLine) => void }) {
   return (
     <tr className={line.failure ? 'bg-red-50/30' : undefined}>
       <td className={`${TD} whitespace-nowrap font-mono text-xs`}>
-        {line.jobRef ?? '—'}
+        <JobRefLabel line={line} />
+        <AmendedChip line={line} />
         <FailureChips line={line} />
       </td>
       <td className={TD}><CategoryTag category={line.category} /></td>

@@ -6,6 +6,7 @@ import {
   dayDeductionTotal,
   deductionTargetRef,
   fmtDayShort,
+  groupedLines,
   lastDayOfMonth,
   lineLabel,
   lineRemaining,
@@ -144,6 +145,20 @@ describe('receipt line helpers', () => {
     expect(validateDeduction('10.01', 'reason', 10)).toMatch(/Only 10.00/);
     expect(validateDeduction('5', 'ok', 10)).toMatch(/reason/);
     expect(validateDeduction('5', 'job disputed', 10)).toBeNull();
+  });
+
+  it('groupedLines puts one header before the first visit of a multi-visit job only', () => {
+    const v1: LedgerLine = { ...job, id: 'r1', jobRef: 'CRSVC00310', visitSeq: 1 };
+    const other: LedgerLine = { ...job, id: 'r2', jobRef: 'CRSVC00311' };
+    const v2: LedgerLine = { ...job, id: 'r3', jobRef: 'CRSVC00310', visitSeq: 2 };
+    expect(groupedLines([v1, other, v2, daily])).toEqual([
+      { kind: 'group', ref: 'CRSVC00310', visits: 2 },
+      { kind: 'line', line: v1 },
+      { kind: 'line', line: other },
+      { kind: 'line', line: v2 },
+      { kind: 'line', line: daily },
+    ]);
+    expect(groupedLines([other, daily])).toEqual([{ kind: 'line', line: other }, { kind: 'line', line: daily }]);
   });
 
   it('day chip sums line deductions and the legacy day deduction', () => {

@@ -18,6 +18,8 @@ export type {
   LedgerDeduction,
   LedgerLine,
   LedgerTargetKind,
+  LineAmendment,
+  LinePendingDelta,
 } from '@/lib/earningsLedger/types';
 
 export interface TimesheetDay {
@@ -177,4 +179,19 @@ export async function putAdjustment(body: Record<string, unknown>): Promise<void
   }
   const payload = (await res.json().catch(() => ({}))) as ApiResponse<unknown>;
   if (!payload.success) throw new Error(payload.error ?? 'Save failed');
+}
+
+/** Approve / reject a PENDING claim delta (top-up raised by an amendment after approval). */
+export async function putDeltaDecision(id: number, decision: 'approve' | 'reject', reason?: string): Promise<void> {
+  const res = await fetch(`/api/runner/submissions/deltas/${id}/${decision}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: decision === 'reject' ? JSON.stringify({ reason: reason ?? '' }) : undefined,
+  });
+  if (!res.ok) {
+    const failed = (await res.json().catch(() => ({}))) as ApiResponse<unknown>;
+    throw new Error(failed.error ?? 'Request failed');
+  }
+  const payload = (await res.json().catch(() => ({}))) as ApiResponse<unknown>;
+  if (!payload.success) throw new Error(payload.error ?? 'Request failed');
 }
