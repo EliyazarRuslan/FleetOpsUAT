@@ -4,6 +4,12 @@ import { formatKm, MILEAGE_MAX } from '@/lib/mileage';
 
 const MAX_DIGITS = String(MILEAGE_MAX).length;
 
+const SERVICING_FLOOR_LABEL = 'the last servicing mileage';
+/** The floor error from validateCurrentMileage — the only one a wrong fleet figure can cause. */
+const FLOOR_ERROR_PREFIX = 'Cannot be less than';
+/** A CCR cannot fix the fleet master; the CCE can (Fleet row → Last SVC → Edit). */
+const CCE_HINT = 'Wrong last servicing? Ask your CCE to correct it on the Fleet page.';
+
 /** Numbered, required step heading — the badge turns to a check once done. */
 export function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: ReactNode }) {
   return (
@@ -38,8 +44,11 @@ export function MileageInput({
   floorLabel?: string;
 }) {
   const hint = floorKm != null
-    ? `At least ${formatKm(floorKm)} km — ${floorLabel ?? 'the last servicing mileage'}.`
+    ? `At least ${formatKm(floorKm)} km — ${floorLabel ?? SERVICING_FLOOR_LABEL}.`
     : 'No service record for this vehicle — enter the dashboard reading.';
+  const servicingFloorBlocked = showError
+    && (floorLabel ?? SERVICING_FLOOR_LABEL) === SERVICING_FLOOR_LABEL
+    && error?.startsWith(FLOOR_ERROR_PREFIX) === true;
   return (
     <>
       <div
@@ -70,6 +79,9 @@ export function MileageInput({
       >
         {showError ? error : hint}
       </span>
+      {servicingFloorBlocked && (
+        <span className="text-xs text-neutral-500">{CCE_HINT}</span>
+      )}
     </>
   );
 }

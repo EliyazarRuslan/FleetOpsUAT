@@ -77,6 +77,20 @@ describe('DashboardCheckSheet', () => {
     expect(photo.file.name).toBe('dash.jpg');
   });
 
+  it('points the CCR to the CCE when the servicing floor blocks the reading, not for a handover floor', () => {
+    renderSheet({ floorKm: 79858, floorLabel: 'the last servicing mileage' });
+    typeKm('79000');
+    expect(screen.getByRole('alert').textContent).toBe('Cannot be less than the last servicing mileage (79,858 km).');
+    expect(screen.getByText('Wrong last servicing? Ask your CCE to correct it on the Fleet page.')).toBeTruthy();
+    typeKm('80000');
+    expect(screen.queryByText(/Ask your CCE/)).toBeNull();
+    cleanup();
+    renderSheet({ floorKm: 5100, floorLabel: 'the handover reading' });
+    typeKm('5000');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/Ask your CCE/)).toBeNull();
+  });
+
   it('asks for battery % on an EV and blocks a reading below the floor', () => {
     const { onSubmit } = renderSheet({ energy: 'EV', floorKm: 5100, floorLabel: 'the handover reading' });
     expect(screen.getByRole('slider', { name: 'Battery level' })).toBeTruthy();
