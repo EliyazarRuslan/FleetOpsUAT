@@ -49,8 +49,12 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'keysHanded', label: 'Keys Handed' }, { key: 'datePassKey', label: 'Date Pass Key' },
     { key: 'dateReturnKey', label: 'Date Return Key' }, { key: 'keyRemarks', label: 'Key Remarks' },
     { key: 'keysMissing', label: 'Keys Missing' },
+    // Written only by PATCH /api/fleet/[id]/servicing (gated by correct-servicing).
+    { key: 'lastServicingMileage', label: 'Last Servicing Mileage' },
+    { key: 'lastServicingDate', label: 'Last Servicing Date' },
   ], actions: [
     { key: 'status-change', label: 'Change Vehicle Status', sensitive: true },
+    { key: 'correct-servicing', label: 'Correct Last Servicing', sensitive: true },
     { key: 'override', label: 'Override Status', sensitive: true },
     { key: 'vehicle-return', label: 'Vehicle Return', sensitive: true },
     { key: 'report-recovery', label: 'Report Recovery Job' },

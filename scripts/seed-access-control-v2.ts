@@ -181,6 +181,8 @@ const UNGATED_ACTION_ROLES: Record<string, string[]> = {
   'fleet-listing::status-change': ['super_admin', 'branch_manager', 'rental_officer', 'customer_service', 'cce', 'traffic_controller'],
   'fleet-listing::override': ['super_admin', 'branch_manager'],
   'fleet-listing::vehicle-return': ['super_admin', 'branch_manager', 'rental_officer', 'customer_service', 'cce'],
+  // fleet/[id]/servicing — CCE corrects Last Servicing on the Fleet row (2026-10)
+  'fleet-listing::correct-servicing': ['super_admin', 'branch_manager', 'cce', 'manager'],
   // fleet/replacements/unassign, vehicle-availability/* — /replacements nav list
   'vehicle-availability::unassign-replacement': ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'],
   // detailing/[id]/dispatch + detailing/failed-accident — command-center export list

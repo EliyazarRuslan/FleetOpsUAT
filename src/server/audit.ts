@@ -71,6 +71,8 @@ export async function logRowDiffAudit(
   patch: Record<string, unknown>,
   existing: Record<string, unknown>,
   fieldMap: Record<string, string>,
+  /** Replaces the per-field "Updated x" line — e.g. to carry a mandatory reason. */
+  summary?: string,
 ): Promise<void> {
   const fields: Record<string, string> = {};
   const oldValues: Record<string, string | null> = {};
@@ -79,7 +81,7 @@ export async function logRowDiffAudit(
     fields[key] = auditValue(patch[key]) ?? '';
     oldValues[key] = auditValue(existing[key]);
   }
-  return logPatchAudit(actor, module, recordTable, recordId, fields, fieldMap, oldValues);
+  return logPatchAudit(actor, module, recordTable, recordId, fields, fieldMap, oldValues, summary);
 }
 
 /** Log multiple field changes from a PATCH */
@@ -91,6 +93,7 @@ export async function logPatchAudit(
   fields: Record<string, string>,
   fieldMap: Record<string, string>,
   oldValues?: Record<string, string | null>,
+  summary?: string,
 ): Promise<void> {
   const userName = user.fullName || user.email;
   const entries = Object.entries(fields).reduce<AuditEntry[]>((acc, [key, value]) => {
@@ -109,7 +112,7 @@ export async function logPatchAudit(
       fieldName: key,
       oldValue: oldValue ?? undefined,
       newValue: value,
-      summary: `Updated ${key} to "${String(value).substring(0, 50)}"`,
+      summary: summary ?? `Updated ${key} to "${String(value).substring(0, 50)}"`,
     });
     return acc;
   }, []);

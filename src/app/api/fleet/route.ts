@@ -231,6 +231,11 @@ export async function GET(request: NextRequest) {
       nextServicingDate: r.next_servicing_date,
       nextServicingMileage: r.next_servicing_mileage,
       servicingAppBooked: r.servicing_app_booked,
+      // Provenance of the last-servicing figures (PATCH /api/fleet/[id]/servicing).
+      lastServicingSource: r.last_servicing_source,
+      lastServicingEditedAt: r.last_servicing_edited_at,
+      lastServicingEditedBy: r.last_servicing_edited_by,
+      lastServicingEditReason: r.last_servicing_edit_reason,
       vehicleRecall: r.vehicle_recall,
       vepInstall: r.vep_install,
       picContract: r.pic_contract,
