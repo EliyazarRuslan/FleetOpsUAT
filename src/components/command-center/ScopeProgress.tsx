@@ -92,19 +92,40 @@ const DOT_TONE: Record<ScopeStatus, string> = {
   FAILED: 'bg-amber-500',
 };
 
+interface Milestone { label: string; at: string }
+
+/** The visit's stamped milestones in lifecycle order (Failed last, when it is the current state). */
+function visitMilestones(pair: WorkshopScopePair, status: ScopeStatus): Milestone[] {
+  const stamps: [string, string | undefined][] = [
+    ['Dispatched', pair.dispatchedAt],
+    ['Started', pair.startedAt],
+    ['Collected', pair.collectedAt],
+    ['Delivered', pair.deliveredAt],
+    ['Returned', pair.returnedAt],
+    ['Completed', pair.completedAt],
+  ];
+  const out = stamps.flatMap(([label, at]) => (at ? [{ label, at }] : []));
+  const lastFailure = pair.failures?.[pair.failures.length - 1];
+  return status === 'FAILED' && lastFailure ? [...out, { label: 'Failed', at: lastFailure.at }] : out;
+}
+
+/** The CCR closed this visit with "Replacement stays with customer" — no
+ *  RETURN reading here; it is asked on the visit that brings it back. */
+function ReplacementKeptChip({ pair }: { pair: WorkshopScopePair }) {
+  if (!pair.replacementKeptAt) return null;
+  return (
+    <span
+      title={`${pair.replacementKeptBy ?? '—'} · ${fmtSgTime(pair.replacementKeptAt)}`}
+      className="rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--status-warning-fg)]"
+    >
+      Repl. kept by customer
+    </span>
+  );
+}
+
 function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
   const status = scopeStatus(pair);
-  const milestones: { label: string; at: string }[] = [];
-  if (pair.dispatchedAt) milestones.push({ label: 'Dispatched', at: pair.dispatchedAt });
-  if (pair.startedAt) milestones.push({ label: 'Started', at: pair.startedAt });
-  if (pair.collectedAt) milestones.push({ label: 'Collected', at: pair.collectedAt });
-  if (pair.deliveredAt) milestones.push({ label: 'Delivered', at: pair.deliveredAt });
-  if (pair.returnedAt) milestones.push({ label: 'Returned', at: pair.returnedAt });
-  if (pair.completedAt) milestones.push({ label: 'Completed', at: pair.completedAt });
-  const lastFailure = pair.failures?.[pair.failures.length - 1];
-  if (status === 'FAILED' && lastFailure) {
-    milestones.push({ label: 'Failed', at: lastFailure.at });
-  }
+  const milestones = visitMilestones(pair, status);
 
   return (
     <div className="flex items-start gap-2.5 px-3 py-2">
@@ -144,16 +165,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
         >
           {status.charAt(0) + status.slice(1).toLowerCase()}
         </span>
-        {pair.replacementKeptAt && (
-          // The CCR closed this visit with "Replacement stays with customer" —
-          // no RETURN reading here; it is asked on the visit that brings it back.
-          <span
-            title={`${pair.replacementKeptBy ?? '—'} · ${fmtSgTime(pair.replacementKeptAt)}`}
-            className="rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--status-warning-fg)]"
-          >
-            Repl. kept by customer
-          </span>
-        )}
+        <ReplacementKeptChip pair={pair} />
       </span>
     </div>
   );

@@ -100,6 +100,18 @@ export function checkSheetText(point: Checkpoint, handoverKm: number | null, ser
   };
 }
 
+/** Is the check for `point` already satisfied? RETURN is also satisfied by
+ *  the replacement staying with the customer on this visit. */
+export function isCheckFiled(point: Checkpoint, s: { handoverKm: number | null; returnDone: boolean; replacementStaysOut: boolean }): boolean {
+  if (point === 'HANDOVER') return s.handoverKm != null;
+  return s.returnDone || s.replacementStaysOut;
+}
+
+/** The held action a "stays with customer" declaration may release — only a RETURN check can be waived. */
+function heldReturnAction(pending: { checkpoint: Checkpoint; action: GuardedAction } | null): GuardedAction | null {
+  return pending?.checkpoint === 'RETURN' ? pending.action : null;
+}
+
 export function useReplacementChecks(a: UseReplacementChecksArgs) {
   // Checks filed in this session override what the (possibly cached) card said.
   const [captured, setCaptured] = useState<{ handoverKm?: number; returned?: boolean }>({});
@@ -113,8 +125,7 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
   const replacementStaysOut = a.replacementStaysOut || declaredStaysOut;
 
   const checkpoint: Checkpoint = a.isReadyReturn ? 'RETURN' : 'HANDOVER';
-  const filed = checkpoint === 'HANDOVER' ? handoverKm != null : returnDone || replacementStaysOut;
-  const due = isReplacementTracked(a) && !filed;
+  const due = isReplacementTracked(a) && !isCheckFiled(checkpoint, { handoverKm, returnDone, replacementStaysOut });
 
   const guard = (action: GuardedAction) => () => {
     if (!due) return action({ replacementStaysOut });
@@ -134,9 +145,10 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
   const declareReplacementStaysOut = () => {
     setDeclaredStaysOut(true);
     setError('');
-    if (!pending || pending.checkpoint !== 'RETURN') return;
+    const held = heldReturnAction(pending);
+    if (!held) return;
     setPending(null);
-    pending.action({ replacementStaysOut: true });
+    held({ replacementStaysOut: true });
   };
 
   async function submit(check: DashboardCheck) {
@@ -165,8 +177,9 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     lastDate: a.card.replacementLastServicingDate ?? null,
     next: a.card.replacementNextServicingMileage ?? null,
   };
+  const activeCheckpoint = pending?.checkpoint ?? checkpoint;
   const sheet = {
-    ...checkSheetText(pending?.checkpoint ?? checkpoint, handoverKm, service),
+    ...checkSheetText(activeCheckpoint, handoverKm, service),
     isOpen: pending != null,
     onClose: () => setPending(null),
     vehicleNumber: a.replacementVehicle,
@@ -176,7 +189,7 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     serverError: error,
     onSubmit: (check: DashboardCheck) => void submit(check),
     // Only the RETURN check can be waived — a handover always needs its reading.
-    onSkipReturn: (pending?.checkpoint ?? checkpoint) === 'RETURN' ? declareReplacementStaysOut : undefined,
+    onSkipReturn: activeCheckpoint === 'RETURN' ? declareReplacementStaysOut : undefined,
   };
 
   return {

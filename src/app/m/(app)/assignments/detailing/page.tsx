@@ -68,6 +68,13 @@ import {
 } from '@/lib/detailingChecklist';
 import SubmitFooter from './_components/SubmitFooter';
 
+/** Request-body flag for Return / Completed Job: the replacement stays with
+ *  the customer on this visit (card said so, or the CCR just declared it on
+ *  the RETURN sheet — the guard hands the final value to the action). */
+function replacementStaysOutBody(o?: GuardedActionOptions): { replacementStaysOut?: true } {
+  return o?.replacementStaysOut ? { replacementStaysOut: true } : {};
+}
+
 // ── Page component ────────────────────────────────────────────────────────────
 
 // react-doctor-disable-next-line react-doctor/no-giant-component, react-doctor/prefer-useReducer -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state; the useState pile mirrors the offline draft-save serialization shape
@@ -400,13 +407,9 @@ export default function DetailingFormPage() {
     isRecoveryLane,
     rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
     isReadyReturn,
-    replacementStaysOut: replacementCard.replacementKeptThisVisit ?? false,
+    replacementStaysOut: Boolean(replacementCard.replacementKeptThisVisit),
     card: { ...replacementCard, replacementReadAtStartThisVisit: startVehicle.replacementReadAtStart },
   });
-  /** Request-body flag for Return / Completed Job: the replacement stays with
-   *  the customer on this visit (card said so, or the CCR just declared it on
-   *  the RETURN sheet — the guard hands the final value to the action). */
-  const replacementStaysOutBody = (o?: GuardedActionOptions) => (o?.replacementStaysOut ? { replacementStaysOut: true } : {});
 
   // Customer-vehicle check at Collected (and the Completed Job / Submit
   // fallback) for a visit whose Start read the replacement — see useCustomerCheck.
