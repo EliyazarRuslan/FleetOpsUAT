@@ -25,7 +25,7 @@ One **dashboard check** = odometer (km) + energy level + one dashboard photo.
 |---|---|---|
 | Customer vehicle (USER) | START — every visit Start | Start Job (extends the existing mileage sheet) |
 | Replacement | HANDOVER — handing it to the customer | Completed Job / Submit |
-| Replacement | RETURN — collecting it back | Return / Submit on the Ready To Return leg |
+| Replacement | RETURN — collecting it back | Return / Submit on the Ready To Return leg — unless the CCR declares the replacement stays with the customer on this visit (recorded on the pair as `replacementKeptAt`/`replacementKeptBy`; the check is asked again on the visit that brings it back) |
 
 Replacement checkpoints apply when the job has a replacement plate and the
 replacement decision is not NONE. Exempt (same as the mileage rule):

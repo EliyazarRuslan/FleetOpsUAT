@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { fmtSgTime } from '@/lib/sgTime';
 import RunnerTimeline from './RunnerTimeline';
 import {
   normalizeWorkshopScopes,
@@ -137,10 +138,22 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
           </p>
         )}
       </div>
-      <span
-        className={`shrink-0 rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${SCOPE_STATUS_TONE[status]}`}
-      >
-        {status.charAt(0) + status.slice(1).toLowerCase()}
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span
+          className={`rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${SCOPE_STATUS_TONE[status]}`}
+        >
+          {status.charAt(0) + status.slice(1).toLowerCase()}
+        </span>
+        {pair.replacementKeptAt && (
+          // The CCR closed this visit with "Replacement stays with customer" —
+          // no RETURN reading here; it is asked on the visit that brings it back.
+          <span
+            title={`${pair.replacementKeptBy ?? '—'} · ${fmtSgTime(pair.replacementKeptAt)}`}
+            className="rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--status-warning-fg)]"
+          >
+            Repl. kept by customer
+          </span>
+        )}
       </span>
     </div>
   );
