@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { pushRunnerUpdate } from '@/server/events';
@@ -8,6 +9,13 @@ import {
   withPairSeqs,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+
+const bodySchema = z.object({
+  // The CCR brought back only the customer's vehicle — the replacement stays
+  // with the customer on THIS visit, so its RETURN dashboard check was not
+  // asked. Stamped on the pair; asked again on the visit that brings it back.
+  replacementStaysOut: z.boolean().optional(),
+});
 
 /**
  * POST /api/mobile/assignments/[id]/return
@@ -46,6 +54,17 @@ export async function POST(
     }
 
     const { id } = await params;
+
+    // Older clients post an empty body (or none) — both parse to no flags.
+    const body = await request.json().catch(() => ({}));
+    const parsed = bodySchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid body' },
+        { status: 400 },
+      );
+    }
+    const replacementStaysOut = parsed.data.replacementStaysOut === true;
 
     const readPool = await getReadPool();
     const userResult = await readPool
@@ -102,6 +121,10 @@ export async function POST(
     if (target) {
       target.returnedAt = now.toISOString();
       target.returnedBy = returnedBy;
+      if (replacementStaysOut) {
+        target.replacementKeptAt = now.toISOString();
+        target.replacementKeptBy = returnedBy;
+      }
       // The Return press ends the CCR's field work on this visit — auto-claim
       // the trip incentive, once per pair ever (a later scope-completed press
       // sees the stamp and skips).
@@ -152,9 +175,10 @@ export async function POST(
           .input(
             'remarks',
             sql.NVarChar(1000),
-            returnedScope
+            (returnedScope
               ? `Vehicle returned: ${returnedScope} — ${returnedBy}`
-              : `Vehicle returned by ${returnedBy}`,
+              : `Vehicle returned by ${returnedBy}`) +
+              (replacementStaysOut ? ' · Replacement stays with customer' : ''),
           )
           .query(`
             INSERT INTO fc_runner_token_events (

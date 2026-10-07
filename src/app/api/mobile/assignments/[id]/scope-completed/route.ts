@@ -30,6 +30,12 @@ const bodySchema = z.object({
       replacement: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
     })
     .optional(),
+
+  // Ready-To-Return leg: the CCR brought back only the customer's vehicle —
+  // the replacement stays with the customer on THIS visit, so its RETURN
+  // dashboard check was not asked. Stamped on the pair; the check is asked
+  // again on the visit that brings the replacement back.
+  replacementStaysOut: z.boolean().optional(),
 });
 
 /**
@@ -62,6 +68,7 @@ export async function POST(
       );
     }
     const photoUrls = parsed.data.photoUrls ?? [];
+    const replacementStaysOut = parsed.data.replacementStaysOut === true;
 
     const pool = await getPool();
     const jobResult = await pool
@@ -133,6 +140,9 @@ export async function POST(
         completed: true,
         completedAt: nowIso,
         incentiveClaimedAt: p.incentiveClaimedAt ?? nowIso,
+        ...(replacementStaysOut
+          ? { replacementKeptAt: nowIso, replacementKeptBy: mobileUser.fullName || mobileUser.email }
+          : {}),
         ...(photos.length ? { photos } : {}),
         ...(Object.keys(photosAt).length ? { photosAt } : {}),
       };
