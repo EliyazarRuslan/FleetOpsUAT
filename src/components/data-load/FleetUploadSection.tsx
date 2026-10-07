@@ -41,6 +41,23 @@ interface CommitData {
 
 const STEP_LABELS = ['Upload', 'Map & Preview', 'Result'] as const;
 
+const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+
+/** One-line footnote under the result badges: cascade count plus the side effects worth knowing about. */
+function ResultNote({ result }: { result: CommitData }) {
+  const names = result.normalizedNames ?? 0;
+  const kept = result.keptManualServicing ?? [];
+  return (
+    <p className="text-xs text-neutral-600">
+      {plural(result.syncedVehicles, 'vehicle')} synced to the fleet listing.
+      {names > 0 && <> {plural(names, 'CCE/salesman name')} standardized to roster spelling.</>}
+      {kept.length > 0 && (
+        <span title={kept.join(', ')}> {plural(kept.length, 'manual servicing correction')} kept (sheet date not newer).</span>
+      )}
+    </p>
+  );
+}
+
 /** Resolve the active step into a 0-based index for the step indicator. */
 function stepIndex(step: Step): number {
   if (step === 'idle' || step === 'previewing') return 0;
@@ -240,20 +257,7 @@ export default function FleetUploadSection() {
               <StatusBadge tone={result.skipped > 0 ? 'warning' : 'neutral'}>{result.skipped} skipped</StatusBadge>
             </>
           }
-          note={
-            <p className="text-xs text-neutral-600">
-              {result.syncedVehicles.toLocaleString()} vehicle{result.syncedVehicles === 1 ? '' : 's'} synced to the fleet
-              listing.
-              {(result.normalizedNames ?? 0) > 0 && (
-                <> {result.normalizedNames!.toLocaleString()} CCE/salesman name{result.normalizedNames === 1 ? '' : 's'} standardized to roster spelling.</>
-              )}
-              {(result.keptManualServicing?.length ?? 0) > 0 && (
-                <span title={result.keptManualServicing!.join(', ')}>
-                  {' '}{result.keptManualServicing!.length} manual servicing correction{result.keptManualServicing!.length === 1 ? '' : 's'} kept (sheet date not newer).
-                </span>
-              )}
-            </p>
-          }
+          note={<ResultNote result={result} />}
         />
       )}
     </SettingsSection>
