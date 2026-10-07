@@ -86,6 +86,9 @@ export interface DetailingCard {
   customerReadVisitSeqs?: number[];
   /** Visit seqs whose Start read the replacement (Delivered skips the handover check there). */
   replacementStartVisitSeqs?: number[];
+  /** The caller's current visit was closed with "Replacement stays with
+   *  customer" — the RETURN check is not asked again on this visit. */
+  replacementKeptThisVisit?: boolean;
   company: string | null;
   jobScope: string | null;
   remarks: string | null;
@@ -183,6 +186,8 @@ export interface MobileWorkshopPair {
   returned: boolean;
   /** Vehicle delivered to the customer on this visit. */
   delivered: boolean;
+  /** The CCR declared the replacement stays with the customer on this visit. */
+  replacementKept: boolean;
   /** Photos captured on this visit (/uploads/ paths). */
   photos: string[];
 }

@@ -74,6 +74,13 @@ export interface WorkshopScopePair {
    *  the CCR's scope-completed / return press generated the automatic claim,
    *  so re-presses and later legs never double-count the visit. */
   incentiveClaimedAt?: string;
+  /** Ready-To-Return leg: the CCR declared the replacement STAYS with the
+   *  customer on this visit (ISO) — only the customer's vehicle came back, so
+   *  the replacement's RETURN dashboard check was not asked. Per visit: the
+   *  check is asked again on the visit that actually brings it back. */
+  replacementKeptAt?: string | null;
+  /** Who declared it. */
+  replacementKeptBy?: string | null;
   /** Photos captured on THIS visit (/uploads/ paths) — later visits see
    *  earlier visits' photos read-only on mobile. */
   photos?: string[];
@@ -133,6 +140,8 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
   if (p?.incentiveClaimedAt) out.incentiveClaimedAt = String(p.incentiveClaimedAt);
   if (p?.deliveredAt) out.deliveredAt = String(p.deliveredAt);
   if (p?.deliveredBy) out.deliveredBy = String(p.deliveredBy);
+  if (p?.replacementKeptAt) out.replacementKeptAt = String(p.replacementKeptAt);
+  if (p?.replacementKeptBy) out.replacementKeptBy = String(p.replacementKeptBy);
   if (Array.isArray(p?.photos)) {
     const photos = (p.photos as unknown[]).filter((u): u is string => typeof u === 'string');
     if (photos.length) out.photos = photos;

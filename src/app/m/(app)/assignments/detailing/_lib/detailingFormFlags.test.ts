@@ -21,6 +21,7 @@ function pair(over: Partial<MobileWorkshopPair> = {}): MobileWorkshopPair {
     collected: false,
     returned: false,
     delivered: false,
+    replacementKept: false,
     photos: [],
     ...over,
   };

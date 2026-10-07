@@ -92,6 +92,10 @@ export interface DetailingCard {
   customerReadVisitSeqs: number[];
   /** Visit seqs whose Start read the REPLACEMENT — Delivered need not ask for its handover there. */
   replacementStartVisitSeqs: number[];
+  /** The caller's current visit (assignedPairSeq) carries replacementKeptAt —
+   *  the replacement stayed with the customer, so its RETURN check is off
+   *  for this visit only. */
+  replacementKeptThisVisit: boolean;
   company: string | null;
   jobScope: string | null;
   remarks: string | null;
@@ -318,6 +322,7 @@ export function mapDetailingRow(
       collected: Boolean(p.collectedAt),
       returned: Boolean(p.returnedAt),
       delivered: Boolean(p.deliveredAt),
+      replacementKept: Boolean(p.replacementKeptAt),
       photos: p.photos ?? [],
     }];
   });
@@ -369,6 +374,7 @@ export function mapDetailingRow(
     replacementReturnDone: Number(j.rpl_return_done) === 1,
     customerReadVisitSeqs: parseSeqList(j.user_read_seqs),
     replacementStartVisitSeqs: parseSeqList(j.rpl_start_seqs),
+    replacementKeptThisVisit: Boolean(scopeList[0]?.replacementKeptAt),
     company: (j.company as string) ?? null,
     jobScope: (j.job_scope as string) ?? null,
     remarks: (j.remarks as string) ?? null,

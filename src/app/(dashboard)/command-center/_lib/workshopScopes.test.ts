@@ -72,6 +72,19 @@ describe('normalizeWorkshopScopes', () => {
     });
   });
 
+  it('round-trips the replacement-kept stamp (replacementKeptAt / replacementKeptBy)', () => {
+    const raw = JSON.stringify([
+      { workshop: 'GBS', scope: 'Returning of Vehicle', seq: 3, replacementKeptAt: '2026-10-07T02:00:00.000Z', replacementKeptBy: 'Runner A' },
+      { workshop: 'GBS', scope: 'Servicing', seq: 1 },
+    ]);
+    const pairs = normalizeWorkshopScopes(raw);
+    expect(pairs[0]).toMatchObject({ replacementKeptAt: '2026-10-07T02:00:00.000Z', replacementKeptBy: 'Runner A' });
+    expect(pairs[1]).not.toHaveProperty('replacementKeptAt');
+    expect(pairs[1]).not.toHaveProperty('replacementKeptBy');
+    // Array input (the API shape) keeps it too.
+    expect(normalizeWorkshopScopes(JSON.parse(raw))[0].replacementKeptBy).toBe('Runner A');
+  });
+
   it('drops a non-positive or non-integer seq', () => {
     const raw = JSON.stringify([
       { workshop: 'GBS', scope: 'A', seq: 0 },

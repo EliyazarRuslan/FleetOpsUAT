@@ -432,6 +432,10 @@ interface WorkshopScopePairJson {
    *  planner edits; written by /api/mobile/assignments/[id]/return. */
   returnedAt?: string;
   returnedBy?: string;
+  /** Replacement declared to stay with the customer on this visit (mobile
+   *  Return / Completed Job) — preserved through planner edits. */
+  replacementKeptAt?: string;
+  replacementKeptBy?: string;
   /** Photos captured on this visit (/uploads/ paths only — stored XSS guard). */
   photos?: string[];
   /** Per-photo capture timestamp (ISO), keyed by URL. */
@@ -511,6 +515,8 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     const completedAt = isoOrEmpty(rec.completedAt);
     const returnedAt = isoOrEmpty(rec.returnedAt);
     const returnedBy = String(rec.returnedBy ?? '').trim().slice(0, 100);
+    const replacementKeptAt = isoOrEmpty(rec.replacementKeptAt);
+    const replacementKeptBy = String(rec.replacementKeptBy ?? '').trim().slice(0, 100);
     // Visit number carried by the client (or a previous stamp). Kept as-is when
     // sane; withPairSeqs fills the blanks below.
     const seqRaw = Number(rec.seq);
@@ -554,6 +560,8 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         ...(completedAt ? { completedAt } : {}),
         ...(returnedAt ? { returnedAt } : {}),
         ...(returnedBy ? { returnedBy } : {}),
+        ...(replacementKeptAt ? { replacementKeptAt } : {}),
+        ...(replacementKeptBy ? { replacementKeptBy } : {}),
         ...(photos.length ? { photos } : {}),
         ...(Object.keys(photosAt).length ? { photosAt } : {}),
       });

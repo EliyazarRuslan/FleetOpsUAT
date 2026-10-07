@@ -159,6 +159,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       if (r.completedAt) out.completedAt = r.completedAt;
       if (r.returnedAt) out.returnedAt = r.returnedAt;
       if (r.returnedBy) out.returnedBy = r.returnedBy;
+      if (r.replacementKeptAt) out.replacementKeptAt = r.replacementKeptAt;
+      if (r.replacementKeptBy) out.replacementKeptBy = r.replacementKeptBy;
       if (r.photos?.length) out.photos = r.photos;
       if (r.photosAt && Object.keys(r.photosAt).length) out.photosAt = r.photosAt;
       return [out];
@@ -188,6 +190,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         ...(r.completedAt ? { completedAt: r.completedAt } : {}),
         ...(r.returnedAt ? { returnedAt: r.returnedAt } : {}),
         ...(r.returnedBy ? { returnedBy: r.returnedBy } : {}),
+        ...(r.replacementKeptAt ? { replacementKeptAt: r.replacementKeptAt } : {}),
+        ...(r.replacementKeptBy ? { replacementKeptBy: r.replacementKeptBy } : {}),
         ...(r.photos?.length ? { photos: r.photos } : {}),
         ...(r.photosAt && Object.keys(r.photosAt).length ? { photosAt: r.photosAt } : {}),
       };

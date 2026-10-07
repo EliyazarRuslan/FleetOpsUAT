@@ -75,6 +75,29 @@ describe('detailingCard replacement dashboard checks', () => {
   });
 });
 
+describe('detailingCard replacement kept with the customer', () => {
+  const scopes = JSON.stringify([
+    { workshop: 'GBS', scope: 'Servicing', seq: 1, ccrEmail: 'ravi@goldbellcorp.com', completed: true },
+    { workshop: 'GBS', scope: 'Returning of Vehicle', seq: 2, ccrEmail: 'ravi@goldbellcorp.com', replacementKeptAt: '2026-10-07T02:00:00.000Z', replacementKeptBy: 'Ravi Kumar' },
+    { workshop: 'GBS', scope: 'Returning of Vehicle', seq: 3, ccrEmail: 'ravi@goldbellcorp.com' },
+  ]);
+  const me = { email: 'ravi@goldbellcorp.com', fullName: 'Ravi Kumar' };
+
+  it('flags the pair and the current visit when the CCR declared the replacement stays out', () => {
+    const card = mapDetailingRow({ ...baseRow, workshop_scopes: scopes }, me.fullName, me.email);
+    expect(card.workshopPairs?.map((p) => p.replacementKept)).toEqual([false, true, false]);
+    expect(card.assignedPairSeq).toBe(2);
+    expect(card.replacementKeptThisVisit).toBe(true);
+  });
+
+  it('is false on a later visit that has no such stamp', () => {
+    const later = JSON.parse(scopes).map((p: Record<string, unknown>) => (p.seq === 2 ? { ...p, completed: true } : p));
+    const card = mapDetailingRow({ ...baseRow, workshop_scopes: JSON.stringify(later) }, me.fullName, me.email);
+    expect(card.assignedPairSeq).toBe(3);
+    expect(card.replacementKeptThisVisit).toBe(false);
+  });
+});
+
 describe('detailingCard per-visit reading seqs', () => {
   it('lists the visits with a customer reading and those whose Start read the replacement', () => {
     expect(mapDetailingRow({ ...baseRow, user_read_seqs: '1,2,2', rpl_start_seqs: '2' }, null, null)).toMatchObject({
