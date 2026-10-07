@@ -2,6 +2,7 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import { EditArea, EditCell, EditDate, InfoCell } from './FleetInlineEditors';
+import LastServicingField from './LastServicingField';
 import { s, servicingBadge, toDateInput } from './fleetListing.helpers';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
@@ -176,7 +177,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
               <div className="px-4 py-3">
                 <div className="grid grid-cols-3 gap-3 text-xs">
                   <InfoCell label="Interval" value={s(v.servicingIntervalMonths) ? `${s(v.servicingIntervalMonths)} mo / ${s(v.servicingIntervalKm)} km` : ''} />
-                  <InfoCell label="Last SVC" value={s(v.lastServicingDate) ? `${s(v.lastServicingDate)} (${s(v.lastServicingMileage)} km)` : ''} />
+                  <LastServicingField v={v} />
                   <InfoCell label="Next SVC" value={s(v.nextServicingDate) ? `${s(v.nextServicingDate)} (${s(v.nextServicingMileage)} km)` : ''} />
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-3">

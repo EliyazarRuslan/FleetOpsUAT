@@ -62,7 +62,15 @@ interface AuditRow {
   user_email: string | null;
   action: string | null;
   created_at: Date | null;
+  summary: string | null;
 }
+
+/** A Last Servicing correction (PATCH /api/fleet/[id]/servicing) writes its
+ *  figures and the mandatory reason into the audit summary; the burst that
+ *  carries it is headlined as the correction rather than a generic edit. */
+const SERVICING_FIELD = 'lastServicingMileage';
+const SERVICING_PREFIX = 'Last servicing corrected ';
+const REASON_SEPARATOR = ' — ';
 
 const GROUP_WINDOW_MS = 60_000;
 
@@ -73,6 +81,8 @@ interface EditGroup {
   module: string;
   recordId: string;
   fields: Set<string>;
+  /** The correction's summary line, when this burst is one. */
+  servicing?: string;
 }
 
 /** Collapse per-field rows into per-editor bursts. Rows arrive newest-first,
@@ -93,18 +103,30 @@ function group(rows: readonly AuditRow[]): EditGroup[] {
       && last.recordId === recordId
       && last.first.getTime() - at.getTime() < GROUP_WINDOW_MS;
 
+    const servicing = row.field_name === SERVICING_FIELD && row.summary?.startsWith(SERVICING_PREFIX)
+      ? row.summary
+      : undefined;
     if (sameBurst) {
       last.first = at;
       if (row.field_name) last.fields.add(row.field_name);
+      if (servicing) last.servicing = servicing;
     } else {
       groups.push({
         at, first: at, who, module: row.module, recordId,
         fields: new Set(row.field_name ? [row.field_name] : []),
+        ...(servicing ? { servicing } : {}),
       });
     }
   }
 
   return groups;
+}
+
+/** "119,628 → 116,000 km (…) — reason" from the stored summary, and the reason alone. */
+function servicingLines(summary: string): { detail: string; reason: string | null } {
+  const detail = summary.slice(SERVICING_PREFIX.length);
+  const sep = detail.indexOf(REASON_SEPARATOR);
+  return { detail, reason: sep === -1 ? null : detail.slice(sep + REASON_SEPARATOR.length) };
 }
 
 export const editSource: VehicleHistorySource = {
@@ -125,7 +147,7 @@ export const editSource: VehicleHistorySource = {
       .query<AuditRow>(`
         SELECT TOP (${ROW_CAP})
                a.module, a.record_id, a.field_name, a.user_name, a.user_email,
-               a.action, a.created_at
+               a.action, a.created_at, a.summary
         FROM fc_audit_log a
         WHERE a.created_at >= @from AND a.created_at < @to
           AND ${MATCH_CLAUSE}
@@ -142,20 +164,24 @@ export const editSource: VehicleHistorySource = {
       // DB column is a plain string — fall back rather than trust the cast.
       const moduleLabel = MODULE_LABELS[g.module as TraceableModule] ?? g.module;
       const moduleLink: string | undefined = MODULE_LINKS[g.module as TraceableModule];
+      const servicing = g.servicing ? servicingLines(g.servicing) : null;
 
       return event(g.at, {
         // The burst's newest timestamp plus its identity makes a stable id:
         // the same query always regroups the same rows the same way.
         id: `edit:${g.module}:${g.recordId}:${g.at.toISOString()}:${g.who}`,
         type: 'edit',
-        title: `Edited by ${g.who}`,
+        title: servicing ? 'Last servicing corrected' : `Edited by ${g.who}`,
         actor: g.who,
-        detail: labels.length > 0 ? `${moduleLabel} — ${shown}${extra}` : moduleLabel,
+        detail: servicing
+          ? servicing.detail
+          : labels.length > 0 ? `${moduleLabel} — ${shown}${extra}` : moduleLabel,
         link: moduleLink,
         meta: metaOf({
           Module: moduleLabel,
           Record: g.recordId,
           'Fields changed': labels.length > 0 ? labels.join(', ') : null,
+          Reason: servicing?.reason ?? null,
         }),
       });
     }));

@@ -6,6 +6,7 @@ import DispatchCell from '@/components/fleet/DispatchCell';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import FleetDetailBody from './FleetDetailBody';
 import { EditArea, EditCell, InfoCell } from './FleetInlineEditors';
+import LastServicingField from './LastServicingField';
 import { s, servicingBadge, vehicleTypeTone } from './fleetListing.helpers';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
@@ -200,7 +201,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                   </div>
                   <div className="px-3 py-2 space-y-2">
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <InfoCell label="Last SVC" value={s(v.lastServicingDate)} />
+                      <LastServicingField v={v} />
                       <InfoCell label="Next SVC" value={s(v.nextServicingDate)} />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
