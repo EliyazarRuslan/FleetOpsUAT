@@ -35,6 +35,8 @@ interface CommitData {
   errors: string[];
   syncedVehicles: number;
   normalizedNames?: number;
+  /** Plates whose CCE-corrected Last Servicing outranked the sheet. */
+  keptManualServicing?: string[];
 }
 
 const STEP_LABELS = ['Upload', 'Map & Preview', 'Result'] as const;
@@ -244,6 +246,11 @@ export default function FleetUploadSection() {
               listing.
               {(result.normalizedNames ?? 0) > 0 && (
                 <> {result.normalizedNames!.toLocaleString()} CCE/salesman name{result.normalizedNames === 1 ? '' : 's'} standardized to roster spelling.</>
+              )}
+              {(result.keptManualServicing?.length ?? 0) > 0 && (
+                <span title={result.keptManualServicing!.join(', ')}>
+                  {' '}{result.keptManualServicing!.length} manual servicing correction{result.keptManualServicing!.length === 1 ? '' : 's'} kept (sheet date not newer).
+                </span>
               )}
             </p>
           }

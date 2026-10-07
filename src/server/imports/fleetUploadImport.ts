@@ -175,6 +175,25 @@ const VEHICLE_SYNC_COLS: Record<string, string> = {
 const MAX_ROW_ERRORS = 50;
 const SAMPLE_ROW_COUNT = 10;
 
+/**
+ * Last Servicing columns a CCE may have corrected by hand on the Fleet row
+ * (last_servicing_source = 'MANUAL', PATCH /api/fleet/[id]/servicing). The
+ * sheet is a snapshot that lags such a fix, so a MANUAL figure is kept unless
+ * the sheet carries a strictly newer servicing date.
+ */
+const MANUAL_SERVICING_COLS = new Set(['last_servicing_mileage', 'last_servicing_date']);
+
+const DB_SERVICING_DATE = "TRY_CONVERT(date, NULLIF(LTRIM(RTRIM(t.last_servicing_date)), ''), 23)";
+
+/** SQL predicate (over MERGE aliases t/src) — true when the row's MANUAL figure wins. */
+function manualServicingKeepPredicate(writeCols: readonly string[]): string {
+  // An unmapped sheet date can never be "newer", so the correction stands.
+  const sheetDate = writeCols.includes('last_servicing_date')
+    ? "TRY_CONVERT(date, NULLIF(LTRIM(RTRIM(src.last_servicing_date)), ''), 23)"
+    : 'NULL';
+  return `(t.last_servicing_source = 'MANUAL' AND (${sheetDate} IS NULL OR ${DB_SERVICING_DATE} IS NULL OR ${sheetDate} <= ${DB_SERVICING_DATE}))`;
+}
+
 // ── Field coercion helpers (ported from fleetListingImport.ts) ─────────────
 
 function s(v: unknown): string | null {
@@ -513,6 +532,8 @@ export interface CommitResult {
   syncedVehicles: number;
   /** People-name cells standardized to roster spellings during this import. */
   normalizedNames: number;
+  /** Plates whose manual Last Servicing correction outranked the sheet's figure. */
+  keptManualServicing: string[];
 }
 
 /**
@@ -556,6 +577,7 @@ export async function commitUpload(
       errors: ['Mapping must include a Vehicle No column.'],
       syncedVehicles: 0,
       normalizedNames: 0,
+      keptManualServicing: [],
     };
   }
 
@@ -603,7 +625,7 @@ export async function commitUpload(
 
   const records = Array.from(recordByPlate.values());
   if (records.length === 0) {
-    return { created: 0, updated: 0, skipped, errors, syncedVehicles: 0, normalizedNames };
+    return { created: 0, updated: 0, skipped, errors, syncedVehicles: 0, normalizedNames, keptManualServicing: [] };
   }
 
   // Classify new vs update up front (the set-based MERGE below has no
@@ -628,6 +650,9 @@ export async function commitUpload(
   const tx = new sql.Transaction(pool);
   await tx.begin();
   let syncedVehicles = 0;
+  let keptManualServicing: string[] = [];
+  const servicingMapped = writeCols.some((col) => MANUAL_SERVICING_COLS.has(col));
+  const keepManual = manualServicingKeepPredicate(writeCols);
   try {
     const temp = new sql.Table('#fleet_upload');
     temp.create = true;
@@ -640,8 +665,21 @@ export async function commitUpload(
     }
     await new sql.Request(tx).bulk(temp);
 
+    if (servicingMapped) {
+      const keptResult = await new sql.Request(tx).query(`
+        SELECT t.id
+        FROM fc_fleet_listing t
+        INNER JOIN #fleet_upload src ON t.id = src.vehicle_no COLLATE DATABASE_DEFAULT
+        WHERE ${keepManual}
+      `);
+      keptManualServicing = ((keptResult.recordset ?? []) as Array<{ id: unknown }>)
+        .flatMap((r) => (typeof r.id === 'string' ? [r.id] : []));
+    }
+
     const updateAssignments = writeCols
-      .map((col) => `${col} = src.${col}`)
+      .map((col) => (MANUAL_SERVICING_COLS.has(col)
+        ? `${col} = CASE WHEN ${keepManual} THEN t.${col} ELSE src.${col} END`
+        : `${col} = src.${col}`))
       .concat('updated_at = GETDATE()')
       .join(',\n              ');
     const insertCols = ['id', ...writeCols, 'created_at', 'updated_at'];
@@ -684,10 +722,11 @@ export async function commitUpload(
       errors: [...errors, `Bulk commit failed — no rows were written: ${msg}`],
       syncedVehicles: 0,
       normalizedNames,
+      keptManualServicing: [],
     };
   }
 
-  return { created, updated, skipped, errors, syncedVehicles, normalizedNames };
+  return { created, updated, skipped, errors, syncedVehicles, normalizedNames, keptManualServicing };
 }
 
 // ── Template ─────────────────────────────────────────────────────────────────
