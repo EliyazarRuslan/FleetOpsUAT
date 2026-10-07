@@ -93,6 +93,15 @@ export const CRON_JOBS: CronJobMeta[] = [
     tzEnvVar: 'MAXIMO_RECONCILE_CRON_TZ',
     defaultSchedule: '0 8-18 * * 1-6',
   },
+  {
+    key: 'limousine_auto_complete',
+    label: 'Limousine Auto-Complete',
+    description:
+      'Marks Assigned limousine jobs COMPLETED once 24h have passed since their pickup (Transfer) or dropoff (Disposal). Idempotent — only PENDING jobs are updated.',
+    envVar: 'LIMOUSINE_AUTO_COMPLETE_CRON',
+    tzEnvVar: 'LIMOUSINE_AUTO_COMPLETE_CRON_TZ',
+    defaultSchedule: '* * * * *',
+  },
 ];
 
 export type CronConfigSource = 'database' | 'env' | 'default';

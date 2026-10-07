@@ -138,6 +138,21 @@ export const OPERATIONS_MODULES: AccessModule[] = [
   ], actions: [
     { key: 'confirm', label: 'Confirm' }, { key: 'activate', label: 'Activate', sensitive: true },
     { key: 'complete', label: 'Complete' }, { key: 'cancel', label: 'Cancel', sensitive: true },
+    { key: 'edit', label: 'Edit job' }, { key: 'delete', label: 'Delete job', sensitive: true },
+    { key: 'charges', label: 'Edit job charges' },
+    { key: 'export', label: 'Export' },
+  ]},
+  { module: 'limousine', label: 'Limousine', group: 'operations', navHref: '/limousine', fields: [
+    { key: 'prefix', label: 'Prefix' }, { key: 'firstName', label: 'First Name' },
+    { key: 'lastName', label: 'Last Name' }, { key: 'companyName', label: 'Company Name' },
+    { key: 'address', label: 'Address' }, { key: 'postalCode', label: 'Zip/Postal Code' },
+    { key: 'country', label: 'Country' }, { key: 'officePhone', label: 'Office Phone' },
+    { key: 'cellularPhone', label: 'Cellular Phone' }, { key: 'accountEmail', label: 'Account Email' },
+    { key: 'billingTerm', label: 'Billing Term' },
+  ], actions: [
+    { key: 'create-account', label: 'Create Account' },
+    { key: 'create-job', label: 'Create Job' },
+    { key: 'rates', label: 'Edit Rates' },
     { key: 'export', label: 'Export' },
   ]},
   // Management Dashboard — one module per tab so Access Control can grant a

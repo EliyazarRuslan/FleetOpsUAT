@@ -52,6 +52,8 @@
   --color-overlay-ring: rgba(0, 0, 0, 0.04); /* hairline edge on overlay surfaces */
   --color-warm-border: #E8E0D8;
   --color-muted-bg: #FCFAF7;           /* card hover, alt row */
+  --color-field-bg: #EEF0F3;           /* light grey fill for editable fields (.field-shaded) */
+  --color-field-border: #CBD5E1;       /* their border (slate-300) */
 
   /* Neutral ramp — slate-leaning per DESIGN.md */
   --color-neutral-50:  #FCFAF7;        /* muted bg alias */
@@ -1057,6 +1059,36 @@ body {
   letter-spacing: var(--tracking-section);
   color: oklch(0.45 0.01 260);
 }
+/* Readability scope — one step larger type and darker muted text, for pages
+   whose users found the default scale hard to read (Limousine). Unlayered, so
+   it outranks Tailwind's @layer utilities inside the scope only. */
+.readable-scope .text-xs { font-size: 0.875rem; line-height: 1.25rem; }
+.readable-scope .text-sm { font-size: 1rem; line-height: 1.5rem; }
+.readable-scope .text-lg { font-size: 1.25rem; line-height: 1.75rem; }
+.readable-scope .label-th { font-size: 13px; color: var(--color-charcoal); }
+.readable-scope .text-neutral-400 { color: var(--color-neutral-600); }
+.readable-scope .text-neutral-500 { color: var(--color-neutral-700); }
+.readable-scope .text-neutral-600 { color: var(--color-neutral-800); }
+.readable-scope .text-neutral-700 { color: var(--color-neutral-900); }
+.readable-scope ::placeholder { color: var(--color-neutral-500); }
+
+/* .field-shaded — editable fields get a light grey fill so they stand out from
+   white / cream cards (Limousine). Read-only and disabled fields keep their own
+   muted look; a focused field turns white so the typing target is obvious. */
+.field-shaded input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([readonly]):not(:disabled),
+.field-shaded textarea:not([readonly]):not(:disabled),
+.field-shaded select:not(:disabled),
+.field-shaded button[aria-haspopup='listbox']:not(:disabled) {
+  background-color: var(--color-field-bg);
+  border-color: var(--color-field-border);
+}
+.field-shaded input:not([readonly]):focus-visible,
+.field-shaded textarea:not([readonly]):focus-visible,
+.field-shaded button[aria-haspopup='listbox']:focus-visible {
+  background-color: var(--color-white);
+}
+/* Keep invalid fields' red border visible over the shading. */
+.field-shaded [aria-invalid='true'] { border-color: var(--color-danger); }
 .label-section {
   font-size: 11px;
   font-weight: 700;

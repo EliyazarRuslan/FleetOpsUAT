@@ -13,6 +13,11 @@ export const ADMIN_MODULES: AccessModule[] = [
   { module: 'reports', label: 'Reports', group: 'admin', navHref: '/reports', fields: [], actions: [
     { key: 'export', label: 'Download Reports' },
   ]},
+  // Company-wide public holiday calendar (fc_public_holidays); viewing it is
+  // open to signed-in users, adding / removing holidays is the 'edit' action.
+  { module: 'public-holidays', label: 'Public Holidays', group: 'admin', navHref: '/public-holidays', fields: [], actions: [
+    { key: 'edit', label: 'Add / remove holidays' },
+  ]},
   { module: 'ai-insights', label: 'AI Insights', group: 'admin', navHref: '/ai', fields: [], actions: [
     { key: 'chat', label: 'AI Chat' },
   ]},

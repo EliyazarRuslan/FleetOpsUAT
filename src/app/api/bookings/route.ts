@@ -4,6 +4,11 @@ import { requireModuleCreate } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
+import {
+  composeBookingNotes, minutesBetween, GUEST_NAME_MAX, GUEST_PHONE_RE, JOB_TYPES, MAX_STOPS_PER_LEG, OPTION_NAME_MAX, PICKUP_TIME_RE,
+  VEHICLE_NAME_MAX, SERVICE_TYPES, formatJobCodeLine, jobCodeDatePrefix, jobCodeOf, nextJobCode, LIMOUSINE_CODE_PREFIX,
+} from '@/lib/limousineTrip';
+import { additionalItemsShape, limousineHeaderLines, malaysiaDestinationSchema, malaysiaRuleError, optionName, tripStopSchema } from '@/server/limousineJobs';
 
 /** Pre-v2 allowlist for booking writes (was login-only). */
 const BOOKING_ROLES = ['super_admin', 'branch_manager', 'cce', 'customer_service'] as const;
@@ -15,7 +20,13 @@ export async function GET(request: NextRequest) {
 
     const pool = await getReadPool();
     const result = await pool.request().query(`
-      SELECT id, assetnum, customer_name, customer_code, start_date, end_date,
+      -- DATE columns as 'YYYY-MM-DD' text: as JS Dates (local midnight, SGT)
+      -- they serialize to the previous day in UTC, and the Limousine page —
+      -- which reads the first 10 characters — showed and re-saved every date
+      -- one day early.
+      SELECT id, assetnum, customer_name, customer_code,
+             CONVERT(varchar(10), start_date, 23) AS start_date,
+             CONVERT(varchar(10), end_date, 23) AS end_date,
              status, daily_rate, total_amount, notes, created_at
       FROM bookings
       ORDER BY start_date DESC
@@ -28,14 +39,70 @@ export async function GET(request: NextRequest) {
 }
 
 const createSchema = z.object({
-  vehicleNumber: z.string().min(1).max(50),
+  // Limousine New Job books a customer, not a vehicle — assigned later.
+  // bookings.assetnum is NOT NULL, so an absent plate stores as ''.
+  vehicleNumber: z.string().trim().max(50).default(''),
   customerName: z.string().min(1).max(200),
   customerCode: z.string().max(50).default(''),
-  startDate: z.string().min(1),
-  endDate: z.string().min(1),
+  // Bookings page sends a start/end range; the Limousine New Job sends a
+  // single pickup date (+ time) instead — one of the two is required.
+  startDate: z.string().min(1).optional(),
+  endDate: z.string().min(1).optional(),
+  pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pickup date must be YYYY-MM-DD').optional(),
+  pickupTime: z.string().regex(PICKUP_TIME_RE, 'Pickup time must be HH:MM').optional(),
+  // Disposal jobs also carry a dropoff date + time (ignored for Transfer);
+  // the date is stored as the booking's end_date.
+  dropoffDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Dropoff date must be YYYY-MM-DD').optional(),
+  dropoffTime: z.string().regex(PICKUP_TIME_RE, 'Dropoff time must be HH:MM').optional(),
+  // Limousine guest (the passenger, not the account holder). One line each —
+  // they ride in the notes header, so no line breaks.
+  guestName: z.string().trim().max(GUEST_NAME_MAX).regex(/^[^\r\n]*$/, 'Guest name must be one line').optional(),
+  guestPhone: z.string().transform((v) => v.replace(/[\s-]/g, ''))
+    .refine((v) => v === '' || GUEST_PHONE_RE.test(v), 'Guest phone must contain 7 to 20 digits').optional(),
   dailyRate: z.number().positive().optional(),
   notes: z.string().max(2000).optional(),
+  // Limousine service type — Disposal or Transfer.
+  serviceType: z.enum(SERVICE_TYPES).optional(),
+  // Limousine New Job trip — optional (the Bookings page omits it), but
+  // pickups and dropoffs travel together, 1..MAX_STOPS_PER_LEG each.
+  // Limousine job type — In house (driver + vehicle) or Outsource (source).
+  jobType: z.enum(JOB_TYPES).optional(),
+  driverName: optionName(OPTION_NAME_MAX).optional(),
+  vehicleName: optionName(VEHICLE_NAME_MAX).optional(),
+  sourceName: optionName(OPTION_NAME_MAX).optional(),
+  vehicleType: optionName(OPTION_NAME_MAX).optional(),
+  // Disposal + job type only (ignored otherwise).
+  chauffeurOnly: z.boolean().optional(),
+  // Disposal only — set = a Malaysia Disposal to that destination.
+  malaysiaDestination: malaysiaDestinationSchema.optional(),
+  // Additional items — booster / baby seats, outside-city-area pickup/dropoff.
+  ...additionalItemsShape,
+  pickups: z.array(tripStopSchema).min(1).max(MAX_STOPS_PER_LEG, `At most ${MAX_STOPS_PER_LEG} pickups`).optional(),
+  // Empty for a Disposal (no dropoff location); a Transfer needs at least one.
+  dropoffs: z.array(tripStopSchema).max(MAX_STOPS_PER_LEG, `At most ${MAX_STOPS_PER_LEG} dropoffs`).optional(),
+}).refine(
+  (b) => Boolean(b.pickupDate) || Boolean(b.startDate && b.endDate),
+  { message: 'Pickup date (or start and end date) is required' },
+).refine(
+  (b) => !b.pickupTime || Boolean(b.pickupDate),
+  { message: 'Pickup time needs a pickup date' },
+).refine(
+  (b) => (b.pickups === undefined) === (b.dropoffs === undefined)
+    && (!b.dropoffs || b.serviceType === 'DISPOSAL' || b.dropoffs.length > 0),
+  { message: 'Pickup and Dropoff each need Airport/Non-airport and a detail' },
+).refine(
+  (b) => b.serviceType !== 'DISPOSAL' || !b.pickups || Boolean(b.dropoffDate && b.dropoffTime),
+  { message: 'Disposal jobs need an end date and time' },
+).refine(
+  (b) => b.serviceType !== 'DISPOSAL' || !b.pickups || !b.pickupDate || !b.pickupTime || !b.dropoffDate || !b.dropoffTime
+    || minutesBetween(b.pickupDate, b.pickupTime, b.dropoffDate, b.dropoffTime) > 0,
+  { message: 'The end must be after the start' },
+).superRefine((b, ctx) => {
+  const error = malaysiaRuleError(b);
+  if (error) ctx.addIssue({ code: 'custom', message: error });
 });
+// Job type is optional and may be partial — a limousine job is Assigned only
+// once every Job type field is filled (limousineJobStatus).
 
 export async function POST(request: NextRequest) {
   try {
@@ -49,15 +116,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
 
-    const { vehicleNumber, customerName, customerCode, startDate, endDate, dailyRate, notes } = parsed.data;
-
+    const { vehicleNumber, customerName, customerCode, dailyRate, pickupDate, pickups, dropoffs, jobType, vehicleName } = parsed.data;
+    // An in-house job's vehicle IS the booked asset.
+    const assetnum = jobType === 'IN_HOUSE' && vehicleName ? vehicleName : vehicleNumber;
+    // A pickup is a same-day job: the pickup date fills both ends of the range.
+    const startDate = pickupDate ?? parsed.data.startDate!;
+    // …except a Disposal, which ends on its dropoff date.
+    const endDate = (parsed.data.serviceType === 'DISPOSAL' && parsed.data.dropoffDate) || pickupDate || parsed.data.endDate!;
+    // bookings has no time column — the pickup time and trip legs lead the notes.
+    const header = limousineHeaderLines(parsed.data);
     // Compute total
     const days = Math.max(1, Math.ceil((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000));
     const totalAmount = dailyRate ? dailyRate * days : null;
 
-    const pool = await getPool();
-    const inserted = await pool.request()
-      .input('assetnum', sql.VarChar(50), vehicleNumber)
+    const insertBooking = (request: sql.Request, notes: string | undefined) => request
+      .input('assetnum', sql.VarChar(50), assetnum)
       .input('customer_name', sql.VarChar(200), customerName)
       .input('customer_code', sql.VarChar(50), customerCode || `C${Date.now().toString().slice(-8)}`)
       .input('start_date', sql.Date, new Date(startDate))
@@ -75,14 +148,44 @@ export async function POST(request: NextRequest) {
                 @status, @daily_rate, @total_amount, @notes, GETDATE(), @created_by)
       `);
 
-    const bookingId = inserted.recordset[0]?.id;
+    const pool = await getPool();
+    let bookingId: unknown;
+    let jobCode: string | null = null;
+    if (pickups && dropoffs) {
+      // Limousine job — issue the day's next job code (DDMMYY + running no.).
+      // The app lock serialises concurrent creates so no two get the same number.
+      const prefix = `${LIMOUSINE_CODE_PREFIX}${jobCodeDatePrefix(new Date())}`;
+      const tx = new sql.Transaction(pool);
+      await tx.begin();
+      try {
+        await new sql.Request(tx).query(`
+          DECLARE @lock INT;
+          EXEC @lock = sp_getapplock @Resource = 'limousine-job-code', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+          IF @lock < 0 THROW 50001, 'Could not reserve a job code — try again', 1;
+        `);
+        const issued = await new sql.Request(tx)
+          .input('like', sql.NVarChar(40), `%Job code: ${prefix}%`)
+          .query<{ notes: string | null }>(`SELECT notes FROM bookings WHERE notes LIKE @like`);
+        jobCode = nextJobCode(prefix, issued.recordset.flatMap((r) => jobCodeOf(r.notes) ?? []));
+        const inserted = await insertBooking(new sql.Request(tx), composeBookingNotes([formatJobCodeLine(jobCode), ...header], parsed.data.notes));
+        bookingId = inserted.recordset[0]?.id;
+        await tx.commit();
+      } catch (error) {
+        await tx.rollback().catch((e) => console.error('[bookings POST] rollback failed:', e));
+        throw error;
+      }
+    } else {
+      const inserted = await insertBooking(pool.request(), header.length ? composeBookingNotes(header, parsed.data.notes) : parsed.data.notes);
+      bookingId = inserted.recordset[0]?.id;
+    }
 
     logActionAudit(user, {
       action: 'CREATE', module: 'bookings', recordTable: 'bookings', recordId: String(bookingId),
-      summary: `Created booking for ${vehicleNumber} — ${customerName}`,
+      summary: `Created booking for ${assetnum || 'unassigned vehicle'} — ${customerName}`,
     }).catch((e) => console.error('[bookings POST] audit failed:', e));
 
-    return NextResponse.json({ success: true }, { status: 201 });
+    // The job code feeds the Limousine New Job's job card.
+    return NextResponse.json({ success: true, data: { id: String(bookingId), jobCode } }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

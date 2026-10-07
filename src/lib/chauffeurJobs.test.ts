@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { chauffeurEndDate, chauffeurFareInput, chauffeurJobStatus, CHAUFFEUR_CODE_PREFIX, CHAUFFEUR_CODE_RE } from './chauffeurJobs';
+import { jobCodeDatePrefix, nextJobCode } from './limousineTrip';
+import { calculateChauffeurFare, type ChauffeurRates } from './limousineRates';
+
+const rates: ChauffeurRates = { CHAUFFEUR_DAY: '45.00', CHAUFFEUR_NIGHT: '55.00', CHAUFFEUR_WEEKEND_PH: '80.00' };
+const none = new Set<string>();
+
+describe('chauffeur job codes', () => {
+  it('are C + DDMMYY + the running number (the Limousine logic)', () => {
+    const prefix = `${CHAUFFEUR_CODE_PREFIX}${jobCodeDatePrefix(new Date('2026-10-05T04:00:00Z'))}`;
+    expect(prefix).toBe('C051026');
+    expect(nextJobCode(prefix, [])).toBe('C05102601');
+    expect(nextJobCode(prefix, ['C05102601', 'C05102602'])).toBe('C05102603');
+    expect(CHAUFFEUR_CODE_RE.test('C05102601')).toBe(true);
+    expect(CHAUFFEUR_CODE_RE.test('05102601')).toBe(false);
+  });
+});
+
+describe('chauffeur job timing and status', () => {
+  it('runs past midnight when the end is not after the start', () => {
+    expect(chauffeurEndDate('2026-10-07', '09:00', '17:00')).toBe('2026-10-07');
+    expect(chauffeurEndDate('2026-10-07', '22:00', '02:00')).toBe('2026-10-08');
+    expect(chauffeurEndDate('2026-12-31', '23:00', '01:00')).toBe('2027-01-01');
+  });
+  it('is Unassigned without a driver, Assigned with one, Completed 24h after the end', () => {
+    const job = { status: 'PENDING', driverName: '', jobDate: '2026-10-07', startTime: '09:00', endTime: '17:00' };
+    expect(chauffeurJobStatus(job, new Date('2026-10-07T00:00:00Z'))).toBe('UNASSIGNED');
+    expect(chauffeurJobStatus({ ...job, driverName: 'Ali' }, new Date('2026-10-07T00:00:00Z'))).toBe('ASSIGNED');
+    // End 1700 SGT = 0900Z; +24h = 8 Oct 0900Z (24h after the start is not enough).
+    expect(chauffeurJobStatus({ ...job, driverName: 'Ali' }, new Date('2026-10-08T01:00:00Z'))).toBe('ASSIGNED');
+    expect(chauffeurJobStatus({ ...job, driverName: 'Ali' }, new Date('2026-10-08T08:59:59Z'))).toBe('ASSIGNED');
+    expect(chauffeurJobStatus({ ...job, driverName: 'Ali' }, new Date('2026-10-08T09:00:00Z'))).toBe('COMPLETED');
+    expect(chauffeurJobStatus({ ...job, status: 'COMPLETED' })).toBe('COMPLETED');
+    // Unassigned never auto-completes.
+    expect(chauffeurJobStatus(job, new Date('2027-01-01T00:00:00Z'))).toBe('UNASSIGNED');
+  });
+  it('counts from the next day when the job runs past midnight', () => {
+    const job = { status: 'PENDING', driverName: 'Ali', jobDate: '2026-10-07', startTime: '22:00', endTime: '02:00' };
+    // End 8 Oct 0200 SGT = 7 Oct 1800Z; +24h = 8 Oct 1800Z.
+    expect(chauffeurJobStatus(job, new Date('2026-10-08T17:59:59Z'))).toBe('ASSIGNED');
+    expect(chauffeurJobStatus(job, new Date('2026-10-08T18:00:00Z'))).toBe('COMPLETED');
+  });
+});
+
+describe('chauffeur job charges', () => {
+  it('price start → end with the hourly bands, min 8h, as one consolidated Chauffeur line', () => {
+    // Wed 7 Oct 2026, 2100 → 0100 (4h used → 8 blocks): 2 day + 6 night.
+    const r = calculateChauffeurFare(chauffeurFareInput({ jobDate: '2026-10-07', startTime: '21:00', endTime: '01:00' }), rates, none);
+    expect(r.ok && r.lines).toEqual([{
+      chargeType: 'CHAUFFEUR', cents: 2 * 4500 + 6 * 5500,
+      description: 'Weekday non-midnight: 2h × S$45 = S$90\n7 Oct 2026 2100hrs – 2300hrs (2 hours)\n\nWeekday midnight: 6h × S$55 = S$330\n7 Oct 2026 2300hrs – 8 Oct 2026 0500hrs (6 hours)',
+    }]);
+  });
+  it('adds Entering Malaysia from the job’s own Yes/No', () => {
+    const input = chauffeurFareInput({ jobDate: '2026-10-07', startTime: '09:00', endTime: '17:00' });
+    const yes = calculateChauffeurFare(input, rates, none, { enteringMalaysia: true, enteringMalaysiaCents: 10000 });
+    expect(yes).toMatchObject({ ok: true, totalCents: 8 * 4500 + 10000 });
+    expect(yes.ok && yes.lines[0].description.endsWith('Entering Malaysia: S$100')).toBe(true);
+    expect(calculateChauffeurFare(input, rates, none, { enteringMalaysia: false, enteringMalaysiaCents: 10000 })).toMatchObject({ totalCents: 8 * 4500 });
+  });
+});

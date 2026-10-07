@@ -23,6 +23,7 @@ import { reconcileVendorApprovals } from './src/server/vendorPortal/reconcile';
 import { runMaximoSync } from './src/server/maximo/runSync';
 import { runMaximoReconcile } from './src/server/maximo/reconcile';
 import { runMaximoStatusPoll } from './src/server/maximo/statusPoll';
+import { runLimousineAutoComplete } from './src/server/limousineAutoComplete';
 
 initSocketServer();
 console.log('[server] Socket.io server started');
@@ -148,6 +149,18 @@ startCronScheduler({
     const res = await runMaximoReconcile();
     if (!res.skipped && (res.findings > 0 || res.emailed)) {
       console.log(`[maximo-reconcile-cron] ${res.findings} finding(s) • ${res.emailed ? 'e-mailed' : 'not e-mailed'} in ${Date.now() - t0}ms`);
+    }
+  },
+
+  // Every minute: Assigned limousine jobs 24h past their pickup (Transfer) / dropoff (Disposal) → COMPLETED.
+  // Quiet unless something completed or failed (it runs every minute).
+  limousine_auto_complete: async () => {
+    try {
+      const res = await runLimousineAutoComplete();
+      if (res.completed) console.log(`[limousine-auto-complete-cron] completed ${res.completed} of ${res.scanned} pending`);
+      if (res.errors.length) console.error(`[limousine-auto-complete-cron] errors: ${res.errors.join('; ')}`);
+    } catch (e) {
+      console.error('[limousine-auto-complete-cron] failed:', e);
     }
   },
 });
