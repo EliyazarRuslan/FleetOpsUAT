@@ -7,6 +7,16 @@ import { uploadReadingPhoto } from './uploadDetailingPhotos';
 
 type Checkpoint = 'HANDOVER' | 'RETURN';
 
+/** What a guarded action learns when it finally runs. */
+export interface GuardedActionOptions {
+  /** Send `replacementStaysOut: true` in the request body — the replacement
+   *  stays with the customer on this visit (card said so, or the CCR declared
+   *  it on the RETURN sheet). Handed to the action explicitly because the
+   *  action's closure predates the declaration. */
+  replacementStaysOut: boolean;
+}
+export type GuardedAction = (opts: GuardedActionOptions) => void;
+
 /** Card fields the replacement checks read (absent on older cached cards). */
 export interface ReplacementCardFields {
   replacementHandoverKm?: number | null;
@@ -16,6 +26,8 @@ export interface ReplacementCardFields {
   replacementNextServicingMileage?: number | null;
   /** This visit's Start already read the replacement — Delivered skips the handover check. */
   replacementReadAtStartThisVisit?: boolean;
+  /** This visit was (or is being) closed with "Replacement stays with customer" — no RETURN check. */
+  replacementKeptThisVisit?: boolean;
 }
 
 interface UseReplacementChecksArgs {
@@ -27,6 +39,9 @@ interface UseReplacementChecksArgs {
   /** Open / Close / Open-Close Rental leg flags — the replacement there is a rental vehicle, not a loan. */
   rentalLegs: readonly boolean[];
   isReadyReturn: boolean;
+  /** The card already says the replacement stays with the customer on this
+   *  visit (pair.replacementKeptAt) — the RETURN check is not asked. */
+  replacementStaysOut: boolean;
   /** The job card's replacement fields (set by the page's prefill). */
   card: ReplacementCardFields;
 }
@@ -37,6 +52,12 @@ interface UseReplacementChecksArgs {
  * Return leg. `guard(action)` runs the action straight away when no check is
  * due, else opens the check sheet and runs the action once it is filed.
  * Exempt: no replacement, decision NONE, recovery lane, rental legs.
+ *
+ * RETURN has an escape hatch: the CCR may declare the replacement STAYS with
+ * the customer on this visit (`declareReplacementStaysOut`) — the held action
+ * runs without a reading, told `replacementStaysOut: true` so its request
+ * body carries the flag and the pair is stamped. The check is asked again on the visit that brings
+ * the replacement back (the stamp is per pair; rpl_return_done stays false).
  */
 /** The replacement fields of a job card, for the page's state. */
 export function pickReplacementCard(card: ReplacementCardFields): ReplacementCardFields {
@@ -47,6 +68,7 @@ export function pickReplacementCard(card: ReplacementCardFields): ReplacementCar
     replacementLastServicingDate: card.replacementLastServicingDate,
     replacementNextServicingMileage: card.replacementNextServicingMileage,
     replacementReadAtStartThisVisit: card.replacementReadAtStartThisVisit,
+    replacementKeptThisVisit: card.replacementKeptThisVisit,
   };
 }
 
@@ -83,25 +105,38 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
   const [captured, setCaptured] = useState<{ handoverKm?: number; returned?: boolean }>({});
   const handoverKm = captured.handoverKm ?? a.card.replacementHandoverKm ?? null;
   const returnDone = captured.returned ?? a.card.replacementReturnDone ?? false;
-  const [pending, setPending] = useState<{ checkpoint: Checkpoint; action: () => void } | null>(null);
+  const [pending, setPending] = useState<{ checkpoint: Checkpoint; action: GuardedAction } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // "Replacement stays with customer" chosen in this session (or already on the card).
+  const [declaredStaysOut, setDeclaredStaysOut] = useState(false);
+  const replacementStaysOut = a.replacementStaysOut || declaredStaysOut;
 
   const checkpoint: Checkpoint = a.isReadyReturn ? 'RETURN' : 'HANDOVER';
-  const filed = checkpoint === 'HANDOVER' ? handoverKm != null : returnDone;
+  const filed = checkpoint === 'HANDOVER' ? handoverKm != null : returnDone || replacementStaysOut;
   const due = isReplacementTracked(a) && !filed;
 
-  const guard = (action: () => void) => () => {
-    if (!due) return action();
+  const guard = (action: GuardedAction) => () => {
+    if (!due) return action({ replacementStaysOut });
     setError('');
     setPending({ checkpoint, action });
   };
   // Delivered = the replacement changes hands. Ask for its HANDOVER check
   // there unless this visit's Start already read the replacement (the CCR
   // drove it out) — Completed Job still files the handover later (option A).
-  const guardDelivery = (action: () => void) => () => {
-    if (checkpoint !== 'HANDOVER' || a.card.replacementReadAtStartThisVisit) return action();
+  const guardDelivery = (action: GuardedAction) => () => {
+    if (checkpoint !== 'HANDOVER' || a.card.replacementReadAtStartThisVisit) return action({ replacementStaysOut });
     return guard(action)();
+  };
+
+  /** The CCR brought back only the customer's vehicle: no RETURN reading on
+   *  this visit. Runs the held action (if any) straight away. */
+  const declareReplacementStaysOut = () => {
+    setDeclaredStaysOut(true);
+    setError('');
+    if (!pending || pending.checkpoint !== 'RETURN') return;
+    setPending(null);
+    pending.action({ replacementStaysOut: true });
   };
 
   async function submit(check: DashboardCheck) {
@@ -117,7 +152,7 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
       const odometer = check.reading.odometer;
       setCaptured((prev) => (pending.checkpoint === 'HANDOVER' ? { ...prev, handoverKm: odometer } : { ...prev, returned: true }));
       setPending(null);
-      pending.action();
+      pending.action({ replacementStaysOut });
     } catch (err) {
       setError(err instanceof MobileApiError ? err.message : 'Could not save the dashboard check. Please try again.');
     } finally {
@@ -140,7 +175,16 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     busy,
     serverError: error,
     onSubmit: (check: DashboardCheck) => void submit(check),
+    // Only the RETURN check can be waived — a handover always needs its reading.
+    onSkipReturn: (pending?.checkpoint ?? checkpoint) === 'RETURN' ? declareReplacementStaysOut : undefined,
   };
 
-  return { guard, guardDelivery, sheet, tracked: isReplacementTracked(a) };
+  return {
+    guard,
+    guardDelivery,
+    sheet,
+    tracked: isReplacementTracked(a),
+    replacementStaysOut,
+    declareReplacementStaysOut,
+  };
 }

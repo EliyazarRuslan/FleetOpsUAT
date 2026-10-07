@@ -14,7 +14,7 @@ import { useReplacementChecks } from './useReplacementChecks';
 
 const BASE = {
   assignmentId: 'job-1', replacementVehicle: 'GBJ5048D', replacementFuelType: 'ELECTRIC', replacementDecision: 'NEEDED',
-  isRecoveryLane: false, rentalLegs: [false, false, false], isReadyReturn: false,
+  isRecoveryLane: false, rentalLegs: [false, false, false], isReadyReturn: false, replacementStaysOut: false,
   card: { replacementHandoverKm: null, replacementReturnDone: false, replacementLastServicingMileage: 4000 },
 };
 const CHECK = {
@@ -37,6 +37,7 @@ describe('useReplacementChecks', () => {
     expect(result.current.sheet).toMatchObject({ isOpen: true, eyebrow: 'Replacement · Handover', energy: 'EV', floorKm: 4000, confirmLabel: 'Confirm handover' });
     await act(async () => result.current.sheet.onSubmit(CHECK));
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action).toHaveBeenCalledWith({ replacementStaysOut: false });
     expect(m.submit).toHaveBeenCalledWith('job-1', 'HANDOVER', CHECK.reading);
     expect(m.upload).toHaveBeenCalledWith(CHECK.photo, 'tok', 'GBJ5048D', 'job-1', 'rd_1');
     expect(result.current.sheet.isOpen).toBe(false);
@@ -50,6 +51,50 @@ describe('useReplacementChecks', () => {
     const { result } = renderHook(() => useReplacementChecks({ ...BASE, isReadyReturn: true, card: { ...BASE.card, replacementHandoverKm: 5012 } }));
     act(() => result.current.guard(vi.fn())());
     expect(result.current.sheet).toMatchObject({ eyebrow: 'Replacement · Return', floorKm: 5012, floorLabel: 'the handover reading', previousKm: 5012 });
+  });
+
+  it('offers "stays with customer" only on the RETURN check', () => {
+    const { result: ret } = renderHook(() => useReplacementChecks({ ...BASE, isReadyReturn: true }));
+    expect(ret.current.sheet.onSkipReturn).toBeTypeOf('function');
+    const { result: hand } = renderHook(() => useReplacementChecks(BASE));
+    expect(hand.current.sheet.onSkipReturn).toBeUndefined();
+  });
+
+  it('skips the RETURN check when the card says the replacement stays with the customer this visit', () => {
+    const action = vi.fn();
+    const { result } = renderHook(() => useReplacementChecks({ ...BASE, isReadyReturn: true, replacementStaysOut: true }));
+    act(() => result.current.guard(action)());
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(result.current.sheet.isOpen).toBe(false);
+    expect(action).toHaveBeenCalledWith({ replacementStaysOut: true });
+    expect(result.current.replacementStaysOut).toBe(true);
+  });
+
+  it('declaring "stays with customer" runs the held action and keeps the gate off for this session', () => {
+    const action = vi.fn();
+    const { result } = renderHook(() => useReplacementChecks({ ...BASE, isReadyReturn: true }));
+    act(() => result.current.guard(action)());
+    expect(action).not.toHaveBeenCalled();
+    expect(result.current.sheet.isOpen).toBe(true);
+    expect(result.current.replacementStaysOut).toBe(false);
+    act(() => result.current.declareReplacementStaysOut());
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(m.submit).not.toHaveBeenCalled();
+    expect(result.current.sheet.isOpen).toBe(false);
+    expect(result.current.replacementStaysOut).toBe(true);
+    // The held action learns the flag directly — its closure predates the declaration.
+    expect(action).toHaveBeenCalledWith({ replacementStaysOut: true });
+    const again = vi.fn();
+    act(() => result.current.guard(again)());
+    expect(again).toHaveBeenCalledTimes(1);
+  });
+
+  it('still asks for the HANDOVER check even when the replacement is declared to stay out', () => {
+    const action = vi.fn();
+    const { result } = renderHook(() => useReplacementChecks({ ...BASE, replacementStaysOut: true }));
+    act(() => result.current.guard(action)());
+    expect(action).not.toHaveBeenCalled();
+    expect(result.current.sheet).toMatchObject({ isOpen: true, eyebrow: 'Replacement · Handover' });
   });
 
   it.each([

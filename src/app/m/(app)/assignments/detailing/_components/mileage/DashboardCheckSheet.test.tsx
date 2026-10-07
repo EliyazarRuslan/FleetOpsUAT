@@ -102,6 +102,18 @@ describe('DashboardCheckSheet', () => {
     expect(onSubmit.mock.calls[0][0].reading.fuelEighths).toBe(0);
   });
 
+  it('offers "Replacement stays with customer" only when the sheet is given a skip handler', () => {
+    renderSheet();
+    expect(screen.queryByRole('button', { name: 'Replacement stays with customer' })).toBeNull();
+    cleanup();
+    const onSkipReturn = vi.fn();
+    const { onSubmit } = renderSheet({ eyebrow: 'Replacement · Return', confirmLabel: 'Confirm return', onSkipReturn });
+    expect(screen.getByText(/brought back only the customer's vehicle/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Replacement stays with customer' }));
+    expect(onSkipReturn).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('surfaces a server rejection', () => {
     renderSheet({ serverError: 'Mileage cannot be less than the last servicing mileage (80,000 km)' });
     expect(screen.getByText(/80,000/)).toBeTruthy();

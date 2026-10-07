@@ -39,6 +39,9 @@ interface DashboardCheckSheetProps {
   busy: boolean;
   serverError: string;
   onSubmit: (check: DashboardCheck) => void;
+  /** Replacement RETURN only: the CCR brought back just the customer's vehicle
+   *  — waives this check for the visit. Absent on every other check. */
+  onSkipReturn?: () => void;
 }
 
 /**
@@ -124,6 +127,17 @@ export default function DashboardCheckSheet(p: DashboardCheckSheetProps) {
           <p role="alert" className="rounded-lg border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
             {p.serverError}
           </p>
+        )}
+
+        {p.onSkipReturn && (
+          <div className="flex flex-col gap-2 border-t border-dashed border-[var(--color-warm-border)] pt-4">
+            <p className="text-xs leading-relaxed text-neutral-500">
+              Use this when you brought back only the customer&apos;s vehicle. The return check will be asked on the visit that brings the replacement back.
+            </p>
+            <Button type="button" variant="secondary" size="md" onClick={p.onSkipReturn} disabled={p.busy}>
+              Replacement stays with customer
+            </Button>
+          </div>
         )}
       </div>
     </Dialog>

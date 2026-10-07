@@ -28,7 +28,7 @@ import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { startJobOrQueue } from '@/lib/offline/jobStart';
 import DashboardCheckSheet, { type DashboardCheck } from './_components/mileage/DashboardCheckSheet';
-import { pickReplacementCard, useReplacementChecks, type ReplacementCardFields } from './_lib/useReplacementChecks';
+import { pickReplacementCard, useReplacementChecks, type GuardedAction, type GuardedActionOptions, type ReplacementCardFields } from './_lib/useReplacementChecks';
 import { useCustomerCheck } from './_lib/useCustomerCheck';
 import { useStartVehicle } from './_lib/useStartVehicle';
 import { useFormRules } from '@/lib/mobile/useFormRules';
@@ -387,7 +387,12 @@ export default function DetailingFormPage() {
   }
 
   // Replacement dashboard checks (handover / return) — see useReplacementChecks.
-  const { guard: guardReplacement, guardDelivery: guardReplacementDelivery, sheet: replacementSheet, tracked: replacementTracked } = useReplacementChecks({
+  const {
+    guard: guardReplacement,
+    guardDelivery: guardReplacementDelivery,
+    sheet: replacementSheet,
+    tracked: replacementTracked,
+  } = useReplacementChecks({
     assignmentId,
     replacementVehicle: form.replacementVehicle,
     replacementFuelType: form.replacementFuelType,
@@ -395,8 +400,13 @@ export default function DetailingFormPage() {
     isRecoveryLane,
     rentalLegs: [openRentalVisit, closeRentalVisit, openCloseVisit],
     isReadyReturn,
+    replacementStaysOut: replacementCard.replacementKeptThisVisit ?? false,
     card: { ...replacementCard, replacementReadAtStartThisVisit: startVehicle.replacementReadAtStart },
   });
+  /** Request-body flag for Return / Completed Job: the replacement stays with
+   *  the customer on this visit (card said so, or the CCR just declared it on
+   *  the RETURN sheet — the guard hands the final value to the action). */
+  const replacementStaysOutBody = (o?: GuardedActionOptions) => (o?.replacementStaysOut ? { replacementStaysOut: true } : {});
 
   // Customer-vehicle check at Collected (and the Completed Job / Submit
   // fallback) for a visit whose Start read the replacement — see useCustomerCheck.
@@ -414,7 +424,7 @@ export default function DetailingFormPage() {
     onFiled: mileage.record,
   });
   // Completed Job / Submit: whichever vehicle is still unread gets asked, customer first.
-  const guardAllReadings = (action: () => void) => guardCustomer(guardReplacement(action));
+  const guardAllReadings = (action: GuardedAction) => guardCustomer(guardReplacement(action));
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
@@ -856,12 +866,12 @@ export default function DetailingFormPage() {
   // Return: the CCR handed the vehicle back on this visit (Ready-To-Return
   // leg) — stamps the pair + logs a MOBILE_RETURNED event for the CCE
   // timeline. The server rejects a return before the visit was collected.
-  async function handleReturn() {
+  async function handleReturn(o?: GuardedActionOptions) {
     if (returning || visitReturned) return;
     setSubmitError('');
     setReturning(true);
     try {
-      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/return`, {});
+      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/return`, replacementStaysOutBody(o));
       setVisitReturned(true);
       // Mirror onto the local pair state so the scope rows stay consistent.
       setWorkshopPairs((prev) => {
@@ -906,7 +916,7 @@ export default function DetailingFormPage() {
   // "Completed Job" — marks only THIS CCR's workshop scope done. The job
   // stays open (other CCRs may still be working); the planner highlights the
   // completed pair light green. Whole-job completion = Submit Job.
-  async function handleScopeCompleted() {
+  async function handleScopeCompleted(o?: GuardedActionOptions) {
     if (scopeCompleting || scopeCompleted) return;
     setSubmitError('');
     setScopeCompleting(true);
@@ -924,6 +934,7 @@ export default function DetailingFormPage() {
         {
           ...(photoUrls.length > 0 ? { photoUrls } : {}),
           ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
+          ...replacementStaysOutBody(o),
         },
       );
       if (photos.length > 0) setPhotos([]);
@@ -1416,7 +1427,7 @@ export default function DetailingFormPage() {
         showScopeCompleted={hasAssignedScope}
         scopeCompleting={scopeCompleting}
         scopeCompleted={scopeCompleted}
-        onScopeCompleted={guardAllReadings(() => void handleScopeCompleted())}
+        onScopeCompleted={guardAllReadings((o) => void handleScopeCompleted(o))}
         scopeLocked={scopeLocked}
         isReadyReturn={isReadyReturn}
         // Recovery: Submit completes the job — do not wait for Ready To Return.
@@ -1440,7 +1451,7 @@ export default function DetailingFormPage() {
         showReturn={showReturn}
         returning={returning}
         returned={visitReturned === true}
-        onReturn={guardReplacement(() => void handleReturn())}
+        onReturn={guardReplacement((o) => void handleReturn(o))}
         startBlockedReason={startBlockedReason}
         // A required reading means Start is a tap (it opens the sheet), never an auto-fire.
         manualStart={manualStart || mileageRequired}
