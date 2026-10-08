@@ -1,0 +1,105 @@
+import type { VehicleOutcome } from '../_components/types';
+
+export const VEHICLE_OUTCOME_MESSAGE = "Choose where the customer's vehicle is now.";
+export const WORKSHOP_NAME_MESSAGE = 'Enter the workshop the vehicle was sent to.';
+
+/**
+ * The outcome the Recovery Form shows and submits. An explicit pick wins;
+ * otherwise a job with a replacement out defaults to WORKSHOP (the usual
+ * swap-and-tow case) and a job without one stays unanswered. A locked
+ * (filed) visit mirrors the job's status instead — the pick itself is not
+ * stored on the report.
+ */
+export function effectiveVehicleOutcome(i: {
+  picked: VehicleOutcome;
+  hasReplacement: boolean;
+  locked: boolean;
+  jobStatus: string | null;
+}): VehicleOutcome {
+  if (i.locked) {
+    if (i.picked) return i.picked;
+    if (i.jobStatus === 'COMPLETED') return 'RETURNED';
+    if (i.jobStatus === 'WORKSHOP' || i.jobStatus === 'READY_RETURN') return 'WORKSHOP';
+    return '';
+  }
+  if (i.picked) return i.picked;
+  return i.hasReplacement ? 'WORKSHOP' : '';
+}
+
+export interface VehicleOutcomeState {
+  /** What the section shows ('' = unanswered). */
+  value: VehicleOutcome;
+  /** Section renders at all — Recovery Form visits only. */
+  show: boolean;
+  /** What Submit sends; undefined on detailing visits or when unanswered. */
+  payload: Exclude<VehicleOutcome, ''> | undefined;
+  /** Submit parks the job at Workshop — leave the page like a completion. */
+  parkedAtWorkshop: boolean;
+  /** Validation message when a Recovery Form submit has no answer. */
+  missingError: string | undefined;
+  /** Field errors for the form's map — outcome unanswered, or workshop missing. */
+  errors: { vehicleOutcome?: string; workshopName?: string };
+  /** Workshop shown in the input: the SRT's entry, else the CCE's planned
+   *  workshop on this CCR's pair (editable pre-fill). */
+  workshopName: string;
+  /** Workshop input renders — "Sent to workshop" is the current value. */
+  askWorkshop: boolean;
+  /** What Submit sends as the workshop; undefined unless sent to a workshop. */
+  workshopPayload: string | undefined;
+}
+
+/** The CCE's planned workshop for this CCR's visit — first own pair, else first pair. */
+function plannedWorkshop(pairs: readonly { workshop: string; mine: boolean }[]): string {
+  const own = pairs.find((p) => p.mine) ?? pairs[0];
+  return (own?.workshop ?? '').trim();
+}
+
+/** Everything the form page needs from the outcome, derived once per render. */
+export function deriveVehicleOutcome(i: {
+  picked: VehicleOutcome;
+  replacementVehicle: string;
+  replacementDecision: string | null;
+  locked: boolean;
+  jobStatus: string | null;
+  isRecoveryVisit: boolean;
+  workshopName: string;
+  pairs: readonly { workshop: string; mine: boolean }[];
+}): VehicleOutcomeState {
+  const value = effectiveVehicleOutcome({
+    picked: i.picked,
+    hasReplacement: i.replacementVehicle !== '' && i.replacementDecision !== 'NONE',
+    locked: i.locked,
+    jobStatus: i.jobStatus,
+  });
+  const answered = i.isRecoveryVisit && value !== '';
+  const missingError = i.isRecoveryVisit && value === '' ? VEHICLE_OUTCOME_MESSAGE : undefined;
+  const parkedAtWorkshop = answered && value === 'WORKSHOP';
+  const workshopName = i.workshopName.trim() || plannedWorkshop(i.pairs);
+  const workshopError = parkedAtWorkshop && workshopName === '' ? WORKSHOP_NAME_MESSAGE : undefined;
+  return {
+    value,
+    show: i.isRecoveryVisit,
+    payload: answered ? (value as Exclude<VehicleOutcome, ''>) : undefined,
+    parkedAtWorkshop,
+    missingError,
+    errors: {
+      ...(missingError ? { vehicleOutcome: missingError } : {}),
+      ...(workshopError ? { workshopName: workshopError } : {}),
+    },
+    workshopName,
+    askWorkshop: parkedAtWorkshop,
+    workshopPayload: parkedAtWorkshop && workshopName ? workshopName : undefined,
+  };
+}
+
+/**
+ * After a sent submit: stay on the page (scope-only completion banner) only
+ * when the job stays open for OTHER CCRs — a Workshop park is this CCR's
+ * finish, so it leaves like a completion.
+ */
+export function staysOnPageAfterSubmit(
+  res: { jobCompleted?: boolean } | undefined,
+  outcome: Pick<VehicleOutcomeState, 'parkedAtWorkshop'>,
+): boolean {
+  return res?.jobCompleted === false && !outcome.parkedAtWorkshop;
+}

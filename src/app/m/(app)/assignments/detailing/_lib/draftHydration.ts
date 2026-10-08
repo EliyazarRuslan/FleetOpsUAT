@@ -33,11 +33,16 @@ export function hydrateDraft(draft: Record<string, unknown> | null | undefined):
     'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
     'timeSlot', 'addressOfDetail', 'numberOfDetail', 'detailReason', 'totalTripAllowance',
     'overtimeStart', 'overtimeEnd', 'overtimeReason',
-    'remarks', 'actionTaken',
+    'remarks', 'actionTaken', 'workshopName',
   ];
   for (const key of stringKeys) {
     const v = draft[key];
     if (typeof v === 'string') (out as Record<string, unknown>)[key] = v;
+  }
+  // Enum-valued — a stale or hand-edited draft must not smuggle in an
+  // unknown outcome (the server 400s it).
+  if (draft.vehicleOutcome === 'RETURNED' || draft.vehicleOutcome === 'WORKSHOP') {
+    out.vehicleOutcome = draft.vehicleOutcome;
   }
   const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim32', 'claim40'];
   for (const key of boolKeys) {

@@ -50,6 +50,11 @@ export interface FormState {
   // Claim / Allowance
   /** What was done on the job — required by default (Settings → Required Fields). */
   actionTaken: string;
+  /** Recovery Form only: where the customer's vehicle is when the CCR leaves.
+   *  '' = not chosen yet (the form may default it from the replacement). */
+  vehicleOutcome: VehicleOutcome;
+  /** Recovery Form, "Sent to workshop" only: which workshop. */
+  workshopName: string;
   numberOfDetail: string;
   /** Why No. of Detail is above 1 — required by the form once it is; '' at 1. */
   detailReason: string;
@@ -73,6 +78,9 @@ export interface FormState {
 }
 
 /** Single-field updater the page passes down to each section. */
+/** Recovery Form outcome: RETURNED completes the job, WORKSHOP parks it at Workshop. */
+export type VehicleOutcome = '' | 'RETURNED' | 'WORKSHOP';
+
 export type SetField = <K extends keyof FormState>(key: K, value: FormState[K]) => void;
 
 /** Per-field validation messages, keyed by FormState field. */

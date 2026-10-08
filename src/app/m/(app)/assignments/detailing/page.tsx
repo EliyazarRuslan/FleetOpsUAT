@@ -56,6 +56,9 @@ import ClaimAllowanceSection from './_components/ClaimAllowanceSection';
 import { AmendClaimPrompt } from './_components/AmendClaimSheet';
 import { useAmendClaim } from './_lib/useAmendClaim';
 import NotesSection from './_components/NotesSection';
+import VehicleOutcomeSection from './_components/VehicleOutcomeSection';
+import { deriveVehicleOutcome, staysOnPageAfterSubmit } from './_lib/vehicleOutcome';
+import { useWorkshopList } from '@/lib/mobile/useWorkshopList';
 import PhotosSection from './_components/PhotosSection';
 import { EMPTY_PICKED_CHECKLIST, type PickedChecklist } from './_lib/pickedChecklist';
 import FormNotices from './_components/FormNotices';
@@ -141,6 +144,8 @@ export default function DetailingFormPage() {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   // Completed jobs render read-only — no check-in gate, no Save/Submit.
   const [isCompleted, setIsCompleted] = useState(false);
+  // Raw planner status — the filed Recovery Form mirrors its Vehicle Outcome from it.
+  const [jobStatus, setJobStatus] = useState<string | null>(null);
   // CCE flagged Ready To Return — Submit Job unlocks, Save/Completed lock.
   const [isReadyReturn, setIsReadyReturn] = useState(false);
   // ANY workshop pair (any CCR's) still open — Submit Job stays locked.
@@ -280,6 +285,7 @@ export default function DetailingFormPage() {
       }
       setIsCompleted(card.status === 'COMPLETED');
       setIsReadyReturn(card.status === 'READY_RETURN');
+      setJobStatus(card.status ?? null);
       setAnyPairOutstanding(card.anyPairOutstanding ?? false);
       setReopenStatus(card.reopenStatus ?? null);
       const detailNo = card.detailNo ?? card.jobRef ?? '';
@@ -609,10 +615,25 @@ export default function DetailingFormPage() {
     return updated;
   }
 
+  // Recovery Form: where the customer's vehicle is when the CCR leaves —
+  // decides whether Submit completes the job or parks it at Workshop. A
+  // replacement out pre-selects "Sent to workshop"; the CCR can override.
+  const vehicleOutcome = deriveVehicleOutcome({
+    picked: form.vehicleOutcome,
+    replacementVehicle: form.replacementVehicle,
+    replacementDecision,
+    locked: fieldsLocked,
+    jobStatus,
+    isRecoveryVisit,
+    workshopName: form.workshopName,
+    pairs: workshopPairs,
+  });
+  const workshops = useWorkshopList();
+
   // ── Validation ────────────────────────────────────────────────────────────
 
   function validate(overtimeEndOverride?: string): boolean {
-    const errors: Partial<Record<keyof FormState, string>> = {};
+    const errors: Partial<Record<keyof FormState, string>> = { ...vehicleOutcome.errors };
     if (!form.vehicleNumber.trim()) errors.vehicleNumber = 'Vehicle number is required.';
     // Admin-configurable required fields (Settings → Required Fields).
     for (const key of missingRequired(formRules, 'mobile-detailing-job', form as unknown as Record<string, unknown>)) {
@@ -1206,6 +1227,8 @@ export default function DetailingFormPage() {
         overtimeReason: form.overtimeReason.trim() || undefined,
         remarks: form.remarks || undefined,
         actionTaken: form.actionTaken.trim() || undefined,
+        vehicleOutcome: vehicleOutcome.payload,
+        workshopName: vehicleOutcome.workshopPayload,
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
         checklistPhotos: hasChecklist ? checklistUploaded : undefined,
         vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
@@ -1254,7 +1277,9 @@ export default function DetailingFormPage() {
       // Multi-CCR job: this submit completed only this CCR's scope; other CCRs
       // are still outstanding so the job stays open. Keep the CCR on the page
       // with a success banner instead of treating it as whole-job completion.
-      if (res?.jobCompleted === false) {
+      // ("Sent to workshop" also leaves the job open — parked for the CCE —
+      // but this CCR is finished, so that leaves like a completion.)
+      if (staysOnPageAfterSubmit(res, vehicleOutcome)) {
         setScopeCompleted(true);
         setScopeSubmitted(true);
         return;
@@ -1387,6 +1412,19 @@ export default function DetailingFormPage() {
             userVehicle={form.vehicleNumber}
             replacementVehicle={form.replacementVehicle}
             hideReplacement={replacementDecision === 'NONE'}
+          />
+
+          <VehicleOutcomeSection
+            show={vehicleOutcome.show}
+            value={vehicleOutcome.value}
+            onChange={(next) => set('vehicleOutcome', next)}
+            locked={fieldsLocked}
+            error={fieldErrors.vehicleOutcome}
+            askWorkshop={vehicleOutcome.askWorkshop}
+            workshopName={vehicleOutcome.workshopName}
+            onWorkshopChange={(next) => set('workshopName', next)}
+            workshopError={fieldErrors.workshopName}
+            workshops={workshops}
           />
 
           <NotesSection form={form} set={set} locked={fieldsLocked} rules={formRules} fieldErrors={fieldErrors} />

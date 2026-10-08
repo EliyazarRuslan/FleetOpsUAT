@@ -20,6 +20,14 @@ describe('hydrateDraft', () => {
     expect(out.expenses?.map((r) => r.forVehicle)).toEqual(['REPLACEMENT', '', '']);
   });
 
+  it('restores the vehicle outcome only when it is a known value', () => {
+    expect(hydrateDraft({ vehicleOutcome: 'WORKSHOP' }).vehicleOutcome).toBe('WORKSHOP');
+    expect(hydrateDraft({ vehicleOutcome: 'RETURNED' }).vehicleOutcome).toBe('RETURNED');
+    expect(hydrateDraft({ vehicleOutcome: 'LOST' })).not.toHaveProperty('vehicleOutcome');
+    expect(hydrateDraft({ vehicleOutcome: '' })).not.toHaveProperty('vehicleOutcome');
+    expect(hydrateDraft({ workshopName: 'MV Changi' }).workshopName).toBe('MV Changi');
+  });
+
   it('restores Action Taken from a saved draft', () => {
     expect(hydrateDraft({ actionTaken: 'Jump started, battery replaced' }).actionTaken).toBe('Jump started, battery replaced');
     expect(hydrateDraft({ actionTaken: 42 })).not.toHaveProperty('actionTaken');

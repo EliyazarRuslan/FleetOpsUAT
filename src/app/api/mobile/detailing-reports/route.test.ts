@@ -132,6 +132,71 @@ describe('POST /api/mobile/detailing-reports', () => {
     });
   });
 
+  describe('vehicle outcome (Recovery Form)', () => {
+    /** Every SQL string the submit ran against fc_detailing_jobs' status. */
+    async function statusUpdates(body: unknown) {
+      const pool = makePool();
+      m.getPool.mockResolvedValue(pool);
+      const res = await POST(reportReq(body));
+      const queries = pool.request.mock.results
+        .flatMap((r) => (r.value as { query: { mock: { calls: [string][] } } }).query.mock.calls)
+        .map(([q]) => q)
+        .filter((q) => q.includes('UPDATE fc_detailing_jobs') && q.includes('SET status ='));
+      return { res, queries };
+    }
+
+    it('closes the job as COMPLETED when the vehicle went back to the customer', async () => {
+      const { res, queries } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'RETURNED' });
+      expect(res.status).toBe(200);
+      expect((await res.json()).data).toMatchObject({ jobCompleted: true, scopeCompleted: false });
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toContain("SET status = 'COMPLETED'");
+    });
+
+    it('parks the job at WORKSHOP when the vehicle was sent to a workshop — the loop stays open', async () => {
+      const { res, queries } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' });
+      expect(res.status).toBe(200);
+      expect((await res.json()).data).toMatchObject({ jobCompleted: false, scopeCompleted: true });
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toContain("SET status = 'WORKSHOP'");
+      // Legacy mirror the Command Center table reads.
+      expect(queries[0]).toContain('send_to_workshop = @ws_name');
+      expect(queries[0]).not.toContain('completed_by');
+      // Never regress a job the CCE already moved on to Ready To Return.
+      expect(queries[0]).not.toContain("'READY_RETURN'");
+    });
+
+    it('still completes the job when no outcome was sent (detailing form, older queued submits)', async () => {
+      const { queries } = await statusUpdates(PAYLOAD);
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toContain("SET status = 'COMPLETED'");
+    });
+
+    it('400s "Sent to workshop" without a workshop name', async () => {
+      const { res } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP' });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('workshop');
+    });
+
+    it('writes the workshop onto this CCR\'s visit pair', async () => {
+      const pairs = [{ workshop: 'Planned WS', scope: 'Tow', ccrEmail: 'ravi@goldbellcorp.com', seq: 1 }];
+      const pool = makePool([{ workshop_scopes: JSON.stringify(pairs) }]);
+      m.getPool.mockResolvedValue(pool);
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' }));
+      expect(res.status).toBe(200);
+      const inputs = pool.request.mock.results
+        .flatMap((r) => (r.value as { input: { mock: { calls: [string, unknown, unknown][] } } }).input.mock.calls)
+        .filter(([name]) => name === 'ws');
+      expect(inputs).toHaveLength(1);
+      expect(JSON.parse(inputs[0][2] as string)[0]).toMatchObject({ workshop: 'MV Changi', completed: true });
+    });
+
+    it('400s an unknown outcome', async () => {
+      const { res } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'LOST' });
+      expect(res.status).toBe(400);
+    });
+  });
+
   it('409s a fresh submit against an already-completed job', async () => {
     m.getDetailingLock.mockResolvedValueOnce({
       locked: true,

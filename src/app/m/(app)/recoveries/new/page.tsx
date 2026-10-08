@@ -20,6 +20,7 @@ import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import { mobileApi } from '@/lib/mobile/client';
+import { useWorkshopList } from '@/lib/mobile/useWorkshopList';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type { FleetPlateSummary } from '@/server/mobile/fleetLookupDto';
 import { submitOrQueue, type SubmitOutcome } from '@/lib/offline/submitOrQueue';
@@ -236,15 +237,6 @@ function useAssigneeOptions(
   return { assignee: assigneePick ?? selfEntry?.mobileUserId ?? '', assigneeOptions };
 }
 
-/** GBCR workshop partner labels — suggestions for the visit-pair rows. */
-function useWorkshopList(): string[] {
-  const { data: workshops = [] } = useQuery<string[], Error>({
-    queryKey: ['mobile-workshops'],
-    queryFn: ({ signal }) => mobileApi.get<string[]>('/api/mobile/workshops', signal),
-    staleTime: 5 * 60 * 1000,
-  });
-  return workshops;
-}
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 

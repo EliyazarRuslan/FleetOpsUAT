@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import VehicleOutcomeSection from './VehicleOutcomeSection';
+
+afterEach(cleanup);
+
+const WS = { askWorkshop: false, workshopName: '', onWorkshopChange: vi.fn(), workshops: ['MV Changi', 'Cityauto'] };
+
+describe('VehicleOutcomeSection', () => {
+  it('offers both outcomes and reports a pick', () => {
+    const onChange = vi.fn();
+    render(<VehicleOutcomeSection show value="" onChange={onChange} locked={false} {...WS} />);
+    expect(screen.queryByLabelText('Workshop')).toBeNull();
+    expect(screen.getByRole('radio', { name: /Fixed on site/ }).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('radio', { name: /Sent to workshop/ }));
+    expect(onChange).toHaveBeenCalledWith('WORKSHOP');
+  });
+
+  it('marks the current value selected and shows the validation error', () => {
+    render(<VehicleOutcomeSection show value="WORKSHOP" onChange={vi.fn()} locked={false} error="Pick one." {...WS} />);
+    expect(screen.getByRole('radio', { name: /Sent to workshop/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('Pick one.');
+  });
+
+  it('renders nothing on a detailing visit', () => {
+    const { container } = render(<VehicleOutcomeSection show={false} value="" onChange={vi.fn()} locked={false} {...WS} />);
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('asks for the workshop once "Sent to workshop" is picked, with suggestions', () => {
+    const onWorkshopChange = vi.fn();
+    render(
+      <VehicleOutcomeSection show value="WORKSHOP" onChange={vi.fn()} locked={false}
+        {...WS} askWorkshop workshopName="MV" onWorkshopChange={onWorkshopChange} workshopError="Enter it." />,
+    );
+    const input = screen.getByLabelText(/Workshop/) as HTMLInputElement;
+    expect(input.value).toBe('MV');
+    expect(input.required).toBe(true);
+    const list = document.getElementById(input.getAttribute('list') ?? '');
+    expect(list?.querySelectorAll('option')).toHaveLength(2);
+    fireEvent.change(input, { target: { value: 'MV Changi' } });
+    expect(onWorkshopChange).toHaveBeenCalledWith('MV Changi');
+    expect(screen.getByText('Enter it.')).toBeTruthy();
+  });
+
+  it('disables the choices when locked', () => {
+    const onChange = vi.fn();
+    render(<VehicleOutcomeSection show value="RETURNED" onChange={onChange} locked {...WS} />);
+    const btn = screen.getByRole('radio', { name: /Fixed on site/ }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    fireEvent.click(btn);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

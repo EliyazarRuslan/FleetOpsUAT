@@ -46,6 +46,8 @@ const optionalDateString = z
   .optional()
   .transform((v) => (v ? v : undefined));
 
+export const WORKSHOP_NAME_MESSAGE = 'Enter the workshop the vehicle was sent to.';
+
 const reportSchema = z.object({
   // Linkage
   detailingJobId: z.string().max(100).optional(),
@@ -102,6 +104,13 @@ const reportSchema = z.object({
   remarks: z.string().max(2000).optional(),
   /** What was done on the job — mirrored onto fc_detailing_jobs.action_taken. */
   actionTaken: z.string().max(2000).optional(),
+  /** Recovery Form: where the customer's vehicle is once the CCR leaves.
+   *  WORKSHOP parks the job at WORKSHOP (the loop stays open until the CCE
+   *  closes it from Ready To Return); RETURNED / absent completes it. */
+  vehicleOutcome: z.enum(['RETURNED', 'WORKSHOP']).optional(),
+  /** Which workshop the vehicle went to — required with WORKSHOP. Written
+   *  onto the CCR's visit pair + the legacy send_to_workshop mirror. */
+  workshopName: z.string().trim().max(255).optional(),
 
   // Photos already uploaded via /api/mobile/photos. App-relative upload paths
   // only — these render as <a href>/<img src> in the CCE dashboard, so
@@ -147,6 +156,10 @@ const reportSchema = z.object({
   .refine(hasCompleteOvertimePair, {
     message: OVERTIME_PAIR_MESSAGE,
     path: ['overtimeEnd'],
+  })
+  .refine((d) => d.vehicleOutcome !== 'WORKSHOP' || Boolean(d.workshopName), {
+    message: WORKSHOP_NAME_MESSAGE,
+    path: ['workshopName'],
   });
 
 /**
@@ -770,6 +783,10 @@ async function submitReport(
     // close out runner_status (set to IN_PROGRESS at mobile check-in) so the
     // CCR/SRT column matches web runner completion (DELIVERED).
     const runFullCompletion = async () => {
+      if (data.vehicleOutcome === 'WORKSHOP') {
+        await parkJobAtWorkshop();
+        return;
+      }
       const result = await pool
         .request()
         .input('id', sql.NVarChar(100), data.detailingJobId)
@@ -786,6 +803,30 @@ async function submitReport(
       if (result.rowsAffected[0] !== 1) throw new Error('Job changed before completion; retry');
     };
 
+    // Recovery Form "Sent to workshop": the CCR's part is done but the
+    // customer's vehicle is at a workshop (with or without a replacement
+    // out), so the job parks at WORKSHOP for the CCE to drive through Ready
+    // To Return → Completed. Same flip as the Completed Job button; guarded
+    // so a job the CCE already advanced (READY_RETURN) is never pulled back.
+    const parkJobAtWorkshop = async () => {
+      jobCompleted = false;
+      scopeCompleted = true;
+      await pool
+        .request()
+        .input('id', sql.NVarChar(100), data.detailingJobId)
+        .input('ws_name', sql.NVarChar(255), data.workshopName ?? null)
+        .query(`
+          UPDATE fc_detailing_jobs
+          SET status = 'WORKSHOP', send_to_workshop = @ws_name, updated_at = GETDATE()
+          WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP'))
+        `);
+    };
+    // The SRT's actual destination overrides whatever workshop the CCE
+    // planned on this CCR's pair(s), so the Command Center row shows where
+    // the vehicle really went.
+    const sentToWorkshop =
+      data.vehicleOutcome === 'WORKSHOP' && data.workshopName ? { workshop: data.workshopName } : {};
+
     if (pairs.length === 0 || myPairs.length === 0) {
       // Legacy single-CCR / whole-job dispatch — complete the whole job.
       await runFullCompletion();
@@ -798,7 +839,7 @@ async function submitReport(
       const submitIso = new Date().toISOString();
       const next = pairs.map((p) =>
         isMine(p)
-          ? { ...p, completed: true, ...(p.completed ? {} : { completedAt: submitIso }) }
+          ? { ...p, completed: true, ...(p.completed ? {} : { completedAt: submitIso }), ...sentToWorkshop }
           : p,
       );
       await pool
