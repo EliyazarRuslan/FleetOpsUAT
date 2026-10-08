@@ -25,7 +25,9 @@ describe('hydrateDraft', () => {
     expect(hydrateDraft({ vehicleOutcome: 'RETURNED' }).vehicleOutcome).toBe('RETURNED');
     expect(hydrateDraft({ vehicleOutcome: 'LOST' })).not.toHaveProperty('vehicleOutcome');
     expect(hydrateDraft({ vehicleOutcome: '' })).not.toHaveProperty('vehicleOutcome');
+    expect(hydrateDraft({ vehicleOutcome: 'OUTSOURCED' }).vehicleOutcome).toBe('OUTSOURCED');
     expect(hydrateDraft({ workshopName: 'MV Changi' }).workshopName).toBe('MV Changi');
+    expect(hydrateDraft({ towVendor: 'ABC Towing' }).towVendor).toBe('ABC Towing');
   });
 
   it('restores Action Taken from a saved draft', () => {

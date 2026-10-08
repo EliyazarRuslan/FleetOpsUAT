@@ -5,7 +5,10 @@ import VehicleOutcomeSection from './VehicleOutcomeSection';
 
 afterEach(cleanup);
 
-const WS = { askWorkshop: false, workshopName: '', onWorkshopChange: vi.fn(), workshops: ['MV Changi', 'Cityauto'] };
+const WS = {
+  askWorkshop: false, workshopName: '', onWorkshopChange: vi.fn(), workshops: ['MV Changi', 'Cityauto'],
+  askVendor: false, towVendor: '', onVendorChange: vi.fn(), vendors: ['ABC Towing'],
+};
 
 describe('VehicleOutcomeSection', () => {
   it('offers both outcomes and reports a pick', () => {
@@ -41,6 +44,23 @@ describe('VehicleOutcomeSection', () => {
     expect(list?.querySelectorAll('option')).toHaveLength(2);
     fireEvent.change(input, { target: { value: 'MV Changi' } });
     expect(onWorkshopChange).toHaveBeenCalledWith('MV Changi');
+    expect(screen.getByText('Enter it.')).toBeTruthy();
+  });
+
+  it('offers Outsourced and asks for the vendor once picked', () => {
+    const onVendorChange = vi.fn();
+    render(
+      <VehicleOutcomeSection show value="OUTSOURCED" onChange={vi.fn()} locked={false}
+        {...WS} askVendor onVendorChange={onVendorChange} vendorError="Enter it." />,
+    );
+    expect(screen.getByRole('radio', { name: /Outsourced/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByLabelText(/Workshop/)).toBeNull();
+    const input = screen.getByLabelText(/Vendor/) as HTMLInputElement;
+    expect(input.required).toBe(true);
+    const list = document.getElementById(input.getAttribute('list') ?? '');
+    expect(list?.querySelectorAll('option')).toHaveLength(1);
+    fireEvent.change(input, { target: { value: 'ABC Towing' } });
+    expect(onVendorChange).toHaveBeenCalledWith('ABC Towing');
     expect(screen.getByText('Enter it.')).toBeTruthy();
   });
 

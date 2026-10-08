@@ -55,6 +55,8 @@ export interface FormState {
   vehicleOutcome: VehicleOutcome;
   /** Recovery Form, "Sent to workshop" only: which workshop. */
   workshopName: string;
+  /** Recovery Form, "Outsourced" only: which vendor took over. */
+  towVendor: string;
   numberOfDetail: string;
   /** Why No. of Detail is above 1 — required by the form once it is; '' at 1. */
   detailReason: string;
@@ -78,8 +80,8 @@ export interface FormState {
 }
 
 /** Single-field updater the page passes down to each section. */
-/** Recovery Form outcome: RETURNED completes the job, WORKSHOP parks it at Workshop. */
-export type VehicleOutcome = '' | 'RETURNED' | 'WORKSHOP';
+/** Recovery Form outcome: RETURNED / OUTSOURCED complete the job, WORKSHOP parks it at Workshop. */
+export type VehicleOutcome = '' | 'RETURNED' | 'WORKSHOP' | 'OUTSOURCED';
 
 export type SetField = <K extends keyof FormState>(key: K, value: FormState[K]) => void;
 

@@ -23,7 +23,7 @@ describe('effectiveVehicleOutcome', () => {
 });
 
 describe('deriveVehicleOutcome', () => {
-  const base = { picked: '' as const, replacementVehicle: '', replacementDecision: null, locked: false, jobStatus: 'IN_PROGRESS', isRecoveryVisit: true, workshopName: '', pairs: [] };
+  const base = { picked: '' as const, replacementVehicle: '', replacementDecision: null, locked: false, jobStatus: 'IN_PROGRESS', isRecoveryVisit: true, workshopName: '', pairs: [], towVendor: '' };
 
   it('hides and sends nothing on a detailing visit', () => {
     const out = deriveVehicleOutcome({ ...base, isRecoveryVisit: false, replacementVehicle: 'SMC1A' });
@@ -64,6 +64,18 @@ describe('deriveVehicleOutcome', () => {
     expect(out.errors).toEqual({});
     // Typed value wins over the plan.
     expect(deriveVehicleOutcome({ ...base, picked: 'WORKSHOP', pairs, workshopName: 'Cityauto' }).workshopPayload).toBe('Cityauto');
+  });
+
+  it('asks for and requires the vendor only when outsourced — and completes, not parks', () => {
+    const out = deriveVehicleOutcome({ ...base, picked: 'OUTSOURCED', replacementVehicle: 'SMC1A' });
+    expect(out).toMatchObject({ askVendor: true, askWorkshop: false, parkedAtWorkshop: false, payload: 'OUTSOURCED' });
+    expect(out.errors.towVendor).toBeTruthy();
+    expect(out.vendorPayload).toBeUndefined();
+    const named = deriveVehicleOutcome({ ...base, picked: 'OUTSOURCED', towVendor: ' ABC Towing ' });
+    expect(named.errors).toEqual({});
+    expect(named.vendorPayload).toBe('ABC Towing');
+    // A vendor typed earlier is not sent for other outcomes.
+    expect(deriveVehicleOutcome({ ...base, picked: 'RETURNED', towVendor: 'ABC' }).vendorPayload).toBeUndefined();
   });
 
   it('sends an explicit RETURNED pick', () => {

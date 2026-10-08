@@ -19,6 +19,13 @@ interface VehicleOutcomeSectionProps {
   workshopError?: string;
   /** Datalist suggestions (Settings → Workshops). */
   workshops: string[];
+  /** Vendor input — shown only for "Outsourced". */
+  askVendor: boolean;
+  towVendor: string;
+  onVendorChange: (next: string) => void;
+  vendorError?: string;
+  /** Datalist suggestions (Settings → Tow Vendors). */
+  vendors: string[];
 }
 
 const OPTIONS: { value: Exclude<VehicleOutcome, ''>; title: string; hint: string; after: string }[] = [
@@ -34,6 +41,12 @@ const OPTIONS: { value: Exclude<VehicleOutcome, ''>; title: string; hint: string
     hint: 'Towed or driven in for repair',
     after: 'Job → Workshop',
   },
+  {
+    value: 'OUTSOURCED',
+    title: 'Outsourced',
+    hint: 'External vendor took the recovery over',
+    after: 'Job → Completed',
+  },
 ];
 
 /**
@@ -43,6 +56,7 @@ const OPTIONS: { value: Exclude<VehicleOutcome, ''>; title: string; hint: string
 export default function VehicleOutcomeSection(p: VehicleOutcomeSectionProps) {
   const { show, value, onChange, locked, error } = p;
   const listId = useId();
+  const vendorListId = useId();
   if (!show) return null;
   return (
     <CollapsibleSection title="Vehicle Outcome">
@@ -106,6 +120,24 @@ export default function VehicleOutcomeSection(p: VehicleOutcomeSectionProps) {
               readOnly={locked}
               autoComplete="off"
               placeholder="Which workshop did the vehicle go to?"
+            />
+          </>
+        )}
+        {p.askVendor && (
+          <>
+            <datalist id={vendorListId}>
+              {p.vendors.map((v) => <option key={v} value={v} />)}
+            </datalist>
+            <Input
+              label="Vendor"
+              required
+              list={vendorListId}
+              value={p.towVendor}
+              error={p.vendorError}
+              onChange={(e) => p.onVendorChange(e.target.value)}
+              readOnly={locked}
+              autoComplete="off"
+              placeholder="Who took the recovery over?"
             />
           </>
         )}

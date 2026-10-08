@@ -2,6 +2,7 @@ import type { VehicleOutcome } from '../_components/types';
 
 export const VEHICLE_OUTCOME_MESSAGE = "Choose where the customer's vehicle is now.";
 export const WORKSHOP_NAME_MESSAGE = 'Enter the workshop the vehicle was sent to.';
+export const TOW_VENDOR_MESSAGE = 'Enter the vendor the recovery was outsourced to.';
 
 /**
  * The outcome the Recovery Form shows and submits. An explicit pick wins;
@@ -37,8 +38,8 @@ export interface VehicleOutcomeState {
   parkedAtWorkshop: boolean;
   /** Validation message when a Recovery Form submit has no answer. */
   missingError: string | undefined;
-  /** Field errors for the form's map — outcome unanswered, or workshop missing. */
-  errors: { vehicleOutcome?: string; workshopName?: string };
+  /** Field errors for the form's map — outcome unanswered, workshop or vendor missing. */
+  errors: { vehicleOutcome?: string; workshopName?: string; towVendor?: string };
   /** Workshop shown in the input: the SRT's entry, else the CCE's planned
    *  workshop on this CCR's pair (editable pre-fill). */
   workshopName: string;
@@ -46,6 +47,10 @@ export interface VehicleOutcomeState {
   askWorkshop: boolean;
   /** What Submit sends as the workshop; undefined unless sent to a workshop. */
   workshopPayload: string | undefined;
+  /** Vendor input renders — "Outsourced" is the current value. */
+  askVendor: boolean;
+  /** What Submit sends as the vendor; undefined unless outsourced. */
+  vendorPayload: string | undefined;
 }
 
 /** The CCE's planned workshop for this CCR's visit — first own pair, else first pair. */
@@ -64,6 +69,7 @@ export function deriveVehicleOutcome(i: {
   isRecoveryVisit: boolean;
   workshopName: string;
   pairs: readonly { workshop: string; mine: boolean }[];
+  towVendor: string;
 }): VehicleOutcomeState {
   const value = effectiveVehicleOutcome({
     picked: i.picked,
@@ -76,6 +82,9 @@ export function deriveVehicleOutcome(i: {
   const parkedAtWorkshop = answered && value === 'WORKSHOP';
   const workshopName = i.workshopName.trim() || plannedWorkshop(i.pairs);
   const workshopError = parkedAtWorkshop && workshopName === '' ? WORKSHOP_NAME_MESSAGE : undefined;
+  const outsourced = answered && value === 'OUTSOURCED';
+  const towVendor = i.towVendor.trim();
+  const vendorError = outsourced && towVendor === '' ? TOW_VENDOR_MESSAGE : undefined;
   return {
     value,
     show: i.isRecoveryVisit,
@@ -85,10 +94,13 @@ export function deriveVehicleOutcome(i: {
     errors: {
       ...(missingError ? { vehicleOutcome: missingError } : {}),
       ...(workshopError ? { workshopName: workshopError } : {}),
+      ...(vendorError ? { towVendor: vendorError } : {}),
     },
     workshopName,
     askWorkshop: parkedAtWorkshop,
     workshopPayload: parkedAtWorkshop && workshopName ? workshopName : undefined,
+    askVendor: outsourced,
+    vendorPayload: outsourced && towVendor ? towVendor : undefined,
   };
 }
 

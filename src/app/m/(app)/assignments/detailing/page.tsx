@@ -59,6 +59,7 @@ import NotesSection from './_components/NotesSection';
 import VehicleOutcomeSection from './_components/VehicleOutcomeSection';
 import { deriveVehicleOutcome, staysOnPageAfterSubmit } from './_lib/vehicleOutcome';
 import { useWorkshopList } from '@/lib/mobile/useWorkshopList';
+import { useTowVendorNames } from '@/lib/mobile/useTowVendorNames';
 import PhotosSection from './_components/PhotosSection';
 import { EMPTY_PICKED_CHECKLIST, type PickedChecklist } from './_lib/pickedChecklist';
 import FormNotices from './_components/FormNotices';
@@ -627,8 +628,10 @@ export default function DetailingFormPage() {
     isRecoveryVisit,
     workshopName: form.workshopName,
     pairs: workshopPairs,
+    towVendor: form.towVendor,
   });
   const workshops = useWorkshopList();
+  const vendors = useTowVendorNames();
 
   // ── Validation ────────────────────────────────────────────────────────────
 
@@ -1229,6 +1232,7 @@ export default function DetailingFormPage() {
         actionTaken: form.actionTaken.trim() || undefined,
         vehicleOutcome: vehicleOutcome.payload,
         workshopName: vehicleOutcome.workshopPayload,
+        towVendor: vehicleOutcome.vendorPayload,
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
         checklistPhotos: hasChecklist ? checklistUploaded : undefined,
         vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
@@ -1425,6 +1429,11 @@ export default function DetailingFormPage() {
             onWorkshopChange={(next) => set('workshopName', next)}
             workshopError={fieldErrors.workshopName}
             workshops={workshops}
+            askVendor={vehicleOutcome.askVendor}
+            towVendor={form.towVendor}
+            onVendorChange={(next) => set('towVendor', next)}
+            vendorError={fieldErrors.towVendor}
+            vendors={vendors}
           />
 
           <NotesSection form={form} set={set} locked={fieldsLocked} rules={formRules} fieldErrors={fieldErrors} />

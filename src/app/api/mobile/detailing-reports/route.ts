@@ -47,6 +47,7 @@ const optionalDateString = z
   .transform((v) => (v ? v : undefined));
 
 export const WORKSHOP_NAME_MESSAGE = 'Enter the workshop the vehicle was sent to.';
+export const TOW_VENDOR_MESSAGE = 'Enter the vendor the recovery was outsourced to.';
 
 const reportSchema = z.object({
   // Linkage
@@ -106,8 +107,12 @@ const reportSchema = z.object({
   actionTaken: z.string().max(2000).optional(),
   /** Recovery Form: where the customer's vehicle is once the CCR leaves.
    *  WORKSHOP parks the job at WORKSHOP (the loop stays open until the CCE
-   *  closes it from Ready To Return); RETURNED / absent completes it. */
-  vehicleOutcome: z.enum(['RETURNED', 'WORKSHOP']).optional(),
+   *  closes it from Ready To Return); RETURNED, OUTSOURCED (an external
+   *  vendor took the recovery over) or absent completes it. */
+  vehicleOutcome: z.enum(['RETURNED', 'WORKSHOP', 'OUTSOURCED']).optional(),
+  /** Which vendor took over — required with OUTSOURCED. Written onto the
+   *  linked breakdown case (breakdown_cases.tow_vendor). */
+  towVendor: z.string().trim().max(255).optional(),
   /** Which workshop the vehicle went to — required with WORKSHOP. Written
    *  onto the CCR's visit pair + the legacy send_to_workshop mirror. */
   workshopName: z.string().trim().max(255).optional(),
@@ -160,6 +165,10 @@ const reportSchema = z.object({
   .refine((d) => d.vehicleOutcome !== 'WORKSHOP' || Boolean(d.workshopName), {
     message: WORKSHOP_NAME_MESSAGE,
     path: ['workshopName'],
+  })
+  .refine((d) => d.vehicleOutcome !== 'OUTSOURCED' || Boolean(d.towVendor), {
+    message: TOW_VENDOR_MESSAGE,
+    path: ['towVendor'],
   });
 
 /**
@@ -787,6 +796,7 @@ async function submitReport(
         await parkJobAtWorkshop();
         return;
       }
+      if (data.vehicleOutcome === 'OUTSOURCED') await recordOutsourcedVendor();
       const result = await pool
         .request()
         .input('id', sql.NVarChar(100), data.detailingJobId)
@@ -819,6 +829,20 @@ async function submitReport(
           UPDATE fc_detailing_jobs
           SET status = 'WORKSHOP', send_to_workshop = @ws_name, updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP'))
+        `);
+    };
+    // Outsourced: GBCR's part ends when the vendor takes over, so the job
+    // completes as normal — the vendor lands on the linked breakdown case
+    // (what the Recovery pages and tow reporting read).
+    const recordOutsourcedVendor = async () => {
+      await pool
+        .request()
+        .input('id', sql.NVarChar(100), data.detailingJobId)
+        .input('vendor', sql.NVarChar(255), data.towVendor ?? null)
+        .query(`
+          UPDATE breakdown_cases
+          SET tow_vendor = @vendor, updated_at = GETDATE()
+          WHERE source_detailing_job_id = @id
         `);
     };
     // The SRT's actual destination overrides whatever workshop the CCE

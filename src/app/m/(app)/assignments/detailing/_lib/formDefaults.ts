@@ -40,6 +40,7 @@ export const EMPTY_FORM: FormState = {
   actionTaken: '',
   vehicleOutcome: '',
   workshopName: '',
+  towVendor: '',
 };
 
 /** SGT wall clock as "HH:mm" — formatter built once at module scope. */

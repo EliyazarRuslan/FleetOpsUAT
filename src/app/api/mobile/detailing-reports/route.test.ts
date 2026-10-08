@@ -191,6 +191,25 @@ describe('POST /api/mobile/detailing-reports', () => {
       expect(JSON.parse(inputs[0][2] as string)[0]).toMatchObject({ workshop: 'MV Changi', completed: true });
     });
 
+    it('completes the job and stamps the vendor on the breakdown case when outsourced', async () => {
+      const pool = makePool();
+      m.getPool.mockResolvedValue(pool);
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'OUTSOURCED', towVendor: 'ABC Towing' }));
+      expect(res.status).toBe(200);
+      expect((await res.json()).data).toMatchObject({ jobCompleted: true });
+      const queries = pool.request.mock.results
+        .flatMap((r) => (r.value as { query: { mock: { calls: [string][] } } }).query.mock.calls)
+        .map(([q]) => q);
+      expect(queries.some((q) => q.includes("SET status = 'COMPLETED'"))).toBe(true);
+      expect(queries.some((q) => q.includes('UPDATE breakdown_cases') && q.includes('tow_vendor = @vendor'))).toBe(true);
+    });
+
+    it('400s "Outsourced" without a vendor', async () => {
+      const { res } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'OUTSOURCED' });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('vendor');
+    });
+
     it('400s an unknown outcome', async () => {
       const { res } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'LOST' });
       expect(res.status).toBe(400);
