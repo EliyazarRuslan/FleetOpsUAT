@@ -32,7 +32,7 @@ import { pickReplacementCard, useReplacementChecks, type GuardedAction, type Gua
 import { useCustomerCheck } from './_lib/useCustomerCheck';
 import { useStartVehicle } from './_lib/useStartVehicle';
 import { useFormRules } from '@/lib/mobile/useFormRules';
-import { findFieldSpec, missingRequired } from '@/lib/formRules/catalog';
+import { findFieldSpec, isRequired, missingRequired } from '@/lib/formRules/catalog';
 import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
 import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
@@ -890,6 +890,18 @@ export default function DetailingFormPage() {
     }
   }
 
+  // Selected Additional Major Job Claim, sent with Completed Job / Return so
+  // the auto-claim (which only stores the $2 detail allowance) also records
+  // the tier on the job statement.
+  function majorClaimStamp(): { majorJobClaim?: string; numberOfDetail?: number } {
+    const { majorJobClaim } = claimPayload(form, claimEligibility);
+    const numberOfDetail = parseInt(form.numberOfDetail, 10) || 1;
+    return {
+      ...(majorJobClaim ? { majorJobClaim } : {}),
+      numberOfDetail,
+    };
+  }
+
   // Return: the CCR handed the vehicle back on this visit (Ready-To-Return
   // leg) — stamps the pair + logs a MOBILE_RETURNED event for the CCE
   // timeline. The server rejects a return before the visit was collected.
@@ -898,7 +910,10 @@ export default function DetailingFormPage() {
     setSubmitError('');
     setReturning(true);
     try {
-      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/return`, replacementStaysOutBody(o));
+      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/return`, {
+        ...replacementStaysOutBody(o),
+        ...majorClaimStamp(),
+      });
       setVisitReturned(true);
       // Mirror onto the local pair state so the scope rows stay consistent.
       setWorkshopPairs((prev) => {
@@ -945,6 +960,17 @@ export default function DetailingFormPage() {
   // completed pair light green. Whole-job completion = Submit Job.
   async function handleScopeCompleted(o?: GuardedActionOptions) {
     if (scopeCompleting || scopeCompleted) return;
+    // Action Taken (and any other required field) must be filled before this
+    // visit can be marked done. Submit Job already runs validate(); Completed
+    // Job did not, so a blank Action Taken still closed the visit.
+    if (!validate()) {
+      setSubmitError(
+        isRequired(formRules, 'mobile-detailing-job', 'actionTaken', true) && !form.actionTaken.trim()
+          ? 'Action Taken is required before completing the job.'
+          : 'Fill in the required fields before completing the job.',
+      );
+      return;
+    }
     setSubmitError('');
     setScopeCompleting(true);
     try {
@@ -962,6 +988,8 @@ export default function DetailingFormPage() {
           ...(photoUrls.length > 0 ? { photoUrls } : {}),
           ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
           ...replacementStaysOutBody(o),
+          actionTaken: form.actionTaken.trim(),
+          ...majorClaimStamp(),
         },
       );
       if (photos.length > 0) setPhotos([]);
@@ -1180,7 +1208,6 @@ export default function DetailingFormPage() {
         replacementVehicle: noReplacement ? '' : form.replacementVehicle,
       });
 
-      // Build majorJobClaim CSV.
       // A tier the visit no longer qualifies for is dropped, total re-derived.
       const { majorJobClaim, totalTripAllowance } = claimPayload(form, claimEligibility);
 

@@ -290,8 +290,9 @@ export interface SrtSlotPerson {
 }
 
 /**
- * Today's "No. 1 SRT" and roster slots. `isMe` gates the lead-only actions
- * (assign / proceed / pend / cancel); `mySlot` is the caller's own roster slot.
+ * Today's roster. `isMe` is the No. 1. `canDispatch` is anyone on today's
+ * roster (No. 1, 2, or 3) — they may assign / proceed / pend / cancel.
+ * `mySlot` is the caller's own roster slot.
  */
 export interface SrtLeadDto {
   weekStart: string;

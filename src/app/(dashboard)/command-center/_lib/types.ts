@@ -63,7 +63,8 @@ export interface DetailingJob {
   carriedFromDate?: string | null;
   photoUrls?: string[];
   /** Vehicle Checklist shots by category (fc_detailing_jobs.checklist_photos).
-   *  URLs also appear in photoUrls — this only carries the Front/Back/OBU tags. */
+   *  URLs also appear in photoUrls — this carries Front/Back/Dashboard/
+   *  Replacement tags for captions. */
   checklistPhotos?: import('@/lib/detailingChecklist').ChecklistPhotos;
   /** CCR/SRT who pressed Start on the mobile job (fc_detailing_jobs.attended_by). */
   attendedBy?: string | null;

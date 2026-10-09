@@ -4,6 +4,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import { useRunnerPick } from './useRunnerPick';
 
@@ -20,6 +21,8 @@ interface Props {
   defaultAddress?: string | null;
   company?: string | null;
   jobScope?: string | null;
+  /** Workshop visit number — the server pins the CCR onto this pair. */
+  pairSeq?: number | null;
   onAssigned?: (runnerName: string, runnerEmail: string | null) => void;
   onClose: () => void;
 }
@@ -45,10 +48,12 @@ export default function SendToRunnerModal({
   defaultAddress,
   company,
   jobScope,
+  pairSeq,
   onAssigned,
   onClose,
 }: Props) {
   useLockBodyScroll();
+  const queryClient = useQueryClient();
   // Breakdown handoffs go to the SRT crew only; detailing keeps the full
   // CCR/SRT roster. Drives the roster filter and every label below.
   const isBreakdown = jobType === 'BREAKDOWN';
@@ -97,6 +102,7 @@ export default function SendToRunnerModal({
           runnerName: runnerName.trim(),
           runnerPhone: runnerPhone.trim(),
           ...(runnerUserId ? { runnerUserId } : {}),
+          ...(pairSeq ? { pairSeq } : {}),
         }),
       });
       if (!res.ok) {
@@ -130,6 +136,8 @@ export default function SendToRunnerModal({
 
       toast.success(`Link sent to ${runnerName.trim()}`);
       onAssigned?.(runnerName.trim(), runnerEmail);
+      void queryClient.invalidateQueries({ queryKey: ['detailing'] });
+      void queryClient.invalidateQueries({ queryKey: ['detailing-job'] });
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to send runner link';

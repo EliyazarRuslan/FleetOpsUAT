@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { flattenChecklistPhotoUrls } from '@/lib/detailingChecklist';
 import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { getDetailingLock } from '@/server/mobile/completionLock';
@@ -201,11 +202,10 @@ export async function POST(
     }
 
     // Vehicle Checklist shots: categorization in checklist_photos, URLs also
-    // merged into photo_urls so grids/counts stay one source of truth.
+    // merged into photo_urls (incl. replacement) so grids/counts stay one
+    // source of truth.
     const checklist = parsed.data.checklistPhotos;
-    const checklistUrls = checklist
-      ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
-      : [];
+    const checklistUrls = flattenChecklistPhotoUrls(checklist);
     if (checklist && checklistUrls.length > 0) {
       await mergeChecklistPhotos(id, checklist);
       await mergeDetailingJobPhotoUrls(id, checklistUrls);

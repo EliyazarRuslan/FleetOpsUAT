@@ -87,12 +87,15 @@ const SUBMISSIONS_SQL = `
   ORDER BY s.submitted_at DESC
 `;
 
-/** Effective real (non auto-claimed, non-failed) reports on the job. */
+/** Effective reports on the job — filed forms AND Completed-Job auto rows.
+ *  Auto rows are the claim of record when the visit locked without Submit Job;
+ *  Amend copies them to a real revision (auto_claimed = 0). Failed-visit pay
+ *  stays on the timesheet. */
 const REPORTS_SQL = `
   SELECT dr.id, dr.mobile_user_id, dr.visit_seq, dr.number_of_detail, dr.major_job_claim,
     dr.total_trip_allowance, dr.remarks, dr.detail_reason, dr.supersedes_report_id
   FROM detailing_reports dr
-  WHERE dr.detailing_job_id = @job_id AND dr.auto_claimed = 0 AND dr.failed_at IS NULL
+  WHERE dr.detailing_job_id = @job_id AND dr.failed_at IS NULL
     AND dr.superseded_at IS NULL
   ORDER BY dr.mobile_user_id, dr.visit_seq, dr.submitted_at
 `;
