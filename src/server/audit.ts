@@ -50,8 +50,9 @@ export async function logAudit(entry: AuditEntry): Promise<void> {
         INSERT INTO fc_audit_log (user_id, user_email, user_name, action, module, record_table, record_id, field_name, old_value, new_value, summary)
         VALUES (@userId, @userEmail, @userName, @action, @module, @recordTable, @recordId, @fieldName, @oldValue, @newValue, @summary)
       `);
-  } catch {
-    // Audit logging should never block the main operation
+  } catch (error) {
+    // Audit logging remains best-effort, but failures must stay observable.
+    console.error('[audit] failed to write action entry:', error);
   }
 }
 
@@ -146,7 +147,8 @@ export async function logPatchAudit(
       INSERT INTO fc_audit_log (user_id, user_email, user_name, action, module, record_table, record_id, field_name, old_value, new_value, summary)
       VALUES ${valueRows.join(', ')}
     `);
-  } catch {
-    // Audit logging should never block the main operation
+  } catch (error) {
+    // Audit logging remains best-effort, but failures must stay observable.
+    console.error('[audit] failed to write patch entries:', error);
   }
 }

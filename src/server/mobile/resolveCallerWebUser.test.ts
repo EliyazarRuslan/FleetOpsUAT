@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { resolveMobileCallerWebUser } from './resolveCallerWebUser';
+import {
+  canClaimMobileRecovery,
+  canViewMobileRecoveryPool,
+  resolveMobileCallerWebUser,
+} from './resolveCallerWebUser';
 
 function mockPool(responses: unknown[][]) {
   let i = 0;
@@ -42,4 +46,40 @@ describe('resolveMobileCallerWebUser', () => {
     const pool = mockPool([[], []]);
     await expect(resolveMobileCallerWebUser(pool as never, 'nobody@gbcr.com.sg')).resolves.toBeNull();
   });
+});
+
+describe('canClaimMobileRecovery', () => {
+  it.each(['srt', 'recovery_team', 'super_admin', 'branch_manager'])(
+    'allows the recovery-capable %s role',
+    (role) => {
+      expect(canClaimMobileRecovery({ role, roles: null })).toBe(true);
+    },
+  );
+
+  it('recognizes an SRT secondary role', () => {
+    expect(canClaimMobileRecovery({ role: 'cce', roles: 'cce,srt' })).toBe(true);
+  });
+
+  it.each(['cce', 'ccr', 'customer_service', 'FIELD_OFFICER'])(
+    'rejects the non-recovery %s role',
+    (role) => {
+      expect(canClaimMobileRecovery({ role, roles: null })).toBe(false);
+    },
+  );
+});
+
+describe('canViewMobileRecoveryPool', () => {
+  it.each(['ccr', 'srt', 'recovery_team', 'super_admin', 'branch_manager'])(
+    'allows the recovery-pool %s role',
+    (role) => {
+      expect(canViewMobileRecoveryPool({ role, roles: null })).toBe(true);
+    },
+  );
+
+  it.each(['cce', 'driver', 'inspector', 'FIELD_OFFICER'])(
+    'rejects the unrelated %s role',
+    (role) => {
+      expect(canViewMobileRecoveryPool({ role, roles: null })).toBe(false);
+    },
+  );
 });

@@ -103,7 +103,7 @@ export async function POST(
           {
             success: false,
             error: weekLead
-              ? `Only ${weekLead.name} (No. 1 SRT this week) can assign this job`
+              ? `Only today's rostered SRTs can assign this job (${weekLead.name} is No. 1)`
               : 'No No. 1 SRT is nominated this week — ask the CCE to set one, or Accept the job instead',
           },
           { status: 403 },

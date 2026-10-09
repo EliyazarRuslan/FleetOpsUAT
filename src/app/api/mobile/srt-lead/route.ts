@@ -7,8 +7,9 @@ import { resolveLeadAccess, weekStartSg } from '@/server/recoveries/srtWeekLead'
  *
  * Today's "Nombor 1 SRT". The lead is the Breakdown Roster's Main slot for
  * today; the CCE's manual nomination applies only when the roster has no Main.
- * `isMe` / `canDispatch` are true only for the No. 1 — they unlock assign /
- * proceed / pend / cancel. Other SRTs may view a job; that open must not start it.
+ * `isMe` is true only for the No. 1. `canDispatch` is also true for No. 2 and
+ * No. 3 on today's roster — they unlock assign / proceed / pend / cancel.
+ * An SRT who is not rostered today may view a job; that open must not start it.
  *
  * `slots` carries today's No. 1 / 2 / 3 for the header chips and `mySlot` is
  * the caller's own slot (1 | 2 | 3 | null). `source` says where the lead came

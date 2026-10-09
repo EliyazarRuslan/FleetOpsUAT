@@ -47,6 +47,11 @@ export default function LeadActionMenu({
         onClick={() => onChooseReason('PEND_REPLACEMENT')}
       />
       <ActionRow
+        label="Return to pool"
+        hint="Put it back so any of No. 1, No. 2, or No. 3 can take it"
+        onClick={() => onChooseReason('RETURN_POOL')}
+      />
+      <ActionRow
         label="Cancel job"
         hint="Cancel with a reason — removes it from the pool"
         tone="danger"

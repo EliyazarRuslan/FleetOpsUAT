@@ -1,4 +1,8 @@
-import { getLinkedWebAccount, currentMobileRole } from '@/server/sessionAccount';
+import {
+  canAccessMobileApp,
+  currentMobileRole,
+  getLinkedWebAccount,
+} from '@/server/sessionAccount';
 import { pickMobileFullName } from '@/server/mobileDisplayName';
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
@@ -158,7 +162,10 @@ export async function GET(request: NextRequest) {
 
     const linkedAccount = await getLinkedWebAccount(email);
     const existingMobile = await db.mobileUser.findUnique({ where: { email } });
-    if ((linkedAccount && linkedAccount.status !== 'active') || (existingMobile && !existingMobile.active)) {
+    if (!linkedAccount || !canAccessMobileApp(linkedAccount)) {
+      return fail(base, 'sso_mobile_access_denied');
+    }
+    if (existingMobile && !existingMobile.active) {
       return fail(base, 'sso_account_inactive');
     }
 
