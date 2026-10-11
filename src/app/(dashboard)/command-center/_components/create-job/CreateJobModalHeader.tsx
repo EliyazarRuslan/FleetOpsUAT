@@ -7,7 +7,7 @@ interface CreateJobModalHeaderProps {
   onClose: () => void;
 }
 
-/** Sticky header — mirrors the RunnerClaimsTab Dialog header pattern. */
+/** Sticky header for the create-job dialog. */
 export default function CreateJobModalHeader({ breakdownFlow, headerDate, onClose }: CreateJobModalHeaderProps) {
   return (
     <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10 shrink-0">

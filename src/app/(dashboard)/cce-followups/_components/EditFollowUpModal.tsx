@@ -128,15 +128,15 @@ export default function EditFollowUpModal({ followUp, onClose, onSaved }: EditFo
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-neutral-500 border-t border-neutral-100 pt-3">
           <div>
             <p className="label-th">Job</p>
-            <p className="font-mono text-neutral-700">{followUp.job_id || '—'}</p>
+            <p className="tabular-nums text-neutral-700">{followUp.job_id || '—'}</p>
           </div>
           <div>
             <p className="label-th">Breakdown</p>
-            <p className="font-mono text-neutral-700">{followUp.breakdown_id || '—'}</p>
+            <p className="tabular-nums text-neutral-700">{followUp.breakdown_id || '—'}</p>
           </div>
           <div>
             <p className="label-th">Customer</p>
-            <p className="font-mono text-neutral-700">{followUp.customer_code || '—'}</p>
+            <p className="tabular-nums text-neutral-700">{followUp.customer_code || '—'}</p>
           </div>
         </div>
 

@@ -3,11 +3,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import ExportButton from '@/components/ui/ExportButton';
 import Spinner from '@/components/ui/spinner';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { PlateCell, rowToggleProps } from '@/components/ui/table';
+import { fmtDate } from '@/lib/format/date';
 
 interface AccidentRow {
   id: string;
@@ -51,20 +55,15 @@ interface RepairCompletedResponse {
   meta: { total: number; page: number; limit: number; totalPages: number };
 }
 
-function fmtDate(v: unknown): string {
+/** Shared date format, plus Excel serial dates from the imported sheet (e.g. 44670.77 = 20 Apr 2022). */
+function fmtCaseDate(v: unknown): string {
   if (v == null || v === '') return '—';
-  // Excel serial date (e.g. 44670.77 = 2022-04-20). Excel epoch 1899-12-30.
+  // Excel epoch 1899-12-30.
   const asNum = typeof v === 'number' ? v : Number(v);
   if (Number.isFinite(asNum) && asNum > 20000 && asNum < 80000) {
-    const ms = Math.round((asNum - 25569) * 86400 * 1000);
-    const d = new Date(ms);
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
-    }
+    return fmtDate(new Date(Math.round((asNum - 25569) * 86400 * 1000)), '—');
   }
-  const d = new Date(String(v));
-  if (Number.isNaN(d.getTime())) return String(v);
-  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+  return fmtDate(String(v), '—');
 }
 
 function Field({ label, value, mono = false }: { label: string; value: unknown; mono?: boolean }) {
@@ -72,7 +71,7 @@ function Field({ label, value, mono = false }: { label: string; value: unknown; 
   return (
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
-      <p className={`text-charcoal mt-0.5 ${mono ? 'font-mono text-xs' : 'text-xs'} whitespace-pre-wrap break-words`}>
+      <p className={`text-charcoal mt-0.5 text-xs ${mono ? 'tabular-nums' : ''} whitespace-pre-wrap break-words`}>
         {str !== '' ? str : '—'}
       </p>
     </div>
@@ -111,9 +110,8 @@ export default function RepairCompletedPage() {
   const meta = data?.meta ?? { total: 0, page: 1, limit: 100, totalPages: 0 };
 
   return (
-    <div className="space-y-3 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Accidents"
         title="Repair Completed"
         description={`${meta.total.toLocaleString()} cases`}
         actions={<ExportButton items={[{ type: 'repair-completed', label: 'Repair Completed' }]} />}
@@ -126,7 +124,7 @@ export default function RepairCompletedPage() {
               type="text"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              placeholder="Search vehicle, accident no, CCE, customer, workshop..."
+              placeholder="Search vehicle, accident no, CCE, customer, workshop…"
             />
           </div>
           <span className="text-xs text-neutral-400 whitespace-nowrap">{meta.total.toLocaleString()} cases</span>
@@ -149,14 +147,15 @@ export default function RepairCompletedPage() {
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : r.id)}
-                      className={`w-full text-left px-4 py-3 transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                      aria-expanded={isExpanded}
+                      className={`w-full text-left px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="font-bold text-charcoal text-sm">{r.vehicleNumber || '—'}</p>
-                          <p className="text-xs font-mono text-neutral-500 mt-0.5">{r.mxAccidentNo || '—'}</p>
+                          <p><PlateCell plate={r.vehicleNumber} className="text-sm font-bold" /></p>
+                          <p className="text-xs tabular-nums text-neutral-500 mt-0.5">{r.mxAccidentNo || '—'}</p>
                         </div>
-                        <span className="shrink-0 text-xs text-neutral-500">{fmtDate(r.dateOfAccident)}</span>
+                        <span className="shrink-0 text-xs text-neutral-500">{fmtCaseDate(r.dateOfAccident)}</span>
                       </div>
                       <div className="flex items-center gap-3 mt-2 text-xs text-neutral-500">
                         {r.cce && <span>CCE: {r.cce}</span>}
@@ -181,11 +180,11 @@ export default function RepairCompletedPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr>
-                    <th className="px-4 py-3 text-left label-th">Vehicle Number</th>
-                    <th className="px-4 py-3 text-left label-th">Accident No</th>
+                    <th className="px-4 py-3 text-left label-th">Vehicle number</th>
+                    <th className="px-4 py-3 text-left label-th">Accident no</th>
                     <th className="px-4 py-3 text-left label-th">CCE</th>
                     <th className="px-4 py-3 text-left label-th">Customer</th>
-                    <th className="px-4 py-3 text-left label-th">Date of Accident</th>
+                    <th className="px-4 py-3 text-left label-th">Date of accident</th>
                     <th className="px-4 py-3 text-left label-th">Workshop</th>
                   </tr>
                 </thead>
@@ -196,26 +195,19 @@ export default function RepairCompletedPage() {
                     return (
                       <Fragment key={r.id}>
                         <tr
-                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
-                          tabIndex={0}
-                          onClick={() => setExpandedId(isExpanded ? null : r.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setExpandedId(isExpanded ? null : r.id);
-                            }
-                          }}
+                          className={`cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                          {...rowToggleProps(isExpanded, () => setExpandedId(isExpanded ? null : r.id))}
                         >
                           <td className="px-4 py-2.5">
                             <span className="flex items-center gap-1.5">
-                              <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                              <span className="font-bold text-charcoal">{r.vehicleNumber || '—'}</span>
+                              <svg aria-hidden className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                              <PlateCell plate={r.vehicleNumber} className="font-bold" />
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-xs text-neutral-600">{r.mxAccidentNo || '—'}</td>
+                          <td className="px-4 py-2.5 text-xs tabular-nums whitespace-nowrap text-neutral-600">{r.mxAccidentNo || '—'}</td>
                           <td className="px-4 py-2.5 text-neutral-700 font-medium">{r.cce || '—'}</td>
                           <td className="px-4 py-2.5 text-neutral-600 max-w-[260px] truncate" title={r.currentCustomer || r.customer || ''}>{r.currentCustomer || r.customer || '—'}</td>
-                          <td className="px-4 py-2.5 text-neutral-500 text-xs">{fmtDate(r.dateOfAccident)}</td>
+                          <td className="px-4 py-2.5 text-neutral-500 text-xs whitespace-nowrap tabular-nums">{fmtCaseDate(r.dateOfAccident)}</td>
                           <td className="px-4 py-2.5 text-neutral-600 max-w-[200px] truncate" title={r.workshop || ''}>{r.workshop || '—'}</td>
                         </tr>
 
@@ -248,7 +240,7 @@ export default function RepairCompletedPage() {
           </>
         )}
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -257,11 +249,11 @@ function ExpandedDetail({ row }: { row: AccidentRow }) {
     <>
       {/* Identity strip */}
       <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100 flex-wrap">
-        <span className="text-sm font-bold text-charcoal">{row.vehicleNumber || '—'}</span>
-        {row.mxAccidentNo && <span className="text-xs text-neutral-500 font-mono">MX #{row.mxAccidentNo}</span>}
+        <PlateCell plate={row.vehicleNumber} className="text-sm font-bold" />
+        {row.mxAccidentNo && <span className="text-xs text-neutral-500 tabular-nums">MX #{row.mxAccidentNo}</span>}
         <span className="text-xs text-neutral-400">|</span>
         <span className="text-xs text-neutral-500">{row.currentCustomer || row.customer || '—'}</span>
-        {row.section && <span className="ml-auto rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-700">{row.section}</span>}
+        {row.section && <StatusBadge tone="success" size="sm" className="ml-auto">{row.section}</StatusBadge>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -269,8 +261,8 @@ function ExpandedDetail({ row }: { row: AccidentRow }) {
           <GroupCard title="Accident Info">
             <Field label="Section" value={row.section} />
             <Field label="Accident No" value={row.accidentNo} />
-            <Field label="Date of Accident" value={fmtDate(row.dateOfAccident)} />
-            <Field label="Reporting Date" value={fmtDate(row.reportingDate)} />
+            <Field label="Date of Accident" value={fmtCaseDate(row.dateOfAccident)} />
+            <Field label="Reporting Date" value={fmtCaseDate(row.reportingDate)} />
             <Field label="Workshop" value={row.workshop} />
             <Field label="CCE" value={row.cce} />
             <Field label="Claim Type" value={row.claimType} />
@@ -286,11 +278,11 @@ function ExpandedDetail({ row }: { row: AccidentRow }) {
           </GroupCard>
 
           <GroupCard title="Workshop & Dates">
-            <Field label="Est Ready" value={fmtDate(row.estReady)} />
+            <Field label="Est Ready" value={fmtCaseDate(row.estReady)} />
             <Field label="Est No. Days" value={row.estNoDays} />
-            <Field label="Date in WS" value={fmtDate(row.dateInWs)} />
+            <Field label="Date in WS" value={fmtCaseDate(row.dateInWs)} />
             <Field label="Days in WS" value={row.daysInWs} />
-            <Field label="Date Return" value={fmtDate(row.dateReturn)} />
+            <Field label="Date Return" value={fmtCaseDate(row.dateReturn)} />
           </GroupCard>
         </div>
 

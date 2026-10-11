@@ -13,7 +13,7 @@ export default function RankChip({ rank }: { rank: number }) {
   const metal = METALS[rank];
   return (
     <span
-      className={`inline-flex size-6 items-center justify-center rounded-full text-3xs font-bold tabular-nums ${metal ? '' : 'bg-neutral-100 text-neutral-500'}`}
+      className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-bold tabular-nums ${metal ? '' : 'bg-neutral-100 text-neutral-500'}`}
       style={metal}
       aria-label={`Rank ${rank}`}
     >

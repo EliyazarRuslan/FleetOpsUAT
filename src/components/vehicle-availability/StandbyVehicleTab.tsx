@@ -7,7 +7,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
-import { availabilityStatusTone } from '@/lib/availabilityStatus';
+import { PlateCell, TruncCell } from '@/components/ui/table';
+import { displayPerson } from '@/lib/format/person';
 import { STANDBY_CATEGORIES, STANDBY_UNCATEGORISED } from '@/lib/standbyVehicles';
 import CollapseAllButton from './CollapseAllButton';
 import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
@@ -28,11 +29,11 @@ interface StandbyRow {
 }
 
 const TAB_LABEL: Record<string, string> = {
-  pool: 'Replacement Pool',
-  CLOSE_RENTAL: 'Close Rental',
+  pool: 'Replacement pool',
+  CLOSE_RENTAL: 'Close rental',
   AVAILABLE: 'Available / ST / TD / Workshop',
   LOUST: 'LOUST',
-  LONG_TERM: 'Long Term',
+  LONG_TERM: 'Long term',
 };
 
 /** Inline regroup select — moves the entry to another band immediately. */
@@ -68,7 +69,7 @@ function CategorySelect({ row }: { row: StandbyRow }) {
       onChange={(e) => {
         if (e.target.value !== current) mutation.mutate(e.target.value);
       }}
-      className="h-6 w-full max-w-[11rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+      className="h-6 w-full min-w-[7rem] max-w-[11rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
     >
       {!current && <option value="">{STANDBY_UNCATEGORISED}</option>}
       {options.map((c) => (
@@ -80,16 +81,26 @@ function CategorySelect({ row }: { row: StandbyRow }) {
   );
 }
 
+/** Model with the colour beneath — truncated, full text on hover. */
+function ModelColour({ row }: { row: StandbyRow }) {
+  return (
+    <>
+      <TruncCell text={displayText(row.makeModel)} className="max-w-[9rem] text-neutral-600 min-[1400px]:max-w-[14rem]" />
+      {row.colour?.trim() && <TruncCell text={row.colour} className="max-w-[9rem] text-neutral-400 min-[1400px]:max-w-[14rem]" />}
+    </>
+  );
+}
+
 function Band({ name, count, open, onToggle }: { name: string; count: number; open: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className="interactive flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5 text-left"
+      className="interactive flex w-full items-center gap-3 group-band px-4 py-2 text-left"
     >
-      <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{name}</span>
-      <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
+      <span className="group-band-label">{name}</span>
+      <span className="group-band-count">{count}</span>
       <svg
         className={`ml-auto size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}
         fill="none"
@@ -268,35 +279,34 @@ export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
               <thead>
                 <tr>
                   <th className="label-th p-3 text-left">Vehicle</th>
-                  <th className="label-th p-3 text-left">Model</th>
-                  <th className="label-th hidden p-3 text-left xl:table-cell">Colour</th>
+                  {/* Width tiers so the list fits its card from 1024px: below 1400px the
+                      model and colour stack under the plate; colour always sits under the
+                      model, and "added by" under the location (no expanded row here). */}
+                  <th className="label-th hidden p-3 text-left min-[1400px]:table-cell">Model · colour</th>
                   <th className="label-th p-3 text-left">Status</th>
                   <th className="label-th p-3 text-left">Group</th>
-                  <th className="label-th p-3 text-left">Current Tab</th>
-                  <th className="label-th hidden p-3 text-left lg:table-cell">Location</th>
-                  <th className="label-th hidden p-3 text-left lg:table-cell">Added By</th>
+                  <th className="label-th p-3 text-left">Current tab</th>
+                  <th className="label-th hidden p-3 text-left lg:table-cell">Location · added by</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {groups.map(([name, groupRows]) => (
                   <Fragment key={name}>
                     <tr>
-                      <td colSpan={8} className="p-0">
+                      <td colSpan={6} className="p-0">
                         <Band name={name} count={groupRows.length} open={!collapsed.has(name)} onToggle={() => toggle(name)} />
                       </td>
                     </tr>
                     {!collapsed.has(name) && groupRows.map((r) => (
-                      <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
-                        <td className="px-3 py-2.5 font-bold text-charcoal">{r.vehicleNo}</td>
-                        <td className="max-w-[240px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
-                          {displayText(r.makeModel)}
+                      <tr key={r.id} className="transition-colors hover:bg-[var(--color-muted-bg)]">
+                        <td className="px-3 py-2.5">
+                          <PlateCell plate={r.vehicleNo} className="font-semibold" />
+                          <span className="block min-[1400px]:hidden"><ModelColour row={r} /></span>
                         </td>
-                        <td className="hidden truncate px-3 py-2.5 text-neutral-600 xl:table-cell">{displayText(r.colour)}</td>
+                        <td className="hidden px-3 py-2.5 min-[1400px]:table-cell"><ModelColour row={r} /></td>
                         <td className="px-3 py-2.5">
                           {r.status?.trim() ? (
-                            <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-                              {r.status}
-                            </StatusBadge>
+                            <StatusBadge status={r.status} size="sm" />
                           ) : (
                             '—'
                           )}
@@ -307,8 +317,12 @@ export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
                         <td className="px-3 py-2.5 text-neutral-600">
                           {r.currentTab ? TAB_LABEL[r.currentTab] ?? r.currentTab : '—'}
                         </td>
-                        <td className="hidden truncate px-3 py-2.5 text-neutral-600 lg:table-cell">{displayText(r.location)}</td>
-                        <td className="hidden truncate px-3 py-2.5 text-neutral-500 lg:table-cell">{displayText(r.addedBy)}</td>
+                        <td className="hidden px-3 py-2.5 lg:table-cell">
+                          <TruncCell text={r.location} className="max-w-[8rem] text-neutral-600 xl:max-w-[12rem]" />
+                          {r.addedBy?.trim() && (
+                            <TruncCell text={`Added by ${displayPerson(r.addedBy)}`} className="mt-0.5 max-w-[8rem] text-neutral-500 xl:max-w-[12rem]" />
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </Fragment>
@@ -327,12 +341,8 @@ export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
                   {groupRows.map((r) => (
                     <div key={r.id} className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-charcoal">{r.vehicleNo}</span>
-                        {r.status?.trim() && (
-                          <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-                            {r.status}
-                          </StatusBadge>
-                        )}
+                        <PlateCell plate={r.vehicleNo} className="font-semibold" />
+                        {r.status?.trim() && <StatusBadge status={r.status} size="sm" />}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-neutral-500">
                         {[displayText(r.makeModel), r.currentTab ? TAB_LABEL[r.currentTab] ?? r.currentTab : null]

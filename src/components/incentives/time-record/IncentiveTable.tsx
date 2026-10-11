@@ -140,8 +140,8 @@ export default function IncentiveTable({
     <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between">
         <span className="flex items-baseline gap-2">
-          <span className="text-sm font-extrabold tracking-[var(--tracking-label)] text-charcoal uppercase">{title}</span>
-          <span className="text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">CCR / SRT Incentives</span>
+          <h3 className="text-base font-semibold text-charcoal">{title}</h3>
+          <span className="text-xs text-neutral-500">CCR / SRT incentives</span>
         </span>
         {canEdit && !editing && (
           <Button size="compact" variant="outline" onClick={startEdit}>Edit</Button>
@@ -167,7 +167,7 @@ export default function IncentiveTable({
 
 /* ── Edit mode ──────────────────────────────────────────────────────── */
 
-const INPUT = 'h-11 rounded-full border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-charcoal focus:outline-none';
+const INPUT = 'h-11 rounded-full border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
 const SELECT_ARROW = "bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%226%22><path d=%22M0 0l5 6 5-6z%22 fill=%22%231C1C1E%22/></svg>')] bg-[position:right_1.1rem_center] bg-no-repeat pr-9";
 
 function IncentiveDraftEditor({
@@ -252,7 +252,7 @@ function IncentiveDraftEditor({
         </button>
         <span className="flex gap-2">
           <Button size="sm" variant="secondary" onClick={onCancel}>Cancel</Button>
-          <Button size="sm" onClick={onSave} disabled={saving}>{saving ? 'Saving…' : 'Save Table'}</Button>
+          <Button size="sm" onClick={onSave} disabled={saving}>{saving ? 'Saving…' : 'Save table'}</Button>
         </span>
       </div>
     </div>

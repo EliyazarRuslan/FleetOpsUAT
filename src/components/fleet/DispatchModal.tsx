@@ -13,11 +13,11 @@ interface Props {
 export default function DispatchModal({ vehicleNumber, onClose, onSelect, flowLabel = 'Non-Recovery' }: Props) {
   return (
     <Dialog isOpen onClose={onClose} variant="modal" size="sm" ariaLabelledBy="dispatch-modal-title">
-      <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
-        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+      <div className="border-b border-[var(--color-warm-border)] px-5 py-4 text-charcoal">
+        <p className="text-xs font-medium text-neutral-500">
           Dispatch · {flowLabel}
         </p>
-        <h2 id="dispatch-modal-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
+        <h2 id="dispatch-modal-title" className="mt-0.5 text-xl font-semibold tabular-nums">
           {vehicleNumber}
         </h2>
       </div>
@@ -40,7 +40,7 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect, flowLa
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-[var(--color-gb-alert)]">URGENT</p>
+              <p className="text-sm font-semibold text-[var(--color-gb-alert)]">Urgent</p>
               <p className="mt-0.5 text-xs text-neutral-600">
                 Create detailing job in the current time slot (or Wait List if the slot is full).
               </p>
@@ -58,7 +58,7 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect, flowLa
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-[var(--color-primary-dark)]">NON-URGENT</p>
+              <p className="text-sm font-semibold text-[var(--color-primary-dark)]">Non-urgent</p>
               <p className="mt-0.5 text-xs text-neutral-600">
                 Needs appointment. Parks on the Wait List under Command Center.
               </p>

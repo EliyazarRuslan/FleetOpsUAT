@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import StatusBadge from '@/components/ui/StatusBadge';
+import StatusBadge, { type SemanticTone } from '@/components/ui/StatusBadge';
+import { statusLabel } from '@/lib/status/statusTone';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
@@ -12,10 +13,10 @@ import { damageTypeOptions, severityOptions, type InspectionData } from './types
 
 // --- Section: Damages ---
 
-const SEVERITY_COLOR: Record<string, string> = {
-  minor: 'bg-yellow-100 text-yellow-800',
-  moderate: 'bg-orange-100 text-orange-800',
-  severe: 'bg-red-100 text-red-800',
+const SEVERITY_TONE: Record<string, SemanticTone> = {
+  minor: 'neutral',
+  moderate: 'warning',
+  severe: 'danger',
 };
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- damages section has independent UI states (active view, form open, save/delete progress); each owns its own update path
@@ -99,7 +100,7 @@ export default function DamagesSection({
   return (
     <section className="card p-5">
       <div className="mb-4">
-        <h2 className="text-sm font-semibold text-charcoal">Vehicle Damage</h2>
+        <h2 className="text-sm font-semibold text-charcoal">Vehicle damage</h2>
         <p className="mt-0.5 text-xs text-neutral-500">
           {data.damages.length} damage{data.damages.length !== 1 ? 's' : ''} recorded
         </p>
@@ -152,7 +153,7 @@ export default function DamagesSection({
             </label>
             <div className="flex gap-2 justify-end">
               <Button size="sm" variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
-              <Button onClick={handleSaveDamage} loading={saving} size="sm">Save Damage</Button>
+              <Button onClick={handleSaveDamage} loading={saving} size="sm">Save damage</Button>
             </div>
           </div>
         )}
@@ -160,14 +161,14 @@ export default function DamagesSection({
         {/* Damage List */}
         {data.damages.length > 0 && (
           <div className="space-y-3">
-            <h4 className="text-sm font-semibold text-neutral-700">Recorded Damages</h4>
+            <h4 className="text-sm font-semibold text-neutral-700">Recorded damages</h4>
             {data.damages.map((d, i) => (
               <div key={d.id} className="flex items-start justify-between p-3 bg-white border border-neutral-200 rounded-xl">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="size-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
                     <span className="text-sm font-semibold text-neutral-900 capitalize">{d.damage_type.replace('_', ' ')}</span>
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold ${SEVERITY_COLOR[d.severity] || 'bg-neutral-100 text-neutral-700'}`}>{d.severity}</span>
+                    <StatusBadge tone={SEVERITY_TONE[d.severity] ?? 'neutral'} size="sm">{statusLabel(d.severity)}</StatusBadge>
                     <span className="text-xs font-medium text-neutral-400 capitalize">{d.diagram_view} view</span>
                     {d.is_pre_existing && <StatusBadge tone="warning" size="sm">Pre-existing</StatusBadge>}
                   </div>
@@ -175,9 +176,10 @@ export default function DamagesSection({
                 </div>
                 {isEditable && (
                   <button type="button" onClick={() => setConfirmDeleteId(d.id)} disabled={deleting === d.id}
-                    className="ml-3 p-2 text-neutral-400 hover:text-red-600 transition-colors touch-manipulation shrink-0">
+                    aria-label={`Delete ${statusLabel(d.severity).toLowerCase()} damage`}
+                    className="ml-3 p-2 rounded-md text-neutral-400 hover:text-red-600 transition-colors touch-manipulation shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">
                     {deleting === d.id ? <Spinner size="sm" /> : (
-                      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="size-5" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
                     )}

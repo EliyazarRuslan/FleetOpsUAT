@@ -178,9 +178,19 @@
 
 /* Authenticated Control Room only. Body-level portals must opt in explicitly. */
 .dashboard-theme {
-  --color-band-bg: var(--color-charcoal);
-  --color-band-fg: var(--color-surface-raised);
-  --color-band-fg-muted: var(--color-neutral-300);
+  /* Bands (slot headers, group rows, modal heads) are light inside page
+     content; only the sidebar and top bar stay dark (.dashboard-shell). */
+  --color-band-bg: var(--color-surface-raised);
+  --color-band-fg: var(--color-charcoal);
+  --color-band-fg-muted: var(--color-neutral-500);
+  /* 12px floor: the dense tiers collapse onto text-xs inside the dashboard.
+     The mobile app (/m) keeps its own dense scale. */
+  --text-3xs: 0.75rem;
+  --text-2xs: 0.75rem;
+  /* One family. Serif display and monospace both resolve to the body sans;
+     IDs, plates and refs align through tabular numerals instead. */
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
   --gbcr-table-header-bg: var(--color-muted-bg);
   --gbcr-table-header-text: var(--color-neutral-600);
   --gbcr-table-header-border: var(--color-warm-border);
@@ -211,8 +221,26 @@
 .dashboard-theme .control-room-band {
   background: var(--color-band-bg);
   color: var(--color-band-fg);
-  border-bottom: 3px solid var(--color-primary);
+  border-bottom: 1px solid var(--color-warm-border);
 }
+.dashboard-theme .font-mono { font-variant-numeric: tabular-nums; letter-spacing: normal; }
+/* Sentence case inside the dashboard: label classes keep size and weight but
+   drop forced capitals and letter-spacing. Sidebar group labels style
+   themselves with utilities and are unaffected. */
+.dashboard-theme :is(.label-th, .label-eyebrow, .label-section, .crm-caption) {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.dashboard-theme .crm-list-table thead th { letter-spacing: normal; }
+/* Group rows / section bands inside tables and lists: light surface, thin
+   dividers. Replaces the old charcoal bars. */
+.group-band { background: var(--color-muted-bg); border-top: 1px solid var(--color-warm-border); border-bottom: 1px solid var(--color-warm-border); color: var(--color-charcoal); }
+.group-band-label { font-size: 0.875rem; font-weight: 600; color: var(--color-charcoal); }
+.group-band-count { font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--color-neutral-500); }
+/* Typography roles: page title 24px, section heading 16px, body 14px. */
+.page-title { font-size: 1.5rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.01em; color: var(--color-charcoal); }
+.section-title { font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: var(--color-charcoal); }
 .dashboard-theme .control-room-band :is(h2, h3) { color: var(--color-band-fg); }
 .dashboard-theme .control-room-band .band-caption { color: var(--color-band-fg-muted); }
 .dashboard-theme .control-room-band :focus-visible {

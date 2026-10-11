@@ -1,12 +1,10 @@
 'use client';
 
-import ReportRow, { type ReportMeta } from './ReportRow';
+import { cn } from '@/lib/utils';
+import type { ReportGroupMeta, ReportMeta } from '../_lib/reportCatalog';
+import ReportRow from './ReportRow';
 
-interface ReportGroupProps {
-  eyebrow: string;
-  title: string;
-  blurb: string;
-  reports: ReportMeta[];
+export interface ReportRowActions {
   downloadingKey: string | null;
   disabled: boolean;
   disabledReason?: string;
@@ -15,43 +13,31 @@ interface ReportGroupProps {
   dashboardHref: (report: ReportMeta) => string | undefined;
 }
 
-/**
- * A titled band of reports. The gold-accented header band is the Command
- * Center panel treatment (DESIGN_SYSTEM §6) — it gives the two groups real
- * separation without turning the page into a card grid.
- */
-export default function ReportGroup({
-  eyebrow,
-  title,
-  blurb,
-  reports,
-  downloadingKey,
-  disabled,
-  disabledReason,
-  onDownload,
-  dashboardHref,
-}: ReportGroupProps) {
+interface ReportGroupProps extends ReportRowActions {
+  group: ReportGroupMeta;
+  reports: ReportMeta[];
+  /** The first band drops its top rule — the card border already draws one. */
+  first: boolean;
+}
+
+/** A light group band followed by its report rows. */
+export default function ReportGroup({ group, reports, first, downloadingKey, disabled, disabledReason, onDownload, dashboardHref }: ReportGroupProps) {
+  const headingId = `reports-group-${group.id}`;
   return (
-    <section className="card overflow-hidden" aria-labelledby={`${eyebrow.toLowerCase().replace(/\s+/g, '-')}-heading`}>
-      <header className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-        <p className="text-xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary)]">{eyebrow}</p>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 id={`${eyebrow.toLowerCase().replace(/\s+/g, '-')}-heading`} className="text-lg font-semibold">
-            {title}
-          </h2>
-          <span className="text-xs tabular-nums text-[var(--color-band-fg-muted)]">
-            {reports.length} {reports.length === 1 ? 'report' : 'reports'}
-          </span>
-        </div>
-        <p className="mt-1 max-w-2xl text-sm text-[var(--color-band-fg-muted)]">{blurb}</p>
+    <section aria-labelledby={headingId}>
+      <header className={cn('group-band flex min-w-0 items-baseline gap-2 px-5 py-2', first && 'border-t-0!')}>
+        <h2 id={headingId} className="group-band-label shrink-0">
+          {group.title}
+        </h2>
+        <span className="group-band-count shrink-0">{reports.length}</span>
+        <p className="hidden min-w-0 truncate text-xs text-neutral-500 md:block">{group.blurb}</p>
       </header>
 
-      <ul className="divide-y-0">
-        {reports.map((report, index) => (
+      <ul>
+        {reports.map((report) => (
           <ReportRow
             key={report.key}
             report={report}
-            index={index + 1}
             downloading={downloadingKey === report.key}
             disabled={disabled}
             disabledReason={disabledReason}

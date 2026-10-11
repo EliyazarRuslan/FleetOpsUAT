@@ -21,7 +21,7 @@ interface Props {
 const UNALLOCATED = '';
 
 const fieldClass =
-  'mt-1 block w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none';
+  'mt-1 block w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
 
 /**
  * Place a Fleet Listing vehicle into one of the Vehicle Availability &

@@ -5,6 +5,13 @@ import { useState, useEffect, useRef } from 'react';
 export interface ExportButtonItem {
   type: string;
   label: string;
+  /** Query params for a filtered export (e.g. the page's date range); blank values are dropped. */
+  params?: Record<string, string>;
+}
+
+function exportHref({ type, params }: ExportButtonItem): string {
+  const query = new URLSearchParams(Object.entries(params ?? {}).filter(([, v]) => v.trim() !== '')).toString();
+  return `/api/export/${type}${query ? `?${query}` : ''}`;
 }
 
 export interface ExportButtonProps {
@@ -49,8 +56,8 @@ export default function ExportButton({ items, label = 'Export all', disabled = f
         <ul className="absolute right-0 top-full z-50 mt-1 w-56 rounded-lg border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
           {items.map((item) => (
             <li key={item.type}>
-              <a href={`/api/export/${item.type}`} download onClick={() => setOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 capitalize transition-colors">
+              <a href={exportHref(item)} download onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal">
                 <svg className="size-4 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                 {item.label}
               </a>

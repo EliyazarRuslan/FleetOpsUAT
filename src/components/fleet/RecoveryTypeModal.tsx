@@ -11,11 +11,11 @@ interface Props {
 export default function RecoveryTypeModal({ vehicleNumber, onClose, onSelect }: Props) {
   return (
     <Dialog isOpen onClose={onClose} variant="modal" size="sm" ariaLabelledBy="recovery-type-modal-title">
-      <div className="border-b-[3px] border-[var(--color-gb-alert)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
-        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-gb-alert)]">
-          Dispatch · Recovery
+      <div className="border-b border-[var(--color-warm-border)] px-5 py-4 text-charcoal">
+        <p className="text-xs font-medium text-neutral-500">
+          Dispatch · recovery
         </p>
-        <h2 id="recovery-type-modal-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
+        <h2 id="recovery-type-modal-title" className="mt-0.5 text-xl font-semibold tabular-nums">
           {vehicleNumber}
         </h2>
       </div>
@@ -38,7 +38,7 @@ export default function RecoveryTypeModal({ vehicleNumber, onClose, onSelect }: 
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-amber-700">ACCIDENT</p>
+              <p className="text-sm font-semibold text-amber-700">Accident</p>
               <p className="mt-0.5 text-xs text-neutral-600">
                 Collision / damage. Triggers claims workflow + tow if needed.
               </p>
@@ -56,7 +56,7 @@ export default function RecoveryTypeModal({ vehicleNumber, onClose, onSelect }: 
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-[var(--color-gb-alert)]">BREAKDOWN</p>
+              <p className="text-sm font-semibold text-[var(--color-gb-alert)]">Breakdown</p>
               <p className="mt-0.5 text-xs text-neutral-600">
                 Mechanical failure. Standard recovery + workshop dispatch.
               </p>

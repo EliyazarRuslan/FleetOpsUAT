@@ -1,12 +1,16 @@
 'use client';
 
-import { Fragment } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { PLATE_COL, PlateCell, TD, TH, TruncCell, visibleColumns } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+import CceText from '@/components/fleet/CceText';
+import { cceLabel, cleanCce } from '@/components/fleet/cceDisplay';
 import DispatchCell from '@/components/fleet/DispatchCell';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import FleetDetailBody from './FleetDetailBody';
 import { EditArea, EditCell, InfoCell } from './FleetInlineEditors';
 import LastServicingField from './LastServicingField';
+import { BELOW_WIDE, FLEET_COLUMNS, type FleetColumn } from './fleetListingColumns';
 import { s, servicingBadge, vehicleTypeTone } from './fleetListing.helpers';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
@@ -19,15 +23,15 @@ function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
 }) {
   const active = sortKey === columnKey;
   return (
-    <th className={`p-0 text-left label-th ${className ?? ''}`}>
+    <th className={cn('label-th p-0 text-left', className)} aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
       <button
         type="button"
         onClick={() => onSort(columnKey)}
-        className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="interactive flex w-full items-center gap-1 whitespace-nowrap px-3 py-2 text-left hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         aria-label={`Sort by ${label}`}
       >
         {label}
-        <span className={`text-3xs leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
+        <span aria-hidden className={cn('text-xs leading-none', active ? 'text-amber-600' : 'text-neutral-300')}>
           {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
         </span>
       </button>
@@ -51,78 +55,122 @@ interface DesktopTableProps extends RowsProps {
   onSort: (key: string) => void;
 }
 
-/** Desktop / Tablet table — gold list-page header band. */
-export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, canEdit, dispatchMode, sortKey, sortDir, onSort }: DesktopTableProps) {
+function Chevron({ open }: { open: boolean }) {
   return (
-    <div className="crm-list-table hidden md:block overflow-x-auto">
-      <table className="w-full text-xs">
+    <svg className={cn('size-3 shrink-0 text-neutral-400 transition-transform', open && 'rotate-90')} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+
+/** Caps for the long text cells: tight below xl, roomier as the card widens. */
+const TEXT_CAP = 'max-w-[8rem] xl:max-w-[11rem] 2xl:max-w-[16rem]';
+
+function VehicleCell({ v, open }: { v: FleetVehicle; open: boolean }) {
+  return (
+    <>
+      {/* Wraps the type badge under the plate when the column is narrow. */}
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span className="flex items-center gap-1.5">
+          <Chevron open={open} />
+          <PlateCell plate={s(v.vehicleNumber)} className="font-semibold" />
+        </span>
+        {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
+      </span>
+      {s(v.model) && <TruncCell text={s(v.model)} className={cn(BELOW_WIDE, 'mt-0.5 max-w-[8rem] pl-[18px] text-xs text-neutral-500 xl:max-w-[11rem]')} />}
+    </>
+  );
+}
+
+/** Customer, with the salesperson stacked beneath it below 2xl. */
+function CustomerCell({ v }: { v: FleetVehicle }) {
+  const sales = displaySalesperson(s(v.salesman));
+  return (
+    <>
+      <TruncCell text={s(v.customerName)} className={TEXT_CAP} />
+      {normalizeSalesperson(s(v.salesman)) && <TruncCell text={`Sales: ${sales}`} className={cn(BELOW_WIDE, TEXT_CAP, 'text-xs text-neutral-500')} />}
+    </>
+  );
+}
+
+/** CCE, with the backup CCE stacked beneath it below 2xl. */
+function CceCell({ v }: { v: FleetVehicle }) {
+  const backup = cleanCce(v.backupCce);
+  return (
+    <>
+      <CceText value={v.cceOwner} className={TEXT_CAP} />
+      {backup && <TruncCell text={`Backup: ${backup}`} className={cn(BELOW_WIDE, TEXT_CAP, 'text-xs font-normal text-neutral-500')} />}
+    </>
+  );
+}
+
+function ServicingCell({ v }: { v: FleetVehicle }) {
+  const badge = servicingBadge(s(v.servicingOverdue));
+  return badge ? <StatusBadge tone={badge.tone} size="sm">{badge.text}</StatusBadge> : <span className="text-neutral-300">—</span>;
+}
+
+function DispatchFor({ v, mode }: { v: FleetVehicle; mode: 'fleet' | 'idle' }) {
+  return <DispatchCell vehicleNumber={s(v.vehicleNumber)} vehicleModel={s(v.model)} customerName={s(v.customerName)} cceOwner={s(v.cceOwner)} mode={mode} />;
+}
+
+/** One desktop cell, by column key. */
+function FleetCell({ col, v, open, dispatchMode }: { col: FleetColumn; v: FleetVehicle; open: boolean; dispatchMode: 'fleet' | 'idle' }) {
+  switch (col.key) {
+    case 'vehicle': return <td className={cn(TD, PLATE_COL)}><VehicleCell v={v} open={open} /></td>;
+    case 'customer': return <td className={cn(TD, 'text-neutral-700')}><CustomerCell v={v} /></td>;
+    case 'model': return <td className={cn(TD, col.className, 'text-neutral-700')}><TruncCell text={s(v.model)} /></td>;
+    case 'cce': return <td className={cn(TD, 'font-medium text-neutral-700')}><CceCell v={v} /></td>;
+    case 'backup': return <td className={cn(TD, col.className, 'text-neutral-600')}><CceText value={v.backupCce} emptyLabel="—" /></td>;
+    case 'salesperson': return <td className={cn(TD, col.className, 'whitespace-nowrap text-neutral-600')}>{displaySalesperson(s(v.salesman))}</td>;
+    case 'servicing': return <td className={TD}><ServicingCell v={v} /></td>;
+    case 'dispatch': return <td className={TD} onClick={(e) => e.stopPropagation()}><DispatchFor v={v} mode={dispatchMode} /></td>;
+  }
+}
+
+function FleetRow({ v, cols, isExpanded, onExpand, handleSave, canEdit, dispatchMode }: Omit<RowsProps, 'vehicles' | 'expandedId'> & { v: FleetVehicle; cols: FleetColumn[]; isExpanded: boolean }) {
+  const toggle = () => onExpand(isExpanded ? null : v.id);
+  return (
+    <>
+      <tr
+        className={cn('cursor-pointer transition-colors', isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30')}
+        tabIndex={0}
+        aria-expanded={isExpanded}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+        }}
+      >
+        {cols.map((col) => <FleetCell key={col.key} col={col} v={v} open={isExpanded} dispatchMode={dispatchMode} />)}
+      </tr>
+      {isExpanded && (
+        <tr>
+          <td colSpan={cols.length} className="p-0" onClick={(e) => e.stopPropagation()}>
+            <FleetDetailBody v={v} svcBadge={servicingBadge(s(v.servicingOverdue))} handleSave={handleSave} canEdit={canEdit} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+/** Desktop / tablet table — light header, one line per row, expandable detail. */
+export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, canEdit, dispatchMode, sortKey, sortDir, onSort }: DesktopTableProps) {
+  const cols = visibleColumns(FLEET_COLUMNS, vehicles);
+  return (
+    <div className="crm-list-table hidden overflow-x-auto md:block">
+      <table className="w-full text-sm">
         <thead>
           <tr>
-            <SortableTh label="Vehicle" columnKey="vehicleNumber" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="w-28" />
-            <SortableTh label="Customer" columnKey="customerName" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="Model" columnKey="model" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="CCE" columnKey="cceOwner" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="Backup" columnKey="backupCce" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="Salesperson" columnKey="salesman" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="Servicing" columnKey="servicingOverdue" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="w-28" />
-            <th className="p-3 text-left label-th w-56">Dispatch</th>
+            {cols.map((col) => col.sortKey
+              ? <SortableTh key={col.key} label={col.label} columnKey={col.sortKey} sortKey={sortKey} sortDir={sortDir} onSort={onSort} className={col.key === 'vehicle' ? PLATE_COL : col.className} />
+              : <th key={col.key} className={cn(TH, col.className)}>{col.label}</th>)}
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100">
-          {vehicles.map((v) => {
-            const isExpanded = expandedId === v.id;
-            const svcBadge = servicingBadge(s(v.servicingOverdue));
-
-            return (
-              <Fragment key={v.id}>
-                <tr
-                  className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
-                  tabIndex={0}
-                  onClick={() => onExpand(isExpanded ? null : v.id)}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onExpand(isExpanded ? null : v.id);
-                    }
-                  }}
-                >
-                  <td className="px-3 py-2.5">
-                    <span className="flex items-center gap-1.5">
-                      <svg className={`size-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                      <span className="font-bold text-charcoal">{s(v.vehicleNumber)}</span>
-                      {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 text-neutral-600 max-w-[200px] truncate" title={s(v.customerName)}>{s(v.customerName) || '—'}</td>
-                  <td className="px-3 py-2.5 text-neutral-600 max-w-[200px] truncate" title={s(v.model)}>{s(v.model) || '—'}</td>
-                  <td className="px-3 py-2.5 text-neutral-700 font-medium">{s(v.cceOwner) || '—'}</td>
-                  <td className="px-3 py-2.5 text-neutral-500">{s(v.backupCce) || '—'}</td>
-                  <td className="px-3 py-2.5 text-neutral-500">{displaySalesperson(s(v.salesman))}</td>
-                  <td className="px-3 py-2.5">
-                    {svcBadge ? <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge> : <span className="text-neutral-300">—</span>}
-                  </td>
-                  <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                    <DispatchCell
-                      vehicleNumber={s(v.vehicleNumber)}
-                      vehicleModel={s(v.model)}
-                      customerName={s(v.customerName)}
-                      cceOwner={s(v.cceOwner)}
-                      mode={dispatchMode}
-                    />
-                  </td>
-                </tr>
-
-                {isExpanded && (
-                  <tr>
-                    <td colSpan={8} className="p-0" onClick={(e) => e.stopPropagation()}>
-                      <FleetDetailBody v={v} svcBadge={svcBadge} handleSave={handleSave} canEdit={canEdit} />
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            );
-          })}
+          {vehicles.map((v) => (
+            <FleetRow key={v.id} v={v} cols={cols} isExpanded={expandedId === v.id} onExpand={onExpand} handleSave={handleSave} canEdit={canEdit} dispatchMode={dispatchMode} />
+          ))}
         </tbody>
       </table>
     </div>
@@ -154,16 +202,16 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
               <div className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <svg className={`size-3 text-neutral-400 transition-transform shrink-0 ${expandedId === v.id ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                  <span className="font-bold text-charcoal text-sm">{s(v.vehicleNumber)}</span>
+                  <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{s(v.vehicleNumber)}</span>
                   {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
                 </span>
-                <p className="text-xs text-neutral-500 truncate mt-0.5">{s(v.customerName) || '—'}</p>
+                <p className="mt-0.5 truncate text-xs text-neutral-500" title={s(v.customerName)}>{s(v.customerName) || '—'}</p>
               </div>
               {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm" className="shrink-0">{svcBadge.text}</StatusBadge>}
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-500">
               {s(v.model) && <span>Model: {s(v.model)}</span>}
-              {s(v.cceOwner) && <span>CCE: {s(v.cceOwner)}</span>}
+              <span>CCE: {cceLabel(v.cceOwner)}</span>
               {normalizeSalesperson(s(v.salesman)) && <span>Sales: {displaySalesperson(s(v.salesman))}</span>}
             </div>
             <div className="pt-1">

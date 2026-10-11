@@ -51,8 +51,8 @@ export interface Stats {
 }
 
 // Status vocabulary + tone classes live in a shared module so the Table view
-// and the Board view (PoolBoard) stay in sync. Pills and row washes are
-// both derived from POOL_STATUS_TONE there — no second palette here.
+// and the Board view (PoolBoard) stay in sync. Pill tones derive from
+// POOL_STATUS_TONE there — no second palette here.
 export const STATUS_OPTIONS = POOL_STATUS_OPTIONS;
 
 export function s(v: unknown): string { return v != null ? String(v) : ''; }

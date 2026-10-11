@@ -1,6 +1,8 @@
 import { DAY_TYPE_LABEL, SLOT_LABEL, SLOT_SHORT, type RosterSlot } from '@/lib/breakdownRoster/types';
 import { DAILY_WD_AMOUNT, SATURDAY_AMOUNT } from '@/lib/earningsLedger/rules';
 import { DETAIL_RATE, KPI_AMOUNT, KPI_JOB_TARGET } from '@/server/timesheet/autoIncentives';
+import type { StatStripItem } from '@/components/ui/stat/StatStrip';
+import { fmtDate } from '@/lib/format/date';
 import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, IncentiveRow, LedgerLine, LedgerTargetKind, TimesheetDay } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -297,6 +299,23 @@ export function pulseDelta(monthToDate: number, previousMonth: number | null): P
   const pct = previousMonth > 0 ? Math.round((amount / previousMonth) * 100) : null;
   const direction = amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
   return { amount, pct, direction };
+}
+
+/** "$24.00" / "−$5.00" — a money figure for a KPI tile. */
+export function fmtDollars(n: number, negative = false): string {
+  return `${negative && n > 0 ? '−' : ''}$${fmtMoney(Math.abs(n))}`;
+}
+
+/** The Earnings Pulse KPI tiles: net to date, its four sources, the month-end projection. */
+export function pulseStats(pulse: EarningsPulse): StatStripItem[] {
+  return [
+    { key: 'net', label: 'Net incentives earned', value: fmtDollars(pulse.monthToDate) },
+    { key: 'jobs', label: 'Job incentives', value: fmtDollars(pulse.detailing) },
+    { key: 'duty', label: 'Recovery duty', value: fmtDollars(pulse.recoveryDuty) },
+    { key: 'trips', label: 'OT trips', value: fmtDollars(pulse.otTrips) },
+    { key: 'deductions', label: 'Deductions', value: fmtDollars(pulse.deductions, true) },
+    { key: 'projected', label: 'Projected month end', value: fmtDollars(pulse.projectedMonthEnd), sub: `By ${fmtDate(lastDayOfMonth(pulse.month))}` },
+  ];
 }
 
 /** Which amount a row shows: the keyed value wins, otherwise the AUTO net. */

@@ -1,5 +1,6 @@
 'use client';
 
+import StatStrip from '@/components/ui/stat/StatStrip';
 import type { CcePayload } from '@/lib/managementDashboard/types';
 import type { DashState } from '../_lib/dashUrl';
 import { cceHero } from '../_lib/heroTiles';
@@ -9,7 +10,6 @@ import DashHeatGrid from './DashHeatGrid';
 import DashPanel from './DashPanel';
 import DashSectionHeader from './DashSectionHeader';
 import { DashError, DashSkeleton } from './DashStates';
-import HeroTiles from './HeroTiles';
 import ManpowerChart from './ManpowerChart';
 
 /**
@@ -24,21 +24,21 @@ export default function CceTab({ state }: { state: DashState }) {
 
   return (
     <div className="space-y-5">
-      <HeroTiles tiles={cceHero(data)} />
+      <StatStrip items={cceHero(data)} />
 
       <section className="space-y-3">
-        <DashSectionHeader eyebrow="Manpower" title="Manpower vs Productivity" />
+        <DashSectionHeader title="Manpower vs productivity" />
         <DashPanel title="Active CCE and jobs per head" hint="line reads the right axis">
           <ManpowerChart points={data.manpower} />
         </DashPanel>
       </section>
 
       <section className="space-y-3">
-        <DashSectionHeader eyebrow="People" title="Who raised the work" />
+        <DashSectionHeader title="Who raised the work" />
         <DashPanel title="Leaderboard" hint="ranked by jobs in window">
           <CceLeaderboard rows={data.leaderboard} />
         </DashPanel>
-        <DashPanel title="CCE × period" hint="jobs raised">
+        <DashPanel title="CCE by period" hint="jobs raised">
           <DashHeatGrid data={data.matrix} label="Jobs raised by CCE and period" />
         </DashPanel>
       </section>

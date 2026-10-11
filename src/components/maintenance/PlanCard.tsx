@@ -6,22 +6,11 @@ import {
 } from "@/lib/maintenance/types";
 import { buttonClass } from "./formFields";
 import type { MaintenanceAction } from "./MaintenanceActionForm";
-import { STATUS_LABELS, displayDate, displayKm } from "./presentation";
+import { displayDate, displayKm } from "./presentation";
 
-const STATUS_TONES = {
-  NOT_CONFIGURED: "neutral",
-  NOT_DUE: "success",
-  DUE_SOON: "warning",
-  DUE: "warning",
-  OVERDUE: "danger",
-  NEEDS_DATA: "info",
-} as const;
+/** Due status pill: tone + sentence-case label from the shared status map. */
 export function DueBadge({ status }: { status: MaintenanceStatus }) {
-  return (
-    <StatusBadge tone={STATUS_TONES[status]}>
-      {STATUS_LABELS[status]}
-    </StatusBadge>
-  );
+  return <StatusBadge status={status} />;
 }
 
 export default function PlanCard({

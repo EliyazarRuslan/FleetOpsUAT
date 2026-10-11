@@ -4,7 +4,8 @@ import { useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { TYPE_DOT, TYPE_LABEL } from '../_lib/eventTypes';
-import { formatEventTime, humanizeKey, isRenderablePhoto } from '../_lib/format';
+import { fmtDateTime } from '@/lib/format/date';
+import { humanizeKey, isRenderablePhoto } from '../_lib/format';
 import type { VehicleTimelineEvent } from '../_lib/types';
 import PhotoLightbox from './PhotoLightbox';
 import { MediaThumb } from '@/components/ui/MediaThumb';
@@ -120,14 +121,14 @@ function RowSummary({ event, expandable, expanded = false }: { event: VehicleTim
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="min-w-0 text-base font-semibold leading-snug text-charcoal">{event.title}</p>
         {expandable && (
-          <span className="shrink-0 text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
+          <span className="shrink-0 text-xs font-medium text-neutral-500">
             {expanded ? 'Hide details' : 'Show details'}
           </span>
         )}
       </div>
 
-      <p className="text-tabular mt-0.5 text-xs text-neutral-500">
-        <time dateTime={event.at}>{formatEventTime(event.at)} SGT</time> · {[TYPE_LABEL[event.type], event.actor].filter(Boolean).join(' · ')}
+      <p className="mt-0.5 text-xs tabular-nums text-neutral-500">
+        <time dateTime={event.at}>{fmtDateTime(event.at, '—')}</time> · {[TYPE_LABEL[event.type], event.actor].filter(Boolean).join(' · ')}
       </p>
 
       {event.detail && <p className="mt-1 text-sm leading-relaxed text-neutral-600">{event.detail}</p>}

@@ -2,74 +2,106 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
 import TablePager from '@/components/ui/TablePager';
 import StatusBadge from '@/components/ui/StatusBadge';
-import Input from '@/components/ui/Input';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { PlateCell, RefCell, TruncCell } from '@/components/ui/table';
 import { toast } from '@/components/ui/Toast';
 import { formatCurrency } from '@/lib/utils';
+import { fmtDateTime } from '@/lib/format/date';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import CompletedJobDetailModal from './_components/CompletedJobDetailModal';
 import ApproveReopenDialog, { type ReopenTarget } from './_components/ApproveReopenDialog';
-
-interface CompletedJob {
-  id: string;
-  jobDate: string | null;
-  timeSlot: string | null;
-  vehicleNumber: string | null;
-  vehicleModel: string | null;
-  company: string | null;
-  jobPic: string | null;
-  jobScope: string | null;
-  pickUpBy: string | null;
-  detailId: string | null;
-  taskStatus: string | null;
-  runnerStatus: string | null;
-  completedAt: string | null;
-  submissionId: number | null;
-  tripAllowanceTotal: number | null;
-  claimApprovalStatus: string | null;
-  source: string | null;
-  reopenStatus?: string | null;
-  reopenRequestedBy?: string | null;
-}
+import CompletedJobRowActions from './_components/CompletedJobRowActions';
+import JobCompletedFilters, { type JobCompletedFilterValues } from './_components/JobCompletedFilters';
+import { jobDateLabel } from './_components/completedJobDetail.format';
+import type { CompletedJob } from './_components/completedJobList.types';
 
 // Must match the page size in /api/detailing/completed.
 const PAGE_SIZE = 30;
 
-const SLOT_LABEL: Record<string, string> = {
-  '0930': '0930 – 1000',
-  '1130': '1130 – 1200',
-  '1330': '1330 – 1400',
-  OPEN_RENTAL: 'Open Rental',
-  CLOSE_RENTAL: 'Close Rental',
-  SAFEKEEPING: 'Safekeeping Vehicle',
-  RETURNS: 'Open / Close Rental',
-  TEST_DRIVE: 'Test Drive / Self Drive',
-  WAITLIST: 'Wait List',
-};
+const NO_FILTERS: JobCompletedFilterValues = { q: '', from: '', to: '' };
 
-function formatDate(v: string | null): string {
-  if (!v) return '—';
-  const d = new Date(v);
-  if (isNaN(d.getTime())) return v;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+function VehicleCell({ job }: { job: CompletedJob }) {
+  return (
+    <div className="min-w-[7.5rem]">
+      <div className="flex items-center gap-1.5">
+        <PlateCell plate={job.vehicleNumber} />
+        {job.source === 'RECOVERY' && <StatusBadge tone="warning" size="sm">Recovery</StatusBadge>}
+      </div>
+      <TruncCell text={job.vehicleModel} className="max-w-[8.5rem] text-xs text-neutral-500" />
+    </div>
+  );
 }
 
-function formatDateTime(v: string | null): string {
-  if (!v) return '—';
-  const d = new Date(v);
-  if (isNaN(d.getTime())) return v;
-  return d.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Singapore',
-  });
+// The reopen badge stacks under the date so the column stays narrow enough
+// for the table to fit the card at 1280px without sideways scrolling.
+function CompletedCell({ job }: { job: CompletedJob }) {
+  return (
+    <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+      <span className="text-xs tabular-nums text-neutral-600">{fmtDateTime(job.completedAt, '—')}</span>
+      {job.reopenStatus === 'PENDING' && <StatusBadge tone="warning" size="sm">Reopen requested</StatusBadge>}
+    </div>
+  );
+}
+
+// Job date with the Detail # stacked beneath it (Detail # is also in the detail modal).
+function JobCell({ job }: { job: CompletedJob }) {
+  return (
+    <div className="whitespace-nowrap text-xs">
+      <div className="tabular-nums text-neutral-700">{jobDateLabel(job.jobDate, job.timeSlot)}</div>
+      <RefCell value={job.detailId} className="text-neutral-500" />
+    </div>
+  );
+}
+
+interface ColumnHandlers {
+  canReopen: boolean;
+  canApproveReopen: boolean;
+  onReopen: (job: CompletedJob) => void;
+  onReviewReopen: (job: CompletedJob) => void;
+}
+
+function buildColumns(h: ColumnHandlers): ResponsiveColumn<CompletedJob>[] {
+  return [
+    { key: 'vehicle', header: 'Vehicle', cell: (r) => <VehicleCell job={r} /> },
+    // From xl only (the row's detail modal shows the job date and Detail #), so
+    // the table fits its card at 1024px.
+    { key: 'date', header: 'Job date · Detail #', cell: (r) => <JobCell job={r} />, hideOnMd: true, hideBelowXl: true },
+    {
+      key: 'customer',
+      header: 'Customer',
+      cell: (r) => (
+        <div className="text-xs">
+          <TruncCell text={r.company} className="max-w-[8rem] text-neutral-700" />
+          <TruncCell text={r.jobPic ? `Job PIC: ${r.jobPic}` : null} className="max-w-[8rem] text-neutral-500" />
+          {/* The CCR/SRT column only shows from xl. */}
+          {r.pickUpBy && <TruncCell text={`CCR/SRT: ${r.pickUpBy}`} className="max-w-[8rem] text-neutral-500 xl:hidden" />}
+        </div>
+      ),
+      hideOnMd: true,
+    },
+    { key: 'runner', header: 'CCR/SRT', cell: (r) => <TruncCell text={r.pickUpBy} className="max-w-[8rem] text-xs text-neutral-600" />, hideOnMd: true, hideBelowXl: true },
+    { key: 'completed', header: 'Completed', cell: (r) => <CompletedCell job={r} /> },
+    {
+      key: 'actions',
+      header: 'Actions',
+      alignClass: 'text-right',
+      cell: (r) => (
+        <CompletedJobRowActions
+          job={r}
+          canReopen={h.canReopen}
+          canApproveReopen={h.canApproveReopen}
+          onReopen={h.onReopen}
+          onReviewReopen={h.onReviewReopen}
+        />
+      ),
+    },
+  ];
 }
 
 // Pure row renderer — depends only on its argument + module-scope helpers, so
@@ -77,19 +109,17 @@ function formatDateTime(v: string | null): string {
 const mobileCard = (r: CompletedJob) => (
   <div>
     <div className="flex items-start justify-between gap-2">
-      <div>
-        <p className="font-mono text-sm font-bold text-neutral-900">{r.vehicleNumber ?? '—'}</p>
-        <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
-        <p className="mt-0.5 text-2xs text-neutral-400">
-          {formatDate(r.jobDate)} · {r.timeSlot ? SLOT_LABEL[r.timeSlot] ?? r.timeSlot : ''}
-        </p>
+      <div className="min-w-0">
+        <PlateCell plate={r.vehicleNumber} className="text-sm font-semibold" />
+        <TruncCell text={r.company} className="mt-0.5 text-xs text-neutral-500" />
+        <p className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-neutral-500">{jobDateLabel(r.jobDate, r.timeSlot)}</p>
       </div>
       {r.claimApprovalStatus && <StatusBadge status={r.claimApprovalStatus} />}
     </div>
     <div className="mt-2 flex items-center justify-between">
       <span className="text-xs text-neutral-500">CCR/SRT: {r.pickUpBy ?? '—'}</span>
       {r.tripAllowanceTotal != null && (
-        <span className="font-mono text-sm font-bold text-neutral-900">
+        <span className="text-sm font-semibold tabular-nums text-neutral-900">
           {formatCurrency(r.tripAllowanceTotal)}
         </span>
       )}
@@ -104,9 +134,8 @@ export default function JobCompletedPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(1);
-  const [search, setSearch] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [filters, setFilters] = useState<JobCompletedFilterValues>(NO_FILTERS);
+  const { q: search, from, to } = filters;
   const [detailId, setDetailId] = useState<string | null>(null);
   const [reopenTarget, setReopenTarget] = useState<ReopenTarget | null>(null);
   // Direct CCE reopen (distinct from approving a CCR/SRT request above).
@@ -192,161 +221,36 @@ export default function JobCompletedPage() {
     }
   };
 
-  const columns: ResponsiveColumn<CompletedJob>[] = [
-    {
-      key: 'vehicle',
-      header: 'Vehicle',
-      cell: (r) => (
-        <div>
-          <div className="flex items-center gap-1.5">
-            <span className="font-mono text-sm font-bold text-neutral-800">{r.vehicleNumber ?? '—'}</span>
-            {r.source === 'RECOVERY' && (
-              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700">Recovery</span>
-            )}
-          </div>
-          <div className="text-xs text-neutral-500">{r.vehicleModel ?? '—'}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'date',
-      header: 'Job date',
-      cell: (r) => (
-        <div className="text-xs">
-          <div className="text-neutral-700">{formatDate(r.jobDate)}</div>
-          <div className="text-neutral-400">{r.timeSlot ? SLOT_LABEL[r.timeSlot] ?? r.timeSlot : '—'}</div>
-        </div>
-      ),
-      hideOnMd: true,
-    },
-    {
-      key: 'customer',
-      header: 'Customer',
-      cell: (r) => (
-        <div className="text-xs">
-          <div className="text-neutral-700">{r.company ?? '—'}</div>
-          <div className="text-neutral-500">Job PIC: {r.jobPic ?? '—'}</div>
-        </div>
-      ),
-      hideOnMd: true,
-    },
-    {
-      key: 'detail',
-      header: 'Detail #',
-      cell: (r) => (
-        <span className="font-mono text-xs text-neutral-600">{r.detailId ?? '—'}</span>
-      ),
-      hideOnMd: true,
-    },
-    {
-      key: 'runner',
-      header: 'CCR/SRT',
-      cell: (r) => (
-        <span className="text-xs text-neutral-600">{r.pickUpBy ?? '—'}</span>
-      ),
-      hideOnMd: true,
-    },
-    {
-      key: 'completed',
-      header: 'Completed',
-      cell: (r) => (
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-2xs text-neutral-500">{formatDateTime(r.completedAt)}</span>
-          {r.reopenStatus === 'PENDING' && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setReopenTarget({
-                  id: r.id,
-                  vehicleNumber: r.vehicleNumber,
-                  reopenRequestedBy: r.reopenRequestedBy ?? null,
-                });
-              }}
-              disabled={!canApproveReopen}
-              title={canApproveReopen ? undefined : 'Not permitted for your role'}
-              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-amber-100"
-            >
-              Pending Approval
-            </button>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Actions',
-      widthClass: 'w-24',
-      alignClass: 'text-right',
-      // Recovery rows close through breakdown_cases, which has no equivalent
-      // reopen — only detailing jobs get the button.
-      cell: (r) =>
-        r.source === 'RECOVERY' ? (
-          <span className="text-neutral-300">—</span>
-        ) : (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setReopenJobTarget(r);
-            }}
-            disabled={!canReopen}
-            title={canReopen ? 'Reopen — job goes back to the planner’s Ready To Return section' : 'Not permitted for your role'}
-            aria-label={`Reopen job ${r.vehicleNumber ?? ''}`}
-            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-3xs font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
-          >
-            Reopen
-          </button>
-        ),
-    },
-  ];
+  const columns = buildColumns({
+    canReopen,
+    canApproveReopen,
+    onReopen: setReopenJobTarget,
+    onReviewReopen: (r) =>
+      setReopenTarget({ id: r.id, vehicleNumber: r.vehicleNumber, reopenRequestedBy: r.reopenRequestedBy ?? null }),
+  });
+  const filtered = Boolean(search || from || to);
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="Operations"
         title="Job Completed"
-        description={`${total} record${total !== 1 ? 's' : ''} · Detailing & recovery jobs marked Completed`}
+        description={`${total} record${total !== 1 ? 's' : ''} · Detailing jobs marked completed`}
         actions={
           <ExportButton
-            items={[{ type: 'job-completed', label: 'Completed Jobs' }]}
+            items={[{ type: 'job-completed', label: 'All completed jobs' }]}
             disabled={!canExport}
             title={canExport ? undefined : 'Not permitted for your role'}
           />
         }
       />
 
-      <div className="flex flex-wrap gap-2">
-        <Input
-          placeholder="Search vehicle / customer / detail #"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          className="w-full sm:w-72"
-        />
-        <Input
-          type="date"
-          value={from}
-          onChange={(e) => {
-            setFrom(e.target.value);
-            setPage(1);
-          }}
-          className="w-full sm:w-40"
-          placeholder="From"
-        />
-        <Input
-          type="date"
-          value={to}
-          onChange={(e) => {
-            setTo(e.target.value);
-            setPage(1);
-          }}
-          className="w-full sm:w-40"
-          placeholder="To"
-        />
-      </div>
+      <JobCompletedFilters
+        filters={filters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+      />
 
       <ResponsiveTable<CompletedJob>
         data={rows}
@@ -356,6 +260,7 @@ export default function JobCompletedPage() {
         onRowClick={(r) => setDetailId(r.id)}
         loading={loading}
         emptyTitle="No completed jobs"
+        emptyDescription={filtered ? 'Try a different search or date range.' : undefined}
         variant="list"
       />
 
@@ -393,6 +298,6 @@ export default function JobCompletedPage() {
         }
         confirmLabel="Reopen to Ready To Return"
       />
-    </div>
+    </Page>
   );
 }

@@ -72,8 +72,8 @@ export default function DuplicateJobDialog({
       blockBackdropClose={mutation.isPending}
       header={
         <div>
-          <p className="text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">Duplicate job</p>
-          <p className="font-mono text-base font-semibold text-charcoal">{target.vehicleNumber ?? '—'}</p>
+          <p className="text-xs font-bold text-[var(--color-primary-dark)]">Duplicate job</p>
+          <p className="tabular-nums text-base font-semibold text-charcoal">{target.vehicleNumber ?? '—'}</p>
         </div>
       }
       footer={

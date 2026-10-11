@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { fmtDate, fmtDateTime, fmtMonth, fmtTime, fmtUpdated, fmtDateTimeRange } from './date';
+
+// 2026-10-09 16:29 SGT
+const INSTANT = '2026-10-09T08:29:00Z';
+
+describe('fmtDate', () => {
+  it('renders an instant as its Singapore date without a leading zero', () => {
+    expect(fmtDate(INSTANT)).toBe('9 Oct 2026');
+  });
+  it('renders a date-only string as written, never shifted by zone', () => {
+    expect(fmtDate('2026-10-09')).toBe('9 Oct 2026');
+    expect(fmtDate('2026-01-01')).toBe('1 Jan 2026');
+  });
+  it('uses three-letter months (Sep, not Sept)', () => {
+    expect(fmtDate('2026-09-30')).toBe('30 Sep 2026');
+  });
+  it('crosses the SGT day boundary correctly', () => {
+    expect(fmtDate('2026-10-08T16:05:00Z')).toBe('9 Oct 2026');
+  });
+  it('accepts Date objects and epoch numbers', () => {
+    expect(fmtDate(new Date(INSTANT))).toBe('9 Oct 2026');
+    expect(fmtDate(Date.parse(INSTANT))).toBe('9 Oct 2026');
+  });
+  it('returns the fallback for empty or invalid input', () => {
+    expect(fmtDate(null)).toBe('');
+    expect(fmtDate(undefined)).toBe('');
+    expect(fmtDate('')).toBe('');
+    expect(fmtDate(null, '—')).toBe('—');
+  });
+  it('shows unparseable free text verbatim instead of blanking it', () => {
+    expect(fmtDate('TBC')).toBe('TBC');
+  });
+  it('parses legacy free-text dates, including "Sept"', () => {
+    expect(fmtDate('2 Sept 2026')).toBe('2 Sep 2026');
+    expect(fmtDate('13 Mar 2024')).toBe('13 Mar 2024');
+  });
+});
+
+describe('fmtDateTime', () => {
+  it('renders "9 Oct 2026, 16:29" in 24h SGT', () => {
+    expect(fmtDateTime(INSTANT)).toBe('9 Oct 2026, 16:29');
+  });
+  it('renders midnight as 00, not 24', () => {
+    expect(fmtDateTime('2026-10-08T16:05:00Z')).toBe('9 Oct 2026, 00:05');
+  });
+  it('falls back for empty input', () => {
+    expect(fmtDateTime(null, '—')).toBe('—');
+  });
+});
+
+describe('fmtTime', () => {
+  it('renders the SGT wall-clock time', () => {
+    expect(fmtTime(INSTANT)).toBe('16:29');
+  });
+});
+
+describe('fmtMonth', () => {
+  it('renders a yyyy-mm month in full', () => {
+    expect(fmtMonth('2026-10')).toBe('October 2026');
+  });
+  it('renders the month of an instant', () => {
+    expect(fmtMonth(INSTANT)).toBe('October 2026');
+  });
+  it('returns garbage input verbatim', () => {
+    expect(fmtMonth('garbage')).toBe('garbage');
+  });
+});
+
+describe('fmtUpdated', () => {
+  it('renders a last-updated label', () => {
+    expect(fmtUpdated(INSTANT)).toBe('Updated 16:29');
+  });
+  it('returns an empty string when there is no timestamp', () => {
+    expect(fmtUpdated(null)).toBe('');
+  });
+});
+
+describe('fmtDateTimeRange', () => {
+  it('renders a job slot on one line', () => {
+    expect(fmtDateTimeRange('2026-10-05', '1130–1200')).toBe('5 Oct 2026 · 1130–1200');
+  });
+  it('drops the slot when missing', () => {
+    expect(fmtDateTimeRange('2026-10-05', null)).toBe('5 Oct 2026');
+  });
+});

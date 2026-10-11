@@ -15,6 +15,8 @@ export interface CreateFieldDef {
   options?: { value: string; label: string }[];
   /** Hint shown inside the empty control, e.g. an expected format. */
   placeholder?: string;
+  /** Format check for a filled-in value: an inline error message, or null when valid. */
+  validate?: (value: string) => string | null;
 }
 
 interface CreateVehicleModalProps {
@@ -29,6 +31,17 @@ interface CreateVehicleModalProps {
   onCreated: () => void;
   /** Dialog width — use 'lg' for forms with many fields. */
   size?: 'sm' | 'md' | 'lg' | 'xl';
+}
+
+/** Inline errors for filled-in fields; empty fields are left to `required`. */
+function fieldErrors(fields: CreateFieldDef[], form: Record<string, string>): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const f of fields) {
+    const value = (form[f.key] ?? '').trim();
+    const message = value && f.validate ? f.validate(value) : null;
+    if (message) errors[f.key] = message;
+  }
+  return errors;
 }
 
 /** Selects default to their first option; text/date/number start empty. */
@@ -87,6 +100,8 @@ function CreateVehicleDialog({
 
   const setField = (key: string, value: string) => setForm((s) => ({ ...s, [key]: value }));
   const missingRequired = fields.some((f) => f.required && !(form[f.key] ?? '').trim());
+  const errors = fieldErrors(fields, form);
+  const blocked = missingRequired || Object.keys(errors).length > 0;
 
   return (
     <Dialog
@@ -105,7 +120,7 @@ function CreateVehicleDialog({
             type="submit"
             form={formId}
             variant="primary"
-            disabled={create.isPending || missingRequired}
+            disabled={create.isPending || blocked}
             loading={create.isPending}
           >
             {create.isPending ? 'Creating…' : 'Create'}
@@ -118,7 +133,7 @@ function CreateVehicleDialog({
         // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
         onSubmit={(e) => {
           e.preventDefault();
-          if (!missingRequired && !create.isPending) create.mutate();
+          if (!blocked && !create.isPending) create.mutate();
         }}
         className="space-y-4 p-6"
       >
@@ -142,6 +157,7 @@ function CreateVehicleDialog({
                   required={f.required}
                   type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}
                   placeholder={f.placeholder}
+                  error={errors[f.key]}
                   value={form[f.key] ?? ''}
                   onChange={(e) => setField(f.key, e.target.value)}
                   inputSize="sm"

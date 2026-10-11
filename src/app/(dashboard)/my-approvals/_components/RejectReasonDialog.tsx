@@ -3,7 +3,7 @@
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import Textarea from '@/components/ui/textarea';
-import { initiatorLabel, itemTitle } from './approvalCard.helpers';
+import { UNKNOWN_REQUESTER, itemTitle, requesterLabel } from './approvalCard.helpers';
 import type { PendingItem } from './ApprovalQueueCard';
 
 interface RejectReasonDialogProps {
@@ -33,6 +33,7 @@ export default function RejectReasonDialog({
   onSubmit,
   onClose,
 }: RejectReasonDialogProps) {
+  const requester = requesterLabel(item);
   return (
     <Dialog
       isOpen={open}
@@ -67,7 +68,7 @@ export default function RejectReasonDialog({
           Rejecting <span className="font-medium text-charcoal">{itemTitle(item)}</span>. This
           will be returned to{' '}
           <span className="font-medium text-charcoal">
-            {initiatorLabel(item)}
+            {requester === UNKNOWN_REQUESTER ? 'the requester' : requester}
           </span>
           .
         </p>

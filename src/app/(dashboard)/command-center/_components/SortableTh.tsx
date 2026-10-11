@@ -21,7 +21,7 @@ export default function SortableTh({ column, label, sort, onSort, className = ''
   const ariaSort = ariaSortOf(sort, column);
 
   return (
-    <th className={`label-th p-0 text-left ${className}`} aria-sort={ariaSort}>
+    <th className={`label-th whitespace-nowrap p-0 text-left ${className}`} aria-sort={ariaSort}>
       <button
         type="button"
         onClick={() => onSort(column)}
@@ -30,7 +30,7 @@ export default function SortableTh({ column, label, sort, onSort, className = ''
           : sort?.dir === 'asc' ? `Sort by ${label} descending`
           : `Clear ${label} sort`
         }
-        className="interactive group flex w-full items-center gap-1 p-3 text-left uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/50"
+        className="interactive group flex w-full items-center gap-1 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/50"
       >
         <span className={active ? 'text-charcoal' : ''}>{label}</span>
         <svg

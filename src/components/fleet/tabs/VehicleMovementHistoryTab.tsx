@@ -2,8 +2,13 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { fmtDate } from '@/lib/format/date';
 import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { PLATE_COL, TD, TH, TruncCell } from '@/components/ui/table';
+import { displayPerson } from '@/lib/format/person';
+import { cn } from '@/lib/utils';
 
 interface MovementRow {
   id: string;
@@ -22,13 +27,23 @@ interface MovementResponse {
   meta?: { total: number };
 }
 
-function fmtDate(v: string | null): string {
-  if (!v) return '—';
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+
+interface VehicleMovementHistoryTabProps {
+  /** When set, plates become buttons that open that vehicle's history. */
+  onSelectVehicle?: (vehicleNumber: string) => void;
 }
 
-export default function VehicleMovementHistoryTab() {
+function PlateLabel({ plate, onSelect }: { plate: string | null; onSelect?: (plate: string) => void }) {
+  if (!plate) return <p className="text-neutral-400">—</p>;
+  if (!onSelect) return <p className="whitespace-nowrap font-semibold tabular-nums text-charcoal">{plate}</p>;
+  return (
+    <button type="button" onClick={() => onSelect(plate)} className="whitespace-nowrap font-semibold tabular-nums text-charcoal underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-charcoal">
+      {plate}
+    </button>
+  );
+}
+
+export default function VehicleMovementHistoryTab({ onSelectVehicle }: VehicleMovementHistoryTabProps = {}) {
   const [search, setSearch] = useState('');
 
   const { data, isLoading, isError } = useQuery<MovementResponse>({
@@ -51,8 +66,8 @@ export default function VehicleMovementHistoryTab() {
           aria-label="Search plate or customer"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search plate or customer..."
-          className="h-8 w-full max-w-xs rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+          placeholder="Search plate or customer…"
+          className="h-8 w-full max-w-xs rounded-lg border border-neutral-200 bg-white px-3 text-sm focus:border-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
         />
       </div>
 
@@ -67,35 +82,28 @@ export default function VehicleMovementHistoryTab() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-neutral-100">
-                <th className="px-4 py-3 text-left label-th">Vehicle</th>
-                <th className="px-4 py-3 text-left label-th">Movement</th>
-                <th className="px-4 py-3 text-left label-th">Customer</th>
-                <th className="px-4 py-3 text-left label-th">Date</th>
-                <th className="px-4 py-3 text-left label-th">By</th>
+                <th className={cn(TH, PLATE_COL)}>Vehicle</th>
+                <th className={TH}>Movement</th>
+                <th className={TH}>Customer</th>
+                <th className={TH}>Date</th>
+                <th className={TH}>By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
               {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-amber-50/30 transition-colors">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-charcoal">{r.vehicleNumber ?? '—'}</p>
-                    <p className="text-xs text-neutral-400 truncate max-w-[180px]">{r.vehicleModel ?? '—'}</p>
+                <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
+                  <td className={cn(TD, PLATE_COL)}>
+                    <PlateLabel plate={r.vehicleNumber} onSelect={onSelectVehicle} />
+                    <TruncCell text={r.vehicleModel} className="max-w-[8rem] text-xs text-neutral-500 xl:max-w-[12rem]" />
                   </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        r.movement === 'RETURNED'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-sky-50 text-sky-700'
-                      }`}
-                    >
-                      {r.movement === 'RETURNED' ? 'Returned' : 'Rented Out'}
-                    </span>
-                    {r.active && <span className="ml-1.5 text-3xs font-medium uppercase text-neutral-400">active</span>}
+                  {/* Caps below xl keep the table inside its card at a 1024px viewport. */}
+                  <td className={cn(TD, 'whitespace-nowrap')}>
+                    <StatusBadge status={r.movement} size="sm" />
+                    {r.active && <span className="mt-0.5 block text-xs text-neutral-500 xl:ml-1.5 xl:mt-0 xl:inline">Active</span>}
                   </td>
-                  <td className="px-4 py-3 text-neutral-700">{r.customer ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs text-neutral-600">{fmtDate(r.date)}</td>
-                  <td className="px-4 py-3 text-xs text-neutral-500">{r.actor ?? '—'}</td>
+                  <td className={cn(TD, 'text-neutral-700')}><TruncCell text={r.customer} className="max-w-[10rem] xl:max-w-[16rem]" /></td>
+                  <td className={cn(TD, 'whitespace-nowrap tabular-nums text-neutral-600')}>{fmtDate(r.date)}</td>
+                  <td className={cn(TD, 'text-neutral-600')}><TruncCell text={displayPerson(r.actor)} className="max-w-[9rem] xl:max-w-[16rem]" /></td>
                 </tr>
               ))}
             </tbody>

@@ -109,7 +109,7 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="New Intake" size="md">
+    <Modal open={open} onClose={handleClose} title="New intake" size="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Select
@@ -120,7 +120,7 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
             options={CHANNEL_OPTIONS}
           />
           <Input
-            label="Vehicle Plate"
+            label="Vehicle plate"
             value={vehicleNumber}
             onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
             onBlur={lookupVehicle}
@@ -131,13 +131,13 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
-            label="Customer Name"
+            label="Customer name"
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
             placeholder={lookingUp ? 'Looking up…' : 'Auto-fills from plate'}
           />
           <Input
-            label="Customer Code"
+            label="Customer code"
             value={customerCode}
             onChange={(e) => setCustomerCode(e.target.value)}
             placeholder="Optional"
@@ -145,7 +145,7 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
         </div>
 
         <Input
-          label="Customer Phone"
+          label="Customer phone"
           value={customerPhone}
           onChange={(e) => setCustomerPhone(e.target.value)}
           placeholder="Optional"

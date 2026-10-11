@@ -7,7 +7,7 @@ import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
-import { formatDate } from '@/lib/utils';
+import { fmtDateTime } from '@/lib/format/date';
 
 /**
  * Driver Custody search — summons tracing for CCEs.
@@ -47,16 +47,6 @@ interface SearchParams {
   at: string;
 }
 
-function fmtTime(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return `${formatDate(iso)} · ${d.toLocaleTimeString('en-SG', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Singapore',
-  })}`;
-}
 
 export default function CustodySearchModal({ isOpen, onClose }: Props) {
   const [vehicle, setVehicle] = useState('');
@@ -185,13 +175,13 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                   {rows.map((r) => (
                     <tr key={r.id} className="align-top">
                       <td className="px-3 py-2.5 font-semibold text-charcoal">{r.driverName}</td>
-                      <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap">{r.vehicleNo}</td>
-                      <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{fmtTime(r.outAt)}</td>
+                      <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{r.vehicleNo}</td>
+                      <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{fmtDateTime(r.outAt, '—')}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         {r.inAt ? (
-                          <span className="text-neutral-600 tabular-nums">{fmtTime(r.inAt)}</span>
+                          <span className="text-neutral-600 tabular-nums">{fmtDateTime(r.inAt, '—')}</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-amber-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
                             Out now
                           </span>
                         )}
@@ -201,7 +191,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                         {r.job ? (
                           <span className="leading-tight">
                             {r.job.detailId && (
-                              <span className="block font-mono text-2xs font-semibold text-neutral-600">{r.job.detailId}</span>
+                              <span className="block text-xs font-semibold tabular-nums text-neutral-600">{r.job.detailId}</span>
                             )}
                             <span className="block">
                               {[r.job.vehicleNumber, r.job.jobDate].filter(Boolean).join(' · ') || (r.job.detailId ? '' : '—')}

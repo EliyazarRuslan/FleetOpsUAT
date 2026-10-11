@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { availabilityStatusTone } from '@/lib/availabilityStatus';
+import { PlateCell } from '@/components/ui/table';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { daysOutClass, displayDate, displayText } from './helpers';
 import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
@@ -10,6 +10,7 @@ import { StandbyVehButton } from './MoveAndStandby';
 import CollapseAllButton from './CollapseAllButton';
 import CategoryBandControls from './CategoryBandControls';
 import CreateCategoryButton from './CreateCategoryButton';
+import SortHeaderButton from './SortHeaderButton';
 import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
 import { usePoolCategoryOrder } from '@/hooks/usePoolCategoryOrder';
@@ -60,6 +61,14 @@ const CATEGORY_ORDER: Record<Variant, string[]> = {
   'close-rental': ['Pending Close Rental'],
 };
 
+// Width tiers, so each register fits its card from a 1024px viewport up
+// (sidebar = 240px). Every column hidden at a width stays reachable in the
+// expanded row (AvailabilityRowDetail lists every field, Model under the plate).
+/** Model gets its own column from 1400px; below that it stacks under the plate. */
+const MODEL_COL = 'hidden min-[1400px]:table-cell';
+const XL_COL = 'hidden xl:table-cell';
+const WIDE_COL = 'hidden 2xl:table-cell';
+
 function daysOutCell(r: AvailabilityRow): ReactNode {
   if (!r.daysOut?.trim()) return '—';
   return <span className={daysOutClass(r.daysOut)}>{r.daysOut}</span>;
@@ -69,11 +78,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
   const statusCell = (r: AvailabilityRow): ReactNode => {
     if (onSave) return <StatusSelect row={r} value={r.status} onSave={onSave} disabled={!canEdit('status')} />;
     if (!r.status?.trim()) return '—';
-    return (
-      <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-        {r.status}
-      </StatusBadge>
-    );
+    return <StatusBadge status={r.status} size="sm" />;
   };
 
   const textCell = (field: 'customer' | 'daysOut' | 'dateReadyToReturn' | 'location' | 'vepInstall' | 'mileage', extra = '') =>
@@ -93,21 +98,22 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
 
   if (variant === 'available') {
     return [
-      { key: 'makeModel', label: 'Model', className: 'w-44', sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
-      { key: 'parking', label: 'Parking', className: 'w-20', sortField: 'parking', render: (r) => displayText(r.parking) },
+      { key: 'makeModel', label: 'Model', className: `w-44 ${MODEL_COL}`, sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
+      { key: 'parking', label: 'Parking', className: `w-20 ${XL_COL}`, sortField: 'parking', render: (r) => displayText(r.parking) },
       { key: 'status', label: 'Status', className: 'min-w-[8.5rem]', sortField: 'status', render: statusCell },
-      { key: 'age', label: 'Age', className: 'w-12', sortField: 'ageYears', render: (r) => displayText(r.ageYears) },
-      { key: 'mileage', label: 'Mileage', className: 'w-16', sortField: 'mileage', render: textCell('mileage') },
+      { key: 'age', label: 'Age', className: `w-12 ${XL_COL}`, sortField: 'ageYears', render: (r) => displayText(r.ageYears) },
+      { key: 'mileage', label: 'Mileage', className: `w-16 ${XL_COL}`, sortField: 'mileage', render: textCell('mileage') },
       {
         key: 'remarks',
         label: 'Remarks',
+        className: WIDE_COL,
         render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} /> : displayText(r.remarks)),
       },
-      { key: 'dateOut', label: 'Date Out', className: 'w-24', sortField: 'dateOut', render: dateCell('dateOut') },
-      { key: 'daysOut', label: 'Days Out', className: 'w-16', sortField: 'daysOut', render: daysOutEditable },
+      { key: 'dateOut', label: 'Date out', className: 'w-24', sortField: 'dateOut', render: dateCell('dateOut') },
+      { key: 'daysOut', label: 'Days out', className: 'w-16', sortField: 'daysOut', render: daysOutEditable },
       // "Ready to Return" lives in the row detail — dropping it from the list
       // keeps the Standby column on-screen without horizontal scrolling.
-      { key: 'location', label: 'Location', className: 'hidden w-24 xl:table-cell', sortField: 'location', render: textCell('location') },
+      { key: 'location', label: 'Location', className: `w-24 ${WIDE_COL}`, sortField: 'location', render: textCell('location') },
       ...(onSave
         ? [{
             key: 'standby',
@@ -120,16 +126,17 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
   }
   if (variant === 'close-rental') {
     return [
-      { key: 'makeModel', label: 'Model', sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
+      { key: 'makeModel', label: 'Model', className: MODEL_COL, sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
       { key: 'status', label: 'Status', sortField: 'status', render: statusCell },
-      { key: 'age', label: 'Age', className: 'hidden xl:table-cell', sortField: 'ageYears', render: (r) => displayText(r.ageYears) },
-      { key: 'mileage', label: 'Mileage', sortField: 'mileage', render: textCell('mileage') },
-      { key: 'sales', label: 'Sales', sortField: 'sales', render: (r) => displayText(r.sales) },
-      { key: 'dateOut', label: 'Date Out', sortField: 'dateOut', render: dateCell('dateOut') },
-      { key: 'ready', label: 'Date to Return', sortField: 'dateReadyToReturn', render: textCell('dateReadyToReturn') },
+      { key: 'age', label: 'Age', className: WIDE_COL, sortField: 'ageYears', render: (r) => displayText(r.ageYears) },
+      { key: 'mileage', label: 'Mileage', className: XL_COL, sortField: 'mileage', render: textCell('mileage') },
+      { key: 'sales', label: 'Sales', className: XL_COL, sortField: 'sales', render: (r) => displayText(r.sales) },
+      { key: 'dateOut', label: 'Date out', sortField: 'dateOut', render: dateCell('dateOut') },
+      { key: 'ready', label: 'Date to return', sortField: 'dateReadyToReturn', render: textCell('dateReadyToReturn') },
       {
         key: 'remarks',
         label: 'Remarks',
+        className: WIDE_COL,
         render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} /> : displayText(r.remarks)),
       },
       ...(onSave
@@ -143,18 +150,19 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
     ];
   }
   return [
-    { key: 'makeModel', label: 'Model', sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
-    { key: 'parking', label: 'Parking', className: 'w-20', sortField: 'parking', render: (r) => displayText(r.parking) },
+    { key: 'makeModel', label: 'Model', className: MODEL_COL, sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
+    { key: 'parking', label: 'Parking', className: `w-20 ${WIDE_COL}`, sortField: 'parking', render: (r) => displayText(r.parking) },
     { key: 'status', label: 'Status', sortField: 'status', render: statusCell },
-    { key: 'ordDate', label: 'ORD', className: 'hidden xl:table-cell', sortField: 'ordDate', render: dateCell('ordDate') },
-    { key: 'vep', label: 'VEP', className: 'hidden xl:table-cell', sortField: 'vepInstall', render: textCell('vepInstall') },
-    { key: 'contractEnd', label: 'Contract End', sortField: 'contractEndDate', render: dateCell('contractEndDate') },
-    { key: 'dateOut', label: 'Date Out', sortField: 'dateOut', render: dateCell('dateOut') },
-    { key: 'daysOut', label: 'Days Out', sortField: 'daysOut', render: daysOutEditable },
-    { key: 'ready', label: 'Ready to Return', sortField: 'dateReadyToReturn', render: textCell('dateReadyToReturn') },
+    { key: 'ordDate', label: 'ORD', className: WIDE_COL, sortField: 'ordDate', render: dateCell('ordDate') },
+    { key: 'vep', label: 'VEP', className: WIDE_COL, sortField: 'vepInstall', render: textCell('vepInstall') },
+    { key: 'contractEnd', label: 'Contract end', sortField: 'contractEndDate', render: dateCell('contractEndDate') },
+    { key: 'dateOut', label: 'Date out', sortField: 'dateOut', render: dateCell('dateOut') },
+    { key: 'daysOut', label: 'Days out', className: XL_COL, sortField: 'daysOut', render: daysOutEditable },
+    { key: 'ready', label: 'Ready to return', className: XL_COL, sortField: 'dateReadyToReturn', render: textCell('dateReadyToReturn') },
     {
       key: 'remarks',
       label: 'Remarks',
+      className: WIDE_COL,
       render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} /> : displayText(r.remarks)),
     },
     ...(onSave
@@ -167,6 +175,22 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
       : []),
   ];
 }
+
+/**
+ * Per-column cell classes. Remarks wrap with room to breathe; status, dates
+ * and the standby picker never truncate; everything else is one line.
+ */
+const NOWRAP_CELL = 'whitespace-nowrap px-3 py-2.5 text-neutral-600';
+const CELL_CLASS: Record<string, string> = {
+  remarks: 'min-w-[220px] max-w-[380px] whitespace-normal px-3 py-2.5 text-neutral-600',
+  standby: NOWRAP_CELL,
+  status: NOWRAP_CELL,
+  dateOut: NOWRAP_CELL,
+  ordDate: NOWRAP_CELL,
+  contractEnd: NOWRAP_CELL,
+  daysOut: NOWRAP_CELL,
+};
+const DEFAULT_CELL_CLASS = 'max-w-[200px] truncate px-3 py-2.5 text-neutral-600';
 
 /** Stable default so the buildColumns memo doesn't recompute when no gating is supplied. */
 const ALWAYS_EDITABLE = (): boolean => true;
@@ -246,15 +270,15 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
   const bandButton = (name: string, count: number) => {
     const open = !collapsed.has(name);
     return (
-      <div className="flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5">
+      <div className="flex w-full items-center gap-3 group-band px-4 py-2">
         <button
           type="button"
           onClick={() => toggleCategory(name)}
           aria-expanded={open}
           className="interactive flex flex-1 items-center gap-3 text-left"
         >
-          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{name}</span>
-          <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
+          <span className="group-band-label">{name}</span>
+          <span className="group-band-count">{count}</span>
           <svg
             className={`size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
@@ -295,20 +319,15 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
           <thead>
             <tr>
               <th
-                className="label-th p-3 text-left"
+                className="label-th w-32 p-3 text-left"
                 aria-sort={sort?.field === 'vehicleNo' ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
               >
-                <button
-                  type="button"
+                <SortHeaderButton
+                  label="Vehicle"
+                  active={sort?.field === 'vehicleNo'}
+                  descending={sort?.field === 'vehicleNo' && sort.dir === -1}
                   onClick={() => handleSort('vehicleNo')}
-                  className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${sort?.field === 'vehicleNo' ? 'text-charcoal' : ''}`}
-                  title="Sort by Vehicle"
-                >
-                  Vehicle
-                  <span aria-hidden className={`text-[9px] leading-none transition-opacity ${sort?.field === 'vehicleNo' ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>
-                    {sort?.field === 'vehicleNo' && sort.dir === -1 ? '▼' : '▲'}
-                  </span>
-                </button>
+                />
               </th>
               {cols.map((c) => (
                 <th
@@ -317,17 +336,12 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                   aria-sort={c.sortField && sort?.field === c.sortField ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
                 >
                   {c.sortField ? (
-                    <button
-                      type="button"
+                    <SortHeaderButton
+                      label={c.label}
+                      active={sort?.field === c.sortField}
+                      descending={sort?.field === c.sortField && sort.dir === -1}
                       onClick={() => handleSort(c.sortField!)}
-                      className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${sort?.field === c.sortField ? 'text-charcoal' : ''}`}
-                      title={`Sort by ${c.label}`}
-                    >
-                      {c.label}
-                      <span aria-hidden className={`text-[9px] leading-none transition-opacity ${sort?.field === c.sortField ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>
-                        {sort?.field === c.sortField && sort.dir === -1 ? '▼' : '▲'}
-                      </span>
-                    </button>
+                    />
                   ) : (
                     c.label
                   )}
@@ -351,8 +365,8 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                         <tr
                           className={
                             expandable
-                              ? `cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`
-                              : 'transition-colors hover:bg-amber-50/30'
+                              ? `cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`
+                              : 'transition-colors hover:bg-[var(--color-muted-bg)]'
                           }
                           onClick={expandable ? () => toggleRow(r.id) : undefined}
                           onKeyDown={
@@ -381,23 +395,26 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                                 </svg>
                               )}
-                              <span className="truncate font-bold text-charcoal">{r.vehicleNo}</span>
+                              <PlateCell plate={r.vehicleNo} className="font-semibold" />
                             </span>
+                            {/* Below 1400px the Model column is hidden; the model stacks here. */}
+                            {r.makeModel?.trim() && (
+                              <span
+                                className={`block max-w-[9rem] truncate text-xs text-neutral-500 min-[1400px]:hidden ${expandable ? 'pl-[18px]' : ''}`}
+                                title={[r.makeModel, r.colour].filter(Boolean).join(' · ')}
+                              >
+                                {r.makeModel}
+                              </span>
+                            )}
                             {r.colour?.trim() && (
-                              <span className={`block truncate text-2xs text-neutral-400 ${expandable ? 'pl-[18px]' : ''}`}>
+                              <span className={`block truncate text-xs text-neutral-400 ${expandable ? 'pl-[18px]' : ''}`}>
                                 {r.colour}
                               </span>
                             )}
                           </td>
                           {cols.map((c) => {
                             const content = c.render(r);
-                            // Remarks get room to breathe — no truncation, wider min width.
-                            const cellCls =
-                              c.key === 'remarks'
-                                ? 'min-w-[220px] max-w-[380px] whitespace-normal px-3 py-2.5 text-neutral-600'
-                                : c.key === 'standby'
-                                  ? 'whitespace-nowrap px-3 py-2.5'
-                                  : 'max-w-[200px] truncate px-3 py-2.5 text-neutral-600';
+                            const cellCls = CELL_CLASS[c.key] ?? DEFAULT_CELL_CLASS;
                             return (
                               <td
                                 key={c.key}
@@ -440,15 +457,11 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                         type="button"
                         onClick={() => toggleRow(r.id)}
                         aria-expanded={isExpanded}
-                        className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-amber-50/40' : ''}`}
+                        className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-[var(--color-primary-50)]' : ''}`}
                       >
                         <span className="flex items-center gap-2">
-                          <span className="font-bold text-charcoal">{r.vehicleNo}</span>
-                          {r.status?.trim() && (
-                            <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-                              {r.status}
-                            </StatusBadge>
-                          )}
+                          <PlateCell plate={r.vehicleNo} className="font-semibold" />
+                          {r.status?.trim() && <StatusBadge status={r.status} size="sm" />}
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-neutral-500">
                           {[displayText(r.makeModel), r.customer?.trim() || (r.daysOut?.trim() ? `${r.daysOut} days out` : null)]

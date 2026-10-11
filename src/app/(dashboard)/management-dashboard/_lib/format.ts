@@ -34,14 +34,6 @@ export function dec1(value: number | null | undefined): string {
   return (value ?? 0).toFixed(1);
 }
 
-/** "14:35" in SGT — the "Live · HH:mm" readout. */
-export function clockSg(ms: number | null | undefined): string {
-  if (!ms) return '—';
-  return new Date(ms).toLocaleTimeString('en-SG', {
-    hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore',
-  });
-}
-
 /** Completion tone thresholds shared by every percentage bar. */
 export function pctTone(value: number): 'success' | 'warning' | 'danger' {
   if (value >= 90) return 'success';

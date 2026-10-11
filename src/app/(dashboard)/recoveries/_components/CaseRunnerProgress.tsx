@@ -24,7 +24,7 @@ export default function CaseRunnerProgress({ caseId }: { caseId: string }) {
           <svg className={`size-3 shrink-0 text-neutral-400 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
-          <h4 className="text-xs font-semibold text-charcoal">Case Runner Progress</h4>
+          <h4 className="text-xs font-semibold text-charcoal">Case runner progress</h4>
         </button>
       </div>
       {!collapsed && (

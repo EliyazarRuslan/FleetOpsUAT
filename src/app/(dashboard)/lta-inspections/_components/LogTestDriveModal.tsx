@@ -113,7 +113,7 @@ export default function LogTestDriveModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Log Test Drive" size="lg">
+    <Modal open={open} onClose={onClose} title="Log test drive" size="lg">
       <form
         onSubmit={(e) => {
           // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation; preventDefault keeps Enter-to-submit semantics
@@ -179,7 +179,7 @@ export default function LogTestDriveModal({
             Cancel
           </Button>
           <Button type="submit" loading={mutation.isPending}>
-            Log Test Drive
+            Log test drive
           </Button>
         </div>
       </form>

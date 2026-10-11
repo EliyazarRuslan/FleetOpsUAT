@@ -56,7 +56,7 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         type="button"
         onClick={applyReschedule}
         disabled={!rescheduleDirty}
-        className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-charcoal px-2 text-3xs font-extrabold uppercase tracking-label text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-charcoal px-2 text-xs font-semibold text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
         title={rescheduleDirty ? 'Move this job to the picked date and slot' : 'Pick a different date or slot first'}
         aria-label={`Reschedule job ${vehicleNumber || ''} to the picked date and slot`}
       >

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
-import { GROUP_LABELS, type NavGroup, type NavItem } from './nav-config';
+import { GROUP_LABELS, GROUP_ORDER, type NavGroup, type NavItem } from './nav-config';
 import { useVisibleNav } from './useVisibleNav';
 
 interface NavListProps {
@@ -14,11 +14,6 @@ interface NavListProps {
   variant?: 'sidebar' | 'sheet';
   collapsed?: boolean;
 }
-
-const GROUP_ORDER: NavGroup[] = ['core', 'operations', 'finance', 'admin'];
-
-// Groups that render a clickable header and can be collapsed. 'core' has no header.
-const COLLAPSIBLE_GROUPS: NavGroup[] = ['operations', 'finance', 'admin'];
 
 const STORAGE_KEY = 'fleetops:nav-collapsed-groups';
 
@@ -43,7 +38,7 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
   const grouped = useMemo(
     () =>
       items.filter(item => item.label.toLowerCase().includes(query)).reduce<Partial<Record<NavGroup, NavItem[]>>>((acc, item) => {
-        const group = item.group ?? 'core';
+        const group = item.group;
         acc[group] = acc[group] || [];
         acc[group]!.push(item);
         return acc;
@@ -96,45 +91,30 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
         const groupItems = grouped[group];
         if (!groupItems?.length) return null;
 
-        const isCollapsibleGroup = !collapsed && COLLAPSIBLE_GROUPS.includes(group);
-        // Active group can still collapse — the current page stays open; the
-        // header chevron is how you hide Quotations / Incentives / etc.
-        const isGroupCollapsed = !query && isCollapsibleGroup && collapsedGroups.has(group);
+        // Every group has a header and can collapse; search always reveals matches.
+        const isGroupCollapsed = !query && !collapsed && collapsedGroups.has(group);
 
         return (
           <div key={group} className="mb-1">
-            {!collapsed && group !== 'core' && (
-              isCollapsibleGroup ? (
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group)}
-                  aria-expanded={!isGroupCollapsed}
-                  className="shell-control group/header flex min-h-11 w-full items-center justify-between px-3 pt-3 pb-1 text-left transition-colors"
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={() => toggleGroup(group)}
+                aria-expanded={!isGroupCollapsed}
+                className="shell-control group/header flex min-h-9 w-full items-center justify-between px-3 pt-3 pb-1 text-left transition-colors"
+              >
+                <span className="text-xs font-semibold uppercase tracking-section">{GROUP_LABELS[group]}</span>
+                <svg
+                  className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-200', isGroupCollapsed ? '-rotate-90' : 'rotate-0')}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  aria-hidden="true"
                 >
-                  <span className="text-xs font-bold uppercase tracking-section">
-                    {GROUP_LABELS[group]}
-                  </span>
-                  <svg
-                    className={cn(
-                      'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
-                      isGroupCollapsed ? '-rotate-90' : 'rotate-0',
-                    )}
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-              ) : (
-                <div className="px-3 pt-3 pb-1">
-                  <span className="text-xs font-bold text-neutral-400 uppercase tracking-section">
-                    {GROUP_LABELS[group]}
-                  </span>
-                </div>
-              )
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
             )}
             <div
               hidden={isGroupCollapsed}
@@ -176,7 +156,7 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
                     </svg>
-                    {!collapsed && <span className={isActive ? 'font-semibold' : ''}>{item.label}</span>}
+                    {!collapsed && <span className={cn('truncate whitespace-nowrap', isActive && 'font-semibold')}>{item.label}</span>}
                   </Link>
                 );
               })}

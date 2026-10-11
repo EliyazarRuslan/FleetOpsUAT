@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
@@ -13,6 +14,9 @@ import WorkshopSummary from './_components/WorkshopSummary';
 import WorkshopToolbar from './_components/WorkshopToolbar';
 import CheckInForm from './_components/CheckInForm';
 import WorkshopJobsList from './_components/WorkshopJobsList';
+import JobFieldDialog from './_components/JobFieldDialog';
+import UpdateStatus from './_components/UpdateStatus';
+import type { JobField } from './_components/jobRowActions';
 import Modal from '@/components/ui/modal';
 import WorkshopHistoryPanel from '@/components/fleet/WorkshopHistoryPanel';
 import {
@@ -46,6 +50,7 @@ export default function WorkshopPage() {
   const [groupBy, setGroupBy] = useState<GroupBy>('');
   const [quoteJob, setQuoteJob] = useState<WorkshopJob | null>(null);
   const [historyVehicle, setHistoryVehicle] = useState<string | null>(null);
+  const [fieldEdit, setFieldEdit] = useState<{ job: WorkshopJob; field: JobField } | null>(null);
   const queryClient = useQueryClient();
 
   const trimmedSearch = search.trim();
@@ -104,15 +109,14 @@ export default function WorkshopPage() {
   };
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Workshop"
-        title="Workshop job tracker"
+        title="Workshop"
         description={workshopDescription({ isError, isLoading, hasData, isFiltering, count: data?.meta.total ?? jobs.length })}
         actions={
           <>
             <ExportButton
-              items={[{ type: 'workshop', label: 'Workshop Jobs' }]}
+              items={[{ type: 'workshop', label: 'Workshop jobs' }]}
               disabled={!canDo('export')}
               title={notPermitted(canDo('export'))}
             />
@@ -121,7 +125,7 @@ export default function WorkshopPage() {
               disabled={!canCheckIn}
               title={notPermitted(canCheckIn)}
             >
-              + Check In Vehicle
+              + Check in vehicle
             </Button>
           </>
         }
@@ -155,9 +159,14 @@ export default function WorkshopPage() {
         />
       )}
 
-      {updateMutation.isPending && <p role="status" className="text-sm">Saving workshop change…</p>}
-      {updateMutation.isSuccess && <p role="status" className="text-sm text-[var(--color-success)]">Workshop change saved.</p>}
-      {updateMutation.isError && <div role="alert" className="card p-4 text-sm text-[var(--color-danger)]"><p>Change not saved: {errorMessage(updateMutation.error, 'Please retry')}. Your attempted change is retained.</p><div className="mt-2 flex gap-2"><Button onClick={() => { if (updateMutation.variables) updateMutation.mutate(updateMutation.variables); }}>Retry save</Button><Button variant="outline" onClick={() => updateMutation.reset()}>Discard attempted change</Button></div></div>}
+      <UpdateStatus
+        isPending={updateMutation.isPending}
+        isSuccess={updateMutation.isSuccess}
+        isError={updateMutation.isError}
+        error={updateMutation.error}
+        onRetry={() => { if (updateMutation.variables) updateMutation.mutate(updateMutation.variables); }}
+        onDiscard={() => updateMutation.reset()}
+      />
       <fieldset disabled={updateMutation.isPending || updateMutation.isError} className="min-w-0">
       <legend className="sr-only">Workshop jobs</legend>
       <WorkshopJobsList
@@ -171,6 +180,7 @@ export default function WorkshopPage() {
           onUpdate: (id, payload) => updateMutation.mutate({ id, payload }),
           onQuote: setQuoteJob,
           onHistory: setHistoryVehicle,
+          onEditField: (job, field) => setFieldEdit({ job, field }),
         }}
         onRetry={() => refetch()}
         onClearFilters={clearFilters}
@@ -186,6 +196,16 @@ export default function WorkshopPage() {
         </Modal>
       )}
 
+      {fieldEdit && (
+        <JobFieldDialog
+          key={`${fieldEdit.job.id}-${fieldEdit.field}`}
+          job={fieldEdit.job}
+          field={fieldEdit.field}
+          onSave={(id, payload) => updateMutation.mutate({ id, payload })}
+          onClose={() => setFieldEdit(null)}
+        />
+      )}
+
       {quoteJob && (
         <QuotationPanel
           key={quoteJob.id}
@@ -194,6 +214,6 @@ export default function WorkshopPage() {
           onClose={() => setQuoteJob(null)}
         />
       )}
-    </div>
+    </Page>
   );
 }

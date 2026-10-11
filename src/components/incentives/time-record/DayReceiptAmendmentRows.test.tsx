@@ -29,7 +29,8 @@ describe('DayReceiptAmendmentRows', () => {
     expect(screen.getByText(/· 14:37/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /approve delta/i }));
     expect(onDecide).toHaveBeenCalledWith(9, 'approve');
-    fireEvent.click(screen.getByRole('button', { name: /reject delta/i }));
+    fireEvent.click(screen.getByRole('button', { name: /actions for the \+1 detail top-up/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /reject delta/i }));
     expect(onDecide).toHaveBeenCalledWith(9, 'reject');
   });
 
@@ -42,7 +43,7 @@ describe('DayReceiptAmendmentRows', () => {
     const decided = { ...line, pendingDelta: { ...line.pendingDelta!, approvalStatus: 'REJECTED' as const } };
     inTable(<DayReceiptAmendmentRows line={decided} canDecide onDecide={() => {}} deciding={false} />);
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText('REJECTED')).toBeInTheDocument();
+    expect(screen.getByText(/^rejected$/i)).toBeInTheDocument();
   });
 
   it('puts the detail reason before the remarks, and only when present', () => {

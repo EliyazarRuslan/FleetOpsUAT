@@ -42,7 +42,7 @@ export default function JobDetailsCard({
           onClick={onShowHistory}
           title="Job history — comments, status updates and actions"
           aria-label={`View history for ${s(j.vehicleNumber) || 'job'}`}
-          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
+          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-neutral-600 hover:border-charcoal hover:text-charcoal"
         >
           <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -75,7 +75,7 @@ export default function JobDetailsCard({
           <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" variant="box" disabled={!canEdit('address')} onSave={handleSave} /></FieldRow>
         </div>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Workshop & Job Scope</span>
+          <span className="text-xs font-semibold text-neutral-400">Workshop & Job Scope</span>
           <div className="mt-1.5">
             <WorkshopScopeEditor
               key={`big-${j.id}-${workshopScopesKey(j.workshopScopes)}`}

@@ -62,9 +62,9 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
     },
   });
   const fleetInfo = lookupData?.success ? lookupData.data ?? null : null;
-  const inputCls = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none';
+  const inputCls = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
   const labelCls = 'label-th mb-1 block';
-  const textareaCls = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y';
+  const textareaCls = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal resize-y';
   const cardCls = 'card p-5';
 
   const dirty = FIELDS.some((k) => form[k] !== initial[k]);
@@ -187,7 +187,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
                   <input id="ej-rplVehLocation" value={form.rplVehLocation} onChange={(e) => set('rplVehLocation', e.target.value)} className={inputCls} />
                 </div>
               </div>
-              <p className="mt-3 text-2xs text-neutral-400">
+              <p className="mt-3 text-xs text-neutral-400">
                 Replacement vehicle itself is managed with Assign / Remove on the job row. Workshop &amp; Job Scope are edited inline on the card.
               </p>
             </section>

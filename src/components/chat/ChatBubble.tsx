@@ -155,8 +155,7 @@ export default function ChatBubble() {
           {/* Header */}
           <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50 px-4 py-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-eyebrow text-primary-accessible">FleetOps</p>
-              <p className="text-sm font-semibold text-charcoal">Assistant</p>
+              <p className="text-sm font-semibold text-charcoal">FleetOps assistant</p>
             </div>
             <div className="flex items-center gap-1">
               <button
@@ -247,7 +246,7 @@ export default function ChatBubble() {
                 rows={1}
                 disabled={isSending}
                 maxLength={4000}
-                className="flex-1 resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/10 disabled:opacity-60"
+                className="flex-1 resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/25 disabled:opacity-60"
                 style={{ maxHeight: '120px' }}
               />
               <button

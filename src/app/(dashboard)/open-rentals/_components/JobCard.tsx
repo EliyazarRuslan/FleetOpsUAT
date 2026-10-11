@@ -3,6 +3,7 @@
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
+import { fmtDateTime } from '@/lib/format/date';
 import { formatDate } from '@/lib/utils';
 import { TAB_LABELS } from './labels';
 
@@ -39,16 +40,6 @@ interface JobListProps {
   accepting: boolean;
   /** Access Control v2 action gate — defaults to allow when omitted. */
   canDo?: (action: string) => boolean;
-}
-
-function formatTime(iso: string | null): string {
-  if (!iso) return '—';
-  try {
-    const d = new Date(iso);
-    return d.toLocaleString('en-SG', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' });
-  } catch {
-    return iso;
-  }
 }
 
 export default function JobList({ tab, jobs, me, isCce, isElevated, onAssign, onAccept, onCheckOut, onCloseRental, accepting, canDo = () => true }: JobListProps) {
@@ -166,24 +157,24 @@ function JobCardDetails({ job, tab, flags }: { job: OpenRentalJob; tab: OpenRent
   return (
     <>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
-        <span><span className="font-semibold text-charcoal">Vehicle:</span> {vehicle}{model ? ` · ${model}` : ''}</span>
+        <span><span className="font-semibold text-charcoal">Vehicle:</span> <span className="whitespace-nowrap">{vehicle}</span>{model ? ` · ${model}` : ''}</span>
         {replacement && <span><span className="font-semibold">Replacement:</span> {replacement}</span>}
         {job.branchCode && <span><span className="font-semibold">Branch:</span> {job.branchCode}</span>}
         {job.coordinatorName && <span><span className="font-semibold">Customer:</span> {job.coordinatorName}</span>}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
-        <span>Start: {formatTime(job.scheduledStartAt)}</span>
-        <span>End: {formatTime(job.scheduledEndAt)}</span>
+        <span>Start: {fmtDateTime(job.scheduledStartAt, '—')}</span>
+        <span>End: {fmtDateTime(job.scheduledEndAt, '—')}</span>
         <span>Created: {formatDate(job.createdAt)}</span>
       </div>
       {tab !== 'unassigned' && job.assignedSalesExecId != null && (
         <p className="mt-2 text-xs text-neutral-600">
-          Assigned to user <span className="font-mono font-semibold">#{job.assignedSalesExecId}</span>
+          Assigned to user <span className="font-semibold tabular-nums">#{job.assignedSalesExecId}</span>
           {isMine && <span className="ml-1 text-primary-accessible font-medium">(you)</span>}
         </p>
       )}
       {tab === 'accepted' && job.openRentalAcceptedAt && (
-        <p className="mt-1 text-xs text-emerald-700">Accepted {formatTime(job.openRentalAcceptedAt)}</p>
+        <p className="mt-1 text-xs text-emerald-700">Accepted {fmtDateTime(job.openRentalAcceptedAt, '—')}</p>
       )}
     </>
   );
@@ -197,7 +188,7 @@ function JobCardActions({ job, tab, flags, onAssign, onAccept, onCheckOut, onClo
     <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
       {canAssign && (
         <Button size="sm" onClick={() => onAssign(job)}>
-          Assign Sales Exec
+          Assign sales exec
         </Button>
       )}
       {canAccept && (
@@ -207,12 +198,12 @@ function JobCardActions({ job, tab, flags, onAssign, onAccept, onCheckOut, onClo
       )}
       {canCheckOut && (
         <Button size="sm" onClick={() => onCheckOut(job)}>
-          Check Out
+          Check out
         </Button>
       )}
       {canCloseRental && (
         <Button size="sm" variant="outline" onClick={() => onCloseRental(job)}>
-          Close Rental
+          Close rental
         </Button>
       )}
       {!canAssign && !canAccept && tab !== 'accepted' && (

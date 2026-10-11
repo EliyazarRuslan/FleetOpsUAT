@@ -78,9 +78,8 @@ export default function DetailTable({ sheet }: DetailTableProps) {
     <section className="card overflow-hidden" aria-labelledby="report-detail-heading">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--color-warm-border)] px-5 py-3">
         <div className="min-w-0 flex-1">
-          <p className="label-eyebrow text-[var(--color-primary-accessible)]">Underlying rows</p>
-          <h2 id="report-detail-heading" className="mt-0.5 text-sm font-semibold text-charcoal">
-            {sheet.name}
+          <h2 id="report-detail-heading" className="section-title truncate">
+            Rows: {sheet.name}
           </h2>
         </div>
         <span className="text-xs tabular-nums text-neutral-500">
@@ -138,7 +137,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
                               className={`interactive label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-charcoal ${numeric ? 'justify-end' : 'justify-start'}`}
                             >
                               {column.label}
-                              <span aria-hidden className={`text-3xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300'}`}>
+                              <span aria-hidden className={`text-xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300'}`}>
                                 {active && sort.direction === 'desc' ? '▼' : '▲'}
                               </span>
                             </button>

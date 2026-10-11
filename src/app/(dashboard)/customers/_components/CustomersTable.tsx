@@ -1,94 +1,68 @@
 'use client';
 
 import { Fragment } from 'react';
-import { displaySalesperson } from '@/lib/salesperson';
-import AgreementDetail from './AgreementDetail';
-import CustomersTableHead from './CustomersTableHead';
-import { fmtDate } from './format';
+import { TD, TruncCell, rowToggleProps } from '@/components/ui/table';
+import { displayPerson } from '@/lib/format/person';
+import { cn } from '@/lib/utils';
+import CustomerExpandedRow from './CustomerExpandedRow';
+import CustomersTableHead, { CODE_COL } from './CustomersTableHead';
+import RegNosCell from './RegNosCell';
+import { dateOrDash } from './format';
 import type { Customer, CustomerExpansion } from './types';
 
 interface CustomersTableProps extends CustomerExpansion {
   customers: Customer[];
 }
 
+const ROW_FOCUS = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-primary)]';
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg className={cn('size-3 shrink-0 text-neutral-400 transition-transform', open && 'rotate-90')} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+
+function CustomerRow({ customer: c, expanded, onToggle }: { customer: Customer; expanded: boolean; onToggle: () => void }) {
+  return (
+    <tr
+      className={cn('cursor-pointer transition-colors', ROW_FOCUS, expanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30')}
+      {...rowToggleProps(expanded, onToggle)}
+    >
+      <td className={TD}>
+        <span className="flex items-center gap-1.5">
+          <Chevron open={expanded} />
+          <TruncCell text={c.name} className="max-w-[12rem] font-semibold text-charcoal xl:max-w-[14rem]" />
+        </span>
+        <span className="block whitespace-nowrap pl-[18px] text-xs tabular-nums text-neutral-500 xl:hidden">{c.code}</span>
+      </td>
+      <td className={cn(TD, 'text-neutral-700')}><RegNosCell raw={c.assetRegistrationNos} /></td>
+      <td className={cn(TD, CODE_COL, 'whitespace-nowrap tabular-nums text-neutral-500')}>{c.code}</td>
+      <td className={cn(TD, 'text-right font-semibold tabular-nums text-charcoal')}>{c.agreementCount}</td>
+      <td className={cn(TD, 'text-neutral-600')}><TruncCell text={displayPerson(c.salesman)} className="max-w-[10rem] xl:max-w-[12rem]" /></td>
+      <td className={cn(TD, 'whitespace-nowrap tabular-nums text-neutral-600')}>{dateOrDash(c.latestEnd)}</td>
+    </tr>
+  );
+}
+
 /**
- * Desktop table view — gold list-page header band.
- * rt-scroll: paints edge shadow when content overflows.
- * rt-sticky-first: pins the Customer Name column at the left.
+ * Desktop table view. Rows expand in place to show customer info and
+ * agreements. rt-sticky-first pins the customer column when the table
+ * scrolls horizontally on narrow screens (opaque cell background).
  */
 export default function CustomersTable({ customers, expandedId, expandedCode, onToggle }: CustomersTableProps) {
   return (
-    <div className="crm-list-table hidden md:block rt-scroll rt-sticky-first">
+    <div className="crm-list-table rt-scroll rt-sticky-first hidden md:block">
       <table className="w-full text-sm">
         <CustomersTableHead />
         <tbody className="divide-y divide-neutral-100">
           {customers.map((c) => {
-            const isExpanded = expandedId === c.id;
-
+            const expanded = expandedId === c.id;
             return (
               <Fragment key={c.id}>
-                <tr
-                  className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
-                  tabIndex={0}
-                  onClick={() => onToggle(c)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onToggle(c);
-                    }
-                  }}
-                >
-                  <td className="px-4 py-2.5">
-                    <span className="flex items-center gap-1.5">
-                      <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                      <span className="font-semibold text-charcoal">{c.name || '—'}</span>
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-neutral-600 max-w-[140px] truncate" title={c.assetRegistrationNos || ''}>{c.assetRegistrationNos || '—'}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-neutral-500">{c.code}</td>
-                  <td className="px-4 py-2.5">
-                    <span className="inline-block rounded-md bg-[var(--status-info-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-info-fg)]">{c.agreementCount}</span>
-                  </td>
-                  <td className="px-4 py-2.5 text-neutral-600">{displaySalesperson(c.salesman)}</td>
-                  <td className="px-4 py-2.5 text-neutral-500 text-xs">{fmtDate(c.latestEnd)}</td>
-                </tr>
-
-                {isExpanded && (
-                  <tr>
-                    <td colSpan={6} className="p-0">
-                      <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
-                        <div className="grid gap-4 lg:grid-cols-3">
-                          {/* Customer Info — 1 col */}
-                          <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                            <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                              <h4 className="text-xs font-semibold text-charcoal">Customer Information</h4>
-                            </div>
-                            <div className="px-4 py-3 space-y-2 text-xs">
-                              <div><span className="text-xs text-neutral-500">Code</span><p className="font-mono text-charcoal mt-0.5">{c.code}</p></div>
-                              <div><span className="text-xs text-neutral-500">Name</span><p className="text-charcoal mt-0.5 font-semibold">{c.name || '—'}</p></div>
-                              <div><span className="text-xs text-neutral-500">Address</span><p className="text-neutral-700 mt-0.5">{c.address || '—'}</p></div>
-                              <div><span className="text-xs text-neutral-500">Phone</span><p className="text-neutral-700 mt-0.5">{c.phone || '—'}</p></div>
-                              <div><span className="text-xs text-neutral-500">Email</span><p className="text-neutral-700 mt-0.5">{c.email || '—'}</p></div>
-                              <div><span className="text-xs text-neutral-500">Salesperson</span><p className="text-neutral-700 mt-0.5">{displaySalesperson(c.salesman)}</p></div>
-                              <div><span className="text-xs text-neutral-500">First Contract</span><p className="text-neutral-700 mt-0.5">{fmtDate(c.earliestStart)}</p></div>
-                              <div><span className="text-xs text-neutral-500">Latest End</span><p className="text-neutral-700 mt-0.5">{fmtDate(c.latestEnd)}</p></div>
-                            </div>
-                          </div>
-
-                          {/* Agreements — 2 cols */}
-                          <div className="lg:col-span-2 rounded-lg border border-neutral-200 overflow-hidden">
-                            <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                              <h4 className="text-xs font-semibold text-charcoal">Active Agreements ({c.agreementCount})</h4>
-                            </div>
-                            <div className="px-4 py-3">
-                              {expandedCode && <AgreementDetail code={expandedCode} />}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                )}
+                <CustomerRow customer={c} expanded={expanded} onToggle={() => onToggle(c)} />
+                {expanded && <CustomerExpandedRow customer={c} code={expandedCode} />}
               </Fragment>
             );
           })}

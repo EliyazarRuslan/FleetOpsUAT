@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useId } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/textarea';
-import { toast } from '@/components/ui/Toast';
+import { RowActions } from '@/components/ui/table';
 import ApprovalCardSummary from './ApprovalCardSummary';
 import ApprovalHistory from './ApprovalHistory';
 import RejectReasonDialog from './RejectReasonDialog';
-import { MY_APPROVALS_KEY } from '../_lib/query-keys';
+import { itemTitle } from './approvalCard.helpers';
+import { useApprovalDecision } from './useApprovalDecision';
 
 /** A pending approval item. Mirrors src/server/workflow/types.ts's PendingItem. */
 export interface PendingItem {
@@ -40,13 +40,12 @@ interface ApprovalQueueCardProps {
 }
 
 /**
- * A single pending approval. Exposes Approve (with optional inline comment) and
- * Reject (modal with a required reason). On success it toasts and invalidates
- * the my-approvals query so the item drops out of the queue. A disclosure
- * reveals the workflow history, which only fetches once opened.
+ * A single pending approval, laid out as a full-width row. Approve is the one
+ * visible action; Reject (modal with a required reason), the optional approval
+ * note and the workflow history sit behind "⋮". History only fetches once
+ * opened.
  */
 export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
-  const queryClient = useQueryClient();
   const [showComment, setShowComment] = useState(false);
   const [comment, setComment] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -56,6 +55,13 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
 
   const reasonId = useId();
   const reasonFieldId = `${reasonId}-reason`;
+  const noteFieldId = `${reasonId}-note`;
+
+  const { approve, reject, busy } = useApprovalDecision(item.instanceId, () => {
+    setRejectOpen(false);
+    setReason('');
+    setReasonError(null);
+  });
 
   // Move focus to the reason field. Looked up by id so we don't depend on the
   // Textarea primitive forwarding a ref (it doesn't declare one). Dialog focuses
@@ -64,60 +70,6 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
     const el = document.getElementById(reasonFieldId) as HTMLTextAreaElement | null;
     el?.focus();
   };
-
-  const approveMutation = useMutation({
-    mutationFn: async () => {
-      const trimmed = comment.trim();
-      const res = await fetch(`/api/workflow/instances/${item.instanceId}/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(trimmed ? { comment: trimmed } : {}),
-      });
-      if (!res.ok) {
-        const j = await res.json().catch(() => null);
-        throw new Error((j as { error?: string } | null)?.error || 'Failed to approve');
-      }
-      const json = await res.json();
-      if (!json?.success) throw new Error(json?.error || 'Failed to approve');
-      return json;
-    },
-    onSuccess: () => {
-      toast.success('Approved');
-      queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
-    },
-    onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to approve');
-    },
-  });
-
-  const rejectMutation = useMutation({
-    mutationFn: async (rejectReason: string) => {
-      const res = await fetch(`/api/workflow/instances/${item.instanceId}/reject`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: rejectReason }),
-      });
-      if (!res.ok) {
-        const j = await res.json().catch(() => null);
-        throw new Error((j as { error?: string } | null)?.error || 'Failed to reject');
-      }
-      const json = await res.json();
-      if (!json?.success) throw new Error(json?.error || 'Failed to reject');
-      return json;
-    },
-    onSuccess: () => {
-      toast.success('Rejected');
-      setRejectOpen(false);
-      setReason('');
-      setReasonError(null);
-      queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
-    },
-    onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to reject');
-    },
-  });
-
-  const busy = approveMutation.isPending || rejectMutation.isPending;
 
   const handleRejectSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,45 +80,58 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
       return;
     }
     setReasonError(null);
-    rejectMutation.mutate(trimmed);
+    reject.mutate(trimmed);
   };
 
   const closeReject = () => {
-    if (rejectMutation.isPending) return;
+    if (reject.isPending) return;
     setRejectOpen(false);
     setReasonError(null);
   };
 
-  return (
-    <article className="card group p-4 transition-shadow hover:shadow-md">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <ApprovalCardSummary item={item} />
+  // Removing the note clears it, so a hidden note is never sent with Approve.
+  const toggleNote = () => {
+    if (showComment) setComment('');
+    setShowComment(!showComment);
+  };
 
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            variant="command"
-            size="sm"
-            onClick={() => setRejectOpen(true)}
-            disabled={busy}
-          >
-            Reject
-          </Button>
+  const title = itemTitle(item);
+
+  return (
+    <article className="card p-4" aria-label={title}>
+      <div className="flex items-start gap-4">
+        <ApprovalCardSummary item={item} />
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button
             variant="primary"
             size="sm"
-            onClick={() => approveMutation.mutate()}
-            loading={approveMutation.isPending}
+            onClick={() => approve.mutate(comment)}
+            loading={approve.isPending}
             disabled={busy}
           >
             Approve
           </Button>
+          <RowActions
+            ariaLabel={`More actions for ${title}`}
+            items={[
+              { label: 'Reject', onClick: () => setRejectOpen(true), disabled: busy, danger: true },
+              {
+                label: showComment ? 'Remove approval note' : 'Add approval note',
+                onClick: toggleNote,
+                disabled: busy,
+                separated: true,
+              },
+              { label: historyOpen ? 'Hide history' : 'View history', onClick: () => setHistoryOpen((v) => !v) },
+            ]}
+          />
         </div>
       </div>
 
-      {/* Optional approval comment — opt-in to keep the resting card uncluttered. */}
-      <div className="mt-3">
-        {showComment ? (
+      {/* Optional approval note — opt-in to keep the resting row uncluttered. */}
+      {showComment && (
+        <div className="mt-3">
           <Textarea
+            id={noteFieldId}
             label="Approval note (optional)"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
@@ -174,45 +139,16 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
             placeholder="Add an optional note for the record…"
             disabled={busy}
           />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowComment(true)}
-            className="text-xs font-medium text-neutral-500 underline-offset-2 hover:text-[var(--color-primary-dark)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1 rounded"
-          >
-            + Add approval note
-          </button>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* History disclosure */}
-      <div className="mt-3 border-t border-neutral-100 pt-3">
-        <button
-          type="button"
-          onClick={() => setHistoryOpen((v) => !v)}
-          aria-expanded={historyOpen}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 transition-colors hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1 rounded"
-        >
-          <svg
-            className={`size-3.5 transition-transform ${historyOpen ? 'rotate-90' : ''}`}
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-            aria-hidden
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-          </svg>
-          {historyOpen ? 'Hide history' : 'View history'}
-        </button>
-        {historyOpen && (
-          <div className="mt-3">
-            <ApprovalHistory instanceId={item.instanceId} enabled={historyOpen} />
-          </div>
-        )}
-      </div>
+      {historyOpen && (
+        <div className="mt-3 border-t border-[var(--color-warm-border)] pt-3">
+          <h3 className="mb-2 text-sm font-semibold text-charcoal">History</h3>
+          <ApprovalHistory instanceId={item.instanceId} enabled={historyOpen} />
+        </div>
+      )}
 
-      {/* Reject reason modal */}
       <RejectReasonDialog
         item={item}
         open={rejectOpen}
@@ -220,7 +156,7 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
         reasonFieldId={reasonFieldId}
         reason={reason}
         reasonError={reasonError}
-        pending={rejectMutation.isPending}
+        pending={reject.isPending}
         onReasonChange={(value) => {
           setReason(value);
           if (reasonError) setReasonError(null);

@@ -165,7 +165,7 @@ export interface IncentiveTypeRow {
   active: boolean;
 }
 
-export const DOW_LABELS = ['', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
+export const DOW_LABELS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 export async function putAdjustment(body: Record<string, unknown>): Promise<void> {
   const res = await fetch('/api/incentives/timesheet/adjustment', {

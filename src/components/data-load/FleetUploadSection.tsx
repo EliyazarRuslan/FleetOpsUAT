@@ -39,7 +39,7 @@ interface CommitData {
   keptManualServicing?: string[];
 }
 
-const STEP_LABELS = ['Upload', 'Map & Preview', 'Result'] as const;
+const STEP_LABELS = ['Upload', 'Map & preview', 'Result'] as const;
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 
@@ -197,8 +197,7 @@ export default function FleetUploadSection() {
 
   return (
     <SettingsSection
-      eyebrow="Integrations"
-      title="Fleet Excel Upload"
+      title="Fleet Excel upload"
       description="Upload a vehicle spreadsheet, map its columns to fleet fields, then import. New vehicles are created and existing ones updated by vehicle number."
       actions={
         <Button

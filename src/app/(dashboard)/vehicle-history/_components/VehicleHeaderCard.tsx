@@ -2,7 +2,7 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { formatDay } from '../_lib/format';
+import { fmtDate } from '@/lib/format/date';
 import type { VehicleHistorySummary } from '../_lib/types';
 
 interface VehicleHeaderCardProps {
@@ -26,12 +26,8 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
       <div className="px-5 py-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
-              Vehicle
-            </p>
-
-            <div className="mt-1.5 flex flex-wrap items-center gap-3">
-              <h2 className="text-tabular text-2xl font-semibold tracking-tight text-charcoal">{vehicleNumber}</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="whitespace-nowrap text-2xl font-semibold tabular-nums text-charcoal">{vehicleNumber}</h2>
               {vehicle?.status && <StatusBadge status={vehicle.status} />}
             </div>
 
@@ -60,7 +56,7 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
             <span>
               <span className="text-tabular font-semibold text-charcoal">{summary?.totalEvents ?? 0}</span> events reported by summary{summary?.failedSources?.length ? ' · incomplete' : ''}
             </span>
-            {summary?.firstEventAt && <span>since {formatDay(summary.firstEventAt)}</span>}
+            {summary?.firstEventAt && <span>since {fmtDate(summary.firstEventAt, '—')}</span>}
           </>
         )}
       </div>

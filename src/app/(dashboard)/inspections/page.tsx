@@ -15,9 +15,11 @@ import Select from '@/components/ui/Select';
 import Modal from '@/components/ui/modal';
 import EmptyState from '@/components/ui/EmptyState';
 import ExportButton from '@/components/ui/ExportButton';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
+import { PlateCell } from '@/components/ui/table';
 import { formatDate } from '@/lib/utils';
-import { statusLabel, statusTone, typeLabel, typeTone } from './_lib/badges';
+import { typeLabel, typeTone } from './_lib/badges';
 
 interface Inspection {
   [key: string]: unknown;
@@ -43,16 +45,16 @@ interface PaginationData {
 }
 
 const typeOptions = [
-  { label: 'All Types', value: '' },
-  { label: 'Pre-Rental', value: 'pre_rental' },
-  { label: 'Post-Return', value: 'post_return' },
-  { label: 'Ad-Hoc', value: 'ad_hoc' },
+  { label: 'All types', value: '' },
+  { label: 'Pre-rental', value: 'pre_rental' },
+  { label: 'Post-return', value: 'post_return' },
+  { label: 'Ad hoc', value: 'ad_hoc' },
 ];
 
 const statusOptions = [
-  { label: 'All Statuses', value: '' },
+  { label: 'All statuses', value: '' },
   { label: 'Draft', value: 'draft' },
-  { label: 'In Progress', value: 'in_progress' },
+  { label: 'In progress', value: 'in_progress' },
   { label: 'Submitted', value: 'submitted' },
   { label: 'Reviewed', value: 'reviewed' },
   { label: 'Approved', value: 'approved' },
@@ -162,12 +164,12 @@ export default function InspectionsPage() {
       key: 'vehicle_assetnum',
       header: 'Vehicle',
       sortable: true,
-      cell: (row) => <span className="font-bold text-sm">{row.vehicle_assetnum}</span>,
+      cell: (row) => <PlateCell plate={row.vehicle_assetnum} className="text-sm font-bold" />,
     },
     {
       key: 'vehicle_regno',
-      header: 'Reg No',
-      cell: (row) => <span className="text-sm font-medium">{row.vehicle_regno || '-'}</span>,
+      header: 'Reg no',
+      cell: (row) => <PlateCell plate={row.vehicle_regno} className="text-sm" />,
     },
     {
       key: 'inspection_type',
@@ -182,9 +184,7 @@ export default function InspectionsPage() {
       key: 'status',
       header: 'Status',
       cell: (row) => (
-        <StatusBadge tone={statusTone(row.status)} size="sm">
-          {statusLabel(row.status)}
-        </StatusBadge>
+        <StatusBadge status={row.status} size="sm" />
       ),
     },
     {
@@ -196,7 +196,7 @@ export default function InspectionsPage() {
       key: 'inspection_date',
       header: 'Date',
       sortable: true,
-      cell: (row) => <span className="text-sm font-medium">{formatDate(row.inspection_date)}</span>,
+      cell: (row) => <span className="whitespace-nowrap text-sm font-medium tabular-nums">{formatDate(row.inspection_date)}</span>,
     },
     {
       key: 'mileage_reading',
@@ -220,13 +220,13 @@ export default function InspectionsPage() {
   ];
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <Page>
       <PageHeader
         title="Inspections"
         actions={
           <>
             <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} />
-            <Button onClick={() => setShowCreate(true)}>New Inspection</Button>
+            <Button onClick={() => setShowCreate(true)}>New inspection</Button>
           </>
         }
       />
@@ -234,7 +234,7 @@ export default function InspectionsPage() {
       {/* Filters */}
       <div className="space-y-2">
         <Input
-          placeholder="Search vehicle assetnum or reg no..."
+          placeholder="Search vehicle assetnum or reg no…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -298,9 +298,7 @@ export default function InspectionsPage() {
                     <p className="font-bold text-primary-accessible text-sm">#{row.id}</p>
                     <p className="text-xs font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
                   </div>
-                  <StatusBadge tone={statusTone(row.status)} size="sm">
-                    {statusLabel(row.status)}
-                  </StatusBadge>
+                  <StatusBadge status={row.status} size="sm" />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge tone={typeTone(row.inspection_type)} size="sm">
@@ -349,7 +347,7 @@ export default function InspectionsPage() {
       )}
 
       {/* FAB for mobile */}
-      <FAB label="New Inspection" onClick={() => setShowCreate(true)} />
+      <FAB label="New inspection" onClick={() => setShowCreate(true)} />
 
       {/* Create Modal */}
       {showCreate && (
@@ -361,7 +359,7 @@ export default function InspectionsPage() {
           }}
         />
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -383,7 +381,7 @@ function CreateInspectionModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.vehicle_regno.trim()) {
-      setError('Vehicle Reg No is required');
+      setError('Vehicle reg no is required');
       return;
     }
 
@@ -423,7 +421,7 @@ function CreateInspectionModal({
   };
 
   return (
-    <Modal open={true} onClose={onClose} title="New Inspection" size="md">
+    <Modal open={true} onClose={onClose} title="New inspection" size="md">
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-sm font-medium text-red-700">
@@ -432,7 +430,7 @@ function CreateInspectionModal({
         )}
 
         <Input
-          label="Vehicle Reg No"
+          label="Vehicle reg no"
           required
           value={form.vehicle_regno}
           onChange={(e) => setForm(prev => ({ ...prev, vehicle_regno: e.target.value.toUpperCase() }))}
@@ -441,14 +439,14 @@ function CreateInspectionModal({
         />
 
         <Select
-          label="Inspection Type"
+          label="Inspection type"
           required
           value={form.inspection_type}
           onChange={(e) => setForm(prev => ({ ...prev, inspection_type: e.target.value }))}
           options={[
-            { label: 'Pre-Rental', value: 'pre_rental' },
-            { label: 'Post-Return', value: 'post_return' },
-            { label: 'Ad-Hoc', value: 'ad_hoc' },
+            { label: 'Pre-rental', value: 'pre_rental' },
+            { label: 'Post-return', value: 'post_return' },
+            { label: 'Ad hoc', value: 'ad_hoc' },
           ]}
           className="text-sm font-medium"
         />

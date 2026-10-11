@@ -1,6 +1,6 @@
 'use client';
 
-import StatCard from '@/components/ui/StatCard';
+import StatStrip from '@/components/ui/stat/StatStrip';
 import { formatCurrency } from '@/lib/utils';
 
 export interface QuotationStatsValues {
@@ -10,13 +10,36 @@ export interface QuotationStatsValues {
   totalValue: number;
 }
 
+const PENDING_NOTE = 'Includes legacy pending records';
+
+/** Keyboard-reachable info icon; the note lives in the tooltip, not on the page. */
+function PendingInfo() {
+  return (
+    <span
+      role="img"
+      tabIndex={0}
+      title={PENDING_NOTE}
+      aria-label={PENDING_NOTE}
+      className="inline-flex rounded-full text-neutral-400 hover:text-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+    >
+      <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+        <circle cx="12" cy="12" r="9" strokeWidth={2} />
+        <path strokeLinecap="round" strokeWidth={2} d="M12 11v5M12 8h.01" />
+      </svg>
+    </span>
+  );
+}
+
+/** Figures for the quotations on the current page; hidden when all zero. */
 export default function QuotationStats({ stats }: { stats: QuotationStatsValues }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <StatCard title="Total" value={stats.total} icon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" color="blue" />
-      <StatCard title="Pending Approval" value={stats.pending} icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" color="yellow" />
-      <StatCard title="Approved" value={stats.approved} icon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" color="green" />
-      <StatCard title="Total Value" value={formatCurrency(stats.totalValue)} icon="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" color="orange" />
-    </div>
+    <StatStrip
+      items={[
+        { label: 'Total', value: stats.total },
+        { label: 'Pending approval', value: stats.pending, tone: 'warning', sub: <PendingInfo /> },
+        { label: 'Approved', value: stats.approved, tone: 'success' },
+        { label: 'Total value', value: formatCurrency(stats.totalValue) },
+      ]}
+    />
   );
 }

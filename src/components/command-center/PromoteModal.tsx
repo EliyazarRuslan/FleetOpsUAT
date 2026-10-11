@@ -116,12 +116,9 @@ export default function PromoteModal({
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
       >
-        <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Promote · Wait List
-          </p>
-          <h2 id="promote-modal-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
-            {vehicleNumber || 'Job'}
+        <div className="border-b border-[var(--color-warm-border)] bg-white px-5 py-4 text-charcoal">
+          <h2 id="promote-modal-title" className="text-lg font-semibold">
+            Promote <span className="tabular-nums">{vehicleNumber || 'job'}</span> to a slot
           </h2>
         </div>
 
@@ -145,8 +142,8 @@ export default function PromoteModal({
               ))}
             </div>
             <div className="mt-2">
-              <label className="flex items-center gap-2 rounded-md border border-neutral-200 px-3 py-2 text-xs text-neutral-600 focus-within:border-[var(--color-primary)]">
-                <span className="font-semibold uppercase tracking-label text-[var(--color-gb-ink-soft)]">Pick date</span>
+              <label className="flex items-center gap-2 rounded-md border border-neutral-200 px-3 py-2 text-xs text-neutral-600 focus-within:border-[var(--color-primary)] focus-within:ring-2 focus-within:ring-[var(--color-primary)]/30">
+                <span className="font-semibold text-[var(--color-gb-ink-soft)]">Pick date</span>
                 <input
                   type="date"
                   value={date}
@@ -154,10 +151,10 @@ export default function PromoteModal({
                   onChange={(e) => {
                     if (e.target.value) setDate(e.target.value);
                   }}
-                  className="flex-1 bg-transparent text-sm text-charcoal outline-none font-mono"
+                  className="flex-1 bg-transparent text-sm text-charcoal outline-none tabular-nums"
                 />
                 {date !== todayIso && date !== tomorrowIso && (
-                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
+                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-xs font-bold text-[var(--color-primary-dark)]">
                     Custom
                   </span>
                 )}
@@ -207,7 +204,7 @@ export default function PromoteModal({
                     }`}
                   >
                     <span>{m.label}</span>
-                    <span className={`font-mono text-xs ${statusClass}`}>
+                    <span className={`tabular-nums text-xs ${statusClass}`}>
                       {statusLabel}
                     </span>
                   </button>
@@ -232,9 +229,9 @@ export default function PromoteModal({
                 rows={2}
                 required
                 placeholder="e.g. Customer arrived late, workshop accepted"
-                className="mt-1 w-full resize-none rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
+                className="mt-1 w-full resize-none rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-sm text-charcoal outline-none focus:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-charcoal/20"
               />
-              <p className="mt-1 text-3xs text-neutral-500">Recorded in the audit trail.</p>
+              <p className="mt-1 text-xs text-neutral-500">Recorded in the audit trail.</p>
             </div>
           )}
 

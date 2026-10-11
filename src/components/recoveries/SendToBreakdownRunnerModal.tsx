@@ -178,10 +178,10 @@ export default function SendToBreakdownRunnerModal({
         <div className="space-y-4 p-5">
           <div>
             <label
-              className="label-section mb-1 block text-[var(--color-gb-ink-soft)]"
+              className="mb-1 block text-xs font-semibold text-[var(--color-gb-ink-soft)]"
               htmlFor="breakdown-runner-name"
             >
-              CCR/SRT Name
+              CCR/SRT name
             </label>
             <select
               id="breakdown-runner-name"
@@ -203,10 +203,10 @@ export default function SendToBreakdownRunnerModal({
 
           <div>
             <label
-              className="label-section mb-1 block text-[var(--color-gb-ink-soft)]"
+              className="mb-1 block text-xs font-semibold text-[var(--color-gb-ink-soft)]"
               htmlFor="breakdown-runner-phone"
             >
-              CCR/SRT Phone
+              CCR/SRT phone
             </label>
             <input
               id="breakdown-runner-phone"
@@ -215,7 +215,7 @@ export default function SendToBreakdownRunnerModal({
               value={runnerPhone}
               onChange={(e) => setRunnerPhone(e.target.value)}
               placeholder="+65 8123 4567"
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 font-mono text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 tabular-nums text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
               autoComplete="off"
               disabled={submitting}
             />
@@ -264,25 +264,19 @@ export default function SendToBreakdownRunnerModal({
   return createPortal(modal, document.body);
 }
 
-/** Red header — breakdown urgency (vs. the gold detailing header). */
+/** Modal header: plate in the title, customer and severity beneath. */
 function BreakdownRunnerHeader({
   vehicleNumber,
   customerName,
   severity,
 }: Pick<Props, 'vehicleNumber' | 'customerName' | 'severity'>) {
   return (
-    <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-        Send to CCR/SRT · Breakdown
-      </p>
-      <h2
-        id="send-breakdown-runner-title"
-        className="font-display mt-1 text-xl font-semibold tracking-tight"
-      >
-        {vehicleNumber || 'Breakdown case'}
+    <div className="border-b border-[var(--color-warm-border)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
+      <h2 id="send-breakdown-runner-title" className="text-xl font-semibold">
+        Send to CCR/SRT · {vehicleNumber || 'Breakdown case'}
       </h2>
       {customerName && (
-        <p className="mt-0.5 text-xs text-neutral-300">
+        <p className="mt-0.5 text-sm text-neutral-500">
           Customer: {customerName}
           {severity ? ` · Severity: ${severity}` : ''}
         </p>
@@ -295,7 +289,7 @@ function BreakdownRunnerHeader({
 function PhoneValidityHint({ phone, valid }: { phone: string; valid: boolean }) {
   if (!phone || valid) return null;
   return (
-    <p className="mt-1 text-2xs text-[var(--color-gb-alert)]">
+    <p className="mt-1 text-xs text-[var(--color-gb-alert)]">
       Enter at least 8 digits (country code + number).
     </p>
   );

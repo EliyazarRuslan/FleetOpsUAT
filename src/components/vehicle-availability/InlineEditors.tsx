@@ -37,7 +37,7 @@ export function StatusSelect({ row, value, onSave, disabled = false }: EditorPro
         const next = e.target.value;
         if (next && next !== current) onSave(row.id, 'status', next);
       }}
-      className={`h-6 w-full max-w-[12rem] rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${toneClasses}`}
+      className={`h-6 w-full min-w-max rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${toneClasses}`}
     >
       {!current && <option value="">—</option>}
       {AVAILABILITY_STATUS_OPTIONS.map((s) => (

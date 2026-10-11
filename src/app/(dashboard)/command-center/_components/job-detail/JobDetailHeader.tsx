@@ -48,7 +48,7 @@ export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, hand
           aria-label={`Status for ${vehicleNumber || 'job'}`}
           value={j.status}
           onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-          className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${statusTintClass(j.status)}`}
+          className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${statusTintClass(j.status)}`}
         >
           {/* Statuses outside the standard cycle (e.g. READY_RETURN) still
               need a visible option, else the select misreports the value. */}

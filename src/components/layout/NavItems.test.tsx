@@ -6,8 +6,8 @@ import { NavList } from './NavItems';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/fleet' }));
 vi.mock('./useVisibleNav', () => ({ useVisibleNav: () => [
-  { href: '/fleet', label: 'Fleet', icon: '', group: 'core' },
-  { href: '/workshop', label: 'Workshop', icon: '', group: 'operations' },
+  { href: '/fleet', label: 'Fleet', icon: '', group: 'fleet' },
+  { href: '/workshop', label: 'Workshop', icon: '', group: 'today' },
 ] }));
 beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -23,7 +23,7 @@ describe('navigation discovery', () => {
   });
   it('reveals a search match in a collapsed group, then restores collapse', () => {
     render(<NavList userRoles={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Operations' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.queryByRole('link', { name: 'Workshop' })).toBeNull();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' WORK ' } });
     expect(screen.getByRole('link', { name: 'Workshop' })).toBeTruthy();

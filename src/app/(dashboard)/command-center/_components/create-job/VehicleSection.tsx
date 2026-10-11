@@ -30,9 +30,9 @@ export default function VehicleSection({ form, set, lookupState, onLookup }: Veh
             inputCls={INPUT_CLS}
             required
           />
-          {lookupState === 'loading' && <p className="mt-1 text-2xs text-neutral-400">Looking up fleet record…</p>}
-          {lookupState === 'hit' && <p className="mt-1 text-2xs text-emerald-600">Fleet record found — details filled in.</p>}
-          {lookupState === 'miss' && <p className="mt-1 text-2xs text-neutral-400">No fleet record for this plate.</p>}
+          {lookupState === 'loading' && <p className="mt-1 text-xs text-neutral-400">Looking up fleet record…</p>}
+          {lookupState === 'hit' && <p className="mt-1 text-xs text-emerald-600">Fleet record found — details filled in.</p>}
+          {lookupState === 'miss' && <p className="mt-1 text-xs text-neutral-400">No fleet record for this plate.</p>}
         </div>
         <div>
           <label className={LABEL_CLS} htmlFor="cj-vehicleModel">Vehicle Model</label>

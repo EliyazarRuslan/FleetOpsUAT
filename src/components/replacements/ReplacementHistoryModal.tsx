@@ -6,7 +6,7 @@ import Dialog from '@/components/ui/Dialog';
 import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
-import { formatDate } from '@/lib/utils';
+import { fmtDateTime } from '@/lib/format/date';
 import { parseReplacementReason } from '@/lib/replacementReasons';
 
 interface ReplacementEvent {
@@ -56,12 +56,6 @@ function useDebounced(value: string, delay = 350): string {
   return debounced;
 }
 
-function formatDateTime(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return `${formatDate(iso)} · ${d.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}`;
-}
 
 function durationDays(startIso: string | null, endIso: string | null): string {
   if (!startIso) return '';
@@ -125,13 +119,13 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <span className="text-xs text-neutral-500 truncate">· {ev.makeModel}</span>
                   )}
                   {ev.isActive && (
-                    <span className="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-2xs font-semibold">
+                    <span className="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-xs font-semibold">
                       Active
                     </span>
                   )}
                   {ev.isLegacy && (
                     <span
-                      className="inline-block rounded-full bg-neutral-100 text-neutral-600 px-2 py-0.5 text-2xs font-semibold"
+                      className="inline-block rounded-full bg-neutral-100 text-neutral-600 px-2 py-0.5 text-xs font-semibold"
                       title="Pre-audit record — timestamp derived from Date Out"
                     >
                       Legacy
@@ -149,7 +143,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                 <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div className="flex gap-1.5 min-w-0">
                     <dt className="text-neutral-400 shrink-0">Assigned:</dt>
-                    <dd className="text-neutral-700 truncate">{formatDateTime(ev.assignedAt)}</dd>
+                    <dd className="text-neutral-700 truncate">{fmtDateTime(ev.assignedAt, '—')}</dd>
                   </div>
                   <div className="flex gap-1.5 min-w-0">
                     <dt className="text-neutral-400 shrink-0">
@@ -158,7 +152,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <dd className="text-neutral-700 truncate">
                       {ev.isActive
                         ? durationDays(ev.assignedAt, null)
-                        : formatDateTime(ev.releasedAt)}
+                        : fmtDateTime(ev.releasedAt, '—')}
                       {!ev.isActive && ev.assignedAt && ev.releasedAt && (
                         <span className="text-neutral-400 ml-1">
                           ({durationDays(ev.assignedAt, ev.releasedAt)})

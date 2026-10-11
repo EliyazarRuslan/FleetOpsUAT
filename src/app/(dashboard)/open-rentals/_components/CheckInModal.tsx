@@ -105,7 +105,7 @@ export default function CheckInModal({
       header={
         <div>
           <p className="text-base font-semibold text-charcoal">
-            {moveToIdle ? 'Close Rental — Check In' : 'Check In Vehicle'}
+            {moveToIdle ? 'Close rental — check in' : 'Check in vehicle'}
           </p>
           <p className="mt-0.5 text-xs text-neutral-500">{vehicleNumber ?? '—'}</p>
         </div>
@@ -119,7 +119,7 @@ export default function CheckInModal({
             disabled={!vehicleNumber || !canConfirm}
             title={canConfirm ? undefined : 'Not permitted for your role'}
           >
-            {moveToIdle ? 'Confirm Close Rental' : 'Confirm Check In'}
+            {moveToIdle ? 'Confirm close rental' : 'Confirm check in'}
           </Button>
         </div>
       }

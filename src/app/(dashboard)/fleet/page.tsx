@@ -2,8 +2,10 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
-import FleetTabBar from '@/components/fleet/tabs/FleetTabBar';
+import Tabs from '@/components/ui/tabs';
+import { fleetTabItems } from '@/components/fleet/tabs/TabConfig';
 import {
   DEFAULT_FLEET_TAB,
   isFleetTabId,
@@ -12,12 +14,27 @@ import {
   saveFleetTab,
 } from '@/components/fleet/tabs/tabPersistence';
 import FleetListingTab from '@/components/fleet/tabs/FleetListingTab';
-// LtaInspectionTab replaced by GenericFleetTab with inline editing
 import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
-import VehicleMovementHistoryTab from '@/components/fleet/tabs/VehicleMovementHistoryTab';
+import { GENERIC_FLEET_TABS } from '@/components/fleet/tabs/genericFleetTabs';
 import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
-import { fmtDate } from '@/lib/dateField';
 import { hasUnsavedStagedEdits } from '@/hooks/useStagedEdits';
+import MovementTabPanel from '@/components/fleet/tabs/MovementTabPanel';
+import { useMovementLogMoved } from '@/components/fleet/tabs/useMovementLogMoved';
+
+/** The list/register tabs, framed in one card. */
+function FleetTabPanel({ tab }: { tab: string }) {
+  const generic = GENERIC_FLEET_TABS[tab];
+  return (
+    <div className="card overflow-hidden p-0">
+      {tab === 'fleet-listing' && <FleetListingTab excludeCustomer="IDLE" />}
+      {tab === 'idle-vehicle' && <FleetListingTab customerFilter="IDLE" dispatchMode="idle" />}
+      {tab === 'cce-fleet-listing' && <FleetListingTab />}
+      {/* key: each register keeps its own search/sort/page state, as before. */}
+      {generic && <GenericFleetTab key={tab} {...generic} />}
+      {tab === 'movement-history' && <MovementTabPanel />}
+    </div>
+  );
+}
 
 function FleetPageInner() {
   const router = useRouter();
@@ -40,6 +57,8 @@ function FleetPageInner() {
     });
   }, [tabParam]);
 
+  const { hiddenTabIds } = useMovementLogMoved();
+
   // Switching tabs unmounts the active tab, which would silently drop staged
   // edits — confirm first when the current tab has unsaved changes.
   const handleTabChange = (id: string) => {
@@ -56,179 +75,14 @@ function FleetPageInner() {
   };
 
   return (
-    <div className="page-container-fluid animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Fleet"
-        title="Vehicle Fleet"
-        description="Manage vehicles, inspections, servicing, and compliance across your fleet."
+        title="Fleet"
+        description="Vehicles, inspections, servicing and compliance across the fleet."
       />
-
-      <div className="pb-3">
-        <FleetTabBar activeTab={activeTab} onTabChange={handleTabChange} />
-      </div>
-
-      <div className="card overflow-hidden p-0">
-        {activeTab === 'fleet-listing' && <FleetListingTab excludeCustomer="IDLE" />}
-        {activeTab === 'idle-vehicle' && <FleetListingTab customerFilter="IDLE" dispatchMode="idle" />}
-        {activeTab === 'cce-fleet-listing' && <FleetListingTab />}
-        {activeTab === 'lta-inspection' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/lta-inspections"
-            queryKey="fleet-lta"
-            module="lta"
-            emptyTitle="No LTA inspections"
-            columns={[
-              { key: 'vehicleNumber', label: 'Vehicle' },
-              { key: 'model', label: 'Model' },
-              { key: 'status', label: 'Status', editable: true },
-              { key: 'daysLeft', label: 'Days Left' },
-              { key: 'svcDaysLeft', label: 'SVC Days' },
-              { key: 'roadTaxExpiry', label: 'Road Tax Expiry', editable: true },
-              { key: 'inspectionOpenDate', label: 'Inspection OpenDate', editable: true, type: 'date', format: fmtDate },
-              { key: 'remarks', label: 'Remarks', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'vep' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/vep"
-            queryKey="fleet-vep"
-            module="vep"
-            emptyTitle="No VEP data"
-            columns={[
-              { key: 'vehicleNumber', label: 'Vehicle' },
-              { key: 'vepStatus', label: 'VEP Status', editable: true },
-              { key: 'tagStatus', label: 'Tag Status', editable: true },
-              { key: 'jpjStatus', label: 'JPJ Status', editable: true },
-              { key: 'needInstall', label: 'Need Install', editable: true },
-              { key: 'paymentDate', label: 'Payment', editable: true, type: 'date', format: fmtDate },
-              { key: 'expiryDate', label: 'Expiry', editable: true, type: 'date', format: fmtDate },
-              { key: 'arrangeDate', label: 'Arrange Date', editable: true },
-              { key: 'remarks', label: 'Remarks', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'obu' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/obu"
-            queryKey="fleet-obu"
-            module="obu"
-            emptyTitle="No OBU data"
-            createTitle="Create OBU Record"
-            createFields={[
-              { key: 'vehicleNumber', label: 'Vehicle', required: true, placeholder: 'e.g. SNT9319B' },
-              { key: 'obuLabel', label: 'OBU Label' },
-              { key: 'installDate', label: 'Install Date', type: 'date' },
-              { key: 'installedBy', label: 'Installed By' },
-              { key: 'location', label: 'Location' },
-              { key: 'sortStatus', label: 'Status' },
-              { key: 'arrangeDate', label: 'Arrange Date', type: 'date' },
-              { key: 'cashCardReceived', label: 'Cash Card Received', type: 'date' },
-            ]}
-            columns={[
-              { key: 'vehicleNumber', label: 'Vehicle' },
-              { key: 'model', label: 'Model' },
-              { key: 'obuLabel', label: 'OBU Label', editable: true },
-              { key: 'installDate', label: 'Install Date', editable: true, type: 'date', format: fmtDate },
-              { key: 'installedBy', label: 'Installed By', editable: true },
-              { key: 'location', label: 'Location', editable: true },
-              { key: 'sortStatus', label: 'Status', editable: true },
-              { key: 'arrangeDate', label: 'Arrange Date', editable: true, type: 'date', format: fmtDate },
-              { key: 'cashCardReceived', label: 'Cash Card Received', editable: true, type: 'date', format: fmtDate },
-            ]}
-          />
-        )}
-        {activeTab === 'car-track' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/car-track"
-            queryKey="fleet-cartrack"
-            module="car-track"
-            emptyTitle="No GPS tracker data"
-            columns={[
-              { key: 'vehicle', label: 'Vehicle' },
-              { key: 'company', label: 'Company', editable: true },
-              { key: 'contractEnd', label: 'Contract End', editable: true, type: 'date', format: fmtDate },
-              { key: 'contractState', label: 'State', editable: true },
-              { key: 'clientName', label: 'Client', editable: true },
-              { key: 'remarks', label: 'Remarks', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'avp' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/avp"
-            queryKey="fleet-avp"
-            module="avp"
-            emptyTitle="No AVP data"
-            columns={[
-              { key: 'vehicle', label: 'Vehicle' },
-              { key: 'customer', label: 'Customer', editable: true },
-              { key: 'avpDue', label: 'AVP Due', editable: true, type: 'date', format: fmtDate },
-              { key: 'daysTodue', label: 'Days to Due' },
-              { key: 'vetaInstall', label: 'VETA Install', editable: true, type: 'date', format: fmtDate },
-              { key: 'cce', label: 'CCE', editable: true },
-              { key: 'action', label: 'Action', editable: true },
-              { key: 'remarks', label: 'Remarks', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'recalls' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/recalls"
-            queryKey="fleet-recalls"
-            module="recalls"
-            emptyTitle="No active recalls"
-            columns={[
-              { key: 'vehicleNo', label: 'Vehicle' },
-              { key: 'model', label: 'Model' },
-              { key: 'recallDate', label: 'Recall Date', editable: true, type: 'date', format: fmtDate },
-              { key: 'details', label: 'Details', editable: true },
-              { key: 'cce', label: 'CCE', editable: true },
-              { key: 'appointmentBooked', label: 'Appointment', editable: true },
-              { key: 'remarks', label: 'Remarks', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'cce-assignment' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/cce-assignment"
-            queryKey="fleet-cce"
-            module="cce-assignment"
-            emptyTitle="No CCE assignments"
-            columns={[
-              { key: 'sales', label: 'Sales' },
-              { key: 'cceCustomer', label: 'CCE', editable: true },
-              { key: 'backupCce', label: 'Backup CCE', editable: true },
-              { key: 'towingVendor', label: 'Towing Vendor', editable: true },
-              { key: 'towPhone', label: 'Tow Phone', editable: true },
-              { key: 'transportCode', label: 'Transport $', editable: true },
-              { key: 'conditions', label: 'Conditions', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'fmp-servicing' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/fmp"
-            queryKey="fleet-fmp"
-            module="fmp"
-            emptyTitle="No FMP data"
-            columns={[
-              { key: 'vehicleNo', label: 'Vehicle' },
-              { key: 'customer', label: 'Customer' },
-              { key: 'model', label: 'Model' },
-              { key: 'workshopFmp', label: 'Workshop FMP', editable: true },
-              { key: 'intervalMonths', label: 'Interval (Mo)', editable: true, type: 'number' },
-              { key: 'nextServiceDate', label: 'Next SVC', editable: true, type: 'date', format: fmtDate },
-              { key: 'cce', label: 'CCE', editable: true },
-              { key: 'cannotMiss', label: 'Cannot Miss', editable: true },
-              { key: 'remarks', label: 'Remarks', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'movement-history' && <VehicleMovementHistoryTab />}
-        {activeTab === 'overdue-summary' && <FleetDashboard />}
-      </div>
-    </div>
+      <Tabs items={fleetTabItems(hiddenTabIds)} value={activeTab} onChange={handleTabChange} ariaLabel="Fleet sections" />
+      {activeTab === 'overdue-summary' ? <FleetDashboard /> : <FleetTabPanel tab={activeTab} />}
+    </Page>
   );
 }
 

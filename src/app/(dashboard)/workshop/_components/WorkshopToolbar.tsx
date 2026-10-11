@@ -4,6 +4,7 @@ import { useId } from 'react';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
+import { statusLabel } from '@/lib/status/statusTone';
 import { AVAILABLE_STATUSES, GROUP_OPTIONS, type GroupBy } from './workshopJobs';
 
 interface WorkshopToolbarProps {
@@ -49,7 +50,7 @@ export default function WorkshopToolbar({
           onChange={(e) => onStatusChange(e.target.value)}
           options={[
             { label: 'All statuses', value: '' },
-            ...AVAILABLE_STATUSES.map((s) => ({ label: s.replace(/_/g, ' '), value: s })),
+            ...AVAILABLE_STATUSES.map((s) => ({ label: statusLabel(s), value: s })),
           ]}
         />
       </div>
@@ -65,7 +66,7 @@ export default function WorkshopToolbar({
             type="button"
             aria-pressed={groupBy === o.value}
             onClick={() => onGroupByChange(o.value)}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${groupBy === o.value ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'}`}
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal ${groupBy === o.value ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'}`}
           >
             {o.label}
           </button>

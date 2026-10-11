@@ -38,7 +38,7 @@ export default function SignaturesSection({
   return (
     <div className="space-y-4">
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Overall Notes</h2>
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Overall notes</h2>
         <Textarea
           value={data.overall_notes || ''}
           onChange={(e) => updateField('overall_notes', e.target.value)}
@@ -49,7 +49,7 @@ export default function SignaturesSection({
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Inspector Signature</h2>
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Inspector signature</h2>
         <SignatureCanvas
           onSave={(url) => saveSignature('inspector_signature', url)}
           existingSignature={data.inspector_signature ? `/api/files/${data.inspector_signature}` : undefined}
@@ -58,13 +58,13 @@ export default function SignaturesSection({
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Customer Signature</h2>
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Customer signature</h2>
         {data.customer_acknowledged && data.customer_signature ? (
           <div className="space-y-2">
             <div className="border border-neutral-200 rounded-lg p-4 bg-neutral-50">
               <Image src={`/api/files/${data.customer_signature}`} alt="Customer signature" width={320} height={128} unoptimized className="max-h-32 mx-auto w-auto h-auto" />
             </div>
-            <StatusBadge tone="success" size="sm">Customer Acknowledged</StatusBadge>
+            <StatusBadge tone="success" size="sm">Customer acknowledged</StatusBadge>
           </div>
         ) : (
           <SignatureCanvas

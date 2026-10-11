@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Dialog from '@/components/ui/Dialog';
 import Spinner from '@/components/ui/spinner';
+import StatusBadge from '@/components/ui/StatusBadge';
 import CompletedJobDetailSections from './CompletedJobDetailSections';
 import { detailPhase, type DetailPhase } from './completedJobDetail.format';
 import type { DetailData, DetailResponse, JobDetail } from './completedJobDetail.types';
@@ -21,16 +22,9 @@ interface Props {
 function DetailHeader({ data, job }: { data: DetailData | undefined; job: JobDetail | undefined }) {
   return (
     <div>
-      <p className="text-2xs font-semibold uppercase tracking-eyebrow text-neutral-400">
-        Completed Job
-      </p>
-      <h2 className="font-display text-lg font-bold tracking-tight text-charcoal">
+      <h2 className="flex items-center gap-2 text-lg font-semibold tabular-nums text-charcoal">
         {job?.vehicleNumber ?? 'Job detail'}
-        {data?.source === 'RECOVERY' && (
-          <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700 align-middle">
-            Recovery
-          </span>
-        )}
+        {data?.source === 'RECOVERY' && <StatusBadge tone="warning" size="sm">Recovery</StatusBadge>}
       </h2>
       {job?.vehicleModel && <p className="text-xs text-neutral-500">{job.vehicleModel}</p>}
     </div>

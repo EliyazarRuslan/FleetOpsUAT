@@ -5,6 +5,8 @@
 // to every chart without edits here. Raw rgb is retained only where we need to
 // interpolate alpha in JS (heat grid).
 
+import { fmtDate } from '@/lib/format/date';
+
 // ── Chart layout tokens ───────────────────────────────────────
 // Single source of truth for inner SVG geometry. Keep values aligned with
 // design-system spacing so future tweaks stay uniform across charts.
@@ -61,15 +63,17 @@ export const CAT_OTHER = CHART.neutral;
 export const CAT_OTHER_LABEL = 'Other';
 
 /**
- * Shared axis date formatter. Locale and timeZone are pinned so the server (UTC)
- * and the client render identical labels (SGT).
+ * Shared axis date formatter: the app date format ("9 Oct 2026") without the
+ * year, so ticks stay short ("9 Oct"). SGT and month names come from the
+ * shared helper, so server and client render identical labels.
  */
 export function formatChartDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
-  } catch {
-    return iso;
-  }
+  return fmtDate(iso, iso).replace(/ \d{4}$/, '');
+}
+
+/** Month axis label: "Oct 2026" (the app date format without the day). */
+export function formatChartMonth(iso: string): string {
+  return fmtDate(iso, iso).replace(/^\d{1,2} /, '');
 }
 
 /** Palette slot for a series index. Anything past the palette folds to neutral. */

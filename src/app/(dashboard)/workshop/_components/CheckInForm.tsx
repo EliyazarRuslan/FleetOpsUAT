@@ -18,7 +18,7 @@ interface CheckInFormProps {
   canCheckIn: boolean;
 }
 
-/** "Check-in Vehicle to Workshop" card. Draft state is owned by the page so
+/** "Check in vehicle to workshop" card. Draft state is owned by the page so
  *  values survive closing and reopening the card. */
 export default function CheckInForm({ draft, onPatch, onSubmit, onCancel, isPending, error, canCheckIn }: CheckInFormProps) {
   const wsVehicleId = useId();
@@ -29,7 +29,7 @@ export default function CheckInForm({ draft, onPatch, onSubmit, onCancel, isPend
 
   return (
     <div className="card p-5">
-      <h3 className="text-sm font-semibold text-charcoal">Check-in Vehicle to Workshop</h3>
+      <h3 className="text-sm font-semibold text-charcoal">Check in vehicle to workshop</h3>
       <form
         onSubmit={(e) => {
           // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
@@ -38,10 +38,10 @@ export default function CheckInForm({ draft, onPatch, onSubmit, onCancel, isPend
         }}
         className="mt-4 grid gap-3 grid-cols-1 sm:grid-cols-2"
       >
-        <Input id={wsVehicleId} label="Vehicle Plate" required type="text" value={draft.vehicleNumber} onChange={(e) => onPatch({ vehicleNumber: e.target.value.toUpperCase() })} placeholder="e.g. SNU8247B" />
-        <Input id={wsNameId} label="Workshop Name" required type="text" value={draft.workshopName} onChange={(e) => onPatch({ workshopName: e.target.value })} placeholder="e.g. DPS Pandan" />
-        <Select id={wsRepairTypeId} label="Repair Type" value={draft.repairType} onChange={(e) => onPatch({ repairType: e.target.value })} options={REPAIR_TYPES} />
-        <Input id={wsMileageId} label="Mileage In" type="number" value={draft.mileageIn} onChange={(e) => onPatch({ mileageIn: e.target.value })} placeholder="e.g. 50000" />
+        <Input id={wsVehicleId} label="Vehicle plate" required type="text" value={draft.vehicleNumber} onChange={(e) => onPatch({ vehicleNumber: e.target.value.toUpperCase() })} placeholder="e.g. SNU8247B" />
+        <Input id={wsNameId} label="Workshop name" required type="text" value={draft.workshopName} onChange={(e) => onPatch({ workshopName: e.target.value })} placeholder="e.g. DPS Pandan" />
+        <Select id={wsRepairTypeId} label="Repair type" value={draft.repairType} onChange={(e) => onPatch({ repairType: e.target.value })} options={REPAIR_TYPES} />
+        <Input id={wsMileageId} label="Mileage in" type="number" value={draft.mileageIn} onChange={(e) => onPatch({ mileageIn: e.target.value })} placeholder="e.g. 50000" />
         <div className="sm:col-span-2">
           <Textarea id={wsNotesId} label="Notes" rows={3} value={draft.wsNotes} onChange={(e) => onPatch({ wsNotes: e.target.value })} placeholder="Optional remarks..." />
         </div>
@@ -51,7 +51,7 @@ export default function CheckInForm({ draft, onPatch, onSubmit, onCancel, isPend
             disabled={isPending || !canCheckIn}
             title={notPermitted(canCheckIn)}
           >
-            {isPending ? 'Creating...' : 'Check In'}
+            {isPending ? 'Creating…' : 'Check in'}
           </Button>
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
         </div>

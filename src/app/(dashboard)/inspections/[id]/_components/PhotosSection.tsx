@@ -19,7 +19,7 @@ export default function PhotosSection({
   return (
     <section className="card p-5">
       <div className="mb-4">
-        <h2 className="text-sm font-semibold text-charcoal">Vehicle Photos</h2>
+        <h2 className="text-sm font-semibold text-charcoal">Vehicle photos</h2>
         <p className="mt-0.5 text-xs text-neutral-500">
           {data.photos.length} of {PHOTO_SLOTS.length} photos captured
         </p>

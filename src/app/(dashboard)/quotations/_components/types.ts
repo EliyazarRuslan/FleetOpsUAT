@@ -45,6 +45,10 @@ export function quotationsListPhase(args: {
 export const quotationCountLabel = (total: number): string =>
   `${total} quotation${total !== 1 ? 's' : ''}`;
 
+/** Header line: the total, plus a note when the figures only cover one page. */
+export const quotationsHeaderDescription = (total: number, pages: number): string =>
+  pages > 1 ? `${quotationCountLabel(total)} · figures cover this page` : quotationCountLabel(total);
+
 /** Tooltip shown on actions the current role may not perform. */
 export const notPermitted = (allowed: boolean): string | undefined =>
   (allowed ? undefined : 'Not permitted for your role');

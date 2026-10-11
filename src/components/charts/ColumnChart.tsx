@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CHART, CHART_TEXT_MIN } from './chart-tokens';
 import { barPath, computeColumnLayout, DEFAULT_W, GRID_LINES, PAD_R, PAD_T } from './columnChartLayout';
 import { ColumnLegend, ColumnTooltip, PeakLabel } from './ColumnChartParts';
+import ChartEmpty from './ChartEmpty';
 
 export interface ColumnSeries {
   key: string;
@@ -57,7 +58,7 @@ export default function ColumnChart({
   const tick = axisFormat ?? valueFormat;
 
   if (data.length === 0 || series.length === 0) {
-    return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</div>;
+    return <ChartEmpty height={height} />;
   }
 
   const layout = computeColumnLayout({ data, series, stacked, height, viewWidth, tick, valueFormat, measureLabel, formatLabel });

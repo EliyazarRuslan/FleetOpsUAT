@@ -7,9 +7,11 @@ import { MediaThumb } from '@/components/ui/MediaThumb';
 import SrtFormModal from '@/components/recoveries/SrtFormModal';
 import JobDetailPanel from '@/app/(dashboard)/command-center/_components/JobDetailPanel';
 import type { SendTarget } from '@/app/(dashboard)/command-center/_lib/types';
-import { fmtReportedAt, timeAgo } from '@/lib/breakdownTone';
+import { timeAgo } from '@/lib/breakdownTone';
+import { fmtDateTime } from '@/lib/format/date';
 import CaseReplacementControls from './CaseReplacementControls';
 import CaseRunnerProgress from './CaseRunnerProgress';
+import { caseCce, CCE_FACT, WIDE_FACT, XL_FACT } from '../_lib/caseView';
 import type { BreakdownCase } from '../_lib/types';
 
 interface RecoveryCaseDetailProps {
@@ -20,32 +22,43 @@ interface RecoveryCaseDetailProps {
   onCaseChanged: () => void;
 }
 
+interface FactItem {
+  label: string;
+  value: string;
+  /** Responsive visibility: a column's value shows here only where that column is hidden. */
+  className?: string;
+}
+
 /** One labelled fact in the case strip; blank values are dropped by the caller. */
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, className }: FactItem) {
   return (
-    <span className="inline-flex items-baseline gap-1.5">
+    <span className={`inline-flex items-baseline gap-1.5 ${className ?? ''}`}>
       <span className="label-th">{label}</span>
       <span className="text-xs text-neutral-700">{value}</span>
     </span>
   );
 }
 
-/** Case-level fields the table row has no column for. */
+/** Case-level fields the table row has no column for at the current width. */
 function CaseFacts({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
-  const facts: { label: string; value: string }[] = [
+  const facts: FactItem[] = [
+    { label: 'Summary', value: c.summary ?? '', className: XL_FACT },
+    { label: 'Location', value: c.location ?? '', className: XL_FACT },
+    { label: 'Workshop', value: c.workshopName ?? '', className: WIDE_FACT },
+    { label: 'CCE', value: caseCce(c), className: CCE_FACT },
     { label: 'Recovery', value: c.recoveryStatus ?? '' },
     { label: 'Team', value: c.recoveryTeam ?? '' },
     { label: 'Tow', value: c.towVendor ?? '' },
     { label: 'Onsite', value: c.onsiteVendor ?? '' },
     { label: 'Claim', value: c.claimType ?? '' },
     { label: 'Reported by', value: c.reportedByUser?.fullName ?? '' },
-    { label: 'Appointment', value: c.appointmentAt ? fmtReportedAt(c.appointmentAt) : '' },
+    { label: 'Appointment', value: c.appointmentAt ? fmtDateTime(c.appointmentAt) : '' },
     { label: 'Elapsed', value: timeAgo(c.minutesSinceReport) },
   ].filter((f) => f.value.trim() !== '');
 
   return (
     <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
-      {facts.map((f) => <Fact key={f.label} label={f.label} value={f.value} />)}
+      {facts.map((f) => <Fact key={f.label} {...f} />)}
     </div>
   );
 }
@@ -55,7 +68,7 @@ function CaseEvidence({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
   const photos = c.mobilePhotos ?? [];
   return (
     <div className="rounded-lg border border-neutral-200 px-4 py-3">
-      <p className="label-th mb-2">Evidence Photos</p>
+      <p className="label-th mb-2">Evidence photos</p>
       {photos.length > 0 && (
         <div className="mb-2">
           <p className="mb-1 text-xs text-neutral-400">From mobile app — tap to enlarge</p>
@@ -104,7 +117,7 @@ export default function RecoveryCaseDetail({
         <span className="flex items-center gap-2">
           {/* CCE pre-fills the SRT form here; the mobile form opens with it. */}
           <Button size="compact" variant="outline" onClick={() => setShowSrtForm(true)}>
-            SRT Form
+            SRT form
           </Button>
           {c.sourceJob && (
             <CaseReplacementControls job={c.sourceJob} caseId={c.id} onSaved={onCaseChanged} />

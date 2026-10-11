@@ -1,13 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { fmtDate } from '@/lib/format/date';
+import { toDateInput, toReadyIso } from './readyDate';
 
-// ISO date helpers — store at noon UTC so the calendar day is stable across
-// the SG timezone in both the date-input prefill and the display formatter.
-const toDateInput = (v: string | null) => (v ? new Date(v).toISOString().slice(0, 10) : '');
-const toReadyIso = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toISOString() : null);
-
-/** Inline-editable "Est. Ready" date cell. Commits on blur/Enter, cancels on Escape. */
+/** Inline-editable "Est. ready" date cell. Commits on blur/Enter, cancels on Escape. */
 export function EditableReadyDate({ value, onSave }: { value: string | null; onSave: (iso: string | null) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => toDateInput(value));
@@ -22,7 +19,7 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
         onClick={() => { setDraft(toDateInput(value)); setEditing(true); }}
       >
         {value
-          ? new Date(value).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })
+          ? <span className="whitespace-nowrap tabular-nums">{fmtDate(value)}</span>
           : <span className="text-neutral-300">—</span>}
       </button>
     );
@@ -50,7 +47,7 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
   );
 }
 
-/** Inline-editable "Next Job" text cell. Commits on blur/Enter, cancels on Escape. */
+/** Inline-editable "Next job" text cell. Commits on blur/Enter, cancels on Escape. */
 export function EditableNextJob({ value, onSave }: { value: string | null; onSave: (next: string | null) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => value ?? '');
@@ -65,7 +62,7 @@ export function EditableNextJob({ value, onSave }: { value: string | null; onSav
         onClick={() => { setDraft(value ?? ''); setEditing(true); }}
       >
         {value
-          ? <span className="block max-w-[160px] truncate">{value}</span>
+          ? <span className="block max-w-[8rem] truncate xl:max-w-[10rem]" title={value}>{value}</span>
           : <span className="text-neutral-300">—</span>}
       </button>
     );

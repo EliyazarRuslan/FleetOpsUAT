@@ -167,7 +167,7 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
         )}
-        <span className="text-[9px] font-semibold uppercase tracking-label">
+        <span className="text-xs font-semibold">
           {uploading ? 'Sending' : 'Add'}
         </span>
       </span>

@@ -88,7 +88,7 @@ export default function CalendarDayCell({
           {cell.day}
         </span>
         {total > 0 && (
-          <span className="font-display text-sm leading-none font-bold text-charcoal text-tabular">
+          <span className="text-sm leading-none font-bold text-charcoal text-tabular">
             {total}
           </span>
         )}
@@ -133,7 +133,7 @@ function LaneFillBars({
 /** "N done · M open" — each half only when non-zero (sm+ only). */
 function DayStatusSummary({ completed, outstanding }: { completed: number; outstanding: number }) {
   return (
-    <span className="hidden text-3xs leading-tight text-neutral-500 text-tabular sm:block">
+    <span className="hidden text-xs leading-tight text-neutral-500 text-tabular sm:block">
       {completed > 0 && `${completed} done`}
       {completed > 0 && outstanding > 0 && ' · '}
       {outstanding > 0 && `${outstanding} open`}

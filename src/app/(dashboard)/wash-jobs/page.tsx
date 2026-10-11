@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useId } from 'react';
 import { useJobUpdate } from '@/hooks/useJobMutation';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -10,6 +11,8 @@ import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Spinner from '@/components/ui/spinner';
+import { PlateCell } from '@/components/ui/table';
+import { fmtDate } from '@/lib/format/date';
 
 interface WashJob {
   id: string;
@@ -60,16 +63,15 @@ export default function WashJobsPage() {
   const completed = jobs.filter((j) => j.status === 'COMPLETED');
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Wash Jobs"
-        title="Vehicle wash tracking"
+        title="Wash Jobs"
         description={`${pending.length} pending • ${active.length} in progress • ${completed.length} completed`}
         actions={
           <>
             <ExportButton items={[{ type: 'wash-jobs', label: 'Wash Jobs' }]} />
             <Button onClick={() => setShowCreate(true)}>
-              + Schedule Wash
+              + Schedule wash
             </Button>
           </>
         }
@@ -77,7 +79,7 @@ export default function WashJobsPage() {
 
       {showCreate && (
         <div className="card p-5">
-          <h3 className="text-sm font-semibold text-charcoal">Schedule Vehicle Wash</h3>
+          <h3 className="text-sm font-semibold text-charcoal">Schedule vehicle wash</h3>
           <form
             onSubmit={(e) => {
               // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
@@ -87,15 +89,15 @@ export default function WashJobsPage() {
             className="mt-4 space-y-3"
           >
             <div className="grid gap-3 sm:grid-cols-3">
-              <Input id={washVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
-              <Input id={washVendorId} label="Wash Vendor" required type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="e.g. AutoSpa" />
+              <Input id={washVehicleId} label="Vehicle plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
+              <Input id={washVendorId} label="Wash vendor" required type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="e.g. AutoSpa" />
               <Input id={washNotesId} label="Notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional remarks" />
             </div>
             {createMutation.isError && <p className="text-xs text-red-600">{createMutation.error.message}</p>}
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
               <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending ? 'Creating...' : 'Schedule Wash'}
+                {createMutation.isPending ? 'Creating…' : 'Schedule wash'}
               </Button>
             </div>
           </form>
@@ -112,7 +114,7 @@ export default function WashJobsPage() {
             description="Schedule a wash to start tracking vehicles heading to vendors."
             action={
               <Button variant="outline" onClick={() => setShowCreate(true)}>
-                + Schedule Wash
+                + Schedule wash
               </Button>
             }
           />
@@ -134,13 +136,12 @@ export default function WashJobsPage() {
                   {jobs.map((j) => (
                     <tr key={j.id} className="hover:bg-amber-50/30 transition-colors">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
+                        <p><PlateCell plate={j.sourceVehicle?.vehicleNumber} className="font-semibold" /></p>
                         <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
                       </td>
                       <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
                       <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.notes ?? '—'}</td>
-                      {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                      <td className="px-4 py-3 text-xs text-neutral-500" suppressHydrationWarning>{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}</td>
+                      <td className="px-4 py-3 text-xs text-neutral-500 whitespace-nowrap tabular-nums">{fmtDate(j.createdAt, '—')}</td>
                       <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
                       <td className="px-4 py-3">
                         {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
@@ -157,15 +158,14 @@ export default function WashJobsPage() {
                 <div key={j.id} className="px-4 py-3 space-y-2">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
+                      <p><PlateCell plate={j.sourceVehicle?.vehicleNumber} className="font-semibold" /></p>
                       <p className="text-xs text-neutral-500 truncate">{j.sourceVehicle?.model}</p>
                     </div>
                     <StatusBadge status={j.status} size="sm" className="shrink-0" />
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     {j.washVendor && <span>{j.washVendor}</span>}
-                    {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                    <span suppressHydrationWarning>{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}</span>
+                    <span className="tabular-nums">{fmtDate(j.createdAt, '—')}</span>
                   </div>
                   {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
                   {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200">Complete</Button>}
@@ -175,6 +175,6 @@ export default function WashJobsPage() {
           </>
         )}
       </div>
-    </div>
+    </Page>
   );
 }

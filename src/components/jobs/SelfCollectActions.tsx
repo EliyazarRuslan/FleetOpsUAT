@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
+import { fmtDateTime } from '@/lib/format/date';
 
 interface SelfCollectActionsProps {
   jobId: string;
@@ -11,20 +12,6 @@ interface SelfCollectActionsProps {
   selfCollectReadyAt: string | null;
   selfCollectedAt: string | null;
   onChange?: () => void;
-}
-
-function formatDate(value: string | null): string {
-  if (!value) return '';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Singapore',
-  });
 }
 
 async function postAction(jobId: string, action: 'ready' | 'picked'): Promise<void> {
@@ -92,7 +79,7 @@ export default function SelfCollectActions({
   if (selfCollectedAt) {
     return (
       <span className="text-xs text-neutral-500">
-        Picked up at {formatDate(selfCollectedAt)}
+        Picked up at {fmtDateTime(selfCollectedAt)}
       </span>
     );
   }
@@ -106,7 +93,7 @@ export default function SelfCollectActions({
         loading={pending === 'picked'}
         disabled={pending !== null}
       >
-        Customer Picked Up
+        Customer picked up
       </Button>
     );
   }
@@ -120,7 +107,7 @@ export default function SelfCollectActions({
         loading={pending === 'ready'}
         disabled={pending !== null}
       >
-        Mark Ready for Self-Collect
+        Mark ready for self-collect
       </Button>
     );
   }

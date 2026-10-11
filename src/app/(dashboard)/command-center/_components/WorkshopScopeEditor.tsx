@@ -303,7 +303,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             onBlur={() => commit(rows)}
             disabled={!canEditScopes}
             title={canEditScopes ? r.workshop || undefined : 'Not permitted for your role'}
-            className="h-8 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="h-8 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
           <input
             aria-label={`Job scope ${i + 1}`}
@@ -314,7 +314,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             onBlur={() => commit(rows)}
             disabled={!canEditScopes}
             title={canEditScopes ? undefined : 'Not permitted for your role'}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
           <button
             type="button"
@@ -356,7 +356,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => setPending({ type: 'reassign', index: i })}
                   title={`Assigned to ${r.ccr.trim()} — click to reassign`}
                   aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
-                  className="interactive min-w-0 flex-1 truncate px-1 text-3xs font-extrabold uppercase tracking-label text-charcoal hover:bg-[var(--color-primary)]/35"
+                  className="interactive min-w-0 flex-1 truncate px-1 text-xs font-semibold text-charcoal hover:bg-[var(--color-primary)]/35"
                 >
                   {r.ccr.trim()}
                 </button>
@@ -367,7 +367,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 disabled
                 title={assignBlockedReason}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
-                className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-3xs font-extrabold uppercase tracking-label text-neutral-400"
+                className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-xs font-semibold text-neutral-400"
               >
                 {assignLabel}
               </button>
@@ -377,7 +377,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 onClick={() => onSendJob(r, i)}
                 title={`Assign this workshop job to a ${assignLabel}`}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel}`}
-                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-3xs font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
+                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-xs font-semibold text-black hover:bg-[var(--color-primary-dark)]"
               >
                 {assignLabel}
               </button>
@@ -389,7 +389,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               onClick={() => handleReadyToReturn(r)}
               title="Ready to Return — vehicle ready, send the collect-back job to a CCR"
               aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
-              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--status-success-bg)] px-2.5 text-3xs font-extrabold uppercase tracking-label text-[var(--status-success-fg)] hover:bg-[color-mix(in_srgb,var(--status-success-bg)_80%,var(--status-success-fg))]"
+              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--status-success-bg)] px-2.5 text-xs font-semibold text-[var(--status-success-fg)] hover:bg-[color-mix(in_srgb,var(--status-success-bg)_80%,var(--status-success-fg))]"
             >
               RTR
             </button>
@@ -401,7 +401,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             const canToggle = Boolean(r.unsuccessful || r.ccr?.trim());
             return (
               <label
-                className={`flex h-8 shrink-0 select-none items-center gap-1 text-[9px] font-extrabold uppercase tracking-label ${canToggle ? 'cursor-pointer text-neutral-500' : 'cursor-not-allowed text-neutral-300'}`}
+                className={`flex h-8 shrink-0 select-none items-center gap-1 text-xs font-semibold ${canToggle ? 'cursor-pointer text-neutral-500' : 'cursor-not-allowed text-neutral-300'}`}
                 title={canToggle ? "CCR won't proceed with this job — vehicle needs to be returned" : 'Assign a CCR first — a job without an assignee cannot fail'}
               >
                 <input

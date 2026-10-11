@@ -81,15 +81,15 @@ export default function NewQuotationForm({
       }}
       className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-4 space-y-3"
     >
-      <h4 className="text-sm font-semibold text-charcoal">New Quotation</h4>
+      <h4 className="text-sm font-semibold text-charcoal">New quotation</h4>
 
       {/* Line items */}
       <div className="space-y-2">
         <div className="hidden sm:grid grid-cols-[1fr_4.5rem_6rem_6rem_2rem] gap-2">
           <span className="label-th">Description</span>
           <span className="label-th">Qty</span>
-          <span className="label-th">Unit Price</span>
-          <span className="label-th text-right">Line Total</span>
+          <span className="label-th">Unit price</span>
+          <span className="label-th text-right">Line total</span>
           <span />
         </div>
         {items.map((it, idx) => (
@@ -139,7 +139,7 @@ export default function NewQuotationForm({
           </div>
         ))}
         <Button type="button" variant="outline" size="sm" onClick={addItem}>
-          + Add Item
+          + Add item
         </Button>
       </div>
 
@@ -186,7 +186,7 @@ export default function NewQuotationForm({
           disabled={!valid || isPending || !canSubmit}
           title={canSubmit ? undefined : 'Not permitted for your role'}
         >
-          Submit Quotation
+          Submit quotation
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isPending}>
           Cancel

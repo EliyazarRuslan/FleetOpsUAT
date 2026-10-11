@@ -16,7 +16,7 @@ function FigureInputs({ mileage, setMileage, date, setDate }: {
     <div className="grid grid-cols-2 gap-3">
       <label className="flex flex-col gap-1.5">
         <span className="label-th">Mileage (km)</span>
-        <input aria-label="Last servicing mileage" value={mileage} inputMode="numeric" onChange={(e) => setMileage(e.target.value)} className={`${INPUT} font-mono tabular-nums`} />
+        <input aria-label="Last servicing mileage" value={mileage} inputMode="numeric" onChange={(e) => setMileage(e.target.value)} className={`${INPUT} tabular-nums`} />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="label-th">Date</span>
@@ -40,7 +40,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
         placeholder="e.g. Workshop invoice shows 116,000 km on 20 Sep — sheet carried the wrong figure."
         className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm"
       />
-      <span className={`text-right text-2xs tabular-nums ${short ? 'text-neutral-400' : 'text-neutral-500'}`}>
+      <span className={`text-right text-xs tabular-nums ${short ? 'text-neutral-400' : 'text-neutral-500'}`}>
         {short ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
       </span>
     </label>
@@ -78,7 +78,7 @@ export default function CorrectServicingDialog({ vehicle, isOpen, onClose }: {
       blockBackdropClose={f.trimmed.length > 0}
       header={
         <div className="min-w-0">
-          <p className="text-[length:var(--text-3xs)] font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-neutral-400">Correct last servicing</p>
+          <p className="text-xs text-neutral-500">Correct last servicing</p>
           <h2 className="truncate text-base font-semibold text-neutral-900">{vehicle.vehicleNumber}</h2>
         </div>
       }

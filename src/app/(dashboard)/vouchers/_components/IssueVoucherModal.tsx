@@ -113,7 +113,7 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Issue Voucher" size="lg">
+    <Modal open={open} onClose={handleClose} title="Issue voucher" size="lg">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Select
@@ -141,13 +141,13 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
-            label="Customer Code"
+            label="Customer code"
             value={customerCode}
             onChange={(e) => setCustomerCode(e.target.value)}
             placeholder="e.g. GBC1234"
           />
           <Input
-            label="Customer Name"
+            label="Customer name"
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
             placeholder="Display name"
@@ -162,7 +162,7 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
             placeholder="Internal vehicle ID"
           />
           <Input
-            label="Valid Until"
+            label="Valid until"
             type="date"
             value={validUntil}
             onChange={(e) => setValidUntil(e.target.value)}

@@ -108,7 +108,7 @@ export function MoveMenu({ context }: { context: MoveContext }) {
     >
       <option value="">{mutation.isPending ? 'Moving…' : 'Move to…'}</option>
       {context.kind === 'availability' && (
-        <optgroup label="Replacement Pool">
+        <optgroup label="Replacement pool">
           <option value="pool">Pool · Unallocated</option>
           {(poolCategories ?? []).map((c) => (
             <option key={c.name} value={`pool:${c.name}`}>
@@ -162,9 +162,9 @@ export function StandbyVehButton({ vehicleNo, source }: { vehicleNo: string; sou
   return (
     <select
       value=""
-      aria-label={`Add ${vehicleNo} to the Standby Vehicle list`}
+      aria-label={`Add ${vehicleNo} to the standby list`}
       disabled={mutation.isPending}
-      title="Pick a group to show this vehicle on the Standby Vehicle tab (it stays in this tab)"
+      title="Pick a group to show this vehicle on the Standby tab (it stays in this tab)"
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => {
         const category = e.target.value === '__none__' ? '' : e.target.value;

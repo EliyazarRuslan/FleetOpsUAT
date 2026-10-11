@@ -31,7 +31,8 @@ describe('RentalLanesSection', () => {
     expect(within(open).getAllByText('Open Rental').length).toBeGreaterThan(0);
     const close = document.getElementById('backlog-lane-close-rental')!;
     expect(within(close).getByText('SMN1111A')).toBeTruthy();
-    expect(within(close).getAllByText('Close Rental').length).toBeGreaterThan(1); // header + pill
+    expect(within(close).getByText('Close Rental')).toBeTruthy(); // lane header
+    expect(within(close).getByText('Close rental')).toBeTruthy(); // sentence-case status pill
     expect(screen.getByText('No safekeeping vehicle jobs')).toBeTruthy();
     // KPI jump target.
     expect(document.getElementById('backlog-open-rental')).toBeTruthy();

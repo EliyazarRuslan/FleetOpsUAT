@@ -10,7 +10,7 @@ import { ROSTER_SLOTS, SLOT_LABEL, type RosterCrewMember } from '@/lib/breakdown
 import { apiFetch, errorMessage, jsonInit } from '../_lib/api';
 import { fmtShortDate, generateFormError, wednesdaysIn, type CrewOrder, type GenerateForm } from '../_lib/rosterGrid.helpers';
 import { QK_ROSTER } from '../_lib/rosterTypes';
-import { fmtMonthLabel } from '../_lib/rosterUrl';
+import { fmtMonth } from '@/lib/format/date';
 
 interface Props {
   month: string;
@@ -70,10 +70,7 @@ export default function GenerateMonthDialog({ month, seed, crew, onClose }: Prop
       ariaLabelledBy="gen-title"
       blockBackdropClose
       header={
-        <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">Breakdown roster</p>
-          <h3 id="gen-title" className="text-sm font-semibold text-charcoal">Generate {fmtMonthLabel(month)}</h3>
-        </div>
+        <h3 id="gen-title" className="section-title">Generate {fmtMonth(month)}</h3>
       }
       footer={
         <div className="flex items-center justify-between gap-3">

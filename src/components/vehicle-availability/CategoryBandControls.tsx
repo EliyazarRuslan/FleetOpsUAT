@@ -55,7 +55,7 @@ export default function CategoryBandControls({
         aria-label={`Move ${name} up`}
         title="Move category up (your view only)"
         onClick={onMoveUp}
-        className="interactive rounded p-1 text-neutral-400 hover:bg-white/10 hover:text-neutral-200"
+        className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" /></svg>
       </button>
@@ -64,7 +64,7 @@ export default function CategoryBandControls({
         aria-label={`Move ${name} down`}
         title="Move category down (your view only)"
         onClick={onMoveDown}
-        className="interactive rounded p-1 text-neutral-400 hover:bg-white/10 hover:text-neutral-200"
+        className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
       </button>
@@ -80,7 +80,7 @@ export default function CategoryBandControls({
               : `Delete empty category "${name}"?`;
             if (window.confirm(msg)) del.mutate();
           }}
-          className="interactive rounded p-1 text-neutral-400 hover:bg-red-500/20 hover:text-red-300 disabled:opacity-50"
+          className="interactive rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] disabled:opacity-50"
         >
           <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>

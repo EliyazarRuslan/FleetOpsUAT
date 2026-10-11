@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import EmptyState from '@/components/ui/EmptyState';
 import { CHART, CHART_PRIMARY_RGB } from '@/components/charts';
 import type { HeatMatrix } from '@/lib/managementDashboard/types';
 
@@ -48,6 +49,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
     return index % 3 === 0 ? col.split(' ')[0] : '';
   };
   const peak = peakOf(data);
+  if (peak.value === 0) return <EmptyState compact bare title={`No ${unit} in this window`} />;
 
   const background = (value: number) =>
     value === 0 ? 'var(--color-neutral-50)' : `rgba(${CHART_PRIMARY_RGB}, ${(0.15 + (value / max) * 0.85).toFixed(3)})`;
@@ -60,13 +62,13 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
         <div className="grid min-w-fit gap-[2px]" style={{ gridTemplateColumns: `${dense ? '8.5rem' : '3rem'} repeat(${data.cols.length}, minmax(14px, 1fr))` }}>
           <div />
           {data.cols.map((col, c) => (
-            <div key={`h-${c}`} className="flex h-5 items-end justify-center truncate text-3xs text-neutral-400" title={col}>
+            <div key={`h-${c}`} className="flex h-5 items-end justify-center truncate text-xs text-neutral-400" title={col}>
               {colLabel(col, c)}
             </div>
           ))}
           {data.rows.map((rowLabel, r) => (
             <div key={`r-${r}`} className="contents">
-              <div className="flex items-center truncate pr-2 text-3xs font-semibold text-neutral-500" title={rowLabel}>{rowLabel}</div>
+              <div className="flex items-center truncate pr-2 text-xs font-semibold text-neutral-500" title={rowLabel}>{rowLabel}</div>
               {data.cols.map((col, c) => {
                 const value = data.matrix[r]?.[c] ?? 0;
                 const isHover = hover?.r === r && hover?.c === c;

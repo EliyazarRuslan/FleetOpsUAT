@@ -2,17 +2,19 @@
 import React from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { HealthStat, WorklistCard } from './FleetDashboardParts';
+import { CceWorkload, WorklistCard } from './FleetDashboardParts';
 afterEach(cleanup);
-it('does not style a zero alert count as danger', () => {
-  render(<HealthStat label="Critical" value={0} accent="red" />);
-  expect(screen.getByText('0').className).toContain('text-charcoal');
-});
-it('retains danger for a nonzero count', () => {
-  render(<HealthStat label="Critical" value={2} accent="red" />);
-  expect(screen.getByText('2').className).toContain('text-red-600');
-});
-it('uses a neutral header for an empty risk worklist', () => {
+it('shows an all-clear line for an empty risk worklist', () => {
   render(<WorklistCard title="Critical" accent="red" total={0} rows={[]} href="/fleet" />);
-  expect(screen.getByText('Critical').parentElement?.className).toContain('bg-neutral-50');
+  expect(screen.getByText('All clear')).toBeTruthy();
+});
+it('shows a non-zero worklist total as a badge', () => {
+  render(<WorklistCard title="Critical" accent="red" total={2} rows={[{ plate: 'SNT1A', sub: 'Hiace', trail: '3d', trailTone: 'warning' }]} href="/fleet" />);
+  expect(screen.getByText('2')).toBeTruthy();
+  expect(screen.getByText('View all 2 →')).toBeTruthy();
+});
+it('labels a #N/A CCE as Unassigned', () => {
+  render(<CceWorkload rows={[{ cce: '#N/A', vehicles: 4, svcOverdue: 0, svcCritical: 0 }]} />);
+  expect(screen.getByText('Unassigned')).toBeTruthy();
+  expect(screen.queryByText('#N/A')).toBeNull();
 });

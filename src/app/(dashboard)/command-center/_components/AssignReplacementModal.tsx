@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
+import Tabs from '@/components/ui/tabs';
 import {
   REASON_NOTE_MAX,
   REPLACEMENT_REASON_CODES,
@@ -57,15 +58,12 @@ interface ChainInfo {
 
 function ModalHeader({ chain, sourceVehicleNumber }: { chain: ChainInfo | undefined; sourceVehicleNumber: string }) {
   return (
-    <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-        Assign Replacement
-      </p>
-      <h2 id="assign-replacement-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
-        for {chain && chain.root !== chain.requested ? chain.root : sourceVehicleNumber}
+    <div className="border-b border-[var(--color-warm-border)] bg-white px-5 py-4 text-charcoal">
+      <h2 id="assign-replacement-title" className="text-lg font-semibold">
+        Assign replacement for <span className="tabular-nums">{chain && chain.root !== chain.requested ? chain.root : sourceVehicleNumber}</span>
       </h2>
       {chain && chain.root !== chain.requested && (
-        <p className="mt-0.5 text-xs text-neutral-300">
+        <p className="mt-0.5 text-sm text-neutral-500">
           {chain.requested} is a replacement itself — the new vehicle covers the contract vehicle {chain.root}.
         </p>
       )}
@@ -134,7 +132,7 @@ function ReasonPicker({
   return (
     <div className="border-b border-neutral-200 bg-white px-5 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <label htmlFor="assign-reason-code" className="text-2xs font-bold uppercase tracking-label text-neutral-500">
+        <label htmlFor="assign-reason-code" className="text-xs font-bold text-neutral-500">
           Reason for replacement
         </label>
         <select
@@ -148,7 +146,7 @@ function ReasonPicker({
           ))}
         </select>
         {breakdownCaseId && (
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-2xs font-medium text-neutral-600">
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600">
             Linked to breakdown case
           </span>
         )}
@@ -171,7 +169,7 @@ function ReasonPicker({
             }`}
           />
           {noteMissing && (
-            <p className="mt-1 text-2xs font-semibold text-[var(--color-danger)]">
+            <p className="mt-1 text-xs font-semibold text-[var(--color-danger)]">
               Describe the reason before assigning.
             </p>
           )}
@@ -190,35 +188,10 @@ function SourceTabBar({
   onTab: (t: SourceTab) => void;
   counts: Record<SourceTab, number>;
 }) {
+  const items = SOURCE_TABS.map((t) => ({ id: t.key, label: t.label, count: counts[t.key] }));
   return (
-    <div role="tablist" aria-label="Replacement source" className="flex gap-1 overflow-x-auto border-b border-neutral-200 bg-white px-5 pt-2">
-      {SOURCE_TABS.map((t) => {
-        const count = counts[t.key];
-        const active = tab === t.key;
-        return (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onTab(t.key)}
-            className={`interactive relative -mb-px shrink-0 whitespace-nowrap rounded-t-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
-              active
-                ? 'border-neutral-200 border-b-white bg-white text-charcoal'
-                : 'border-transparent text-neutral-500 hover:text-charcoal'
-            }`}
-          >
-            {t.label}
-            <span
-              className={`ml-1.5 rounded-full px-1.5 py-0.5 text-3xs font-bold tabular-nums ${
-                active ? 'bg-[var(--color-primary)]/15 text-charcoal' : 'bg-neutral-100 text-neutral-500'
-              }`}
-            >
-              {count}
-            </span>
-          </button>
-        );
-      })}
+    <div className="border-b border-neutral-200 bg-white px-5 py-2">
+      <Tabs items={items} value={tab} onChange={onTab} ariaLabel="Replacement source" />
     </div>
   );
 }
@@ -634,7 +607,7 @@ export default function AssignReplacementModal({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search vehicle, model, colour, location, company..."
-            className="h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+            className="h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           />
           <p className="mt-1.5 text-xs text-neutral-500">
             Showing {rows.length}{' '}

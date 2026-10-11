@@ -170,14 +170,11 @@ export default function SrtFormModal({
         onClick={(e) => e.stopPropagation()}
         role="document"
       >
-        <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            SRT Job Information · Breakdown
-          </p>
-          <h2 id="srt-form-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
-            {vehicleNumber || 'Breakdown case'}
+        <div className="border-b border-[var(--color-warm-border)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
+          <h2 id="srt-form-title" className="text-xl font-semibold">
+            SRT job information · {vehicleNumber || 'Breakdown case'}
           </h2>
-          <p className="mt-0.5 text-xs text-neutral-300">
+          <p className="mt-0.5 text-sm text-neutral-500">
             Fill in the job details — the runner opens this form pre-completed on mobile.
           </p>
         </div>
@@ -189,7 +186,7 @@ export default function SrtFormModal({
         ) : (
           <div className="max-h-[65vh] space-y-6 overflow-y-auto p-5">
             <section>
-              <h3 className="label-section mb-3 text-[var(--color-gb-ink-soft)]">Breakdown / Accident</h3>
+              <h3 className="mb-3 text-sm font-semibold text-[var(--color-gb-ink-soft)]">Breakdown / Accident</h3>
               <BreakdownSection
                 state={state}
                 errors={errors}
@@ -199,11 +196,11 @@ export default function SrtFormModal({
               />
             </section>
             <section>
-              <h3 className="label-section mb-3 text-[var(--color-gb-ink-soft)]">Workshop Information</h3>
+              <h3 className="mb-3 text-sm font-semibold text-[var(--color-gb-ink-soft)]">Workshop information</h3>
               <WorkshopSection state={state} onChange={handleChange} disabled={!!saving} />
             </section>
             <section>
-              <h3 className="label-section mb-3 text-[var(--color-gb-ink-soft)]">Service Info</h3>
+              <h3 className="mb-3 text-sm font-semibold text-[var(--color-gb-ink-soft)]">Service info</h3>
               <ServiceInfoSection state={state} onChange={handleChange} disabled={!!saving} />
             </section>
           </div>
@@ -214,10 +211,10 @@ export default function SrtFormModal({
             Cancel
           </Button>
           <Button variant="outline" loading={saving === 'save'} disabled={!!saving || isLoading} onClick={() => handleSave(false)}>
-            Save Draft
+            Save draft
           </Button>
           <Button loading={saving === 'send'} disabled={!!saving || isLoading} onClick={() => handleSave(true)}>
-            Save &amp; Send Runner Link
+            Save &amp; send runner link
           </Button>
         </div>
       </div>

@@ -2,14 +2,15 @@
 
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import EmptyState from '@/components/ui/EmptyState';
-import ApprovalQueueCard, {
-  type PendingItem,
-} from './_components/ApprovalQueueCard';
+import StatStrip from '@/components/ui/stat/StatStrip';
+import ApprovalQueueCard, { type PendingItem } from './_components/ApprovalQueueCard';
 import { MY_APPROVALS_KEY } from './_lib/query-keys';
+import { countSla, groupByObjectType, type ApprovalGroup } from './_lib/approvalGroups';
 
 interface MyApprovalsResponse {
   success: boolean;
@@ -17,104 +18,94 @@ interface MyApprovalsResponse {
   error?: string;
 }
 
-/**
- * Human-readable labels for the known object types. Falls back to a generic
- * humanizer so an unmapped type still renders sensibly rather than as a raw
- * SCREAMING_SNAKE key.
- */
-const OBJECT_TYPE_LABELS: Record<string, string> = {
-  QUOTATION: 'Quotation',
-  DETAILING_REOPEN: 'Job Reopen',
-  USER_REGISTRATION: 'User Registration',
-};
+async function fetchMyApprovals(): Promise<MyApprovalsResponse> {
+  const res = await fetch('/api/workflow/my-approvals');
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}));
+    throw new Error((j as { error?: string }).error || 'Failed to load approvals');
+  }
+  const json = (await res.json()) as MyApprovalsResponse;
+  if (!json.success) throw new Error(json.error || 'Failed to load approvals');
+  return json;
+}
 
-function humanizeObjectType(objectType: string): string {
+function ApprovalsSkeleton() {
   return (
-    OBJECT_TYPE_LABELS[objectType] ??
-    objectType
-      .toLowerCase()
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase())
+    <div className="space-y-2" aria-hidden>
+      {[0, 1, 2].map((i) => (
+        // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- skeleton placeholders
+        <div key={i} className="card space-y-2 p-4">
+          <div className="h-4 w-48 animate-pulse rounded bg-neutral-100" />
+          <div className="h-3 w-64 animate-pulse rounded bg-neutral-100" />
+        </div>
+      ))}
+    </div>
   );
 }
 
-/** Stable display order — known types first, then anything unexpected. */
-const GROUP_ORDER = ['QUOTATION', 'DETAILING_REOPEN', 'USER_REGISTRATION'] as const;
-
-interface ApprovalGroup {
-  objectType: string;
-  label: string;
-  items: PendingItem[];
+function CaughtUpIcon() {
+  return (
+    <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+    </svg>
+  );
 }
 
-function groupByObjectType(items: PendingItem[]): ApprovalGroup[] {
-  const buckets = new Map<string, PendingItem[]>();
-  for (const item of items) {
-    const existing = buckets.get(item.objectType);
-    if (existing) {
-      existing.push(item);
-    } else {
-      buckets.set(item.objectType, [item]);
-    }
+/** One object type: a plain section heading with its count, then full-width rows. */
+function ApprovalGroupSection({ group }: { group: ApprovalGroup }) {
+  const headingId = `group-${group.objectType}`;
+  return (
+    <section aria-labelledby={headingId}>
+      <div className="mb-2 flex items-baseline gap-2">
+        <h2 id={headingId} className="section-title">
+          {group.label}
+        </h2>
+        <span className="text-sm tabular-nums text-neutral-500">{group.items.length} pending</span>
+      </div>
+      <div className="space-y-2">
+        {group.items.map((item) => (
+          <ApprovalQueueCard key={item.instanceId} item={item} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ApprovalGroups({ groups }: { groups: ApprovalGroup[] }) {
+  if (groups.length === 0) {
+    return (
+      <EmptyState
+        tone="success"
+        icon={<CaughtUpIcon />}
+        title="You're all caught up"
+        description="Nothing is waiting on your approval right now."
+      />
+    );
   }
-
-  const known: ApprovalGroup[] = [];
-  for (const type of GROUP_ORDER) {
-    const groupItems = buckets.get(type);
-    if (groupItems && groupItems.length > 0) {
-      known.push({ objectType: type, label: humanizeObjectType(type), items: groupItems });
-      buckets.delete(type);
-    }
-  }
-
-  // Any remaining (unexpected) types, alphabetized for determinism.
-  const extra: ApprovalGroup[] = Array.from(buckets.entries())
-    .map(([objectType, groupItems]) => ({
-      objectType,
-      label: humanizeObjectType(objectType),
-      items: groupItems,
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-
-  return [...known, ...extra];
+  return (
+    <div className="space-y-6">
+      {groups.map((group) => (
+        <ApprovalGroupSection key={group.objectType} group={group} />
+      ))}
+    </div>
+  );
 }
 
 export default function MyApprovalsPage() {
   const { data, isPending, isError, error, refetch } = useQuery<MyApprovalsResponse>({
     queryKey: MY_APPROVALS_KEY,
-    queryFn: async () => {
-      const res = await fetch('/api/workflow/my-approvals');
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error((j as { error?: string }).error || 'Failed to load approvals');
-      }
-      const json = (await res.json()) as MyApprovalsResponse;
-      if (!json.success) throw new Error(json.error || 'Failed to load approvals');
-      return json;
-    },
+    queryFn: fetchMyApprovals,
     refetchInterval: 30_000,
     refetchOnWindowFocus: false,
   });
 
   const items = useMemo(() => data?.data ?? [], [data]);
   const groups = useMemo(() => groupByObjectType(items), [items]);
-  const totalPending = items.length;
+  const sla = useMemo(() => countSla(items), [items]);
 
   return (
-    <div className="space-y-5 animate-fade-in">
-      <PageHeader
-        eyebrow="Workflow"
-        title="My Approvals"
-        description="Requests awaiting your decision"
-        actions={
-          totalPending > 0 ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--status-warning-bg)] px-3 py-1 text-xs font-semibold text-[var(--status-warning-fg)]">
-              <span aria-hidden className="size-2 rounded-full bg-current" />
-              {totalPending} pending
-            </span>
-          ) : undefined
-        }
-      />
+    <Page>
+      <PageHeader title="My Approvals" description="Requests awaiting your decision" />
 
       {isError && (
         <ErrorInlineAlert
@@ -127,60 +118,16 @@ export default function MyApprovalsPage() {
         />
       )}
 
-      {isPending ? (
-        <div className="space-y-6" aria-hidden>
-          {[0, 1].map((g) => (
-            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- skeleton placeholders
-            <section key={g} className="space-y-3">
-              <div className="h-3 w-32 animate-pulse rounded bg-neutral-100" />
-              <div className="grid gap-3 lg:grid-cols-2">
-                {[0, 1].map((i) => (
-                  // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- skeleton placeholders
-                  <div key={i} className="card space-y-3 p-4">
-                    <div className="h-4 w-24 animate-pulse rounded bg-neutral-100" />
-                    <div className="h-3 w-40 animate-pulse rounded bg-neutral-100" />
-                    <div className="h-8 w-32 animate-pulse rounded bg-neutral-100" />
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : groups.length === 0 ? (
-        <EmptyState
-          tone="success"
-          icon={
-            <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-            </svg>
-          }
-          title="You're all caught up"
-          description="Nothing is waiting on your approval right now."
-        />
-      ) : (
-        <div className="space-y-7">
-          {groups.map((group) => (
-            <section key={group.objectType} aria-labelledby={`group-${group.objectType}`}>
-              <div className="mb-3 flex items-baseline gap-2">
-                <h2
-                  id={`group-${group.objectType}`}
-                  className="label-th"
-                >
-                  {group.label}
-                </h2>
-                <span className="text-2xs font-medium text-neutral-400">
-                  {group.items.length}
-                </span>
-              </div>
-              <div className="grid gap-3 lg:grid-cols-2">
-                {group.items.map((item) => (
-                  <ApprovalQueueCard key={item.instanceId} item={item} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
-    </div>
+      {/* Pending counts live on each section heading; the strip only flags
+          SLA pressure across sections and hides itself when there is none. */}
+      <StatStrip
+        items={[
+          { label: 'Overdue', value: sla.overdue, tone: 'danger' },
+          { label: 'Due soon', value: sla.dueSoon, tone: 'warning' },
+        ]}
+      />
+
+      {isPending ? <ApprovalsSkeleton /> : <ApprovalGroups groups={groups} />}
+    </Page>
   );
 }

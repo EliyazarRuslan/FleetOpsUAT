@@ -37,7 +37,6 @@ interface CommitData {
 }
 
 interface Props {
-  eyebrow: string;
   title: string;
   description: string;
   /** e.g. "/api/replacements/upload" — /preview and /commit are appended. */
@@ -54,7 +53,7 @@ function stepIndex(step: Step): number {
   return 2;
 }
 
-export default function FixedUploadSection({ eyebrow, title, description, endpointBase, commitNote }: Props) {
+export default function FixedUploadSection({ title, description, endpointBase, commitNote }: Props) {
   const [step, setStep] = useState<Step>('idle');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PreviewData | null>(null);
@@ -132,7 +131,7 @@ export default function FixedUploadSection({ eyebrow, title, description, endpoi
   }, []);
 
   return (
-    <SettingsSection eyebrow={eyebrow} title={title} description={description}>
+    <SettingsSection title={title} description={description}>
       <StepIndicator labels={STEP_LABELS} activeIndex={stepIndex(step)} />
 
       {/* STEP 1 — Upload */}
@@ -142,7 +141,7 @@ export default function FixedUploadSection({ eyebrow, title, description, endpoi
           fileName={file?.name}
           idleSubtitle="Accepts .xlsx or .xls · sheet layout must match the ops workbook."
           previewingSubtitle="Parsing the fixed sheet layout."
-          inputAriaLabel={`Choose a ${title} spreadsheet to upload`}
+          inputAriaLabel={`Choose a spreadsheet for ${title.toLowerCase()}`}
           inputRef={inputRef}
           onFileChosen={onFileChosen}
         />

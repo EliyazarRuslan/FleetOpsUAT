@@ -37,7 +37,7 @@ export default function JobLifecycleButtons({ status, vehicleNumber, slotLabel, 
         type="button"
         onClick={onReopen}
         disabled={!REOPENABLE_STATUSES.has(status)}
-        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-3xs font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
         title={reopenTitle(status)}
         aria-label={`Reopen job ${vehicleNumber || ''} (${slotLabel})`}
       >
@@ -47,7 +47,7 @@ export default function JobLifecycleButtons({ status, vehicleNumber, slotLabel, 
         type="button"
         onClick={onCancel}
         disabled={status === 'CANCELLED' || status === 'COMPLETED'}
-        className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-3xs font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
         title={cancelTitle(status)}
         aria-label={`Cancel job ${vehicleNumber || ''} (${slotLabel})`}
       >

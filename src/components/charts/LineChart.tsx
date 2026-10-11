@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { CHART, CHART_LAYOUT, CHART_TEXT_MIN } from './chart-tokens';
+import { CHART, CHART_LAYOUT, CHART_TEXT_MIN, formatChartDate } from './chart-tokens';
+import ChartEmpty from './ChartEmpty';
 
 // Static grid fractions — hoisted so they aren't reallocated every render.
 const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
@@ -9,20 +10,6 @@ const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
 // Approximate advance width of the 12px axis-label font, in viewBox units.
 const CHAR_W = 6.6;
 
-
-// Pure — hoisted to module scope so it isn't rebuilt every render. Locale and
-// timeZone pinned so server (UTC) and client render identically (SGT).
-function fmtDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString('en-SG', {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'Asia/Singapore',
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export interface LineChartProps {
   points: { date: string; count: number }[];
@@ -61,7 +48,7 @@ export default function LineChart({
   valueSuffix = 'jobs',
   valueFormat,
   axisFormat,
-  formatLabel = fmtDate,
+  formatLabel = formatChartDate,
   color = CHART.primary,
   fill = false,
   viewWidth,
@@ -69,7 +56,7 @@ export default function LineChart({
   const { H, PAD_R, PAD_T, PAD_B } = CHART_LAYOUT;
   const W = viewWidth ?? CHART_LAYOUT.W;
   const [hover, setHover] = useState<number | null>(null);
-  if (points.length === 0) return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</div>;
+  if (points.length === 0) return <ChartEmpty height={height} />;
 
   // Tooltip reads through valueFormat when given, else the original
   // "<count> <suffix>" form. Ticks fall back to a rounded integer.

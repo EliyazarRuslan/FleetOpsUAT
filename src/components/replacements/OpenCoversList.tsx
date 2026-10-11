@@ -26,7 +26,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
     <div className="mt-3 rounded-lg border border-[var(--color-warm-border)] bg-neutral-50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="label-section text-neutral-400">Currently covering</span>
-        <label className="flex items-center gap-1.5 text-2xs text-neutral-600">
+        <label className="flex items-center gap-1.5 text-xs text-neutral-600">
           {isLast ? `Releasing frees ${load.coveringVehicle} — goes to` : 'On last release, goes to'}
           <select
             value={status}

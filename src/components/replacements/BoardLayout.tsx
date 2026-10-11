@@ -27,11 +27,11 @@ export function BoardColumn({
 }) {
   return (
     <section className="flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border border-neutral-200 bg-[var(--color-surface)]/60">
-      <div className="flex items-center gap-3 border-b-[3px] border-[var(--color-primary)] bg-[var(--color-charcoal)] px-4 py-2.5">
-        <span className="truncate text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">
+      <div className="flex items-center gap-3 group-band border-t-0 px-4 py-2">
+        <span className="truncate group-band-label">
           {label}
         </span>
-        <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-neutral-200">
+        <span className="ml-auto rounded-full bg-white px-2 py-0.5 group-band-count">
           {count}
         </span>
       </div>
@@ -63,24 +63,24 @@ interface BoardCardProps {
 export function BoardCard({ plate, makeModel, colour, tag, covers, meta }: BoardCardProps) {
   return (
     <div className="rounded-md border border-neutral-200 bg-white px-3 py-2 transition-shadow hover:shadow-md">
-      <p className="truncate font-mono text-sm font-bold text-charcoal">{plate}</p>
+      <p className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{plate}</p>
       {makeModel?.trim() && <p className="mt-0.5 truncate text-xs text-neutral-600">{makeModel}</p>}
-      {colour?.trim() && <p className="truncate text-2xs text-neutral-400">{colour}</p>}
+      {colour?.trim() && <p className="truncate text-xs text-neutral-400">{colour}</p>}
       {(tag?.trim() || covers?.trim()) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {tag?.trim() && (
-            <span className="inline-flex rounded-full bg-neutral-100 px-2 py-0.5 text-2xs font-medium text-neutral-600">
+            <span className="inline-flex rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600">
               {tag}
             </span>
           )}
           {covers?.trim() && (
-            <span className="inline-flex rounded-full bg-[var(--color-primary-50)] px-2 py-0.5 text-2xs font-medium text-[var(--color-primary-dark)]">
+            <span className="inline-flex rounded-full bg-[var(--color-primary-50)] px-2 py-0.5 text-xs font-medium text-[var(--color-primary-dark)]">
               covers {covers}
             </span>
           )}
         </div>
       )}
-      {meta && <div className="mt-1.5 text-2xs text-neutral-500">{meta}</div>}
+      {meta && <div className="mt-1.5 text-xs text-neutral-500">{meta}</div>}
     </div>
   );
 }

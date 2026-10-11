@@ -3,9 +3,14 @@
 import { useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
+import Page from '@/components/ui/Page';
+import PageHeader from '@/components/ui/PageHeader';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import SearchHero from './_components/SearchHero';
+import RecentSearches from './_components/RecentSearches';
+import { rememberRecent } from './_lib/recentSearches';
 import VehicleHistoryView from './_components/VehicleHistoryView';
+import VehicleMovementHistoryTab from '@/components/fleet/tabs/VehicleMovementHistoryTab';
 
 /**
  * Vehicle History — one vehicle number in, everything that ever happened to it
@@ -26,6 +31,7 @@ export default function VehicleHistoryPage() {
     (vehicleNumber: string) => {
       const next = vehicleNumber.trim().toUpperCase();
       if (!next) return;
+      rememberRecent(next);
       router.push(`/vehicle-history?${new URLSearchParams({ vehicle: next })}`);
     },
     [router],
@@ -33,28 +39,35 @@ export default function VehicleHistoryPage() {
 
   if (permissions.loaded && !permissions.canView) {
     return (
-      <div className="page-container animate-fade-in">
+      <Page>
+        <PageHeader title="Vehicle History" />
         <EmptyState
           tone="error"
           title="You can't view vehicle history"
           description="Ask an admin for the Vehicle History module permission."
         />
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="page-container-fluid animate-fade-in space-y-4">
+    <Page>
+      <PageHeader title="Vehicle History" description="Search a vehicle to view its operational history." />
       <SearchHero onSelect={selectVehicle} selected={Boolean(vehicle)} />
       {vehicle ? (
-        <>
-          {/* Keyed on the plate: a new vehicle starts from a clean range and
-              filter selection instead of inheriting the previous one. */}
-          <VehicleHistoryView key={vehicle} vehicleNumber={vehicle} />
-        </>
+        // Keyed on the plate: a new vehicle starts from a clean range and
+        // filter selection instead of inheriting the previous one.
+        <VehicleHistoryView key={vehicle} vehicleNumber={vehicle} />
       ) : (
-        <div className="card p-5 text-sm text-neutral-600">Search a vehicle number to view its jobs, recovery cases, workshop visits and other recorded activity. Select an event to see its details and attachments.</div>
+        <>
+          <RecentSearches onSelect={selectVehicle} />
+          <section aria-labelledby="recent-movements" className="card overflow-hidden p-0">
+            <h2 id="recent-movements" className="section-title px-4 pt-4">Recent vehicle movements</h2>
+            <p className="px-4 pb-2 text-sm text-neutral-500">Select a vehicle to open its full history.</p>
+            <VehicleMovementHistoryTab onSelectVehicle={selectVehicle} />
+          </section>
+        </>
       )}
-    </div>
+    </Page>
   );
 }

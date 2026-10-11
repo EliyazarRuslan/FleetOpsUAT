@@ -3,6 +3,8 @@
  * page and its `_components/`. No React in here.
  * -------------------------------------------------------------------------- */
 
+import { statusLabel } from '@/lib/status/statusTone';
+
 export interface WorkshopJob {
   id: string;
   vehicleId: string;
@@ -29,22 +31,22 @@ export interface StatusTransition {
 }
 
 const STATUS_TRANSITIONS: Record<string, StatusTransition[]> = {
-  CHECK_IN: [{ value: 'PENDING', label: 'Pending Parts' }, { value: 'ONGOING', label: 'Start Repair' }],
-  PENDING: [{ value: 'ONGOING', label: 'Start Repair' }],
-  ONGOING: [{ value: 'COMPLETED', label: 'Mark Complete' }, { value: 'ADDITIONAL_QUOTE', label: 'Additional Quote' }],
-  ADDITIONAL_QUOTE: [{ value: 'ONGOING', label: 'Resume Repair' }],
+  CHECK_IN: [{ value: 'PENDING', label: 'Pending parts' }, { value: 'ONGOING', label: 'Start repair' }],
+  PENDING: [{ value: 'ONGOING', label: 'Start repair' }],
+  ONGOING: [{ value: 'COMPLETED', label: 'Mark complete' }, { value: 'ADDITIONAL_QUOTE', label: 'Additional quote' }],
+  ADDITIONAL_QUOTE: [{ value: 'ONGOING', label: 'Resume repair' }],
 };
 
-// For ACCIDENT_REPAIR jobs, expose a direct "Repair Completed" action at any
+// For ACCIDENT_REPAIR jobs, expose a direct "Repair completed" action at any
 // active status — on transition to COMPLETED the workshop PATCH also flips the
 // matching accident case section to 'Repair Completed'.
 export function transitionsFor(job: WorkshopJob): StatusTransition[] {
   const base = STATUS_TRANSITIONS[job.status] ?? [];
   if (job.repairType === 'ACCIDENT_REPAIR' && ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE'].includes(job.status)) {
     const hasCompleted = base.some((t) => t.value === 'COMPLETED');
-    const extra = hasCompleted ? [] : [{ value: 'COMPLETED', label: 'Repair Completed' }];
-    // Also rename the default 'Mark Complete' → 'Repair Completed' for accident repairs
-    const relabeled = base.map((t) => t.value === 'COMPLETED' ? { ...t, label: 'Repair Completed' } : t);
+    const extra = hasCompleted ? [] : [{ value: 'COMPLETED', label: 'Repair completed' }];
+    // Also rename the default 'Mark complete' → 'Repair completed' for accident repairs
+    const relabeled = base.map((t) => t.value === 'COMPLETED' ? { ...t, label: 'Repair completed' } : t);
     return [...relabeled, ...extra];
   }
   return base;
@@ -52,11 +54,16 @@ export function transitionsFor(job: WorkshopJob): StatusTransition[] {
 
 export const REPAIR_TYPES = [
   { value: 'SERVICING', label: 'Servicing' },
-  { value: 'ACCIDENT_REPAIR', label: 'Accident Repair' },
-  { value: 'LTA_INSPECTION', label: 'LTA Inspection' },
-  { value: 'GENERAL_REPAIR', label: 'General Repair' },
-  { value: 'BODY_WORK', label: 'Body Work' },
+  { value: 'ACCIDENT_REPAIR', label: 'Accident repair' },
+  { value: 'LTA_INSPECTION', label: 'LTA inspection' },
+  { value: 'GENERAL_REPAIR', label: 'General repair' },
+  { value: 'BODY_WORK', label: 'Body work' },
 ];
+
+/** Display label for a stored repair type code ("BODY_WORK" → "Body work"). */
+export function repairTypeLabel(code: string): string {
+  return REPAIR_TYPES.find((t) => t.value === code)?.label ?? statusLabel(code);
+}
 
 export const AVAILABLE_STATUSES = ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE', 'COMPLETED', 'CANCELLED'];
 
@@ -74,8 +81,12 @@ export function durationDays(j: Pick<WorkshopJob, 'checkedInAt' | 'completedAt'>
   return Math.max(0, (end - new Date(j.checkedInAt).getTime()) / 86_400_000);
 }
 
-/** 1 decimal under 10 days, whole days beyond. */
-export const formatDuration = (days: number): string => (days >= 10 ? String(Math.round(days)) : days.toFixed(1));
+/** Days in workshop for display: "<1d" under a day, "1.1d" under 10 days, "12d" beyond. */
+export function formatDurationDays(days: number): string {
+  if (!Number.isFinite(days) || days < 1) return '<1d';
+  const oneDecimal = Math.round(days * 10) / 10;
+  return oneDecimal >= 10 ? `${Math.round(days)}d` : `${oneDecimal.toFixed(1)}d`;
+}
 
 /** Sectioned rendering: label === null means a single flat (ungrouped) list. */
 export interface DisplayGroup {

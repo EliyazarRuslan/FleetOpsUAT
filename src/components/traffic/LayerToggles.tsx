@@ -1,5 +1,8 @@
 'use client';
 
+import { cn } from '@/lib/utils';
+import { fmtUpdated } from '@/lib/format/date';
+
 export type LayerKey = 'bands' | 'incidents' | 'cameras' | 'fleet' | 'heatmap';
 
 interface LayerTogglesProps {
@@ -13,62 +16,66 @@ interface LayerTogglesProps {
   dataUpdatedAt: number;
 }
 
-/** Layer toggle buttons plus the feed-status line, above the map. */
-export function LayerToggles({
-  layers,
-  onToggle,
-  incidentsCount,
-  fleetCount,
-  isLoading,
-  isError,
-  datamallConfigured,
-  dataUpdatedAt,
-}: LayerTogglesProps) {
-  const statusLabel = isLoading
-    ? 'Loading…'
-    : isError
-      ? 'Feed error'
-      : datamallConfigured === false
-        ? 'Cameras only · set LTA_DATAMALL_KEY for congestion'
-        : `Updated ${new Date(dataUpdatedAt).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}`;
+type FeedState = Pick<LayerTogglesProps, 'isLoading' | 'isError' | 'datamallConfigured' | 'dataUpdatedAt'>;
 
-  const statusColorCls = isError
-    ? 'text-[var(--color-danger)]'
-    : datamallConfigured === false
-      ? 'text-[var(--color-warning)]'
-      : 'text-neutral-400';
+function feedStatus({ isLoading, isError, datamallConfigured, dataUpdatedAt }: FeedState): { label: string; cls: string } {
+  if (isLoading) return { label: 'Loading…', cls: 'text-neutral-500' };
+  if (isError) return { label: 'Feed error', cls: 'text-[var(--color-danger)]' };
+  if (datamallConfigured === false) {
+    return { label: 'Cameras only · set LTA_DATAMALL_KEY for congestion', cls: 'text-[var(--color-warning)]' };
+  }
+  return { label: fmtUpdated(dataUpdatedAt), cls: 'text-neutral-500' };
+}
+
+const withCount = (label: string, count: number | undefined) => (count === undefined ? label : `${label} · ${count}`);
+
+/** Filled = layer on, outline = layer off. `aria-pressed` carries the same state for assistive tech. */
+function LayerChip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={cn(
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
+        on
+          ? 'border-[var(--color-charcoal)] bg-[var(--color-charcoal)] text-white hover:opacity-90'
+          : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-neutral-400 hover:text-charcoal',
+      )}
+    >
+      {on && (
+        <svg className="size-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path d="M2.5 6.5l2.5 2.5 4.5-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+      {label}
+    </button>
+  );
+}
+
+/** Layer toggle chips plus the feed-status line, above the map. */
+export function LayerToggles({ layers, onToggle, incidentsCount, fleetCount, ...feed }: LayerTogglesProps) {
+  const status = feedStatus(feed);
 
   const buttons: [LayerKey, string][] = [
     ['bands', 'Congestion'],
-    ['incidents', `Incidents${incidentsCount !== undefined ? ` · ${incidentsCount}` : ''}`],
+    ['incidents', withCount('Incidents', incidentsCount)],
     ['cameras', 'Cameras'],
-    ['fleet', `Fleet${fleetCount !== undefined ? ` · ${fleetCount}` : ''}`],
+    ['fleet', withCount('Fleet', fleetCount)],
     ['heatmap', 'Heatmap'],
   ];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-neutral-100 px-4 py-2.5">
-      <p className="label-section text-neutral-500">Live Traffic · Singapore</p>
-      <div className="ml-auto flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--color-warm-border)] px-4 py-2.5">
+      <h2 className="section-title">Live traffic</h2>
+      <span className={cn('text-xs', status.cls)}>{status.label}</span>
+      <fieldset className="ml-auto flex flex-wrap items-center gap-1.5">
+        <legend className="sr-only">Map layers</legend>
         {buttons.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => onToggle(key)}
-            aria-pressed={layers[key]}
-            className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
-              layers[key]
-                ? 'bg-charcoal text-white'
-                : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'
-            }`}
-          >
-            {label}
-          </button>
+          <LayerChip key={key} on={layers[key]} label={label} onClick={() => onToggle(key)} />
         ))}
-        <span className={`ml-2 hidden text-3xs uppercase tracking-wider sm:inline ${statusColorCls}`}>
-          {statusLabel}
-        </span>
-      </div>
+      </fieldset>
     </div>
   );
 }

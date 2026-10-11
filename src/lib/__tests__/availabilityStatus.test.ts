@@ -20,12 +20,16 @@ describe('availabilityStatusTone', () => {
     expect(availabilityStatusTone('Replacement')).toBe('info');
   });
 
-  it('maps pending/reserved statuses to warning', () => {
-    expect(availabilityStatusTone('Interim')).toBe('warning');
-    expect(availabilityStatusTone('Test Drive')).toBe('warning');
-    expect(availabilityStatusTone('Reserved For Replacement')).toBe('warning');
-    expect(availabilityStatusTone('Reserved for Long Term')).toBe('warning');
-    expect(availabilityStatusTone('Reserved for Consignment')).toBe('warning');
+  it('maps in-use statuses to info and reserved statuses to neutral', () => {
+    expect(availabilityStatusTone('Interim')).toBe('info');
+    expect(availabilityStatusTone('Test Drive')).toBe('info');
+    expect(availabilityStatusTone('Reserved For Replacement')).toBe('neutral');
+    expect(availabilityStatusTone('Reserved for Long Term')).toBe('neutral');
+    expect(availabilityStatusTone('Reserved for Consignment')).toBe('neutral');
+  });
+
+  it('maps pending statuses and Workshop to warning, never the Reserved tone', () => {
+    expect(availabilityStatusTone('Workshop')).not.toBe(availabilityStatusTone('Reserved For Replacement'));
     expect(availabilityStatusTone('Pending Close Rental')).toBe('warning');
     expect(availabilityStatusTone('Pending QC')).toBe('warning');
     expect(availabilityStatusTone('Workshop')).toBe('warning');
@@ -47,12 +51,12 @@ describe('availabilityStatusTone', () => {
   });
 
   it('matches the canonical double-space "Reserved  for Short Term"', () => {
-    expect(availabilityStatusTone('Reserved  for Short Term')).toBe('warning');
+    expect(availabilityStatusTone('Reserved  for Short Term')).toBe('neutral');
   });
 
   it('matches single-space and extra-space variants of the double-space status', () => {
-    expect(availabilityStatusTone('Reserved for Short Term')).toBe('warning');
-    expect(availabilityStatusTone('Reserved   for   Short   Term')).toBe('warning');
+    expect(availabilityStatusTone('Reserved for Short Term')).toBe('neutral');
+    expect(availabilityStatusTone('Reserved   for   Short   Term')).toBe('neutral');
   });
 
   it('is case-insensitive', () => {
@@ -95,7 +99,7 @@ describe('AVAILABILITY_STATUS_META', () => {
 
   it('uses the canonical double-space key for Reserved  for Short Term', () => {
     expect(AVAILABILITY_STATUS_META['Reserved  for Short Term']).toBeDefined();
-    expect(AVAILABILITY_STATUS_META['Reserved  for Short Term'].tone).toBe('warning');
+    expect(AVAILABILITY_STATUS_META['Reserved  for Short Term'].tone).toBe('neutral');
   });
 });
 

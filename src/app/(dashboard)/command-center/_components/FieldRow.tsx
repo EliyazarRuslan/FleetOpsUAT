@@ -11,7 +11,7 @@ interface FieldRowProps {
 export default function FieldRow({ label, children }: FieldRowProps) {
   return (
     <div>
-      <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
+      <span className="text-xs font-medium text-neutral-500">{label}</span>
       <div className="mt-0.5">{children}</div>
     </div>
   );

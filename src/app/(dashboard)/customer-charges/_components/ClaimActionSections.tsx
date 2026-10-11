@@ -5,7 +5,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatDate } from '@/lib/utils';
-import { STATUS_TONE, type CustomerClaimDto } from './claimTypes';
+import type { CustomerClaimDto } from './claimTypes';
 import { isOverrideInvalid } from './claimAction.helpers';
 
 /* ------------------------------------------------------------------ *
@@ -199,7 +199,7 @@ export function ApprovedSection({
       {promotedChargeId ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-neutral-600">Charge created:</span>
-          <span className="font-mono font-semibold text-neutral-800">{promotedChargeId}</span>
+          <span className="font-semibold tabular-nums text-neutral-800">{promotedChargeId}</span>
           <Link
             href="/customer-charges"
             className="font-medium text-[var(--color-primary-dark)] underline-offset-2 hover:underline"
@@ -231,7 +231,7 @@ export function TerminalSection({ claim }: { claim: CustomerClaimDto }) {
   return (
     <section className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-sm">
       <div className="flex items-center gap-2">
-        <StatusBadge status={claim.status} tone={STATUS_TONE[claim.status]} />
+        <StatusBadge status={claim.status} />
         {claim.reviewedAt && (
           <span className="text-xs text-neutral-500">
             Reviewed {formatDate(claim.reviewedAt)}
@@ -246,7 +246,7 @@ export function TerminalSection({ claim }: { claim: CustomerClaimDto }) {
       {claim.status === 'BILLED' && claim.chargeId && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="text-neutral-600">Charge:</span>
-          <span className="font-mono font-semibold text-neutral-800">{claim.chargeId}</span>
+          <span className="font-semibold tabular-nums text-neutral-800">{claim.chargeId}</span>
           <Link
             href="/customer-charges"
             className="font-medium text-[var(--color-primary-dark)] underline-offset-2 hover:underline"

@@ -4,7 +4,9 @@
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
-import { CHART } from '@/components/charts/chart-tokens';
+import { CHART, CHART_TEXT_MIN } from '@/components/charts/chart-tokens';
+import EmptyState from '@/components/ui/EmptyState';
+import { fmtDate } from '@/lib/format/date';
 
 export interface TrendPoint {
   date: string;
@@ -18,7 +20,7 @@ export interface TrendPoint {
  */
 export default function UtilizationTrend({ points, height = 240 }: { points: TrendPoint[]; height?: number }) {
   if (points.length === 0) {
-    return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No snapshots yet</div>;
+    return <EmptyState compact bare title="No snapshots yet" description="The first point appears after the nightly 23:50 snapshot." />;
   }
 
   return (
@@ -27,12 +29,13 @@ export default function UtilizationTrend({ points, height = 240 }: { points: Tre
         <LineChart data={points} margin={{ left: 0, right: 20, top: 8 }}>
           <XAxis
             dataKey="date"
-            tick={{ fontSize: 10 }}
-            tickFormatter={(d: string) => new Date(d).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}
+            tick={{ fontSize: CHART_TEXT_MIN }}
+            minTickGap={32}
+            tickFormatter={(d: string) => fmtDate(d, d)}
           />
-          <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} tickFormatter={(v: number) => `${v}%`} />
-          <Tooltip formatter={(v) => `${v ?? 0}%`} />
-          <Legend wrapperStyle={{ fontSize: 10 }} />
+          <YAxis tick={{ fontSize: CHART_TEXT_MIN }} domain={[0, 100]} tickFormatter={(v: number) => `${v}%`} />
+          <Tooltip formatter={(v) => `${v ?? 0}%`} labelFormatter={(d) => fmtDate(String(d), String(d))} />
+          <Legend wrapperStyle={{ fontSize: CHART_TEXT_MIN }} />
           <Line type="monotone" dataKey="mxRate" name="MX only" stroke={CHART.neutral} strokeWidth={2} dot={false} />
           <Line type="monotone" dataKey="combinedRate" name="Combined (MX + FleetOps)" stroke={CHART.primary} strokeWidth={2} dot={false} />
         </LineChart>

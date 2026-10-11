@@ -87,7 +87,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
               </svg>
             </button>
           )}
-          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+          <h2 className="text-base font-semibold">{title}</h2>
         </div>
 
         <div className="relative">

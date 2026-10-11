@@ -62,7 +62,7 @@ export default function NeedsYouStrip({
       aria-label={`${total} jobs need attention`}
       className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50/60 px-3 py-2"
     >
-      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-700">
+      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-red-700">
         <span className="relative flex size-2">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-400 opacity-60" />
           <span className="relative inline-flex size-2 rounded-full bg-red-500" />

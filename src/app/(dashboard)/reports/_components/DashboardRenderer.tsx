@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import EmptyState from '@/components/ui/EmptyState';
 // Imported per-file rather than through the charts barrel on purpose: the
 // barrel re-exports GroupedBar, which pulls recharts into whatever imports it,
 // and this dashboard draws entirely with the hand-rolled SVG charts.
@@ -23,7 +24,7 @@ import {
 } from '../_lib/vizSeries';
 import type { ReportSheet, ReportViz, VizChart, VizFormat } from '../_lib/vizTypes';
 import ChartCard from './ChartCard';
-import { SPAN_CLASS, modelEyebrow, type ChartSpan } from '../_lib/chartLayout';
+import { SPAN_CLASS, modelCaption, type ChartSpan } from '../_lib/chartLayout';
 
 /** x values are only dates when the shaping says so — otherwise show them raw. */
 const identity = (raw: string) => raw;
@@ -43,7 +44,7 @@ interface StatGroupProps {
 function StatGroup({ title, tiles, format }: StatGroupProps) {
   return (
     <section className={`min-w-0 ${SPAN_CLASS.full}`} aria-label={title}>
-      <p className="label-eyebrow text-[var(--color-primary-accessible)]">{title}</p>
+      <h3 className="section-title">{title}</h3>
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map((tile) => (
           <StatTile
@@ -96,7 +97,7 @@ function Plot({ model, format, title, viewWidth }: PlotProps) {
 
   switch (model.kind) {
     case 'empty':
-      return <p className="py-8 text-center text-sm text-neutral-400">{model.reason}</p>;
+      return <EmptyState compact bare title="No data to chart" description={model.reason} />;
 
     case 'column':
       return (
@@ -191,7 +192,7 @@ export default function DashboardRenderer({ viz, sheets }: DashboardRendererProp
         model.kind === 'stat' ? (
           <StatGroup key={chart.title} title={chart.title} tiles={model.tiles} format={chart.format} />
         ) : (
-          <ChartCard key={chart.title} title={chart.title} eyebrow={modelEyebrow(model)} span={span}>
+          <ChartCard key={chart.title} title={chart.title} caption={modelCaption(model)} span={span}>
             <ChartBody model={model} format={format} title={chart.title} span={span} />
           </ChartCard>
         ),

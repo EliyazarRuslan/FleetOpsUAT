@@ -75,7 +75,7 @@ export default function ClassifyModal({ intake, onClose, onSaved }: ClassifyModa
   }
 
   return (
-    <Modal open onClose={onClose} title="Classify Intake" size="sm">
+    <Modal open onClose={onClose} title="Classify intake" size="sm">
       <form onSubmit={handleSubmit} className="space-y-4">
         <Select
           label="Classification"

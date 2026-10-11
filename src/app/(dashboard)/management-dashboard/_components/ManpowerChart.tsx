@@ -2,6 +2,7 @@
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the primary above-the-fold content of this band
 import { Bar, CartesianGrid, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import EmptyState from '@/components/ui/EmptyState';
 import { CHART } from '@/components/charts';
 import type { ManpowerPoint } from '@/lib/managementDashboard/types';
 
@@ -27,23 +28,23 @@ function ariaFor(points: readonly ManpowerPoint[]): string {
 export default function ManpowerChart({ points }: { points: ManpowerPoint[] }) {
   const dense = points.length > 12;
 
-  if (points.length === 0) return <p className="py-16 text-center text-xs text-neutral-400">No activity in this window</p>;
+  if (points.length === 0) return <EmptyState compact bare title="No activity in this window" />;
 
   return (
     <figure role="img" aria-label={ariaFor(points)} className="text-neutral-500">
       <ResponsiveContainer width="100%" height={280}>
         <ComposedChart data={points} margin={{ top: 26, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--color-neutral-200)" />
-          <XAxis dataKey="label" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={{ stroke: 'var(--color-neutral-200)' }} interval="preserveStartEnd" minTickGap={4} />
-          <YAxis yAxisId="people" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
-          <YAxis yAxisId="avg" orientation="right" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={false} width={36} />
-          <Tooltip cursor={{ fill: 'rgba(28,28,30,0.04)' }} contentStyle={{ fontSize: 11, borderRadius: 12, border: '1px solid var(--color-warm-border)' }} />
-          <Legend wrapperStyle={{ fontSize: 11 }} iconSize={9} />
+          <XAxis dataKey="label" tick={{ fill: 'currentColor', fontSize: 12 }} tickLine={false} axisLine={{ stroke: 'var(--color-neutral-200)' }} interval="preserveStartEnd" minTickGap={4} />
+          <YAxis yAxisId="people" tick={{ fill: 'currentColor', fontSize: 12 }} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
+          <YAxis yAxisId="avg" orientation="right" tick={{ fill: 'currentColor', fontSize: 12 }} tickLine={false} axisLine={false} width={36} />
+          <Tooltip cursor={{ fill: 'rgba(28,28,30,0.04)' }} contentStyle={{ fontSize: 12, borderRadius: 12, border: '1px solid var(--color-warm-border)' }} />
+          <Legend wrapperStyle={{ fontSize: 12 }} iconSize={10} />
           <Bar yAxisId="people" dataKey="activeCce" name="Active CCE" fill={CHART.sky} maxBarSize={40} radius={[4, 4, 0, 0]}>
-            <LabelList dataKey="activeCce" position="top" fontSize={11} fontWeight={600} fill="currentColor" formatter={countLabel} />
+            <LabelList dataKey="activeCce" position="top" fontSize={12} fontWeight={600} fill="currentColor" formatter={countLabel} />
           </Bar>
           <Line yAxisId="avg" type="monotone" dataKey="avgPerCce" name="Jobs per CCE" stroke={CHART.primaryLight} strokeWidth={2.5} dot={{ r: 2, strokeWidth: 0, fill: CHART.primaryLight }} activeDot={{ r: 4 }}>
-            {!dense && <LabelList dataKey="avgPerCce" position="top" fontSize={10} fontWeight={600} fill={CHART.primary} formatter={avgLabel} />}
+            {!dense && <LabelList dataKey="avgPerCce" position="top" fontSize={12} fontWeight={600} fill={CHART.primary} formatter={avgLabel} />}
           </Line>
         </ComposedChart>
       </ResponsiveContainer>

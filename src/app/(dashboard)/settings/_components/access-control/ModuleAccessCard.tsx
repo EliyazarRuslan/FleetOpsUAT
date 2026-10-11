@@ -231,7 +231,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               </span>
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               {item.sensitive && (
-                <span className="shrink-0 rounded bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[var(--tracking-label)] text-[var(--status-warning-fg)]">
+                <span className="shrink-0 rounded bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-xs font-bold uppercase tracking-[var(--tracking-label)] text-[var(--status-warning-fg)]">
                   Sensitive
                 </span>
               )}

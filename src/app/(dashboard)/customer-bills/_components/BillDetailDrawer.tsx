@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDateTime } from '@/lib/format/date';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Dialog from '@/components/ui/Dialog';
@@ -49,17 +50,7 @@ function pipelineIndex(status: BillStatus): number {
 }
 
 function formatStamp(iso?: string): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Singapore',
-  });
+  return fmtDateTime(iso) || null;
 }
 
 export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerProps) {
@@ -221,7 +212,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
         <div>
           <p className="label-th">Customer</p>
           <p className="mt-1 text-base font-semibold text-charcoal">{bill.customerName}</p>
-          <p className="font-mono text-xs text-neutral-400">{bill.customerCode}</p>
+          <p className="text-xs tabular-nums text-neutral-400">{bill.customerCode}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -535,13 +526,13 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
                 <p className={`text-sm font-semibold ${reached ? 'text-neutral-800' : 'text-neutral-400'}`}>{step.label}</p>
                 {stamp ? (
                   <p
-                    className="mt-0.5 text-2xs uppercase tracking-section text-neutral-400"
+                    className="mt-0.5 text-xs tabular-nums text-neutral-400"
                     suppressHydrationWarning
                   >
                     {stamp}
                   </p>
                 ) : (
-                  isCurrent && <p className="mt-0.5 text-2xs uppercase tracking-section text-[var(--color-primary-dark)]">current</p>
+                  isCurrent && <p className="mt-0.5 text-xs text-[var(--color-primary-dark)]">Current</p>
                 )}
               </div>
             </li>

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { PhotoCaption } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { MediaThumb } from '@/components/ui/MediaThumb';
+import { fmtDate, fmtDateTime, fmtTime as fmtClock } from '@/lib/format/date';
 
 interface AttachmentGridProps {
   urls: string[];
@@ -24,29 +25,19 @@ interface AttachmentGridProps {
  *  values originate from mobile-client POST bodies. */
 const isSafeUploadUrl = (url: string): boolean => /^\/(api\/)?uploads\//.test(url);
 
-const SGT = 'Asia/Singapore';
-
 /** Full stamp for tooltips: "3 Sep 2026, 10:42". */
 function fmtStamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('en-SG', {
-    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: SGT,
-  });
+  return fmtDateTime(iso);
 }
 
 /** "10:42" — the part the CCE actually scans for, so it gets its own line and never truncates. */
 function fmtTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: SGT });
+  return fmtClock(iso);
 }
 
 /** "3 Sep" */
 function fmtDay(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: SGT });
+  return fmtDate(iso);
 }
 
 /** PDFs have no thumbnail — they render as a document tile instead. */
@@ -99,28 +90,28 @@ export default function AttachmentGrid({ urls, captions, trailing, onRemove, rem
                   <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5A3.375 3.375 0 0010.125 2.25H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                   </svg>
-                  <span className="text-[9px] font-semibold uppercase tracking-label">PDF</span>
+                  <span className="text-xs font-semibold">PDF</span>
                 </span>
               ) : (
                 <MediaThumb url={url} alt={`Attachment ${i + 1}`} />
               )}
             </a>
             {cap?.scope && (
-              <p className="mt-0.5 truncate text-[9px] font-medium leading-tight text-neutral-500" title={cap.scope}>
+              <p className="mt-0.5 truncate text-xs font-medium leading-tight text-neutral-500" title={cap.scope}>
                 {cap.scope}
               </p>
             )}
             {cap?.by && (
-              <p className="mt-0.5 truncate text-[9px] font-medium leading-tight text-neutral-500" title={`Uploaded by ${cap.by}`}>
+              <p className="mt-0.5 truncate text-xs font-medium leading-tight text-neutral-500" title={`Uploaded by ${cap.by}`}>
                 Uploaded by {cap.by}
               </p>
             )}
             {cap?.at && (
               <>
-                <p className="font-mono text-[10px] font-semibold leading-tight text-neutral-600 tabular-nums" title={fmtStamp(cap.at)}>
+                <p className="tabular-nums text-xs font-semibold leading-tight text-neutral-600" title={fmtStamp(cap.at)}>
                   {fmtTime(cap.at)}
                 </p>
-                <p className="truncate font-mono text-[9px] leading-tight text-neutral-400" title={fmtStamp(cap.at)}>
+                <p className="truncate tabular-nums text-xs leading-tight text-neutral-400" title={fmtStamp(cap.at)}>
                   {fmtDay(cap.at)}
                 </p>
               </>

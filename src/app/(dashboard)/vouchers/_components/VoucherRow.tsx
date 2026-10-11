@@ -4,6 +4,7 @@ import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { ROW_ACTION_CLASS } from '@/components/billing/rowActionTone';
+import { PlateCell, RowActions, type RowAction } from '@/components/ui/table';
 import type { Voucher } from './types';
 
 interface RowProps {
@@ -107,6 +108,33 @@ function VoucherActions({ layout, flags, busy, canDo, onSend, onRedeem, onVoid }
   );
 }
 
+type RowActionsProps = Pick<RowProps, 'voucher' | 'busy' | 'onSend' | 'onRedeem' | 'onVoid'> & {
+  flags: ReturnType<typeof actionFlags>;
+  canDo: (action: string) => boolean;
+};
+
+/** Table row: the first available action stays visible, the rest sit behind "⋮". */
+function VoucherRowActions({ voucher, flags, busy, canDo, onSend, onRedeem, onVoid }: RowActionsProps) {
+  const make = (action: 'send' | 'redeem' | 'void', label: string, onClick: () => void): RowAction => {
+    const permitted = canDo(action);
+    return {
+      label,
+      onClick,
+      danger: action === 'void',
+      disabled: busy || !permitted,
+      ariaLabel: permitted ? undefined : `${label} — ${NOT_PERMITTED_TITLE.toLowerCase()}`,
+    };
+  };
+  const actions = [
+    flags.canSend && make('send', 'Send', onSend),
+    flags.canRedeem && make('redeem', 'Redeem', onRedeem),
+    flags.canVoidNow && make('void', 'Void', onVoid),
+  ].filter((a): a is RowAction => Boolean(a));
+  if (actions.length === 0) return null;
+  const [primary, ...items] = actions;
+  return <RowActions primary={primary} items={items} ariaLabel={`Actions for ${voucher.voucher_ref}`} />;
+}
+
 export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem, onVoid }: RowProps) {
   const flags = actionFlags(voucher.status);
 
@@ -118,11 +146,11 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
       <td className="px-4 py-3 text-neutral-700">
         <div className="font-medium">{voucher.customer_name || '—'}</div>
         {voucher.customer_code && (
-          <div className="text-xs text-neutral-400 font-mono">{voucher.customer_code}</div>
+          <div className="text-xs text-neutral-400 tabular-nums">{voucher.customer_code}</div>
         )}
       </td>
-      <td className="px-4 py-3 text-neutral-600 font-mono text-xs">
-        {vehicleLabel(voucher) || '—'}
+      <td className="px-4 py-3 text-xs">
+        <PlateCell plate={vehicleLabel(voucher)} />
       </td>
       <td className="px-4 py-3 text-neutral-700 font-semibold">
         {amountLabel(voucher.amount)}
@@ -131,17 +159,7 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
         {relativeTime(voucher.issued_at)}
       </td>
       <td className="px-4 py-3">
-        <div className="flex flex-wrap gap-1.5">
-          <VoucherActions
-            layout="row"
-            flags={flags}
-            busy={busy}
-            canDo={canDo}
-            onSend={onSend}
-            onRedeem={onRedeem}
-            onVoid={onVoid}
-          />
-        </div>
+        <VoucherRowActions voucher={voucher} flags={flags} busy={busy} canDo={canDo} onSend={onSend} onRedeem={onRedeem} onVoid={onVoid} />
       </td>
     </tr>
   );
@@ -164,7 +182,7 @@ export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedee
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs font-medium text-neutral-500">
         <StatusBadge status={voucher.type} size="sm" />
-        {vehicle && <span>{vehicle}</span>}
+        {vehicle && <span className="whitespace-nowrap">{vehicle}</span>}
       </div>
       <div className="mt-2 flex items-center justify-between">
         <span className="text-sm font-bold text-neutral-900">

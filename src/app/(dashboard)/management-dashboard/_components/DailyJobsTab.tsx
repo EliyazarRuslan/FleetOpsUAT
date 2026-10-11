@@ -1,5 +1,6 @@
 'use client';
 
+import StatStrip from '@/components/ui/stat/StatStrip';
 import type { DailyJobsPayload } from '@/lib/managementDashboard/types';
 import type { DashState } from '../_lib/dashUrl';
 import { jobsHero } from '../_lib/heroTiles';
@@ -9,8 +10,8 @@ import DashPanel from './DashPanel';
 import DashSectionHeader from './DashSectionHeader';
 import { DashError, DashSkeleton } from './DashStates';
 import DayTable from './DayTable';
-import HeroTiles from './HeroTiles';
-import PerformanceOverviewChart from './PerformanceOverviewChart';
+import JobsCreatedChart from './JobsCreatedChart';
+import OutcomeRatesChart from './OutcomeRatesChart';
 
 /**
  * Daily Jobs — what was created, completed and cancelled per period, plus the
@@ -25,22 +26,27 @@ export default function DailyJobsTab({ state }: { state: DashState }) {
 
   return (
     <div className="space-y-5">
-      <HeroTiles tiles={jobsHero(data)} />
+      <StatStrip items={jobsHero(data)} />
 
       <section className="space-y-3">
-        <DashSectionHeader eyebrow="Volume" title="Performance Overview" />
-        <DashPanel title="Jobs created by category" hint="lines read the right axis">
-          <PerformanceOverviewChart buckets={data.buckets} />
-        </DashPanel>
+        <DashSectionHeader title="Performance overview" />
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <DashPanel title="Jobs created" hint="Detailing and Recovery stacked">
+            <JobsCreatedChart buckets={data.buckets} />
+          </DashPanel>
+          <DashPanel title="Outcome rates" hint="% per period">
+            <OutcomeRatesChart buckets={data.buckets} />
+          </DashPanel>
+        </div>
       </section>
 
       <section className="space-y-3">
-        <DashSectionHeader eyebrow="Pressure" title="When the work lands" />
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <DashPanel title="Created by weekday × slot" hint="whole window">
+        <DashSectionHeader title="When the work lands" />
+        <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <DashPanel title="Created by weekday and slot" hint="whole window">
             <DashHeatGrid data={data.slotHeat} label="Jobs created by weekday and time slot" />
           </DashPanel>
-          <DashPanel title="Per period" hint={state.grain === 'day' ? 'open a row for the jobs behind it' : 'switch to Day grain to open rows'}>
+          <DashPanel title="Per period" hint={state.grain === 'day' ? 'open a row for the jobs behind it' : 'group by day to open rows'}>
             <DayTable buckets={data.buckets} jobsByBucket={data.jobsByBucket} />
           </DashPanel>
         </div>

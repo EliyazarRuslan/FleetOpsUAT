@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Spinner from '@/components/ui/spinner';
@@ -77,11 +78,8 @@ export default function HistoryTimeline({
     <section className="card overflow-hidden p-5">
       <div className="control-room-band -mx-5 -mt-5 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary)]">
-            Timeline
-          </p>
-          <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-charcoal">Activity history</h2>
-          <p className="band-caption mt-1 text-xs text-neutral-500">Newest first · All times SGT (UTC+8)</p>
+          <h2 className="section-title">Activity history</h2>
+          <p className="band-caption mt-0.5 text-sm text-neutral-500">Newest first</p>
         </div>
         {actions}
       </div>
@@ -131,13 +129,9 @@ function TimelineError({ error, onRetry }: { error: Error; onRetry: () => void }
       title="Couldn't load this history"
       description={error.message}
       action={
-        <button
-          type="button"
-          onClick={onRetry}
-          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
-        >
+        <Button variant="primary" size="sm" onClick={onRetry}>
           Try again
-        </button>
+        </Button>
       }
     />
   );

@@ -2,8 +2,8 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { PlateCell } from '@/components/ui/table';
 import TablePager from '@/components/ui/TablePager';
-import { availabilityStatusTone } from '@/lib/availabilityStatus';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { contractEndClass, displayDate, displayText } from './helpers';
 import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
@@ -59,6 +59,15 @@ function SortableTh({
   );
 }
 
+// Width tiers, so the register fits its card from a 1024px viewport up
+// (sidebar = 240px). Hidden columns stay reachable in the expanded row
+// (AvailabilityRowDetail); Model stacks under the plate below 1400px.
+const MODEL_COL = 'hidden min-[1400px]:table-cell';
+const XL_COL = 'hidden xl:table-cell';
+const WIDE_COL = 'hidden 2xl:table-cell';
+/** Company / Sales truncate inside their editor so the columns can shrink. */
+const NAME_CAP = 'max-w-[8rem] truncate align-bottom xl:max-w-[10rem]';
+
 /** Stable default so callers without gating don't churn the prop identity. */
 const ALWAYS_EDITABLE = (): boolean => true;
 
@@ -84,8 +93,8 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
     }
     return [...seen].sort();
   }, [rows]);
-  // Vehicle + Model + Company + DateOut + ContractEnd + Status = 6 always;
-  // Colour/ORD/Remarks (xl) + Sales/OBU (lg) responsive — use the max.
+  // Vehicle + Company + DateOut + ContractEnd + Status = 5 always; Model
+  // (1400px), Sales (xl), Colour/ORD/Remarks/OBU (2xl) responsive — use the max.
   const colSpan = onSave ? 11 : 10;
 
   const handleSort = (key: SortKey) => {
@@ -117,23 +126,23 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
           <thead>
             <tr>
               <SortableTh label="Vehicle" sortKey="vehicleNo" sort={sort} onSort={handleSort} />
-              <th className="label-th p-3 text-left">Model</th>
-              <th className="label-th hidden p-3 text-left xl:table-cell">Colour</th>
+              <th className={`label-th p-3 text-left ${MODEL_COL}`}>Model</th>
+              <th className={`label-th p-3 text-left ${WIDE_COL}`}>Colour</th>
               <SortableTh label="Company" sortKey="company" sort={sort} onSort={handleSort} />
-              <th className="label-th hidden p-3 text-left lg:table-cell">Sales</th>
-              <th className="label-th hidden p-3 text-left xl:table-cell">ORD</th>
-              <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} />
-              <SortableTh label="Contract End" sortKey="contractEndDate" sort={sort} onSort={handleSort} />
+              <th className={`label-th p-3 text-left ${XL_COL}`}>Sales</th>
+              <th className={`label-th p-3 text-left ${WIDE_COL}`}>ORD</th>
+              <SortableTh label="Date out" sortKey="dateOut" sort={sort} onSort={handleSort} />
+              <SortableTh label="Contract end" sortKey="contractEndDate" sort={sort} onSort={handleSort} />
               <th className="label-th p-3 text-left">Status</th>
-              {onSave && <th className="label-th hidden p-3 text-left xl:table-cell">Remarks</th>}
-              <th className="label-th hidden p-3 text-left lg:table-cell">OBU</th>
+              {onSave && <th className={`label-th p-3 text-left ${WIDE_COL}`}>Remarks</th>}
+              <th className={`label-th p-3 text-left ${WIDE_COL}`}>OBU</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
             {pageRows.map((r) => (
               <Fragment key={r.id}>
               <tr
-                className={`cursor-pointer transition-colors ${expandedId === r.id ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                className={`cursor-pointer transition-colors ${expandedId === r.id ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
                 onClick={() => toggleRow(r.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -143,7 +152,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                 }}
                 tabIndex={0}
               >
-                <td className="px-3 py-2.5 font-bold text-charcoal">
+                <td className="px-3 py-2.5">
                   <span className="flex items-center gap-1.5">
                     <svg
                       className={`size-3 shrink-0 text-neutral-400 transition-transform ${expandedId === r.id ? 'rotate-90' : ''}`}
@@ -155,27 +164,37 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                     </svg>
-                    {r.vehicleNo}
+                    <PlateCell plate={r.vehicleNo} className="font-semibold" />
                   </span>
+                  {/* Below 1400px the Model column is hidden; the model stacks here. */}
+                  {r.makeModel?.trim() && (
+                    <span className="block max-w-[9rem] truncate pl-[18px] text-xs text-neutral-500 min-[1400px]:hidden" title={r.makeModel}>
+                      {r.makeModel}
+                    </span>
+                  )}
                 </td>
-                <td className="max-w-[200px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
+                <td className={`max-w-[200px] truncate px-3 py-2.5 text-neutral-600 ${MODEL_COL}`} title={r.makeModel ?? undefined}>
                   {displayText(r.makeModel)}
                 </td>
-                <td className="hidden truncate px-3 py-2.5 text-neutral-600 xl:table-cell">{displayText(r.colour)}</td>
-                <td className="max-w-[220px] truncate px-3 py-2.5 text-neutral-600" title={r.company ?? undefined}>
-                  {onSave ? <EditCell row={r} field="company" value={r.company} onSave={onSave} disabled={!canEdit('company')} /> : displayText(r.company)}
+                <td className={`truncate px-3 py-2.5 text-neutral-600 ${WIDE_COL}`}>{displayText(r.colour)}</td>
+                <td className="px-3 py-2.5 text-neutral-600" title={r.company ?? undefined}>
+                  {onSave
+                    ? <EditCell row={r} field="company" value={r.company} onSave={onSave} className={NAME_CAP} disabled={!canEdit('company')} />
+                    : <span className={`block ${NAME_CAP}`}>{displayText(r.company)}</span>}
                 </td>
-                <td className="hidden truncate px-3 py-2.5 text-xs uppercase text-neutral-600 lg:table-cell">
-                  {onSave ? <EditCell row={r} field="sales" value={r.sales} onSave={onSave} disabled={!canEdit('sales')} /> : displayText(r.sales)}
+                <td className={`px-3 py-2.5 text-xs text-neutral-600 ${XL_COL}`} title={r.sales ?? undefined}>
+                  {onSave
+                    ? <EditCell row={r} field="sales" value={r.sales} onSave={onSave} className={NAME_CAP} disabled={!canEdit('sales')} />
+                    : <span className={`block ${NAME_CAP}`}>{displayText(r.sales)}</span>}
                 </td>
-                <td className="hidden px-3 py-2.5 text-neutral-600 xl:table-cell">
+                <td className={`px-3 py-2.5 text-neutral-600 ${WIDE_COL}`}>
                   {onSave ? (
                     <EditDate row={r} field="ordDate" value={r.ordDate} display={displayDate(r.ordDate)} onSave={onSave} disabled={!canEdit('ordDate')} />
                   ) : (
                     displayDate(r.ordDate)
                   )}
                 </td>
-                <td className="px-3 py-2.5 text-neutral-600">
+                <td className="whitespace-nowrap px-3 py-2.5 text-neutral-600">
                   {onSave ? (
                     <EditDate row={r} field="dateOut" value={r.dateOut} display={displayDate(r.dateOut)} onSave={onSave} disabled={!canEdit('dateOut')} />
                   ) : (
@@ -201,19 +220,17 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                   {onSave ? (
                     <StatusSelect row={r} value={r.status} onSave={onSave} disabled={!canEdit('status')} />
                   ) : r.status?.trim() ? (
-                    <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-                      {r.status}
-                    </StatusBadge>
+                    <StatusBadge status={r.status} size="sm" />
                   ) : (
                     '—'
                   )}
                 </td>
                 {onSave && (
-                  <td className="hidden max-w-[220px] px-3 py-2.5 xl:table-cell">
+                  <td className={`max-w-[220px] px-3 py-2.5 ${WIDE_COL}`}>
                     <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} />
                   </td>
                 )}
-                <td className="hidden truncate px-3 py-2.5 font-mono text-neutral-500 lg:table-cell">
+                <td className={`truncate px-3 py-2.5 tabular-nums text-neutral-500 ${WIDE_COL}`}>
                   {displayText(r.obuUnit)}
                 </td>
               </tr>
@@ -238,15 +255,11 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
               type="button"
               onClick={() => toggleRow(r.id)}
               aria-expanded={expandedId === r.id}
-              className={`interactive block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-amber-50/40' : ''}`}
+              className={`interactive block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-[var(--color-primary-50)]' : ''}`}
             >
               <span className="flex items-center gap-2">
-                <span className="font-bold text-charcoal">{r.vehicleNo}</span>
-                {r.status?.trim() && (
-                  <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-                    {r.status}
-                  </StatusBadge>
-                )}
+                <PlateCell plate={r.vehicleNo} className="font-semibold" />
+                {r.status?.trim() && <StatusBadge status={r.status} size="sm" />}
               </span>
               <span className="mt-0.5 block truncate text-xs text-neutral-500">{displayText(r.company)}</span>
               <span className="mt-0.5 block text-xs">

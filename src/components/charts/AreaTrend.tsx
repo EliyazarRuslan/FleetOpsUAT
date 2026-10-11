@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { CHART, CHART_LAYOUT, CHART_TEXT_MIN } from './chart-tokens';
+import { CHART, CHART_LAYOUT, CHART_TEXT_MIN, formatChartDate, formatChartMonth } from './chart-tokens';
+import ChartEmpty from './ChartEmpty';
 
 // Static grid fractions — hoisted so they aren't reallocated every render.
 const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
@@ -66,7 +67,7 @@ export default function AreaTrend({
   const readTick = (value: number) => (axisFormat ? axisFormat(value) : String(Math.round(value)));
 
   if (series.length === 0 || keys.length === 0) {
-    return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</div>;
+    return <ChartEmpty height={height} />;
   }
 
   // Stacked total per datum drives the Y scale.
@@ -109,11 +110,7 @@ export default function AreaTrend({
 
   const fmtDate = (iso: string) => {
     if (formatLabel) return formatLabel(iso);
-    try {
-      const d = new Date(iso);
-      if (period === 'month') return d.toLocaleDateString('en-SG', { month: 'short', year: '2-digit', timeZone: 'Asia/Singapore' });
-      return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
-    } catch { return iso; }
+    return period === 'month' ? formatChartMonth(iso) : formatChartDate(iso);
   };
 
   const grandTotal = totals.reduce((s, v) => s + v, 0);

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import AttachmentGrid from './AttachmentGrid';
+import StatusBadge from '@/components/ui/StatusBadge';
 
 export interface JobExpandData {
   id: string;
@@ -87,8 +88,8 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
       >
-        {/* Header — dark with gold strip */}
-        <div className="relative border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-6 py-5 text-[var(--color-band-fg)]">
+        {/* Header */}
+        <div className="relative border-b border-[var(--color-warm-border)] bg-white px-6 py-5 text-charcoal">
           <button
             type="button"
             onClick={startClose}
@@ -146,31 +147,23 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   return createPortal(modal, document.body);
 }
 
-/** Eyebrow, plate, model and status pills inside the dark header band. */
+/** Plate, slot, model and status badges in the modal header. */
 function JobExpandTitle({ job }: { job: JobExpandData }) {
   return (
     <>
-      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-        Detailing Job
-        {job.timeSlotLabel ? ` · ${job.timeSlotLabel}` : ''}
-      </p>
-      <h2
-        id="job-expand-title"
-        className="font-display mt-1 text-3xl font-semibold tracking-tight"
-      >
-        {job.vehicleNumber || '—'}
+      <h2 id="job-expand-title" className="pr-10 text-xl font-semibold">
+        <span className="tabular-nums">{job.vehicleNumber || '—'}</span>
+        {job.timeSlotLabel && <span className="ml-2 text-base font-normal text-neutral-500">{job.timeSlotLabel}</span>}
       </h2>
       {job.vehicleModel && (
         <p className="mt-0.5 text-sm text-neutral-500">{job.vehicleModel}</p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold">
-          {job.status}
-        </span>
+        <StatusBadge status={job.status} />
         {job.taskStatus && (
-          <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-2xs font-semibold text-neutral-600">
-            Task · {job.taskStatus === 'DONE' ? 'Done' : 'To Do'}
-          </span>
+          <StatusBadge tone={job.taskStatus === 'DONE' ? 'success' : 'warning'}>
+            Task · {job.taskStatus === 'DONE' ? 'done' : 'to do'}
+          </StatusBadge>
         )}
       </div>
     </>
@@ -236,7 +229,7 @@ function Field({
     <div>
       <p className="label-section text-[var(--color-gb-ink-soft)]">{label}</p>
       <p
-        className={`mt-1 text-sm text-charcoal ${mono ? 'font-mono' : ''} ${
+        className={`mt-1 text-sm text-charcoal ${mono ? 'tabular-nums' : ''} ${
           multiline ? 'whitespace-pre-wrap' : 'truncate'
         }`}
       >

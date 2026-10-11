@@ -14,8 +14,8 @@ import {
 } from './ledger.helpers';
 import { putAdjustment, type LedgerLine } from './types';
 
-const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none';
-const LABEL = 'mb-1 block text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
+const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const LABEL = 'mb-1 block text-xs font-medium text-neutral-600';
 
 /**
  * "Deduct" on one receipt line → amount + reason → PUT kind 'deduction'.
@@ -77,10 +77,8 @@ export default function DeductDialog({
       blockBackdropClose
       header={
         <div>
-          <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)] uppercase">
-            Deduct from line
-          </p>
-          <p className="mt-0.5 font-display text-base font-semibold text-charcoal">{lineLabel(line)}</p>
+          <p className="text-base font-semibold text-charcoal">Deduct from line</p>
+          <p className="mt-0.5 text-xs text-neutral-500">{lineLabel(line)}</p>
         </div>
       }
     >

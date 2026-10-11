@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Modal from '@/components/ui/modal';
 import FAB from '@/components/ui/fab';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
@@ -17,7 +18,7 @@ import RejectQuotationDialog from './_components/RejectQuotationDialog';
 import QuotationStats from './_components/QuotationStats';
 import { quotationSummary } from './_components/quotationSummary';
 import TablePager from '@/components/ui/TablePager';
-import { notPermitted, quotationCountLabel, quotationsListPhase, type Quotation } from './_components/types';
+import { notPermitted, quotationsHeaderDescription, quotationsListPhase, type Quotation } from './_components/types';
 
 const STATUSES = ['draft', 'sent', 'approved', 'rejected', 'expired'];
 
@@ -135,13 +136,15 @@ export default function QuotationsPage() {
   const closeRejectDialog = () => { setRejectDialog(null); setRejectReason(''); };
 
   const stats = quotationSummary(quotations);
+  const phase = quotationsListPhase({ loading, loadError, count: quotations.length, statusFilter });
+  // One "New quotation" entry point: the empty state owns it when there is nothing yet.
+  const showCreateAction = canCreate && phase !== 'empty';
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="Finance"
         title="Quotations"
-        description={quotationCountLabel(pagination.total)}
+        description={quotationsHeaderDescription(pagination.total, pagination.pages)}
         actions={
           <>
             <ExportButton
@@ -149,19 +152,19 @@ export default function QuotationsPage() {
               disabled={!canDo('export')}
               title={notPermitted(canDo('export'))}
             />
-            <Button variant="secondary" onClick={() => setShowRequest(true)} className="hidden md:inline-flex">
-              Request from Workshop
+            <Button variant="command" onClick={() => setShowRequest(true)} className="hidden md:inline-flex">
+              Request from workshop
             </Button>
-            {canCreate && (
+            {showCreateAction && (
               <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
-                New Quotation
+                New quotation
               </Button>
             )}
           </>
         }
       />
 
-      {!loading && !loadError && <section aria-label="Current page summary" className="space-y-2"><p className="text-xs text-neutral-500">Current page · {quotations.length} of {pagination.total} matching quotations · Pending includes legacy pending records</p><QuotationStats stats={stats} /></section>}
+      {!loading && !loadError && <QuotationStats stats={stats} />}
 
       {actionError && (
         <ErrorInlineAlert
@@ -169,7 +172,7 @@ export default function QuotationsPage() {
           message={actionError}
           action={
             <Button variant="ghost" size="compact" onClick={() => setActionError(null)} aria-label="Dismiss error">
-              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </Button>
           }
         />
@@ -181,7 +184,7 @@ export default function QuotationsPage() {
           value={statusFilter}
           onChange={e => { setStatusFilter(e.target.value); setPagination(p => ({...p, page: 1})); }}
           options={[
-            { label: 'All Statuses', value: '' },
+            { label: 'All statuses', value: '' },
             ...STATUSES.map(s => ({ label: s.charAt(0).toUpperCase() + s.slice(1), value: s })),
           ]}
           className="shrink-0 w-48"
@@ -189,7 +192,7 @@ export default function QuotationsPage() {
       </div>
 
       <QuotationsListSection
-        phase={quotationsListPhase({ loading, loadError, count: quotations.length, statusFilter })}
+        phase={phase}
         slowLoad={slowLoad}
         loadError={loadError}
         quotations={quotations}
@@ -201,7 +204,7 @@ export default function QuotationsPage() {
         onReject={(id) => setRejectDialog({ id })}
       />
 
-      {canCreate && <FAB label="New Quotation" onClick={() => setShowCreate(true)} />}
+      {showCreateAction && <FAB label="New quotation" onClick={() => setShowCreate(true)} />}
       {!loading && !loadError && <TablePager page={pagination.page} pageCount={Math.max(pagination.page, pagination.pages)} onPage={page => setPagination(p => ({...p, page}))} total={pagination.total} pageSize={50} label="quotations" />}
 
       <RejectQuotationDialog
@@ -215,9 +218,9 @@ export default function QuotationsPage() {
 
       {showRequest && <RequestQuotationModal onClose={() => setShowRequest(false)} />}
 
-      <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New Quotation" size="xl">
+      <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New quotation" size="xl">
         <CreateQuotationForm onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); fetchQuotations(); }} />
       </Modal>
-    </div>
+    </Page>
   );
 }

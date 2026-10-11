@@ -62,7 +62,7 @@ export default function ExchangeButton({
         disabled={disabled}
         title={disabled ? 'Not permitted for your role' : undefined}
       >
-        Exchange Vehicle
+        Exchange vehicle
       </Button>
       {open && (
         <ExchangeDialog
@@ -195,11 +195,8 @@ function ExchangeDialog({
         onClick={(e) => e.stopPropagation()}
         role="document"
       >
-        <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Vehicle Exchange
-          </p>
-          <h2 id="exchange-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
+        <div className="border-b border-neutral-200 px-5 py-4">
+          <h2 id="exchange-title" className="text-base font-semibold text-charcoal">
             Swap customer vehicle
           </h2>
         </div>
@@ -215,7 +212,7 @@ function ExchangeDialog({
                 value={outgoing}
                 onChange={(e) => setOutgoing(e.target.value.toUpperCase())}
                 placeholder="SLK1234A"
-                className={`${fieldClass} font-mono uppercase`}
+                className={`${fieldClass} uppercase tabular-nums`}
                 autoComplete="off"
                 disabled={submitting}
               />
@@ -229,7 +226,7 @@ function ExchangeDialog({
                 value={incoming}
                 onChange={(e) => setIncoming(e.target.value.toUpperCase())}
                 placeholder="SLK5678B"
-                className={`${fieldClass} font-mono uppercase`}
+                className={`${fieldClass} uppercase tabular-nums`}
                 autoComplete="off"
                 disabled={submitting}
               />
@@ -237,7 +234,7 @@ function ExchangeDialog({
           </div>
 
           {outgoingValid && incomingValid && !differ && (
-            <p className="text-2xs text-[var(--color-gb-alert)]">
+            <p className="text-xs text-[var(--color-gb-alert)]">
               Outgoing and incoming vehicles must differ.
             </p>
           )}
@@ -346,7 +343,7 @@ function ExchangeDialog({
               type="checkbox"
               checked={issueVoucher}
               onChange={(e) => setIssueVoucher(e.target.checked)}
-              className="h-4 w-4 rounded border-neutral-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
+              className="h-4 w-4 rounded border-neutral-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
               disabled={submitting}
             />
             Issue exchange voucher
@@ -369,7 +366,7 @@ function ExchangeDialog({
               disabled={!canSubmit}
               loading={submitting}
             >
-              Record Exchange
+              Record exchange
             </Button>
           </div>
         </div>

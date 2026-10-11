@@ -2,6 +2,7 @@
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the primary above-the-fold content of this band
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import EmptyState from '@/components/ui/EmptyState';
 import { CAT_PALETTE } from '@/components/charts';
 import type { CrewIncentive } from '@/lib/managementDashboard/types';
 import { moneyCompact } from '../_lib/format';
@@ -19,7 +20,7 @@ const tipMoney = (value: unknown) => moneyCompact(Number(value));
 
 /** Payout per crew member, split into the three earning sources. */
 export default function CrewIncentiveBars({ crew }: { crew: CrewIncentive[] }) {
-  if (crew.length === 0) return <p className="py-16 text-center text-xs text-neutral-400">No incentive rows for this month</p>;
+  if (crew.length === 0) return <EmptyState compact bare title="No incentive rows for this month" />;
 
   const rows = incentiveBarRows(crew);
   const top = rows[0];
@@ -38,15 +39,15 @@ export default function CrewIncentiveBars({ crew }: { crew: CrewIncentive[] }) {
       <ResponsiveContainer width="100%" height={barsHeight(rows.length)}>
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, left: 0, bottom: 0 }}>
           <CartesianGrid horizontal={false} stroke="var(--color-neutral-200)" />
-          <XAxis type="number" tickFormatter={axisMoney} tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="name" width={150} tick={{ fill: 'currentColor', fontSize: 10 }} tickLine={false} axisLine={false} />
-          <Tooltip cursor={{ fill: 'rgba(28,28,30,0.04)' }} formatter={tipMoney} contentStyle={{ fontSize: 11, borderRadius: 12, border: '1px solid var(--color-warm-border)' }} />
-          <Legend wrapperStyle={{ fontSize: 11 }} iconSize={9} />
+          <XAxis type="number" tickFormatter={axisMoney} tick={{ fill: 'currentColor', fontSize: 12 }} tickLine={false} axisLine={false} />
+          <YAxis type="category" dataKey="name" width={150} tick={{ fill: 'currentColor', fontSize: 12 }} tickLine={false} axisLine={false} />
+          <Tooltip cursor={{ fill: 'rgba(28,28,30,0.04)' }} formatter={tipMoney} contentStyle={{ fontSize: 12, borderRadius: 12, border: '1px solid var(--color-warm-border)' }} />
+          <Legend wrapperStyle={{ fontSize: 12 }} iconSize={10} />
           {SEGMENTS.map((segment, index) => (
             <Bar key={segment.key} dataKey={segment.key} name={segment.label} stackId="pay" fill={segment.color} maxBarSize={20} radius={index === SEGMENTS.length - 1 ? [0, 4, 4, 0] : undefined} />
           ))}
           <Bar dataKey="anchor" stackId="pay" fill="transparent" legendType="none" maxBarSize={20} isAnimationActive={false}>
-            <LabelList dataKey="total" position="right" fontSize={10} fontWeight={600} fill="currentColor" formatter={moneyLabel} />
+            <LabelList dataKey="total" position="right" fontSize={12} fontWeight={600} fill="currentColor" formatter={moneyLabel} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

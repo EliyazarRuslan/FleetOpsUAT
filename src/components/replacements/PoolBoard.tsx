@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { formatDate } from '@/lib/utils';
+import { fmtDate } from '@/lib/format/date';
 import { BoardCard, BoardColumn, BoardScroller } from './BoardLayout';
 import { POOL_STATUS_OPTIONS } from './poolStatus';
 
@@ -32,7 +32,7 @@ function PoolMeta({ v }: { v: PoolBoardVehicle }) {
   return (
     <span className="flex flex-wrap items-center gap-x-2">
       {v.daysOut != null && <span className={daysOutClass(v.daysOut)}>{v.daysOut}d out</span>}
-      {v.dateOut && <span>· since {formatDate(v.dateOut)}</span>}
+      {v.dateOut && <span>· since {fmtDate(v.dateOut)}</span>}
     </span>
   );
 }

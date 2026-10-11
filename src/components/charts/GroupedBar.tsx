@@ -4,6 +4,15 @@
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
+import { CHART_TEXT_MIN } from './chart-tokens';
+import ChartEmpty from './ChartEmpty';
+
+/** Keep every category tick readable at 12px: long names end in an ellipsis (full name in the tooltip). */
+const TICK_MAX_CHARS = 12;
+function shortTick(value: unknown): string {
+  const text = String(value ?? '');
+  return text.length > TICK_MAX_CHARS ? `${text.slice(0, TICK_MAX_CHARS - 1)}…` : text;
+}
 
 export interface GroupedBarSeries {
   key: string;
@@ -28,17 +37,17 @@ export default function GroupedBar({ data, xKey, bars, height = 240, stacked = f
   const ariaLabel = `Grouped bar chart: ${bars.map((b) => b.label).join(', ')}`;
 
   if (!data || data.length === 0) {
-    return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</div>;
+    return <ChartEmpty height={height} />;
   }
 
   return (
     <figure role="img" aria-label={ariaLabel}>
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={data} margin={{ left: 0, right: 20 }}>
-          <XAxis dataKey={xKey} tick={{ fontSize: 9 }} />
-          <YAxis tick={{ fontSize: 10 }} />
+          <XAxis dataKey={xKey} tick={{ fontSize: CHART_TEXT_MIN }} interval={0} tickFormatter={shortTick} />
+          <YAxis tick={{ fontSize: CHART_TEXT_MIN }} />
           <Tooltip />
-          <Legend wrapperStyle={{ fontSize: 10 }} />
+          <Legend wrapperStyle={{ fontSize: CHART_TEXT_MIN }} />
           {bars.map((b) => (
             <Bar
               key={b.key}

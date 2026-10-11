@@ -125,7 +125,7 @@ export default function FollowUpListSection({
       <EmptyState
         title="No follow-ups"
         description={emptyDescription(showingDone)}
-        action={<Button onClick={onCreate}>+ New Follow-up</Button>}
+        action={<Button onClick={onCreate}>+ New follow-up</Button>}
       />
     );
   }

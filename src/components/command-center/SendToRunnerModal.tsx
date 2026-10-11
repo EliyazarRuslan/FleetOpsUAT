@@ -158,12 +158,9 @@ export default function SendToRunnerModal({
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
       >
-        <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Send to {crewLabel}
-          </p>
-          <h2 id="send-runner-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
-            {vehicleNumber || 'Job'}
+        <div className="border-b border-[var(--color-warm-border)] bg-white px-5 py-4 text-charcoal">
+          <h2 id="send-runner-title" className="text-lg font-semibold">
+            Send <span className="tabular-nums">{vehicleNumber || 'job'}</span> to {crewLabel}
           </h2>
         </div>
 

@@ -7,7 +7,7 @@ import Dialog from '@/components/ui/Dialog';
 /**
  * Reason prompt before rejecting a PENDING claim delta (the top-up raised when
  * a claim was amended after approval). The reason is shown to the runner, so
- * it is required — same idiom as RunnerClaimsTab's reject dialog. The parent
+ * it is required. The parent
  * keys this on the delta id so the draft resets on every open.
  */
 export default function DeltaRejectDialog({

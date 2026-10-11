@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 
 import type { MeResponse } from './_lib/types';
@@ -65,17 +66,11 @@ export default function SettingsPage() {
     visibleNav.find((i) => i.id === section) ?? visibleNav[0] ?? SETTINGS_NAV[0];
 
   return (
-    <div className="flex flex-col min-h-0 animate-fade-in">
-      {/* Page-level frame — sits above the sidebar split so Settings reads as
-          a configuration surface, not a stack of unrelated tables. Hidden on
-          mobile where the sticky dropdown carries identity. */}
-      <div className="hidden md:block px-4 sm:px-6 pt-6 pb-4 border-b border-neutral-100 bg-white">
-        <PageHeader
-          eyebrow="Settings"
-          title="Workspace configuration"
-          description="Manage users, roles, rosters, and integrations that power the Command Center."
-        />
-      </div>
+    <Page>
+      <PageHeader
+        title="Settings"
+        description="Manage users, roles, rosters, and integrations that power the Command Center."
+      />
 
       <div className="flex flex-col lg:flex-row lg:gap-0 min-h-0">
         {/* Desktop sidebar — lg+ */}
@@ -103,6 +98,6 @@ export default function SettingsPage() {
           <SettingsSectionPane section={section} roles={currentRoles} />
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

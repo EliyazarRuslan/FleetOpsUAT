@@ -5,13 +5,16 @@ import Button from '@/components/ui/Button';
 import DriverCard, { type JobStatusChange } from './DriverCard';
 import type { TrafficData } from './types';
 
+/** Two columns when the list sits below the map; one column in the xl side rail. */
+const LIST_GRID = 'grid gap-3 lg:grid-cols-2 xl:grid-cols-1';
+
 function DriverBoardSkeleton() {
   return (
-    <output className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Loading driver assignments">
+    <output className={LIST_GRID} aria-busy="true" aria-label="Loading driver assignments">
       {[0, 1, 2, 3].map((i) => (
         // react-doctor-disable-next-line react-doctor/no-array-index-as-key
         // Fixed-length 4-slot driver-card skeleton placeholders — positions are intrinsic, never reorder.
-        <div key={i} className="card p-5" aria-hidden>
+        <div key={i} className="card p-4" aria-hidden>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="size-10 animate-pulse rounded-full bg-neutral-100" />
@@ -53,20 +56,21 @@ export default function DriverBoard({ traffic, isPending, isError, error, onRetr
   if (isError) {
     return (
       <EmptyState
+        compact
         tone="error"
-        title="Couldn't load traffic board"
+        title="Couldn't load driver assignments"
         description={error instanceof Error ? error.message : 'The traffic service returned an error.'}
-        action={<Button variant="secondary" onClick={onRetry}>Retry</Button>}
+        action={<Button variant="secondary" size="sm" onClick={onRetry}>Retry</Button>}
       />
     );
   }
 
   if (!traffic || traffic.drivers.length === 0) {
-    return <EmptyState title="No driver assignments" description="No jobs scheduled for this date. Create jobs from the Command Center." />;
+    return <EmptyState compact title="No driver assignments" description="No jobs scheduled for this date. Create jobs from the Command Center." />;
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={LIST_GRID}>
       {traffic.drivers.map((driver) => (
         <DriverCard key={driver.name} driver={driver} onStatusChange={onStatusChange} />
       ))}

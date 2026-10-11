@@ -71,7 +71,7 @@ export default function ApproveReopenDialog({
         <div className="p-6">
           <div className="flex items-start gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
-              <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
               </svg>
             </div>
@@ -84,7 +84,7 @@ export default function ApproveReopenDialog({
           </div>
 
           <div className="mt-4 rounded-lg bg-neutral-50 p-3">
-            <p className="font-mono text-xs font-semibold text-charcoal">
+            <p className="text-xs font-semibold tabular-nums text-charcoal">
               {target.vehicleNumber ?? '—'}
             </p>
             <p className="mt-1 text-xs text-neutral-500">
@@ -102,14 +102,9 @@ export default function ApproveReopenDialog({
             <Button type="button" variant="outline" onClick={handleClose} disabled={isPending}>
               Cancel
             </Button>
-            <button
-              type="button"
-              onClick={() => void handleApprove()}
-              disabled={isPending}
-              className="h-9 rounded-lg bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
-            >
+            <Button type="button" variant="primary" onClick={() => void handleApprove()} disabled={isPending}>
               {isPending ? 'Approving…' : 'Approve'}
-            </button>
+            </Button>
           </div>
         </div>
       )}

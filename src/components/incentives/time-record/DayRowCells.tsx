@@ -23,11 +23,11 @@ export function DayDateCells({
 }) {
   return (
     <>
-      <td className={`${CELL} w-16 pl-3 text-left font-semibold text-charcoal`}>{dateLabel}</td>
-      <td className={`${CELL} w-14 text-left text-xs font-semibold whitespace-nowrap ${isSunday ? 'text-[var(--color-danger)]' : 'text-neutral-500'}`}>
+      <td className={`${CELL} w-16 whitespace-nowrap pl-3 text-left font-semibold text-charcoal`}>{dateLabel}</td>
+      <td className={`${CELL} w-14 text-left text-xs font-semibold whitespace-nowrap ${isSunday ? 'text-neutral-400' : 'text-neutral-500'}`}>
         {DOW_LABELS[d.weekday]}
         {d.publicHoliday && (
-          <span className="ml-1 rounded bg-[var(--color-warning)]/15 px-1 py-px text-[9px] font-bold text-[var(--color-warning)]">PH</span>
+          <span className="ml-1 rounded bg-[var(--color-warning)]/15 px-1 py-px text-xs font-bold text-[var(--color-warning)]">PH</span>
         )}
         {d.rosterSlot != null && (
           <span className="ml-1.5 inline-flex align-middle">
@@ -39,15 +39,26 @@ export function DayDateCells({
   );
 }
 
+const XL_COL = 'hidden xl:table-cell';
+/** The stacked out-time copy, shown only below xl where the out columns hide. */
+const STACKED_OUT = 'block xl:hidden';
+
 export function DayTimeCells({ d, worked, hasOt }: { d: TimesheetDay; worked: boolean; hasOt: boolean }) {
+  const otCap = d.otCapped && <span className="ml-0.5 text-xs text-[var(--color-warning)]" title="Past midnight — capped">†</span>;
   return (
     <>
-      <td className={CELL}>{worked ? d.timeIn : ''}</td>
-      <td className={CELL}>{worked ? d.timeOut : ''}</td>
-      <td className={`${CELL} ${hasOt ? OT_HIGHLIGHT : ''}`}>{d.otTimeIn}</td>
+      <td className={CELL}>
+        {worked ? d.timeIn : ''}
+        {worked && d.timeOut && <span className={STACKED_OUT}>{d.timeOut}</span>}
+      </td>
+      <td className={`${CELL} ${XL_COL}`}>{worked ? d.timeOut : ''}</td>
       <td className={`${CELL} ${hasOt ? OT_HIGHLIGHT : ''}`}>
+        {d.otTimeIn}
+        {d.otTimeOut && <span className={STACKED_OUT}>{d.otTimeOut}{otCap}</span>}
+      </td>
+      <td className={`${CELL} ${XL_COL} ${hasOt ? OT_HIGHLIGHT : ''}`}>
         {d.otTimeOut}
-        {d.otCapped && <span className="ml-0.5 text-3xs text-[var(--color-warning)]" title="Past midnight — capped">†</span>}
+        {otCap}
       </td>
     </>
   );
@@ -58,7 +69,7 @@ export function DayOtReasonCell({ d }: { d: TimesheetDay }) {
     <td className={`${CELL} text-left`}>
       {d.otReasons.length > 0 && <span className="mr-1.5 text-neutral-700">{d.otReasons.join('; ')}</span>}
       {d.jobRefs.map((ref) => (
-        <span key={ref} className="mr-1 rounded bg-neutral-100 px-1.5 py-px font-mono text-3xs text-neutral-500">
+        <span key={ref} className="mr-1 rounded bg-neutral-100 px-1.5 py-px tabular-nums text-xs text-neutral-500">
           {ref}
         </span>
       ))}
@@ -73,7 +84,7 @@ export function DayRemarksCell({ d, remarks }: { d: TimesheetDay; remarks: strin
       {remarks}
       {deducted > 0 && (
         <span
-          className="ml-1 rounded bg-red-50 px-1 py-px text-3xs font-bold text-[var(--color-danger)] tabular-nums"
+          className="ml-1 rounded bg-red-50 px-1 py-px text-xs font-bold text-[var(--color-danger)] tabular-nums"
           title={d.deductionRemarks ?? 'Deductions this day — open the day for the receipt'}
         >
           −${fmtMoney(deducted)}

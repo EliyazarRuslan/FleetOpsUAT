@@ -10,7 +10,7 @@ import type { RosterCrewMember } from '@/lib/breakdownRoster/types';
 import { apiFetch, errorMessage, jsonInit } from '../_lib/api';
 import { adjustmentFormError, parseSignedAmount, type AdjustmentForm } from '../_lib/payout.helpers';
 import { QK_ADJUSTMENTS, QK_PAYOUT } from '../_lib/rosterTypes';
-import { fmtMonthLabel } from '../_lib/rosterUrl';
+import { fmtMonth } from '@/lib/format/date';
 
 interface Props {
   month: string;
@@ -54,10 +54,7 @@ export default function AdjustmentDialog({ month, crew, onClose }: Props) {
       ariaLabelledBy="adj-title"
       blockBackdropClose
       header={
-        <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">{fmtMonthLabel(month)}</p>
-          <h3 id="adj-title" className="text-sm font-semibold text-charcoal">Add adjustment</h3>
-        </div>
+        <h3 id="adj-title" className="section-title">Add adjustment · {fmtMonth(month)}</h3>
       }
       footer={
         <div className="flex items-center justify-between gap-3">

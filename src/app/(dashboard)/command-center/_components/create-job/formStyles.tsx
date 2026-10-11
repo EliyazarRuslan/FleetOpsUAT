@@ -1,8 +1,8 @@
 /** Shared field styling + prop contract for the Create Job modal sections. */
 
-export const INPUT_CLS = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none';
+export const INPUT_CLS = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
 export const LABEL_CLS = 'label-th mb-1 block';
-export const TEXTAREA_CLS = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y';
+export const TEXTAREA_CLS = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal resize-y';
 export const CARD_CLS = 'card p-5';
 
 // Hoisted: static asterisk used to mark required form fields.

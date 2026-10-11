@@ -1,12 +1,12 @@
 'use client';
 
 import { Fragment } from 'react';
-import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { PlateCell, RowActions, TruncCell } from '@/components/ui/table';
 import { EditableReadyDate, EditableNextJob } from './EditableCells';
 import { agingClass } from '../../_lib/agingClass';
-import { durationDays, formatDuration, transitionsFor, type DisplayGroup, type WorkshopJob } from './workshopJobs';
-import type { JobRowActions } from './WorkshopJobsTable';
+import { buildRowActions, type JobRowActions } from './jobRowActions';
+import { durationDays, formatDurationDays, repairTypeLabel, type DisplayGroup, type WorkshopJob } from './workshopJobs';
 
 function QuoteSummary({ job: j }: { job: WorkshopJob }) {
   if (!j.quotationAmount && !j.quotationStatus) return null;
@@ -14,7 +14,7 @@ function QuoteSummary({ job: j }: { job: WorkshopJob }) {
     <span className="inline-flex flex-col items-start gap-1">
       {j.quotationAmount ? (
         <span className="font-medium text-neutral-700 tabular-nums">
-          ${j.quotationAmount.toLocaleString()}
+          ${j.quotationAmount.toLocaleString('en-SG')}
         </span>
       ) : null}
       {j.quotationStatus ? (
@@ -26,6 +26,7 @@ function QuoteSummary({ job: j }: { job: WorkshopJob }) {
 
 function JobCard({ job: j, actions }: { job: WorkshopJob; actions: JobRowActions }) {
   const days = durationDays(j);
+  const { primary, items } = buildRowActions(j, actions);
   return (
     <div className="px-4 py-3 space-y-2">
       <div className="flex items-start justify-between gap-3">
@@ -33,51 +34,25 @@ function JobCard({ job: j, actions }: { job: WorkshopJob; actions: JobRowActions
           <button
             type="button"
             title={`Show all jobs for ${j.vehicle.vehicleNumber}`}
-            className="interactive cursor-pointer rounded font-semibold text-charcoal hover:text-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            className="interactive cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             onClick={() => actions.onSearchVehicle(j.vehicle.vehicleNumber)}
           >
-            {j.vehicle.vehicleNumber}
+            <PlateCell plate={j.vehicle.vehicleNumber} className="font-semibold" />
           </button>
-          <p className="text-xs text-neutral-500 truncate">{j.vehicle.model}</p>
+          <TruncCell text={j.vehicle.model} className="max-w-full text-xs text-neutral-500" />
         </div>
         <StatusBadge status={j.status} size="sm" className="shrink-0" />
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
-        <span>{j.workshopName}</span>
-        <StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge>
-        <span className={`font-medium ${agingClass(days)}`}>{formatDuration(days)}d</span>
+        <TruncCell text={j.workshopName} className="max-w-[12rem]" />
+        <span className="whitespace-nowrap">{repairTypeLabel(j.repairType)}</span>
+        <span className={`font-medium tabular-nums ${agingClass(days)}`}>{formatDurationDays(days)}</span>
         <QuoteSummary job={j} />
         <span className="inline-flex items-center gap-1">Ready:<EditableReadyDate value={j.estimatedReadyAt} onSave={(iso) => actions.onUpdate(j.id, { estimatedReadyAt: iso })} /></span>
         <span className="inline-flex items-center gap-1">Next:<EditableNextJob value={j.nextWorkshopJob} onSave={(next) => actions.onUpdate(j.id, { nextWorkshopJob: next })} /></span>
       </div>
-      <div className="flex flex-wrap gap-2 pt-1">
-        {transitionsFor(j).map((t) => (
-          <Button
-            key={t.value}
-            variant="outline"
-            size="sm"
-            onClick={() => actions.onUpdate(j.id, { status: t.value })}
-            aria-label={`${t.label} for workshop job ${j.vehicle.vehicleNumber}`}
-          >
-            {t.label}
-          </Button>
-        ))}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => actions.onQuote(j)}
-          aria-label={`View quotations for workshop job ${j.vehicle.vehicleNumber}`}
-        >
-          Quote
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => actions.onHistory(j.vehicle.vehicleNumber)}
-          aria-label={`Workshop history for ${j.vehicle.vehicleNumber}`}
-        >
-          History
-        </Button>
+      <div className="pt-1">
+        <RowActions primary={primary} items={items} ariaLabel={`Actions for ${j.vehicle.vehicleNumber}`} />
       </div>
     </div>
   );
@@ -90,9 +65,9 @@ export default function WorkshopJobCards({ groups, actions }: { groups: DisplayG
       {groups.map((g) => (
         <Fragment key={g.key}>
           {g.label !== null && (
-            <div className="control-room-band bg-charcoal px-4 py-2 flex items-center gap-2">
-              <span className="text-xs font-bold text-white">{g.label}</span>
-              <span className="text-xs text-[var(--color-neutral-300)]">{g.items.length}</span>
+            <div className="group-band px-4 py-2 flex items-center gap-2">
+              <span className="group-band-label">{g.label}</span>
+              <span className="group-band-count">{g.items.length}</span>
             </div>
           )}
           {g.items.map((j) => (

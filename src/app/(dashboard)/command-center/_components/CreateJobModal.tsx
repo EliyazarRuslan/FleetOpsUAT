@@ -4,7 +4,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
-import { fmtIsoDayLabel } from '@/lib/sgTime';
+import { fmtDate } from '@/lib/format/date';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
 import { useJobTypes } from '../_lib/useJobTypes';
 import { useWorkshops } from '../_lib/useWorkshops';
@@ -144,7 +144,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
     await createJob();
   }
 
-  const headerDate = fmtIsoDayLabel(form.date || date, { day: 'numeric', month: 'short', year: 'numeric' });
+  const headerDate = fmtDate(form.date || date);
 
   return (
     <div

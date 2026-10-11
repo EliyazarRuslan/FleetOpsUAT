@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
+import Button from '@/components/ui/Button';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { toast } from '@/components/ui/Toast';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 
@@ -86,10 +88,10 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
           <p className="text-sm text-neutral-600">Send this private link to the workshop for <span className="font-semibold text-charcoal">{link.vehicle}</span>. Valid 7 days.</p>
           <div className="break-all rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3 text-xs text-neutral-700">{link.url}</div>
           <div className="flex gap-2">
-            <button type="button" onClick={copy} className="interactive flex-1 rounded-lg border border-neutral-200 bg-white py-2 text-sm font-semibold text-charcoal hover:bg-neutral-50">Copy link</button>
-            <button type="button" onClick={whatsapp} className="interactive flex-1 rounded-lg bg-[var(--color-primary)] py-2 text-sm font-bold text-black hover:bg-[var(--color-primary-dark)]">Share via WhatsApp</button>
+            <Button type="button" variant="command" onClick={copy} className="flex-1">Copy link</Button>
+            <Button type="button" variant="primary" onClick={whatsapp} className="flex-1">Share via WhatsApp</Button>
           </div>
-          <button type="button" onClick={() => setLink(null)} className="text-sm font-semibold text-[var(--color-primary-accessible)] hover:underline">← Pick another job</button>
+          <Button type="button" variant="link" onClick={() => setLink(null)}>← Pick another job</Button>
         </div>
       ) : (
         <div className="space-y-3">
@@ -98,7 +100,7 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search vehicle or workshop…"
             aria-label="Search workshop jobs"
-            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
+            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-sm focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
           />
           <div className="max-h-[50vh] divide-y divide-neutral-100 overflow-y-auto">
             {loading ? (
@@ -110,17 +112,20 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
                 <div key={j.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-charcoal">{reg(j)}</p>
-                    <p className="truncate text-xs text-neutral-500">{j.workshopName ?? '—'} · {j.status}</p>
+                    <p className="flex min-w-0 items-center gap-1.5 text-xs text-neutral-500"><span className="truncate">{j.workshopName ?? '—'}</span><StatusBadge status={j.status} size="sm" /></p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="compact"
                     onClick={() => mint(j)}
                     disabled={minting === j.id || !canDo('portal-link')}
                     title={canDo('portal-link') ? undefined : 'Not permitted for your role'}
-                    className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50"
+                    aria-label={`Get quotation link for ${reg(j)}`}
+                    className="shrink-0"
                   >
                     {minting === j.id ? 'Creating…' : 'Get link'}
-                  </button>
+                  </Button>
                 </div>
               ))
             )}

@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import Button from '@/components/ui/Button';
+import { TH } from '@/components/ui/table';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { cn } from '@/lib/utils';
 
@@ -109,7 +110,7 @@ export default function FleetMappingPanel({
       {/* Mapping table — the centerpiece */}
       <div className="card overflow-hidden p-0">
         <div className="border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-neutral-500">Column mapping</p>
+          <p className="text-sm font-semibold text-neutral-700">Column mapping</p>
         </div>
         <div className="divide-y divide-neutral-100">
           {preview.headers.map((header) => {
@@ -159,7 +160,7 @@ export default function FleetMappingPanel({
       {mappedHeaders.length > 0 && (
         <div className="card overflow-hidden p-0">
           <div className="border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-neutral-500">
+            <p className="text-sm font-semibold text-neutral-700">
               Preview · first {Math.min(preview.sampleRows.length, PREVIEW_ROW_LIMIT)} rows
             </p>
           </div>
@@ -170,7 +171,7 @@ export default function FleetMappingPanel({
                   {mappedHeaders.map((header) => {
                     const field = fieldByKey.get(mapping[header]);
                     return (
-                      <th key={header} className="whitespace-nowrap px-4 py-2 text-xs font-semibold text-charcoal">
+                      <th key={header} className={TH}>
                         {field?.label ?? mapping[header]}
                         {field?.required && <span className="ml-1 text-amber-600">*</span>}
                         <span className="ml-1.5 font-normal text-neutral-400">({header})</span>

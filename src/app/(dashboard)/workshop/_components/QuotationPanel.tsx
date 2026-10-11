@@ -118,7 +118,7 @@ function QuotationListBody({
           disabled={!canSubmit}
           title={canSubmit ? undefined : 'Not permitted for your role'}
         >
-          + New Quotation
+          + New quotation
         </Button>
       )}
     </>

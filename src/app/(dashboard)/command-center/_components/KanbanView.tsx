@@ -7,6 +7,7 @@ import type { JobExpandData } from '@/components/command-center/JobExpandModal';
 
 import type { DetailingJob, ReturnedJob, WaitlistJob } from '../_lib/types';
 import { SLOT_META, TIMED_SLOT_META } from '../_lib/constants';
+import { slotRangeLabel } from '../_lib/slotLabel';
 import { RENTAL_GROUP_SLOTS, rentalLaneBuckets } from '@/lib/rentalState';
 
 /** The uncapped, cross-day lanes that get their own Kanban column, in rail
@@ -60,7 +61,7 @@ export default function KanbanView({
       columns={[
         ...TIMED_SLOT_META.map((sm) => ({
           key: sm.key,
-          label: sm.label,
+          label: slotRangeLabel(sm.label),
           tone: 'slot' as const,
           dropKey: sm.key,
           draggable: true,
@@ -83,7 +84,7 @@ export default function KanbanView({
           // Reopen button) into the target column. COMPLETED jobs sink to
           // the bottom so pending returns stay on top.
           key: 'READY_RETURN',
-          label: 'Ready To Return',
+          label: 'Ready to return',
           tone: 'neutral' as const,
           dropKey: 'READY_RETURN',
           draggable: true,
@@ -101,7 +102,7 @@ export default function KanbanView({
         },
         {
           key: 'WAITLIST',
-          label: 'Wait List',
+          label: 'Wait list',
           tone: 'waitlist' as const,
           dropKey: 'WAITLIST',
           draggable: true,

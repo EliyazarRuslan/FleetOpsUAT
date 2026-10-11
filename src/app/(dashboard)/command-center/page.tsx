@@ -12,6 +12,7 @@ import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import SlaBreachBanner from '@/components/dashboard/SlaBreachBanner';
 import JobExpandModal, { type JobExpandData } from '@/components/command-center/JobExpandModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Page from '@/components/ui/Page';
 
 import type { CancelledJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
@@ -238,41 +239,35 @@ function CommandCenterPageInner() {
   };
 
   return (
-    <div className="page-container-fluid space-y-3 animate-fade-in">
-      {/* Planner header merged flush under the app top bar (negative top
-          margin swallows the dashboard main's padding — must stay the FIRST
-          in-flow child). SaveBar is a fixed pill, SlaBreachBanner renders
-          below the header when active. Scrolls with the page. */}
-      <div className="-mt-4 sm:-mt-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 space-y-3">
-        <PlannerHeader
-          date={date}
-          setDate={setDate}
-          pics={pics}
-          picFilter={picFilter}
-          setPicFilter={setPicFilter}
-          view={view}
-          setView={setViewPersist}
-          onAddJob={() => openCreateModal(undefined)}
-          canCreate={canCreate}
-        />
+    <Page>
+      <PlannerHeader
+        date={date}
+        setDate={setDate}
+        pics={pics}
+        picFilter={picFilter}
+        setPicFilter={setPicFilter}
+        view={view}
+        setView={setViewPersist}
+        onAddJob={() => openCreateModal(undefined)}
+        canCreate={canCreate}
+        isSaving={saving}
+      />
 
-        {summary && (
-          <SummaryStrip
-            summary={summary}
-            detail={detail}
-            waitlistCount={waitlist.length}
-            breakdownCount={breakdowns.length}
-            readyReturnCount={returned.length}
-            isSaving={saving}
-            onTotalClick={jumpToTotal}
-            onSlotClick={jumpToSlot}
-            onWaitlistClick={jumpToWaitlist}
-            onOpenRentalClick={jumpToOpenRental}
-            onBreakdownClick={jumpToBreakdowns}
-            onReadyReturnClick={jumpToReadyReturn}
-          />
-        )}
-      </div>
+      {summary && (
+        <SummaryStrip
+          summary={summary}
+          detail={detail}
+          waitlistCount={waitlist.length}
+          breakdownCount={breakdowns.length}
+          readyReturnCount={returned.length}
+          onTotalClick={jumpToTotal}
+          onSlotClick={jumpToSlot}
+          onWaitlistClick={jumpToWaitlist}
+          onOpenRentalClick={jumpToOpenRental}
+          onBreakdownClick={jumpToBreakdowns}
+          onReadyReturnClick={jumpToReadyReturn}
+        />
+      )}
 
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
@@ -332,6 +327,9 @@ function CommandCenterPageInner() {
       {/* ── TABLE / LIST VIEW ── */}
       {view === 'table' && (
         <>
+          <p className="hidden text-sm text-neutral-500 md:block">
+            Essential columns · Select a vehicle row for full job details, or use All columns on a slot to see every field.
+          </p>
           {timedSlots.map((sm, idx) => (
             <SlotTablePanel
               key={sm.key}
@@ -397,7 +395,7 @@ function CommandCenterPageInner() {
               assign flow reads SRT + dispatches the Recovery mobile app. ── */}
           <div id="breakdown-jobs" className="scroll-mt-20">
             <SlotTablePanel
-              slot={{ key: 'BREAKDOWN', label: 'Breakdown Jobs' }}
+              slot={{ key: 'BREAKDOWN', label: 'Breakdown jobs' }}
               slotIndex={timedSlots.length}
               date={date}
               jobs={laneJobs(detail, 'BREAKDOWN')}
@@ -470,7 +468,7 @@ function CommandCenterPageInner() {
           onCreated={() => { closeCreateModal(); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
         />
       )}
-    </div>
+    </Page>
   );
 }
 

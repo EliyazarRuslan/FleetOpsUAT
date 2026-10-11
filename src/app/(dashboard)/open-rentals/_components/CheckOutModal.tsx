@@ -90,7 +90,7 @@ export default function CheckOutModal({
       ariaLabel="Check out vehicle"
       header={
         <div>
-          <p className="text-base font-semibold text-charcoal">Check Out Vehicle</p>
+          <p className="text-base font-semibold text-charcoal">Check out vehicle</p>
           <p className="mt-0.5 text-xs text-neutral-500">
             {vehicleNumber ?? '—'}
             {jobTitle ? ` · ${jobTitle}` : ''}
@@ -106,7 +106,7 @@ export default function CheckOutModal({
             disabled={!vehicleNumber || !canConfirm}
             title={canConfirm ? undefined : 'Not permitted for your role'}
           >
-            Confirm Check Out
+            Confirm check out
           </Button>
         </div>
       }

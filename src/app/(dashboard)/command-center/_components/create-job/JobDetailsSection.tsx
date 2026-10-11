@@ -54,7 +54,7 @@ export default function JobDetailsSection({ form, set, workshops, jobTypes, scop
                   value={r.workshop}
                   onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, workshop: e.target.value } : p)))}
                   title={r.workshop || undefined}
-                  className="h-9 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+                  className="h-9 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
                 />
                 <input
                   aria-label={`Job scope ${i + 1}`}
@@ -62,7 +62,7 @@ export default function JobDetailsSection({ form, set, workshops, jobTypes, scop
                   list="cj-scope-options"
                   value={r.scope}
                   onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, scope: e.target.value } : p)))}
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
                 />
                 {scopePairs.length > 1 && (
                   <button

@@ -101,7 +101,7 @@ export default function AmendClaimDialog({
       blockBackdropClose={trimmed.length > 0}
       header={
         <div className="min-w-0">
-          <p className="text-[length:var(--text-3xs)] font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-neutral-400">Amend claim</p>
+          <p className="text-xs font-semibold text-neutral-400">Amend claim</p>
           <h2 className="truncate text-base font-semibold text-neutral-900">
             {`${jobLabel ?? jobId}${visitLabel(report?.visitSeq ?? null)} · ${plural(current)}`}
           </h2>
@@ -133,7 +133,7 @@ export default function AmendClaimDialog({
             placeholder="e.g. Customer added a second car on site — confirmed with CCR."
             className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm"
           />
-          <span className={`text-right text-2xs tabular-nums ${trimmed.length < MIN_REASON ? 'text-neutral-400' : 'text-neutral-500'}`}>
+          <span className={`text-right text-xs tabular-nums ${trimmed.length < MIN_REASON ? 'text-neutral-400' : 'text-neutral-500'}`}>
             {trimmed.length < MIN_REASON ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
           </span>
         </label>

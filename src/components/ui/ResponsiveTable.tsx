@@ -29,6 +29,10 @@ export interface ResponsiveColumn<T> {
   alignClass?: string;
   /** Drop this column at the md breakpoint (visible at lg+ only). */
   hideOnMd?: boolean;
+  /** Drop this column below xl too (visible at xl+ only) — for tables that
+   *  must fit a 1024px viewport; keep the value reachable elsewhere (stacked
+   *  in another cell, the row's detail view). */
+  hideBelowXl?: boolean;
   /** Opt-in sortable column — emits `onSortChange` callback, does not re-sort data itself. */
   sortable?: boolean;
 }
@@ -158,13 +162,14 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
 /** Responsive-visibility class for a column at the md vs lg breakpoint. */
 function colVisibilityClass(col: ResponsiveColumn<unknown>): string {
   // Hidden on sm (the table itself is hidden there), visible md and up by default,
-  // but dropped at md when `hideOnMd` is set.
+  // but dropped at md when `hideOnMd` is set, and below xl when `hideBelowXl` is.
+  if (col.hideBelowXl) return 'hidden xl:table-cell';
   return col.hideOnMd ? 'hidden lg:table-cell' : 'table-cell';
 }
 
 /** Count of columns visible at md (used for `colSpan` on expanded rows at md). */
 function countVisibleAtMd<T>(columns: ResponsiveColumn<T>[]): number {
-  return columns.reduce((n, c) => n + (c.hideOnMd ? 0 : 1), 0);
+  return columns.reduce((n, c) => n + (c.hideOnMd || c.hideBelowXl ? 0 : 1), 0);
 }
 
 /* ------------------------------------------------------------------ *

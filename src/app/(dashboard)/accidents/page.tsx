@@ -4,6 +4,7 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import SaveBar from '@/components/ui/SaveBar';
 import { useDebounced } from '@/hooks/useDebounced';
@@ -15,15 +16,16 @@ import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/Crea
 import {
   CLAIM_TYPES,
   isAccidentTabKey,
-  REGISTER_SECTIONS,
   REGISTER_TABS,
   type AccidentAction,
   type AccidentRegister,
   type AccidentTabKey,
 } from '@/lib/accidentCases';
+import { vehiclePlateError } from '@/lib/vehiclePlate';
 import AccidentFilters from '@/components/accidents/AccidentFilters';
 import AccidentStatsStrip from '@/components/accidents/AccidentStatsStrip';
 import AccidentTabBar from '@/components/accidents/AccidentTabBar';
+import { sectionOptions, TAB_LABEL } from '@/components/accidents/accidentLabels';
 import type { AccidentRow, AccidentSave, AccidentStats } from '@/components/accidents/types';
 import AccidentRegisterBody from './_components/AccidentRegisterBody';
 import { registerPhase } from './_components/registerPhase';
@@ -34,14 +36,14 @@ interface ApiResponse {
   stats: AccidentStats;
 }
 
-// "Log Accident" modal fields — POST /api/accidents contract (Backlog only).
+// "Log accident" modal fields — POST /api/accidents contract (Backlog only).
 const CREATE_FIELDS: CreateFieldDef[] = [
-  { key: 'vehicleNo', label: 'Vehicle No', required: true },
-  { key: 'mxAccidentNo', label: 'MX Accident No' },
-  { key: 'orderId', label: 'Pitstop Order Id' },
+  { key: 'vehicleNo', label: 'Vehicle no', required: true, placeholder: 'SBA1234A', validate: vehiclePlateError },
+  { key: 'mxAccidentNo', label: 'MX accident no' },
+  { key: 'orderId', label: 'Pitstop order ID' },
   {
     key: 'claimType',
-    label: 'Claim Type',
+    label: 'Claim type',
     type: 'select',
     options: CLAIM_TYPES.map((c) => ({ value: c.value, label: c.label })),
   },
@@ -49,16 +51,16 @@ const CREATE_FIELDS: CreateFieldDef[] = [
     key: 'section',
     label: 'Group',
     type: 'select',
-    options: REGISTER_SECTIONS.BACKLOG.map((s) => ({ value: s.key, label: s.label })),
+    options: sectionOptions('BACKLOG'),
   },
   { key: 'cce', label: 'CCE' },
-  { key: 'dateOfAccident', label: 'Date of Accident', placeholder: '13/07/2026 0930HRS' },
-  { key: 'description', label: 'Accident Description' },
+  { key: 'dateOfAccident', label: 'Date of accident', placeholder: '13/07/2026 0930HRS' },
+  { key: 'description', label: 'Accident description' },
   { key: 'workshop', label: 'Workshop' },
   { key: 'customer', label: 'Customer' },
-  { key: 'vehicleModel', label: 'Vehicle Model' },
-  { key: 'dateInWs', label: 'Date in Workshop', type: 'date' },
-  { key: 'estReadyDate', label: 'Est Ready Date', type: 'date' },
+  { key: 'vehicleModel', label: 'Vehicle model' },
+  { key: 'dateInWs', label: 'Date in workshop', type: 'date' },
+  { key: 'estReadyDate', label: 'Est. ready date', type: 'date' },
 ];
 
 function countedOptions(record: Record<string, number> = {}): { label: string; value: string }[] {
@@ -77,11 +79,11 @@ interface RegisterView {
 function resolveRegisterView(rawTab: string | null): RegisterView {
   const tab: AccidentTabKey = rawTab !== null && isAccidentTabKey(rawTab) ? rawTab : 'backlog';
   const meta = REGISTER_TABS.find((t) => t.key === tab);
-  return { tab, register: meta?.db ?? 'BACKLOG', tabLabel: meta?.label ?? tab };
+  return { tab, register: meta?.db ?? 'BACKLOG', tabLabel: TAB_LABEL[tab] };
 }
 
 function headerDescription(statsLoading: boolean, total: number | undefined, tabLabel: string): string {
-  return statsLoading ? '—' : `${(total ?? 0).toLocaleString()} cases · ${tabLabel}`;
+  return statsLoading ? 'Loading cases…' : `${(total ?? 0).toLocaleString('en-SG')} cases · ${tabLabel.toLowerCase()}`;
 }
 
 function hasAnyFilter(q: string, section: string, cce: string, claimType: string): boolean {
@@ -207,22 +209,21 @@ function AccidentsInner() {
   const claimTypeOptions = useMemo(() => countedOptions(stats?.byClaimType), [stats]);
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Operations"
         title="Accident"
         description={headerDescription(statsLoading, stats?.total, tabLabel)}
         actions={
           canCreate ? (
             <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
-              + Log Accident
+              Log accident
             </Button>
           ) : null
         }
       />
 
       <CreateVehicleModal
-        title="Log Accident"
+        title="Log accident"
         endpoint="/api/accidents"
         fields={CREATE_FIELDS}
         size="lg"
@@ -265,6 +266,7 @@ function AccidentsInner() {
         onRetry={() => refetch()}
         onClearFilters={clearFilters}
         register={register}
+        resetKey={[tab, debouncedQ.trim(), section, cce, claimType].join('|')}
         onSave={handleSave}
         onAction={handleAction}
         canEdit={canEdit}
@@ -272,7 +274,7 @@ function AccidentsInner() {
       />
 
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
-    </div>
+    </Page>
   );
 }
 

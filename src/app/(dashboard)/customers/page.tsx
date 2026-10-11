@@ -1,51 +1,20 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import EmptyState from '@/components/ui/EmptyState';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
-import Button from '@/components/ui/Button';
 import ExportButton from '@/components/ui/ExportButton';
-import CustomerCardList from './_components/CustomerCardList';
-import CustomersPager from './_components/CustomersPager';
-import CustomersSkeleton from './_components/CustomersSkeleton';
-import CustomersTable from './_components/CustomersTable';
-import type { Customer, CustomersMeta } from './_components/types';
-
-interface CustomersResponse {
-  success: boolean;
-  data: Customer[];
-  meta: CustomersMeta;
-}
-
-const EMPTY_META: CustomersMeta = { total: 0, page: 1, limit: 100, totalPages: 0 };
+import CustomersBody from './_components/CustomersBody';
+import { useCustomers } from './_components/useCustomers';
+import type { Customer } from './_components/types';
 
 export default function CustomersPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
-  const limit = 100;
-
-  const { data, isLoading, isError, refetch } = useQuery<CustomersResponse>({
-    queryKey: ['customers', search, page],
-    queryFn: async () => {
-      const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-      if (search) params.set('q', search);
-      const res = await fetch(`/api/customers?${params}`);
-      if (!res.ok) throw new Error('Failed');
-      return res.json();
-    },
-  });
-
-  const customers = data?.data ?? [];
-  const meta = data?.meta ?? EMPTY_META;
-  // While loading with no prior data, the count is indeterminate — show em-dash
-  // rather than a hardcoded 0. Once data settles, render the real total
-  // (which may legitimately be 0).
-  const initialLoad = isLoading && !data;
-  const totalLabel = initialLoad ? '—' : meta.total.toLocaleString();
+  const { customers, pageCount, initialLoad, isError, refetch, totalLabel } = useCustomers(search, page);
 
   const toggleExpanded = (c: Customer) => {
     const isExpanded = expandedId === c.id;
@@ -53,54 +22,40 @@ export default function CustomersPage() {
     setExpandedCode(isExpanded ? null : c.code);
   };
 
-  const expansion = { expandedId, expandedCode, onToggle: toggleExpanded };
-
   return (
-    <div className="space-y-3 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Customers"
-        title="Customer directory"
-        description={`${totalLabel} customers`}
+        title="Customers"
+        description="Agreement customers, their vehicles and contract terms"
         actions={<ExportButton items={[{ type: 'customers', label: 'Customers' }]} />}
       />
 
       <div className="card overflow-hidden">
         <div className="flex flex-col gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center">
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0 flex-1">
             <Input
-              type="text"
+              type="search"
+              aria-label="Search customers"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              placeholder="Search customer name or code..."
+              placeholder="Search customer name or code"
             />
           </div>
-          <span className="text-xs text-neutral-400 whitespace-nowrap sm:ml-auto">{totalLabel} customers</span>
+          <output className="whitespace-nowrap text-sm tabular-nums text-neutral-500 sm:ml-auto" aria-live="polite">{totalLabel}</output>
         </div>
 
-        {isError ? (
-          <EmptyState
-            bare
-            tone="error"
-            title="Couldn't load customers"
-            description="The customers service returned an error. Check your connection and try again."
-            action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
-          />
-        ) : initialLoad ? (
-          <CustomersSkeleton />
-        ) : customers.length === 0 ? (
-          <EmptyState
-            bare
-            title="No customers match your filters"
-            description={search ? 'Try clearing the search or using a shorter query.' : 'No customers are registered yet.'}
-          />
-        ) : (
-          <>
-            <CustomerCardList customers={customers} {...expansion} />
-            <CustomersTable customers={customers} {...expansion} />
-            <CustomersPager page={page} limit={limit} meta={meta} onPage={setPage} />
-          </>
-        )}
+        <CustomersBody
+          expansion={{ expandedId, expandedCode, onToggle: toggleExpanded }}
+          customers={customers}
+          search={search}
+          initialLoad={initialLoad}
+          isError={isError}
+          onRetry={() => refetch()}
+          page={page}
+          pageCount={pageCount}
+          onPage={setPage}
+        />
       </div>
-    </div>
+    </Page>
   );
 }

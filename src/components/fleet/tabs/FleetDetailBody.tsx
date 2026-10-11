@@ -21,7 +21,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
     <div className="rounded-lg border border-neutral-200 overflow-hidden">
       <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between">
         <h4 className="text-xs font-semibold text-charcoal">Keys</h4>
-        <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-label text-neutral-600">
+        <label className="flex items-center gap-1.5 text-xs font-medium text-neutral-600">
           <input
             type="checkbox"
             checked={Boolean(v.keysMissing)}
@@ -71,7 +71,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
         <div>
           <span className="label-th text-neutral-400">On Hand</span>
           {/* Computed (total − handed) — read-only grey box, matches InfoCell. */}
-          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 font-mono text-sm font-bold text-neutral-800">{onHand}</div>
+          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 tabular-nums text-sm font-semibold text-neutral-800">{onHand}</div>
         </div>
         <div />
         <div>
@@ -146,9 +146,9 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
           <span className="text-xs text-neutral-500">{s(v.customerName)}</span>
           <div className="ml-auto flex items-center gap-3">
             {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge>}
-            {s(v.servicingDaysToDue) && <span className={`text-xs font-mono font-bold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
-            {s(v.ltaDaysToDue) && <span className="text-xs font-mono text-neutral-500">LTA {s(v.ltaDaysToDue)}d</span>}
-            {s(v.avpDaysToDue) && <span className="text-xs font-mono text-neutral-500">AVP {s(v.avpDaysToDue)}d</span>}
+            {s(v.servicingDaysToDue) && <span className={`text-xs tabular-nums font-semibold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
+            {s(v.ltaDaysToDue) && <span className="text-xs tabular-nums text-neutral-500">LTA {s(v.ltaDaysToDue)}d</span>}
+            {s(v.avpDaysToDue) && <span className="text-xs tabular-nums text-neutral-500">AVP {s(v.avpDaysToDue)}d</span>}
           </div>
         </div>
 

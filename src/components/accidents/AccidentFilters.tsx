@@ -3,7 +3,8 @@
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
-import { REGISTER_SECTIONS, type AccidentRegister } from '@/lib/accidentCases';
+import type { AccidentRegister } from '@/lib/accidentCases';
+import { sectionOptions as registerSectionOptions } from './accidentLabels';
 
 interface FilterOption {
   label: string;
@@ -42,7 +43,7 @@ export default function AccidentFilters({
   hasActiveFilters,
   onClear,
 }: AccidentFiltersProps) {
-  const sectionOptions = REGISTER_SECTIONS[register].map((s) => ({ label: s.label, value: s.key }));
+  const sectionOptions = registerSectionOptions(register);
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

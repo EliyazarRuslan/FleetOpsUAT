@@ -103,7 +103,7 @@ export default function SlaBreachBanner() {
           </span>
         </div>
         <span className="flex items-center gap-2">
-          <span className="rounded-full bg-white/60 px-2 py-0.5 text-2xs font-bold tabular-nums">
+          <span className="rounded-full bg-white/60 px-2 py-0.5 text-xs font-bold tabular-nums">
             {summary.total}
           </span>
           <svg
@@ -123,7 +123,7 @@ export default function SlaBreachBanner() {
         <div className="mt-3 space-y-3 border-t border-current/10 pt-2.5">
           {groupByType(breaches).map(({ type, items }) => (
             <section key={type} aria-label={TYPE_LABEL[type] ?? type}>
-              <h3 className="flex items-center gap-2 px-2 text-3xs font-bold uppercase tracking-wider opacity-70">
+              <h3 className="flex items-center gap-2 px-2 text-xs font-semibold opacity-70">
                 {TYPE_LABEL[type] ?? type}
                 <span className="tabular-nums">{items.length}</span>
               </h3>

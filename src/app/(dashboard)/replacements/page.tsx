@@ -3,7 +3,10 @@
 import { useState, useCallback, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import ExportButton from '@/components/ui/ExportButton';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
+import Tabs from '@/components/ui/tabs';
 import { toast } from '@/components/ui/Toast';
 import SaveBar from '@/components/ui/SaveBar';
 import { useDebounced } from '@/hooks/useDebounced';
@@ -25,7 +28,6 @@ import { useUniversalSearch } from './_lib/useUniversalSearch';
 import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
 import { usePoolCategoryOrder } from '@/hooks/usePoolCategoryOrder';
-import { AVAILABILITY_TABS } from '@/lib/availabilityStatus';
 import { isTabKey } from '@/components/vehicle-availability/types';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
@@ -39,6 +41,7 @@ import PoolStatsCards from './_components/PoolStatsCards';
 import PoolTableCard from './_components/PoolTableCard';
 import PoolToolbar from './_components/PoolToolbar';
 import { STATUS_OPTIONS, UNALLOCATED, type PoolGroup, type ReplacementVehicle, type Stats } from './_components/poolTypes';
+import { COMBINED_TABS } from './_lib/combinedTabs';
 
 // "New Vehicle" modal fields — POST /api/fleet/replacements contract.
 const CREATE_FIELDS: CreateFieldDef[] = [
@@ -314,7 +317,7 @@ function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFil
   }, [queryClientPool]);
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <div className="space-y-4">
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <PoolDeleteCategoryDialog
         pending={pendingCategoryDelete}
@@ -330,7 +333,6 @@ function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFil
         statsLoading={statsLoading}
         isError={isError}
         vehicleCount={vehicles.length}
-        canExport={canDo('export')}
         onOpenHistory={() => setHistoryOpen(true)}
         onOpenCustody={() => setCustodyOpen(true)}
         statusFilter={statusFilter}
@@ -406,13 +408,6 @@ function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFil
   );
 }
 
-/** Combined module tabs: pool + availability registers + the shared standby view. */
-const COMBINED_TABS: { key: string; label: string }[] = [
-  { key: 'pool', label: 'Replacement Pool' },
-  ...AVAILABILITY_TABS,
-  { key: 'standby', label: 'Standby Vehicle' },
-];
-
 function CombinedPageInner() {
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
   const searchParams = useSearchParams();
@@ -435,7 +430,8 @@ function CombinedPageInner() {
     navigate({ tab: next });
   };
 
-  const tabLabel = COMBINED_TABS.find((t) => t.key === tab)?.label ?? tab;
+  const { canDo } = useModulePermissions('vehicle-availability');
+  const canExport = canDo('export');
 
   // Table | Board view, persisted per user. SSR-safe init (mirrors cc-view).
   const [view, setView] = useState<ModuleView>(() => {
@@ -453,37 +449,23 @@ function CombinedPageInner() {
   const showToggle = (tab === 'pool' || isTabKey(tab)) && !assigning;
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Operations"
-        title="Vehicle Availability & Replacement"
-        description={tabLabel}
+        title="Replacements"
+        description="Replacement pool, availability registers and the standby list"
+        actions={
+          <ExportButton
+            label="Export"
+            items={[{ type: 'replacements', label: 'Replacement pool' }]}
+            disabled={!canExport}
+            title={canExport ? undefined : 'Not permitted for your role'}
+          />
+        }
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto scrollbar-none rounded-xl bg-neutral-100 p-1">
-          {COMBINED_TABS.map((t) => {
-            const isActive = t.key === tab;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => handleTabChange(t.key)}
-                aria-pressed={isActive}
-                className={`interactive shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-                  isActive ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:bg-white/50 hover:text-charcoal'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-        {showToggle && (
-          <div className="shrink-0">
-            <ViewToggle view={view} onChange={setViewPersist} />
-          </div>
-        )}
+        <Tabs items={COMBINED_TABS} value={tab} onChange={handleTabChange} ariaLabel="Replacements sections" className="flex-1" />
+        {showToggle && <ViewToggle view={view} onChange={setViewPersist} />}
       </div>
 
       <UniversalVehicleSearch value={search} onChange={setSearch} currentTab={tab} onJump={handleTabChange} />
@@ -496,7 +478,7 @@ function CombinedPageInner() {
         // key remounts the register per tab so filters reset naturally.
         isTabKey(tab) && <AvailabilityRegister key={tab} tab={tab} view={view} q={search} />
       )}
-    </div>
+    </Page>
   );
 }
 

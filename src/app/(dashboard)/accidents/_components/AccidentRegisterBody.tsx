@@ -15,6 +15,8 @@ interface Props {
   onRetry: () => void;
   onClearFilters: () => void;
   register: AccidentRegister;
+  /** Tab + search + filters — resets table paging when it changes. */
+  resetKey: string;
   onSave: AccidentSave;
   onAction: (id: string, action: AccidentAction) => Promise<void>;
   canEdit: (field: string) => boolean;
@@ -51,6 +53,7 @@ export default function AccidentRegisterBody({
   onRetry,
   onClearFilters,
   register,
+  resetKey,
   onSave,
   onAction,
   canEdit,
@@ -75,6 +78,6 @@ export default function AccidentRegisterBody({
     return <EmptyRegister hasActiveFilters={hasActiveFilters} onClearFilters={onClearFilters} />;
   }
   return (
-    <GroupedAccidentTable rows={rows} register={register} onSave={onSave} onAction={onAction} canEdit={canEdit} canDo={canDo} />
+    <GroupedAccidentTable rows={rows} register={register} resetKey={resetKey} onSave={onSave} onAction={onAction} canEdit={canEdit} canDo={canDo} />
   );
 }

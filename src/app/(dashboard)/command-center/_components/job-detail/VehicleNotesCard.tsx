@@ -26,7 +26,7 @@ export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowRe
           onClick={onShowReplHistory}
           title="Replacement history — every unit that ever covered this vehicle, with assign/release dates"
           aria-label={`View replacement history for ${s(j.vehicleNumber) || 'job'}`}
-          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
+          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-neutral-600 hover:border-charcoal hover:text-charcoal"
         >
           <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
@@ -48,21 +48,21 @@ export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowRe
         <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" variant="box" disabled={!canEdit('userEmail')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" variant="box" disabled={!canEdit('detailId')} onSave={handleSave} /></FieldRow>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Action Taken</span>
+          <span className="text-xs font-semibold text-neutral-400">Action Taken</span>
           <p className="mt-0.5 whitespace-pre-wrap text-xs text-neutral-700">
             {s(j.actionTaken) || <span className="text-neutral-300">— not filed from mobile yet</span>}
           </p>
         </div>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
+          <span className="text-xs font-semibold text-neutral-400">Remarks</span>
           <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" variant="box" disabled={!canEdit('remarks')} onSave={handleSave} /></div>
         </div>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Veh Repl Remarks</span>
+          <span className="text-xs font-semibold text-neutral-400">Veh Repl Remarks</span>
           <div className="mt-0.5"><EditArea value={s(j.vehReplRemarks)} jobId={j.id} field="vehReplRemarks" variant="box" disabled={!canEdit('vehReplRemarks')} onSave={handleSave} /></div>
         </div>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+          <span className="text-xs font-semibold text-neutral-400">
             {photoUrls.length > 0 ? `Attachment · ${photoUrls.length}` : 'Attachment'}
           </span>
           <div className="mt-0.5">
@@ -82,7 +82,7 @@ function ReplacementVehicleValue({ plate, decision }: { plate: string; decision:
   if (plate) return <span className="text-xs text-neutral-700">{plate}</span>;
   if (decision === 'NEEDED') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-amber-800">
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
         <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
         Yes — needed
       </span>

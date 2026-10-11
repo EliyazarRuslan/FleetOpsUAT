@@ -1,5 +1,6 @@
 'use client';
 
+import { fmtDate } from '@/lib/format/date';
 // Fleet-record side rails shared by the Add New Job and Edit Job modals:
 // left = Contract & Recall facts, right = servicing/compliance snapshot.
 // Data comes from GET /api/detailing/vehicle-lookup (fc_fleet_listing).
@@ -34,16 +35,13 @@ export interface FleetInfo {
 
 /** Render an ISO-ish date as en-SG, pass anything else through untouched. */
 function fmtMaybeDate(v: string | null): string {
-  if (!v) return '—';
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return v;
-  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+  return fmtDate(v, '—');
 }
 
 function InfoRow({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
   return (
     <div>
-      <p className="text-3xs font-semibold uppercase tracking-label text-neutral-400">{label}</p>
+      <p className="text-xs font-semibold text-neutral-400">{label}</p>
       <p className={`mt-0.5 text-xs font-semibold text-charcoal${wrap ? ' whitespace-pre-wrap break-words' : ''}`}>{value}</p>
     </div>
   );

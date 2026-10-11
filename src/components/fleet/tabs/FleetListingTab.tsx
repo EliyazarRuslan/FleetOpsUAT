@@ -169,7 +169,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
       />
 
       <CreateVehicleModal
-        title="New Vehicle"
+        title="New vehicle"
         endpoint="/api/fleet"
         fields={FLEET_CREATE_FIELDS}
         open={showCreate}
@@ -257,7 +257,7 @@ function FleetListingToolbar({
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           aria-label="Search vehicles"
-          placeholder="Search plate, model, customer, CCE..."
+          placeholder="Search plate, model, customer, CCE…"
           className="sm:max-w-xs sm:flex-1"
         />
         <Select
@@ -289,13 +289,13 @@ function FleetListingToolbar({
           value={cceFilter}
           onChange={(e) => onCce(e.target.value)}
           aria-label="Filter by CCE"
-          placeholder="Filter CCE..."
+          placeholder="Filter CCE…"
           className="sm:w-28"
         />
         {(search || typeFilter || cceFilter || overdueFilter) && (
           <Button variant="ghost" size="sm" onClick={onClear}>Clear filters</Button>
         )}
-        {canCreate && <Button variant="primary" size="sm" onClick={onCreate}>+ New Vehicle</Button>}
+        {canCreate && <Button variant="primary" size="sm" onClick={onCreate}>+ New vehicle</Button>}
         <span className="text-xs text-neutral-500 sm:ml-auto">{total.toLocaleString()} vehicles{saving && ' • Saving...'}</span>
       </div>
     </div>

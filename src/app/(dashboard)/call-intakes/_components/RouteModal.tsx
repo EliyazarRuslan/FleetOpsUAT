@@ -89,7 +89,7 @@ export default function RouteModal({ intake, onClose, onRouted }: RouteModalProp
   }
 
   return (
-    <Modal open onClose={onClose} title="Route to Downstream" size="sm">
+    <Modal open onClose={onClose} title="Route to downstream" size="sm">
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-sm text-neutral-600">
           Creates {DOWNSTREAM_LABEL[classification ?? ''] ?? 'a downstream record'} from this{' '}
@@ -98,7 +98,7 @@ export default function RouteModal({ intake, onClose, onRouted }: RouteModalProp
 
         {classification === 'NON_RECOVERY' && (
           <Select
-            label="Job Type"
+            label="Job type"
             required
             value={jobType}
             onChange={(e) => setJobType(e.target.value)}
@@ -109,13 +109,13 @@ export default function RouteModal({ intake, onClose, onRouted }: RouteModalProp
         {classification === 'RECOVERY' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
-              label="Incident Type"
+              label="Incident type"
               value={incidentType}
               onChange={(e) => setIncidentType(e.target.value)}
               options={INCIDENT_OPTIONS}
             />
             <Select
-              label="Tow Required"
+              label="Tow required"
               value={towRequired}
               onChange={(e) => setTowRequired(e.target.value)}
               options={TOW_OPTIONS}

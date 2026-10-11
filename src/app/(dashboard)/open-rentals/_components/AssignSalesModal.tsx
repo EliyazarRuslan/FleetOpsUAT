@@ -112,7 +112,7 @@ export default function AssignSalesModal({ open, jobId, jobTitle, onClose, canSu
   ];
 
   return (
-    <Modal open={open} onClose={onClose} title="Assign Sales Exec" size="sm">
+    <Modal open={open} onClose={onClose} title="Assign sales exec" size="sm">
       <div className="space-y-4">
         <p className="text-sm text-neutral-600">
           Job <span className="font-semibold text-charcoal">{jobTitle}</span>

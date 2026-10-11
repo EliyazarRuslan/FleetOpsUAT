@@ -109,7 +109,7 @@ export default function CreateFollowUpModal({ open, onClose, onCreated }: Create
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="New Follow-up" size="md">
+    <Modal open={open} onClose={handleClose} title="New follow-up" size="md">
       <form onSubmit={handleSubmit} className="space-y-4">
         <Select
           label="Reason"

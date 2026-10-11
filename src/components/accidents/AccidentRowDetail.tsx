@@ -1,21 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
-import {
-  claimTypeTone,
-  REGISTER_SECTIONS,
-  registerOfSection,
-  sectionMeta,
-  type AccidentAction,
-} from '@/lib/accidentCases';
-import { displayDate } from '@/components/vehicle-availability/helpers';
-import { fmtSgDate } from '@/lib/sgTime';
+import { RowActions, type RowAction } from '@/components/ui/table';
+import { claimTypeTone, registerOfSection, sectionMeta, type AccidentAction } from '@/lib/accidentCases';
+import { fmtDate } from '@/lib/format/date';
+import { sectionLabel, sectionOptions } from './accidentLabels';
 import { EditArea, EditCell, EditDate } from './AccidentInlineEditors';
 import type { AccidentRow, AccidentSave } from './types';
 
-interface AccidentRowDetailProps {
+export interface AccidentRowDetailProps {
   row: AccidentRow;
   onSave?: AccidentSave;
   /** Runs a lifecycle action immediately (not staged). */
@@ -35,44 +29,43 @@ const ACTION_PERMISSION: Record<AccidentAction, string> = {
 };
 
 /** Contextual lifecycle buttons per state — the automation entry points. */
-function actionsFor(row: AccidentRow): Array<{ action: AccidentAction; label: string; variant: 'primary' | 'secondary' }> {
+function actionsFor(row: AccidentRow): Array<{ action: AccidentAction; label: string }> {
   const section = row.section ?? 'Active Backlog';
   if (registerOfSection(section) === 'BACKLOG') {
     if (section === 'REPAIR DONE PENDING FOR BILLING') {
       return [
-        { action: 'MARK_BILLED', label: 'Mark Billed → Repair Done', variant: 'primary' },
-        { action: 'REOPEN', label: 'Reopen Repair', variant: 'secondary' },
+        { action: 'MARK_BILLED', label: 'Mark billed → repair done' },
+        { action: 'REOPEN', label: 'Reopen repair' },
       ];
     }
-    return [{ action: 'REPAIR_DONE', label: 'Mark Repair Done', variant: 'primary' }];
+    return [{ action: 'REPAIR_DONE', label: 'Mark repair done' }];
   }
   if (section === 'Case done and MX Closed') {
-    return [{ action: 'REOPEN', label: 'Reopen Case', variant: 'secondary' }];
+    return [{ action: 'REOPEN', label: 'Reopen case' }];
   }
   return [
-    { action: 'CLOSE_MX', label: 'Close MX', variant: 'primary' },
-    { action: 'REOPEN', label: 'Reopen Case', variant: 'secondary' },
+    { action: 'CLOSE_MX', label: 'Close MX' },
+    { action: 'REOPEN', label: 'Reopen case' },
   ];
 }
 
-const isoDate = (value: string | null) => (value ? displayDate(String(value).slice(0, 10)) : '—');
+const isoDate = (value: string | null) => (value ? fmtDate(String(value).slice(0, 10), '—') : '—');
+
+const NO_PERMISSION = 'Not permitted for your role';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="label-section mb-0.5 text-neutral-400">{label}</p>
+      <p className="mb-0.5 text-xs text-neutral-500">{label}</p>
       <div className="text-xs text-neutral-700">{children}</div>
     </div>
   );
 }
 
-export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () => true, canDo = () => true }: AccidentRowDetailProps) {
+/** Lifecycle actions run immediately (they move the case between groups). */
+function useLifecycleActions(row: AccidentRow, onAction: AccidentRowDetailProps['onAction'], canDo: (action: string) => boolean) {
   const [busy, setBusy] = useState<AccidentAction | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const section = row.section ?? 'Active Backlog';
-  const register = registerOfSection(section);
-  const meta = sectionMeta(register, section);
-  const sections = REGISTER_SECTIONS[register];
 
   const runAction = async (action: AccidentAction) => {
     if (!onAction || busy) return;
@@ -86,6 +79,79 @@ export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () 
       setBusy(null);
     }
   };
+
+  const actions: RowAction[] = onAction
+    ? actionsFor(row).map(({ action, label }) => {
+        const permitted = canDo(ACTION_PERMISSION[action]);
+        return {
+          label: busy === action ? 'Working…' : label,
+          disabled: busy != null || !permitted,
+          ariaLabel: permitted ? `${label} for ${row.vehicleNo}` : `${label} — ${NO_PERMISSION.toLowerCase()}`,
+          onClick: () => void runAction(action),
+        };
+      })
+    : [];
+  return { actions, error };
+}
+
+function GroupSelect({ row, section, onSave, editable }: { row: AccidentRow; section: string; onSave: AccidentSave; editable: boolean }) {
+  const options = sectionOptions(registerOfSection(section));
+  return (
+    <label className="ml-auto flex items-center gap-2 text-xs text-neutral-500">
+      Group
+      <select
+        value={section}
+        aria-label="Move to group"
+        disabled={!editable}
+        title={editable ? undefined : 'Your role has no edit permission for this field'}
+        onChange={(e) => {
+          if (e.target.value !== section) onSave(row.id, 'section', e.target.value);
+        }}
+        className="h-7 max-w-[16rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {!options.some((o) => o.value === section) && <option value={section}>{sectionLabel(section)}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Current group badge plus the dates the case passed each lifecycle step. */
+function LifecycleTrail({ row, section }: { row: AccidentRow; section: string }) {
+  const meta = sectionMeta(registerOfSection(section), section);
+  // repairDoneAt/billedAt/mxClosedAt are DATETIME2 instants — fmtDate renders
+  // their Singapore calendar date, not a raw UTC-string slice.
+  const steps = [
+    row.repairDoneAt ? `Repair done ${fmtDate(row.repairDoneAt)}` : null,
+    row.billedAt ? `Billed ${fmtDate(row.billedAt)}` : null,
+    row.mxClosedAt ? `MX closed ${fmtDate(row.mxClosedAt)}` : null,
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+      {meta && (
+        <StatusBadge tone={meta.tone} size="sm">
+          {sectionLabel(meta.key)}
+        </StatusBadge>
+      )}
+      {steps.length > 0 && <span>{steps.join(' · ')}</span>}
+    </div>
+  );
+}
+
+function ClaimTypeField({ row, renderText }: { row: AccidentRow; renderText: (() => React.ReactNode) | null }) {
+  if (renderText) return <>{renderText()}</>;
+  if (!row.claimType) return <>—</>;
+  return <StatusBadge tone={claimTypeTone(row.claimType)} size="sm">{row.claimType}</StatusBadge>;
+}
+
+export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () => true, canDo = () => true }: AccidentRowDetailProps) {
+  const section = row.section ?? 'Active Backlog';
+  const { actions, error } = useLifecycleActions(row, onAction, canDo);
+  const [primary, ...more] = actions;
 
   const text = (field: Parameters<AccidentSave>[1], value: string | null) =>
     onSave ? <EditCell row={row} field={field} value={value} onSave={onSave} variant="box" disabled={!canEdit(field)} /> : (value?.trim() || '—');
@@ -110,98 +176,42 @@ export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () 
 
   return (
     <div className="space-y-4 border-t border-amber-100 bg-amber-50/20 px-4 py-4" onClick={(e) => e.stopPropagation()}>
-      {/* Lifecycle actions + band move */}
       <div className="flex flex-wrap items-center gap-2">
-        {onAction &&
-          actionsFor(row).map(({ action, label, variant }) => {
-            const permitted = canDo(ACTION_PERMISSION[action]);
-            return (
-              <Button
-                key={action}
-                variant={variant}
-                size="sm"
-                disabled={busy != null || !permitted}
-                title={permitted ? undefined : 'Not permitted for your role'}
-                onClick={() => void runAction(action)}
-              >
-                {busy === action ? 'Working…' : label}
-              </Button>
-            );
-          })}
-        {onSave && (
-          <label className="ml-auto flex items-center gap-2 text-xs text-neutral-500">
-            Group
-            <select
-              value={section}
-              aria-label="Move to group"
-              disabled={!canEdit('section')}
-              title={!canEdit('section') ? 'Your role has no edit permission for this field' : undefined}
-              onChange={(e) => {
-                if (e.target.value !== section) onSave(row.id, 'section', e.target.value);
-              }}
-              className="h-7 max-w-[16rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {!sections.some((s) => s.key === section) && <option value={section}>{section}</option>}
-              {sections.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        {primary && <RowActions primary={primary} items={more} ariaLabel={`More actions for ${row.vehicleNo}`} />}
+        {onSave && <GroupSelect row={row} section={section} onSave={onSave} editable={canEdit('section')} />}
       </div>
       {error && <p className="text-xs font-medium text-[var(--color-danger)]">{error}</p>}
 
-      {/* Lifecycle trail */}
-      <div className="flex flex-wrap items-center gap-2 text-2xs text-neutral-500">
-        {meta && (
-          <StatusBadge tone={meta.tone} size="sm">
-            {meta.label}
-          </StatusBadge>
-        )}
-        {/* repairDoneAt/billedAt/mxClosedAt are DATETIME2 instants (not the
-            date-only nvarchar columns `isoDate` below is for) — render them
-            via their Singapore calendar date, not a raw UTC-string slice. */}
-        {row.repairDoneAt && <span>Repair done {fmtSgDate(row.repairDoneAt)}</span>}
-        {row.billedAt && <span>· Billed {fmtSgDate(row.billedAt)}</span>}
-        {row.mxClosedAt && <span>· MX closed {fmtSgDate(row.mxClosedAt)}</span>}
-      </div>
+      <LifecycleTrail row={row} section={section} />
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
-        <Field label="MX Accident No">{text('mxAccidentNo', row.mxAccidentNo)}</Field>
-        <Field label="Pitstop Order">{text('orderId', row.orderId)}</Field>
-        <Field label="Claim Type">
-          {onSave ? (
-            text('claimType', row.claimType)
-          ) : row.claimType ? (
-            <StatusBadge tone={claimTypeTone(row.claimType)} size="sm">{row.claimType}</StatusBadge>
-          ) : (
-            '—'
-          )}
+        <Field label="MX accident no">{text('mxAccidentNo', row.mxAccidentNo)}</Field>
+        <Field label="Pitstop order">{text('orderId', row.orderId)}</Field>
+        <Field label="Claim type">
+          <ClaimTypeField row={row} renderText={onSave ? () => text('claimType', row.claimType) : null} />
         </Field>
         <Field label="CCE">{text('cce', row.cce)}</Field>
-        <Field label="Date of Accident">{text('dateOfAccident', row.dateOfAccident)}</Field>
-        <Field label="Reporting Date">{text('reportingDate', row.reportingDate)}</Field>
+        <Field label="Date of accident">{text('dateOfAccident', row.dateOfAccident)}</Field>
+        <Field label="Reporting date">{text('reportingDate', row.reportingDate)}</Field>
         <Field label="Workshop">{text('workshop', row.workshop)}</Field>
-        <Field label="TP Insurance">{text('tpInsurance', row.tpInsurance)}</Field>
-        <Field label="Date in Workshop">{date('dateInWs', row.dateInWs)}</Field>
-        <Field label="Est Ready Date">{date('estReadyDate', row.estReadyDate)}</Field>
-        <Field label="Date Returned">{date('dateReturn', row.dateReturn)}</Field>
-        <Field label="MX Status">{text('mxStatus', row.mxStatus)}</Field>
-        <Field label="User / Driver">{text('userDriver', row.userDriver)}</Field>
+        <Field label="TP insurance">{text('tpInsurance', row.tpInsurance)}</Field>
+        <Field label="Date in workshop">{date('dateInWs', row.dateInWs)}</Field>
+        <Field label="Est. ready date">{date('estReadyDate', row.estReadyDate)}</Field>
+        <Field label="Date returned">{date('dateReturn', row.dateReturn)}</Field>
+        <Field label="MX status">{text('mxStatus', row.mxStatus)}</Field>
+        <Field label="User / driver">{text('userDriver', row.userDriver)}</Field>
         <Field label="Customer">{text('customer', row.customer)}</Field>
         <Field label="Sale">{text('sale', row.sale)}</Field>
-        <Field label="Vehicle Model">{text('vehicleModel', row.vehicleModel)}</Field>
+        <Field label="Vehicle model">{text('vehicleModel', row.vehicleModel)}</Field>
       </div>
 
       <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
-        <Field label="Accident Description">{area('description', row.description)}</Field>
-        <Field label="Excess / Billing Notes">{area('excessAmount', row.excessAmount)}</Field>
-        <Field label="CX Invoice No">{text('cxInvoiceNo', row.cxInvoiceNo)}</Field>
-        <Field label="Undertaking / Mutual Settlement">{area('undertakingLetter', row.undertakingLetter)}</Field>
-        <Field label="Repair Remarks">{area('repairRemarks', row.repairRemarks)}</Field>
-        <Field label="Action to Follow Up">{area('actionFollowUp', row.actionFollowUp)}</Field>
+        <Field label="Accident description">{area('description', row.description)}</Field>
+        <Field label="Excess / billing notes">{area('excessAmount', row.excessAmount)}</Field>
+        <Field label="CX invoice no">{text('cxInvoiceNo', row.cxInvoiceNo)}</Field>
+        <Field label="Undertaking / mutual settlement">{area('undertakingLetter', row.undertakingLetter)}</Field>
+        <Field label="Repair remarks">{area('repairRemarks', row.repairRemarks)}</Field>
+        <Field label="Action to follow up">{area('actionFollowUp', row.actionFollowUp)}</Field>
         <Field label="Remarks">{area('remarks', row.remarks)}</Field>
       </div>
     </div>

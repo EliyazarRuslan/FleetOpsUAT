@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import ExportButton from '@/components/ui/ExportButton';
@@ -151,16 +152,15 @@ export default function CceFollowUpsPage() {
   const isBusy = doneMutation.isPending || cancelMutation.isPending;
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="CCE"
         title="Follow-ups"
         description="Outstanding callbacks, claim bills, and voucher chases"
         actions={
           <>
             <ExportButton items={[{ type: 'cce-followups', label: 'CCE Follow-ups' }]} />
             <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
-              + New Follow-up
+              + New follow-up
             </Button>
           </>
         }
@@ -197,7 +197,7 @@ export default function CceFollowUpsPage() {
         onCancel={openCancel}
       />
 
-      <FAB label="New Follow-up" onClick={() => setShowCreate(true)} />
+      <FAB label="New follow-up" onClick={() => setShowCreate(true)} />
 
       <CreateFollowUpModal
         open={showCreate}
@@ -228,6 +228,6 @@ export default function CceFollowUpsPage() {
         onDismiss={closeCancel}
         onConfirm={confirmCancel}
       />
-    </div>
+    </Page>
   );
 }

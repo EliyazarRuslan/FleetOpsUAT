@@ -2,16 +2,16 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { formatDate } from '@/lib/utils';
+import { fmtDate } from '@/lib/format/date';
 import { toast } from '@/components/ui/Toast';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import OpenCoversList from '@/components/replacements/OpenCoversList';
 import type { ChainSummary, CoverLoad } from '@/lib/replacementChain';
-import { poolStatusPill } from '@/components/replacements/poolStatus';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { poolDaysOutClass } from '@/components/replacements/daysOut';
 import { MoveMenu, StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
-import { agingClass } from '../../_lib/agingClass';
 import { EditArea, EditCell, EditDate } from './PoolEditCells';
 import { NO_ACTION_TITLE, NO_EDIT_TITLE, s, type ReplacementVehicle } from './poolTypes';
 
@@ -127,7 +127,7 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
       <div className="mt-4 pt-3 border-t border-neutral-100">
         <div className="flex items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
+            <span className="label-section text-neutral-400">Replacement &amp; rental</span>
             <ChainChip root={s(v.replacementFor)} summary={chainSummary} />
             <CoverLoadChip load={load} />
           </span>
@@ -152,12 +152,12 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
           <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('replacementReason')} /></FieldRow>
-          <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
-          <FieldRow label="Test Drive Date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('testDriveDate')} /></FieldRow>
-          <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
+          <FieldRow label="Reservation date"><span className="text-xs">{v.reservationDate ? fmtDate(v.reservationDate) : '—'}</span></FieldRow>
+          <FieldRow label="Test drive date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('testDriveDate')} /></FieldRow>
+          <FieldRow label="Roll-out date"><span className="text-xs">{v.rollOutDate ? fmtDate(v.rollOutDate) : '—'}</span></FieldRow>
           <FieldRow label="Wash"><WashVehicleCheckbox vehicleNumber={v.vehicle} /></FieldRow>
-          <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
-          <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
+          <FieldRow label="Rental (short term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
+          <FieldRow label="Rental (long term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
         </div>
         {load && load.roots.length > 0 && onReleaseRoot && (
           <OpenCoversList
@@ -176,7 +176,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
     <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 pb-3 border-b border-neutral-100">
-        <span className="text-sm font-bold text-charcoal">{v.vehicle}</span>
+        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{v.vehicle}</span>
         <span className="text-xs text-neutral-500 truncate max-w-full">{s(v.makeModel)}</span>
         {v.colour && (
           <>
@@ -184,7 +184,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
             <span className="text-xs text-neutral-500">{s(v.colour)}</span>
           </>
         )}
-        <span className={`sm:ml-auto inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${poolStatusPill(v.status)}`}>{v.status}</span>
+        <StatusBadge status={v.status} className="sm:ml-auto" />
       </div>
 
       {/* Remarks (prominent) */}
@@ -199,25 +199,26 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3">
         <FieldRow label="Category"><CategorySelect v={v} onSave={onSave} disabled={!canEdit('category')} /></FieldRow>
         <FieldRow label="Allocation"><span className="text-xs">{s(v.allocation) || '—'}</span></FieldRow>
-        <FieldRow label="OBU Unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
+        <FieldRow label="OBU unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
         <FieldRow label="Colour"><span className="text-xs">{s(v.colour) || '—'}</span></FieldRow>
-        <FieldRow label="VEP Install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
-        <FieldRow label="Date Out"><EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('dateOut')} /></FieldRow>
-        <FieldRow label="Days Out">
+        <FieldRow label="ORD"><span className="text-xs tabular-nums">{v.ord ? fmtDate(v.ord) : '—'}</span></FieldRow>
+        <FieldRow label="VEP install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
+        <FieldRow label="Date out"><EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('dateOut')} /></FieldRow>
+        <FieldRow label="Days out">
           {v.daysOut != null ? (
-            <span className={`text-xs font-semibold ${agingClass(v.daysOut)}`}>{v.daysOut} days</span>
+            <span className={`text-xs ${poolDaysOutClass(v.daysOut)}`}>{v.daysOut} days</span>
           ) : <span className="text-xs">-</span>}
         </FieldRow>
-        <FieldRow label="Ready to Return"><span className="text-xs">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
-        <FieldRow label="Car Park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('carParkLocation')} /></FieldRow>
-        <FieldRow label="Car Park (Driver)"><EditCell value={s(v.carParkDriver)} field="carParkDriver" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('carParkDriver')} /></FieldRow>
-        <FieldRow label="In-Car Camera"><EditCell value={s(v.inCarCamera)} field="inCarCamera" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('inCarCamera')} /></FieldRow>
+        <FieldRow label="Ready to return"><span className="text-xs">{v.dateReadyToReturn ? fmtDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
+        <FieldRow label="Car park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('carParkLocation')} /></FieldRow>
+        <FieldRow label="Car park (driver)"><EditCell value={s(v.carParkDriver)} field="carParkDriver" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('carParkDriver')} /></FieldRow>
+        <FieldRow label="In-car camera"><EditCell value={s(v.inCarCamera)} field="inCarCamera" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('inCarCamera')} /></FieldRow>
         <FieldRow label="Ownership"><EditCell value={s(v.ownership)} field="ownership" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('ownership')} /></FieldRow>
         <FieldRow label="Mileage"><EditCell value={s(v.mileage)} field="mileage" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('mileage')} /></FieldRow>
         <FieldRow label="Location"><EditCell value={s(v.location)} field="location" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('location')} /></FieldRow>
         <FieldRow label="Customer"><EditCell value={s(v.customer)} field="customer" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('customer')} /></FieldRow>
         <FieldRow label="LE"><EditCell value={s(v.le)} field="le" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('le')} /></FieldRow>
-        <FieldRow label="New Remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('newRemarks')} /></FieldRow>
+        <FieldRow label="New remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('newRemarks')} /></FieldRow>
       </div>
 
       <ReplacementRentalSection v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainSummary} load={load} onReleaseRoot={onReleaseRoot} />
