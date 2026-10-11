@@ -23,6 +23,11 @@ import type { ExportSheet } from '@/lib/managementDashboard/exportSheets';
 import type { Window } from '@/lib/managementDashboard/types';
 import { objectsToRows, writeWorkbook, type SheetSpec } from '@/lib/spreadsheet';
 import { RENTAL_SECTION_SQL_LIST } from '@/lib/rentalState';
+import {
+  CompletedFilterError,
+  exportCompletedRecoveries,
+  parseCompletedRecoveryFilters,
+} from '@/server/recoveries/completedRecoveries';
 
 type ExportType =
   | 'fleet'
@@ -47,6 +52,7 @@ type ExportType =
   | 'self-collect'
   | 'wash-jobs'
   | 'job-completed'
+  | 'recovery-completed'
   | 'repair-completed'
   | 'cce-followups'
   | 'inspections'
@@ -60,6 +66,7 @@ type ExportType =
 /** Parameterised export types — dispatched by hand in GET, not via EXPORTERS. */
 type ParamExportType =
   | 'breakdown-roster-payout'
+  | 'recovery-completed'
   | 'mgmt-dash-jobs'
   | 'mgmt-dash-cce'
   | 'mgmt-dash-incentives'
@@ -779,6 +786,7 @@ const TYPE_ROLES: Record<ExportType, Role[]> = {
   'self-collect': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
   'wash-jobs': ['super_admin', 'branch_manager', 'rental_officer', 'wash_vendor', 'inspector'],
   'job-completed': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
+  'recovery-completed': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
   'repair-completed': ['super_admin', 'branch_manager', 'rental_officer', 'workshop_staff', 'inspector'],
   'cce-followups': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
   inspections: ['super_admin', 'branch_manager', 'rental_officer', 'inspector'],
@@ -807,6 +815,7 @@ const TYPE_MODULES: Record<ExportType, string> = {
   'open-rentals': 'open-rentals',
   'close-rentals': 'close-rentals',
   'job-completed': 'job-completed',
+  'recovery-completed': 'recovery-completed',
   'self-collect': 'self-collect',
   bookings: 'bookings',
   'cce-followups': 'cce-followups',
@@ -850,7 +859,11 @@ export async function GET(
     const sheetSpecs: SheetSpec[] = [];
     let filename = `fleetops_${type}_${todaySg()}.xlsx`;
 
-    if (isMgmtDash(exportType) || exportType === 'breakdown-roster-payout') {
+    if (exportType === 'recovery-completed') {
+      const filters = parseCompletedRecoveryFilters(request.nextUrl.searchParams);
+      const rows = await exportCompletedRecoveries(filters);
+      sheetSpecs.push({ name: 'Recovery Completed', rows: objectsToRows(rows) });
+    } else if (isMgmtDash(exportType) || exportType === 'breakdown-roster-payout') {
       let sheets: ExportSheet[];
       if (isMgmtDash(exportType)) {
         const window = parseWindow(request.nextUrl.searchParams, todaySg());
@@ -887,7 +900,7 @@ export async function GET(
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
-    if (error instanceof WindowError) {
+    if (error instanceof WindowError || error instanceof CompletedFilterError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
     console.error('[export]', error);

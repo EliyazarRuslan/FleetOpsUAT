@@ -5,18 +5,25 @@ import { getReadPool, sql } from '@/lib/db';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos } from '@/lib/detailingChecklist';
 import type { Role } from '@/types/auth';
+import {
+  CompletedFilterError,
+  bindCompletedInputs,
+  completedRecoveryWhere,
+  parseCompletedRecoveryFilters,
+} from '@/server/recoveries/completedRecoveries';
 
 const READ_ROLES: Role[] = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer', 'recovery_team', 'cce',
 ];
 
 /**
- * GET /api/recoveries/completed?page&limit&q
+ * GET /api/recoveries/completed?page&limit&q&from&to
  *
  * Completed recovery/breakdown jobs — planner BREAKDOWN lane (or a CRSR
  * job ref) with status COMPLETED. This is the archive behind Recovery
  * Completed; Job Completed is detailing/servicing only. Joined to the
- * replicated case for the incident summary.
+ * replicated case for the incident summary. from/to (yyyy-mm-dd, inclusive)
+ * filter on the completion date.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -25,26 +32,13 @@ export async function GET(request: NextRequest) {
     const url = new URL(request.url);
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
     const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') ?? '100', 10) || 100));
-    const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
+    const filters = parseCompletedRecoveryFilters(url.searchParams);
+    const { where, inputs } = completedRecoveryWhere(filters);
 
     const pool = await getReadPool();
-    const req = pool.request();
+    const req = bindCompletedInputs(pool.request(), inputs);
     req.input('offset', sql.Int, (page - 1) * limit);
     req.input('limit', sql.Int, limit);
-
-    let searchClause = '';
-    if (q) {
-      req.input('q', sql.NVarChar(102), `%${q}%`);
-      searchClause = `
-        AND (
-          j.vehicle_number LIKE @q OR j.detail_id LIKE @q OR j.company LIKE @q
-          OR j.username LIKE @q OR j.completed_by LIKE @q OR j.job_pic LIKE @q
-          OR j.send_to_workshop LIKE @q
-        )`;
-    }
-
-    const recoveryJob = `(j.time_slot = 'BREAKDOWN' OR j.detail_id LIKE 'CRSR%') AND j.status = 'COMPLETED'`;
-    const where = `${recoveryJob}${searchClause}`;
 
     const [rows, count] = await Promise.all([
       req.query(`
@@ -65,18 +59,9 @@ export async function GET(request: NextRequest) {
         ORDER BY j.updated_at DESC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
       `),
-      pool
-        .request()
-        .input('q', sql.NVarChar(102), q ? `%${q}%` : null)
-        .query(`
-          SELECT COUNT(*) AS total FROM fc_detailing_jobs j
-          WHERE (j.time_slot = 'BREAKDOWN' OR j.detail_id LIKE 'CRSR%') AND j.status = 'COMPLETED'
-            ${q ? `AND (
-              j.vehicle_number LIKE @q OR j.detail_id LIKE @q OR j.company LIKE @q
-              OR j.username LIKE @q OR j.completed_by LIKE @q OR j.job_pic LIKE @q
-              OR j.send_to_workshop LIKE @q
-            )` : ''}
-        `),
+      bindCompletedInputs(pool.request(), inputs).query(
+        `SELECT COUNT(*) AS total FROM fc_detailing_jobs j WHERE ${where}`,
+      ),
     ]);
 
     const total = Number(count.recordset[0]?.total ?? 0);
@@ -94,6 +79,9 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    if (error instanceof CompletedFilterError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
     console.error('[recoveries/completed]', error);
     return NextResponse.json({ success: false, error: 'Failed to load completed recoveries' }, { status: 500 });

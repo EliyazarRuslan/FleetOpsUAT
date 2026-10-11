@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { todaySg, sgDayRange } from '@/lib/sgTime';
+import { todaySg, sgDayRange, fmtSgTime } from '@/lib/sgTime';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { db } from '@/server/db';
@@ -186,7 +186,7 @@ async function loadData() {
     const dispatchPulse: DispatchItem[] = todaysJobs.map((j) => ({
       jobId: j.id,
       window: j.scheduledStartAt
-        ? j.scheduledStartAt.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false })
+        ? fmtSgTime(j.scheduledStartAt)
         : 'TBD',
       job: j.title,
       vehicle: j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? '-',
@@ -220,7 +220,7 @@ async function loadData() {
 
     const liveFeed: LiveFeedEvent[] = recentEvents.map((e) => ({
       id: e.id,
-      timestamp: e.occurredAt.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false }),
+      timestamp: fmtSgTime(e.occurredAt),
       summary: `${e.vehicle.vehicleNumber} ${e.eventSummary}`,
     }));
 

@@ -8,6 +8,7 @@
  * one unit of work.
  */
 import { getPool, sql } from '@/lib/db';
+import { userDisplayNameSql } from '@/server/userDisplaySql';
 import type {
   AssigneeType,
   WorkflowActionRecord,
@@ -623,7 +624,7 @@ export async function listActionsByInstance(
     .input('instanceId', sql.Int, instanceId)
     .query(
       `SELECT a.id, a.instance_id, a.from_step_key, a.to_step_key, a.action,
-              a.actor_user_id, u.full_name AS actor_name, a.comment, a.created_at
+              a.actor_user_id, ${userDisplayNameSql('u')} AS actor_name, a.comment, a.created_at
        FROM fc_workflow_actions a
        LEFT JOIN users u ON u.id = a.actor_user_id
        WHERE a.instance_id = @instanceId
@@ -843,7 +844,7 @@ export async function listOpenInstances(): Promise<
       `SELECT i.id, i.process_id, i.object_type, i.object_id, i.current_step_key,
               i.status, i.assigned_user_id, i.initiated_by, i.due_at, i.escalated_at,
               i.created_at, i.completed_at,
-              u.full_name AS initiator_name
+              ${userDisplayNameSql('u')} AS initiator_name
        FROM fc_workflow_instances i
        LEFT JOIN users u ON u.id = i.initiated_by
        WHERE i.status = 'pending'

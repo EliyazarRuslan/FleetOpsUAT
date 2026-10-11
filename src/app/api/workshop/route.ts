@@ -6,6 +6,7 @@ import { db } from '@/server/db';
 import { getPool, sql } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { logActionAudit, logRowDiffAudit } from '@/server/audit';
+import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
 import { z } from 'zod';
 
 const REPAIR_TYPES = ['SERVICING', 'ACCIDENT_REPAIR', 'LTA_INSPECTION', 'GENERAL_REPAIR', 'BODY_WORK'] as const;
@@ -142,18 +143,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: `Vehicle ${vehicleNumber} not found` }, { status: 404 });
     }
 
-    // Dedupe: reject if active job already exists for same vehicle + workshop
-    const existingActive = await db.workshopJob.findFirst({
-      where: {
-        vehicleId: vehicle.id,
-        workshopName,
-        status: { notIn: ['COMPLETED', 'CANCELLED'] },
-      },
-      select: { id: true, status: true },
-    });
+    // Dedupe: one active workshop job per vehicle, whatever the workshop
+    // (see findActiveWorkshopJob for why the rule is per vehicle).
+    const existingActive = await findActiveWorkshopJob(vehicle.id);
     if (existingActive) {
       return NextResponse.json(
-        { success: false, error: `Vehicle ${vehicleNumber} already has an active job at ${workshopName} (status: ${existingActive.status})` },
+        { success: false, error: `Vehicle ${vehicleNumber} already has an active job at ${existingActive.workshopName} (status: ${existingActive.status})` },
         { status: 409 },
       );
     }

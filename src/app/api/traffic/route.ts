@@ -4,6 +4,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { TRAFFIC_VIEW_ROLES } from './access';
 import { db } from '@/server/db';
+import { trafficJobTime } from '@/server/traffic/jobTime';
 
 export async function GET(request: NextRequest) {
   try {
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
           jobType: j.jobType,
           status: j.status,
           priority: j.priority,
-          time: j.scheduledStartAt?.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false }) ?? 'TBD',
+          time: trafficJobTime(j.scheduledStartAt),
           vehicle: j.sourceVehicle?.vehicleNumber ?? '-',
           replacement: j.replacementVehicle?.vehicleNumber ?? null,
           driverType: j.driverType,

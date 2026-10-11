@@ -4,6 +4,7 @@ import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
+import { VEHICLE_PLATE_MESSAGE, parseVehiclePlate } from '@/lib/vehiclePlate';
 import { filterEditableFields, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 
 export async function GET(request: NextRequest) {
@@ -249,20 +250,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { vehicleNumber, section, ...fields } = body;
     if (!vehicleNumber) return NextResponse.json({ success: false, error: 'vehicleNumber required' }, { status: 400 });
+    const plate = parseVehiclePlate(vehicleNumber);
+    if (!plate) return NextResponse.json({ success: false, error: VEHICLE_PLATE_MESSAGE }, { status: 400 });
 
     const pool = await getPool();
-
-    // Idempotently ensure new excess columns exist. Failure here should not block inserts.
-    try {
-      await pool.request().batch(`
-        IF COL_LENGTH('fc_accident_cases', 'malaysia_excess') IS NULL
-          ALTER TABLE fc_accident_cases ADD malaysia_excess DECIMAL(12, 2) NULL;
-        IF COL_LENGTH('fc_accident_cases', 'windscreen_excess') IS NULL
-          ALTER TABLE fc_accident_cases ADD windscreen_excess DECIMAL(12, 2) NULL;
-      `);
-    } catch (e) {
-      console.warn('ALTER fc_accident_cases skipped:', e);
-    }
 
     const id = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
 
@@ -270,11 +261,11 @@ export async function POST(request: NextRequest) {
     const values = ['@id', '@vn', '@sec'];
     const req = pool.request();
     req.input('id', sql.VarChar(100), id);
-    req.input('vn', sql.VarChar(50), vehicleNumber);
+    req.input('vn', sql.VarChar(50), plate);
     req.input('sec', sql.NVarChar, section || 'Active Backlog');
 
     // Try to find vehicle_id
-    const vehResult = await pool.request().input('vn', sql.VarChar(50), vehicleNumber)
+    const vehResult = await pool.request().input('vn', sql.VarChar(50), plate)
       .query('SELECT id FROM vehicles WHERE vehicle_number = @vn');
     if (vehResult.recordset[0]) {
       columns.push('vehicle_id');

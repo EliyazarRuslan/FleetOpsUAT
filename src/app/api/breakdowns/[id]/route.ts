@@ -6,6 +6,7 @@ import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { logRowDiffAudit } from '@/server/audit';
+import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
 import { z } from 'zod';
 
 const updateSchema = z.object({
@@ -39,6 +40,15 @@ const BD_AUDIT_FIELDS: Record<string, string> = {
   recoveryStatus: 'Recovery Status', appointmentAt: 'Appointment', claimType: 'Claim Type',
   assignedTo: 'Assigned To', assignedCce: 'Assigned CCE',
 };
+
+/** Attach the breakdown's job link to an already-active workshop job, without stealing an existing link. */
+async function linkExistingWorkshopJob(
+  activeJob: { id: string; jobId: string | null },
+  jobId: string | null,
+): Promise<unknown> {
+  if (activeJob.jobId || !jobId) return null;
+  return db.workshopJob.update({ where: { id: activeJob.id }, data: { jobId } });
+}
 
 export async function PATCH(
   request: NextRequest,
@@ -104,6 +114,9 @@ export async function PATCH(
       // Clear breakdown status — route to workshop or available
       if (parsed.data.sendToWorkshop && (parsed.data.workshopName || existing.workshopName)) {
         const wsName = String(parsed.data.workshopName || existing.workshopName);
+        // One active workshop job per vehicle: reuse it rather than opening a
+        // second row on /workshop. Only claim its job link when it has none.
+        const activeJob = await findActiveWorkshopJob(existing.vehicleId);
 
         await Promise.all([
           changeVehicleStatus({
@@ -114,24 +127,28 @@ export async function PATCH(
             workshopName: wsName,
             notes: `Post-breakdown: sent to ${wsName}`,
           }).catch(() => {}),
-          // Create workshop job so it appears on Workshop page
-          db.workshopJob.create({
-            data: {
-              vehicleId: existing.vehicleId,
-              jobId: existing.jobId,
-              workshopName: wsName,
-              repairType: 'ACCIDENT_REPAIR',
-              status: 'CHECK_IN',
-              notes: `From breakdown #${id}: ${existing.summary}`,
-              createdByUserId: user.userId,
-            },
-          }),
+          activeJob
+            ? linkExistingWorkshopJob(activeJob, existing.jobId)
+            // Create workshop job so it appears on Workshop page
+            : db.workshopJob.create({
+              data: {
+                vehicleId: existing.vehicleId,
+                jobId: existing.jobId,
+                workshopName: wsName,
+                repairType: 'ACCIDENT_REPAIR',
+                status: 'CHECK_IN',
+                notes: `From breakdown #${id}: ${existing.summary}`,
+                createdByUserId: user.userId,
+              },
+            }),
           db.vehicleEvent.create({
             data: {
               vehicleId: existing.vehicleId,
               actorUserId: user.userId,
               eventType: 'BREAKDOWN_TO_WORKSHOP',
-              eventSummary: `Breakdown resolved → workshop job created at ${wsName}`,
+              eventSummary: activeJob
+                ? `Breakdown resolved → linked to existing workshop job ${activeJob.id} at ${activeJob.workshopName}`
+                : `Breakdown resolved → workshop job created at ${wsName}`,
             },
           }),
         ]);
