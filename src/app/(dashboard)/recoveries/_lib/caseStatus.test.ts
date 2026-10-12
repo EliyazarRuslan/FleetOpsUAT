@@ -1,23 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { CASE_STATUS_FILTER_OPTIONS, caseRecordNeedsClosing, caseStatus, isOpenCaseStatus } from './caseStatus';
+import { CASE_STATUS_FILTER_OPTIONS, caseStatus, isOpenCaseStatus } from './caseStatus';
 
-type Input = Parameters<typeof caseStatus>[0];
+// Rows carry their planner job too; caseStatus must ignore it.
+type Input = Parameters<typeof caseStatus>[0] & { sourceJob?: { status: string } | null };
 const make = (over: Partial<Input> = {}): Input => ({
   status: 'OPEN', recoveryStatus: null, holderName: null, sourceJob: null, ...over,
 });
-const job = (status: string) => ({ status }) as Input['sourceJob'];
+const job = (status: string) => ({ status });
 
 describe('caseStatus precedence', () => {
   it('cancelled wins over everything (SPB2038D: case resolved, recovery cancelled, nobody holding)', () => {
     expect(caseStatus(make({ status: 'RESOLVED', recoveryStatus: 'CANCELLED' }))).toBe('CANCELLED');
     expect(caseStatus(make({ status: 'CANCELLED', recoveryStatus: 'CANCELLED', holderName: 'Ali' }))).toBe('CANCELLED');
     expect(caseStatus(make({ recoveryStatus: 'cancelled' }))).toBe('CANCELLED');
-    expect(caseStatus(make({ sourceJob: job('CANCELLED') }))).toBe('CANCELLED');
   });
 
-  it('a resolved case, or one whose planner job completed, is resolved', () => {
+  it('only the case record closes a case as resolved', () => {
     expect(caseStatus(make({ status: 'RESOLVED', recoveryStatus: 'DISPATCHED' }))).toBe('RESOLVED');
-    expect(caseStatus(make({ status: 'OPEN', holderName: 'Ali', sourceJob: job('COMPLETED') }))).toBe('RESOLVED');
+  });
+
+  it('ignores the planner job status — case and job are independent', () => {
+    expect(caseStatus(make({ holderName: 'Ali', sourceJob: job('COMPLETED') }))).toBe('DISPATCHED');
+    expect(caseStatus(make({ holderName: 'Ali', sourceJob: job('CANCELLED') }))).toBe('DISPATCHED');
+    expect(caseStatus(make({ sourceJob: job('CANCELLED') }))).toBe('UNCLAIMED');
+    expect(caseStatus(make({ recoveryStatus: 'ONSITE', sourceJob: job('COMPLETED') }))).toBe('ONSITE');
   });
 
   it('field lifecycle beats the pool holder for open cases', () => {
@@ -39,12 +45,6 @@ describe('open vs closed', () => {
     expect(isOpenCaseStatus('RECOVERED')).toBe(true);
     expect(isOpenCaseStatus('RESOLVED')).toBe(false);
     expect(isOpenCaseStatus('CANCELLED')).toBe(false);
-  });
-
-  it('flags a closed-looking case whose record is still open', () => {
-    expect(caseRecordNeedsClosing(make({ sourceJob: job('COMPLETED') }))).toBe(true);
-    expect(caseRecordNeedsClosing(make({ status: 'RESOLVED' }))).toBe(false);
-    expect(caseRecordNeedsClosing(make())).toBe(false);
   });
 });
 

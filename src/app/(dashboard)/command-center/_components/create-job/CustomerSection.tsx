@@ -19,7 +19,7 @@ export default function CustomerSection({ form, set, idPrefix = 'cj' }: FormSect
           kind="customer"
           id={id('company')}
           label="Company"
-          allowFreeText
+          pickNoun="company"
           value={form.company || ''}
           onChange={(v) => set('company', v)}
           placeholder="Search customer"

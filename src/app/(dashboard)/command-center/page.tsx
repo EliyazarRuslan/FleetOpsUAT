@@ -317,6 +317,8 @@ function CommandCenterPageInner() {
         canExport={canDo('export')}
         searchActive={searchActive}
         date={date}
+        picFilter={picFilter}
+        dayTotal={summary?.total}
         onGlobalHit={goToGlobalHit}
       />
 

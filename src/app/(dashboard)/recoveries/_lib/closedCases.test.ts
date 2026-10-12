@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { closedCasesHeading } from './closedCases';
 
 type Row = Parameters<typeof closedCasesHeading>[0][number];
-const row = (status: string, recoveryStatus: string | null = null): Row => ({ status, recoveryStatus, holderName: null, sourceJob: null });
+const row = (status: string, recoveryStatus: string | null = null): Row => ({ status, recoveryStatus, holderName: null });
 
 describe('closedCasesHeading', () => {
   it('counts every closed case and splits resolved from cancelled', () => {

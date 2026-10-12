@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOOKED_STATUS_SQL,
-  LIVE_SOURCE_JOB_SQL,
   bookedBySlot,
   countsTowardBoard,
   laneOf,
@@ -80,17 +79,16 @@ describe('withCapacities', () => {
 });
 
 describe('liveBreakdownCases', () => {
-  it('drops cases whose own status or source job is cancelled', () => {
+  it('keeps every case that is not cancelled itself, whatever its planner job status', () => {
+    // A case and its planner job are independent: cancelling or completing
+    // the job leaves the case open work until the case itself closes.
     const cases = [
       { id: 'a', status: 'OPEN', sourceJob: { status: 'IN_PROGRESS' } },
       { id: 'b', status: 'OPEN', sourceJob: { status: 'CANCELLED' } },
       { id: 'c', status: 'CANCELLED', sourceJob: null },
       { id: 'd', status: 'OPEN' },
+      { id: 'e', status: 'OPEN', sourceJob: { status: 'COMPLETED' } },
     ];
-    expect(liveBreakdownCases(cases).map((c) => c.id)).toEqual(['a', 'd']);
-  });
-  it('mirrors the SQL predicate the SLA rules use', () => {
-    expect(LIVE_SOURCE_JOB_SQL).toContain("dj.status <> 'CANCELLED'");
-    expect(LIVE_SOURCE_JOB_SQL).toContain('dj.id IS NULL');
+    expect(liveBreakdownCases(cases).map((c) => c.id)).toEqual(['a', 'b', 'd', 'e']);
   });
 });

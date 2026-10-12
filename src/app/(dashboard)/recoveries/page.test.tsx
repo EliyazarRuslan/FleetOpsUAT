@@ -65,13 +65,17 @@ it('pages the closed history so the count matches the rows (33 closed → 20 + 1
   expect(within(section).getAllByRole('listitem')).toHaveLength(13);
 });
 
-it('lists a case whose planner job completed as closed, not open, with a Close record action', async () => {
+it('keeps a case open when only its planner job completed or was cancelled', async () => {
+  // A case and its planner job are independent: the CCR may still be on the way.
   const done = { ...openCase('d', 'SPB2038D', 'Acme'), holderName: 'Ali', sourceJob: { id: 'j', status: 'COMPLETED' } };
-  stubCases([done]);
+  const cancelled = { ...openCase('c', 'SPC3049C', 'Acme'), sourceJob: { id: 'k', status: 'CANCELLED' } };
+  stubCases([done, cancelled]);
   renderPage();
-  expect(await screen.findByText('All clear')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Show 1 closed case/ }));
-  expect(screen.getByRole('button', { name: 'Close case record for SPB2038D' })).toBeTruthy();
+  const table = await screen.findByRole('region', { name: 'Open recovery cases' });
+  expect(within(table).getByRole('button', { name: 'Close case for SPB2038D' })).toBeTruthy();
+  expect(within(table).getByRole('button', { name: 'Close case for SPC3049C' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /closed case/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Close case record/ })).toBeNull();
 });
 
 it('offers every status in the filter, including Cancelled', async () => {

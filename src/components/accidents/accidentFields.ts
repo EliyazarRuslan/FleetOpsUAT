@@ -35,7 +35,7 @@ export interface AccidentFieldDef {
 }
 
 export const ACCIDENT_FIELDS: readonly AccidentFieldDef[] = [
-  { key: 'vehicleNo', label: 'Vehicle plate', input: 'lookup', lookup: 'plate', allowFreeText: true, group: 'case', create: true, required: true, placeholder: 'Search plate, e.g. SBA1234A' },
+  { key: 'vehicleNo', label: 'Vehicle plate', input: 'lookup', lookup: 'plate', group: 'case', create: true, required: true, placeholder: 'Search plate, e.g. SBA1234A' },
   { key: 'claimType', label: 'Claim type', input: 'select', group: 'case', create: true, required: true, placeholder: 'Select claim type' },
   { key: 'section', label: 'Group', input: 'select', group: 'case', create: true },
   { key: 'mxAccidentNo', label: 'MX accident no', input: 'text', group: 'case', create: true },
@@ -43,7 +43,7 @@ export const ACCIDENT_FIELDS: readonly AccidentFieldDef[] = [
   { key: 'cce', label: 'CCE', input: 'lookup', lookup: 'cce', allowFreeText: true, group: 'case', create: true, placeholder: 'Search CCE' },
   { key: 'dateOfAccident', label: 'Date and time of accident', input: 'datetime', group: 'case', create: true },
   { key: 'reportingDate', label: 'Reporting date', input: 'text', group: 'case', create: true },
-  { key: 'customer', label: 'Customer', input: 'lookup', lookup: 'customer', allowFreeText: true, group: 'case', create: true, placeholder: 'Search customer' },
+  { key: 'customer', label: 'Customer', input: 'lookup', lookup: 'customer', group: 'case', create: true, placeholder: 'Search customer' },
   { key: 'vehicleModel', label: 'Vehicle model', input: 'text', group: 'case', create: true },
   { key: 'userDriver', label: 'User / driver', input: 'text', group: 'case' },
   { key: 'sale', label: 'Sale', input: 'text', group: 'case' },

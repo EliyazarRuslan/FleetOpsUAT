@@ -201,8 +201,8 @@ function ExchangeFields({ form, set, disabled, showMismatch }: FieldsProps) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <LookupCombobox kind="plate" id="exc-outgoing" label="Outgoing (returned)" required allowFreeText value={form.outgoing} onChange={(v) => set('outgoing', v.toUpperCase())} disabled={disabled} />
-        <LookupCombobox kind="plate" id="exc-incoming" label="Incoming (handed over)" required allowFreeText value={form.incoming} onChange={(v) => set('incoming', v.toUpperCase())} disabled={disabled} />
+        <LookupCombobox kind="plate" id="exc-outgoing" label="Outgoing (returned)" required value={form.outgoing} onChange={(v) => set('outgoing', v.toUpperCase())} disabled={disabled} />
+        <LookupCombobox kind="plate" id="exc-incoming" label="Incoming (handed over)" required value={form.incoming} onChange={(v) => set('incoming', v.toUpperCase())} disabled={disabled} />
       </div>
       {showMismatch && <p className="text-xs text-[var(--color-gb-alert)]">Outgoing and incoming vehicles must differ.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -210,7 +210,6 @@ function ExchangeFields({ form, set, disabled, showMismatch }: FieldsProps) {
           kind="customer"
           id="exc-customer-name"
           label="Customer name"
-          allowFreeText
           value={form.customerName}
           onChange={(name, option) => {
             set('customerName', name);

@@ -10,80 +10,19 @@ import {
   type SalespersonRow,
 } from './useSalespersons';
 
-/* Presentational pieces of the Salespersons section: the inline add form,
- * the editable roster table, and the body that picks between
- * skeleton / empty / table. */
-
-export function SalespersonAddForm({
-  name,
-  onNameChange,
-  onSubmit,
-  onCancel,
-  mutation,
-}: {
-  name: string;
-  onNameChange: (value: string) => void;
-  onSubmit: (e: React.FormEvent) => void;
-  onCancel: () => void;
-  mutation: SalespersonMutations['createMutation'];
-}) {
-  return (
-    <form onSubmit={onSubmit} className="card p-4">
-      <label htmlFor="salesperson-new" className="label-th block mb-1">New salesperson</label>
-      <div className="flex flex-col sm:flex-row gap-2">
-        <input
-          id="salesperson-new"
-          ref={(el) => { el?.focus(); }}
-          type="text"
-          value={name}
-          onChange={(e) => onNameChange(e.target.value.toUpperCase())}
-          placeholder="e.g. JANE TAN"
-          maxLength={100}
-          className="flex-1 min-w-0 h-9 rounded-lg border border-neutral-200 px-3 text-xs uppercase focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={mutation.isPending || name.trim().length === 0}
-          loading={mutation.isPending}
-        >
-          {mutation.isPending ? 'Adding…' : 'Create'}
-        </Button>
-        <Button
-          type="button"
-          variant="command"
-          onClick={onCancel}
-          disabled={mutation.isPending}
-        >
-          Cancel
-        </Button>
-      </div>
-    </form>
-  );
-}
+/* Presentational pieces of the Salespersons section: the roster table and
+ * the body that picks between skeleton / empty / table. Add and rename open
+ * the section's dialog. */
 
 interface SalespersonsTableProps {
   rows: SalespersonRow[];
-  editingId: number | null;
-  editName: string;
-  onEditNameChange: (value: string) => void;
-  onStartEdit: (row: SalespersonRow) => void;
-  onCancelEdit: () => void;
-  onSaveEdit: (id: number) => void;
+  /** Opens the rename dialog for a row. */
+  onEdit: (row: SalespersonRow) => void;
   updateMutation: SalespersonMutations['updateMutation'];
 }
 
-/** Roster table with inline rename and activate / deactivate actions. */
-function SalespersonsTable({
-  rows,
-  editingId,
-  editName,
-  onEditNameChange,
-  onStartEdit,
-  onCancelEdit,
-  onSaveEdit,
-  updateMutation,
-}: SalespersonsTableProps) {
+/** Roster table with rename (dialog) and activate / deactivate actions. */
+function SalespersonsTable({ rows, onEdit, updateMutation }: SalespersonsTableProps) {
   return (
     <div className="card overflow-hidden p-0">
       <div className="rt-scroll">
@@ -97,102 +36,34 @@ function SalespersonsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
-            {rows.map((row) => {
-              const isEditing = editingId === row.id;
-              return (
-                <tr key={row.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal uppercase">
-                    {isEditing ? (
-                      <input
-                        ref={(el) => { el?.focus(); }}
-                        type="text"
-                        value={editName}
-                        onChange={(e) => onEditNameChange(e.target.value.toUpperCase())}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') onSaveEdit(row.id);
-                          if (e.key === 'Escape') onCancelEdit();
-                        }}
-                        maxLength={100}
-                        aria-label={`Rename ${row.name}`}
-                        className="h-8 w-full min-w-0 rounded-md border border-neutral-300 bg-white px-2.5 text-xs uppercase focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
-                      />
-                    ) : (
-                      row.name
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <StatusBadge
-                      tone={row.active ? 'success' : 'neutral'}
-                      size="sm"
+            {rows.map((row) => (
+              <tr key={row.id} className="hover:bg-neutral-50/50">
+                <td className="px-4 py-2.5 font-semibold text-charcoal uppercase">{row.name}</td>
+                <td className="px-4 py-2.5">
+                  <StatusBadge tone={row.active ? 'success' : 'neutral'} size="sm">
+                    {row.active ? 'Active' : 'Inactive'}
+                  </StatusBadge>
+                </td>
+                <td className="px-4 py-2.5 text-neutral-500 whitespace-nowrap">
+                  {formatSalespersonDate(row.createdAt)}
+                </td>
+                <td className="px-4 py-2.5">
+                  <div className="flex justify-end gap-1.5">
+                    <Button size="compact" variant="command" onClick={() => onEdit(row)} disabled={updateMutation.isPending}>
+                      Edit
+                    </Button>
+                    <Button
+                      size="compact"
+                      variant={row.active ? 'danger' : 'command'}
+                      onClick={() => updateMutation.mutate({ id: row.id, payload: { active: !row.active } })}
+                      disabled={updateMutation.isPending}
                     >
-                      {row.active ? 'Active' : 'Inactive'}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-4 py-2.5 text-neutral-500 whitespace-nowrap">
-                    {formatSalespersonDate(row.createdAt)}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex justify-end gap-1.5">
-                      {isEditing ? (
-                        <>
-                          <Button
-                            size="compact"
-                            variant="primary"
-                            onClick={() => onSaveEdit(row.id)}
-                            disabled={updateMutation.isPending || editName.trim().length === 0}
-                            loading={updateMutation.isPending && updateMutation.variables?.id === row.id}
-                          >
-                            Save
-                          </Button>
-                          <Button
-                            size="compact"
-                            variant="command"
-                            onClick={onCancelEdit}
-                            disabled={updateMutation.isPending}
-                          >
-                            Cancel
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          <Button
-                            size="compact"
-                            variant="command"
-                            onClick={() => onStartEdit(row)}
-                            disabled={updateMutation.isPending}
-                          >
-                            Edit
-                          </Button>
-                          {row.active ? (
-                            <Button
-                              size="compact"
-                              variant="danger"
-                              onClick={() =>
-                                updateMutation.mutate({ id: row.id, payload: { active: false } })
-                              }
-                              disabled={updateMutation.isPending}
-                            >
-                              Deactivate
-                            </Button>
-                          ) : (
-                            <Button
-                              size="compact"
-                              variant="command"
-                              onClick={() =>
-                                updateMutation.mutate({ id: row.id, payload: { active: true } })
-                              }
-                              disabled={updateMutation.isPending}
-                            >
-                              Reactivate
-                            </Button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                      {row.active ? 'Deactivate' : 'Reactivate'}
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -232,7 +103,7 @@ export function SalespersonsBody({
     return (
       <EmptyState
         title={rowCount === 0 ? 'No salespersons yet' : 'No salespersons match your search'}
-        description={rowCount === 0 ? 'Add one above to populate sales attribution.' : 'Try clearing the search.'}
+        description={rowCount === 0 ? 'Use “New salesperson” to populate sales attribution.' : 'Try clearing the search.'}
       />
     );
   }

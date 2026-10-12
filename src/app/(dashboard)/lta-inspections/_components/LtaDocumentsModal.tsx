@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import Modal from '@/components/ui/modal';
 import Select from '@/components/ui/Select';
 import QueryState from '@/components/ui/QueryState';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { modalTitle } from '@/components/ui/dialogClose';
 import { toast } from '@/components/ui/Toast';
 import type { LtaInspection } from './types';
@@ -91,6 +92,7 @@ function DocRow({ doc, onDelete, deleting }: { doc: LtaDocument; onDelete: () =>
 export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsModalProps) {
   const queryClient = useQueryClient();
   const [docType, setDocType] = useState('INSPECTION_CERT');
+  const [pendingDelete, setPendingDelete] = useState<LtaDocument | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const base = `/api/lta-inspections/${inspection.id}/documents`;
   const queryKey = ['lta-inspections', inspection.id, 'documents'];
@@ -117,7 +119,10 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
 
   const remove = useMutation({
     mutationFn: async (docId: string) => readEnvelope(await fetch(`${base}/${docId}`, { method: 'DELETE' }), 'Delete failed'),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey }),
+    onSuccess: () => {
+      setPendingDelete(null);
+      void queryClient.invalidateQueries({ queryKey });
+    },
     onError: (err: Error) => toast.error(err.message),
   });
 
@@ -159,11 +164,23 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
         >
           <ul className="space-y-2">
             {docs.map((d) => (
-              <DocRow key={d.id} doc={d} deleting={remove.isPending} onDelete={() => remove.mutate(d.id)} />
+              <DocRow key={d.id} doc={d} deleting={remove.isPending} onDelete={() => setPendingDelete(d)} />
             ))}
           </ul>
         </QueryState>
       </div>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) remove.mutate(pendingDelete.id); }}
+        title="Delete document?"
+        description={pendingDelete
+          ? `${pendingDelete.originalName} (${docTypeLabel(pendingDelete.docType)}) will be removed from ${inspection.vehicleNumber}. This can't be undone.`
+          : undefined}
+        confirmLabel="Delete document"
+        variant="danger"
+        loading={remove.isPending}
+      />
     </Modal>
   );
 }

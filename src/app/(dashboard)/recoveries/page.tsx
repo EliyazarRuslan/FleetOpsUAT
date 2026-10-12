@@ -86,8 +86,6 @@ export default function RecoveriesPage() {
         cases={shownClosed}
         meta={data?.meta ?? null}
         forceOpen={isClosedFilter(status)}
-        closingCaseId={closingCaseId}
-        onCloseCase={requestClose}
       />
 
       <ConfirmDialog

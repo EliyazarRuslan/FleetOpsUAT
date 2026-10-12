@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import FormField from './FormField';
 import { CONTROL_CLS } from './controlStyles';
-import { emptyMessage, selectedLabel, type ComboboxOption, type ComboboxRow } from './comboboxModel';
+import { emptyMessage, pickMessage, selectedLabel, type ComboboxOption, type ComboboxRow } from './comboboxModel';
+import { useReportUnmatched } from './lookupDrafts';
 import { useCombobox, type MenuPos } from './useCombobox';
 
 interface ComboboxProps {
@@ -16,6 +17,8 @@ interface ComboboxProps {
   options: readonly ComboboxOption[];
   /** Plural noun for the empty state: "No plates match 'q'". */
   noun: string;
+  /** Singular noun for "Pick a plate from the list"; defaults to `noun` minus a trailing "s". */
+  pickNoun?: string;
   /** Visible label; omit and pass aria-label for table cells. */
   label?: string;
   'aria-label'?: string;
@@ -43,6 +46,23 @@ interface ComboboxProps {
 }
 
 const noopSubscribe = () => () => {};
+
+/** "Pick a plate from the list" while typed text matches nothing, else null. */
+function pickError(p: Pick<ComboboxProps, 'pickNoun' | 'noun'>, pendingText: string): string | null {
+  if (!pendingText) return null;
+  return pickMessage(p.pickNoun ?? p.noun.replace(/s$/, ''));
+}
+
+/**
+ * Field error (given error, else "Pick a … from the list"), mirrored into the
+ * dialog's `SubmitHint`. Cells without a visible label get it as a tooltip.
+ */
+function useLookupError(props: ComboboxProps, pendingText: string) {
+  const pickMsg = pickError(props, pendingText);
+  const name = props.label ?? props['aria-label'] ?? props.noun;
+  useReportUnmatched(props.id, pickMsg ? { label: name, message: pickMsg } : null);
+  return { name, error: props.error || pickMsg, cellTitle: props.label ? undefined : pickMsg ?? undefined };
+}
 
 function statusLine(p: Pick<ComboboxProps, 'loading' | 'loadError' | 'prompt' | 'noun'>, query: string): string {
   if (p.loading) return 'Loading…';
@@ -107,19 +127,23 @@ function ComboboxMenu({ listId, idPrefix, label, pos, rows, active, value, statu
  * Searchable lookup for any field backed by a master list (plate, customer,
  * workshop, CCE, salesperson, vehicle type, job type). Type to filter, arrows
  * to move, Enter to pick, Escape to close. Values outside the list are only
- * accepted with `allowFreeText`, through an explicit "Use 'x'" row. Pair with
- * the `use*Options` hooks in `./lookups`.
+ * accepted with `allowFreeText`, through an explicit "Use 'x'" row; otherwise
+ * typed text that matches nothing stays visible with "Pick a plate from the
+ * list" (also fed to the dialog's `SubmitHint`) and the stored value is kept.
+ * Pair with the `use*Options` hooks in `./lookups`.
  */
 export default function Combobox(props: ComboboxProps) {
   const { id, value, onChange, options, label, required, disabled, placeholder, uppercase } = props;
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  const { open, query, active, setActive, pos, rows, inputRef, menuRef, show, close, commit, onKeyDown } = useCombobox({
+  const { open, query, active, setActive, pos, rows, inputRef, menuRef, show, settle, commit, onKeyDown, pendingText } = useCombobox({
     options,
+    value,
     onQueryChange: props.onQueryChange,
     allowFreeText: props.allowFreeText,
     freeTextLabel: props.freeTextLabel,
     onSelect: (row) => onChange(row.value, row.freeText ? undefined : row),
   });
+  const { name, error, cellTitle } = useLookupError(props, pendingText);
   const listId = `${id}-listbox`;
   const activeId = open && rows[active] ? `${id}-opt-${active}` : undefined;
 
@@ -135,23 +159,24 @@ export default function Combobox(props: ComboboxProps) {
       aria-activedescendant={activeId}
       aria-label={label ? undefined : props['aria-label']}
       aria-required={required || undefined}
-      aria-invalid={props.error ? true : undefined}
+      aria-invalid={error ? true : undefined}
+      title={cellTitle}
       autoComplete="off"
       disabled={disabled}
       placeholder={placeholder}
-      value={open ? query : selectedLabel(options, value)}
+      value={open ? query : pendingText || selectedLabel(options, value)}
       onChange={(e) => show(uppercase ? e.target.value.toUpperCase() : e.target.value)}
-      onClick={() => { if (!open) show(''); }}
+      onClick={() => { if (!open) show(pendingText); }}
       onKeyDown={onKeyDown}
-      onBlur={() => { close(); props.onBlur?.(); }}
-      className={cn(CONTROL_CLS, props.error && 'border-[var(--color-danger)]')}
+      onBlur={() => { settle(); props.onBlur?.(); }}
+      className={cn(CONTROL_CLS, error && 'border-[var(--color-danger)]')}
     />
   );
   const menu = open && mounted && pos ? (
     <ComboboxMenu
       listId={listId}
       idPrefix={id}
-      label={label ?? props['aria-label'] ?? props.noun}
+      label={name}
       pos={pos}
       rows={rows}
       active={active}
@@ -166,7 +191,7 @@ export default function Combobox(props: ComboboxProps) {
 
   if (!label) return <div className={cn('min-w-0', props.className)}>{input}{menu}</div>;
   return (
-    <FormField label={label} htmlFor={id} unit={props.unit} required={required} hint={props.hint} error={props.error} className={props.className}>
+    <FormField label={label} htmlFor={id} unit={props.unit} required={required} hint={props.hint} error={error} className={props.className}>
       {input}
       {menu}
     </FormField>

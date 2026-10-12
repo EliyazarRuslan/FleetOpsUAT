@@ -81,8 +81,6 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
             kind="plate"
             id="new-job-vehicle-number"
             label="Vehicle"
-            allowFreeText
-            freeTextLabel={(q) => `Use '${q}' (not in fleet list)`}
             value={vehicleNumber}
             onChange={setVehicleNumber}
             className="min-w-0 flex-1 basis-32"
@@ -91,7 +89,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
             kind="customer"
             id="new-job-company"
             label="Company"
-            allowFreeText
+            pickNoun="company"
             value={company}
             onChange={setCompany}
             className="min-w-0 flex-1 basis-40"

@@ -569,7 +569,7 @@ describe('PATCH /api/detailing — vehReplRemarks bounds', () => {
   });
 });
 
-describe('PATCH/DELETE /api/detailing — replicated breakdown case cascade', () => {
+describe('PATCH/DELETE /api/detailing — replicated breakdown case stays independent', () => {
   interface CapturedCall {
     inputs: Record<string, unknown>;
     query: string;
@@ -609,7 +609,13 @@ describe('PATCH/DELETE /api/detailing — replicated breakdown case cascade', ()
     m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
   });
 
-  it('completing a job resolves its replicated case and completes open dispatches', async () => {
+  // Business rule (2026-10-12): cancelling or deleting a planner job never
+  // touches its breakdown case — the CCR may still be driving the car to the
+  // location. Web completion keeps its pre-existing cascade (resolve the case).
+  const touchesCase = (calls: CapturedCall[]) =>
+    calls.some((c) => c.query.includes('breakdown_cases'));
+
+  it('completing a job from the web resolves its replicated case and completes open dispatches', async () => {
     const calls: CapturedCall[] = [];
     m.getPool.mockResolvedValue(capturingPool(calls));
     const res = await PATCH(patchReq({ id: 'job-1', status: 'COMPLETED' }));
@@ -632,33 +638,26 @@ describe('PATCH/DELETE /api/detailing — replicated breakdown case cascade', ()
     expect(caseCascade(calls)).toBeUndefined();
   });
 
-  it('cancelling from the row detail (PATCH status CANCELLED) cancels its replicated case too', async () => {
+  it('cancelling from the row detail (PATCH status CANCELLED) leaves the case and its dispatches open', async () => {
     const calls: CapturedCall[] = [];
     m.getPool.mockResolvedValue(capturingPool(calls));
     const res = await PATCH(patchReq({ id: 'job-1', status: 'CANCELLED' }));
     expect(res.status).toBe(200);
-    const bc = caseCascade(calls);
-    expect(bc).toBeDefined();
-    expect(bc!.query).toContain("'CANCELLED'");
-    expect(bc!.query).toContain('source_detailing_job_id');
-    expect(Object.values(bc!.inputs)).toContain('job-1');
-    const md = dispatchCascade(calls);
-    expect(md).toBeDefined();
-    expect(md!.query).toContain("'CANCELLED'");
+    expect(caseCascade(calls)).toBeUndefined();
+    expect(dispatchCascade(calls)).toBeUndefined();
+    expect(touchesCase(calls)).toBe(false);
   });
 
-  it('cancelling a job (DELETE) cancels its replicated case and open dispatches', async () => {
+  it('cancelling a job (DELETE / Wait List cancel) cancels only the job, never the case', async () => {
     const calls: CapturedCall[] = [];
     m.getPool.mockResolvedValue(capturingPool(calls, [[{ rows: 1 }]]));
     const res = await DELETE(patchReq({ id: 'job-1' }));
     expect(res.status).toBe(200);
-    const bc = caseCascade(calls);
-    expect(bc).toBeDefined();
-    expect(bc!.query).toContain("'CANCELLED'");
-    expect(bc!.query).toContain('source_detailing_job_id');
-    const md = dispatchCascade(calls);
-    expect(md).toBeDefined();
-    expect(md!.query).toContain("'CANCELLED'");
+    const jobUpdate = calls.find((c) => c.query.includes('UPDATE fc_detailing_jobs'));
+    expect(jobUpdate?.query).toContain("'CANCELLED'");
+    expect(caseCascade(calls)).toBeUndefined();
+    expect(dispatchCascade(calls)).toBeUndefined();
+    expect(touchesCase(calls)).toBe(false);
   });
 });
 

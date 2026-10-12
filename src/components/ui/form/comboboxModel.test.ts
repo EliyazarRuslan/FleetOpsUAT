@@ -3,7 +3,9 @@ import {
   buildComboboxRows,
   emptyMessage,
   filterOptions,
+  matchOption,
   moveActive,
+  pickMessage,
   selectedLabel,
   type ComboboxOption,
 } from './comboboxModel';
@@ -68,5 +70,26 @@ describe('selectedLabel', () => {
   it('uses the option label, else the raw value (legacy free text)', () => {
     expect(selectedLabel([{ value: 'x', label: 'Ex' }], 'x')).toBe('Ex');
     expect(selectedLabel([], 'Legacy shop')).toBe('Legacy shop');
+  });
+});
+
+describe('matchOption', () => {
+  it('finds the option whose value or label equals the typed text, ignoring case and spaces', () => {
+    expect(matchOption(OPTS, ' sba1234a ')?.value).toBe('SBA1234A');
+    expect(matchOption([{ value: 'C1', label: 'Acme Pte Ltd' }], 'acme pte ltd')?.value).toBe('C1');
+  });
+  it('returns undefined for a partial or blank match', () => {
+    expect(matchOption(OPTS, 'SBA12')).toBeUndefined();
+    expect(matchOption(OPTS, '  ')).toBeUndefined();
+  });
+});
+
+describe('pickMessage', () => {
+  it('reads "Pick a plate from the list"', () => {
+    expect(pickMessage('plate')).toBe('Pick a plate from the list');
+    expect(pickMessage('company')).toBe('Pick a company from the list');
+  });
+  it('uses "an" before a vowel', () => {
+    expect(pickMessage('outlet')).toBe('Pick an outlet from the list');
   });
 });

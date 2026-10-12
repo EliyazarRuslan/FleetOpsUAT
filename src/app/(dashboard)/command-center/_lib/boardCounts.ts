@@ -11,16 +11,14 @@
 //     draw, so "5/7" reads the same everywhere.
 //   • Day total — the same rule across every lane (KPI "Total jobs" and the
 //     calendar day number).
-//   • Open breakdown cases — breakdown_cases still OPEN whose source detailing
-//     job (if any) was not cancelled. Used by the Board column, the KPI tile
-//     and the SLA rules that read breakdown cases.
+//   • Open breakdown cases — every breakdown_cases row that is not itself
+//     closed. A case and its planner job are independent: cancelling or
+//     completing the planner job never closes the case (the CCR may still be
+//     driving the car to the location). Used by the Board column, the KPI
+//     tile; the SLA rules read `bc.status = 'OPEN'` directly.
 
 /** SQL twin of {@link countsTowardBoard} for `fc_detailing_jobs` rows. */
 export const BOOKED_STATUS_SQL = "(status IS NULL OR status <> 'CANCELLED')";
-
-/** SQL guard for a query that LEFT JOINs the source job as `dj`: a breakdown
- *  case whose planner job was cancelled is not live work. */
-export const LIVE_SOURCE_JOB_SQL = "(dj.id IS NULL OR dj.status IS NULL OR dj.status <> 'CANCELLED')";
 
 function isCancelled(status: string | null | undefined): boolean {
   return String(status ?? '').trim().toUpperCase() === 'CANCELLED';
@@ -75,11 +73,10 @@ export function withCapacities<T extends { key: string; maxSlots?: number }>(
 
 interface BreakdownCaseLike {
   status?: string | null;
-  sourceJob?: { status?: string | null } | null;
 }
 
-/** Breakdown cases that are still live work — not cancelled themselves and
- *  not replicated from a planner job that was cancelled. */
+/** Breakdown cases that are still live work — only the case's own status
+ *  decides; its planner job's status never does. */
 export function liveBreakdownCases<T extends BreakdownCaseLike>(cases: readonly T[]): T[] {
-  return cases.filter((c) => !isCancelled(c.status) && !isCancelled(c.sourceJob?.status));
+  return cases.filter((c) => !isCancelled(c.status));
 }

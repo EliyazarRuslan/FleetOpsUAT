@@ -11,10 +11,11 @@ interface EmailSettings {
   transportConfigured: boolean;
   fromAddress: string | null;
   replyTo: string | null;
+  /** Host and login name never reach the browser — only whether they are set. */
   smtp: {
-    host: string | null;
+    hostConfigured: boolean;
+    userConfigured: boolean;
     port: string | null;
-    user: string | null;
     secure: boolean;
     passwordConfigured: boolean;
   };
@@ -161,10 +162,12 @@ export default function EmailSettingsSection() {
             />
             <div className="mt-5 grid gap-5 border-t border-neutral-100 pt-5 sm:grid-cols-2">
               <Field label="Host">
-                <span className="font-mono text-xs">{cfg.smtp.host ?? '—'}</span>
+                <StatusValue ok={cfg.smtp.hostConfigured} />
               </Field>
               <Field label="Port">{cfg.smtp.port ?? '—'}</Field>
-              <Field label="User">{cfg.smtp.user ?? '—'}</Field>
+              <Field label="User">
+                <StatusValue ok={cfg.smtp.userConfigured} />
+              </Field>
               <Field label="Secure (TLS)">{cfg.smtp.secure ? 'Yes' : 'No'}</Field>
               <Field label="Password">
                 <StatusValue ok={cfg.smtp.passwordConfigured} />
@@ -214,7 +217,7 @@ export default function EmailSettingsSection() {
               description="Sensitive credentials remain server-side and are intentionally not exposed here."
             />
             <p className="mt-5 border-t border-neutral-100 pt-5 text-sm text-neutral-600">
-              Sensitive values (client secret, SMTP password) are managed via server environment
+              Sensitive values (SMTP host, user and password, client secret) are managed via server environment
               variables and cannot be edited from the admin UI.
             </p>
           </div>

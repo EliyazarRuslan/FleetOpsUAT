@@ -149,7 +149,6 @@ export default function CloseRentalsPage() {
             id="close-rental-plate"
             label="Vehicle plate"
             className="min-w-[14rem] flex-1"
-            allowFreeText
             value={searchInput}
             onChange={(plate) => setSearchInput(plate)}
             placeholder="e.g. SBA1234X"

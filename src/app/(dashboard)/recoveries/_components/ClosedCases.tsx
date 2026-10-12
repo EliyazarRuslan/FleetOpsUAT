@@ -2,11 +2,9 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import Button from '@/components/ui/Button';
 import TablePager from '@/components/ui/TablePager';
 import { PlateCell } from '@/components/ui/table';
 import { fmtDateTime } from '@/lib/format/date';
-import { caseRecordNeedsClosing } from '../_lib/caseStatus';
 import { closedCasesHeading, CLOSED_PAGE_SIZE, type ClosedCasesMeta } from '../_lib/closedCases';
 import type { BreakdownCase } from '../_lib/types';
 import { CaseStatusBadge } from './CaseCells';
@@ -32,9 +30,7 @@ function EvidenceThumbs({ photos }: { photos: NonNullable<BreakdownCase['mobileP
   );
 }
 
-function ClosedCaseRow({ breakdownCase: c, closing, onCloseCase }: {
-  breakdownCase: BreakdownCase; closing: boolean; onCloseCase: (c: BreakdownCase) => void;
-}) {
+function ClosedCaseRow({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
   const plate = c.vehicle.vehicleNumber;
   return (
     <li className="card flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
@@ -45,13 +41,6 @@ function ClosedCaseRow({ breakdownCase: c, closing, onCloseCase }: {
       <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500">
         {c.resolvedAt ? `Closed ${fmtDateTime(c.resolvedAt)}` : `Reported ${fmtDateTime(c.reportedAt)}`}
       </span>
-      {caseRecordNeedsClosing(c) && (
-        // Its planner job finished elsewhere, but the case record (and the
-        // vehicle's Breakdown status) is still open — let the CCE close it.
-        <Button size="compact" variant="command" loading={closing} onClick={() => onCloseCase(c)} aria-label={`Close case record for ${plate}`}>
-          Close record
-        </Button>
-      )}
     </li>
   );
 }
@@ -62,13 +51,11 @@ interface ClosedCasesProps {
   meta: ClosedCasesMeta | null;
   /** A closed status is selected in the filter — show the list expanded. */
   forceOpen: boolean;
-  closingCaseId: string | null;
-  onCloseCase: (c: BreakdownCase) => void;
 }
 
 /** Closed history (resolved + cancelled), collapsed by default and paged —
  *  the heading count always matches the rows the pager walks through. */
-export default function ClosedCases({ cases, meta, forceOpen, closingCaseId, onCloseCase }: ClosedCasesProps) {
+export default function ClosedCases({ cases, meta, forceOpen }: ClosedCasesProps) {
   const [expanded, setExpanded] = useState(false);
   const [page, setPage] = useState(1);
   if (cases.length === 0) return null;
@@ -99,7 +86,7 @@ export default function ClosedCases({ cases, meta, forceOpen, closingCaseId, onC
           <p className="mb-2 text-xs text-neutral-500">Newest first, by closing date (reported date when no closing date was recorded).</p>
           <ul className="space-y-2">
             {shown.map((c) => (
-              <ClosedCaseRow key={c.id} breakdownCase={c} closing={closingCaseId === c.id} onCloseCase={onCloseCase} />
+              <ClosedCaseRow key={c.id} breakdownCase={c} />
             ))}
           </ul>
           <TablePager page={current} pageCount={pageCount} onPage={setPage} total={cases.length} pageSize={CLOSED_PAGE_SIZE} label="closed cases" />

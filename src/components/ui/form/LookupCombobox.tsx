@@ -23,6 +23,18 @@ interface LookupComboboxProps extends BaseProps {
   kind: LookupKind;
 }
 
+/** Singular nouns for "Pick a plate from the list". */
+const PICK_NOUNS: Record<LookupKind, string> = {
+  plate: 'plate',
+  customer: 'customer',
+  workshop: 'workshop',
+  cce: 'CCE',
+  salesperson: 'salesperson',
+  vehicleType: 'vehicle type',
+  jobType: 'job type',
+  recoveryJobType: 'job type',
+};
+
 const NOUNS: Record<LookupKind, string> = {
   plate: 'plates',
   customer: 'customers',
@@ -81,7 +93,7 @@ const BY_KIND = {
  * workshop, CCE, salesperson, vehicle type and job type fields. Use the bare
  * `Combobox` + a `use*Options` hook when you need the options yourself.
  */
-export default function LookupCombobox({ kind, noun, ...rest }: LookupComboboxProps) {
+export default function LookupCombobox({ kind, noun, pickNoun, ...rest }: LookupComboboxProps) {
   const Preset = BY_KIND[kind];
-  return <Preset {...rest} noun={noun ?? NOUNS[kind]} />;
+  return <Preset {...rest} noun={noun ?? NOUNS[kind]} pickNoun={pickNoun ?? PICK_NOUNS[kind]} />;
 }

@@ -64,7 +64,7 @@ export default function CheckInForm({ draft, onPatch, onSubmit, onCancel, isPend
         className="grid gap-3 grid-cols-1 sm:grid-cols-2"
       >
         {/* A plate outside the fleet list is accepted only via the explicit "Use 'x'" row. */}
-        <LookupCombobox kind="plate" id={wsVehicleId} label="Vehicle plate" required allowFreeText value={draft.vehicleNumber} onChange={(v) => onPatch({ vehicleNumber: v.toUpperCase() })} placeholder="Search plate, e.g. SNU8247B" />
+        <LookupCombobox kind="plate" id={wsVehicleId} label="Vehicle plate" required value={draft.vehicleNumber} onChange={(v) => onPatch({ vehicleNumber: v.toUpperCase() })} placeholder="Search plate, e.g. SNU8247B" />
         <LookupCombobox kind="workshop" id={wsNameId} label="Workshop" required value={draft.workshopName} onChange={(v) => onPatch({ workshopName: v })} placeholder="Search workshop" />
         <Select id={wsRepairTypeId} label="Repair type" value={draft.repairType} onChange={(e) => onPatch({ repairType: e.target.value })} options={REPAIR_TYPES} />
         <Input id={wsMileageId} label="Mileage in" unit="km" type="number" min={0} inputMode="numeric" value={draft.mileageIn} onChange={(e) => onPatch({ mileageIn: e.target.value })} placeholder="e.g. 50000" />

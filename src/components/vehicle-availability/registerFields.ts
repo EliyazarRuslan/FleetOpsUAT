@@ -20,7 +20,7 @@ export const AVAILABILITY_CREATE_FIELDS: CreateFieldDef[] = [
   { key: 'status', label: 'Status', type: 'select', noDefault: true, options: STATUS_OPTIONS.map((s) => ({ value: s, label: statusDisplay(s) })) },
   { key: 'ownership', label: 'Ownership' },
   { key: 'location', label: 'Location' },
-  { key: 'customer', label: 'Customer', type: 'lookup', lookup: 'customer', allowFreeText: true },
+  { key: 'customer', label: 'Customer', type: 'lookup', lookup: 'customer' },
   { key: 'company', label: 'Company' },
   { key: 'sales', label: 'Sales', type: 'lookup', lookup: 'salesperson', allowFreeText: true },
   { key: 'mileage', label: 'Mileage', unit: 'km' },

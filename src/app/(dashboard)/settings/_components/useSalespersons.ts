@@ -44,9 +44,9 @@ export function formatSalespersonDate(iso: string): string {
 }
 
 interface SalespersonMutationCallbacks {
-  /** After a successful create — the section closes the add form. */
+  /** After a successful create — the section closes the add dialog. */
   onCreated: () => void;
-  /** After a successful rename — the section leaves inline-edit mode. */
+  /** After a successful rename — the section closes the rename dialog. */
   onRenamed: () => void;
 }
 

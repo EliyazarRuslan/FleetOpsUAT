@@ -35,8 +35,6 @@ export default function VehicleSection({ form, set, lookupState = 'idle', onLook
           id={id('vehicleNumber')}
           label="Vehicle plate"
           required
-          allowFreeText
-          freeTextLabel={(q) => `Use '${q}' (not in fleet list)`}
           value={form.vehicleNumber || ''}
           onChange={(v) => { set('vehicleNumber', v); onLookup?.(v); }}
           placeholder="Search plate, e.g. SNU8247B"

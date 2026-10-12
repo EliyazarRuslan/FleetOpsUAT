@@ -44,3 +44,10 @@ it('downloads from a custom path when one is given', () => {
   render(<ExportButton items={[{ type: 'fleet-obu', label: 'OBU records', path: '/api/fleet/export/obu', params: { q: 'SBA' } }]} />);
   expect(screen.getByRole('link').getAttribute('href')).toBe('/api/fleet/export/obu?q=SBA');
 });
+
+it('states an explicit scope (e.g. the board date) when one is given', () => {
+  render(<ExportButton items={[{ type: 'command-center', label: 'Command Center jobs', params: { date: '2026-10-09' }, scope: '9 Oct 2026' }]} rowCount={4} />);
+  const link = screen.getByRole('link', { name: /Export \(\.xlsx\)/ });
+  expect(link.textContent).toContain('· 9 Oct 2026');
+  expect(link.textContent).not.toContain('Current filters');
+});

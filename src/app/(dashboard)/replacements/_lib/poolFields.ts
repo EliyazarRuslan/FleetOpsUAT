@@ -11,7 +11,7 @@ export const POOL_CREATE_FIELDS: CreateFieldDef[] = [
   { key: 'location', label: 'Location' },
   { key: 'carParkLocation', label: 'Car park location' },
   { key: 'mileage', label: 'Mileage', type: 'number', unit: 'km' },
-  { key: 'customer', label: 'Customer', type: 'lookup', lookup: 'customer', allowFreeText: true },
+  { key: 'customer', label: 'Customer', type: 'lookup', lookup: 'customer' },
   { key: 'le', label: 'LE' },
   { key: 'remarks', label: 'Remarks' },
 ];

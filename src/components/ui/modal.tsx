@@ -2,6 +2,7 @@
 
 import React, { useId } from 'react';
 import Dialog from './Dialog';
+import LookupDraftScope from './form/LookupDraftScope';
 
 interface ModalProps {
   open: boolean;
@@ -49,18 +50,21 @@ export default function Modal({
     </div>
   ) : undefined;
 
+  // LookupDraftScope: lets SubmitHint say "Pick a plate from the list".
   return (
-    <Dialog
-      isOpen={open}
-      onClose={onClose}
-      variant={variant === 'drawer' ? 'drawer-right' : 'sheet-bottom'}
-      size={size}
-      ariaLabelledBy={title ? titleId : undefined}
-      header={headerContent}
-      footer={footer}
-      dirty={dirty}
-    >
-      {padded ? <div className="px-6 py-5">{children}</div> : children}
-    </Dialog>
+    <LookupDraftScope>
+      <Dialog
+        isOpen={open}
+        onClose={onClose}
+        variant={variant === 'drawer' ? 'drawer-right' : 'sheet-bottom'}
+        size={size}
+        ariaLabelledBy={title ? titleId : undefined}
+        header={headerContent}
+        footer={footer}
+        dirty={dirty}
+      >
+        {padded ? <div className="px-6 py-5">{children}</div> : children}
+      </Dialog>
+    </LookupDraftScope>
   );
 }

@@ -264,7 +264,6 @@ function ChargeFields({ form, update, isEdit, canEdit }: ChargeFieldsProps) {
         id="charge-customer-name"
         label="Customer name"
         required
-        allowFreeText
         value={form.customerName}
         onChange={(name, option) => {
           update('customerName', name);
@@ -287,7 +286,6 @@ function ChargeFields({ form, update, isEdit, canEdit }: ChargeFieldsProps) {
         kind="plate"
         id="charge-vehicle"
         label="Vehicle plate"
-        allowFreeText
         value={form.vehicleId}
         onChange={(plate) => update('vehicleId', plate)}
         placeholder="Optional"

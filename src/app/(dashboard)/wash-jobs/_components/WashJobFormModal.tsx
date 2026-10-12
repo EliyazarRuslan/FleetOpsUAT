@@ -61,7 +61,7 @@ export default function WashJobFormModal({ onClose }: { onClose: () => void }) {
         }}
         className="space-y-3"
       >
-        <LookupCombobox kind="plate" id="wash-plate" label="Vehicle plate" required allowFreeText value={form.vehicleNumber} onChange={(v) => set('vehicleNumber', v.toUpperCase())} />
+        <LookupCombobox kind="plate" id="wash-plate" label="Vehicle plate" required value={form.vehicleNumber} onChange={(v) => set('vehicleNumber', v.toUpperCase())} />
         <Input id="wash-vendor" label="Wash vendor" required value={form.washVendor} onChange={(e) => set('washVendor', e.target.value)} placeholder="e.g. AutoSpa" />
         <Input id="wash-notes" label="Notes" value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Optional remarks" />
         {mutation.isError && <p role="alert" className="text-xs text-[var(--color-danger)]">{mutation.error.message}</p>}

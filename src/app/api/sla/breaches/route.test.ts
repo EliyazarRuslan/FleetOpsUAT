@@ -18,12 +18,14 @@ function capturingPool(calls: string[]) {
   };
 }
 
-describe('GET /api/sla/breaches — cancelled jobs never breach', () => {
+describe('GET /api/sla/breaches — counting rules', () => {
   beforeEach(() => {
     m.getUserFromRequest.mockResolvedValue({ userId: 'u1', email: 'cce@x' });
   });
 
-  it('both breakdown-case rules skip cases whose planner job was cancelled', async () => {
+  it('both breakdown-case rules count every OPEN case, whatever its planner job status', async () => {
+    // A case and its planner job are independent: a cancelled planner job
+    // does not stop the CCR's recovery, so the case can still breach.
     const calls: string[] = [];
     m.getReadPool.mockResolvedValue(capturingPool(calls));
     const res = await GET(new NextRequest('http://localhost/api/sla/breaches'));
@@ -31,8 +33,9 @@ describe('GET /api/sla/breaches — cancelled jobs never breach', () => {
     const caseRules = calls.filter((q) => q.includes('FROM breakdown_cases bc'));
     expect(caseRules).toHaveLength(2);
     for (const q of caseRules) {
-      expect(q).toContain('LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id');
-      expect(q).toContain("dj.status <> 'CANCELLED'");
+      expect(q).toContain("bc.status = 'OPEN'");
+      expect(q).not.toContain("dj.status <> 'CANCELLED'");
+      expect(q).not.toContain('dj.status IS NULL');
     }
   });
 

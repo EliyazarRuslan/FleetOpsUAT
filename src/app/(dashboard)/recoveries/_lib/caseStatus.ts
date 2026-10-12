@@ -1,9 +1,11 @@
 // One status per recovery case. A case carries three separate signals —
 // the case record (breakdown_cases.status: OPEN / RESOLVED / CANCELLED),
 // the field lifecycle (recovery_status: DISPATCHED / ONSITE / RECOVERED /
-// CANCELLED) and the SRT pool holder — plus, for replicated cases, the
-// planner job it came from. Rendering them side by side produced rows like
-// "Unclaimed · CANCELLED · RESOLVED"; every surface reads caseStatus instead.
+// CANCELLED) and the SRT pool holder. Rendering them side by side produced
+// rows like "Unclaimed · CANCELLED · RESOLVED"; every surface reads
+// caseStatus instead. The planner job a case was replicated from never
+// decides its status: case and job are independent (the CCR may still be
+// driving the car to the location after the job is completed or cancelled).
 
 import type { SemanticTone } from '@/components/ui/statusTones';
 import type { BreakdownCase } from './types';
@@ -22,26 +24,22 @@ const STATUS_META: Record<CaseStatus, { label: string; tone: SemanticTone }> = {
 /** Every status a case can show, in lifecycle order. */
 export const CASE_STATUSES = Object.keys(STATUS_META) as CaseStatus[];
 
-type StatusInput = Pick<BreakdownCase, 'status' | 'recoveryStatus' | 'holderName'> & {
-  sourceJob?: Pick<NonNullable<BreakdownCase['sourceJob']>, 'status'> | null;
-};
+type StatusInput = Pick<BreakdownCase, 'status' | 'recoveryStatus' | 'holderName'>;
 
 const upper = (v: string | null | undefined) => (v ?? '').trim().toUpperCase();
 
 /**
  * Precedence (first match wins):
- * 1. Cancelled — the case, its field recovery or its planner job was cancelled.
- * 2. Resolved — the case was closed, or its planner job completed (the mobile
- *    completion path does not close the case record, see caseRecordNeedsClosing).
+ * 1. Cancelled — the case or its field recovery was cancelled.
+ * 2. Resolved — the case record was closed.
  * 3. Recovered / On site — the field lifecycle, even once the dispatch ended.
  * 4. Dispatched — an SRT holds it; otherwise Unclaimed.
  */
 export function caseStatus(c: StatusInput): CaseStatus {
   const record = upper(c.status);
   const field = upper(c.recoveryStatus);
-  const job = upper(c.sourceJob?.status);
-  if (record === 'CANCELLED' || field === 'CANCELLED' || job === 'CANCELLED') return 'CANCELLED';
-  if (record === 'RESOLVED' || job === 'COMPLETED') return 'RESOLVED';
+  if (record === 'CANCELLED' || field === 'CANCELLED') return 'CANCELLED';
+  if (record === 'RESOLVED') return 'RESOLVED';
   if (field === 'RECOVERED' || field === 'ONSITE') return field;
   return c.holderName?.trim() ? 'DISPATCHED' : 'UNCLAIMED';
 }
@@ -53,13 +51,6 @@ export function caseStatusMeta(status: CaseStatus): { label: string; tone: Seman
 /** Resolved and Cancelled are closed; everything else is still being worked. */
 export function isOpenCaseStatus(status: CaseStatus): boolean {
   return status !== 'RESOLVED' && status !== 'CANCELLED';
-}
-
-/** Shows as closed, but the case record itself is still OPEN (its job
- *  completed or was cancelled elsewhere) — offer Close so the record and the
- *  vehicle status catch up. */
-export function caseRecordNeedsClosing(c: StatusInput): boolean {
-  return upper(c.status) === 'OPEN' && !isOpenCaseStatus(caseStatus(c));
 }
 
 /** Status filter: every status, open and closed. */

@@ -106,7 +106,6 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
             label="Customer"
             value={form.customerName}
             onChange={(v, opt) => setForm((f) => ({ ...f, customerName: v, customerCode: opt?.hint ?? f.customerCode }))}
-            allowFreeText
             placeholder="Search customers"
           />
           <Input label="Customer code" {...text('customerCode')} placeholder="Fills from the customer" />

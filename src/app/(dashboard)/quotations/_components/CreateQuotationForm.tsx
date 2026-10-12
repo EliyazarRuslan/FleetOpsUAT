@@ -110,14 +110,14 @@ export default function CreateQuotationModal({ open, onClose, onCreated }: { ope
     >
       <form id={formId} onSubmit={submit} className="space-y-4" noValidate>
         <LookupCombobox
-          kind="customer" id={`${formId}-customer`} label="Customer" required allowFreeText
+          kind="customer" id={`${formId}-customer`} label="Customer" required
           value={header.customer_name}
           onChange={(v, opt) => set({ customer_name: v, customer_code: opt?.hint ?? '' })}
           hint={header.customer_code ? `Customer code ${header.customer_code}` : undefined}
           placeholder="Search customer"
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <LookupCombobox kind="plate" id={`${formId}-plate`} label="Vehicle plate" allowFreeText value={header.vehicle_regno} onChange={(v) => set({ vehicle_regno: v.toUpperCase() })} placeholder="Search plate" />
+          <LookupCombobox kind="plate" id={`${formId}-plate`} label="Vehicle plate" value={header.vehicle_regno} onChange={(v) => set({ vehicle_regno: v.toUpperCase() })} placeholder="Search plate" />
           <Input id={`${formId}-wo`} label="Work order no." value={header.wo_num} onChange={(e) => set({ wo_num: e.target.value })} />
         </div>
         <DateField id={`${formId}-valid`} label="Valid until" value={header.valid_until} onChange={(v) => set({ valid_until: v })} className="sm:max-w-[50%]" />

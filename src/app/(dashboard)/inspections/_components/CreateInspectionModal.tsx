@@ -94,7 +94,6 @@ export default function CreateInspectionModal({ onClose, onCreated }: CreateInsp
           required
           value={form.vehicle_regno}
           onChange={(v) => setForm((prev) => ({ ...prev, vehicle_regno: v }))}
-          allowFreeText
           placeholder="e.g. SBA1234A"
         />
 

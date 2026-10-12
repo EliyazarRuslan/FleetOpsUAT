@@ -912,12 +912,10 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    // Cancelling from the row detail stages a PATCH (not DELETE) — cascade the
-    // same way, or the replicated case stays OPEN and keeps counting on the
-    // Board's breakdown column, the KPI tile and the SLA banner.
-    if (String(fields.status ?? '').toUpperCase() === 'CANCELLED') {
-      await cancelReplicatedBreakdownCase(pool, id, 'PATCH');
-    }
+    // Cancelling the planner job never touches the breakdown case or its
+    // dispatches (business rule 2026-10-12): the CCR may still be driving the
+    // car to the location. The case closes on its own (field recovery report,
+    // or "Resolve case" on the Recoveries page).
 
     // Reassignment reconciliation: CCRs whose pairs left this job lose their
     // open dispatch, unless pick-up-by / attended-by still names them (they
@@ -1059,38 +1057,6 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-/** Cancel the replicated breakdown case + its open dispatches, or the job
- *  lingers in the mobile Recoveries "Active" pool, the Board's open breakdown
- *  cases and the SLA banner (same cascade the mobile lead-action CANCEL
- *  performs in the other direction). Best-effort: the planner job is already
- *  cancelled either way. Shared by DELETE and a PATCH to status CANCELLED. */
-async function cancelReplicatedBreakdownCase(
-  pool: Awaited<ReturnType<typeof getPool>>,
-  jobId: string,
-  caller: 'DELETE' | 'PATCH',
-): Promise<void> {
-  try {
-    await pool.request()
-      .input('jid', sql.VarChar(100), jobId)
-      .query(`
-        UPDATE breakdown_cases
-        SET status = 'CANCELLED', recovery_status = 'CANCELLED'
-        WHERE source_detailing_job_id = @jid
-          AND status NOT IN ('RESOLVED', 'CANCELLED');
-
-        UPDATE md
-        SET md.status = 'CANCELLED', md.cancelled_at = GETDATE(), md.updated_at = GETDATE()
-        FROM fc_mobile_dispatches md
-        JOIN breakdown_cases bc ON bc.id = md.case_id
-        WHERE md.case_type = 'BREAKDOWN'
-          AND bc.source_detailing_job_id = @jid
-          AND md.status IN ('DISPATCHED', 'ACK');
-      `);
-  } catch (caseErr) {
-    console.error(`[detailing ${caller}] breakdown-case cancel cascade failed:`, caseErr);
-  }
-}
-
 // DELETE — cancel a detailing job (soft-cancel). Used by the Wait List
 // "Cancel" action to remove a parked job from the backlog. Keeps the row for
 // audit but flags it CANCELLED so it drops out of the Wait List and boards.
@@ -1117,7 +1083,8 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Job not found or already cancelled' }, { status: 404 });
     }
 
-    await cancelReplicatedBreakdownCase(pool, id, 'DELETE');
+    // Only the planner job is cancelled — a linked breakdown case and its
+    // open recovery dispatches stay as they are (independent, see PATCH).
 
     logPatchAudit(
       user,

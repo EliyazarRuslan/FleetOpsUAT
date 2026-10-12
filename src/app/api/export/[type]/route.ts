@@ -28,6 +28,11 @@ import {
   exportCompletedRecoveries,
   parseCompletedRecoveryFilters,
 } from '@/server/recoveries/completedRecoveries';
+import {
+  CommandCenterExportError,
+  exportCommandCenterJobs,
+  parseCommandCenterExportFilters,
+} from '@/server/detailing/commandCenterExport';
 
 type ExportType =
   | 'fleet'
@@ -65,6 +70,7 @@ type ExportType =
 
 /** Parameterised export types — dispatched by hand in GET, not via EXPORTERS. */
 type ParamExportType =
+  | 'command-center'
   | 'breakdown-roster-payout'
   | 'recovery-completed'
   | 'mgmt-dash-jobs'
@@ -682,28 +688,6 @@ async function exportInspections() {
   }));
 }
 
-async function exportCommandCenter() {
-  // Command Center board = detailing jobs (fc_detailing_jobs). Columns verified
-  // against src/app/api/detailing/route.ts.
-  const pool = await getReadPool();
-  const result = await pool.request().query(`
-    SELECT TOP 5000 job_date, vehicle_number, time_slot, status, job_pic,
-           pick_up_by, job_scope
-    FROM fc_detailing_jobs
-    ORDER BY job_date DESC, slot_order
-  `);
-
-  return result.recordset.map((r: Record<string, unknown>) => ({
-    'Job Date': r.job_date ? String(r.job_date) : '',
-    'Vehicle': r.vehicle_number ? String(r.vehicle_number) : '',
-    'Time Slot': r.time_slot ? String(r.time_slot) : '',
-    'Status': r.status ? String(r.status) : '',
-    'Job PIC': r.job_pic ? String(r.job_pic) : '',
-    'Pick Up By': r.pick_up_by ? String(r.pick_up_by) : '',
-    'Job Scope': r.job_scope ? String(r.job_scope) : '',
-  }));
-}
-
 /** Breakdown Roster payout for one calendar month: "Payout <month>" + "Roster <month>". */
 async function exportBreakdownRosterPayout(month: string): Promise<Array<{ name: string; rows: Record<string, unknown>[] }>> {
   const { from, to } = monthRange(month);
@@ -758,7 +742,6 @@ const EXPORTERS: Record<
   'repair-completed': exportRepairCompleted,
   'cce-followups': exportCceFollowups,
   inspections: exportInspections,
-  'command-center': exportCommandCenter,
 };
 
 /** Per-type allowed roles. Finance-flavored exports add 'finance'. */
@@ -860,7 +843,14 @@ export async function GET(
     const sheetSpecs: SheetSpec[] = [];
     let filename = `fleetops_${type}_${todaySg()}.xlsx`;
 
-    if (exportType === 'recovery-completed') {
+    if (exportType === 'command-center') {
+      // Optional ?date= (the board's day) plus the board's pic / q filters;
+      // no date keeps the original latest-5,000-across-all-dates export.
+      const filters = parseCommandCenterExportFilters(request.nextUrl.searchParams);
+      const rows = await exportCommandCenterJobs(filters);
+      sheetSpecs.push({ name: 'Command-center', rows: objectsToRows(rows) });
+      if (filters.date) filename = `fleetops_command-center_${filters.date}.xlsx`;
+    } else if (exportType === 'recovery-completed') {
       const filters = parseCompletedRecoveryFilters(request.nextUrl.searchParams);
       const rows = await exportCompletedRecoveries(filters);
       sheetSpecs.push({ name: 'Recovery Completed', rows: objectsToRows(rows) });
@@ -901,7 +891,7 @@ export async function GET(
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
-    if (error instanceof WindowError || error instanceof CompletedFilterError) {
+    if (error instanceof WindowError || error instanceof CompletedFilterError || error instanceof CommandCenterExportError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
     console.error('[export]', error);

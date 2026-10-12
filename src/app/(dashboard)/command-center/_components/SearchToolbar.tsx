@@ -6,6 +6,7 @@ import Spinner from '@/components/ui/spinner';
 import ExportButton from '@/components/ui/ExportButton';
 import SearchInput from '@/components/ui/SearchInput';
 import GlobalSearchResults from './GlobalSearchResults';
+import { boardExport } from '../_lib/boardExport';
 
 /** Board query status — drives the spinner, thin loading bar and retry alert. */
 interface BoardLoadState {
@@ -24,6 +25,10 @@ interface SearchToolbarProps {
   canExport: boolean;
   searchActive: boolean;
   date: string;
+  /** Board PIC filter — the export carries it like the board does. */
+  picFilter?: string;
+  /** Board day total (non-cancelled jobs dated `date`); undefined while loading. */
+  dayTotal?: number;
   /** A cross-day hit was picked — jump the board there. */
   onGlobalHit: ComponentProps<typeof GlobalSearchResults>['onGo'];
 }
@@ -36,9 +41,13 @@ export default function SearchToolbar({
   canExport,
   searchActive,
   date,
+  picFilter = '',
+  dayTotal,
   onGlobalHit,
 }: SearchToolbarProps) {
   const { isLoading, isError, isFetching, hasDetail, refetch } = load;
+  // Export follows the board: the selected day (+ PIC / search), not every date.
+  const exportScope = boardExport({ date, picFilter, search, dayTotal });
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -56,7 +65,8 @@ export default function SearchToolbar({
         </div>
 
         <ExportButton
-          items={[{ type: 'command-center', label: 'Command Center jobs' }]}
+          items={[exportScope.item]}
+          rowCount={exportScope.rowCount}
           disabled={!canExport}
           title={canExport ? undefined : 'Not permitted for your role'}
         />

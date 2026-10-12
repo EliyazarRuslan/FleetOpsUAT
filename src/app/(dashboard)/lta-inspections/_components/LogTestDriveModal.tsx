@@ -142,7 +142,6 @@ export default function LogTestDriveModal({ open, defaultVehicleNumber = '', onC
             required
             value={form.vehicleNumber}
             onChange={(v) => update('vehicleNumber', v)}
-            allowFreeText
             placeholder="e.g. SBA1234A"
           />
           <Input

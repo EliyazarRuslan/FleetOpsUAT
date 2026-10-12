@@ -63,7 +63,6 @@ export function ReviewSection({
           id="claim-customer-name"
           label="Customer name"
           required
-          allowFreeText
           value={customerName}
           onChange={(name, option) => {
             onCustomerName(name);

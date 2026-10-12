@@ -14,7 +14,6 @@ export interface OpenBreakdownCase {
   severity?: string;
   assignedCce?: string | null;
   sourceDetailingJobId?: string | null;
-  sourceJob?: { status?: string | null } | null;
   vehicle?: { vehicleNumber?: string | null; cceOwner?: string | null } | null;
 }
 
@@ -61,8 +60,7 @@ export function useBoardSideData() {
 
   return {
     waitlist: waitlistData?.data ?? [],
-    // Same rule as the SLA banner: a case replicated from a cancelled planner
-    // job is not open work (older rows were never cascaded).
+    // Every case not closed itself — its planner job's status never hides it.
     breakdowns: liveBreakdownCases(breakdownsData?.data ?? []),
     tomorrowIso,
     tomorrowBoard: tomorrowDetail?.data,

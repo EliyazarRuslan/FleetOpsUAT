@@ -6,6 +6,8 @@ export interface ExportButtonItem {
   params?: Record<string, string>;
   /** Download endpoint when it is not `/api/export/{type}` (e.g. a module's own export route). */
   path?: string;
+  /** Scope text shown after "Export (.xlsx) ·" when the default wording doesn't fit (e.g. the board's date). */
+  scope?: string;
 }
 
 function activeParams(params: Record<string, string> | undefined): Array<[string, string]> {
@@ -19,6 +21,7 @@ export function exportHref({ type, params, path }: ExportButtonItem): string {
 
 /** "All workshop jobs" for an unfiltered export, "Current filters" when filter params apply. */
 export function exportScopeText(item: ExportButtonItem): string {
+  if (item.scope?.trim()) return item.scope.trim();
   if (activeParams(item.params).length > 0) return 'Current filters';
   const label = item.label.trim();
   if (/^all\s/i.test(label)) return `All ${label.slice(4)}`;

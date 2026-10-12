@@ -52,12 +52,13 @@ describe('filtering', () => {
 describe('splitCases', () => {
   const sourceJob = (status: string) => ({ status }) as BreakdownCase['sourceJob'];
 
-  it('moves a case whose planner job completed out of the open list', () => {
+  it('keeps a case open whatever its planner job status', () => {
     const open = makeCase({ id: 'open' });
     const jobDone = makeCase({ id: 'done', holderName: 'Ali', sourceJob: sourceJob('COMPLETED') });
-    const result = splitCases([open, jobDone]);
-    expect(result.open.map((c) => c.id)).toEqual(['open']);
-    expect(result.closed.map((c) => c.id)).toEqual(['done']);
+    const jobCancelled = makeCase({ id: 'cancelled', sourceJob: sourceJob('CANCELLED') });
+    const result = splitCases([open, jobDone, jobCancelled]);
+    expect(result.open.map((c) => c.id).sort()).toEqual(['cancelled', 'done', 'open']);
+    expect(result.closed).toEqual([]);
   });
 
   it('lists cancelled and resolved cases as closed, newest first', () => {

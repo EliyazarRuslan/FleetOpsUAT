@@ -36,8 +36,8 @@ async function fetchRosterToday(): Promise<RosterSlotsToday> {
 }
 
 /**
- * "No. 1 SRT" pill on the Breakdown Jobs panel header, read from today's
- * Breakdown Roster. Click opens a small dialog with today's No. 1 / 2 / 3, the
+ * "Main SRT" pill on the Breakdown Jobs panel header, read from today's
+ * Breakdown Roster. Click opens a small dialog with today's Main / Standby 2 / Standby 3, the
  * duty week and a link into the roster module. Nomination lives in the module;
  * this control is read-only.
  */
@@ -67,11 +67,11 @@ export default function RosterTodayButton() {
 
 function PillLabel({ data, isError }: { data: RosterSlotsToday | undefined; isError: boolean }) {
   if (isError) return <span className="text-[var(--status-warning-fg)]">Roster unavailable</span>;
-  if (!data) return <span>No. 1 SRT: …</span>;
+  if (!data) return <span>Main SRT: …</span>;
   if (!data.main) return <span className="text-[var(--status-warning-fg)]">No roster today</span>;
   return (
     <span>
-      No. 1 SRT: <span className="font-semibold text-charcoal">{data.main.name}</span>
+      Main SRT: <span className="font-semibold text-charcoal">{data.main.name}</span>
     </span>
   );
 }
@@ -98,7 +98,7 @@ function RosterTodayDialog({
       description={data ? `${fmtDate(data.date)} · duty week ${dutyWeekLabel(data.dutyWeekStart)}` : 'Loading…'}
       footer={
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-neutral-500">No. 1 may assign, pend or cancel breakdown jobs.</p>
+          <p className="text-xs text-neutral-500">Main SRT may assign, pend or cancel breakdown jobs.</p>
           <Link
             href={ROSTER_HREF}
             onClick={onClose}

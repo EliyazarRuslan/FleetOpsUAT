@@ -33,7 +33,7 @@ function FieldsDemo() {
     <section className="card space-y-4 p-6" aria-labelledby="form-fields-h">
       <h2 id="form-fields-h" className="text-lg font-semibold text-charcoal">Form fields</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        <LookupCombobox kind="plate" id="pv-plate" label="Vehicle plate" required allowFreeText value={plate} onChange={setPlate} placeholder="Search plate" />
+        <LookupCombobox kind="plate" id="pv-plate" label="Vehicle plate" required value={plate} onChange={setPlate} placeholder="Search plate" />
         <LookupCombobox kind="workshop" id="pv-ws" label="Workshop" required value={workshop} onChange={setWorkshop} placeholder="Search workshop" />
         <Combobox id="pv-scope" label="Job scope" noun="job scopes" options={[{ value: 'Wash', label: 'Wash' }, { value: 'Polish', label: 'Polish' }]} value={scope} onChange={setScope} />
         <Select id="pv-repair" label="Repair type" placeholder="Select repair type" options={REPAIR} value={repair} onChange={(e) => setRepair(e.target.value)} className="w-40" />

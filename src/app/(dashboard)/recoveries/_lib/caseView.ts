@@ -53,8 +53,8 @@ export function filterCases(cases: BreakdownCase[], query: string, status: strin
 const closedAt = (c: BreakdownCase) => Date.parse(c.resolvedAt ?? c.reportedAt) || 0;
 
 /** Open cases (unclaimed first, then oldest) and closed ones (newest first),
- *  split on the one displayed status — a case whose planner job completed
- *  never lists as open while Recovery Completed shows that job. */
+ *  split on the one displayed status (the case's own record and field
+ *  recovery — never its planner job's status). */
 export function splitCases(cases: BreakdownCase[]): { open: BreakdownCase[]; closed: BreakdownCase[] } {
   const open = cases.filter((c) => isOpenCaseStatus(caseStatus(c))).sort(compareRecoveryCases);
   const closed = cases.filter((c) => !isOpenCaseStatus(caseStatus(c))).sort((a, b) => closedAt(b) - closedAt(a));

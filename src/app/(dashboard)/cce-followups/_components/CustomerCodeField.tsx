@@ -26,7 +26,6 @@ export default function CustomerCodeField({ id, value, onChange }: CustomerCodeF
       loadError={lookup.loadError}
       onQueryChange={setQuery}
       noun="customers"
-      allowFreeText
       placeholder="Optional"
     />
   );

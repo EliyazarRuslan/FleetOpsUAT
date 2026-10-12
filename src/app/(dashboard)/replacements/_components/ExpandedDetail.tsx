@@ -66,7 +66,6 @@ function CustomerField({ v, onSave, disabled }: { v: ReplacementVehicle; onSave:
       id={id}
       aria-label="Customer"
       value={current}
-      allowFreeText
       onChange={(next) => { if (next !== current) onSave(v.id, 'customer', next); }}
     />
   );

@@ -50,7 +50,6 @@ export default function RentalAssignModal({ vehicleNumber, initialCustomer, isPe
         required
         value={customer}
         onChange={(v) => setCustomer(v)}
-        allowFreeText
         placeholder="Search customer name or code"
       />
     </Modal>

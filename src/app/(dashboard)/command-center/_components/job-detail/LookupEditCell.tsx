@@ -36,9 +36,10 @@ function PicCombobox({ id, value, label, onPick, disabled }: { id: string; value
 }
 
 /**
- * Detail-panel field backed by a master list: pick from the list (or keep an
- * explicit off-list value via "Use 'x'"); each pick saves straight away,
- * exactly like an EditCell commit.
+ * Detail-panel field backed by a master list: pick from the list; each pick
+ * saves straight away, exactly like an EditCell commit. Customer/company
+ * refuse off-list text (a legacy value stays shown until a list value is
+ * picked); Job PIC still accepts an explicit off-list name via "Use 'x'".
  */
 export default function LookupEditCell({ list, value, jobId, field, onSave, disabled = false }: LookupEditCellProps) {
   const id = `lookup-${field}-${jobId}`;
@@ -52,7 +53,7 @@ export default function LookupEditCell({ list, value, jobId, field, onSave, disa
       kind="customer"
       id={id}
       aria-label={label}
-      allowFreeText
+      pickNoun={field === 'company' ? 'company' : undefined}
       value={value}
       onChange={onPick}
       disabled={disabled}

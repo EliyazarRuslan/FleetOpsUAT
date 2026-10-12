@@ -93,14 +93,13 @@ interface FieldsProps {
 function BookingFields({ form, set }: FieldsProps) {
   return (
     <>
-      <LookupCombobox kind="plate" id="booking-plate" label="Vehicle plate" required allowFreeText value={form.vehicleNumber} onChange={(v) => set('vehicleNumber', v.toUpperCase())} />
+      <LookupCombobox kind="plate" id="booking-plate" label="Vehicle plate" required value={form.vehicleNumber} onChange={(v) => set('vehicleNumber', v.toUpperCase())} />
       <Input id="booking-rate" label="Daily rate" unit="SGD" type="number" step="0.01" min={0} value={form.dailyRate} onChange={(e) => set('dailyRate', e.target.value)} placeholder="e.g. 100" />
       <LookupCombobox
         kind="customer"
         id="booking-customer"
         label="Customer name"
         required
-        allowFreeText
         value={form.customerName}
         onChange={(name, option) => {
           set('customerName', name);

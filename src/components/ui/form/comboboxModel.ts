@@ -37,6 +37,19 @@ export function filterOptions(options: readonly ComboboxOption[], query: string)
   return [...prefix, ...contains];
 }
 
+/** The option whose value or label equals the typed text (case-insensitive), if any. */
+export function matchOption(options: readonly ComboboxOption[], typed: string): ComboboxOption | undefined {
+  const t = norm(typed);
+  if (!t) return undefined;
+  return options.find((o) => norm(o.value) === t || norm(o.label) === t);
+}
+
+/** "Pick a plate from the list" — shown when typed text matches no option. */
+export function pickMessage(singularNoun: string): string {
+  const article = /^[aeiou]/i.test(singularNoun) ? 'an' : 'a';
+  return `Pick ${article} ${singularNoun} from the list`;
+}
+
 /** Rows to render: filtered options plus, when allowed, an explicit free-text row. */
 export function buildComboboxRows(
   options: readonly ComboboxOption[],

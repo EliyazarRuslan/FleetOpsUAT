@@ -53,7 +53,7 @@ interface SlotTablePanelProps {
   setSendTarget: (t: SendTarget | null) => void;
   invalidateDetailing: () => void;
   /** Extra control rendered in the section header, beside the capacity
-   *  control (e.g. the Breakdown panel's No. 1 SRT nomination button). */
+   *  control (e.g. the Breakdown panel's Main SRT nomination button). */
   headerAction?: React.ReactNode;
 }
 

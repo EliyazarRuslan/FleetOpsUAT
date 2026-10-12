@@ -140,7 +140,6 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
             label="Vehicle plate"
             value={form.vehicleNumber}
             onChange={(v) => void pickPlate(v)}
-            allowFreeText
             placeholder="e.g. GBC1234A"
           />
         </div>
@@ -152,7 +151,6 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
             label="Customer name"
             value={form.customerName}
             onChange={(v, opt) => setForm((f) => ({ ...f, customerName: v, customerCode: opt?.hint ?? f.customerCode }))}
-            allowFreeText
             placeholder={lookingUp ? 'Looking up…' : 'Auto-fills from plate'}
           />
           <Input

@@ -6,7 +6,7 @@ import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Tabs from '@/components/ui/tabs';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { fleetTabItems } from '@/components/fleet/tabs/TabConfig';
+import { emptyRegisterTabIds, fleetTabItems } from '@/components/fleet/tabs/TabConfig';
 import {
   DEFAULT_FLEET_TAB,
   canonicalFleetTab,
@@ -21,6 +21,7 @@ import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
 import { hasUnsavedStagedEdits } from '@/hooks/useStagedEdits';
 import MovementTabPanel from '@/components/fleet/tabs/MovementTabPanel';
 import { useMovementLogMoved } from '@/components/fleet/tabs/useMovementLogMoved';
+import { useFleetTabCounts } from '@/components/fleet/tabs/useFleetTabCounts';
 
 /** The list/register tabs, framed in one card. */
 function FleetTabPanel({ tab }: { tab: string }) {
@@ -58,6 +59,9 @@ function FleetPageInner() {
   }, [tabParam]);
 
   const { hiddenTabIds } = useMovementLogMoved();
+  // Empty registers (VEP, AVP, Recalls…) leave the tab bar until they get rows.
+  const tabCounts = useFleetTabCounts();
+  const tabItems = fleetTabItems([...hiddenTabIds, ...emptyRegisterTabIds(tabCounts, activeTab)]);
 
   // Switching tabs unmounts the active tab, which would silently drop staged
   // edits — confirm first when the current tab has unsaved changes.
@@ -82,7 +86,7 @@ function FleetPageInner() {
         title="Fleet"
         description="Vehicles, inspections, servicing and compliance across the fleet."
       />
-      <Tabs items={fleetTabItems(hiddenTabIds)} value={activeTab} onChange={handleTabChange} ariaLabel="Fleet sections" />
+      <Tabs items={tabItems} value={activeTab} onChange={handleTabChange} ariaLabel="Fleet sections" />
       {activeTab === 'overdue-summary' ? <FleetDashboard /> : <FleetTabPanel tab={activeTab} />}
       <ConfirmDialog
         open={pendingTab !== null}

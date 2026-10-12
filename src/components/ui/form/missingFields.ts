@@ -27,6 +27,24 @@ export function missingSummary(labels: readonly string[]): string {
   return labels.length ? `Missing: ${labels.join(', ')}` : '';
 }
 
+/** A lookup whose typed text matches nothing in its list (see `lookupDrafts`). */
+export interface UnmatchedLookup {
+  label: string;
+  message: string;
+}
+
+/**
+ * Submit hint text: "Pick a plate from the list" for each lookup holding
+ * unmatched text (that field is then not also listed as missing), followed by
+ * "Missing: …" for the rest.
+ */
+export function submitHintText(missing: readonly string[], unmatched: readonly UnmatchedLookup[]): string {
+  const picks = [...new Set(unmatched.map((u) => u.message))];
+  const pickedLabels = new Set(unmatched.map((u) => u.label.trim().toLowerCase()));
+  const rest = missing.filter((label) => !pickedLabels.has(label.trim().toLowerCase()));
+  return [...picks, missingSummary(rest)].filter(Boolean).join(' · ');
+}
+
 /** Memoised `missingFields` for a form's submit gate. */
 export function useMissingFields(checks: readonly RequiredCheck[]): string[] {
   const key = JSON.stringify(checks);

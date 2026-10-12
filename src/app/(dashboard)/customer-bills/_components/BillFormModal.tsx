@@ -271,7 +271,6 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
             id="bill-customer-name"
             label="Customer name"
             required
-            allowFreeText
             value={customerName}
             onChange={(name, option) => {
               setCustomerName(name);
