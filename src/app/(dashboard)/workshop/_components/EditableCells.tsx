@@ -64,8 +64,11 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
   );
 }
 
-/** Inline-editable "Next job" text cell. Commits on blur/Enter, cancels on Escape. */
-export function EditableNextJob({ value, onSave }: { value: string | null; onSave: (next: string | null) => void }) {
+const NEXT_JOB_TRUNCATE = 'max-w-[8rem] xl:max-w-[10rem]';
+
+/** Inline-editable "Next job" text cell. Commits on blur/Enter, cancels on Escape.
+ *  `truncateClass` caps the shown text (full value in the title tooltip). */
+export function EditableNextJob({ value, onSave, truncateClass = NEXT_JOB_TRUNCATE }: { value: string | null; onSave: (next: string | null) => void; truncateClass?: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => value ?? '');
 
@@ -79,7 +82,7 @@ export function EditableNextJob({ value, onSave }: { value: string | null; onSav
         onClick={() => { setDraft(value ?? ''); setEditing(true); }}
       >
         {value
-          ? <span className="block max-w-[8rem] truncate text-neutral-700 underline decoration-dashed decoration-neutral-300 underline-offset-2 xl:max-w-[10rem]">{value}</span>
+          ? <span className={`block truncate ${truncateClass} text-neutral-700 underline decoration-dashed decoration-neutral-300 underline-offset-2`}>{value}</span>
           : <EmptyPrompt text="Add" />}
         <PencilIcon />
       </button>

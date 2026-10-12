@@ -29,7 +29,7 @@ function CustomerRow({ customer: c, expanded, onToggle }: { customer: Customer; 
       <td className={cn(TD, 'text-neutral-700')}><RegNosCell raw={c.assetRegistrationNos} /></td>
       <td className={cn(TD, CODE_COL, 'whitespace-nowrap tabular-nums text-neutral-500')}>{c.code}</td>
       <td className={cn(TD, 'text-right font-semibold tabular-nums text-charcoal')}>{c.agreementCount}</td>
-      <td className={cn(TD, 'text-neutral-600')}><TruncCell text={displayPerson(c.salesman)} className="max-w-[10rem] xl:max-w-[12rem]" /></td>
+      <td className={cn(TD, 'text-neutral-600')}><TruncCell text={displayPerson(c.salesman)} className="max-w-[8rem] xl:max-w-[12rem]" /></td>
       <td className={cn(TD, 'text-neutral-600')}><ContractEnd date={c.latestEnd} /></td>
     </tr>
   );

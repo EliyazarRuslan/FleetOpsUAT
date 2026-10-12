@@ -83,7 +83,7 @@ function ActionsCell({ job: j, actions }: CellProps) {
 function WorkshopCell({ job }: CellProps) {
   return (
     <>
-      <TruncCell text={job.workshopName} className="max-w-[8rem] text-neutral-600 xl:max-w-[10rem] 2xl:max-w-[11rem]" />
+      <TruncCell text={job.workshopName} className="max-w-[6.5rem] text-neutral-600 xl:max-w-[10rem] 2xl:max-w-[11rem]" />
       <span className={`${BELOW_WIDE} block whitespace-nowrap text-xs text-neutral-500`}>{repairTypeLabel(job.repairType)}</span>
     </>
   );
@@ -99,7 +99,14 @@ function StatusCell(props: CellProps) {
 }
 
 function NextJobEditor({ job, actions }: CellProps) {
-  return <EditableNextJob value={job.nextWorkshopJob} onSave={(next) => actions.onUpdate(job.id, { nextWorkshopJob: next })} />;
+  // Narrower below xl so the stacked Next line keeps the 1024px table inside its card.
+  return (
+    <EditableNextJob
+      value={job.nextWorkshopJob}
+      onSave={(next) => actions.onUpdate(job.id, { nextWorkshopJob: next })}
+      truncateClass="max-w-[6rem] xl:max-w-[10rem]"
+    />
+  );
 }
 
 function ReadyCell(props: CellProps) {

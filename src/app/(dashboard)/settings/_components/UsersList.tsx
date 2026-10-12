@@ -53,7 +53,7 @@ export default function UsersList({
               <th className="w-[38%] px-4 py-3 text-left label-th xl:w-[30%]">Roles</th>
               <th className="hidden w-24 px-4 py-3 text-left label-th xl:table-cell">Status</th>
               <th className="hidden w-40 px-4 py-3 text-left label-th 2xl:table-cell">Last login</th>
-              <th className="w-16 px-4 py-3 text-right label-th"><span className="sr-only">Actions</span></th>
+              <th className="w-28 px-3 py-3 text-right label-th"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -67,7 +67,7 @@ export default function UsersList({
                     <UserAvatar name={displayName(u)} />
                     <span className="min-w-0 flex-1">
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="block truncate text-sm font-semibold text-charcoal group-hover:text-[var(--color-primary-accessible)]">
+                        <span className="block truncate text-sm font-semibold text-charcoal group-hover:text-[var(--color-primary-accessible)]" title={displayName(u)}>
                           {displayName(u)}
                         </span>
                         {u.is_service_account && <ServiceAccountBadge className="shrink-0" />}
@@ -95,7 +95,7 @@ export default function UsersList({
                 </td>
                 {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
                 <td className="hidden px-4 py-2.5 text-neutral-500 2xl:table-cell" suppressHydrationWarning>{formatLastLogin(u.last_login_at)}</td>
-                <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
                   <UserActionsMenu
                     onEdit={() => onEdit(u)}
                     onResetPassword={() => onResetPassword(u)}
