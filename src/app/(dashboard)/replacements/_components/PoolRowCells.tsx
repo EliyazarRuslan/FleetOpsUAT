@@ -66,13 +66,6 @@ export function PoolStatusSelect({ v, canEdit, onSave }: PoolStatusSelectProps) 
   );
 }
 
-/** Row-expand chevron; rotates when the row detail is open. */
-export function ExpandChevron({ isExpanded }: { isExpanded: boolean }) {
-  return (
-    <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-  );
-}
-
 /** "Nd" value — red only past POOL_DAYS_OUT_ALERT_DAYS — or an em dash when the vehicle isn't out. */
 export function DaysOutValue({ daysOut }: { daysOut: number | null }) {
   return daysOut != null ? (

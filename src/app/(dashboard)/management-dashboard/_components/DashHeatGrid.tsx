@@ -62,7 +62,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
         <div className="grid min-w-fit gap-[2px]" style={{ gridTemplateColumns: `${dense ? '8.5rem' : '3rem'} repeat(${data.cols.length}, minmax(14px, 1fr))` }}>
           <div />
           {data.cols.map((col, c) => (
-            <div key={`h-${c}`} className="flex h-5 items-end justify-center truncate text-xs text-neutral-400" title={col}>
+            <div key={`h-${c}`} className="flex h-5 items-end justify-center truncate text-xs text-neutral-500" title={col}>
               {colLabel(col, c)}
             </div>
           ))}

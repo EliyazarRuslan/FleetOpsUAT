@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { TYPE_DOT, TYPE_LABEL } from '../_lib/eventTypes';
 import { fmtDateTime } from '@/lib/format/date';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import { humanizeKey, isRenderablePhoto } from '../_lib/format';
 import type { VehicleTimelineEvent } from '../_lib/types';
 import PhotoLightbox from './PhotoLightbox';
@@ -116,10 +117,12 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
 }
 
 function RowSummary({ event, expandable, expanded = false }: { event: VehicleTimelineEvent; expandable: boolean; expanded?: boolean }) {
+  // Edit and replacement events report the actor as an email or CCE code.
+  const people = usePeopleDirectory();
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="min-w-0 text-base font-semibold leading-snug text-charcoal">{event.title}</p>
+        <p className="min-w-0 text-base font-semibold leading-snug text-charcoal">{people.text(event.title)}</p>
         {expandable && (
           <span className="shrink-0 text-xs font-medium text-neutral-500">
             {expanded ? 'Hide details' : 'Show details'}
@@ -128,10 +131,10 @@ function RowSummary({ event, expandable, expanded = false }: { event: VehicleTim
       </div>
 
       <p className="mt-0.5 text-xs tabular-nums text-neutral-500">
-        <time dateTime={event.at}>{fmtDateTime(event.at, '—')}</time> · {[TYPE_LABEL[event.type], event.actor].filter(Boolean).join(' · ')}
+        <time dateTime={event.at}>{fmtDateTime(event.at, '—')}</time> · {[TYPE_LABEL[event.type], event.actor ? people.name(event.actor) : null].filter(Boolean).join(' · ')}
       </p>
 
-      {event.detail && <p className="mt-1 text-sm leading-relaxed text-neutral-600">{event.detail}</p>}
+      {event.detail && <p className="mt-1 text-sm leading-relaxed text-neutral-600">{people.text(event.detail)}</p>}
     </>
   );
 }

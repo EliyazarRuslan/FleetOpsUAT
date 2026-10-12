@@ -12,7 +12,7 @@ interface Props {
 
 /** 30-point inline trend — small enough to live inside a table cell. */
 export default function Sparkline({ values, label, width = 96, height = 24, color = CHART.primary }: Props) {
-  if (values.length < 2) return <span className="text-xs text-neutral-300">—</span>;
+  if (values.length < 2) return <span className="text-xs text-neutral-500">—</span>;
 
   const max = Math.max(...values, 1);
   const step = width / (values.length - 1);

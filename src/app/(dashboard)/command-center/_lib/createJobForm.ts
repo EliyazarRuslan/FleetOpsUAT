@@ -1,3 +1,6 @@
+import { missingFields } from '@/components/ui/form/missingFields';
+import { createJobChecks } from './jobFormFields';
+
 /** Pure helpers behind the Create Job modal — kept out of the component so
  *  the submit gate and payload shaping are unit-testable. */
 
@@ -28,13 +31,7 @@ export function hasAnyScope(pairs: readonly ScopePairDraft[]): boolean {
 /** Submit gate — required fields must be non-empty before the primary button
  *  enables. The Yes/No replacement decision is mandatory. */
 export function isRequiredReady(form: Record<string, string>, hasScope: boolean): boolean {
-  return (
-    Boolean(form.vehicleNumber?.trim()) &&
-    hasScope &&
-    (form.replacementDecision === 'NEEDED' || form.replacementDecision === 'NONE') &&
-    Boolean(form.date?.trim()) &&
-    Boolean(form.timeSlot?.trim())
-  );
+  return missingFields(createJobChecks(form, hasScope)).length === 0;
 }
 
 /** Trimmed pairs with blank rows dropped — what gets serialised to workshop_scopes. */

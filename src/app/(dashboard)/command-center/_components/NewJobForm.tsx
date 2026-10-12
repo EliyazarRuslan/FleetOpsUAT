@@ -59,7 +59,17 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
   return (
     <tr className="bg-emerald-50/60">
       <td colSpan={11} className="px-4 py-3">
-        <div className="flex flex-wrap items-end gap-3">
+        {/* Escape anywhere in the inline row cancels it (unless saving). */}
+        <div
+          role="group"
+          aria-label="Add a job"
+          className="flex flex-wrap items-end gap-3"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || saving) return;
+            e.stopPropagation();
+            onClose();
+          }}
+        >
           <div className="min-w-0 flex-1 basis-32">
             <label htmlFor="new-job-vehicle-number" className="label-th block mb-1">Vehicle Number</label>
             <input id="new-job-vehicle-number" ref={vehicleInputRef} value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal" />

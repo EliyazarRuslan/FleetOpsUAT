@@ -1,9 +1,8 @@
 'use client';
 
-import { rowToggleProps } from '@/components/ui/table/rowToggle';
 import { Fragment } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { RowActions, TruncCell } from '@/components/ui/table';
+import { RowActions, RowExpandButton, TruncCell, rowClickProps } from '@/components/ui/table';
 import { fmtDate, fmtTime } from '@/lib/format/date';
 import type { ReturnedJob, SendTarget } from '../../_lib/types';
 import { SLOT_META } from '../../_lib/constants';
@@ -50,13 +49,14 @@ function CcrCell({ job }: { job: ReturnedJob }) {
   );
 }
 
-function VehicleCell({ job, expanded }: { job: ReturnedJob; expanded: boolean }) {
+function VehicleCell({ job, expanded, onToggle }: { job: ReturnedJob; expanded: boolean; onToggle: () => void }) {
   const day = rtrDayNumber(job.readyReturnAt);
   return (
-    <span className="flex items-start gap-1.5">
-      <svg className={`mt-1 size-3 shrink-0 text-neutral-400 transition-transform ${expanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-      <span className="min-w-0 leading-tight">
-        <span className="block whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</span>
+    <span className="block leading-tight">
+      <RowExpandButton expanded={expanded} onToggle={onToggle} label={job.vehicleNumber || 'job'}>
+        <span className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</span>
+      </RowExpandButton>
+      <span className="block min-w-0 pl-[18px]">
         {job.vehicleModel && <TruncCell text={job.vehicleModel} className="max-w-[9rem] text-xs text-neutral-500" />}
         {day != null && (
           // Red from Day 4 — pending return >3 days (mirrors the RTR_AGED SLA rule).
@@ -84,8 +84,8 @@ export default function ReturnJobRow({ job: j, date, expanded, onToggle, handleS
   const slotLabel = SLOT_META.find((m) => m.key === slotKey)?.label ?? slotKey;
   return (
     <Fragment>
-      <tr className={`cursor-pointer text-sm transition-colors ${expanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`} {...rowToggleProps(expanded, onToggle)}>
-        <td className={`${TD} min-w-[7.5rem]`}><VehicleCell job={j} expanded={expanded} /></td>
+      <tr className={`cursor-pointer text-sm transition-colors ${expanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`} {...rowClickProps(onToggle)}>
+        <td className={`${TD} min-w-[7.5rem]`}><VehicleCell job={j} expanded={expanded} onToggle={onToggle} /></td>
         <td className={`${TD} text-neutral-600`}><TruncCell text={j.company} className="max-w-[9rem] xl:max-w-[11rem]" /></td>
         <td className={`${TD} ${RETURN_COL.wide} text-neutral-600`}><WorkshopCell job={j} /></td>
         <td className={`${TD} ${RETURN_COL.scope} text-neutral-600`}><ScopeCell job={j} /></td>

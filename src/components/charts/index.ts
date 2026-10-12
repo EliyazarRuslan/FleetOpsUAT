@@ -35,3 +35,16 @@ export {
   CHART, CHART_LAYOUT, CHART_TEXT_MIN, CHART_PRIMARY_RGB, statusColor,
   CAT_PALETTE, CAT_OTHER, CAT_OTHER_LABEL, seriesColor, isStatusSet, formatChartDate,
 } from './chart-tokens';
+
+// Chart theme — the shared rules (integer ticks, no smoothing, gaps, legend
+// order, tooltip with total, margins, empty state) plus the shared parts.
+export { default as ChartTooltip } from './ChartTooltip';
+export type { ChartTooltipProps } from './ChartTooltip';
+export { default as ChartLegend } from './ChartLegend';
+export type { ChartLegendProps } from './ChartLegend';
+export { default as ChartEmpty } from './ChartEmpty';
+export {
+  CHART_LINE_TYPE, CHART_MARGIN, CHART_TICK, CHART_GRID_STROKE, CHART_CURSOR,
+  integerAxis, ratioPct, legendOrder, tooltipRows, hasChartData, fillDailyGaps,
+} from './theme';
+export type { ChartSeries } from './theme';

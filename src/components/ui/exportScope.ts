@@ -1,0 +1,27 @@
+export interface ExportButtonItem {
+  type: string;
+  /** What the file contains, sentence case: "Workshop jobs". */
+  label: string;
+  /** Query params for a filtered export (e.g. the page's date range); blank values are dropped. */
+  params?: Record<string, string>;
+}
+
+function activeParams(params: Record<string, string> | undefined): Array<[string, string]> {
+  return Object.entries(params ?? {}).filter(([, v]) => v.trim() !== '');
+}
+
+export function exportHref({ type, params }: ExportButtonItem): string {
+  const query = new URLSearchParams(activeParams(params)).toString();
+  return `/api/export/${type}${query ? `?${query}` : ''}`;
+}
+
+/** "All workshop jobs" for an unfiltered export, "Current filters" when filter params apply. */
+export function exportScopeText(item: ExportButtonItem): string {
+  if (activeParams(item.params).length > 0) return 'Current filters';
+  const label = item.label.trim();
+  if (/^all\s/i.test(label)) return `All ${label.slice(4)}`;
+  // Proper nouns and acronyms ("Command Center jobs", "CCE follow-ups") keep
+  // their capitals; an ordinary sentence-case label is lowercased.
+  const properNoun = /[A-Z]/.test(label.slice(1));
+  return `All ${properNoun ? label : label.charAt(0).toLowerCase() + label.slice(1)}`;
+}

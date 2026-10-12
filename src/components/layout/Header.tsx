@@ -1,10 +1,11 @@
 'use client';
 
 import { useRouter, usePathname } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import MobileNav from './MobileNav';
 import { NAV_ITEMS } from './nav-config';
 import { useOverlay } from '@/components/providers/useOverlay';
+import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
 import type { Role } from '@/types/auth';
 
 // Sorted once at module scope (longest href first) so title resolution is a
@@ -35,6 +36,10 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
 
   const toggleMenu = () => setActiveOverlay(menuOpen ? null : 'account');
   const closeMenu = () => setActiveOverlay(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Escape closes the menu from anywhere and returns focus to the trigger.
+  usePopoverDismiss(menuOpen, { onClose: closeMenu, triggerRef: menuTriggerRef, panelRef: menuRef });
   const title = useMemo(
     () => SORTED_NAV.find((item) => pathname.startsWith(item.href))?.label ?? 'FleetOps',
     [pathname],
@@ -93,6 +98,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
         <div className="relative">
           <button
             type="button"
+            ref={menuTriggerRef}
             onClick={toggleMenu}
             aria-label="Account menu"
             aria-haspopup="menu"
@@ -112,10 +118,10 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
             <>
               <div className="fixed inset-0 z-40" onClick={closeMenu} aria-hidden />
               <div
+                ref={menuRef}
                 role="menu"
                 tabIndex={-1}
                 aria-label="Account"
-                onKeyDown={(e) => { if (e.key === 'Escape') closeMenu(); }}
                 className="account-menu absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-warm-border py-1"
               >
                 <div className="border-b border-neutral-50 px-4 py-2">

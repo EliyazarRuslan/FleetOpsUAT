@@ -153,7 +153,9 @@ export default function DashboardLayout({
               className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6"
               style={{
                 paddingBottom:
-                  'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
+                  // Reserve the assistant bubble's footprint at every width so
+                  // pagination / export buttons at the page end stay clickable.
+                  'calc(var(--floating-bubble-clearance) + env(safe-area-inset-bottom, 0px))',
               }}
             >
               <AccessGuard userRoles={user.roles ?? [user.role]}>{children}</AccessGuard>

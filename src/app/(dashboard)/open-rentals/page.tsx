@@ -168,7 +168,7 @@ export default function OpenRentalsPage() {
         description="Vehicles assigned for open rental customer pickup"
         actions={<>
           {<ExportButton
-              items={[{ type: 'open-rentals', label: 'Open Rentals' }]}
+              items={[{ type: 'open-rentals', label: 'Open rentals' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />}

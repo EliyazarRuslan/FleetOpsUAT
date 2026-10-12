@@ -1,13 +1,9 @@
 import { fmtDate, fmtDateTime, fmtTime } from './format/date';
-// Hoisted at module scope so the formatter is constructed once.
-const SGD_CURRENCY_FORMATTER = new Intl.NumberFormat('en-SG', {
-  style: 'currency',
-  currency: 'SGD',
-});
+import { fmtMoney } from './format/number';
 
+/** "$1,234.50" — the one money format (see `format/number.ts`). */
 export function formatCurrency(amount: number | null | undefined): string {
-  if (amount == null) return '-';
-  return SGD_CURRENCY_FORMATTER.format(amount);
+  return fmtMoney(amount, '-');
 }
 
 // Dates render through the one dashboard format (src/lib/format/date.ts):

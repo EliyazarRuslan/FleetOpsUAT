@@ -120,6 +120,7 @@ function Plot({ model, format, title, viewWidth }: PlotProps) {
           viewWidth={viewWidth}
           points={model.points}
           label={title}
+          seriesLabel={model.measureLabel}
           color={model.color}
           valueFormat={readValue}
           axisFormat={readTick}

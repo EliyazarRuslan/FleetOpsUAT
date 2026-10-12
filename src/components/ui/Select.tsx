@@ -4,12 +4,17 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { bindViewportClose, scrollOptionIntoMenu } from './listboxMenu';
+import { menuGeometry, tooFewOptions, type MenuGeometry } from './selectModel';
+import FieldLabel from './form/FieldLabel';
 
 type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
 
 interface SelectOption {
+  /** Sentence case, e.g. "Accident repair". */
   label: string;
   value: string;
+  /** Optional count shown right-aligned in the menu, e.g. rows per CCE. */
+  count?: number;
 }
 
 interface SelectProps {
@@ -24,6 +29,12 @@ interface SelectProps {
   value?: string | number;
   disabled?: boolean;
   'aria-label'?: string;
+  /** Unit in brackets after the label, e.g. "km". */
+  unit?: string;
+  /** Hide the whole control when it offers fewer real choices than this (use 2 for filters). */
+  hideWhenFewerThan?: number;
+  /** Like hideWhenFewerThan, but keep the control visible and disabled. */
+  disableWhenFewerThan?: number;
   /** Same shape callers already use: read `e.target.value`. */
   onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
 }
@@ -38,12 +49,7 @@ const sizeClasses: Record<ControlSize, string> = {
 
 const MENU_MAX_HEIGHT = 288;
 
-interface MenuPos {
-  top: number;
-  left: number;
-  width: number;
-  up: boolean;
-}
+type MenuPos = MenuGeometry;
 
 /** Render-only derived values, kept out of the component so its body stays flat. */
 function deriveSelection(
@@ -71,14 +77,6 @@ function optionStateClass(selected: boolean, active: boolean): string {
   return 'text-neutral-700';
 }
 
-function SelectLabel({ htmlFor, label, required }: { htmlFor?: string; label: string; required?: boolean }) {
-  return (
-    <label htmlFor={htmlFor} className="label-th">
-      {label}
-      {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
-    </label>
-  );
-}
 
 interface SelectMenuProps {
   menuRef: React.RefObject<HTMLUListElement | null>;
@@ -126,7 +124,8 @@ function SelectMenu({
       style={{
         position: 'fixed',
         left: pos.left,
-        width: pos.width,
+        minWidth: pos.minWidth,
+        maxWidth: pos.maxWidth,
         maxHeight: MENU_MAX_HEIGHT,
         ...(pos.up ? { bottom: viewportHeight - pos.top } : { top: pos.top }),
       }}
@@ -153,6 +152,9 @@ function SelectMenu({
             )}
           >
             <span className="truncate">{opt.label}</span>
+            {opt.count !== undefined && (
+              <span className="ml-auto shrink-0 text-xs tabular-nums text-neutral-500">{opt.count}</span>
+            )}
             {selected && (
               <svg className="size-4 shrink-0 text-[var(--color-primary-accessible)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -185,6 +187,9 @@ export default function Select({
   disabled,
   onChange,
   'aria-label': ariaLabel,
+  unit,
+  hideWhenFewerThan,
+  disableWhenFewerThan,
 }: SelectProps) {
   const { selectId, strValue, selectedIdx, selectedLabel, listboxId } = deriveSelection(options, value, label, id);
 
@@ -203,15 +208,8 @@ export default function Select({
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const margin = 8;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const up = spaceBelow < Math.min(MENU_MAX_HEIGHT, options.length * 44 + 16) && rect.top > spaceBelow;
-    setPos({
-      top: up ? rect.top - 6 : rect.bottom + 6,
-      left: Math.max(margin, Math.min(rect.left, window.innerWidth - rect.width - margin)),
-      width: rect.width,
-      up,
-    });
+    const wanted = Math.min(MENU_MAX_HEIGHT, options.length * 44 + 16);
+    setPos(menuGeometry(rect, { width: window.innerWidth, height: window.innerHeight }, wanted));
   }, [open, options.length]);
 
   function closeMenu() {
@@ -290,14 +288,18 @@ export default function Select({
     }
   }
 
+  if (tooFewOptions(options, hideWhenFewerThan, strValue)) return null;
+  const isDisabled = disabled || tooFewOptions(options, disableWhenFewerThan, strValue);
+
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      {label && <SelectLabel htmlFor={selectId} label={label} required={required} />}
+      {label && <FieldLabel htmlFor={selectId} label={label} unit={unit} required={required} />}
       <button
         ref={triggerRef}
         type="button"
         id={selectId}
-        disabled={disabled}
+        disabled={isDisabled}
+        aria-required={required || undefined}
         onClick={() => (open ? closeMenu() : openMenu())}
         onKeyDown={handleKey}
         role="combobox"

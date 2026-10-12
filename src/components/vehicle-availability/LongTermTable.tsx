@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PlateCell } from '@/components/ui/table';
+import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import TablePager from '@/components/ui/TablePager';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { contractEndClass, displayDate, displayText } from './helpers';
@@ -143,29 +143,12 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
               <Fragment key={r.id}>
               <tr
                 className={`cursor-pointer transition-colors ${expandedId === r.id ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
-                onClick={() => toggleRow(r.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleRow(r.id);
-                  }
-                }}
-                tabIndex={0}
+                {...rowClickProps(() => toggleRow(r.id))}
               >
                 <td className="px-3 py-2.5">
-                  <span className="flex items-center gap-1.5">
-                    <svg
-                      className={`size-3 shrink-0 text-neutral-400 transition-transform ${expandedId === r.id ? 'rotate-90' : ''}`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      aria-hidden
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                    </svg>
+                  <RowExpandButton expanded={expandedId === r.id} onToggle={() => toggleRow(r.id)} label={r.vehicleNo || 'vehicle'}>
                     <PlateCell plate={r.vehicleNo} className="font-semibold" />
-                  </span>
+                  </RowExpandButton>
                   {/* Below 1400px the Model column is hidden; the model stacks here. */}
                   {r.makeModel?.trim() && (
                     <span className="block max-w-[9rem] truncate pl-[18px] text-xs text-neutral-500 min-[1400px]:hidden" title={r.makeModel}>

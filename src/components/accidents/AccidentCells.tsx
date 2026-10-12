@@ -1,7 +1,7 @@
 'use client';
 
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PlateCell } from '@/components/ui/table';
+import { PlateCell, RowExpandButton } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import { claimTypeTone } from '@/lib/accidentCases';
 import type { AccidentRow } from './types';
@@ -60,23 +60,13 @@ export function EstReadyCell({ row }: { row: AccidentRow }) {
 }
 
 /** Plate plus the vehicle model underneath when it adds information. */
-export function VehicleCell({ row, expanded }: { row: AccidentRow; expanded: boolean }) {
+export function VehicleCell({ row, expanded, onToggle }: { row: AccidentRow; expanded: boolean; onToggle: () => void }) {
   const model = row.vehicleModel?.trim();
   return (
     <>
-      <span className="flex items-center gap-1.5">
-        <svg
-          className={`size-3 shrink-0 text-neutral-400 transition-transform ${expanded ? 'rotate-90' : ''}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-          aria-hidden
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-        </svg>
+      <RowExpandButton expanded={expanded} onToggle={onToggle} label={row.vehicleNo || 'case'}>
         <PlateCell plate={row.vehicleNo} />
-      </span>
+      </RowExpandButton>
       {model && model !== row.vehicleNo && (
         <span className="block max-w-[8.5rem] truncate pl-[18px] text-xs text-neutral-500 xl:max-w-[9rem]" title={model}>
           {model}

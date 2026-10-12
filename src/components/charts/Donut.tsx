@@ -78,7 +78,7 @@ export default function Donut({
               <span className="size-2.5 rounded-full shrink-0" style={{ background: a.color }} />
               <span className="truncate font-medium text-charcoal">{String(a.label ?? '').replace(/_/g, ' ')}</span>
             </span>
-            <span className="shrink-0 text-neutral-500 tabular-nums">{readValue(a.count)} <span className="text-neutral-300">· {a.pct}%</span></span>
+            <span className="shrink-0 text-neutral-500 tabular-nums">{readValue(a.count)} <span>· {a.pct}%</span></span>
           </li>
         ))}
       </ul>

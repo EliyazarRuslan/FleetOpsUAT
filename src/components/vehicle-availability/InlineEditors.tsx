@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { StatusTone } from '@/components/ui/StatusBadge';
 import { AVAILABILITY_STATUS_OPTIONS, availabilityStatusTone } from '@/lib/availabilityStatus';
 import type { AvailabilityEditableField, AvailabilitySave } from './types';
+import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 interface EditorProps {
   row: { id: number };
@@ -138,7 +139,7 @@ export function EditCell({
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
           ? `flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
@@ -161,7 +162,7 @@ export function EditCell({
         className={variant === 'box'
           ? `interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
           : `interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         title="Click to edit"
       >
         {current || <span className="text-neutral-300">—</span>}
@@ -172,7 +173,7 @@ export function EditCell({
   return (
     <input
       ref={(el) => el?.focus()}
-      aria-label={`Edit ${field}`}
+      aria-label={editFieldLabel(field)}
       value={draft}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => setDraft(e.target.value)}
@@ -207,7 +208,7 @@ export function EditDate({
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
           ? `flex min-h-8 w-full cursor-not-allowed items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
@@ -229,7 +230,7 @@ export function EditDate({
         className={variant === 'box'
           ? `interactive flex min-h-8 w-full cursor-pointer items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
           : `interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         title="Click to edit date"
       >
         {display !== '—' ? display : <span className="text-neutral-300">—</span>}
@@ -249,7 +250,7 @@ export function EditDate({
         }
       }}
       type="date"
-      aria-label={`Edit ${field}`}
+      aria-label={editFieldLabel(field)}
       defaultValue={iso}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => {

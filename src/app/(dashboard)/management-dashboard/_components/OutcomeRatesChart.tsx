@@ -1,13 +1,12 @@
 'use client';
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the primary above-the-fold content of this band; lazy loading would only add a skeleton flash
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import EmptyState from '@/components/ui/EmptyState';
-import { CHART } from '@/components/charts';
+import { CHART, CHART_GRID_STROKE, CHART_LINE_TYPE, CHART_MARGIN, CHART_TICK, ChartLegend, ChartTooltip } from '@/components/charts';
 import type { JobsBucket } from '@/lib/managementDashboard/types';
 import { hasRates, overviewRows, ratesAria } from '../_lib/dailyJobs.helpers';
 import { pct } from '../_lib/format';
-import ChartTooltip from './ChartTooltip';
 
 const LINES = [
   { key: 'completionPct', label: 'Jobs closed %', color: CHART.emerald },
@@ -15,7 +14,6 @@ const LINES = [
   { key: 'failedPct', label: 'Failed %', color: CHART.red },
 ] as const;
 
-const TICK = { fill: 'currentColor', fontSize: 12 };
 const tickPct = (value: number) => `${value}%`;
 const readPct = (value: number) => pct(value);
 
@@ -26,17 +24,17 @@ export default function OutcomeRatesChart({ buckets }: { buckets: JobsBucket[] }
   return (
     <figure role="img" aria-label={ratesAria(buckets)} className="text-neutral-500">
       <ResponsiveContainer width="100%" height={260}>
-        <LineChart data={overviewRows(buckets)} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--color-neutral-200)" />
-          <XAxis dataKey="label" tick={TICK} tickLine={false} axisLine={{ stroke: 'var(--color-neutral-200)' }} interval="preserveStartEnd" minTickGap={4} />
-          <YAxis domain={[0, 100]} tickFormatter={tickPct} tick={TICK} tickLine={false} axisLine={false} width={44} />
-          <Tooltip content={<ChartTooltip format={readPct} />} />
-          <Legend wrapperStyle={{ fontSize: 12 }} iconSize={10} />
+        <LineChart data={overviewRows(buckets)} margin={CHART_MARGIN}>
+          <CartesianGrid vertical={false} stroke={CHART_GRID_STROKE} />
+          <XAxis dataKey="label" tick={CHART_TICK} tickLine={false} axisLine={{ stroke: CHART_GRID_STROKE }} interval="preserveStartEnd" minTickGap={4} />
+          <YAxis domain={[0, 100]} tickFormatter={tickPct} tick={CHART_TICK} tickLine={false} axisLine={false} allowDecimals={false} width={44} />
+          <Tooltip content={<ChartTooltip series={LINES} format={readPct} showTotal={false} />} />
           {LINES.map((line) => (
-            <Line key={line.key} type="linear" connectNulls dataKey={line.key} name={line.label} stroke={line.color} strokeWidth={2} dot={{ r: 2, strokeWidth: 0, fill: line.color }} activeDot={{ r: 4 }} />
+            <Line key={line.key} type={CHART_LINE_TYPE} connectNulls={false} dataKey={line.key} name={line.label} stroke={line.color} strokeWidth={2} dot={{ r: 2, strokeWidth: 0, fill: line.color }} activeDot={{ r: 4 }} />
           ))}
         </LineChart>
       </ResponsiveContainer>
+      <ChartLegend series={LINES} />
     </figure>
   );
 }

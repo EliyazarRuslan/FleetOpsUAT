@@ -1,10 +1,13 @@
 'use client';
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the dashboard's primary content; lazy loading would just delay above-the-fold render with a skeleton flash
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import EmptyState from '@/components/ui/EmptyState';
 import StatCard from '@/components/ui/StatCard';
 import { CHART, CAT_PALETTE, seriesColor } from '@/components/charts/chart-tokens';
+import ChartLegend from '@/components/charts/ChartLegend';
+import ChartTooltip from '@/components/charts/ChartTooltip';
+import { CHART_CURSOR } from '@/components/charts/theme';
 import { statusLabel } from '@/lib/status/statusTone';
 import { axisLabel, chartSummaries, replacementPoolStats } from './fleetDashboard.helpers';
 import { SectionTitle } from './FleetDashboardParts';
@@ -26,27 +29,28 @@ const STATUS_COLORS: Record<string, string> = {
 
 const TICK = { fontSize: 12, fill: CHART.text };
 const CARD = 'rounded-xl border border-neutral-200 bg-white p-4';
+const MODEL_SERIES = [{ key: 'count', label: 'Vehicles', color: CHART.charcoal }];
 
 type Charts = DashboardData['charts'];
 
 /** Donut with a legend underneath — labels never clip at the card edge. */
 function StatusDonut({ data, summary }: { data: Charts['statusDistribution']; summary: string }) {
-  const legendLabel = (name: string, entry: { payload?: { value?: number } }) =>
-    `${statusLabel(String(name))} (${entry.payload?.value ?? 0})`;
+  const slices = data.map((entry, i) => ({ key: entry.name, label: statusLabel(entry.name), color: STATUS_COLORS[entry.name] || seriesColor(i) }));
+  const counts = Object.fromEntries(data.map((entry) => [entry.name, `(${entry.value})`]));
   return (
     <div className={CARD}>
       <h3 className="mb-3 text-sm font-semibold text-charcoal">Vehicle status</h3>
       {data.length === 0 ? <EmptyState compact bare title="No status data" /> : (
         <figure role="img" aria-label={summary}>
-          <ResponsiveContainer width="100%" height={300}>
+          <ResponsiveContainer width="100%" height={240}>
             <PieChart>
-              <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="42%" innerRadius={50} outerRadius={85} paddingAngle={2} label={false} labelLine={false}>
-                {data.map((entry, i) => <Cell key={entry.name} fill={STATUS_COLORS[entry.name] || seriesColor(i)} />)}
+              <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={2} label={false} labelLine={false}>
+                {slices.map((slice) => <Cell key={slice.key} fill={slice.color} />)}
               </Pie>
               <Tooltip formatter={(v, n) => [v, statusLabel(String(n))]} />
-              <Legend verticalAlign="bottom" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={legendLabel} />
             </PieChart>
           </ResponsiveContainer>
+          <ChartLegend series={slices} values={counts} className="mt-2 text-charcoal" />
         </figure>
       )}
     </div>
@@ -61,10 +65,10 @@ function TopModels({ data, summary }: { data: Charts['topModels']; summary: stri
       {data.length === 0 ? <EmptyState compact bare title="No model data" /> : (
         <figure role="img" aria-label={summary}>
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={data} layout="vertical" margin={{ left: 0, right: 24 }}>
+            <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 4 }}>
               <XAxis type="number" tick={TICK} allowDecimals={false} />
               <YAxis type="category" dataKey="name" tick={TICK} width={220} interval={0} tickFormatter={(n: string) => axisLabel(String(n))} />
-              <Tooltip />
+              <Tooltip cursor={CHART_CURSOR} content={<ChartTooltip series={MODEL_SERIES} />} />
               <Bar dataKey="count" name="Vehicles" fill={CHART.charcoal} radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>

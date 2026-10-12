@@ -158,7 +158,7 @@ export default function CceFollowUpsPage() {
         description="Outstanding callbacks, claim bills, and voucher chases"
         actions={
           <>
-            <ExportButton items={[{ type: 'cce-followups', label: 'CCE Follow-ups' }]} />
+            <ExportButton items={[{ type: 'cce-followups', label: 'CCE follow-ups' }]} />
             <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
               + New follow-up
             </Button>

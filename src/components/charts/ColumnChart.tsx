@@ -2,9 +2,12 @@
 
 import { useState } from 'react';
 import { CHART, CHART_TEXT_MIN } from './chart-tokens';
-import { barPath, computeColumnLayout, DEFAULT_W, GRID_LINES, PAD_R, PAD_T } from './columnChartLayout';
-import { ColumnLegend, ColumnTooltip, PeakLabel } from './ColumnChartParts';
+import { barPath, computeColumnLayout, DEFAULT_W, PAD_R, PAD_T } from './columnChartLayout';
+import { PeakLabel } from './ColumnChartParts';
+import { hasChartData } from './theme';
 import ChartEmpty from './ChartEmpty';
+import ChartLegend from './ChartLegend';
+import ChartTooltip from './ChartTooltip';
 
 export interface ColumnSeries {
   key: string;
@@ -57,22 +60,22 @@ export default function ColumnChart({
   const [hover, setHover] = useState<number | null>(null);
   const tick = axisFormat ?? valueFormat;
 
-  if (data.length === 0 || series.length === 0) {
+  if (series.length === 0 || !hasChartData(data.map((d) => d.values), series.map((s) => s.key))) {
     return <ChartEmpty height={height} />;
   }
 
   const layout = computeColumnLayout({ data, series, stacked, height, viewWidth, tick, valueFormat, measureLabel, formatLabel });
-  const { W, H, padL, innerH, slotW, tickLabels, marks, shownLabels, labelEvery, truncate, ariaLabel } = layout;
+  const { W, H, padL, innerH, slotW, ticks, marks, shownLabels, labelEvery, truncate, ariaLabel } = layout;
 
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={ariaLabel}>
         {/* Recessive grid + value ticks */}
-        {GRID_LINES.map((g, gi) => (
-          <g key={g}>
-            <line x1={padL} x2={W - PAD_R} y1={PAD_T + innerH * g} y2={PAD_T + innerH * g} stroke={CHART.grid} strokeWidth={1} />
-            <text x={padL - 6} y={PAD_T + innerH * g + 4} fontSize={CHART_TEXT_MIN} fill={CHART.text} textAnchor="end">
-              {tickLabels[gi]}
+        {ticks.map((t) => (
+          <g key={t.value}>
+            <line x1={padL} x2={W - PAD_R} y1={t.y} y2={t.y} stroke={CHART.grid} strokeWidth={1} />
+            <text x={padL - 6} y={t.y + 4} fontSize={CHART_TEXT_MIN} fill={CHART.text} textAnchor="end">
+              {t.label}
             </text>
           </g>
         ))}
@@ -123,11 +126,14 @@ export default function ColumnChart({
         )}
       </svg>
 
-      {hover !== null && (
-        <ColumnTooltip layout={layout} hoverIdx={hover} datum={data[hover]} series={series} stacked={stacked} valueFormat={valueFormat} />
+      {hover !== null && data[hover] && (
+        <div aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2" style={{ left: `${Math.min(85, Math.max(15, ((padL + hover * slotW + slotW / 2) / W) * 100))}%` }}>
+          <ChartTooltip series={series} stacked={stacked} active label={layout.shownLabels[hover]} format={valueFormat}
+            payload={[{ dataKey: series[0].key, value: data[hover].values[series[0].key], payload: data[hover].values }]} />
+        </div>
       )}
 
-      {series.length > 1 && <ColumnLegend series={series} />}
+      {series.length > 1 && <ChartLegend series={series} stacked={stacked} />}
     </div>
   );
 }

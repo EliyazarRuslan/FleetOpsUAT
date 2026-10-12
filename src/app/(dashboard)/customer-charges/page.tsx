@@ -168,7 +168,7 @@ export default function CustomerChargesPage() {
         actions={
           <>
             <ExportButton
-              items={[{ type: 'customer-charges', label: 'Customer Charges' }]}
+              items={[{ type: 'customer-charges', label: 'Customer charges' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />

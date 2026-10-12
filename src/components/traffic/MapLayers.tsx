@@ -9,6 +9,7 @@ import type { FleetMarkerData } from './liveMapData';
 import type { Camera, Incident, SpeedBand } from './useTrafficFeeds';
 import { BAND_COLORS, BAND_PATH_OPTIONS, FALLBACK_PATH_OPTIONS } from './bandStyles';
 import { CAMERA_ICON, incidentIcon } from './mapIcons';
+import { fleetMarkerLabel, incidentMarkerLabel } from './markerLabels';
 
 export interface FleetMarker extends FleetMarkerData {
   icon: L.DivIcon;
@@ -72,7 +73,7 @@ export function MapLayers({ layers, sortedBands, incidents, cameras, fleetMarker
       ))}
 
       {layers.incidents && incidents.map((inc, i) => (
-        <Marker key={`inc-${inc.latitude}-${inc.longitude}-${inc.type}-${i}`} position={[inc.latitude, inc.longitude]} icon={incidentIcon(inc.type)}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only feed refetched whole; two incidents can share spot+type, index disambiguates */}
+        <Marker key={`inc-${inc.latitude}-${inc.longitude}-${inc.type}-${i}`} position={[inc.latitude, inc.longitude]} icon={incidentIcon(inc.type)} title={incidentMarkerLabel(inc.type)}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only feed refetched whole; two incidents can share spot+type, index disambiguates */}
           <Popup>
             <p className="text-xs font-bold">{inc.type}</p>
             <p className="text-xs">{inc.message}</p>
@@ -81,7 +82,7 @@ export function MapLayers({ layers, sortedBands, incidents, cameras, fleetMarker
       ))}
 
       {layers.cameras && cameras.map((cam) => (
-        <Marker key={`cam-${cam.id}`} position={[cam.latitude, cam.longitude]} icon={CAMERA_ICON}>
+        <Marker key={`cam-${cam.id}`} position={[cam.latitude, cam.longitude]} icon={CAMERA_ICON} title={`Traffic camera ${cam.id}`}>
           <Popup maxWidth={340}>
             <p className="mb-1 text-xs font-bold">Camera {cam.id}</p>
             {/* eslint-disable-next-line @next/next/no-img-element -- live LTA camera snapshot */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- remote LTA camera snapshot URL; arbitrary host/size, next/image would need remote-patterns config for a live feed */}
@@ -91,7 +92,7 @@ export function MapLayers({ layers, sortedBands, incidents, cameras, fleetMarker
       ))}
 
       {layers.fleet && fleetMarkers.map((m) => (
-        <Marker key={m.key} position={m.position} icon={m.icon}>
+        <Marker key={m.key} position={m.position} icon={m.icon} title={fleetMarkerLabel(m).aria}>
           <Popup>
             <dl className="m-0 space-y-0.5 text-xs">
               <div>

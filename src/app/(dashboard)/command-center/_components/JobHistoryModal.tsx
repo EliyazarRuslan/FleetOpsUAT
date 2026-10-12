@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { fmtDateTime } from '@/lib/format/date';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 
 interface HistoryEvent {
   at: string;
@@ -50,6 +51,8 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
   const current = Math.min(page, pageCount - 1);
   const start = current * PAGE_SIZE;
   const visible = events.slice(start, start + PAGE_SIZE);
+  // Audit and move rows report the actor as an email.
+  const people = usePeopleDirectory();
 
   return (
     <div
@@ -94,7 +97,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
                   {e.detail && <p className="mt-0.5 text-xs text-neutral-600">{e.detail}</p>}
                   <p className="mt-0.5 text-xs text-neutral-400">
                     {fmtDateTime(e.at)}
-                    {e.actor ? ` · ${e.actor}` : ''}
+                    {e.actor ? ` · ${people.name(e.actor)}` : ''}
                   </p>
                 </div>
               </li>

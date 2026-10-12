@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { RowActions } from '@/components/ui/table';
 import { fmtDateTime } from '@/lib/format/date';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import ListPager from '../ListPager';
 import BacklogSectionShell from './BacklogSectionShell';
 import { useCollapsible } from './useCollapsible';
@@ -28,6 +29,8 @@ interface RowProps {
   onReopen?: (jobId: string) => void;
   canReopen: boolean;
   reopening: boolean;
+  /** Email / code → display name (the API returns the canceller's email). */
+  personName: (value: string | null | undefined) => string;
 }
 
 function Line({ text, prefix = '' }: { text: string | null | undefined; prefix?: string }) {
@@ -35,8 +38,8 @@ function Line({ text, prefix = '' }: { text: string | null | undefined; prefix?:
   return <p className="mt-0.5 truncate text-xs text-neutral-500" title={text}>{prefix}{text}</p>;
 }
 
-function CancelledJobRow({ job, onJobClick, onReopen, canReopen, reopening }: RowProps) {
-  const byLine = [job.cancelledBy ? `Cancelled by ${job.cancelledBy}` : 'Cancelled', fmtDateTime(job.cancelledAt)].filter(Boolean).join(' · ');
+function CancelledJobRow({ job, onJobClick, onReopen, canReopen, reopening, personName }: RowProps) {
+  const byLine = [job.cancelledBy ? `Cancelled by ${personName(job.cancelledBy)}` : 'Cancelled', fmtDateTime(job.cancelledAt)].filter(Boolean).join(' · ');
   const open = () => onJobClick?.(job.id);
   return (
     <li>
@@ -74,6 +77,7 @@ export default function CancelledSection({ jobs, onJobClick, onReopen, canReopen
   openSignal?: number;
 }) {
   const { collapsed, toggle } = useCollapsible(true, openSignal);
+  const people = usePeopleDirectory();
   const [page, setPage] = useState(0);
   const { pageCount, current, start, visible } = pageWindow(jobs, page);
   return (
@@ -88,7 +92,7 @@ export default function CancelledSection({ jobs, onJobClick, onReopen, canReopen
     >
       <ul className="divide-y divide-neutral-100">
         {visible.map((j) => (
-          <CancelledJobRow key={j.id} job={j} onJobClick={onJobClick} onReopen={onReopen} canReopen={canReopen} reopening={reopeningId === j.id} />
+          <CancelledJobRow key={j.id} job={j} onJobClick={onJobClick} onReopen={onReopen} canReopen={canReopen} reopening={reopeningId === j.id} personName={people.name} />
         ))}
       </ul>
       <ListPager page={current} pageCount={pageCount} rangeStart={start + 1} rangeEnd={start + visible.length} total={jobs.length} onPage={setPage} label="cancelled jobs" />

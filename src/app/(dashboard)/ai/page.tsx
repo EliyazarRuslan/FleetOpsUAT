@@ -1,17 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Tabs, { type TabItem } from '@/components/ui/tabs';
+import { useUrlEnum } from '@/hooks/useUrlState';
+import Loading from './loading';
 
 const AIForecast = dynamic(() => import('@/components/ai/AIForecast'), { ssr: false });
 const AIMaintenance = dynamic(() => import('@/components/ai/AIMaintenance'), { ssr: false });
 const AIAnomalies = dynamic(() => import('@/components/ai/AIAnomalies'), { ssr: false });
 
 // Chat lives in the floating assistant (components/chat/ChatBubble), not here.
-type TabId = 'anomalies' | 'forecast' | 'maintenance';
+const TAB_IDS = ['anomalies', 'forecast', 'maintenance'] as const;
+type TabId = (typeof TAB_IDS)[number];
 
 const TABS: TabItem<TabId>[] = [
   { id: 'anomalies', label: 'Anomalies' },
@@ -31,8 +34,18 @@ const PANEL: Record<TabId, React.ComponentType> = {
   maintenance: AIMaintenance,
 };
 
+/** AI Insights. The open tab lives in `?tab=` so a view can be shared. */
 export default function AIPage() {
-  const [activeTab, setActiveTab] = useState<TabId>('anomalies');
+  // useSearchParams (via useUrlEnum) needs a Suspense boundary when prerendered.
+  return (
+    <Suspense fallback={<Loading />}>
+      <AIInsights />
+    </Suspense>
+  );
+}
+
+function AIInsights() {
+  const [activeTab, setActiveTab] = useUrlEnum<TabId>('tab', TAB_IDS, 'anomalies');
   const Panel = PANEL[activeTab];
 
   return (

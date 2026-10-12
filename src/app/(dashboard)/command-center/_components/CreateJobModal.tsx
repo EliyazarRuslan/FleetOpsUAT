@@ -9,10 +9,12 @@ import { useCurrentUserName } from '../_lib/useCurrentUserName';
 import { useJobTypes } from '../_lib/useJobTypes';
 import { useWorkshops } from '../_lib/useWorkshops';
 import { useCcrRoster } from '../_lib/useCcrRoster';
+import SubmitHint from '@/components/ui/form/SubmitHint';
+import { missingFields } from '@/components/ui/form/missingFields';
+import { createJobChecks } from '../_lib/jobFormFields';
 import {
   cleanScopePairs,
   hasAnyScope,
-  isRequiredReady,
   resolveJobPic,
   scopeCategoryFor,
   type ScopePairDraft,
@@ -101,7 +103,8 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   // button enables. Keeps the happy path scannable without a ValidationMessage
   // primitive in this pass.
   const hasScope = hasAnyScope(scopePairs);
-  const requiredReady = isRequiredReady(form, hasScope);
+  const missing = missingFields(createJobChecks(form, hasScope));
+  const requiredReady = missing.length === 0;
 
   async function createJob(overrides: Record<string, string> = {}) {
     setSubmitting(true);
@@ -202,8 +205,10 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
 
           {/* Sticky footer — sibling of scroll container, stays pinned */}
           <div className="sticky bottom-0 border-t border-[var(--color-warm-border)] bg-white px-5 py-3 flex justify-end gap-2 z-10">
+            <SubmitHint id="create-job-missing" missing={missing} className="mr-auto self-center" />
             <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
             <Button
+              aria-describedby={requiredReady ? undefined : 'create-job-missing'}
               type="submit"
               variant="primary"
               disabled={submitting || !requiredReady}

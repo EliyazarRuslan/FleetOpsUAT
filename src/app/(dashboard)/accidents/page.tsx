@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useMemo, useState } from 'react';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -22,6 +23,7 @@ import {
   type AccidentTabKey,
 } from '@/lib/accidentCases';
 import { vehiclePlateError } from '@/lib/vehiclePlate';
+import { legacyDateTimeText } from '@/components/ui/form/dateValues';
 import AccidentFilters from '@/components/accidents/AccidentFilters';
 import AccidentStatsStrip from '@/components/accidents/AccidentStatsStrip';
 import AccidentTabBar from '@/components/accidents/AccidentTabBar';
@@ -38,13 +40,15 @@ interface ApiResponse {
 
 // "Log accident" modal fields — POST /api/accidents contract (Backlog only).
 const CREATE_FIELDS: CreateFieldDef[] = [
-  { key: 'vehicleNo', label: 'Vehicle no', required: true, placeholder: 'SBA1234A', validate: vehiclePlateError },
+  // Plate outside the fleet list is allowed only through the explicit "Use 'x'" row.
+  { key: 'vehicleNo', label: 'Vehicle plate', required: true, type: 'lookup', lookup: 'plate', allowFreeText: true, placeholder: 'Search plate, e.g. SBA1234A', validate: vehiclePlateError },
   { key: 'mxAccidentNo', label: 'MX accident no' },
   { key: 'orderId', label: 'Pitstop order ID' },
   {
     key: 'claimType',
     label: 'Claim type',
     type: 'select',
+    placeholder: 'Select claim type',
     options: CLAIM_TYPES.map((c) => ({ value: c.value, label: c.label })),
   },
   {
@@ -53,20 +57,21 @@ const CREATE_FIELDS: CreateFieldDef[] = [
     type: 'select',
     options: sectionOptions('BACKLOG'),
   },
-  { key: 'cce', label: 'CCE' },
-  { key: 'dateOfAccident', label: 'Date of accident', placeholder: '13/07/2026 0930HRS' },
+  { key: 'cce', label: 'CCE', type: 'lookup', lookup: 'cce', placeholder: 'Search CCE' },
+  // Picker value is stored in the column's existing text shape ("13/07/2026 0930HRS").
+  { key: 'dateOfAccident', label: 'Date and time of accident', type: 'datetime', toPayload: legacyDateTimeText },
   { key: 'description', label: 'Accident description' },
-  { key: 'workshop', label: 'Workshop' },
-  { key: 'customer', label: 'Customer' },
+  { key: 'workshop', label: 'Workshop', type: 'lookup', lookup: 'workshop', placeholder: 'Search workshop' },
+  { key: 'customer', label: 'Customer', type: 'lookup', lookup: 'customer', placeholder: 'Search customer' },
   { key: 'vehicleModel', label: 'Vehicle model' },
   { key: 'dateInWs', label: 'Date in workshop', type: 'date' },
   { key: 'estReadyDate', label: 'Est. ready date', type: 'date' },
 ];
 
-function countedOptions(record: Record<string, number> = {}): { label: string; value: string }[] {
+function countedOptions(record: Record<string, number> = {}): { label: string; value: string; count: number }[] {
   return Object.entries(record)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, count]) => ({ label: `${k} (${count})`, value: k }));
+    .map(([k, count]) => ({ label: k, value: k, count }));
 }
 
 interface RegisterView {
@@ -205,7 +210,14 @@ function AccidentsInner() {
   const hasActiveFilters = hasAnyFilter(q, section, cce, claimType);
   const activeCount = statsLoading ? null : stats?.total;
 
-  const cceOptions = useMemo(() => countedOptions(stats?.byCce), [stats]);
+  // The API groups by CCE code (SHIRLEENCHIUXY); the filter shows the person's name.
+  const { name: personName } = usePeopleDirectory();
+  const cceOptions = useMemo(
+    () => countedOptions(stats?.byCce)
+      .map((o) => ({ ...o, label: personName(o.value) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    [stats, personName],
+  );
   const claimTypeOptions = useMemo(() => countedOptions(stats?.byClaimType), [stats]);
 
   return (

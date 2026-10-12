@@ -1,7 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import { modalTitle } from '@/components/ui/dialogClose';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CompletedJobDetailSections from './CompletedJobDetailSections';
@@ -19,15 +20,14 @@ interface Props {
   onClose: () => void;
 }
 
-function DetailHeader({ data, job }: { data: DetailData | undefined; job: JobDetail | undefined }) {
+/** Model and source under the drawer title. */
+function DetailDescription({ data, job }: { data: DetailData | undefined; job: JobDetail | undefined }) {
+  if (!job?.vehicleModel && data?.source !== 'RECOVERY') return null;
   return (
-    <div>
-      <h2 className="flex items-center gap-2 text-lg font-semibold tabular-nums text-charcoal">
-        {job?.vehicleNumber ?? 'Job detail'}
-        {data?.source === 'RECOVERY' && <StatusBadge tone="warning" size="sm">Recovery</StatusBadge>}
-      </h2>
-      {job?.vehicleModel && <p className="text-xs text-neutral-500">{job.vehicleModel}</p>}
-    </div>
+    <span className="inline-flex items-center gap-2">
+      {job?.vehicleModel}
+      {data?.source === 'RECOVERY' && <StatusBadge tone="warning" size="sm">Recovery</StatusBadge>}
+    </span>
   );
 }
 
@@ -93,15 +93,15 @@ export default function CompletedJobDetailModal({ jobId, onClose }: Props) {
   const job = data?.job;
 
   return (
-    <Dialog
-      isOpen={jobId !== null}
+    <Modal
+      open={jobId !== null}
       onClose={onClose}
-      variant="drawer-right"
+      variant="drawer"
       size="lg"
-      ariaLabel="Completed job detail"
-      header={<DetailHeader data={data} job={job} />}
+      title={modalTitle('View completed job', job?.vehicleNumber)}
+      description={<DetailDescription data={data} job={job} />}
     >
-      <div className="px-6 py-5 space-y-6">
+      <div className="space-y-6">
         <DetailBody
           phase={detailPhase(isLoading, isError, queryData)}
           data={data}
@@ -109,6 +109,6 @@ export default function CompletedJobDetailModal({ jobId, onClose }: Props) {
           onRetry={() => refetch()}
         />
       </div>
-    </Dialog>
+    </Modal>
   );
 }

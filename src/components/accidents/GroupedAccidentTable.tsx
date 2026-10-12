@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import SortableTableHead from '@/components/ui/SortableTableHead';
 import TablePager from '@/components/ui/TablePager';
-import { PLATE_COL, TD, rowToggleProps, usePagedRows, visibleColumns } from '@/components/ui/table';
+import { PLATE_COL, TD, rowClickProps, usePagedRows, visibleColumns } from '@/components/ui/table';
 import { REGISTER_SECTIONS, type AccidentAction, type AccidentRegister } from '@/lib/accidentCases';
 import AccidentGroupBand from './AccidentGroupBand';
 import AccidentMobileList from './AccidentMobileList';
@@ -35,11 +35,11 @@ function DesktopRow({ row, cols, expanded, onToggle, detail }: { row: AccidentRo
   return (
     <>
       <tr
-        className={`cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal ${expanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
-        {...rowToggleProps(expanded, onToggle)}
+        className={`cursor-pointer transition-colors ${expanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+        {...rowClickProps(onToggle)}
       >
         <td className={`${TD} ${PLATE_COL}`}>
-          <VehicleCell row={row} expanded={expanded} />
+          <VehicleCell row={row} expanded={expanded} onToggle={onToggle} />
         </td>
         {cols.map((c) => (
           // Cells truncate their own text (TruncCell / capped editors), so the

@@ -14,6 +14,8 @@ import Textarea from '@/components/ui/textarea';
 import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import ExportButton from '@/components/ui/ExportButton';
+import ErrorState from '@/components/ui/ErrorState';
+import { fmtCount, fmtMoney } from '@/lib/format/number';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 interface Booking {
@@ -51,7 +53,7 @@ export default function BookingsPage() {
   const [bookingNotes, setBookingNotes] = useState('');
   const queryClient = useQueryClient();
 
-  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Booking[] }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: Booking[] }>({
     queryKey: ['bookings'],
     queryFn: async () => {
       const res = await fetch('/api/bookings');
@@ -99,10 +101,10 @@ export default function BookingsPage() {
     <Page>
       <PageHeader
         title="Rental bookings"
-        description={isLoading ? 'Loading…' : `${bookings.length} booking${bookings.length === 1 ? '' : 's'}`}
+        description={isLoading ? 'Loading…' : fmtCount(bookings.length, 'booking')}
         actions={
           <>
-            <ExportButton items={[{ type: 'bookings', label: 'Bookings' }]} />
+            <ExportButton items={[{ type: 'bookings', label: 'Bookings' }]} rowCount={data ? bookings.length : undefined} />
             <Button className="hidden sm:inline-flex" onClick={() => setShowCreate(true)}>+ New booking</Button>
           </>
         }
@@ -195,9 +197,7 @@ export default function BookingsPage() {
             </output>
           </>
         ) : isError ? (
-          <EmptyState bare tone="error" title="Couldn't load bookings"
-            description="The bookings service is unavailable."
-            action={<Button variant="outline" onClick={() => refetch()}>Retry</Button>} />
+          <ErrorState bare what="bookings" error={error} onRetry={refetch} />
         ) : bookings.length === 0 ? (
           <EmptyState bare title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
         ) : (
@@ -231,8 +231,8 @@ export default function BookingsPage() {
                         {' — '}
                         {fmtDate(b.end_date, '—')}
                       </td>
-                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-600 whitespace-nowrap">{b.daily_rate ? `$${b.daily_rate}/day` : '—'}</td>
-                      <td className="px-4 py-3 font-medium text-charcoal whitespace-nowrap">{b.total_amount ? `$${b.total_amount.toLocaleString()}` : '—'}</td>
+                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-600 whitespace-nowrap">{b.daily_rate ? `${fmtMoney(b.daily_rate)}/day` : '—'}</td>
+                      <td className="px-4 py-3 font-medium text-charcoal whitespace-nowrap">{b.total_amount ? fmtMoney(b.total_amount) : '—'}</td>
                       <td className="px-4 py-3">
                         <StatusMenu
                           value={b.status}
@@ -273,8 +273,8 @@ export default function BookingsPage() {
                       {' — '}
                       {fmtDate(b.end_date, '—')}
                     </span>
-                    {b.daily_rate && <span>${b.daily_rate}/day</span>}
-                    {b.total_amount && <span className="font-medium text-charcoal">${b.total_amount.toLocaleString()}</span>}
+                    {b.daily_rate && <span>{fmtMoney(b.daily_rate)}/day</span>}
+                    {b.total_amount && <span className="font-medium text-charcoal">{fmtMoney(b.total_amount)}</span>}
                   </div>
                   {b.notes && <p className="text-xs text-neutral-500 line-clamp-2">{b.notes}</p>}
                 </div>

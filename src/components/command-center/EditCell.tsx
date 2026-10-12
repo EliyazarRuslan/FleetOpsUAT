@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 export interface EditCellProps {
   value: string;
@@ -39,7 +40,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-500'
@@ -54,7 +55,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
     return (
       <button
         type="button"
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         className={variant === 'box'
           ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal'
           : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200'}
@@ -72,7 +73,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
   return (
     <input
       ref={(el) => { el?.focus(); }}
-      aria-label={`Edit ${field}`}
+      aria-label={editFieldLabel(field)}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

@@ -127,7 +127,7 @@ export default function CloseRentalsPage() {
         description="Record customer returns and check in rental vehicles"
         actions={
           <ExportButton
-              items={[{ type: 'close-rentals', label: 'Close Rentals' }]}
+              items={[{ type: 'close-rentals', label: 'Close rentals' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />

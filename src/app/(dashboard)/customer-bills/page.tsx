@@ -150,7 +150,7 @@ export default function CustomerBillsPage() {
         actions={
           <>
             <ExportButton
-              items={[{ type: 'customer-bills', label: 'Customer Bills' }]}
+              items={[{ type: 'customer-bills', label: 'Customer bills' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />

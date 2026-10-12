@@ -239,7 +239,7 @@ export default function JobCompletedPage() {
         description={`${total} record${total !== 1 ? 's' : ''} · Detailing jobs marked completed`}
         actions={
           <ExportButton
-            items={[{ type: 'job-completed', label: 'All completed jobs' }]}
+            items={[{ type: 'job-completed', label: 'Completed jobs' }]}
             disabled={!canExport}
             title={canExport ? undefined : 'Not permitted for your role'}
           />

@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fmtDateTime } from '@/lib/format/date';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
+import QueryState from '@/components/ui/QueryState';
+import SkeletonList from '@/components/ui/SkeletonList';
 
 interface JourneyEvent {
   at: string | null;
@@ -47,7 +50,9 @@ const PAGE_SIZE = 5;
  */
 export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
   const [page, setPage] = useState(0);
-  const { data, isLoading } = useQuery<{ success: boolean; data?: { events: JourneyEvent[] } }>({
+  // Edit / move rows still carry the actor's email inside the sentence.
+  const people = usePeopleDirectory();
+  const query = useQuery<{ success: boolean; data?: { events: JourneyEvent[] } }>({
     queryKey: ['job-journey', jobId],
     queryFn: async () => {
       const res = await fetch(`/api/detailing/journey?id=${encodeURIComponent(jobId)}`);
@@ -57,10 +62,22 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
     staleTime: 30_000,
   });
 
-  const events = data?.data?.events ?? [];
+  const events = query.data?.data?.events ?? [];
 
-  if (isLoading) return <p className="text-xs text-neutral-400">Loading journey…</p>;
-  if (events.length === 0) return <p className="text-xs text-neutral-400">No history yet.</p>;
+  if (query.isPending || query.isError || events.length === 0) {
+    return (
+      <QueryState
+        query={query}
+        what="job history"
+        bare
+        isEmpty={events.length === 0}
+        empty={{ title: 'No history yet', description: 'Changes to this job will appear here as they happen.' }}
+        skeleton={<SkeletonList rows={3} label="job history" />}
+      >
+        {null}
+      </QueryState>
+    );
+  }
 
   const pageCount = Math.ceil(events.length / PAGE_SIZE);
   // A refetch can shrink the list under the current page — clamp rather than
@@ -78,10 +95,10 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
               className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-white ${KIND_DOT[e.kind] ?? 'bg-neutral-300'}`}
               aria-hidden
             />
-            <p className="text-xs font-semibold leading-snug text-charcoal">{e.label}</p>
+            <p className="text-xs font-semibold leading-snug text-charcoal">{people.text(e.label)}</p>
             <p className="text-xs text-neutral-400">
               {fmtAt(e.at)}
-              {e.detail ? ` · ${e.detail}` : ''}
+              {e.detail ? ` · ${people.text(e.detail)}` : ''}
             </p>
           </li>
         ))}

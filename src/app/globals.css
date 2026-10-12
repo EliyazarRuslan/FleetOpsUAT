@@ -133,6 +133,14 @@
      where the bubble floats over content; collapses to normal page padding at lg+. */
   --floating-bubble-gap: 5.5rem;
 
+  /* Assistant bubble geometry (ChatBubble). Clearance = size + offset + 1.5rem
+     of air, at every width: the bubble floats over content on desktop too, so
+     the dashboard <main> always reserves it — pagination, Excel buttons and the
+     last row stay clickable when scrolled to the end. */
+  --floating-bubble-size: 3rem;
+  --floating-bubble-offset: 1rem;
+  --floating-bubble-clearance: calc(var(--floating-bubble-size) + var(--floating-bubble-offset) + 1.5rem);
+
   /* GBCR status tones — per DESIGN.md §9 */
   --status-success-bg: #D1FAE5; /* emerald-100 */
   --status-success-fg: #047857; /* emerald-700 */
@@ -205,6 +213,9 @@
 .dashboard-theme .dashboard-control { border-radius: var(--radius-md); }
 .dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-charcoal); outline-offset: 2px; }
 .dashboard-theme .dashboard-pager { flex-wrap: wrap; gap: 0.5rem; }
+/* Keep Leaflet's bottom-right corner (tile attribution) clear of the assistant
+   bubble when a map is scrolled down to the viewport's bottom-right. */
+.dashboard-theme .leaflet-bottom.leaflet-right { padding-right: calc(var(--floating-bubble-size) + var(--floating-bubble-offset)); }
 @media (max-width: 639px) {
   .dashboard-theme .dashboard-pager .dashboard-control { min-width: 2.75rem; height: 2.75rem; }
   .dashboard-theme .dashboard-pager nav { flex-wrap: wrap; min-width: 0; max-width: 100%; }

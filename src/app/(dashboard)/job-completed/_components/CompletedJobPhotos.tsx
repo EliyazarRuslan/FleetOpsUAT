@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import AttachmentGrid from '@/components/command-center/AttachmentGrid';
+import CaseAttachments from '@/components/ui/case/CaseAttachments';
 import { photoIdFromUploadUrl } from '@/lib/detailingAttachments';
 import type { PhotoCaption } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import type { JobAttachments } from './completedJobDetail.types';
@@ -18,13 +18,15 @@ interface WebAttachment {
  * captioned server-side (visit scope + capture time, checklist tags); web
  * uploads get their uploader + time from the attachments endpoint, fetched
  * only when the job actually has web-uploaded files. Tiles open full size in
- * a new tab. No add / remove controls — the job is closed.
+ * the shared lightbox (PDFs in a new tab). No add / remove controls — the job is closed.
  */
 export default function CompletedJobPhotos({
   jobId,
+  vehicleNumber,
   attachments,
 }: {
   jobId: string;
+  vehicleNumber: string | null;
   attachments: JobAttachments | undefined;
 }) {
   const urls = attachments?.urls ?? [];
@@ -46,18 +48,18 @@ export default function CompletedJobPhotos({
     staleTime: 60_000,
   });
 
-  if (urls.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-4 py-5 text-center text-xs italic text-neutral-400">
-        No photos captured for this job.
-      </div>
-    );
-  }
-
   const captions: Record<string, PhotoCaption> = { ...attachments?.captions };
   for (const a of webAttachments ?? []) {
     captions[a.url] = { ...captions[a.url], scope: captions[a.url]?.scope ?? null, at: a.uploadedAt, by: a.uploadedBy, mimeType: a.mimeType };
   }
 
-  return <AttachmentGrid urls={urls} captions={captions} />;
+  return (
+    <CaseAttachments
+      title="Photos & attachments"
+      urls={urls}
+      captions={captions}
+      label={`${vehicleNumber ?? 'Job'} attachments`}
+      emptyText="No photos captured for this job."
+    />
+  );
 }

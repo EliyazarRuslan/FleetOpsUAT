@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { RowExpandButton, rowClickProps } from '@/components/ui/table';
 
 /** One untimed-lane job as the backlog rail renders it. */
 export interface BacklogJob {
@@ -15,6 +16,18 @@ export interface BacklogJob {
   waitingSince?: string | null;
   /** Customer rejected the assigned replacement — job needs re-planning. */
   replRejected?: boolean;
+}
+
+const PLATE_BUTTON = 'interactive rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+
+/** The row's keyboard control: an expand toggle when the row expands, else a plain button. */
+function PlateButton({ job, isExpanded, expandable, onClick }: { job: BacklogJob; isExpanded: boolean; expandable: boolean; onClick: () => void }) {
+  const plate = <span className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</span>;
+  const label = `${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}`;
+  if (expandable) {
+    return <RowExpandButton expanded={isExpanded} onToggle={onClick} label={label}>{plate}</RowExpandButton>;
+  }
+  return <button type="button" onClick={onClick} aria-label={label} className={PLATE_BUTTON}>{plate}</button>;
 }
 
 /**
@@ -42,28 +55,13 @@ export default function BacklogRow({
   return (
     <li className={glow}>
       <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={renderExpanded ? isExpanded : undefined}
-        onClick={() => onJobClick?.(j.id)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onJobClick?.(j.id);
-          }
-        }}
-        aria-label={`${j.vehicleNumber || 'Unknown vehicle'}${j.company ? ` — ${j.company}` : ''}`}
-        className={`interactive w-full cursor-pointer px-4 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal/40 ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/70'}`}
+        {...rowClickProps(() => onJobClick?.(j.id))}
+        className={`w-full cursor-pointer px-4 py-2 text-left transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/70'}`}
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {renderExpanded && (
-                <svg className={`size-3 shrink-0 text-neutral-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              )}
-              <p className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{j.vehicleNumber || '—'}</p>
+              <PlateButton job={j} isExpanded={isExpanded} expandable={Boolean(renderExpanded)} onClick={() => onJobClick?.(j.id)} />
               {pill}
             </div>
             <p className="truncate text-xs text-neutral-500" title={j.company ?? undefined}>{j.company || '—'}</p>

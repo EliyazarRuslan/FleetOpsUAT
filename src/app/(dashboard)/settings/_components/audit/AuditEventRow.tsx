@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import type { AuditEvent } from './groupEvents';
 import { actionTone, fieldLabel, formatTime, moduleLabel } from './auditLabels';
 import FieldDiffList from './FieldDiffList';
@@ -16,6 +17,8 @@ const INLINE_PILLS = 3;
  */
 export default function AuditEventRow({ event }: { event: AuditEvent }) {
   const [open, setOpen] = useState(false);
+  // Settings is super_admin only, so the full web-user list is readable here.
+  const people = usePeopleDirectory({ includeWebUsers: true });
 
   const named = event.changes.filter((c) => c.fieldName !== null);
   const pills = named.slice(0, INLINE_PILLS);
@@ -47,7 +50,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
                 className="text-sm font-medium text-charcoal"
                 title={event.userEmail ?? undefined}
               >
-                {event.userName || event.userEmail || 'Unknown user'}
+                {event.userName || event.userEmail ? people.name(event.userName || event.userEmail) : 'Unknown user'}
               </span>
               <StatusBadge tone={actionTone(event.action)} size="sm">
                 {event.action}

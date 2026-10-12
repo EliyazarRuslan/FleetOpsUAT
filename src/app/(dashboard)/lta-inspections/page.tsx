@@ -143,7 +143,7 @@ export default function LtaInspectionsPage() {
             <Button onClick={() => setShowTestDrive(true)} variant="command" className="hidden md:inline-flex">
               Log test drive
             </Button>
-            <ExportButton items={[{ type: 'lta-inspections', label: 'LTA Inspections' }]} />
+            <ExportButton items={[{ type: 'lta-inspections', label: 'LTA inspections' }]} />
           </>
         }
       />

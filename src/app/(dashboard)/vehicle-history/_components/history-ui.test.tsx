@@ -9,6 +9,9 @@ import VehicleHeaderCard from './VehicleHeaderCard';
 import PlateSearchInput from './PlateSearchInput';
 import VehicleHistoryView from './VehicleHistoryView';
 import { TYPE_ORDER } from '../_lib/eventTypes';
+
+const withQuery = (ui: React.ReactElement) =>
+  render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 import type { VehicleHistorySummary } from '../_lib/types';
 vi.mock('./PhotoLightbox', () => ({ default: () => null }));
 vi.mock('@/hooks/useModulePermissions', () => ({ useModulePermissions: () => ({ canDo: () => true }) }));
@@ -47,7 +50,7 @@ it('keeps a failed summary source selectable with an unknown count', () => {
   expect(toggle).toHaveBeenCalledWith('wash');
 });
 it('retains pagination when the server has more than the loaded records', () => {
-  render(<HistoryTimeline {...timeline} hasMore />);
+  withQuery(<HistoryTimeline {...timeline} hasMore />);
   expect(screen.getByRole('button', { name: 'Older' })).toBeTruthy();
 });
 it('labels vehicle identity fields individually', () => {
@@ -57,7 +60,7 @@ it('labels vehicle identity fields individually', () => {
   expect(screen.getByText('CCE')).toBeTruthy();
 });
 it('removes unnecessary pagination and gives event actions visible labels', () => {
-  render(<HistoryTimeline {...timeline} />);
+  withQuery(<HistoryTimeline {...timeline} />);
   expect(screen.queryByRole('button', { name: 'Newer' })).toBeNull();
   expect(screen.queryByText('Beginning of history')).toBeNull();
   expect(screen.getByRole('link', { name: /Open source/ })).toBeTruthy();
@@ -66,7 +69,7 @@ it('removes unnecessary pagination and gives event actions visible labels', () =
   expect(screen.getByRole('button', { name: /Hide details/ })).toBeTruthy();
 });
 it('does not claim no history when a source failed', () => {
-  render(<HistoryTimeline {...timeline} events={[]} incomplete />);
+  withQuery(<HistoryTimeline {...timeline} events={[]} incomplete />);
   expect(screen.queryByText('Nothing recorded yet')).toBeNull();
   expect(screen.getByText('History is incomplete')).toBeTruthy();
 });

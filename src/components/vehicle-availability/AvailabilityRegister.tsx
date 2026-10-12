@@ -199,7 +199,7 @@ export default function AvailabilityRegister({ tab, view = 'table', q: externalQ
   return (
     <div className="space-y-4">
       <CreateVehicleModal
-        title="New Vehicle"
+        title="Add vehicle"
         endpoint="/api/vehicle-availability"
         fields={CREATE_FIELDS}
         open={createOpen}

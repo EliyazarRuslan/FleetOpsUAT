@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
 import Button from '@/components/ui/Button';
+import { tablistKeyDown } from '@/components/ui/tabs';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 interface JobType {
@@ -116,6 +117,9 @@ export default function JobTypesSection() {
                 type="button"
                 role="tab"
                 aria-selected={category === t.key}
+                tabIndex={category === t.key ? 0 : -1}
+                data-tab-id={t.key}
+                onKeyDown={tablistKeyDown(CATEGORY_TABS.map((c) => c.key), category, switchCategory)}
                 title={t.hint}
                 onClick={() => switchCategory(t.key)}
                 className={`interactive rounded-md px-3 py-1 text-xs font-semibold transition-colors ${

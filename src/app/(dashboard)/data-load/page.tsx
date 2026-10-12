@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense } from 'react';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Tabs, { type TabItem } from '@/components/ui/tabs';
 import FleetUploadSection from '@/components/data-load/FleetUploadSection';
 import FixedUploadSection from '@/components/data-load/FixedUploadSection';
+import { SkeletonBlock } from '@/components/ui/PageSkeleton';
+import { useUrlEnum } from '@/hooks/useUrlState';
 
 /**
  * Data Load — admin hub for Excel-based register loads. Each loader owns its
@@ -17,7 +19,8 @@ import FixedUploadSection from '@/components/data-load/FixedUploadSection';
  * Route access is super_admin (nav + API routes both enforce it).
  */
 
-type LoaderKey = 'fleet' | 'replacement-pool' | 'vehicle-availability';
+const LOADER_KEYS = ['fleet', 'replacement-pool', 'vehicle-availability'] as const;
+type LoaderKey = (typeof LOADER_KEYS)[number];
 
 const LOADERS: TabItem<LoaderKey>[] = [
   { id: 'fleet', label: 'Fleet listing' },
@@ -26,7 +29,16 @@ const LOADERS: TabItem<LoaderKey>[] = [
 ];
 
 export default function DataLoadPage() {
-  const [active, setActive] = useState<LoaderKey>('fleet');
+  // The open loader lives in `?tab=`; useSearchParams needs a Suspense boundary.
+  return (
+    <Suspense fallback={<SkeletonBlock className="h-64" />}>
+      <DataLoad />
+    </Suspense>
+  );
+}
+
+function DataLoad() {
+  const [active, setActive] = useUrlEnum<LoaderKey>('tab', LOADER_KEYS, 'fleet');
 
   return (
     <Page>

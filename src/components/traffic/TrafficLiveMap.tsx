@@ -40,7 +40,7 @@ export default function TrafficLiveMap() {
     () =>
       buildFleetMarkers(fleetData?.live ?? [], fleetUpdatedAt).map((m) => ({
         ...m,
-        icon: fleetIcon(m.vehicle, m.stale),
+        icon: fleetIcon(m),
       })),
     [fleetData?.live, fleetUpdatedAt],
   );

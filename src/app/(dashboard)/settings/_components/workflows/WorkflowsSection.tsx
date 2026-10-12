@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -185,6 +186,7 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
     name.trim().length > 0 &&
     objectType.trim().length > 0 &&
     !createProcess.isPending;
+  const hasInput = [processKey, name, description, objectType].some((v) => v.trim().length > 0);
 
   const reset = () => {
     setProcessKey('');
@@ -222,26 +224,22 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
   };
 
   return (
-    <Dialog
-      isOpen={isOpen}
+    <Modal
+      open={isOpen}
       onClose={handleClose}
-      variant="modal"
       size="sm"
-      ariaLabel="New workflow process"
-      blockBackdropClose={createProcess.isPending}
-      header={<h3 className="text-sm font-semibold text-charcoal">New Process</h3>}
+      title="Add workflow process"
+      dirty={!createProcess.isPending && hasInput}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="command" size="sm" onClick={handleClose} disabled={createProcess.isPending}>
-            Cancel
-          </Button>
-          <Button size="sm" loading={createProcess.isPending} disabled={!canSubmit} onClick={submit}>
-            Create
-          </Button>
-        </div>
+        <ModalFooter
+          primaryLabel="Create"
+          onPrimary={submit}
+          loading={createProcess.isPending}
+          disabled={!canSubmit}
+        />
       }
     >
-      <div className="grid gap-3 px-6 py-4">
+      <div className="grid gap-3">
         <div className="min-w-0">
           <label htmlFor="proc-key" className="label-th">
             Process key<span aria-hidden className="ml-0.5 font-semibold text-red-500">*</span>
@@ -302,8 +300,8 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
             className="mt-1 w-full min-w-0 rounded-lg border border-neutral-200 px-3 py-2 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
           />
         </div>
-        {actionError && <p className="text-xs text-red-600">{actionError}</p>}
+        {actionError && <p role="alert" className="text-xs text-red-600">{actionError}</p>}
       </div>
-    </Dialog>
+    </Modal>
   );
 }

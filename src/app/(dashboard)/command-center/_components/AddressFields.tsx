@@ -73,7 +73,7 @@ export default function AddressFields({ idPrefix, address, onAddressChange, inpu
   return (
     <>
       <div>
-        <label className={labelCls} htmlFor={`${idPrefix}-postalCode`}>Postal Code</label>
+        <label className={labelCls} htmlFor={`${idPrefix}-postalCode`}>Postal code</label>
         <input
           id={`${idPrefix}-postalCode`}
           value={postal}

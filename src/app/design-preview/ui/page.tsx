@@ -14,6 +14,7 @@ import MultiSelect from '@/components/ui/MultiSelect';
 import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TablePager from '@/components/ui/TablePager';
+import FormPreview from './FormPreview';
 
 const ROLE_OPTIONS = [
   { value: 'gb_admin', label: 'GB Admin' },
@@ -112,6 +113,8 @@ export default function UiSandboxPage() {
           </div>
           <TablePager page={page} pageCount={5} onPage={setPage} total={43} pageSize={10} label="users" />
         </section>
+
+        <FormPreview />
       </div>
     </main>
   );

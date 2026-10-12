@@ -1,6 +1,8 @@
 'use client';
 
 import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { TableRowSkeleton } from './skeletons';
@@ -177,7 +179,13 @@ export function CceUsersBody({
   return <CceUsersTable users={filteredUsers} onEdit={onEdit} onRemove={onRemove} />;
 }
 
-/** Edit dialog — closes only when the update isn't in flight. */
+/** True when the edit form differs from the saved row. */
+function cceFormChanged(row: CceUserRow, form: CceForm): boolean {
+  return FIELDS.some((f) => form[f.key] !== (row[f.key] ?? ''));
+}
+
+/** Edit dialog — closes only when the update isn't in flight; asks before
+ *  discarding unsaved edits. */
 export function CceEditDialog({
   row,
   form,
@@ -191,32 +199,35 @@ export function CceEditDialog({
   onClose: () => void;
   mutation: CceUsersMutations['updateUser'];
 }) {
+  const formId = 'cce-edit-form';
   return (
-    <Dialog
-      isOpen={row !== null}
+    <Modal
+      open={row !== null}
       onClose={mutation.isPending ? () => {} : onClose}
-      variant="modal"
-      ariaLabel="Edit CCE user"
-      blockBackdropClose={mutation.isPending}
+      title="Edit CCE user"
+      description={row?.fullName}
+      dirty={row !== null && !mutation.isPending && cceFormChanged(row, form)}
+      footer={
+        <ModalFooter
+          primaryLabel={mutation.isPending ? 'Saving…' : 'Save'}
+          form={formId}
+          loading={mutation.isPending}
+          disabled={form.fullName.trim().length === 0}
+        />
+      }
     >
       {row && (
         // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
         <form
+          id={formId}
           onSubmit={(e) => { e.preventDefault(); if (form.fullName.trim()) mutation.mutate({ id: row.id, form }); }}
-          className="p-6 space-y-4 w-[min(92vw,32rem)]"
+          className="space-y-4"
         >
-          <h3 className="text-base font-semibold text-charcoal">Edit CCE user</h3>
           <FieldGrid form={form} onChange={onChange} idPrefix="cce-edit" />
-          {mutation.isError && <p className="text-xs text-red-600">{mutation.error.message}</p>}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={mutation.isPending || form.fullName.trim().length === 0} loading={mutation.isPending}>
-              {mutation.isPending ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
+          {mutation.isError && <p role="alert" className="text-xs text-red-600">{mutation.error.message}</p>}
         </form>
       )}
-    </Dialog>
+    </Modal>
   );
 }
 

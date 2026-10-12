@@ -5,6 +5,7 @@ import {
   MAINTENANCE_CATEGORIES,
 } from "@/lib/maintenance/types";
 import { statusLabel } from "@/lib/status/statusTone";
+import SearchInput from "@/components/ui/SearchInput";
 import { inputClass } from "./formFields";
 import { STATUS_OPTIONS } from "./presentation";
 
@@ -19,12 +20,14 @@ export interface MaintenanceFilterValues {
 export default function MaintenanceFilters({
   values,
   onSearch,
+  onClearSearch,
   onCategory,
   onStatus,
   onMileageOnly,
 }: {
   values: MaintenanceFilterValues;
   onSearch: (value: string) => void;
+  onClearSearch: () => void;
   onCategory: (value: string) => void;
   onStatus: (value: string) => void;
   onMileageOnly: (value: boolean) => void;
@@ -35,13 +38,13 @@ export default function MaintenanceFilters({
     >
       <label className="grid gap-1 text-sm font-medium">
         <span>Vehicle, model or CCE</span>
-        <input
-          type="search"
+        <SearchInput
+          inputSize="md"
           maxLength={100}
           value={values.search}
           onChange={(event) => onSearch(event.target.value)}
-          className={inputClass}
-          placeholder="Search vehicles"
+          onClear={onClearSearch}
+          placeholder="Plate, model or CCE"
         />
       </label>
       <label className="grid gap-1 text-sm font-medium">

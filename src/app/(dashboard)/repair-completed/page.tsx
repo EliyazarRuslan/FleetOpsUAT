@@ -10,7 +10,7 @@ import Button from '@/components/ui/Button';
 import ExportButton from '@/components/ui/ExportButton';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PlateCell, rowToggleProps } from '@/components/ui/table';
+import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 
 interface AccidentRow {
@@ -114,7 +114,7 @@ export default function RepairCompletedPage() {
       <PageHeader
         title="Repair Completed"
         description={`${meta.total.toLocaleString()} cases`}
-        actions={<ExportButton items={[{ type: 'repair-completed', label: 'Repair Completed' }]} />}
+        actions={<ExportButton items={[{ type: 'repair-completed', label: 'Repair-completed cases' }]} rowCount={data && !search ? meta.total : undefined} />}
       />
 
       <div className="card overflow-hidden">
@@ -195,14 +195,13 @@ export default function RepairCompletedPage() {
                     return (
                       <Fragment key={r.id}>
                         <tr
-                          className={`cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
-                          {...rowToggleProps(isExpanded, () => setExpandedId(isExpanded ? null : r.id))}
+                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                          {...rowClickProps(() => setExpandedId(isExpanded ? null : r.id))}
                         >
                           <td className="px-4 py-2.5">
-                            <span className="flex items-center gap-1.5">
-                              <svg aria-hidden className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                            <RowExpandButton expanded={isExpanded} onToggle={() => setExpandedId(isExpanded ? null : r.id)} label={r.vehicleNumber || 'case'}>
                               <PlateCell plate={r.vehicleNumber} className="font-bold" />
-                            </span>
+                            </RowExpandButton>
                           </td>
                           <td className="px-4 py-2.5 text-xs tabular-nums whitespace-nowrap text-neutral-600">{r.mxAccidentNo || '—'}</td>
                           <td className="px-4 py-2.5 text-neutral-700 font-medium">{r.cce || '—'}</td>

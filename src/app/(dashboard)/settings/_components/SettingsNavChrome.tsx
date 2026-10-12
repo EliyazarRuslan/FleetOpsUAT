@@ -1,5 +1,6 @@
 'use client';
 
+import { tablistKeyDown } from '@/components/ui/tabs';
 import { GROUP_LABEL, GROUP_ORDER, type SettingsNavItem } from './settingsNav';
 
 /* The three responsive faces of the Settings section switcher:
@@ -101,6 +102,9 @@ export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                data-tab-id={item.id}
+                onKeyDown={tablistKeyDown(items.map((i) => i.id), activeId, onSelect)}
                 onClick={() => onSelect(item.id)}
                 className={`snap-start shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-charcoal text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}
               >

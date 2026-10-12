@@ -23,19 +23,20 @@ const FLEET_LISTING_PAGE_SIZE = 200;
 
 // "New Vehicle" modal fields — POST /api/fleet contract.
 const FLEET_CREATE_FIELDS: CreateFieldDef[] = [
-  { key: 'vehicleNo', label: 'Vehicle No', required: true },
-  { key: 'customerName', label: 'Customer Name' },
+  // A new vehicle is by definition not in the fleet list yet, so the plate stays free text.
+  { key: 'vehicleNo', label: 'Vehicle plate', required: true, placeholder: 'e.g. SBA1234A' },
+  { key: 'customerName', label: 'Customer', type: 'lookup', lookup: 'customer', placeholder: 'Search customer' },
   { key: 'model', label: 'Model' },
-  { key: 'vehicleType', label: 'Vehicle Type' },
-  { key: 'typeOfVehicle', label: 'Type of Vehicle' },
-  { key: 'workshop', label: 'Workshop' },
-  { key: 'salesman', label: 'Salesman' },
-  { key: 'cceCustomer', label: 'CCE Customer' },
-  { key: 'backupCce', label: 'Backup CCE' },
-  { key: 'regDate', label: 'Reg Date', type: 'date' },
-  { key: 'contractStartDate', label: 'Contract Start', type: 'date' },
-  { key: 'contractEndDate', label: 'Contract End', type: 'date' },
-  { key: 'userRemarks', label: 'User Remarks' },
+  { key: 'vehicleType', label: 'Vehicle type', type: 'lookup', lookup: 'vehicleType', placeholder: 'PV, CV or BV' },
+  { key: 'typeOfVehicle', label: 'Type of vehicle' },
+  { key: 'workshop', label: 'Workshop', type: 'lookup', lookup: 'workshop', placeholder: 'Search workshop' },
+  { key: 'salesman', label: 'Salesperson', type: 'lookup', lookup: 'salesperson', placeholder: 'Search salesperson' },
+  { key: 'cceCustomer', label: 'Customer CCE', type: 'lookup', lookup: 'cce', placeholder: 'Search CCE' },
+  { key: 'backupCce', label: 'Backup CCE', type: 'lookup', lookup: 'cce', placeholder: 'Search CCE' },
+  { key: 'regDate', label: 'Registration date', type: 'date' },
+  { key: 'contractStartDate', label: 'Contract start', type: 'date' },
+  { key: 'contractEndDate', label: 'Contract end', type: 'date' },
+  { key: 'userRemarks', label: 'User remarks' },
 ];
 
 interface FleetQueryInput {
@@ -172,7 +173,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
       />
 
       <CreateVehicleModal
-        title="New vehicle"
+        title="Add vehicle"
         endpoint="/api/fleet"
         fields={FLEET_CREATE_FIELDS}
         open={showCreate}

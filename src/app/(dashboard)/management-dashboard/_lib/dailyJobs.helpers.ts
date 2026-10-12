@@ -29,9 +29,18 @@ export function totalsOf(buckets: readonly JobsBucket[]): JobsTotals {
   return totals;
 }
 
-/** Chart rows: a bucket with nothing created has no rate, so its % keys become null and the lines skip it. */
+/**
+ * Chart rows: a rate with a zero denominator is null, so the line shows a gap
+ * instead of a false 0 %. Completion divides by created − cancelled; the
+ * failed and cancelled rates divide by created.
+ */
 export function overviewRows(buckets: readonly JobsBucket[]): Array<Omit<JobsBucket, 'completionPct' | 'failedPct' | 'cancelledPct'> & { completionPct: number | null; failedPct: number | null; cancelledPct: number | null }> {
-  return buckets.map((b) => (b.created > 0 ? b : { ...b, completionPct: null, failedPct: null, cancelledPct: null }));
+  return buckets.map((b) => ({
+    ...b,
+    completionPct: b.created - b.cancelled > 0 ? b.completionPct : null,
+    failedPct: b.created > 0 ? b.failedPct : null,
+    cancelledPct: b.created > 0 ? b.cancelledPct : null,
+  }));
 }
 
 /** True when at least one period created a job — otherwise there is no rate to plot. */

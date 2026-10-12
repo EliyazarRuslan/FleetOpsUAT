@@ -58,7 +58,7 @@ export default function SearchToolbar({
         </div>
 
         <ExportButton
-          items={[{ type: 'command-center', label: 'Command Center Jobs' }]}
+          items={[{ type: 'command-center', label: 'Command Center jobs' }]}
           disabled={!canExport}
           title={canExport ? undefined : 'Not permitted for your role'}
         />

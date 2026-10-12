@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
 import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
@@ -226,23 +226,14 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
   const hasQuery = debouncedQuery.trim().length >= 2;
 
   return (
-    <Dialog
-      isOpen={isOpen}
+    <Modal
+      open={isOpen}
       onClose={onClose}
-      variant="modal"
       size="xl"
-      ariaLabel="Replacement History"
-      header={
-        <div>
-          <p className="label-section text-neutral-400">Replacement Pool</p>
-          <h2 className="text-lg font-semibold text-charcoal">Replacement History</h2>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            Track the full chain of replacement vehicles assigned to a customer
-          </p>
-        </div>
-      }
+      title="View replacement history"
+      description="The full chain of replacement vehicles assigned to a customer."
     >
-      <div className="px-6 py-4 space-y-4">
+      <div className="space-y-4">
         {/* Search */}
         <div>
           <label htmlFor="replacement-history-search" className="label-section text-neutral-400">Search by customer or vehicle</label>
@@ -303,6 +294,6 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
           </div>
         )}
       </div>
-    </Dialog>
+    </Modal>
   );
 }

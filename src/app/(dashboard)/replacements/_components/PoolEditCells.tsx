@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { fmtDate } from '@/lib/format/date';
 import { NO_EDIT_TITLE } from './poolTypes';
+import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 /** Coerce a stored date value to a `yyyy-mm-dd` string for `<input type="date">`. */
 function toDateInputValue(v: string | null): string {
@@ -20,7 +21,7 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title={NO_EDIT_TITLE}
         className={variant === 'box'
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500'
@@ -35,7 +36,7 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
     return (
       <input
         ref={(el) => { el?.focus(); }}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
@@ -70,7 +71,7 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title={NO_EDIT_TITLE}
         className={variant === 'box'
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500'
@@ -86,7 +87,7 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
       <input
         type="date"
         ref={(el) => { el?.focus(); }}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); }}
@@ -120,7 +121,7 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title={NO_EDIT_TITLE}
         className={variant === 'box'
           ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500'
@@ -135,7 +136,7 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
     return (
       <textarea
         ref={(el) => { el?.focus(); }}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}

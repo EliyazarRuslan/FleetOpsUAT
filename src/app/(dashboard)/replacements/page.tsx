@@ -364,7 +364,7 @@ function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFil
       )}
 
       <CreateVehicleModal
-        title="New Vehicle"
+        title="Add replacement vehicle"
         endpoint="/api/fleet/replacements"
         fields={CREATE_FIELDS}
         open={createOpen}
@@ -462,7 +462,6 @@ function CombinedPageInner() {
         description="Replacement pool, availability registers and the standby list"
         actions={
           <ExportButton
-            label="Export"
             items={[{ type: 'replacements', label: 'Replacement pool' }]}
             disabled={!canExport}
             title={canExport ? undefined : 'Not permitted for your role'}

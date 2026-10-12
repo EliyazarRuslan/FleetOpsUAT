@@ -1,7 +1,7 @@
 'use client';
 
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PLATE_COL, PlateCell, TD, TH, TruncCell, visibleColumns } from '@/components/ui/table';
+import { PLATE_COL, PlateCell, RowExpandButton, RowOpenButton, TD, TH, TruncCell, rowClickProps, visibleColumns } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import CceText from '@/components/fleet/CceText';
 import { cceLabel, cleanCce } from '@/components/fleet/cceDisplay';
@@ -55,29 +55,21 @@ interface DesktopTableProps extends RowsProps {
   onSort: (key: string) => void;
 }
 
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg className={cn('size-3 shrink-0 text-neutral-400 transition-transform', open && 'rotate-90')} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-    </svg>
-  );
-}
-
 /** Caps for the long text cells: tight below xl, roomier as the card widens. */
 const TEXT_CAP = 'max-w-[8rem] xl:max-w-[11rem] 2xl:max-w-[16rem]';
 
-function VehicleCell({ v, open }: { v: FleetVehicle; open: boolean }) {
+/** Plate (opens the detail drawer) + type badge; no chevron, nothing expands in place. */
+function VehicleCell({ v, onOpen }: { v: FleetVehicle; onOpen: () => void }) {
   return (
     <>
       {/* Wraps the type badge under the plate when the column is narrow. */}
       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        <span className="flex items-center gap-1.5">
-          <Chevron open={open} />
+        <RowOpenButton onOpen={onOpen} label={s(v.vehicleNumber) || 'vehicle'}>
           <PlateCell plate={s(v.vehicleNumber)} className="font-semibold" />
-        </span>
+        </RowOpenButton>
         {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
       </span>
-      {s(v.model) && <TruncCell text={s(v.model)} className={cn(BELOW_WIDE, 'mt-0.5 max-w-[8rem] pl-[18px] text-xs text-neutral-500 xl:max-w-[11rem]')} />}
+      {s(v.model) && <TruncCell text={s(v.model)} className={cn(BELOW_WIDE, 'mt-0.5 max-w-[8rem] text-xs text-neutral-500 xl:max-w-[11rem]')} />}
     </>
   );
 }
@@ -114,9 +106,9 @@ function DispatchFor({ v, mode }: { v: FleetVehicle; mode: 'fleet' | 'idle' }) {
 }
 
 /** One desktop cell, by column key. */
-function FleetCell({ col, v, open, dispatchMode }: { col: FleetColumn; v: FleetVehicle; open: boolean; dispatchMode: 'fleet' | 'idle' }) {
+function FleetCell({ col, v, onOpen, dispatchMode }: { col: FleetColumn; v: FleetVehicle; onOpen: () => void; dispatchMode: 'fleet' | 'idle' }) {
   switch (col.key) {
-    case 'vehicle': return <td className={cn(TD, PLATE_COL)}><VehicleCell v={v} open={open} /></td>;
+    case 'vehicle': return <td className={cn(TD, PLATE_COL)}><VehicleCell v={v} onOpen={onOpen} /></td>;
     case 'customer': return <td className={cn(TD, 'text-neutral-700')}><CustomerCell v={v} /></td>;
     case 'model': return <td className={cn(TD, col.className, 'text-neutral-700')}><TruncCell text={s(v.model)} /></td>;
     case 'cce': return <td className={cn(TD, 'font-medium text-neutral-700')}><CceCell v={v} /></td>;
@@ -128,20 +120,13 @@ function FleetCell({ col, v, open, dispatchMode }: { col: FleetColumn; v: FleetV
 }
 
 function FleetRow({ v, cols, isExpanded, onExpand, dispatchMode }: Pick<RowsProps, 'onExpand' | 'dispatchMode'> & { v: FleetVehicle; cols: FleetColumn[]; isExpanded: boolean }) {
-  const toggle = () => onExpand(isExpanded ? null : v.id);
+  const open = () => onExpand(v.id);
   return (
       <tr
         className={cn('cursor-pointer transition-colors', isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30')}
-        tabIndex={0}
-        aria-haspopup="dialog"
-        aria-label={`${s(v.vehicleNumber)} — open details`}
-        onClick={toggle}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
-        }}
+        {...rowClickProps(open)}
       >
-        {cols.map((col) => <FleetCell key={col.key} col={col} v={v} open={isExpanded} dispatchMode={dispatchMode} />)}
+        {cols.map((col) => <FleetCell key={col.key} col={col} v={v} onOpen={open} dispatchMode={dispatchMode} />)}
       </tr>
   );
 }
@@ -180,22 +165,14 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
           <div
             key={v.id}
             className="px-4 py-3 space-y-1 cursor-pointer hover:bg-neutral-50/50 min-h-[44px]"
-            onClick={() => onExpand(expandedId === v.id ? null : v.id)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onExpand(expandedId === v.id ? null : v.id);
-              }
-            }}
-            role="button"
-            tabIndex={0}
-            aria-expanded={expandedId === v.id}
+            {...rowClickProps(() => onExpand(expandedId === v.id ? null : v.id))}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
-                  <svg className={`size-3 text-neutral-400 transition-transform shrink-0 ${expandedId === v.id ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                  <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{s(v.vehicleNumber)}</span>
+                  <RowExpandButton expanded={expandedId === v.id} onToggle={() => onExpand(expandedId === v.id ? null : v.id)} label={s(v.vehicleNumber) || 'vehicle'}>
+                    <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{s(v.vehicleNumber)}</span>
+                  </RowExpandButton>
                   {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
                 </span>
                 <p className="mt-0.5 truncate text-xs text-neutral-500" title={s(v.customerName)}>{s(v.customerName) || '—'}</p>

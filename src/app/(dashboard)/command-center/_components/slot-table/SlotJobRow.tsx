@@ -1,9 +1,8 @@
 'use client';
 
-import { rowToggleProps } from '@/components/ui/table/rowToggle';
 import { Fragment } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { TruncCell } from '@/components/ui/table';
+import { RowExpandButton, TruncCell, rowClickProps } from '@/components/ui/table';
 import type { ChainSummary } from '@/lib/replacementChain';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import type { DetailingJob, SendTarget } from '../../_lib/types';
@@ -32,13 +31,14 @@ interface SlotJobRowProps {
   setSendTarget: (t: SendTarget | null) => void;
 }
 
-function VehicleCell({ job, expanded }: { job: DetailingJob; expanded: boolean }) {
+function VehicleCell({ job, expanded, onToggle }: { job: DetailingJob; expanded: boolean; onToggle: () => void }) {
   const carried = carriedBadge(job);
   return (
-    <span className="flex items-start gap-1.5">
-      <svg className={`mt-1 size-3 shrink-0 text-neutral-400 transition-transform ${expanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-      <span className="min-w-0 leading-tight">
-        <span className="block whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{s(job.vehicleNumber) || '—'}</span>
+    <span className="block leading-tight">
+      <RowExpandButton expanded={expanded} onToggle={onToggle} label={s(job.vehicleNumber) || 'job'}>
+        <span className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{s(job.vehicleNumber) || '—'}</span>
+      </RowExpandButton>
+      <span className="block min-w-0 pl-[18px]">
         {s(job.vehicleModel) && <TruncCell text={s(job.vehicleModel)} className="max-w-[9rem] text-xs text-neutral-500" />}
         {carried && (
           <span title={carried.title} className="mt-0.5 inline-block">
@@ -81,14 +81,14 @@ export default function SlotJobRow(props: SlotJobRowProps) {
   return (
     <Fragment>
       <tr
-        className={`cursor-pointer text-sm transition-colors ${freshCls} ${needsYouClass(j, slotKey, needsYouFilter)} ${taskRowClass(j, expanded)}`} {...rowToggleProps(expanded, onToggle)}
+        className={`cursor-pointer text-sm transition-colors ${freshCls} ${needsYouClass(j, slotKey, needsYouFilter)} ${taskRowClass(j, expanded)}`} {...rowClickProps(onToggle)}
       >
         <td className={`${TD} text-neutral-700`}>
           {s(j.jobPic) ? <TruncCell text={s(j.jobPic)} className="max-w-[8rem] xl:max-w-[10rem]" /> : <span className="text-neutral-300">—</span>}
           {/* Essential view below 2xl: the Job time column is hidden, the time stacks here. */}
           {s(j.jobTime) && <span data-essential-stack className="block whitespace-nowrap text-xs tabular-nums text-neutral-500 2xl:hidden">{s(j.jobTime)}</span>}
         </td>
-        <td className={`${TD} min-w-[7.5rem]`}><VehicleCell job={j} expanded={expanded} /></td>
+        <td className={`${TD} min-w-[7.5rem]`}><VehicleCell job={j} expanded={expanded} onToggle={onToggle} /></td>
         <td className={`${TD} text-neutral-600`}><CompanyCell job={j} /></td>
         <td className={`${TD} hidden text-neutral-600 lg:table-cell`}><ScopeCell job={j} /></td>
         <td className={`${TD} hidden text-neutral-600 lg:table-cell`}><WorkshopCell job={j} /></td>

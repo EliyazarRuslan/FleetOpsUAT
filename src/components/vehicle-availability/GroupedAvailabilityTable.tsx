@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PlateCell } from '@/components/ui/table';
+import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { daysOutClass, displayDate, displayText } from './helpers';
 import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
@@ -366,35 +366,16 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                               ? `cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`
                               : 'transition-colors hover:bg-[var(--color-muted-bg)]'
                           }
-                          onClick={expandable ? () => toggleRow(r.id) : undefined}
-                          onKeyDown={
-                            expandable
-                              ? (e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    toggleRow(r.id);
-                                  }
-                                }
-                              : undefined
-                          }
-                          tabIndex={expandable ? 0 : undefined}
+                          {...(expandable ? rowClickProps(() => toggleRow(r.id)) : {})}
                         >
                           <td className="px-3 py-2.5">
-                            <span className="flex items-center gap-1.5">
-                              {expandable && (
-                                <svg
-                                  className={`size-3 shrink-0 text-neutral-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
-                                  fill="none"
-                                  viewBox="0 0 24 24"
-                                  stroke="currentColor"
-                                  strokeWidth={2}
-                                  aria-hidden
-                                >
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                                </svg>
-                              )}
+                            {expandable ? (
+                              <RowExpandButton expanded={isExpanded} onToggle={() => toggleRow(r.id)} label={r.vehicleNo || 'vehicle'}>
+                                <PlateCell plate={r.vehicleNo} className="font-semibold" />
+                              </RowExpandButton>
+                            ) : (
                               <PlateCell plate={r.vehicleNo} className="font-semibold" />
-                            </span>
+                            )}
                             {/* Below 1400px the Model column is hidden; the model stacks here. */}
                             {r.makeModel?.trim() && (
                               <span

@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import { escapeHtml, fleetMarkerLabel, incidentMarkerLabel, type FleetLabelInput } from './markerLabels';
 
 const INCIDENT_EMOJI: Record<string, string> = {
   'Accident': '💥',
@@ -15,7 +16,7 @@ export function incidentIcon(type: string): L.DivIcon {
   const emoji = INCIDENT_EMOJI[type] ?? '⚠️';
   return L.divIcon({
     className: '',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:#fff;border:2px solid #dc2626;box-shadow:0 1px 4px rgba(0,0,0,.3);font-size:14px;line-height:1">${emoji}</div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:var(--color-surface-raised);border:2px solid var(--status-danger-fg);box-shadow:var(--shadow-raised);font-size:14px;line-height:1"><span class="sr-only">${escapeHtml(incidentMarkerLabel(type))}</span><span aria-hidden="true">${emoji}</span></div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   });
@@ -23,17 +24,27 @@ export function incidentIcon(type: string): L.DivIcon {
 
 export const CAMERA_ICON = L.divIcon({
   className: '',
-  html: `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:#1f2937;box-shadow:0 1px 3px rgba(0,0,0,.3);font-size:11px;line-height:1">📷</div>`,
+  html: `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:var(--color-charcoal);box-shadow:var(--shadow-raised);font-size:11px;line-height:1"><span class="sr-only">Traffic camera</span><span aria-hidden="true">📷</span></div>`,
   iconSize: [22, 22],
   iconAnchor: [11, 11],
 });
 
-export function fleetIcon(vehicle: string | null, stale: boolean): L.DivIcon {
-  const label = vehicle?.trim() ? vehicle.trim().replace(/\s+/g, '').slice(-4).toUpperCase() : '🚗';
+/**
+ * Field-staff marker: a dot on the exact position with a visible label
+ * (plate · driver) beside it, and the full detail for screen readers. Stale
+ * positions turn slate instead of fading, so the label keeps its contrast.
+ */
+export function fleetIcon(input: FleetLabelInput): L.DivIcon {
+  const { text, aria } = fleetMarkerLabel(input);
+  const fill = input.stale ? 'var(--color-neutral-500)' : 'var(--status-info-fg)';
   return L.divIcon({
     className: '',
-    html: `<div style="display:flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 4px;border-radius:9999px;background:#1d4ed8;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);color:#fff;font-size:9px;font-weight:700;line-height:1;letter-spacing:.02em;opacity:${stale ? 0.5 : 1}">${label}</div>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 15],
+    html: `<div style="position:absolute;left:0;top:0;transform:translate(-7px,-50%);display:flex;align-items:center;gap:4px;white-space:nowrap">`
+      + `<span aria-hidden="true" style="width:14px;height:14px;flex:none;border-radius:9999px;background:${fill};border:2px solid var(--color-surface-raised);box-shadow:var(--shadow-raised)"></span>`
+      + `<span class="sr-only">${escapeHtml(aria)}</span>`
+      + `<span aria-hidden="true" style="padding:1px 6px;border-radius:9999px;background:${fill};color:var(--color-surface-raised);font-size:12px;font-weight:600;line-height:18px;font-variant-numeric:tabular-nums;box-shadow:var(--shadow-raised)">${escapeHtml(text)}</span>`
+      + `</div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
   });
 }

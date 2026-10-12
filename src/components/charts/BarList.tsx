@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { CHART } from './chart-tokens';
+import { hasChartData } from './theme';
+import ChartEmpty from './ChartEmpty';
 
 export interface BarListProps {
   items: { label: string; count: number }[];
@@ -18,6 +20,7 @@ export default function BarList({ items, colorFn, valueFormat }: BarListProps) {
   const [hover, setHover] = useState<string | null>(null);
   const max = Math.max(...items.map((i) => i.count), 1);
   const total = items.reduce((sum, i) => sum + i.count, 0);
+  if (!hasChartData(items, ['count'])) return <ChartEmpty height={120} />;
 
   return (
     // react-doctor-disable-next-line react-doctor/no-redundant-roles -- explicit role="list" restores semantics Safari/VoiceOver strips when list-style is removed (Tailwind preflight)
@@ -36,7 +39,7 @@ export default function BarList({ items, colorFn, valueFormat }: BarListProps) {
               <dd className="shrink-0 pl-3 text-neutral-500 tabular-nums">
                 {valueFormat ? valueFormat(item.count) : item.count}
                 {isHover && total > 0 && (
-                  <span className="ml-1.5 text-neutral-400">· {Math.round((item.count / total) * 100)}%</span>
+                  <span className="ml-1.5">· {Math.round((item.count / total) * 100)}%</span>
                 )}
               </dd>
             </dl>

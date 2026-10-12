@@ -9,6 +9,8 @@ import { sectionOptions as registerSectionOptions } from './accidentLabels';
 interface FilterOption {
   label: string;
   value: string;
+  /** Rows per option, shown right-aligned in the menu. */
+  count?: number;
 }
 
 interface AccidentFiltersProps {
@@ -67,6 +69,7 @@ export default function AccidentFilters({
         options={[{ label: 'All CCEs', value: '' }, ...cceOptions]}
         value={cce}
         onChange={(e) => onCceChange(e.target.value)}
+        hideWhenFewerThan={2}
         className="sm:w-44"
       />
       <Select
@@ -74,6 +77,7 @@ export default function AccidentFilters({
         options={[{ label: 'All claim types', value: '' }, ...claimTypeOptions]}
         value={claimType}
         onChange={(e) => onClaimTypeChange(e.target.value)}
+        hideWhenFewerThan={2}
         className="sm:w-44"
       />
       {hasActiveFilters && (

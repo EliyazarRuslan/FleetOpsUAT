@@ -4,7 +4,6 @@ import { fmtDate } from '@/lib/format/date';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { poolDaysOutClass } from '@/components/replacements/daysOut';
-import { ExpandChevron } from './PoolRowCells';
 import { NO_EDIT_TITLE, s, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
 interface PoolMobileAssignActionProps {
@@ -44,8 +43,7 @@ function PoolMobileAssignAction({ v, assignVehicle, canAssign, alreadyAssigned, 
 }
 
 function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
-  const { assignVehicle, assigningId, onAssign, canEdit, expandedId, onToggleExpanded } = row;
-  const isExpanded = expandedId === v.id;
+  const { assignVehicle, assigningId, onAssign, canEdit, onToggleExpanded } = row;
   const isAssigning = assigningId === v.id;
   // Assign-mode row gates: `canAssign` here is the per-row "can this vehicle
   // take the assignment" flag (not the module permission).
@@ -56,14 +54,13 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
     <div>
       <button
         type="button"
-        onClick={() => onToggleExpanded(isExpanded ? null : v.id)}
+        onClick={() => onToggleExpanded(v.id)}
         className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-[-2px]"
-        aria-expanded={isExpanded}
+        aria-haspopup="dialog"
       >
         {/* Top row: vehicle + status */}
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <ExpandChevron isExpanded={isExpanded} />
             <span className="whitespace-nowrap font-semibold text-sm tabular-nums text-charcoal">{v.vehicle}</span>
           </div>
           <StatusBadge status={v.status} className="shrink-0" />

@@ -1,73 +1,81 @@
 'use client';
 
-import VehicleNumberField from '../VehicleNumberField';
-import { CARD_CLS, INPUT_CLS, LABEL_CLS, REQ_MARK, TEXTAREA_CLS, type FormSectionProps } from './formStyles';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
+import FormField from '@/components/ui/form/FormField';
+import { REPLACEMENT_DETAIL_KEYS, showReplacementDetails } from '../../_lib/jobFormFields';
+import JobTextField from './JobTextField';
+import { CARD_CLS, type FormSectionProps } from './formStyles';
 
 export type LookupState = 'idle' | 'loading' | 'hit' | 'miss';
 
 interface VehicleSectionProps extends FormSectionProps {
-  lookupState: LookupState;
-  /** Fleet autofill — fired on plate pick and on leaving the plate field. */
-  onLookup: (plate: string) => void;
+  lookupState?: LookupState;
+  /** Fleet autofill — fired when a plate is picked (Add job only). */
+  onLookup?: (plate: string) => void;
 }
 
-/** Vehicle card: plate (with fleet lookup), model, replacement decision + details. */
-export default function VehicleSection({ form, set, lookupState, onLookup }: VehicleSectionProps) {
+const LOOKUP_HINT: Record<LookupState, string | undefined> = {
+  idle: undefined,
+  loading: 'Looking up fleet record…',
+  hit: 'Fleet record found. Details filled in.',
+  miss: 'No fleet record for this plate.',
+};
+
+/** Vehicle card: plate (fleet lookup), model, replacement decision, then replacement details after "Yes". */
+export default function VehicleSection({ form, set, lookupState = 'idle', onLookup, mode = 'create', idPrefix = 'cj' }: VehicleSectionProps) {
+  const id = (k: string) => `${idPrefix}-${k}`;
+  const showDetails = showReplacementDetails(mode, form);
   return (
-    <section className={CARD_CLS} aria-labelledby="sec-vehicle">
-      <p className="crm-caption">Section</p>
-      <h3 id="sec-vehicle" className="crm-heading mt-1">Vehicle</h3>
+    <section className={CARD_CLS} aria-labelledby={id('sec-vehicle')}>
+      <h3 id={id('sec-vehicle')} className="crm-heading">Vehicle</h3>
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-vehicleNumber">Vehicle Number {REQ_MARK}</label>
-          <VehicleNumberField
-            id="cj-vehicleNumber"
-            value={form.vehicleNumber || ''}
-            onChange={(v) => set('vehicleNumber', v)}
-            onPick={(plate) => onLookup(plate)}
-            onBlur={(v) => onLookup(v)}
-            placeholder="e.g. SNU8247B"
-            inputCls={INPUT_CLS}
-            required
-          />
-          {lookupState === 'loading' && <p className="mt-1 text-xs text-neutral-400">Looking up fleet record…</p>}
-          {lookupState === 'hit' && <p className="mt-1 text-xs text-emerald-600">Fleet record found — details filled in.</p>}
-          {lookupState === 'miss' && <p className="mt-1 text-xs text-neutral-400">No fleet record for this plate.</p>}
-        </div>
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-vehicleModel">Vehicle Model</label>
-          <input id="cj-vehicleModel" value={form.vehicleModel || ''} onChange={(e) => set('vehicleModel', e.target.value)} className={INPUT_CLS} />
-        </div>
-        <div>
-          <span className={LABEL_CLS} id="cj-replacementDecision-label">Repl. Vehicle{REQ_MARK}</span>
-          <ReplacementDecisionToggle decision={form.replacementDecision} set={set} />
-        </div>
-        <div className="sm:col-span-2">
-          <label className={LABEL_CLS} htmlFor="cj-vehReplRemarks">Veh Repl Remarks</label>
-          <textarea
-            id="cj-vehReplRemarks"
-            value={form.vehReplRemarks || ''}
-            onChange={(e) => set('vehReplRemarks', e.target.value)}
-            rows={2}
-            maxLength={500}
-            placeholder="Notes about the replacement vehicle"
-            className={TEXTAREA_CLS}
-          />
-        </div>
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-replacementVehicleModel">Replacement Model</label>
-          <input id="cj-replacementVehicleModel" value={form.replacementVehicleModel || ''} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={INPUT_CLS} />
-        </div>
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-backToBack">Back-To-Back</label>
-          <input id="cj-backToBack" value={form.backToBack || ''} onChange={(e) => set('backToBack', e.target.value)} className={INPUT_CLS} />
-        </div>
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-rplVehLocation">Rpl Veh Location</label>
-          <input id="cj-rplVehLocation" value={form.rplVehLocation || ''} onChange={(e) => set('rplVehLocation', e.target.value)} className={INPUT_CLS} />
-        </div>
+        {/* A plate outside the fleet list is accepted only via the explicit "Use 'x'" row. */}
+        <LookupCombobox
+          kind="plate"
+          id={id('vehicleNumber')}
+          label="Vehicle plate"
+          required
+          allowFreeText
+          freeTextLabel={(q) => `Use '${q}' (not in fleet list)`}
+          value={form.vehicleNumber || ''}
+          onChange={(v) => { set('vehicleNumber', v); onLookup?.(v); }}
+          placeholder="Search plate, e.g. SNU8247B"
+          hint={LOOKUP_HINT[lookupState]}
+        />
+        <JobTextField id={id('vehicleModel')} label="Vehicle model" value={form.vehicleModel} onChange={(v) => set('vehicleModel', v)} />
+        {mode === 'create' ? (
+          <FormField label="Replacement vehicle" labelId={id('replacementDecision-label')} required>
+            <ReplacementDecisionToggle decision={form.replacementDecision} set={set} labelId={id('replacementDecision-label')} />
+          </FormField>
+        ) : (
+          <p className="self-end text-xs text-neutral-500 sm:col-span-2">
+            The replacement vehicle itself is assigned or removed on the job row.
+          </p>
+        )}
+        {showDetails && <ReplacementDetails form={form} set={set} id={id} />}
       </div>
     </section>
+  );
+}
+
+/** Replacement fields — only once a replacement is needed. */
+function ReplacementDetails({ form, set, id }: Pick<FormSectionProps, 'form' | 'set'> & { id: (k: string) => string }) {
+  return (
+    <>
+      <JobTextField
+        id={id('vehReplRemarks')}
+        label="Replacement remarks"
+        multiline
+        maxLength={500}
+        placeholder="Notes about the replacement vehicle"
+        value={form.vehReplRemarks}
+        onChange={(v) => set('vehReplRemarks', v)}
+        className="sm:col-span-2"
+      />
+      <JobTextField id={id('replacementVehicleModel')} label="Replacement model" value={form.replacementVehicleModel} onChange={(v) => set('replacementVehicleModel', v)} />
+      <JobTextField id={id('backToBack')} label="Back-to-back" value={form.backToBack} onChange={(v) => set('backToBack', v)} />
+      <JobTextField id={id('rplVehLocation')} label="Replacement vehicle location" value={form.rplVehLocation} onChange={(v) => set('rplVehLocation', v)} />
+    </>
   );
 }
 
@@ -76,12 +84,12 @@ export default function VehicleSection({ form, set, lookupState, onLookup }: Veh
  * replacement needed (assign happens later on the job row); No = no
  * replacement. MANDATORY — the submit gate blocks until one side is picked.
  */
-function ReplacementDecisionToggle({ decision, set }: { decision: string | undefined; set: FormSectionProps['set'] }) {
+function ReplacementDecisionToggle({ decision, set, labelId }: { decision: string | undefined; set: FormSectionProps['set']; labelId: string }) {
   return (
     <div className="flex h-9 items-center gap-2">
       <div
         role="group"
-        aria-labelledby="cj-replacementDecision-label"
+        aria-labelledby={labelId}
         className="inline-flex h-full overflow-hidden rounded-lg border border-neutral-200"
       >
         <button
@@ -95,7 +103,11 @@ function ReplacementDecisionToggle({ decision, set }: { decision: string | undef
         </button>
         <button
           type="button"
-          onClick={() => set('replacementDecision', decision === 'NONE' ? '' : 'NONE')}
+          onClick={() => {
+            // "No" hides the replacement fields, so drop what was typed there.
+            if (decision !== 'NONE') REPLACEMENT_DETAIL_KEYS.forEach((k) => set(k, ''));
+            set('replacementDecision', decision === 'NONE' ? '' : 'NONE');
+          }}
           aria-pressed={decision === 'NONE'}
           title="No replacement needed"
           className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal ${decision === 'NONE' ? 'bg-charcoal text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}

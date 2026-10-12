@@ -70,6 +70,11 @@ interface InspectionsResponse {
 }
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter draft/applied pairs are independent (draft updates per keystroke, applied on submit); reducer would couple unrelated update timing
+/** Rows the (unfiltered) export would hold — known only for an unfiltered, loaded list. */
+function unfilteredTotal(data: InspectionsResponse | undefined, filtered: boolean): number | undefined {
+  return data && !filtered ? data.data.pagination.total : undefined;
+}
+
 export default function InspectionsPage() {
   const router = useRouter();
   // TODO: refactor to useReducer (9 useState — filter draft/applied pairs are related)
@@ -225,7 +230,7 @@ export default function InspectionsPage() {
         title="Inspections"
         actions={
           <>
-            <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} />
+            <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} rowCount={unfilteredTotal(data, hasActiveFilters)} />
             <Button onClick={() => setShowCreate(true)}>New inspection</Button>
           </>
         }

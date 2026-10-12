@@ -225,7 +225,7 @@ export default function SelfCollectPage() {
             ? 'Loading…'
             : `${merged.length} jobs • ${readyCount} ready for collection • ${pickedCount} picked up`
         }
-        actions={<ExportButton items={[{ type: 'self-collect', label: 'Self-Collect Jobs' }]} />}
+        actions={<ExportButton items={[{ type: 'self-collect', label: 'Self-collect jobs' }]} />}
       />
 
       {isError ? (

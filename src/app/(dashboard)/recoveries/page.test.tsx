@@ -106,7 +106,9 @@ it('opens the case detail in a drawer outside the table scroller, with its actio
   fireEvent.click(within(table).getByRole('row', { name: 'Open case for SBA1111A' }));
   const drawer = await screen.findByRole('dialog', { name: 'Recovery case SBA1111A' });
   expect(table.contains(drawer)).toBe(false);
-  expect(within(drawer).getByRole('button', { name: 'Close case' })).toBeTruthy();
-  expect(within(drawer).getByRole('button', { name: 'Exchange voucher' })).toBeTruthy();
+  expect(within(drawer).getByRole('button', { name: 'Close case for SBA1111A' })).toBeTruthy();
+  // Exchange voucher sits behind the header's "⋮" menu.
+  fireEvent.click(within(drawer).getByRole('button', { name: 'More actions for SBA1111A' }));
+  expect(screen.getByRole('menuitem', { name: 'Exchange voucher' })).toBeTruthy();
   expect(within(drawer).getAllByText('Unclaimed').length).toBeGreaterThan(0);
 });

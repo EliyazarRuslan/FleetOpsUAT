@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useOverlay } from '@/components/providers/useOverlay';
+import { useModalOpen } from './useModalOpen';
+import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
 
 interface ChatMessage {
   id: string;
@@ -42,9 +44,19 @@ function loadPersistedMessages(): ChatMessage[] {
   }
 }
 
+/**
+ * The app's one assistant chat: a floating bubble on every dashboard page that
+ * opens a non-modal panel. Use this rather than a page-level chat tab. The
+ * dashboard layout reserves `--floating-bubble-clearance` at the bottom of the
+ * page so it never covers pagination or export buttons, and it steps aside
+ * while any modal or drawer is open so it never covers their buttons.
+ */
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- 4 useStates control unrelated concerns (input, messages, loading, error); each with own update source
 export default function ChatBubble() {
   const { activeOverlay, setActiveOverlay } = useOverlay();
+  // Hidden (not unmounted) while a modal/drawer is open, so history, draft and
+  // an in-flight reply survive and the bubble comes back as it was.
+  const modalOpen = useModalOpen();
 
   // Derived from the shared overlay coordinator: the chat panel is open
   // exactly while it is the active overlay, so another overlay taking over
@@ -60,6 +72,11 @@ export default function ChatBubble() {
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Escape closes the panel from anywhere and returns focus to the bubble
+  // (the message box focuses itself on open).
+  usePopoverDismiss(open, { onClose: closeChat, triggerRef, panelRef, focusOnOpen: false });
 
   // Persist
   // react-doctor-disable-next-line react-doctor/no-effect-chain -- syncing messages to localStorage on every change is a legit external-system sync, not derivable
@@ -118,17 +135,20 @@ export default function ChatBubble() {
     setError(null);
   };
 
+  if (modalOpen) return null;
+
   return (
     <>
       {/* Floating trigger — respects iOS safe-area insets */}
       <button
         type="button"
         onClick={toggleOpen}
+        ref={triggerRef}
         aria-label={open ? 'Close assistant' : 'Open assistant'}
         aria-expanded={open}
         style={{
-          bottom: 'max(1rem, env(safe-area-inset-bottom))',
-          right: 'max(1rem, env(safe-area-inset-right))',
+          bottom: 'max(var(--floating-bubble-offset), env(safe-area-inset-bottom))',
+          right: 'max(var(--floating-bubble-offset), env(safe-area-inset-right))',
         }}
         className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2"
       >
@@ -148,6 +168,7 @@ export default function ChatBubble() {
         <div
           // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- non-modal floating assistant panel: no backdrop, does not inert or block the page (coordinated via OverlayProvider) and stays interactive behind it; native <dialog> showModal() would trap focus and make the app inert, changing behavior
           role="dialog"
+          ref={panelRef}
           aria-label="FleetOps assistant"
           className="fixed inset-x-0 bottom-0 z-[1100] flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}

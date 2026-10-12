@@ -1,13 +1,13 @@
 'use client';
 
 import { Fragment, useMemo } from 'react';
-import { PlateCell, rowToggleProps } from '@/components/ui/table';
+import { PlateCell, RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import { StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
 import { EditCell, EditDate } from './PoolEditCells';
-import { DaysOutValue, ExpandChevron, PoolAssignCell, PoolStatusSelect } from './PoolRowCells';
+import { DaysOutValue, PoolAssignCell, PoolStatusSelect } from './PoolRowCells';
 import { SortableTh } from './SortableTh';
 import { POOL_COL_VISIBILITY as VIS, poolOptionalColumns, poolVisibleColumnCount, type PoolOptionalColumns } from './poolColumns';
 import { usePoolWidthTier } from './usePoolWidthTier';
@@ -85,16 +85,15 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
   );
 }
 
-/** Plate (+ chevron); below xl the Make & model column is hidden and the model stacks here. */
-function PoolVehicleCell({ v, isExpanded }: { v: ReplacementVehicle; isExpanded: boolean }) {
+/** Plate (opens the detail drawer); below xl the Make & model column is hidden and the model stacks here. */
+function PoolVehicleCell({ v, onOpen }: { v: ReplacementVehicle; onOpen: () => void }) {
   return (
     <td className="px-3 py-2.5">
-      <span className="flex items-center gap-1.5">
-        <ExpandChevron isExpanded={isExpanded} />
+      <RowOpenButton onOpen={onOpen} label={v.vehicle}>
         <PlateCell plate={v.vehicle} className="font-semibold" />
-      </span>
+      </RowOpenButton>
       {v.makeModel && (
-        <span className={`${VIS.belowXl} block truncate pl-[18px] text-neutral-500`} title={s(v.makeModel)}>{s(v.makeModel)}</span>
+        <span className={`${VIS.belowXl} block truncate text-neutral-500`} title={s(v.makeModel)}>{s(v.makeModel)}</span>
       )}
     </td>
   );
@@ -118,19 +117,20 @@ interface PoolRowLgProps {
 
 function PoolRowLg({ v, row, cols }: PoolRowLgProps) {
   const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, chainFor, loadFor, expandedId, onToggleExpanded } = row;
-  const isExpanded = expandedId === v.id;
+  const isOpen = expandedId === v.id;
+  const open = () => onToggleExpanded(v.id);
   return (
     <Fragment>
       <tr
-        className={`cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal ${isExpanded ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
-        {...rowToggleProps(isExpanded, () => onToggleExpanded(isExpanded ? null : v.id))}
+        className={`cursor-pointer transition-colors ${isOpen ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
+        {...rowClickProps(open)}
       >
         {assignVehicle && (
           <PoolAssignCell v={v} assignVehicle={assignVehicle} isAssigning={assigningId === v.id} onAssign={onAssign} canEdit={canEdit} canAssign={canAssign} />
         )}
         {cols.allocation && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-600 truncate`} title={s(v.allocation) || undefined}>{s(v.allocation) || '—'}</td>}
         {cols.carPark && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-500 truncate`} title={s(v.carParkLocation) || undefined}>{s(v.carParkLocation) || '—'}</td>}
-        <PoolVehicleCell v={v} isExpanded={isExpanded} />
+        <PoolVehicleCell v={v} onOpen={open} />
         <td className={`${VIS.xl} px-3 py-2.5 min-w-0`} title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>
           <span className="block truncate text-neutral-600">{s(v.makeModel) || '—'}</span>
           {v.colour && <span className="block truncate text-xs text-neutral-400">{s(v.colour)}</span>}

@@ -69,7 +69,7 @@ export default function WashJobsPage() {
         description={`${pending.length} pending • ${active.length} in progress • ${completed.length} completed`}
         actions={
           <>
-            <ExportButton items={[{ type: 'wash-jobs', label: 'Wash Jobs' }]} />
+            <ExportButton items={[{ type: 'wash-jobs', label: 'Wash jobs' }]} rowCount={data ? jobs.length : undefined} />
             <Button onClick={() => setShowCreate(true)}>
               + Schedule wash
             </Button>

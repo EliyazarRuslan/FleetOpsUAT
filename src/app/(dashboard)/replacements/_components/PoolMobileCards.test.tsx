@@ -10,5 +10,5 @@ it('shows the ready-to-return date without expanding a phone card', () => {
   const row = {expandedId:null,assignVehicle:null,onToggleExpanded:vi.fn()} as unknown as PoolRowContext;
   render(<PoolMobileCards pageVehicles={[v]} row={row} />);
   expect(screen.getByText(/Ready to return:/)).toBeTruthy();
-  expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByRole('button').getAttribute('aria-haspopup')).toBe('dialog');
 });
