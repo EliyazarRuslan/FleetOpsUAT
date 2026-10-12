@@ -7,8 +7,8 @@ export type AgeBucket = 'fresh' | 'aging' | 'stale' | 'critical';
 export const AGE_BUCKET_META: Record<AgeBucket, { label: string; min: number; max: number }> = {
   fresh: { label: '0–1d', min: 0, max: 1 },
   aging: { label: '2–3d', min: 2, max: 3 },
-  stale: { label: '4–7d', min: 4, max: 7 },
-  critical: { label: '7+d', min: 8, max: Infinity },
+  stale: { label: '4–6d', min: 4, max: 6 },
+  critical: { label: '7+d', min: 7, max: Infinity },
 };
 
 /** Whole days waiting, at SGT day granularity (a job entered yesterday reads 1d). */

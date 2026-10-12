@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { bucketFor, pageWindow } from './backlogAge';
+import { AGE_BUCKET_META, bucketFor, pageWindow } from './backlogAge';
 
 describe('bucketFor', () => {
   it('maps days onto the age buckets', () => {
     expect(bucketFor(null)).toBeNull();
     expect(bucketFor(0)).toBe('fresh');
     expect(bucketFor(3)).toBe('aging');
-    expect(bucketFor(7)).toBe('stale');
+    expect(bucketFor(1)).toBe('fresh');
+    expect(bucketFor(2)).toBe('aging');
+    expect(bucketFor(4)).toBe('stale');
+    expect(bucketFor(6)).toBe('stale');
+    expect(bucketFor(7)).toBe('critical');
     expect(bucketFor(30)).toBe('critical');
+  });
+
+  it('labels the buckets 0-1d / 2-3d / 4-6d / 7+d', () => {
+    expect(Object.values(AGE_BUCKET_META).map((m) => m.label)).toEqual(['0–1d', '2–3d', '4–6d', '7+d']);
   });
 });
 

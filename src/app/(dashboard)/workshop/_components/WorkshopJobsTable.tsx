@@ -44,9 +44,9 @@ function VehicleCell({ job: j, actions }: CellProps) {
     <>
       <button
         type="button"
-        title={`Show all jobs for ${j.vehicle.vehicleNumber}`}
-        className="interactive cursor-pointer rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-        onClick={() => actions.onSearchVehicle(j.vehicle.vehicleNumber)}
+        title={`Open job details for ${j.vehicle.vehicleNumber}`}
+        className="interactive cursor-pointer rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+        onClick={() => actions.onOpen(j)}
       >
         <PlateCell plate={j.vehicle.vehicleNumber} className="font-semibold" />
       </button>
@@ -168,7 +168,7 @@ export default function WorkshopJobsTable({ groups, actions }: { groups: Display
                   <td colSpan={columns.length} className="px-3 py-2">
                     <span className="flex items-center gap-2">
                       <span className="group-band-label">{g.label}</span>
-                      <span className="group-band-count">{g.items.length}</span>
+                      <span className="group-band-count">{g.total ?? g.items.length}</span>
                     </span>
                   </td>
                 </tr>

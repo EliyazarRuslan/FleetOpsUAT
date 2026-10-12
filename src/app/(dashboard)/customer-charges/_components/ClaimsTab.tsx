@@ -12,6 +12,7 @@ import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import ClaimReviewModal from './ClaimReviewModal';
+import { RowOpenButton, rowClickProps } from '@/components/ui/table';
 import {
   CATEGORY_OPTIONS,
   CATEGORY_TONE,
@@ -247,18 +248,14 @@ export default function ClaimsTab() {
                   {claims.map((c) => (
                     <tr
                       key={c.id}
-                      onClick={() => setActiveClaimId(c.id)}
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setActiveClaimId(c.id);
-                        }
-                      }}
-                      className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-amber-50/30 focus-visible:bg-amber-50/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal"
-                      aria-label={`Review claim ${c.claimRef}`}
+                      {...rowClickProps(() => setActiveClaimId(c.id))}
+                      className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-amber-50/30"
                     >
-                      <td className="px-4 py-3 font-bold text-primary-accessible">{c.claimRef}</td>
+                      <td className="px-4 py-3 font-bold text-primary-accessible">
+                        <RowOpenButton onOpen={() => setActiveClaimId(c.id)} label={`claim ${c.claimRef}`}>
+                          {c.claimRef}
+                        </RowOpenButton>
+                      </td>
                       <td className="px-4 py-3">
                         <StatusBadge tone={CATEGORY_TONE[c.category]} size="sm">
                           {humanizeCategory(c.category)}

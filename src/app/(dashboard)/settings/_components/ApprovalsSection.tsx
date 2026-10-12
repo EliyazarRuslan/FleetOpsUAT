@@ -3,8 +3,11 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import SettingsSection from '@/components/settings/SettingsSection';
+import { fmtCount } from '@/lib/format/number';
 
 import { useSettingsUsers } from '../_lib/useSettingsUsers';
 import { ErrorBanner, TableRowSkeleton } from './skeletons';
@@ -92,29 +95,23 @@ export default function ApprovalsSection() {
     <SettingsSection
       eyebrow="Workflow"
       title="Quotation Approvals"
-      description={`Users allowed to approve or reject workshop quotations. A quotation routed to a specific person can only be decided by them (or a super admin). Empty list = role-based approval.${approvers.length ? ` · ${approvers.length} approver${approvers.length === 1 ? '' : 's'}` : ''}`}
+      description={`Users allowed to approve or reject workshop quotations. A quotation routed to a specific person can only be decided by them (or a super admin). Empty list = role-based approval. Service and test logins are never offered.${approvers.length ? ` · ${fmtCount(approvers.length, 'approver')}` : ''}`}
     >
       {isError && <ErrorBanner message="Failed to load approvers" onRetry={() => refetch()} />}
-      {actionError && <p className="mb-3 text-xs font-medium text-red-600">{actionError}</p>}
+      {actionError && <ErrorInlineAlert className="mb-3" message={actionError} />}
 
       {/* Add approver */}
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <div className="min-w-56">
-          <label htmlFor="approver-user" className="label-th block mb-1">Add approver</label>
-          <select
-            id="approver-user"
-            value={selectedUserId}
-            onChange={(e) => setSelectedUserId(e.target.value)}
-            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-xs focus-visible:border-charcoal focus-visible:outline-none"
-          >
-            <option value="">(select user)</option>
-            {candidates.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.full_name?.trim() || u.email}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Select
+          id="approver-user"
+          label="Add approver"
+          className="min-w-56"
+          placeholder={candidates.length ? 'Select a person…' : 'Everyone eligible is already an approver'}
+          disabled={candidates.length === 0}
+          value={selectedUserId}
+          options={candidates.map((u) => ({ value: String(u.id), label: u.full_name?.trim() || u.email }))}
+          onChange={(e) => setSelectedUserId(e.target.value)}
+        />
         <Button
           size="compact"
           disabled={!selectedUserId || addMutation.isPending}

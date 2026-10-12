@@ -17,7 +17,7 @@ export default function CustomerExpandedRow({ customer, code }: { customer: Cust
             </section>
             <section className="overflow-hidden rounded-lg border border-neutral-200 xl:col-span-2" aria-label="Agreements">
               <h4 className="border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-xs font-semibold text-charcoal">
-                Active agreements <span className="font-normal tabular-nums text-neutral-500">{customer.agreementCount}</span>
+                Agreements <span className="font-normal tabular-nums text-neutral-500">{customer.agreementCount}</span>
               </h4>
               <div className="px-4 py-3">{code && <AgreementDetail code={code} />}</div>
             </section>

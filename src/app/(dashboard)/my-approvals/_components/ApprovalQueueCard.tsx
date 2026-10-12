@@ -7,8 +7,9 @@ import { RowActions } from '@/components/ui/table';
 import ApprovalCardSummary from './ApprovalCardSummary';
 import ApprovalHistory from './ApprovalHistory';
 import RejectReasonDialog from './RejectReasonDialog';
-import { itemTitle } from './approvalCard.helpers';
+import { itemTitle, requesterName } from './approvalCard.helpers';
 import { useApprovalDecision } from './useApprovalDecision';
+import { useRejectFlow } from './useRejectFlow';
 
 /** A pending approval item. Mirrors src/server/workflow/types.ts's PendingItem. */
 export interface PendingItem {
@@ -40,59 +41,63 @@ interface ApprovalQueueCardProps {
 }
 
 /**
- * A single pending approval, laid out as a full-width row. Approve is the one
- * visible action; Reject (modal with a required reason), the optional approval
- * note and the workflow history sit behind "⋮". History only fetches once
- * opened.
+ * A single pending approval, laid out as a full-width row: what it is, then
+ * an optional note box directly above the Reject / Approve buttons. The note
+ * goes with Approve and pre-fills the reject reason. Workflow history sits
+ * behind "⋮" and only fetches once opened.
  */
+function DecisionBar({
+  noteFieldId,
+  comment,
+  onComment,
+  busy,
+  approving,
+  onApprove,
+  onReject,
+}: {
+  noteFieldId: string;
+  comment: string;
+  onComment: (value: string) => void;
+  busy: boolean;
+  approving: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+}) {
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      <Textarea
+        id={noteFieldId}
+        label="Note (optional)"
+        value={comment}
+        onChange={(e) => onComment(e.target.value)}
+        rows={2}
+        placeholder="Add a note for the record…"
+        disabled={busy}
+      />
+      <div className="flex justify-end gap-2">
+        <Button variant="command" size="sm" onClick={onReject} disabled={busy}>
+          Reject
+        </Button>
+        <Button variant="primary" size="sm" onClick={onApprove} loading={approving} disabled={busy}>
+          Approve
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
-  const [showComment, setShowComment] = useState(false);
   const [comment, setComment] = useState('');
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-
-  const reasonId = useId();
-  const reasonFieldId = `${reasonId}-reason`;
-  const noteFieldId = `${reasonId}-note`;
-
-  const { approve, reject, busy } = useApprovalDecision(item.instanceId, () => {
-    setRejectOpen(false);
-    setReason('');
-    setReasonError(null);
-  });
-
-  // Move focus to the reason field. Looked up by id so we don't depend on the
-  // Textarea primitive forwarding a ref (it doesn't declare one). Dialog focuses
-  // its first focusable child on open; this re-focuses on a validation miss.
-  const focusReason = () => {
-    const el = document.getElementById(reasonFieldId) as HTMLTextAreaElement | null;
-    el?.focus();
-  };
+  const idPrefix = useId();
+  const reasonFieldId = `${idPrefix}-reason`;
+  const rejectFlow = useRejectFlow(reasonFieldId);
+  const { approve, reject, busy } = useApprovalDecision(item.instanceId, rejectFlow.reset);
 
   const handleRejectSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = reason.trim();
-    if (!trimmed) {
-      setReasonError('A reason is required to reject.');
-      focusReason();
-      return;
-    }
-    setReasonError(null);
-    reject.mutate(trimmed);
-  };
-
-  const closeReject = () => {
-    if (reject.isPending) return;
-    setRejectOpen(false);
-    setReasonError(null);
-  };
-
-  // Removing the note clears it, so a hidden note is never sent with Approve.
-  const toggleNote = () => {
-    if (showComment) setComment('');
-    setShowComment(!showComment);
+    const reason = rejectFlow.validReason();
+    if (reason) reject.mutate(reason);
   };
 
   const title = itemTitle(item);
@@ -101,68 +106,40 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
     <article className="card p-4" aria-label={title}>
       <div className="flex items-start gap-4">
         <ApprovalCardSummary item={item} />
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => approve.mutate(comment)}
-            loading={approve.isPending}
-            disabled={busy}
-          >
-            Approve
-          </Button>
-          <RowActions
-            ariaLabel={`More actions for ${title}`}
-            items={[
-              { label: 'Reject', onClick: () => setRejectOpen(true), disabled: busy, danger: true },
-              {
-                label: showComment ? 'Remove approval note' : 'Add approval note',
-                onClick: toggleNote,
-                disabled: busy,
-                separated: true,
-              },
-              { label: historyOpen ? 'Hide history' : 'View history', onClick: () => setHistoryOpen((v) => !v) },
-            ]}
-          />
-        </div>
+        <RowActions
+          ariaLabel={`More actions for ${title}`}
+          items={[{ label: historyOpen ? 'Hide history' : 'View history', onClick: () => setHistoryOpen((v) => !v) }]}
+        />
       </div>
 
-      {/* Optional approval note — opt-in to keep the resting row uncluttered. */}
-      {showComment && (
-        <div className="mt-3">
-          <Textarea
-            id={noteFieldId}
-            label="Approval note (optional)"
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            rows={2}
-            placeholder="Add an optional note for the record…"
-            disabled={busy}
-          />
-        </div>
-      )}
+      <DecisionBar
+        noteFieldId={`${idPrefix}-note`}
+        comment={comment}
+        onComment={setComment}
+        busy={busy}
+        approving={approve.isPending}
+        onApprove={() => approve.mutate(comment)}
+        onReject={() => rejectFlow.start(comment)}
+      />
 
       {historyOpen && (
         <div className="mt-3 border-t border-[var(--color-warm-border)] pt-3">
           <h3 className="mb-2 text-sm font-semibold text-charcoal">History</h3>
-          <ApprovalHistory instanceId={item.instanceId} enabled={historyOpen} />
+          <ApprovalHistory instanceId={item.instanceId} enabled={historyOpen} requester={requesterName(item)} />
         </div>
       )}
 
       <RejectReasonDialog
         item={item}
-        open={rejectOpen}
-        idPrefix={reasonId}
+        open={rejectFlow.open}
+        idPrefix={idPrefix}
         reasonFieldId={reasonFieldId}
-        reason={reason}
-        reasonError={reasonError}
+        reason={rejectFlow.reason}
+        reasonError={rejectFlow.error}
         pending={reject.isPending}
-        onReasonChange={(value) => {
-          setReason(value);
-          if (reasonError) setReasonError(null);
-        }}
+        onReasonChange={rejectFlow.changeReason}
         onSubmit={handleRejectSubmit}
-        onClose={closeReject}
+        onClose={() => rejectFlow.close(reject.isPending)}
       />
     </article>
   );

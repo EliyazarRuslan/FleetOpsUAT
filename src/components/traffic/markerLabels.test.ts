@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, fleetMarkerLabel, incidentMarkerLabel } from './markerLabels';
+import { escapeHtml, fleetMarkerLabel, incidentMarkerLabel, incidentShortLabel } from './markerLabels';
 
 describe('escapeHtml', () => {
   it('neutralises markup characters', () => {
@@ -26,5 +26,15 @@ describe('incidentMarkerLabel', () => {
   it('names the incident type', () => {
     expect(incidentMarkerLabel('Accident')).toBe('Incident: Accident');
     expect(incidentMarkerLabel('')).toBe('Incident');
+  });
+});
+
+describe('incidentShortLabel', () => {
+  it('shows the incident type as the visible marker text', () => {
+    expect(incidentShortLabel('Vehicle breakdown')).toBe('Vehicle breakdown');
+    expect(incidentShortLabel('  ')).toBe('Incident');
+  });
+  it('shortens very long types', () => {
+    expect(incidentShortLabel('Unattended vehicle blocking two lanes')).toBe('Unattended vehicle…');
   });
 });

@@ -6,23 +6,25 @@ import { cn } from '@/lib/utils';
 import { TYPE_DOT, TYPE_LABEL } from '../_lib/eventTypes';
 import { fmtDateTime } from '@/lib/format/date';
 import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
-import { humanizeKey, isRenderablePhoto } from '../_lib/format';
-import type { VehicleTimelineEvent } from '../_lib/types';
-import PhotoLightbox from './PhotoLightbox';
+import { humanizeKey, isRenderablePhoto, photoCaption, visibleMeta } from '../_lib/format';
+import type { VehicleFieldChange, VehicleTimelineEvent } from '../_lib/types';
+import PhotoLightbox from '@/components/ui/PhotoLightbox';
 import { MediaThumb } from '@/components/ui/MediaThumb';
 
 /**
  * One event on the thread. The row is quiet by default — title, who, when —
  * and opens to the full meta grid and its photos only when asked.
  */
-export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) {
+export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTimelineEvent; vehicleNumber?: string }) {
   const detailId = useId();
   const [expanded, setExpanded] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const photos = useMemo(() => (event.photos ?? []).filter(isRenderablePhoto), [event.photos]);
-  const metaEntries = useMemo(() => Object.entries(event.meta ?? {}).filter(([, value]) => value), [event.meta]);
-  const expandable = metaEntries.length > 0 || photos.length > 0;
+  const metaEntries = useMemo(() => visibleMeta(event.meta), [event.meta]);
+  const changes = event.changes ?? [];
+  const caption = photoCaption(event.at, vehicleNumber);
+  const expandable = metaEntries.length > 0 || photos.length > 0 || changes.length > 0;
 
   return (
     <li className="relative">
@@ -70,8 +72,9 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
 
         {expandable && expanded && (
           <div id={detailId} className="mt-3 rounded-xl bg-[var(--color-muted-bg)] p-4">
+            {changes.length > 0 && <ChangeList changes={changes} />}
             {metaEntries.length > 0 && (
-              <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+              <dl className={cn('grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2', changes.length > 0 && 'mt-4')}>
                 {metaEntries.map(([key, value]) => (
                   <div key={key} className="min-w-0">
                     <dt className="label-th">{humanizeKey(key)}</dt>
@@ -82,21 +85,23 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
             )}
 
             {photos.length > 0 && (
-              <div className={cn(metaEntries.length > 0 && 'mt-4')}>
+              <div className={cn((metaEntries.length > 0 || changes.length > 0) && 'mt-4')}>
                 <p className="label-th">Photos ({photos.length})</p>
                 <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
                   {photos.map((url, index) => (
-                    <button
-                      key={url}
-                      type="button"
-                      onClick={() => setLightboxIndex(index)}
-                      aria-label={`Enlarge photo ${index + 1} of ${photos.length}`}
-                      className="group overflow-hidden rounded-lg border border-[var(--color-warm-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
-                    >
-                      <span className="block aspect-square w-full transition-transform duration-200 group-hover:scale-[1.03]">
-                        <MediaThumb url={url} alt={`${event.title} attachment ${index + 1}`} />
-                      </span>
-                    </button>
+                    <figure key={url} className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setLightboxIndex(index)}
+                        aria-label={`Enlarge photo ${index + 1} of ${photos.length}${caption ? `, ${caption}` : ''}`}
+                        className="group block w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
+                      >
+                        <span className="block aspect-square w-full transition-transform duration-200 group-hover:scale-[1.03]">
+                          <MediaThumb url={url} alt={`${event.title} attachment ${index + 1}`} />
+                        </span>
+                      </button>
+                      {caption && <figcaption className="mt-1 truncate text-xs tabular-nums text-neutral-500" title={caption}>{caption}</figcaption>}
+                    </figure>
                   ))}
                 </div>
               </div>
@@ -111,6 +116,7 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
         onIndexChange={setLightboxIndex}
         onClose={() => setLightboxIndex(null)}
         label={event.title}
+        captions={caption ? photos.map(() => caption) : undefined}
       />
     </li>
   );
@@ -136,5 +142,25 @@ function RowSummary({ event, expandable, expanded = false }: { event: VehicleTim
 
       {event.detail && <p className="mt-1 text-sm leading-relaxed text-neutral-600">{people.text(event.detail)}</p>}
     </>
+  );
+}
+
+/** Edit events: each changed field, the old value struck through, then the new one. */
+function ChangeList({ changes }: { changes: readonly VehicleFieldChange[] }) {
+  return (
+    <div>
+      <p className="label-th">Changes</p>
+      <ul className="mt-1 space-y-1">
+        {changes.map((c) => (
+          <li key={c.field} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="font-medium text-charcoal">{c.field}</span>
+            <span className="text-neutral-500 line-through decoration-neutral-400">{c.from ?? '—'}</span>
+            <span aria-hidden className="text-neutral-500">→</span>
+            <span className="sr-only">changed to</span>
+            <span className="text-charcoal">{c.to ?? '—'}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

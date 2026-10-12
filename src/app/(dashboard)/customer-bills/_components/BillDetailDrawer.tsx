@@ -3,7 +3,9 @@
 import { fmtDateTime } from '@/lib/format/date';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ErrorState from '@/components/ui/ErrorState';
+import { modalTitle } from '@/components/ui/dialogClose';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -144,28 +146,21 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
     },
   });
 
-  const header = (
-    <div className="min-w-0">
-      <p className="label-th">Bill Request</p>
-      <h2 className="truncate text-lg font-bold text-charcoal">{bill?.billRef ?? (isPending ? 'Loading…' : 'Bill')}</h2>
-    </div>
-  );
-
   return (
-    <Dialog
-      isOpen={isOpen}
+    <Modal
+      open={isOpen}
       onClose={onClose}
-      variant="modal"
-      size="full"
-      header={header}
-      className="max-h-[92dvh]"
+      variant="drawer"
+      size="xl"
+      padded={false}
+      title={modalTitle('Bill request', bill?.billRef)}
+      description={bill ? `${bill.customerName} · ${formatCurrency(bill.totalAmount)}` : undefined}
     >
       {isPending ? (
         <DrawerSkeleton />
       ) : isError || !bill ? (
-        <div className="px-6 py-10 text-center">
-          <p className="text-sm text-red-700">{error instanceof Error ? error.message : 'Failed to load bill'}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Retry</Button>
+        <div className="px-6 py-10">
+          <ErrorState what="this bill" error={error} onRetry={refetch} bare />
         </div>
       ) : (
         <BillBody
@@ -179,7 +174,7 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
           onAddClaims={(ids) => addClaims.mutate(ids)}
         />
       )}
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -241,7 +236,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
                 <tr className="border-b border-neutral-100 bg-neutral-50/60">
                   <th className="label-th px-4 py-2.5 text-left">Description</th>
                   <th className="label-th px-4 py-2.5 text-right">Qty</th>
-                  <th className="label-th px-4 py-2.5 text-right">Unit Price</th>
+                  <th className="label-th px-4 py-2.5 text-right">Unit price</th>
                   <th className="label-th px-4 py-2.5 text-right">Total</th>
                 </tr>
               </thead>
@@ -352,7 +347,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
   if (bill.status === 'APPROVED') {
     return (
       <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-4">
-        <Button onClick={onMarkBilled} loading={working} disabled={!canDo('mark-billed')} title={canDo('mark-billed') ? undefined : notPermittedTitle}>Mark Billed</Button>
+        <Button onClick={onMarkBilled} loading={working} disabled={!canDo('mark-billed')} title={canDo('mark-billed') ? undefined : notPermittedTitle}>Mark billed</Button>
       </div>
     );
   }
@@ -360,7 +355,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
   if (bill.status === 'BILLED') {
     return (
       <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-4">
-        <Button onClick={onMarkPaid} loading={working} disabled={!canDo('mark-paid')} title={canDo('mark-paid') ? undefined : notPermittedTitle}>Mark Paid</Button>
+        <Button onClick={onMarkPaid} loading={working} disabled={!canDo('mark-paid')} title={canDo('mark-paid') ? undefined : notPermittedTitle}>Mark paid</Button>
       </div>
     );
   }

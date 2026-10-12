@@ -17,7 +17,7 @@ function jobFields(j: SourceJob, canEdit: (key: string) => boolean): CaseField[]
   return [
     { key: 'detailId', label: 'Detail no.', value: or(j.detailId) },
     { key: 'jobType', value: or(j.jobType) },
-    { key: 'jobPic', value: or(j.jobPic), ...editable('jobPic') },
+    { key: 'jobPic', label: 'Job PIC (SRT)', value: or(j.jobPic), ...editable('jobPic') },
     { key: 'username', label: 'Customer name', value: or(j.customerName), ...editable('username') },
     { key: 'contactNumber', label: 'Customer contact', value: or(j.contactNumber), ...editable('contactNumber', 'tel') },
     { key: 'company', value: or(j.company), ...editable('company') },
@@ -56,7 +56,7 @@ export function PlannerJobPanel({ jobId, handleSave, setSendTarget }: { jobId: s
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
         <span className="text-xs font-semibold text-charcoal">Planner job detail</span>
-        <span className="text-xs text-neutral-500">Workshop scopes, CCR/SRT progress, claim</span>
+        <span className="text-xs text-neutral-500">Workshop scopes, SRT progress, claim</span>
       </button>
       {open && (
         <div id={bodyId} className="bg-white">

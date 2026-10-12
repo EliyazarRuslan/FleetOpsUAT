@@ -27,6 +27,8 @@ interface HistoryTimelineProps {
   /** Shown when the filters, rather than the vehicle, produced nothing. */
   filtered: boolean;
   incomplete?: boolean;
+  /** The plate on screen — captions the photos. */
+  vehicleNumber?: string;
 }
 
 export default function HistoryTimeline({
@@ -40,6 +42,7 @@ export default function HistoryTimeline({
   actions,
   filtered,
   incomplete = false,
+  vehicleNumber,
 }: HistoryTimelineProps) {
   const [page, setPage] = useState(0);
 
@@ -97,7 +100,7 @@ export default function HistoryTimeline({
               <h3 className="label-section sticky top-0 z-10 bg-white/95 py-1 backdrop-blur-sm">{group.label}</h3>
               <ol className="relative ml-1.5 mt-1 border-l border-[var(--color-warm-border)] pl-6">
                 {group.events.map((event) => (
-                  <TimelineRow key={event.id} event={event} />
+                  <TimelineRow key={event.id} event={event} vehicleNumber={vehicleNumber} />
                 ))}
               </ol>
             </div>

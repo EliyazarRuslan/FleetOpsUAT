@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { isRepairDoneRemark, REPAIR_STATUS_OPTIONS } from '@/lib/accidentCases';
+import Select from '@/components/ui/Select';
+import { REPAIR_STATUS_OPTIONS } from '@/lib/accidentCases';
 import type { AccidentEditableField, AccidentSave } from './types';
 import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
@@ -26,33 +27,28 @@ const NO_EDIT_TITLE = 'Your role has no edit permission for this field';
 
 export function RepairStatusSelect({ row, value, onSave, disabled = false }: EditorProps & { value: string | null; disabled?: boolean }) {
   const current = value?.trim() ?? '';
-  const done = isRepairDoneRemark(current);
-  const toneClasses = done
-    ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
-    : 'bg-neutral-100 text-neutral-600';
   const options: string[] = [...REPAIR_STATUS_OPTIONS];
   if (current && !options.some((o) => o.toLowerCase() === current.toLowerCase())) options.unshift(current);
+  const selected = options.find((o) => o.toLowerCase() === current.toLowerCase()) ?? '';
 
   return (
-    <select
-      value={current}
-      aria-label="Repair status"
-      disabled={disabled}
-      title={disabled ? NO_EDIT_TITLE : undefined}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => {
-        const next = e.target.value;
-        if (next && next !== current) onSave(row.id, 'remarks', next);
-      }}
-      className={`h-6 w-full min-w-[8rem] max-w-[11rem] rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${toneClasses}`}
-    >
-      {!current && <option value="">—</option>}
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
+    // The menu is portaled; stop its clicks bubbling (through React) to the row, which would open the drawer.
+    <span className="block min-w-[8rem] max-w-[11rem]" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <span title={disabled ? NO_EDIT_TITLE : undefined}>
+        <Select
+          aria-label="Repair status"
+          selectSize="compact"
+          value={selected}
+          disabled={disabled}
+          placeholder="—"
+          options={options.map((o) => ({ value: o, label: o }))}
+          onChange={(e) => {
+            const next = e.target.value;
+            if (next && next !== current) onSave(row.id, 'remarks', next);
+          }}
+        />
+      </span>
+    </span>
   );
 }
 
@@ -122,152 +118,6 @@ export function EditCell({
         if (e.key === 'Escape') setEditing(false);
       }}
       className="w-full min-w-[6rem] rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
-    />
-  );
-}
-
-/** Click-to-edit date cell — native picker, stores ISO yyyy-mm-dd. */
-export function EditDate({
-  row,
-  field,
-  value,
-  onSave,
-  display,
-  className = '',
-  variant = 'inline',
-  disabled = false,
-}: EditorProps & { field: AccidentEditableField; value: string | null; display: string; className?: string; variant?: 'inline' | 'box'; disabled?: boolean }) {
-  const [editing, setEditing] = useState(false);
-  const current = value?.trim() ?? '';
-  const iso = /^\d{4}-\d{2}-\d{2}/.test(current) ? current.slice(0, 10) : '';
-
-  if (disabled) {
-    return (
-      <span
-        aria-label={readOnlyFieldLabel(field)}
-        title={NO_EDIT_TITLE}
-        className={variant === 'box'
-          ? `flex min-h-8 w-full cursor-not-allowed items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
-          : `inline-block cursor-not-allowed whitespace-nowrap rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
-      >
-        {display !== '—' ? display : <span className="text-neutral-300">—</span>}
-      </span>
-    );
-  }
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setEditing(true);
-        }}
-        className={variant === 'box'
-          ? `interactive flex min-h-8 w-full cursor-pointer items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
-          : `interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
-        aria-label={editFieldLabel(field)}
-        title="Click to edit date"
-      >
-        {display !== '—' ? display : <span className="text-neutral-300">—</span>}
-      </button>
-    );
-  }
-
-  return (
-    <input
-      ref={(el) => {
-        if (!el) return;
-        el.focus();
-        try {
-          el.showPicker?.();
-        } catch {
-          /* showPicker needs a user gesture; focus suffices */
-        }
-      }}
-      type="date"
-      aria-label={editFieldLabel(field)}
-      defaultValue={iso}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => {
-        const next = e.target.value;
-        if (next && next !== iso) onSave(row.id, field, next);
-        setEditing(false);
-      }}
-      onBlur={() => setEditing(false)}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') setEditing(false);
-      }}
-      className="w-full min-w-[7.5rem] rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
-    />
-  );
-}
-
-/** Multi-line editor for remarks-style fields. */
-export function EditArea({
-  row,
-  field,
-  value,
-  onSave,
-  variant = 'inline',
-  disabled = false,
-}: EditorProps & { field: AccidentEditableField; value: string | null; variant?: 'inline' | 'box'; disabled?: boolean }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
-  const current = value ?? '';
-
-  const commit = () => {
-    if (draft.trim() !== current.trim()) onSave(row.id, field, draft.trim());
-    setEditing(false);
-  };
-
-  if (disabled) {
-    return (
-      <span
-        aria-label={readOnlyFieldLabel(field)}
-        title={NO_EDIT_TITLE}
-        className={variant === 'box'
-          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500'
-          : 'block cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-500'}
-      >
-        {current || <span className="italic text-neutral-300">-</span>}
-      </span>
-    );
-  }
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setDraft(current);
-          setEditing(true);
-        }}
-        className={variant === 'box'
-          ? 'interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal'
-          : 'interactive min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-amber-50 hover:text-amber-900 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
-        aria-label={editFieldLabel(field)}
-        title="Click to edit"
-      >
-        {current || <span className="italic text-neutral-300">-</span>}
-      </button>
-    );
-  }
-
-  return (
-    <textarea
-      ref={(el) => el?.focus()}
-      aria-label={editFieldLabel(field)}
-      value={draft}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') setEditing(false);
-      }}
-      rows={2}
-      className="w-full resize-y rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400"
     />
   );
 }

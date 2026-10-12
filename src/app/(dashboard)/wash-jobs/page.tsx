@@ -1,18 +1,19 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useId } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useJobUpdate } from '@/hooks/useJobMutation';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import EmptyState from '@/components/ui/EmptyState';
-import Input from '@/components/ui/Input';
+import ErrorState from '@/components/ui/ErrorState';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Spinner from '@/components/ui/spinner';
 import { PlateCell } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
+import WashJobFormModal from './_components/WashJobFormModal';
 
 interface WashJob {
   id: string;
@@ -26,34 +27,14 @@ interface WashJob {
 
 export default function WashJobsPage() {
   const [showCreate, setShowCreate] = useState(false);
-  const [vehicleNumber, setVehicleNumber] = useState('');
-  const [washVendor, setWashVendor] = useState('');
-  const [notes, setNotes] = useState('');
-  const queryClient = useQueryClient();
-  const washVehicleId = useId();
-  const washVendorId = useId();
-  const washNotesId = useId();
   const updateJob = useJobUpdate();
 
-  const { data, isLoading } = useQuery<{ success: boolean; data: WashJob[] }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: WashJob[] }>({
     queryKey: ['wash-jobs'],
     queryFn: async () => {
       const res = await fetch('/api/wash-jobs');
       if (!res.ok) throw new Error('Failed to load wash jobs');
       return res.json();
-    },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => {
-      const res = await fetch('/api/wash-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['wash-jobs'] });
-      setShowCreate(false);
-      setVehicleNumber(''); setWashVendor(''); setNotes('');
     },
   });
 
@@ -65,7 +46,7 @@ export default function WashJobsPage() {
   return (
     <Page>
       <PageHeader
-        title="Wash Jobs"
+        title="Wash jobs"
         description={`${pending.length} pending • ${active.length} in progress • ${completed.length} completed`}
         actions={
           <>
@@ -77,36 +58,13 @@ export default function WashJobsPage() {
         }
       />
 
-      {showCreate && (
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold text-charcoal">Schedule vehicle wash</h3>
-          <form
-            onSubmit={(e) => {
-              // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
-              e.preventDefault();
-              createMutation.mutate({ vehicleNumber, washVendor, notes: notes || undefined });
-            }}
-            className="mt-4 space-y-3"
-          >
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Input id={washVehicleId} label="Vehicle plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
-              <Input id={washVendorId} label="Wash vendor" required type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="e.g. AutoSpa" />
-              <Input id={washNotesId} label="Notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional remarks" />
-            </div>
-            {createMutation.isError && <p className="text-xs text-red-600">{createMutation.error.message}</p>}
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending ? 'Creating…' : 'Schedule wash'}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+      {showCreate && <WashJobFormModal onClose={() => setShowCreate(false)} />}
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
           <div className="flex items-center justify-center py-20"><Spinner /></div>
+        ) : isError ? (
+          <ErrorState bare what="wash jobs" error={error} onRetry={refetch} />
         ) : jobs.length === 0 ? (
           <EmptyState
             bare

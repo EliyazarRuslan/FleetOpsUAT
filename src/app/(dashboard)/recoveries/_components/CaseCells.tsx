@@ -1,8 +1,10 @@
 'use client';
 
 import StatusBadge from '@/components/ui/StatusBadge';
-import { RowActions } from '@/components/ui/table';
-import { incidentTone, incidentTypeLabel, severityNote, urgencyLabel, urgencyTone } from '../_lib/caseView';
+import { RowActions, TruncCell } from '@/components/ui/table';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
+import RecoveryTermLabel from '@/components/recoveries/RecoveryTermLabel';
+import { caseCce, incidentTone, incidentTypeLabel, severityNote, urgencyLabel, urgencyTone } from '../_lib/caseView';
 import { caseStatus, caseStatusMeta } from '../_lib/caseStatus';
 import type { BreakdownCase } from '../_lib/types';
 
@@ -80,6 +82,23 @@ export function SrtPoolCell({ breakdownCase: c }: { breakdownCase: BreakdownCase
     <span className="inline-flex flex-col items-start gap-1 whitespace-nowrap">
       {c.holderName?.trim() && <span className="block max-w-[5.5rem] truncate font-medium text-neutral-700 xl:max-w-[7rem]" title={c.holderName}>{c.holderName}</span>}
       <CaseStatusBadge breakdownCase={c} />
+    </span>
+  );
+}
+
+/** The case's CCE (case, else vehicle owner) as the person's name, not the roster code. */
+export function CceCell({ breakdownCase: c, className }: { breakdownCase: BreakdownCase; className?: string }) {
+  const { name } = usePeopleDirectory();
+  const code = caseCce(c);
+  return <TruncCell text={code ? name(code) : null} className={className} />;
+}
+
+/** "SRT: name" — the holder, with the SRT definition as a tooltip. */
+export function SrtHolder({ name }: { name: string | null }) {
+  if (!name?.trim()) return null;
+  return (
+    <span className="text-xs text-neutral-600">
+      <RecoveryTermLabel term="SRT" />: {name}
     </span>
   );
 }

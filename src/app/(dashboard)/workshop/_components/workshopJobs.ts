@@ -4,6 +4,7 @@
  * -------------------------------------------------------------------------- */
 
 import { statusLabel } from '@/lib/status/statusTone';
+import { fmtCount } from '@/lib/format/number';
 
 export interface WorkshopJob {
   id: string;
@@ -31,9 +32,9 @@ export interface StatusTransition {
 }
 
 const STATUS_TRANSITIONS: Record<string, StatusTransition[]> = {
-  CHECK_IN: [{ value: 'PENDING', label: 'Pending parts' }, { value: 'ONGOING', label: 'Start repair' }],
+  CHECK_IN: [{ value: 'PENDING', label: 'Mark pending parts' }, { value: 'ONGOING', label: 'Start repair' }],
   PENDING: [{ value: 'ONGOING', label: 'Start repair' }],
-  ONGOING: [{ value: 'COMPLETED', label: 'Mark complete' }, { value: 'ADDITIONAL_QUOTE', label: 'Additional quote' }],
+  ONGOING: [{ value: 'COMPLETED', label: 'Mark complete' }, { value: 'ADDITIONAL_QUOTE', label: 'Request additional quote' }],
   ADDITIONAL_QUOTE: [{ value: 'ONGOING', label: 'Resume repair' }],
 };
 
@@ -44,9 +45,9 @@ export function transitionsFor(job: WorkshopJob): StatusTransition[] {
   const base = STATUS_TRANSITIONS[job.status] ?? [];
   if (job.repairType === 'ACCIDENT_REPAIR' && ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE'].includes(job.status)) {
     const hasCompleted = base.some((t) => t.value === 'COMPLETED');
-    const extra = hasCompleted ? [] : [{ value: 'COMPLETED', label: 'Repair completed' }];
-    // Also rename the default 'Mark complete' → 'Repair completed' for accident repairs
-    const relabeled = base.map((t) => t.value === 'COMPLETED' ? { ...t, label: 'Repair completed' } : t);
+    const extra = hasCompleted ? [] : [{ value: 'COMPLETED', label: 'Mark repair completed' }];
+    // Also rename the default 'Mark complete' → 'Mark repair completed' for accident repairs
+    const relabeled = base.map((t) => t.value === 'COMPLETED' ? { ...t, label: 'Mark repair completed' } : t);
     return [...relabeled, ...extra];
   }
   return base;
@@ -64,8 +65,6 @@ export const REPAIR_TYPES = [
 export function repairTypeLabel(code: string): string {
   return REPAIR_TYPES.find((t) => t.value === code)?.label ?? statusLabel(code);
 }
-
-export const AVAILABLE_STATUSES = ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE', 'COMPLETED', 'CANCELLED'];
 
 export type GroupBy = '' | 'workshop' | 'cce';
 
@@ -93,6 +92,8 @@ export interface DisplayGroup {
   key: string;
   label: string | null;
   items: WorkshopJob[];
+  /** Size of the whole group when `items` is one page of it (band count). */
+  total?: number;
 }
 
 export function groupJobs(jobs: WorkshopJob[], groupBy: GroupBy): DisplayGroup[] {
@@ -141,8 +142,8 @@ export function workshopDescription(args: {
 }): string {
   if (args.isLoading && !args.hasData) return '— jobs';
   if (args.isError) return 'Unable to load jobs';
-  if (args.isFiltering) return `${args.count} job${args.count === 1 ? '' : 's'} match filter`;
-  return `${args.count} active jobs`;
+  if (args.isFiltering) return `${fmtCount(args.count, 'job')} ${args.count === 1 ? 'matches' : 'match'} the filters`;
+  return fmtCount(args.count, 'active job');
 }
 
 /** Tooltip shown on actions the current role may not perform. */

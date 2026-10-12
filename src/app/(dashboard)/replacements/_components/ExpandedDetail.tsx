@@ -1,11 +1,14 @@
 'use client';
 
+import { useId } from 'react';
 import { fmtDate } from '@/lib/format/date';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import OpenCoversList from '@/components/replacements/OpenCoversList';
 import type { ChainSummary, CoverLoad } from '@/lib/replacementChain';
-import StatusBadge from '@/components/ui/StatusBadge';
+import Select from '@/components/ui/Select';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
+import { UNCATEGORISED } from '@/components/vehicle-availability/statusVocabulary';
 import { poolDaysOutClass } from '@/components/replacements/daysOut';
 import { MoveMenu, StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
@@ -35,22 +38,37 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 /** Category picker — moves a pool vehicle between category bands (writes `category`). */
 function CategorySelect({ v, onSave, disabled = false }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   const { data: categories } = usePoolCategories();
-  const current = s(v.category);
+  const current = s(v.category).trim();
   const names = (categories ?? []).map((c) => c.name);
   const options = current && !names.includes(current) ? [current, ...names] : names;
   return (
-    <select
+    <div className="max-w-[14rem]">
+      <Select
+        aria-label="Category"
+        selectSize="compact"
+        value={current}
+        disabled={disabled}
+        options={[{ value: '', label: UNCATEGORISED }, ...options.map((c) => ({ value: c, label: c }))]}
+        onChange={(e) => { if (e.target.value !== current) onSave(v.id, 'category', e.target.value); }}
+      />
+    </div>
+  );
+}
+
+/** Customer from the customer master list; an existing name outside the list stays valid. */
+function CustomerField({ v, onSave, disabled }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; disabled: boolean }) {
+  const id = useId();
+  const current = s(v.customer);
+  if (disabled) return <EditCell value={current} field="customer" id={v.id} onSave={onSave} variant="box" disabled />;
+  return (
+    <LookupCombobox
+      kind="customer"
+      id={id}
+      aria-label="Customer"
       value={current}
-      aria-label="Category"
-      disabled={disabled}
-      title={disabled ? NO_EDIT_TITLE : undefined}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => { if (e.target.value !== current) onSave(v.id, 'category', e.target.value); }}
-      className={`h-7 w-full max-w-[14rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
-    >
-      <option value="">Unallocated</option>
-      {options.map((c) => <option key={c} value={c}>{c}</option>)}
-    </select>
+      allowFreeText
+      onChange={(next) => { if (next !== current) onSave(v.id, 'customer', next); }}
+    />
   );
 }
 
@@ -117,23 +135,6 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
   );
 }
 
-/** Plate · model · colour · status — the detail drawer's header band. */
-export function ExpandedDetailHeader({ v }: { v: ReplacementVehicle }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-2">
-      <h2 className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{v.vehicle}</h2>
-      <span className="text-xs text-neutral-500 truncate max-w-full">{s(v.makeModel)}</span>
-      {v.colour && (
-        <>
-          <span className="text-xs text-neutral-400 hidden sm:inline">|</span>
-          <span className="text-xs text-neutral-500">{s(v.colour)}</span>
-        </>
-      )}
-      <StatusBadge status={v.status} className="sm:ml-auto" />
-    </div>
-  );
-}
-
 /** Row detail body — rendered inside PoolDetailDrawer (never inside the scrolling table). */
 export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary, load, onReleaseRoot }: ExpandedDetailProps) {
   return (
@@ -168,7 +169,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
         <FieldRow label="Ownership"><EditCell value={s(v.ownership)} field="ownership" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('ownership')} /></FieldRow>
         <FieldRow label="Mileage"><EditCell value={s(v.mileage)} field="mileage" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('mileage')} /></FieldRow>
         <FieldRow label="Location"><EditCell value={s(v.location)} field="location" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('location')} /></FieldRow>
-        <FieldRow label="Customer"><EditCell value={s(v.customer)} field="customer" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('customer')} /></FieldRow>
+        <FieldRow label="Customer"><CustomerField v={v} onSave={onSave} disabled={!canEdit('customer')} /></FieldRow>
         <FieldRow label="LE"><EditCell value={s(v.le)} field="le" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('le')} /></FieldRow>
         <FieldRow label="New remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('newRemarks')} /></FieldRow>
       </div>

@@ -74,7 +74,7 @@ function dayLabel(dateIso: string): string {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
-/** Axis label: "4 Sep" / "31 Aug–4 Sep" (Mon–Fri) / "Sep 26". */
+/** Axis label: "4 Sep" / "31 Aug–6 Sep" (Mon–Sun, weekend included) / "Sep 26". */
 export function bucketLabel(key: string, grain: Grain): string {
   if (grain === 'day') return dayLabel(key);
   if (grain === 'month') {
@@ -82,5 +82,5 @@ export function bucketLabel(key: string, grain: Grain): string {
     return `${MONTHS[month - 1]} ${String(year).slice(2)}`;
   }
   const monday = weekMonday(key);
-  return `${dayLabel(monday)}–${dayLabel(addDays(monday, 4))}`;
+  return `${dayLabel(monday)}–${dayLabel(addDays(monday, 6))}`;
 }

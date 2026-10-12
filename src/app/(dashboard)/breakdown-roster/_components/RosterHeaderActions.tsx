@@ -52,7 +52,13 @@ function EditControls({ month, editor }: { month: string; editor: RosterEditor }
   return (
     <>
       <Button variant="command" size="sm" onClick={cancel} disabled={editor.saving}>Cancel</Button>
-      <Button size="sm" onClick={editor.submit} loading={editor.saving} disabled={!editor.dirty}>
+      <Button
+        size="sm"
+        onClick={editor.submit}
+        loading={editor.saving}
+        disabled={!editor.dirty || editor.conflicts.length > 0}
+        title={editor.conflicts.length > 0 ? 'Fix the days where one person holds two slots' : undefined}
+      >
         Save changes
       </Button>
       <ConfirmDialog

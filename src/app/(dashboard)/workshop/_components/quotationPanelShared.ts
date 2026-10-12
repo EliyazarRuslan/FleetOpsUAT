@@ -87,3 +87,16 @@ export const lineTotal = (it: DraftItem) => lineTotalCents(it) / 100;
 
 export const draftInputCls =
   'h-8 w-full min-w-0 rounded-lg border border-neutral-200 px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1';
+
+export const BLANK_ITEM = { description: '', quantity: '1', unitPrice: '' };
+
+export function isBlankItem(it: DraftItem): boolean {
+  return !it.description.trim() && it.quantity === BLANK_ITEM.quantity && !it.unitPrice.trim();
+}
+
+/** Why Submit is disabled, or '' when every line is complete. */
+export function quotationLinesHint(items: readonly DraftItem[]): string {
+  if (items.some((it) => !it.description.trim())) return 'Each line needs a description.';
+  if (items.some((it) => lineTotalCents(it) <= 0)) return 'Each line needs a quantity and a price above $0.';
+  return '';
+}

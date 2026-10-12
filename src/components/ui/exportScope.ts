@@ -4,15 +4,17 @@ export interface ExportButtonItem {
   label: string;
   /** Query params for a filtered export (e.g. the page's date range); blank values are dropped. */
   params?: Record<string, string>;
+  /** Download endpoint when it is not `/api/export/{type}` (e.g. a module's own export route). */
+  path?: string;
 }
 
 function activeParams(params: Record<string, string> | undefined): Array<[string, string]> {
   return Object.entries(params ?? {}).filter(([, v]) => v.trim() !== '');
 }
 
-export function exportHref({ type, params }: ExportButtonItem): string {
+export function exportHref({ type, params, path }: ExportButtonItem): string {
   const query = new URLSearchParams(activeParams(params)).toString();
-  return `/api/export/${type}${query ? `?${query}` : ''}`;
+  return `${path ?? `/api/export/${type}`}${query ? `?${query}` : ''}`;
 }
 
 /** "All workshop jobs" for an unfiltered export, "Current filters" when filter params apply. */

@@ -1,40 +1,34 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import EmptyState from '@/components/ui/EmptyState';
-import Spinner from '@/components/ui/spinner';
-import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import SaveBar from '@/components/ui/SaveBar';
-import SearchInput from '@/components/ui/SearchInput';
-import TablePager from '@/components/ui/TablePager';
-import { usePagedRows } from '@/components/ui/table';
-import { useDebounced } from '@/hooks/useDebounced';
+import Pagination from '@/components/ui/Pagination';
+import QueryState from '@/components/ui/QueryState';
+import SearchNoMatches from '@/components/ui/SearchNoMatches';
+import { DEFAULT_PAGE_SIZE, PLATE_COL, paginate } from '@/components/ui/table';
+import { fmtCount } from '@/lib/format/number';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
-import GenericCreateForm from './GenericCreateForm';
-import GenericFleetTable, { type SortDir } from './GenericFleetTable';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
+import CreateVehicleModal from '../CreateVehicleModal';
+import { cleanCce } from '../cceDisplay';
+import FleetDataTable, { type DataColumn } from '../table/FleetDataTable';
+import DataTableToolbar from '../table/DataTableToolbar';
+import { hideableColumns, shownColumns as withoutHidden } from '../table/dataTableModel';
+import { useHiddenColumns } from '../table/useHiddenColumns';
+import { useTableUrl } from '../table/useTableUrl';
+import GenericCellDisplay from './GenericCellDisplay';
+import GenericEditableCell from './GenericEditableCell';
 import GenericMobileCard from './GenericMobileCard';
-import { filterRows, shownColumns, sortRows } from './genericFleetRows';
-import type { GenericFleetTabConfig } from './genericFleetTypes';
+import { filterRows, shownColumns, sortRows, type CellText } from './genericFleetRows';
+import type { ColumnDef, GenericFleetTabConfig } from './genericFleetTypes';
 
 type Row = Record<string, unknown>;
-
-function useSort() {
-  const [sortKey, setSortKey] = useState('');
-  const [sortDir, setSortDir] = useState<SortDir>('asc');
-  const onSort = useCallback((key: string) => {
-    if (sortKey === key) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortKey(key);
-      setSortDir('asc');
-    }
-  }, [sortKey]);
-  return { sortKey, sortDir, onSort };
-}
+type SaveFn = (id: string, key: string, val: string) => void;
 
 function useGenericRows(apiUrl: string, queryKey: string) {
   // Stable key reference so useStagedEdits' memoised callbacks don't churn each render.
@@ -43,7 +37,7 @@ function useGenericRows(apiUrl: string, queryKey: string) {
     queryKey: stagedQueryKey,
     queryFn: async () => {
       const res = await fetch(apiUrl);
-      if (!res.ok) throw new Error('Failed');
+      if (!res.ok) throw new Error(`Request failed (HTTP ${res.status})`);
       return res.json();
     },
   });
@@ -65,76 +59,110 @@ function useGenericRows(apiUrl: string, queryKey: string) {
   });
   useUnsavedGuard(staged.isDirty);
   const allItems: Row[] = useMemo(() => query.data?.data ?? [], [query.data]);
-  return { ...query, allItems, staged };
+  return { query, allItems, staged };
 }
 
-function Toolbar({ search, onSearch, shown, total, filtered, saving, onCreate }: {
-  search: string; onSearch: (v: string) => void; shown: number; total: number; filtered: boolean; saving: boolean; onCreate?: () => void;
-}) {
-  return (
-    <div className="border-b border-neutral-100 px-4 py-2">
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <SearchInput aria-label="Search records" placeholder="Search…" value={search} onChange={(e) => onSearch(e.target.value)} className="sm:max-w-xs sm:flex-1" />
-        <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500 sm:ml-auto">
-          {shown.toLocaleString('en-SG')}{filtered ? ` / ${total.toLocaleString('en-SG')}` : ''} records
-          {saving && <span className="ml-2 text-amber-600">Saving…</span>}
-        </span>
-        {onCreate && <Button variant="primary" size="sm" onClick={onCreate}>+ Create new</Button>}
-      </div>
-    </div>
+/** Stable React key: the record id (legacy rows without one fall back to their content). */
+function rowKey(row: Row): string {
+  return row.id != null ? String(row.id) : JSON.stringify(row);
+}
+
+/** Config columns → DataTable columns: inline editor when editable, display otherwise. */
+function toDataColumns(columns: ColumnDef[], onSave: SaveFn, canEdit: (f: string) => boolean): DataColumn<Row>[] {
+  return columns.map((col) => ({
+    key: col.key,
+    label: col.label,
+    sortKey: col.key,
+    stack: col.stack,
+    className: col.kind === 'plate' ? PLATE_COL : undefined,
+    cell: (row: Row) => (col.editable && row.id
+      ? <GenericEditableCell value={row[col.key]} column={col} rowId={String(row.id)} onSave={onSave} disabled={!canEdit(col.key)} />
+      : <GenericCellDisplay column={col} value={row[col.key]} />),
+  }));
+}
+
+/** Search → sort → page, plus the columns worth showing for this data. */
+function useGenericView(items: Row[], columns: ColumnDef[], url: ReturnType<typeof useTableUrl>, cellText: CellText) {
+  const sorted = useMemo(
+    () => sortRows(filterRows(items, columns, url.search.query, cellText), url.sort.key, url.sort.dir),
+    [items, columns, url.search.query, url.sort.key, url.sort.dir, cellText],
   );
+  const visible = useMemo(() => shownColumns(columns, items), [columns, items]);
+  return { sorted, visible, slice: paginate(sorted, url.page, DEFAULT_PAGE_SIZE) };
 }
 
-export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emptyTitle, emptyDescription, createFields, createTitle }: GenericFleetTabConfig) {
+function EmptyAction({ config, onCreate }: { config: GenericFleetTabConfig; onCreate?: () => void }) {
+  if (onCreate) return <Button variant="primary" size="sm" onClick={onCreate}>{config.createTitle ?? 'Create new'}</Button>;
+  if (!config.emptyLink) return null;
+  return <Link href={config.emptyLink.href} className="text-sm font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline">{config.emptyLink.label}</Link>;
+}
+
+interface GenericFleetTabProps extends GenericFleetTabConfig {
+  /** Fleet tab id — names the export (`/api/fleet/export/{tabId}`). */
+  tabId: string;
+}
+
+/** A spreadsheet-style Fleet register (LTA, VEP, OBU, …) on the shared fleet DataTable. */
+export default function GenericFleetTab(props: GenericFleetTabProps) {
+  const { tabId, apiUrl, queryKey, module, columns, noun, createFields, createTitle } = props;
   const editableFields = useEditableFields(module);
   const canEdit = (f: string) => editableFields === null || editableFields.has(f);
-  const [search, setSearch] = useState('');
-  // Client-side filter over up-to-thousands of rows with a follow-on sort —
-  // debounced so fast typing doesn't recompute per keystroke.
-  const debouncedSearch = useDebounced(search, 350);
-  const { sortKey, sortDir, onSort } = useSort();
+  const { name } = usePeopleDirectory();
+  const cellText = useMemo<CellText>(() => (col, v) => (col.kind === 'cce' ? name(cleanCce(v)) : String(v)), [name]);
+  const url = useTableUrl(columns.map((c) => c.key));
   const [showCreate, setShowCreate] = useState(false);
-  const { isLoading, isError, allItems, staged } = useGenericRows(apiUrl, queryKey);
-  const { stage: handleSave, save, discard, count, saving, error } = staged;
-
-  const sorted = useMemo(
-    () => sortRows(filterRows(allItems, columns, debouncedSearch), sortKey, sortDir),
-    [allItems, columns, debouncedSearch, sortKey, sortDir],
-  );
-  const visibleCols = useMemo(() => shownColumns(columns, allItems), [columns, allItems]);
-  const paged = usePagedRows(sorted, `${debouncedSearch}|${sortKey}|${sortDir}`);
-  const canCreate = Boolean(createFields && createFields.length > 0);
-
-  const saveBar = <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />;
-  if (isLoading) return <>{saveBar}<div className="flex items-center justify-center py-16"><Spinner size="sm" /></div></>;
-  if (isError) return <>{saveBar}<div className="p-4"><EmptyState tone="error" title="Failed to load" /></div></>;
-  if (allItems.length === 0) return <>{saveBar}<div className="p-4"><EmptyState title={emptyTitle ?? 'No data'} description={emptyDescription} /></div></>;
+  const { query, allItems, staged } = useGenericRows(apiUrl, queryKey);
+  const cols = useHiddenColumns();
+  const { sorted, visible, slice } = useGenericView(allItems, columns, url, cellText);
+  const onCreate = createFields?.length ? () => setShowCreate(true) : undefined;
+  const dataColumns = withoutHidden(toDataColumns(visible, staged.stage, canEdit), cols.hidden);
+  const [one, many] = noun;
 
   return (
     <>
-      {saveBar}
-      <Toolbar
-        search={search}
-        onSearch={setSearch}
-        shown={sorted.length}
-        total={allItems.length}
-        filtered={Boolean(debouncedSearch.trim())}
-        saving={saving}
-        onCreate={canCreate ? () => setShowCreate(true) : undefined}
-      />
-      <GenericFleetTable columns={visibleCols} items={paged.rows} sortKey={sortKey} sortDir={sortDir} onSort={onSort} onSave={handleSave} canEdit={canEdit} />
-      <div className="divide-y divide-neutral-100 md:hidden">
-        {paged.rows.map((item, i) => (
-          <GenericMobileCard key={String(item.id ?? i)} item={item} columns={visibleCols} onSave={item.id ? handleSave : undefined} canEdit={canEdit} />
-        ))}
-      </div>
-      <TablePager page={paged.page} pageCount={paged.pageCount} pageSize={paged.pageSize} total={paged.total} onPage={paged.setPage} label="records" />
-      {canCreate && createFields && (
-        <Dialog isOpen={showCreate} onClose={() => setShowCreate(false)} variant="modal" size="lg" blockBackdropClose ariaLabel={createTitle ?? 'Create new'}>
-          {showCreate && (
-            <GenericCreateForm apiUrl={apiUrl} queryKey={queryKey} fields={createFields} title={createTitle ?? 'Create new'} onClose={() => setShowCreate(false)} />
-          )}
-        </Dialog>
+      <SaveBar count={staged.count} saving={staged.saving} error={staged.error} onSave={staged.save} onDiscard={staged.discard} />
+      {allItems.length > 0 && (
+        <DataTableToolbar
+          search={{ value: url.search.input, onChange: url.search.onChange, onClear: url.search.clear, placeholder: 'Search…', label: `Search ${many}` }}
+          count={url.search.query ? `${fmtCount(sorted.length, one, many)} of ${allItems.length.toLocaleString('en-SG')}` : fmtCount(allItems.length, one, many)}
+          saving={staged.saving}
+          exportItem={{ type: `fleet-${tabId}`, label: many.charAt(0).toUpperCase() + many.slice(1), path: `/api/fleet/export/${tabId}`, params: { q: url.search.query, sort: url.sort.key, dir: url.sort.key ? url.sort.dir : '' } }}
+          exportRows={sorted.length}
+          columns={{ columns: hideableColumns(visible), hidden: cols.hidden, onToggle: cols.toggle, onReset: cols.reset }}
+          actions={onCreate && <Button variant="primary" size="sm" onClick={onCreate}>+ {createTitle ?? 'Create new'}</Button>}
+        />
+      )}
+      <QueryState
+        query={query}
+        what={many}
+        bare
+        isEmpty={allItems.length === 0}
+        empty={{ title: props.emptyTitle, description: props.emptyDescription, action: <EmptyAction config={props} onCreate={onCreate} /> }}
+      >
+        {sorted.length === 0 ? (
+          <div className="p-4"><SearchNoMatches noun={many} query={url.search.input} onClear={url.search.clear} /></div>
+        ) : (
+          <>
+            <FleetDataTable columns={dataColumns} rows={slice.rows} rowKey={rowKey} ariaLabel={many} sort={url.sort} onSort={url.onSort} />
+            <div className="divide-y divide-neutral-100 md:hidden">
+              {slice.rows.map((item) => (
+                <GenericMobileCard key={rowKey(item)} item={item} columns={visible} onSave={item.id ? staged.stage : undefined} canEdit={canEdit} />
+              ))}
+            </div>
+            <Pagination page={slice.page} pageCount={slice.pageCount} total={sorted.length} pageSize={DEFAULT_PAGE_SIZE} noun={one} onPage={url.setPage} />
+          </>
+        )}
+      </QueryState>
+      {createFields && (
+        <CreateVehicleModal
+          title={createTitle ?? 'Create new'}
+          endpoint={apiUrl}
+          fields={createFields}
+          open={showCreate}
+          onClose={() => setShowCreate(false)}
+          onCreated={() => { void query.refetch(); }}
+          size="lg"
+        />
       )}
     </>
   );

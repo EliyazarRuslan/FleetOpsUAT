@@ -1,38 +1,52 @@
 'use client';
 
-import Dialog from '@/components/ui/Dialog';
-import ExpandedDetail, { ExpandedDetailHeader } from './ExpandedDetail';
-import type { PoolRowContext, ReplacementVehicle } from './poolTypes';
+import Modal from '@/components/ui/modal';
+import CaseHeader from '@/components/ui/case/CaseHeader';
+import { modalTitle } from '@/components/ui/dialogClose';
+import { VehicleStatusBadge } from '@/components/vehicle-availability/StatusPicker';
+import { UNCATEGORISED } from '@/components/vehicle-availability/statusVocabulary';
+import ExpandedDetail from './ExpandedDetail';
+import { s, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
 /**
- * Row detail for the Replacement Pool as a right-hand drawer. It used to open
- * as a full-width row inside the horizontally scrolling table, which cut
- * labels off and pushed Release off-screen; the drawer is always fully visible.
+ * Pool vehicle detail as a right-hand drawer — opened from a table row or a
+ * Board card. Always fully visible, unlike the old in-table expanded row.
  */
 export default function PoolDetailDrawer({ vehicles, row }: { vehicles: readonly ReplacementVehicle[]; row: PoolRowContext }) {
   const { expandedId, onToggleExpanded, onSave, onSwap, canEdit, canAssign, chainFor, loadFor, onReleaseRoot } = row;
   const v = expandedId ? vehicles.find((x) => x.id === expandedId) : undefined;
   return (
-    <Dialog
-      isOpen={Boolean(v)}
+    <Modal
+      open={Boolean(v)}
       onClose={() => onToggleExpanded(null)}
-      variant="drawer-right"
-      className="sm:max-w-2xl"
-      ariaLabel={v ? `${v.vehicle} details` : 'Vehicle details'}
-      header={v ? <ExpandedDetailHeader v={v} /> : null}
+      variant="drawer"
+      size="lg"
+      padded={false}
+      title={modalTitle('View replacement vehicle', v?.vehicle)}
     >
       {v && (
-        <ExpandedDetail
-          v={v}
-          onSave={onSave}
-          onSwap={onSwap}
-          canEdit={canEdit}
-          canAssign={canAssign}
-          chainSummary={chainFor(v.replacementFor)}
-          load={loadFor(v.vehicle)}
-          onReleaseRoot={onReleaseRoot}
-        />
+        <>
+          <div className="border-b border-neutral-100 px-6 py-4">
+            <CaseHeader
+              eyebrow="Replacement pool"
+              plate={v.vehicle}
+              model={[s(v.makeModel), s(v.colour)].filter(Boolean).join(' · ') || null}
+              status={<VehicleStatusBadge status={v.status} size="md" />}
+              meta={<span className="text-xs text-neutral-600"><span className="text-neutral-500">Category</span> {s(v.category).trim() || UNCATEGORISED}</span>}
+            />
+          </div>
+          <ExpandedDetail
+            v={v}
+            onSave={onSave}
+            onSwap={onSwap}
+            canEdit={canEdit}
+            canAssign={canAssign}
+            chainSummary={chainFor(v.replacementFor)}
+            load={loadFor(v.vehicle)}
+            onReleaseRoot={onReleaseRoot}
+          />
+        </>
       )}
-    </Dialog>
+    </Modal>
   );
 }

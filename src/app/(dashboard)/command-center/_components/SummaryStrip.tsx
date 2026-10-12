@@ -14,12 +14,10 @@ interface SummaryStripProps {
   waitlistCount: number;
   breakdownCount: number;
   readyReturnCount: number;
-  onTotalClick?: () => void;
-  onSlotClick?: (slotKey: string) => void;
-  onWaitlistClick?: () => void;
-  onOpenRentalClick?: () => void;
-  onBreakdownClick?: () => void;
-  onReadyReturnClick?: () => void;
+  /** The tile currently filtering the board (`?kpi=`); null = none. */
+  selected?: string | null;
+  /** A tile was clicked — the page toggles its filter (see ../_lib/kpiFocus). */
+  onTileClick?: (key: string) => void;
 }
 
 /** One tile per timed lane: booked/capacity, the number every capacity
@@ -27,7 +25,7 @@ interface SummaryStripProps {
 function slotItems(
   detail: SummaryStripProps['detail'],
   timedSlots: SummaryStripProps['timedSlots'],
-  onSlotClick: SummaryStripProps['onSlotClick'],
+  tile: (key: string) => Pick<StatStripItem, 'onClick' | 'selected'>,
 ): StatStripItem[] {
   if (!detail) return [];
   return timedSlots.map((sm) => ({
@@ -35,24 +33,29 @@ function slotItems(
     label: slotRangeLabel(sm.label),
     value: slotBooked(detail.slotBooked, sm.key, (detail.slots[sm.key] ?? []).length),
     sub: sm.maxSlots ? `booked of ${sm.maxSlots}` : undefined,
-    onClick: onSlotClick ? () => onSlotClick(sm.key) : undefined,
+    ...tile(sm.key),
   }));
 }
 
-/** The day's KPIs; each tile jumps to its section on the table view. */
-export default function SummaryStrip({ summary, detail, timedSlots, waitlistCount, breakdownCount, readyReturnCount, onTotalClick, onSlotClick, onWaitlistClick, onOpenRentalClick, onBreakdownClick, onReadyReturnClick }: SummaryStripProps) {
+/** The day's KPIs; each tile filters the table view to its section (pressed
+ *  while selected); "Total jobs" clears the filter. */
+export default function SummaryStrip({ summary, detail, timedSlots, waitlistCount, breakdownCount, readyReturnCount, selected = null, onTileClick }: SummaryStripProps) {
+  const tile = (key: string): Pick<StatStripItem, 'onClick' | 'selected'> => ({
+    onClick: onTileClick ? () => onTileClick(key) : undefined,
+    selected: key === 'total' ? selected === null : selected === key,
+  });
   // Open Rental lane only (legacy RETURNS rows without a plate count too).
   const openRentalCount = rentalLaneBuckets(
     (detail?.slots ?? {}) as Record<string, { replacementVehicle?: string | null }[]>,
   ).OPEN_RENTAL.length;
   const items: StatStripItem[] = [
     // Every non-cancelled job dated today, all lanes — the calendar's day number.
-    { key: 'total', label: 'Total jobs', sub: 'Excl. cancelled', value: summary.total, onClick: onTotalClick },
-    ...slotItems(detail, timedSlots, onSlotClick),
-    { key: 'ready-return', label: 'Ready to return', value: readyReturnCount, onClick: onReadyReturnClick },
-    { key: 'waitlist', label: 'Wait list', value: waitlistCount, onClick: onWaitlistClick },
-    { key: 'open-rental', label: 'Open rental', value: openRentalCount, onClick: onOpenRentalClick },
-    { key: 'breakdown', label: 'Open breakdown cases', sub: 'All dates', value: breakdownCount, tone: 'danger', onClick: onBreakdownClick },
+    { key: 'total', label: 'Total jobs', sub: 'Excl. cancelled', value: summary.total, ...tile('total') },
+    ...slotItems(detail, timedSlots, tile),
+    { key: 'ready-return', label: 'Ready to return', value: readyReturnCount, ...tile('ready-return') },
+    { key: 'waitlist', label: 'Wait list', value: waitlistCount, ...tile('waitlist') },
+    { key: 'open-rental', label: 'Open rental', value: openRentalCount, ...tile('open-rental') },
+    { key: 'breakdown', label: 'Open breakdown cases', sub: 'All dates', value: breakdownCount, tone: 'danger', ...tile('breakdown') },
   ];
   return <StatStrip items={items} />;
 }

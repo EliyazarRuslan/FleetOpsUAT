@@ -46,3 +46,26 @@ describe('GET /api/sla/breaches — cancelled jobs never breach', () => {
     expect(rtr).toBeDefined();
   });
 });
+
+describe('GET /api/sla/breaches — case links', () => {
+  beforeEach(() => {
+    m.getUserFromRequest.mockResolvedValue({ userId: 'u1', email: 'cce@x' });
+  });
+
+  it('returns the planner job id and date so the banner can open the job', async () => {
+    let n = 0;
+    const sets = [
+      [],
+      [{ id: 'W1', vehicle_no: 'SAB1A', customer: null, job_date: '2026-09-20', actual_days: 9 }],
+      [],
+      [{ id: 'R1', vehicle_no: 'SCD2B', customer: null, job_date: '2026-10-01', actual_days: 4 }],
+    ];
+    m.getReadPool.mockResolvedValue({
+      request: vi.fn(() => ({ query: vi.fn(async () => ({ recordset: sets[n++] })) })),
+    });
+    const json = await (await GET(new NextRequest('http://localhost/api/sla/breaches'))).json();
+    const byType = Object.fromEntries(json.data.map((b: { type: string }) => [b.type, b]));
+    expect(byType.WAITLIST_AGED).toMatchObject({ caseId: 'W1', jobDate: '2026-09-20' });
+    expect(byType.RTR_AGED).toMatchObject({ caseId: 'R1', jobDate: '2026-10-01' });
+  });
+});

@@ -1,17 +1,21 @@
 'use client';
 
 import { useId } from 'react';
-import Input from '@/components/ui/Input';
+import SearchInput from '@/components/ui/SearchInput';
 import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
-import { statusLabel } from '@/lib/status/statusTone';
-import { AVAILABLE_STATUSES, GROUP_OPTIONS, type GroupBy } from './workshopJobs';
+import { GROUP_OPTIONS, type GroupBy } from './workshopJobs';
+import type { StatusOption } from './workshopList';
 
 interface WorkshopToolbarProps {
+  /** Exactly what the user typed (useSearchQuery `input`). */
   search: string;
   statusFilter: string;
+  /** "All statuses" + statuses present in the results, with counts. */
+  statusOptions: StatusOption[];
   groupBy: GroupBy;
   onSearchChange: (value: string) => void;
+  onSearchClear: () => void;
   onStatusChange: (value: string) => void;
   onGroupByChange: (value: GroupBy) => void;
   onClear: () => void;
@@ -21,8 +25,10 @@ interface WorkshopToolbarProps {
 export default function WorkshopToolbar({
   search,
   statusFilter,
+  statusOptions,
   groupBy,
   onSearchChange,
+  onSearchClear,
   onStatusChange,
   onGroupByChange,
   onClear,
@@ -33,25 +39,24 @@ export default function WorkshopToolbar({
   return (
     <div className="card p-3 flex flex-col sm:flex-row gap-2">
       <div className="flex-1">
-        <Input
+        <SearchInput
           id={searchId}
+          inputSize="md"
           aria-label="Search workshop jobs"
           type="search"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search vehicle, workshop, type, notes…"
+          onClear={onSearchClear}
+          placeholder="Search plate, workshop, CCE, notes…"
         />
       </div>
-      <div className="sm:w-48">
+      <div className="sm:w-56">
         <Select
           id={statusFilterId}
           aria-label="Filter workshop status"
           value={statusFilter}
           onChange={(e) => onStatusChange(e.target.value)}
-          options={[
-            { label: 'All statuses', value: '' },
-            ...AVAILABLE_STATUSES.map((s) => ({ label: statusLabel(s), value: s })),
-          ]}
+          options={statusOptions}
         />
       </div>
       <div
@@ -59,7 +64,7 @@ export default function WorkshopToolbar({
         aria-label="Group jobs by"
         className="inline-flex items-center self-start sm:self-auto rounded-lg border border-neutral-200 bg-neutral-50 p-0.5"
       >
-        <span className="px-2 text-xs text-neutral-400 whitespace-nowrap">Group by</span>
+        <span className="px-2 text-xs text-neutral-500 whitespace-nowrap">Group by</span>
         {GROUP_OPTIONS.map((o) => (
           <button
             key={o.value || 'none'}

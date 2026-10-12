@@ -19,6 +19,7 @@ import {
   TD,
   TH,
 } from './DayReceiptRows';
+import { fmtCount } from '@/lib/format/number';
 import { fmtMoney, groupedLines } from './ledger.helpers';
 import { putAdjustment, putDeltaDecision, type ApiResponse, type DayReceipt, type LedgerDeduction, type LedgerLine } from './types';
 
@@ -229,7 +230,7 @@ const FOOT = `${TD} font-semibold text-charcoal`;
 
 function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
   const { totals } = receipt;
-  const jobsNote = `${totals.jobs} job${totals.jobs === 1 ? '' : 's'} · ${totals.detailingJobs} detailing · ${totals.recoveryJobs} recovery`;
+  const jobsNote = `${fmtCount(totals.jobs, 'job')} · ${totals.detailingJobs} detailing · ${totals.recoveryJobs} recovery`;
   return (
     <>
       <tr className="bg-[var(--color-cream)]/60">

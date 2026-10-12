@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import TablePager from '@/components/ui/TablePager';
@@ -41,7 +42,9 @@ function ClosedCaseRow({ breakdownCase: c, closing, onCloseCase }: {
       <span className="min-w-0 flex-1 truncate text-sm text-neutral-500" title={c.summary}>{c.summary}</span>
       <EvidenceThumbs photos={c.mobilePhotos ?? []} />
       <CaseStatusBadge breakdownCase={c} />
-      <span className="whitespace-nowrap text-xs text-neutral-500">{fmtDateTime(c.resolvedAt ?? c.reportedAt)}</span>
+      <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500">
+        {c.resolvedAt ? `Closed ${fmtDateTime(c.resolvedAt)}` : `Reported ${fmtDateTime(c.reportedAt)}`}
+      </span>
       {caseRecordNeedsClosing(c) && (
         // Its planner job finished elsewhere, but the case record (and the
         // vehicle's Breakdown status) is still open — let the CCE close it.
@@ -77,17 +80,23 @@ export default function ClosedCases({ cases, meta, forceOpen, closingCaseId, onC
 
   return (
     <section aria-label="Closed cases">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setExpanded(!open)}
-        className="interactive rounded text-sm font-semibold text-neutral-500 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
-      >
-        {open ? 'Hide' : 'Show'} {heading.title}
-        {heading.note && <span className="font-normal"> · {heading.note}</span>}
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setExpanded(!open)}
+          className="interactive rounded text-sm font-semibold text-neutral-500 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+        >
+          {open ? 'Hide' : 'Show'} {heading.title}
+          {heading.note && <span className="font-normal"> · {heading.note}</span>}
+        </button>
+        <Link href="/recovery-completed" className="interactive rounded text-sm font-semibold text-charcoal underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">
+          Completed jobs in Recovery Completed →
+        </Link>
+      </div>
       {open && (
         <div className="mt-3">
+          <p className="mb-2 text-xs text-neutral-500">Newest first, by closing date (reported date when no closing date was recorded).</p>
           <ul className="space-y-2">
             {shown.map((c) => (
               <ClosedCaseRow key={c.id} breakdownCase={c} closing={closingCaseId === c.id} onCloseCase={onCloseCase} />

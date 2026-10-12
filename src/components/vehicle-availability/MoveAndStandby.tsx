@@ -3,30 +3,35 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 import { STANDBY_CATEGORIES } from '@/lib/standbyVehicles';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { UNCATEGORISED } from './statusVocabulary';
 
 /**
  * Shared row actions for the Vehicle Availability & Replacement module:
  *
  * - MoveMenu: "Move to…" dropdown that sends a vehicle to any other tab
  *   (Replacement Pool or an availability register tab).
- * - StandbyVehButton: adds the vehicle to the shared Standby Vehicle view
+ * - StandbyVehButton: adds the vehicle to the shared Standby view
  *   (a pointer list — the vehicle stays where it is).
  */
 
 const AVAILABILITY_TARGETS = [
-  { value: 'CLOSE_RENTAL', label: 'Close Rental' },
+  { value: 'CLOSE_RENTAL', label: 'Close rental' },
   { value: 'AVAILABLE', label: 'Available / ST / TD / Workshop' },
   { value: 'LOUST', label: 'LOUST' },
-  { value: 'LONG_TERM', label: 'Long Term' },
+  { value: 'LONG_TERM', label: 'Long term' },
 ] as const;
 
+/** Standby picker value for "no category" (the API takes an absent category). */
+const NO_CATEGORY = '__none__';
+
 function labelForTarget(target: string): string {
-  if (target === 'pool') return 'Replacement Pool';
-  if (target.startsWith('pool:')) return `Replacement Pool · ${target.slice(5)}`;
+  if (target === 'pool') return `Replacement pool · ${UNCATEGORISED}`;
+  if (target.startsWith('pool:')) return `Replacement pool · ${target.slice(5)}`;
   return AVAILABILITY_TARGETS.find((t) => t.value === target)?.label ?? target;
 }
 
@@ -59,7 +64,7 @@ export function MoveMenu({ context }: { context: MoveContext }) {
 
   const mutation = useMutation({
     // target encodes the destination: an availability tab code, 'pool' (→
-    // Unallocated), or 'pool:<Category>' to land in a specific band.
+    // Uncategorised), or 'pool:<Category>' to land in a specific band.
     mutationFn: async (target: string) => {
       if (context.kind === 'pool') {
         return postJson('/api/fleet/replacements/move-to-availability', { id: context.id, targetTab: target });
@@ -88,47 +93,34 @@ export function MoveMenu({ context }: { context: MoveContext }) {
       ? AVAILABILITY_TARGETS
       : AVAILABILITY_TARGETS.filter((t) => t.value !== context.sourceTab);
 
+  const moveOptions = [
+    ...(context.kind === 'availability'
+      ? [
+          { value: 'pool', label: `Replacement pool · ${UNCATEGORISED}` },
+          ...(poolCategories ?? []).map((c) => ({ value: `pool:${c.name}`, label: `Replacement pool · ${c.name}` })),
+        ]
+      : []),
+    ...availTargets.map((t) => ({ value: t.value, label: t.label })),
+  ];
+  const moveTitle = !canMove
+    ? 'Not permitted for your role'
+    : covering
+      ? `Release ${context.vehicleNo} first — it is covering ${context.kind === 'pool' ? context.covering : ''}`
+      : 'Send this vehicle to another tab — it will leave the current one';
+
   return (
     <>
-    <select
-      value=""
-      aria-label={`Move ${context.vehicleNo} to another tab`}
-      disabled={mutation.isPending || covering || !canMove}
-      title={
-        !canMove
-          ? 'Not permitted for your role'
-          : covering
-            ? `Release ${context.vehicleNo} first — it is covering ${context.kind === 'pool' ? context.covering : ''}`
-            : 'Send this vehicle to another tab — it will leave the current one'
-      }
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => {
-        const target = e.target.value;
-        if (!target) return;
-        e.target.value = '';
-        setPendingTarget(target);
-      }}
-      className="interactive h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-    >
-      <option value="">{mutation.isPending ? 'Moving…' : 'Move to…'}</option>
-      {context.kind === 'availability' && (
-        <optgroup label="Replacement pool">
-          <option value="pool">Pool · Unallocated</option>
-          {(poolCategories ?? []).map((c) => (
-            <option key={c.name} value={`pool:${c.name}`}>
-              Pool · {c.name}
-            </option>
-          ))}
-        </optgroup>
-      )}
-      <optgroup label="Availability tabs">
-        {availTargets.map((t) => (
-          <option key={t.value} value={t.value}>
-            {t.label}
-          </option>
-        ))}
-      </optgroup>
-    </select>
+    <span title={moveTitle} onClick={(e) => e.stopPropagation()} className="inline-block w-40">
+      <Select
+        aria-label={`Move ${context.vehicleNo} to another tab`}
+        selectSize="compact"
+        value=""
+        placeholder={mutation.isPending ? 'Moving…' : 'Move to…'}
+        disabled={mutation.isPending || covering || !canMove}
+        options={moveOptions}
+        onChange={(e) => { if (e.target.value) setPendingTarget(e.target.value); }}
+      />
+    </span>
     <ConfirmDialog
       open={pendingTarget !== null}
       onClose={() => setPendingTarget(null)}
@@ -144,10 +136,9 @@ export function MoveMenu({ context }: { context: MoveContext }) {
 }
 
 /**
- * "Standby Veh" dropdown — picking a group adds the vehicle to the Standby
- * Vehicle tab already grouped (mirrors the workbook's band categories), so
- * no second categorisation step is needed. "No group" lands in
- * Uncategorised; the tab can regroup later.
+ * "Standby…" picker — picking a category adds the vehicle to the Standby
+ * tab already grouped (mirrors the workbook's band categories), so no second
+ * step is needed. "Uncategorised" adds it without one; the tab can regroup later.
  */
 export function StandbyVehButton({ vehicleNo, source }: { vehicleNo: string; source: string }) {
   const queryClient = useQueryClient();
@@ -175,27 +166,19 @@ export function StandbyVehButton({ vehicleNo, source }: { vehicleNo: string; sou
   });
 
   return (
-    <select
-      value=""
-      aria-label={`Add ${vehicleNo} to the standby list`}
-      disabled={mutation.isPending}
-      title="Pick a group to show this vehicle on the Standby tab (it stays in this tab)"
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => {
-        const category = e.target.value === '__none__' ? '' : e.target.value;
-        if (!e.target.value) return;
-        e.target.value = '';
-        mutation.mutate(category);
-      }}
-      className="interactive h-7 w-28 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-    >
-      <option value="">{mutation.isPending ? 'Adding…' : 'Standby Veh…'}</option>
-      {STANDBY_CATEGORIES.map((c) => (
-        <option key={c} value={c}>
-          {c}
-        </option>
-      ))}
-      <option value="__none__">No group</option>
-    </select>
+    <span title="Pick a category to show this vehicle on the Standby tab (it stays in this tab)" onClick={(e) => e.stopPropagation()} className="inline-block w-32">
+      <Select
+        aria-label={`Add ${vehicleNo} to the standby list`}
+        selectSize="compact"
+        value=""
+        placeholder={mutation.isPending ? 'Adding…' : 'Standby…'}
+        disabled={mutation.isPending}
+        options={[...STANDBY_CATEGORIES.map((c) => ({ value: c, label: c })), { value: NO_CATEGORY, label: UNCATEGORISED }]}
+        onChange={(e) => {
+          const picked = e.target.value;
+          if (picked) mutation.mutate(picked === NO_CATEGORY ? '' : picked);
+        }}
+      />
+    </span>
   );
 }

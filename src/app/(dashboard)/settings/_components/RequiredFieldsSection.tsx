@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
 import SaveBar from '@/components/ui/SaveBar';
@@ -65,6 +66,8 @@ function RequiredToggle({ checked, disabled, label, onChange }: { checked: boole
 
 function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: RuleField; onToggle: (formKey: string, fieldKey: string, required: boolean) => void; busy: boolean }) {
   const changed = field.required !== field.defaultRequired;
+  // Settings is super_admin only, so web users are readable here.
+  const people = usePeopleDirectory({ includeWebUsers: true });
   return (
     <li className="flex items-center gap-4 border-t border-[var(--color-warm-border)] py-3 first:border-t-0">
       <div className="min-w-0 flex-1">
@@ -82,7 +85,7 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
         <p className="text-xs text-neutral-500">
           {field.hint ?? (field.required ? 'Must be filled before submit' : 'Optional')}
           {field.updatedBy && field.updatedAt && (
-            <span className="text-neutral-400"> · set by {field.updatedBy}, {fmtSgDateTime(field.updatedAt)}</span>
+            <span className="text-neutral-400"> · set by {people.name(field.updatedBy)}, {fmtSgDateTime(field.updatedAt)}</span>
           )}
         </p>
       </div>

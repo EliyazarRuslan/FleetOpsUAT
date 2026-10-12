@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RecoveriesPage from './page';
 
@@ -33,12 +33,12 @@ it('filters open cases by search and names the shared category once', async () =
   const data = [openCase('a', 'SBA1111A', 'Acme'), openCase('b', 'SKX2222B', 'Globex')];
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data }) }));
   renderPage();
-  expect(screen.getByRole('button', { name: 'New recovery' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '+ New breakdown' })).toBeTruthy();
   const table = await screen.findByRole('region', { name: 'Open recovery cases' });
   expect(within(table).queryByRole('columnheader', { name: 'Category' })).toBeNull();
   expect(screen.getByText('All cases shown: Breakdown · Non urgent')).toBeTruthy();
   fireEvent.change(screen.getByRole('textbox', { name: 'Search recovery cases' }), { target: { value: 'globex' } });
-  expect(within(table).queryAllByText('SBA1111A')).toHaveLength(0);
+  await waitFor(() => expect(within(table).queryAllByText('SBA1111A')).toHaveLength(0));
   expect(within(table).getAllByText('SKX2222B').length).toBeGreaterThan(0);
 });
 
@@ -89,7 +89,7 @@ it('resolves a case through the in-app dialog and sends the reason', async () =>
   const table = await screen.findByRole('region', { name: 'Open recovery cases' });
   fireEvent.click(within(table).getByRole('button', { name: 'Close case for SBA1111A' }));
   const dialog = await screen.findByRole('dialog');
-  const confirm = within(dialog).getByRole('button', { name: 'Resolve case' });
+  const confirm = within(dialog).getByRole('button', { name: 'Close case' });
   expect((confirm as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(within(dialog).getByRole('textbox', { name: 'Reason for closing' }), { target: { value: 'Fixed on site' } });
   fireEvent.click(confirm);
@@ -103,7 +103,7 @@ it('opens the case detail in a drawer outside the table scroller, with its actio
   stubCases([openCase('a', 'SBA1111A', 'Acme')]);
   renderPage();
   const table = await screen.findByRole('region', { name: 'Open recovery cases' });
-  fireEvent.click(within(table).getByRole('row', { name: 'Open case for SBA1111A' }));
+  fireEvent.click(within(table).getByRole('button', { name: 'Open details for SBA1111A' }));
   const drawer = await screen.findByRole('dialog', { name: 'Recovery case SBA1111A' });
   expect(table.contains(drawer)).toBe(false);
   expect(within(drawer).getByRole('button', { name: 'Close case for SBA1111A' })).toBeTruthy();
@@ -111,4 +111,13 @@ it('opens the case detail in a drawer outside the table scroller, with its actio
   fireEvent.click(within(drawer).getByRole('button', { name: 'More actions for SBA1111A' }));
   expect(screen.getByRole('menuitem', { name: 'Exchange voucher' })).toBeTruthy();
   expect(within(drawer).getAllByText('Unclaimed').length).toBeGreaterThan(0);
+});
+
+it('links the closed history to Recovery Completed and labels closing dates', async () => {
+  stubCases([{ ...openCase('z', 'SZZ0001A', 'Acme'), status: 'RESOLVED', resolvedAt: '2026-10-02T02:00:00Z' }]);
+  renderPage();
+  const link = await screen.findByRole('link', { name: /Recovery Completed/ });
+  expect(link.getAttribute('href')).toBe('/recovery-completed');
+  fireEvent.click(screen.getByRole('button', { name: /Show 1 closed case/ }));
+  expect(screen.getByText(/^Closed /)).toBeTruthy();
 });

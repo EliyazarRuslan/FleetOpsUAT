@@ -73,8 +73,8 @@ function ReplacementDetails({ form, set, id }: Pick<FormSectionProps, 'form' | '
         className="sm:col-span-2"
       />
       <JobTextField id={id('replacementVehicleModel')} label="Replacement model" value={form.replacementVehicleModel} onChange={(v) => set('replacementVehicleModel', v)} />
-      <JobTextField id={id('backToBack')} label="Back-to-back" value={form.backToBack} onChange={(v) => set('backToBack', v)} />
-      <JobTextField id={id('rplVehLocation')} label="Replacement vehicle location" value={form.rplVehLocation} onChange={(v) => set('rplVehLocation', v)} />
+      <JobTextField id={id('backToBack')} label="Replacement back-to-back" value={form.backToBack} onChange={(v) => set('backToBack', v)} />
+      <JobTextField id={id('rplVehLocation')} label="Replacement location" value={form.rplVehLocation} onChange={(v) => set('rplVehLocation', v)} />
     </>
   );
 }

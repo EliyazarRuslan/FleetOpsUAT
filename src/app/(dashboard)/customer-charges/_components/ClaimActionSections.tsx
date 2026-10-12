@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import Textarea from '@/components/ui/textarea';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatDate } from '@/lib/utils';
 import type { CustomerClaimDto } from './claimTypes';
@@ -56,20 +58,27 @@ export function ReviewSection({
     <section className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-4">
       <h4 className="label-section">Review</h4>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <LookupCombobox
+          kind="customer"
+          id="claim-customer-name"
+          label="Customer name"
+          required
+          allowFreeText
+          value={customerName}
+          onChange={(name, option) => {
+            onCustomerName(name);
+            if (option?.hint) onCustomerCode(option.hint);
+          }}
+          placeholder="Search customers"
+          disabled={busy}
+        />
         <Input
           label="Customer code"
           required
           value={customerCode}
           onChange={(e) => onCustomerCode(e.target.value)}
           placeholder="e.g. ACME01"
-          disabled={busy}
-        />
-        <Input
-          label="Customer name"
-          required
-          value={customerName}
-          onChange={(e) => onCustomerName(e.target.value)}
-          placeholder="e.g. Acme Logistics"
+          hint="Filled from the customer list; edit if needed."
           disabled={busy}
         />
         <Input
@@ -138,18 +147,17 @@ export function RejectSection({
       <p className="mt-1 text-sm text-neutral-600">
         Provide a reason. This is shown to the claimant and is a terminal status.
       </p>
-      <label htmlFor="claim-reject-reason" className="sr-only">
-        Rejection reason
-      </label>
-      <textarea
+      <Textarea
         id="claim-reject-reason"
+        label="Rejection reason"
+        required
         value={rejectReason}
         onChange={(e) => onReason(e.target.value)}
         rows={4}
         maxLength={500}
         placeholder="e.g. Receipt photo unclear — please resubmit."
         disabled={pending}
-        className="mt-3 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+        className="mt-3"
       />
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="outline" onClick={onCancel} disabled={pending}>
@@ -217,7 +225,7 @@ export function ApprovedSection({
             title={canDo('claim-promote') ? undefined : NOT_PERMITTED}
             aria-label={`Promote claim ${claim.claimRef} to a customer charge`}
           >
-            Promote to Charge
+            Promote to charge
           </Button>
         </div>
       )}

@@ -30,6 +30,8 @@ export interface LineChartProps {
   fill?: boolean;
   /** viewBox width, i.e. the aspect ratio when `fill` is on. */
   viewWidth?: number;
+  /** Extra tooltip lines for the hovered point (by index), e.g. the counts behind a rate. */
+  details?: (index: number) => ReadonlyArray<{ label: string; value: string }>;
 }
 
 function summary(points: readonly LinePoint[], label: string, formatLabel: (raw: string) => string): string {
@@ -56,6 +58,7 @@ export default function LineChart({
   color = CHART.primary,
   fill = false,
   viewWidth,
+  details,
 }: LineChartProps) {
   const [hover, setHover] = useState<number | null>(null);
   if (!hasChartData(points, ['count'])) return <ChartEmpty height={height} />;
@@ -98,6 +101,7 @@ export default function LineChart({
       {hovered && hover !== null && (
         <div aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2" style={{ left: `${Math.min(85, Math.max(15, (x(hover) / W) * 100))}%` }}>
           <ChartTooltip series={series} active label={formatLabel(hovered.date)} format={readValue}
+            details={details ? () => details(hover) : undefined}
             payload={[{ dataKey: 'count', value: hovered.count, payload: { count: hovered.count } }]} />
         </div>
       )}

@@ -8,13 +8,14 @@ interface CaseFiltersProps {
   query: string;
   status: string;
   onQuery: (q: string) => void;
+  onClearQuery: () => void;
   onStatus: (s: string) => void;
   /** "Breakdown · Non urgent" when every listed case shares those values. */
   uniformNote: string;
 }
 
 /** Search (plate / customer / reporter / SRT) and the one-status filter (every status, Cancelled included). */
-export default function CaseFilters({ query, status, onQuery, onStatus, uniformNote }: CaseFiltersProps) {
+export default function CaseFilters({ query, status, onQuery, onClearQuery, onStatus, uniformNote }: CaseFiltersProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SearchInput
@@ -22,7 +23,8 @@ export default function CaseFilters({ query, status, onQuery, onStatus, uniformN
         className="w-full sm:w-72"
         value={query}
         onChange={(e) => onQuery(e.target.value)}
-        placeholder="Search plate, customer or reporter"
+        onClear={onClearQuery}
+        placeholder="Search plate, customer, reporter or SRT"
         aria-label="Search recovery cases"
       />
       <Select

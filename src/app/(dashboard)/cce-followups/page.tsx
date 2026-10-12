@@ -14,6 +14,7 @@ import EditFollowUpModal from './_components/EditFollowUpModal';
 import CancelFollowUpDialog from './_components/CancelFollowUpDialog';
 import FollowUpListSection from './_components/FollowUpListSection';
 import { listPhase } from './_components/listPhase';
+import { REASON_OPTIONS, sendFollowUp } from './_components/followUpForm';
 import type { FollowUp, Reason } from './_components/types';
 
 interface ListResponse {
@@ -26,18 +27,14 @@ interface ListResponse {
 type Scope = 'me' | 'all' | 'done';
 
 const SCOPE_OPTIONS: { label: string; value: Scope }[] = [
-  { label: 'My Follow-ups', value: 'me' },
+  { label: 'My follow-ups', value: 'me' },
   { label: 'All open', value: 'all' },
   { label: 'Done', value: 'done' },
 ];
 
 const REASON_FILTER_OPTIONS: { label: string; value: '' | Reason }[] = [
-  { label: 'All Reasons', value: '' },
-  { label: 'Return Vehicle', value: 'RETURN_VEHICLE' },
-  { label: 'Claim Bill', value: 'CLAIM_BILL' },
-  { label: 'Voucher Send', value: 'VOUCHER_SEND' },
-  { label: 'Quote Chase', value: 'QUOTE_CHASE' },
-  { label: 'General', value: 'GENERAL' },
+  { label: 'All reasons', value: '' },
+  ...REASON_OPTIONS,
 ];
 
 function buildParams(scope: Scope, reason: '' | Reason): URLSearchParams {
@@ -61,7 +58,6 @@ export default function CceFollowUpsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [editTarget, setEditTarget] = useState<FollowUp | null>(null);
   const [cancelTarget, setCancelTarget] = useState<FollowUp | null>(null);
-  const [cancelReason, setCancelReason] = useState('');
 
   const filters = useMemo(() => ({ scope, reason: reasonFilter }), [scope, reasonFilter]);
 
@@ -107,22 +103,8 @@ export default function CceFollowUpsPage() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
-      const res = await fetch(`/api/cce-followups/${id}/cancel`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(reason ? { reason } : {}),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        throw new Error(errJson?.error || 'Failed to cancel follow-up');
-      }
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        throw new Error(json?.error || 'Failed to cancel follow-up');
-      }
-      return json;
-    },
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      sendFollowUp(`/api/cce-followups/${id}/cancel`, 'POST', reason ? { reason } : {}, 'Failed to cancel follow-up'),
     onSuccess: () => {
       toast.success('Follow-up cancelled');
       queryClient.invalidateQueries({ queryKey: ['cce-followups'] });
@@ -132,20 +114,11 @@ export default function CceFollowUpsPage() {
 
   function closeCancel() {
     setCancelTarget(null);
-    setCancelReason('');
   }
 
-  function openCancel(f: FollowUp) {
-    setCancelTarget(f);
-    setCancelReason('');
-  }
-
-  function confirmCancel() {
+  function confirmCancel(reason: string) {
     if (!cancelTarget) return;
-    cancelMutation.mutate(
-      { id: cancelTarget.id, reason: cancelReason.trim() },
-      { onSettled: closeCancel },
-    );
+    cancelMutation.mutate({ id: cancelTarget.id, reason }, { onSettled: closeCancel });
   }
 
   const total = listData?.meta?.total ?? followUps.length;
@@ -194,7 +167,7 @@ export default function CceFollowUpsPage() {
         busy={isBusy}
         onEdit={setEditTarget}
         onDone={(f) => doneMutation.mutate(f.id)}
-        onCancel={openCancel}
+        onCancel={setCancelTarget}
       />
 
       <FAB label="New follow-up" onClick={() => setShowCreate(true)} />
@@ -222,8 +195,7 @@ export default function CceFollowUpsPage() {
 
       <CancelFollowUpDialog
         open={!!cancelTarget}
-        reason={cancelReason}
-        onReasonChange={setCancelReason}
+        label={cancelTarget?.customer_code}
         pending={cancelMutation.isPending}
         onDismiss={closeCancel}
         onConfirm={confirmCancel}

@@ -2,7 +2,7 @@
 
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { RowActions } from '@/components/ui/table';
+import { RowActions, RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { fmtDateTime } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 import type { FollowUp, FollowUpStatus } from './types';
@@ -49,22 +49,14 @@ export function FollowUpRow({ followUp, busy, onEdit, onDone, onCancel }: RowPro
 
   return (
     <tr
-      className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal"
-      aria-label={`Edit follow-up for ${followUp.customer_code || 'no customer'}`}
-      tabIndex={0}
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest('button')) return;
-        onEdit();
-      }}
-      onKeyDown={(e) => {
-        if ((e.target as HTMLElement).closest('button')) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onEdit();
-        }
-      }}
+      className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors cursor-pointer"
+      {...rowClickProps(onEdit)}
     >
-      <td className="px-4 py-3"><DueBadge iso={followUp.due_at} overdue={overdue} /></td>
+      <td className="px-4 py-3">
+        <RowOpenButton onOpen={onEdit} label={`follow-up for ${followUp.customer_code || 'no customer'}`}>
+          <DueBadge iso={followUp.due_at} overdue={overdue} />
+        </RowOpenButton>
+      </td>
       <td className="px-4 py-3"><StatusBadge status={followUp.reason} size="sm" /></td>
       <td className="px-4 py-3 text-neutral-700 tabular-nums text-xs">{followUp.customer_code || '—'}</td>
       <td className="px-4 py-3 text-neutral-600 tabular-nums text-xs whitespace-nowrap">{linked}</td>

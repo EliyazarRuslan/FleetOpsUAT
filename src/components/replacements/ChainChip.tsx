@@ -1,7 +1,8 @@
 'use client';
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
 import { chainChipLabel, type ChainHop, type ChainSummary } from '@/lib/replacementChain';
 
 /** Popover box, in px — used to clamp it inside the viewport. */
@@ -60,16 +61,8 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe portal gate, set once on mount
   useEffect(() => { setMounted(true); }, []); // react-doctor-disable-line react-doctor/rendering-hydration-no-flicker react-doctor/no-initialize-state -- server renders no popover; the flag flips after hydration so createPortal only runs client-side
 
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    // Left-align with the chip, then clamp so the trail never runs off-screen.
-    const left = Math.min(
-      Math.max(VIEWPORT_MARGIN, rect.left),
-      window.innerWidth - POPOVER_W - VIEWPORT_MARGIN,
-    );
-    setPos({ top: rect.bottom + 6, left });
-  }, [open]);
+  // Escape closes from anywhere and returns focus; focus moves into the panel on open.
+  usePopoverDismiss(open, { onClose: () => setOpen(false), triggerRef, panelRef: popRef });
 
   useEffect(() => {
     if (!open) return;
@@ -78,18 +71,13 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
       if (popRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
-    };
     // A scroll or resize moves the trigger out from under the popover.
     const close = () => setOpen(false);
     document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
     };
@@ -99,12 +87,23 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
 
   const { hops, hopCount, totalDaysCovered } = summary;
 
+  // Position is taken from the chip on open (left-aligned, clamped inside the
+  // viewport) so the panel renders in the same pass as `open`.
+  const toggle = () => {
+    if (open) { setOpen(false); return; }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const left = Math.min(Math.max(VIEWPORT_MARGIN, rect.left), window.innerWidth - POPOVER_W - VIEWPORT_MARGIN);
+    setPos({ top: rect.bottom + 6, left });
+    setOpen(true);
+  };
+
   return (
     <span className="relative inline-flex">
       <button
         ref={triggerRef}
         type="button"
-        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+        onClick={(e) => { e.stopPropagation(); toggle(); }}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label} for ${root} — show cover history`}
@@ -120,8 +119,8 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
       {open && mounted && pos && createPortal(
         // Native <dialog> rendered NON-modally (`open`, not showModal()) so the
         // row keeps its context; portaled to <body> with a clamped fixed
-        // position because table cells clip overflow. Escape + outside-click +
-        // focus-return are handled above.
+        // position because table cells clip overflow. Escape/focus via
+        // usePopoverDismiss; outside-click above.
         <dialog
           ref={popRef}
           open

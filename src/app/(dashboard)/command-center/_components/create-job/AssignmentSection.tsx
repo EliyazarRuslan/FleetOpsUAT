@@ -37,7 +37,7 @@ function JobPicField({ form, set, breakdownFlow, ccrRoster = [], jobPic, idPrefi
   );
 }
 
-/** Assignment card: Job PIC, pick-up/return by, send-to-workshop. Edit shows only what it saves (return by). */
+/** Assignment card: Job PIC, pick-up/return by, send-to-workshop. Edit shows only what it saves (pick-up and return by). */
 export default function AssignmentSection(props: AssignmentSectionProps) {
   const { form, set, mode = 'create', idPrefix = 'cj' } = props;
   const show = (k: string) => jobFieldVisible(mode, k);

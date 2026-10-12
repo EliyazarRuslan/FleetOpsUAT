@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupAgreements } from './agreementGroups';
+import { agreementPlates, groupAgreements } from './agreementGroups';
 import type { Agreement } from './types';
 
 const row = (over: Partial<Agreement>): Agreement =>
@@ -39,5 +39,20 @@ describe('groupAgreements', () => {
     const [g] = groupAgreements([row({ agreement: 'A9', unitRate: 100 })]);
     expect(g.vehicles).toEqual([]);
     expect(g.terms.unitRate).toBe(100);
+  });
+});
+
+describe('agreementPlates', () => {
+  it('lists each vehicle by reg no, falling back to the vehicle number', () => {
+    const [group] = groupAgreements([
+      row({ agreement: 'A1' }),
+      row({ agreement: 'A1', assetNum: 'GBF1X', assetRegistrationNo: 'SNC1A' }),
+      row({ agreement: 'A1', assetNum: 'GBM2R' }),
+    ]);
+    expect(agreementPlates(group)).toBe('SNC1A, GBM2R');
+  });
+  it('is empty for an agreement without vehicles', () => {
+    const [group] = groupAgreements([row({ agreement: 'A1' })]);
+    expect(agreementPlates(group)).toBe('');
   });
 });

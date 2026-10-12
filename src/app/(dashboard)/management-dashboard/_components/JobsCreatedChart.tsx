@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { CAT_PALETTE, CHART_CURSOR, CHART_GRID_STROKE, CHART_MARGIN, CHART_TICK, ChartLegend, ChartTooltip, hasChartData } from '@/components/charts';
 import type { JobsBucket } from '@/lib/managementDashboard/types';
 import { createdAria } from '../_lib/dailyJobs.helpers';
+import { createdDetails } from '../_lib/tooltipDetails';
 
 // Category colour is load-bearing across the whole dashboard: Detailing blue,
 // Recovery burnt orange, same slots everywhere (see chart-tokens CAT_PALETTE).
@@ -32,7 +33,7 @@ export default function JobsCreatedChart({ buckets }: { buckets: JobsBucket[] })
           <CartesianGrid vertical={false} stroke={CHART_GRID_STROKE} />
           <XAxis dataKey="label" tick={CHART_TICK} tickLine={false} axisLine={{ stroke: CHART_GRID_STROKE }} interval="preserveStartEnd" minTickGap={4} />
           <YAxis tick={CHART_TICK} tickLine={false} axisLine={false} allowDecimals={false} width={36} />
-          <Tooltip content={<ChartTooltip series={BARS} stacked />} cursor={CHART_CURSOR} />
+          <Tooltip content={<ChartTooltip series={BARS} stacked details={createdDetails} />} cursor={CHART_CURSOR} />
           {BARS.map((bar, index) => (
             <Bar key={bar.key} dataKey={bar.key} name={bar.label} stackId="created" fill={bar.color} maxBarSize={40} radius={index === BARS.length - 1 ? [4, 4, 0, 0] : undefined}>
               {index === BARS.length - 1 && !dense && (

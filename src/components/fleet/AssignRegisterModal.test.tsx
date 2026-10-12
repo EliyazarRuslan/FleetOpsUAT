@@ -27,6 +27,7 @@ it('defaults to the Replacement Pool and emits target + remarks on confirm', () 
 it('hides the category picker for Long Term (flat register)', () => {
   renderModal();
   expect(screen.getByLabelText('Category')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Register'), { target: { value: 'LONG_TERM' } });
+  fireEvent.click(screen.getByLabelText('Register'));
+  fireEvent.click(screen.getByRole('option', { name: 'Long Term' }));
   expect(screen.queryByLabelText('Category')).toBeNull();
 });

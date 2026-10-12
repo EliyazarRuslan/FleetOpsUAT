@@ -1,7 +1,8 @@
 'use client';
 
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import { modalTitle } from '@/components/ui/dialogClose';
 import Textarea from '@/components/ui/textarea';
 import { UNKNOWN_REQUESTER, itemTitle, requesterLabel } from './approvalCard.helpers';
 import type { PendingItem } from './ApprovalQueueCard';
@@ -9,7 +10,7 @@ import type { PendingItem } from './ApprovalQueueCard';
 interface RejectReasonDialogProps {
   item: PendingItem;
   open: boolean;
-  /** Shared id prefix (from `useId`) for the title, form and reason field. */
+  /** Shared id prefix (from `useId`) for the form and reason field. */
   idPrefix: string;
   reasonFieldId: string;
   reason: string;
@@ -34,39 +35,26 @@ export default function RejectReasonDialog({
   onClose,
 }: RejectReasonDialogProps) {
   const requester = requesterLabel(item);
+  const formId = `${idPrefix}-form`;
   return (
-    <Dialog
-      isOpen={open}
+    <Modal
+      open={open}
       onClose={onClose}
       size="sm"
-      ariaLabelledBy={`${idPrefix}-title`}
-      blockBackdropClose
-      header={
-        <h2 id={`${idPrefix}-title`} className="text-base font-semibold text-charcoal">
-          Reject request
-        </h2>
-      }
+      title={modalTitle('Reject request', itemTitle(item))}
+      dirty={reason.trim() !== '' && !pending}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="command" size="sm" onClick={onClose} disabled={pending}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            type="submit"
-            form={`${idPrefix}-form`}
-            loading={pending}
-          >
-            Confirm reject
-          </Button>
-        </div>
+        <ModalFooter
+          primaryLabel="Confirm reject"
+          primaryVariant="danger"
+          form={formId}
+          loading={pending}
+        />
       }
     >
-      <form id={`${idPrefix}-form`} onSubmit={onSubmit} className="px-6 py-4">
+      <form id={formId} onSubmit={onSubmit}>
         <p className="mb-3 text-sm text-neutral-600">
-          Rejecting <span className="font-medium text-charcoal">{itemTitle(item)}</span>. This
-          will be returned to{' '}
+          This will be returned to{' '}
           <span className="font-medium text-charcoal">
             {requester === UNKNOWN_REQUESTER ? 'the requester' : requester}
           </span>
@@ -84,6 +72,6 @@ export default function RejectReasonDialog({
           aria-invalid={reasonError ? true : undefined}
         />
       </form>
-    </Dialog>
+    </Modal>
   );
 }

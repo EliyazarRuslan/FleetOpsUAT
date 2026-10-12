@@ -4,6 +4,7 @@ import Select from '@/components/ui/Select';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { TruncCell } from '@/components/ui/table';
 import { SLOT_LABEL, type RosterCrewMember, type RosterSlot } from '@/lib/breakdownRoster/types';
+import { doubleBookedIds } from '@/lib/breakdownRoster/validation';
 import { crewName, rowClasses, slotOptions, type RosterRowVm } from '../_lib/rosterGrid.helpers';
 import type { RosterField } from '../_lib/rosterTypes';
 
@@ -19,6 +20,8 @@ interface RowProps {
   row: RosterRowVm;
   crew: readonly RosterCrewMember[];
   edit: RowEditState | null;
+  /** Column count, for the inline error row under a double-booked day. */
+  colSpan: number;
 }
 
 const SLOT_FIELDS: readonly { slot: RosterSlot; field: Exclude<RosterField, 'remarks'> }[] = [
@@ -37,9 +40,11 @@ interface SlotCellProps {
   field: Exclude<RosterField, 'remarks'>;
   crew: readonly RosterCrewMember[];
   edit: RowEditState | null;
+  /** This person also holds another slot today. */
+  clash: boolean;
 }
 
-function SlotCell({ row, slot, field, crew, edit }: SlotCellProps) {
+function SlotCell({ row, slot, field, crew, edit, clash }: SlotCellProps) {
   const value = row.day?.[field] ?? null;
   if (!edit) {
     const name = crewName(crew, value);
@@ -58,6 +63,7 @@ function SlotCell({ row, slot, field, crew, edit }: SlotCellProps) {
         options={slotOptions(crew, value)}
         onChange={(e) => edit.onStage(row.date, field, e.target.value)}
         disabled={edit.disabled}
+        error={clash ? 'In two slots' : undefined}
         className="w-[7.5rem] xl:w-40 2xl:w-48"
       />
     </td>
@@ -99,9 +105,24 @@ function DayCell({ row }: { row: RosterRowVm }) {
   );
 }
 
-/** Day · Date · Main · Standby 2 · Standby 3 · Remarks for one calendar date. */
-export default function RosterRow({ row, crew, edit }: RowProps) {
+function ClashRow({ row, crew, ids, colSpan }: { row: RosterRowVm; crew: readonly RosterCrewMember[]; ids: string[]; colSpan: number }) {
+  const names = ids.map((id) => crewName(crew, id)).join(' and ');
   return (
+    <tr className={rowClasses(row)}>
+      <td colSpan={colSpan} className="px-3 pb-2 pt-0">
+        <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">
+          {names} {ids.length === 1 ? 'is' : 'are'} in two slots on {row.dayName} {row.dayNum}. One person can hold only one slot a day — pick someone else.
+        </p>
+      </td>
+    </tr>
+  );
+}
+
+/** Day · Date · Main · Standby 2 · Standby 3 · Remarks for one calendar date (+ an inline error row while editing a double booking). */
+export default function RosterRow({ row, crew, edit, colSpan }: RowProps) {
+  const clashes = edit ? doubleBookedIds(row.day) : [];
+  return (
+    <>
     <tr className={rowClasses(row)} aria-current={row.isToday ? 'date' : undefined}>
       <DayCell row={row} />
       <td className={`${CELL} hidden w-24 whitespace-nowrap tabular-nums xl:table-cell`}>
@@ -109,9 +130,11 @@ export default function RosterRow({ row, crew, edit }: RowProps) {
         {row.isToday && <span className="ml-1.5 text-xs font-semibold text-[var(--color-primary-accessible)]">Today</span>}
       </td>
       {SLOT_FIELDS.map(({ slot, field }) => (
-        <SlotCell key={field} row={row} slot={slot} field={field} crew={crew} edit={edit} />
+        <SlotCell key={field} row={row} slot={slot} field={field} crew={crew} edit={edit} clash={clashes.includes(row.day?.[field] ?? '')} />
       ))}
       <RemarksCell row={row} edit={edit} />
     </tr>
+    {clashes.length > 0 && <ClashRow row={row} crew={crew} ids={clashes} colSpan={colSpan} />}
+    </>
   );
 }

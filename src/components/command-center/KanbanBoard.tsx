@@ -19,9 +19,13 @@ interface ColumnProps {
   setDragging: (id: string | null) => void;
   onCardClick?: (jobId: string) => void;
   onMove?: (args: MoveArgs) => void;
+  bodyClassName: string;
 }
 
-function Column({ col, collapsed, onToggle, dragOver, setDragOver, dragging, setDragging, onCardClick, onMove }: ColumnProps) {
+/** Column body: scrolls on its own; `bounded` caps it to the viewport so a long lane never pushes the board's scrollbar off screen. */
+const BODY_BOUNDED = 'max-h-[min(70dvh,40rem)]';
+
+function Column({ col, collapsed, onToggle, dragOver, setDragOver, dragging, setDragging, onCardClick, onMove, bodyClassName }: ColumnProps) {
   const getFresh = useFreshRegistry();
   // A column ACCEPTS drops whenever it has a dropKey; `draggable` controls
   // only whether its own cards can be dragged OUT (e.g. Breakdown).
@@ -54,7 +58,7 @@ function Column({ col, collapsed, onToggle, dragOver, setDragOver, dragging, set
     >
       <KanbanColumnHead label={col.label} count={col.booked ?? col.jobs.length} maxSlots={col.maxSlots} collapsed={collapsed} onToggle={onToggle} />
       {!collapsed && (
-        <div className="flex-1 space-y-2 overflow-y-auto p-2">
+        <div className={`flex-1 space-y-2 overflow-y-auto overscroll-contain p-2 ${bodyClassName}`}>
           {col.jobs.length === 0 ? (
             <EmptyState compact bare title="No jobs" />
           ) : (
@@ -83,18 +87,24 @@ export default function KanbanBoard({
   columns,
   onCardClick,
   onMove,
+  bounded = false,
 }: {
   columns: KanbanColumn[];
   onCardClick?: (jobId: string) => void;
   /** Called when a card is dropped into another column. */
   onMove?: (args: MoveArgs) => void;
+  /**
+   * Cap each column body to the viewport (it scrolls internally) and leave
+   * horizontal scrolling to the caller's wrapper (e.g. a sticky scrollbar).
+   */
+  bounded?: boolean;
 }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const toggle = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
   return (
-    <div className="flex gap-3 overflow-x-auto pb-3">
+    <div className={bounded ? 'flex w-max gap-3 p-3' : 'flex gap-3 overflow-x-auto pb-3'}>
       {columns.map((col) => (
         <Column
           key={col.key}
@@ -107,6 +117,7 @@ export default function KanbanBoard({
           setDragging={setDragging}
           onCardClick={onCardClick}
           onMove={onMove}
+          bodyClassName={bounded ? BODY_BOUNDED : ''}
         />
       ))}
     </div>

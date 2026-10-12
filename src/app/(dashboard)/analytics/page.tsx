@@ -15,7 +15,13 @@ import {
 
 const HEADER_DESCRIPTION = 'Job trends and business performance';
 
-function AnalyticsLoading({ slow, onRetry }: { slow: boolean; onRetry: () => void }) {
+/** Mounted only while the first fetch is pending, so its slow flag needs no reset. */
+function AnalyticsLoading({ onRetry }: { onRetry: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSlow(true), 12_000);
+    return () => window.clearTimeout(t);
+  }, []);
   return (
     <Page>
       <PageHeader title="Analytics" description={HEADER_DESCRIPTION} />
@@ -35,10 +41,11 @@ function AnalyticsBody({ analytics }: { analytics: AnalyticsData }) {
     <>
       <BusinessKpis data={analytics} />
       <FleetLinkLine />
-      <JobsTrendCard points={analytics.jobsTrend} />
+      {/* The API doesn't send the trend / hourly series yet: no card rather than a permanent empty one. */}
+      {analytics.jobsTrend && <JobsTrendCard points={analytics.jobsTrend} />}
       <div className="grid gap-5 lg:grid-cols-2">
         <JobsByStatusCard rows={analytics.jobsByStatus} />
-        <JobsByHourCard matrix={analytics.jobsByHour} />
+        {analytics.jobsByHour && <JobsByHourCard matrix={analytics.jobsByHour} />}
         <JobsByTypeCard rows={analytics.jobsByType} />
         <VehiclesByTypeCard rows={analytics.vehiclesByType} />
       </div>
@@ -58,20 +65,8 @@ export default function AnalyticsPage() {
   });
 
   const analytics = data?.data;
-  const [slow, setSlow] = useState(false);
 
-  useEffect(() => {
-    if (!isPending) {
-      // Reset slow flag when fetch settles; pattern guarded by isPending dep.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSlow(false);
-      return;
-    }
-    const t = window.setTimeout(() => setSlow(true), 12_000);
-    return () => window.clearTimeout(t);
-  }, [isPending]);
-
-  if (isPending) return <AnalyticsLoading slow={slow} onRetry={() => refetch()} />;
+  if (isPending) return <AnalyticsLoading onRetry={() => refetch()} />;
 
   const retry = <Button variant="command" onClick={() => refetch()}>Retry</Button>;
   return (

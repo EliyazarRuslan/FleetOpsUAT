@@ -43,3 +43,54 @@ export function kpiItems(t: UtilizationGroup): StatStripItem[] {
     { label: 'Committed', value: t.committed, sub: 'Reserved, held but not out' },
   ];
 }
+
+/** The product tabs only filter something when there are two or more products. */
+export function showProductTabs(products: readonly string[]): boolean {
+  return products.length > 1;
+}
+
+const DAY_MS = 86_400_000;
+const SHORT_RANGE_DAYS = TREND_RANGES[0];
+
+/**
+ * 30 / 90 days only differ once snapshots go back further than 30 days;
+ * before that (or with no history) the range switch does nothing.
+ */
+export function showTrendRanges(earliest: string | null | undefined, today: Date = new Date()): boolean {
+  if (!earliest) return false;
+  const first = Date.parse(`${earliest.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(first)) return false;
+  return today.getTime() - first > SHORT_RANGE_DAYS * DAY_MS;
+}
+
+/* ── Drill-down table: search + sort ──────────────────────────────────────── */
+export type VehicleSortField = 'plate' | 'category' | 'subgroup' | 'product' | 'mxStatus' | 'covers';
+export interface VehicleSort { field: VehicleSortField; dir: 1 | -1 }
+
+const SORT_VALUE: Record<VehicleSortField, (v: UtilizationVehicle) => string> = {
+  plate: (v) => v.plate,
+  category: (v) => foStatus(v.foCategory) ?? '',
+  subgroup: (v) => v.subgroup,
+  product: (v) => v.product,
+  mxStatus: (v) => v.mxStatus ?? '',
+  covers: (v) => v.covers ?? '',
+};
+
+export function vehicleSortValue(v: UtilizationVehicle, field: VehicleSortField): string {
+  return SORT_VALUE[field](v);
+}
+
+/** Case-insensitive match on plate, covered plate, subgroup, product, statuses. */
+export function filterVehicles(rows: readonly UtilizationVehicle[], query: string): UtilizationVehicle[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...rows];
+  return rows.filter((v) =>
+    (Object.keys(SORT_VALUE) as VehicleSortField[]).some((f) => SORT_VALUE[f](v).toLowerCase().includes(q)),
+  );
+}
+
+export function sortVehicles(rows: readonly UtilizationVehicle[], sort: VehicleSort | null): UtilizationVehicle[] {
+  if (!sort) return [...rows];
+  const read = SORT_VALUE[sort.field];
+  return [...rows].sort((a, b) => sort.dir * read(a).localeCompare(read(b), 'en', { numeric: true }));
+}

@@ -46,3 +46,8 @@ export function groupAgreements(rows: Agreement[]): AgreementGroup[] {
   }
   return [...byAgreement].map(([agreement, lines]) => buildGroup(agreement, lines));
 }
+
+/** Comma-joined plates on an agreement (reg no, else vehicle number) for `RegNosCell`. */
+export function agreementPlates(group: AgreementGroup): string {
+  return group.vehicles.map((v) => v.assetRegistrationNo || v.assetNum || '').filter(Boolean).join(', ');
+}

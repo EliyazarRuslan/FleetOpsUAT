@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
+import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
 
 export interface ExportMenuItem {
   id: string;
@@ -20,30 +21,17 @@ function DownloadIcon() {
   );
 }
 
-/** Close on outside click and Escape (Escape returns focus to the trigger). */
-function useMenuDismiss(
-  open: boolean,
-  setOpen: React.Dispatch<React.SetStateAction<boolean>>,
-  rootRef: React.RefObject<HTMLDivElement | null>,
-  triggerRef: React.RefObject<HTMLButtonElement | null>,
-) {
+/** Outside click closes the menu; Escape + focus handling come from usePopoverDismiss. */
+function useOutsideClose(open: boolean, onClose: () => void, rootRef: React.RefObject<HTMLDivElement | null>) {
+  const close = useEffectEvent(onClose);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      triggerRef.current?.focus();
+      if (!rootRef.current?.contains(e.target as Node)) close();
     };
     document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, setOpen, rootRef, triggerRef]);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open, rootRef]);
 }
 
 /**
@@ -55,7 +43,10 @@ export default function IncentivesExportMenu({ items, disabled, title }: { items
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  useMenuDismiss(open, setOpen, rootRef, triggerRef);
+  const panelRef = useRef<HTMLUListElement>(null);
+  const close = () => setOpen(false);
+  usePopoverDismiss(open, { onClose: close, triggerRef, panelRef });
+  useOutsideClose(open, close, rootRef);
 
   return (
     <div ref={rootRef} className="relative">
@@ -73,7 +64,7 @@ export default function IncentivesExportMenu({ items, disabled, title }: { items
         Export
       </Button>
       {open && (
-        <ul role="menu" aria-label="Export formats" className="absolute right-0 top-full z-50 mt-1 w-72 rounded-lg border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
+        <ul ref={panelRef} role="menu" aria-label="Export formats" className="absolute right-0 top-full z-50 mt-1 w-72 rounded-lg border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
           {items.map((item) => (
             <li key={item.id} role="none">
               <button

@@ -10,7 +10,7 @@ import { fmtDateTime } from '@/lib/format/date';
 import type { UtilizationGroup, UtilizationReport } from '@/server/utilization';
 import UtilizationTrend, { type TrendPoint } from './UtilizationTrend';
 import { buildSubgroupRows, SUBGROUP_SERIES, subgroupLabel, TOP_SUBGROUPS } from './subgroupChart';
-import { fmtUplift, productTabItems, TREND_TAB_ITEMS, type TrendRange } from './utilization.helpers';
+import { fmtUplift, productTabItems, showProductTabs, showTrendRanges, TREND_TAB_ITEMS, type TrendRange } from './utilization.helpers';
 
 /* ----------------------------------------------------------------------------
  * UtilizationDashboard — render sections. Panels own their own empty guards
@@ -20,6 +20,8 @@ import { fmtUplift, productTabItems, TREND_TAB_ITEMS, type TrendRange } from './
 export interface TrendResponse {
   success: boolean;
   data: TrendPoint[];
+  /** Oldest snapshot date in scope (any age); null with no history. */
+  earliest?: string | null;
   code?: string;
   error?: string;
 }
@@ -49,7 +51,9 @@ export function FilterRow({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Tabs items={productTabItems(products)} value={product} onChange={onProduct} ariaLabel="Product" className="min-w-0 flex-1" />
+      {showProductTabs(products) && (
+        <Tabs items={productTabItems(products)} value={product} onChange={onProduct} ariaLabel="Product" className="min-w-0 flex-1" />
+      )}
       <span className="ml-auto text-sm text-neutral-500">
         {source === 'maximo-live' ? 'Live from MX mirror' : 'Nightly mirror'} · as of {fmtDateTime(asOf, asOf)}
       </span>
@@ -148,13 +152,16 @@ export function TrendPanel({
 }) {
   return (
     <Panel title="Utilization over time" sub="Daily 23:50 snapshot, MX only vs combined rate.">
-      <Tabs
-        items={TREND_TAB_ITEMS}
-        value={String(trendDays)}
-        onChange={(id) => onTrendDays(Number(id) as TrendRange)}
-        ariaLabel="Trend range"
-        className="mb-3"
-      />
+      {/* 30 vs 90 days only differ once history goes back past 30 days. */}
+      {(trendDays !== 30 || showTrendRanges(trend?.earliest)) && (
+        <Tabs
+          items={TREND_TAB_ITEMS}
+          value={String(trendDays)}
+          onChange={(id) => onTrendDays(Number(id) as TrendRange)}
+          ariaLabel="Trend range"
+          className="mb-3"
+        />
+      )}
       {trend?.code === 'NOT_MIGRATED' ? (
         <EmptyState
           compact

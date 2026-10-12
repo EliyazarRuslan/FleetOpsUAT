@@ -1,79 +1,76 @@
 'use client';
 
-import { Fragment } from 'react';
-import { PLATE_COL, PlateCell, RefCell, RowExpandButton, TD, TH, TruncCell, rowClickProps } from '@/components/ui/table';
+import type { ReactNode } from 'react';
+import RecoveryTermLabel from '@/components/recoveries/RecoveryTermLabel';
+import { PLATE_COL, PlateCell, RefCell, RowOpenButton, TD, TH, TruncCell, rowClickProps } from '@/components/ui/table';
 import { fmtDateTime } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 import { recoveryCrew } from '../_lib/format';
 import type { CompletedRecovery } from '../_lib/types';
-import ExpandedDetail from './ExpandedDetail';
 
 interface RowsProps {
   rows: readonly CompletedRecovery[];
-  expandedId: string | null;
-  onToggle: (id: string) => void;
-  onReopen: (id: string) => void;
-  reopening: boolean;
+  /** Job open in the drawer. */
+  openId: string | null;
+  onOpen: (id: string) => void;
 }
 
 // Workshop stacks under Job scope (one column fewer) so the table fits the
 // card at 1280px without sideways scrolling. Below xl (1024px viewport) the
-// job ref and SRT/CCR columns hide too: the crew stacks under the company and
-// the job ref heads the expanded row's progress panel.
+// job ref and SRT columns hide too: the SRT stacks under the company and the
+// job ref is in the drawer.
 const XL_COL = 'hidden xl:table-cell';
-const HEADERS: readonly { label: string; className?: string }[] = [
-  { label: 'Vehicle' },
-  { label: 'Job ref', className: XL_COL },
-  { label: 'Company' },
-  { label: 'Job scope · Workshop' },
-  { label: 'SRT / CCR', className: XL_COL },
-  { label: 'Completed' },
+const HEADERS: readonly { key: string; label: ReactNode; className?: string }[] = [
+  { key: 'vehicle', label: 'Vehicle' },
+  { key: 'ref', label: 'Job ref', className: XL_COL },
+  { key: 'company', label: 'Company' },
+  { key: 'scope', label: 'Job scope · Workshop' },
+  { key: 'srt', label: <RecoveryTermLabel term="SRT" />, className: XL_COL },
+  { key: 'completed', label: 'Completed' },
 ];
 
-/** Mobile: one tappable card per job, expanding in place. */
-export function RecoveryCards({ rows, expandedId, onToggle, onReopen, reopening }: RowsProps) {
+/** Mobile: one card per job; the card opens the job drawer. */
+export function RecoveryCards({ rows, openId, onOpen }: RowsProps) {
   return (
     <div className="card divide-y divide-neutral-100 md:hidden">
-      {rows.map((r) => {
-        const open = expandedId === r.id;
-        return (
-          <div key={r.id} className="px-4 py-3">
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => onToggle(r.id)}
-              className="interactive block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
-            >
-              <span className="flex items-baseline justify-between gap-2">
-                <PlateCell plate={r.vehicle_number} className="font-semibold" />
-                <RefCell value={r.detail_id ?? ''} className="text-xs text-neutral-500" />
-              </span>
-              <span className="mt-0.5 block text-xs text-neutral-500">
-                {[r.company, recoveryCrew(r), fmtDateTime(r.completed_at)].filter(Boolean).join(' · ')}
-              </span>
-            </button>
-            {open && <ExpandedDetail row={r} onReopen={() => onReopen(r.id)} reopening={reopening} />}
-          </div>
-        );
-      })}
+      {rows.map((r) => (
+        <div key={r.id} className="px-4 py-3">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-current={openId === r.id || undefined}
+            aria-label={`Open details for ${r.vehicle_number || 'job'}`}
+            onClick={() => onOpen(r.id)}
+            className="interactive block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          >
+            <span className="flex items-baseline justify-between gap-2">
+              <PlateCell plate={r.vehicle_number} className="font-semibold" />
+              <RefCell value={r.detail_id ?? ''} className="text-xs text-neutral-500" />
+            </span>
+            <span className="mt-0.5 block text-xs text-neutral-500">
+              {[r.company, recoveryCrew(r), fmtDateTime(r.completed_at)].filter((v) => v && v !== '—').join(' · ')}
+            </span>
+          </button>
+        </div>
+      ))}
     </div>
   );
 }
 
-function RecoveryRow({ row: r, open, onToggle }: { row: CompletedRecovery; open: boolean; onToggle: () => void }) {
+function RecoveryRow({ row: r, selected, onOpen }: { row: CompletedRecovery; selected: boolean; onOpen: () => void }) {
   const crew = recoveryCrew(r);
   return (
-    <tr {...rowClickProps(onToggle)} className="cursor-pointer bg-white hover:bg-neutral-50">
+    <tr {...rowClickProps(onOpen)} aria-current={selected || undefined} className={cn('cursor-pointer hover:bg-neutral-50', selected ? 'bg-amber-50' : 'bg-white')}>
       <td className={cn(TD, PLATE_COL)}>
-        <RowExpandButton expanded={open} onToggle={onToggle} label={r.vehicle_number || 'job'}>
+        <RowOpenButton onOpen={onOpen} label={r.vehicle_number || 'job'}>
           <PlateCell plate={r.vehicle_number} className="font-semibold" />
-        </RowExpandButton>
-        {r.vehicle_model && <TruncCell text={r.vehicle_model} className="max-w-[8rem] pl-[18px] text-xs text-neutral-500" />}
+        </RowOpenButton>
+        {r.vehicle_model && <TruncCell text={r.vehicle_model} className="max-w-[8rem] text-xs text-neutral-500" />}
       </td>
       <td className={cn(TD, XL_COL, 'text-neutral-500')}><RefCell value={r.detail_id} /></td>
       <td className={cn(TD, 'text-neutral-600')}>
         <TruncCell text={r.company} className="max-w-[10rem]" />
-        {crew !== '—' && <TruncCell text={`SRT / CCR: ${crew}`} className="max-w-[10rem] text-xs text-neutral-500 xl:hidden" />}
+        {crew !== '—' && <TruncCell text={`SRT: ${crew}`} className="max-w-[10rem] text-xs text-neutral-500 xl:hidden" />}
       </td>
       <td className={cn(TD, 'text-neutral-600')}>
         <TruncCell text={r.job_scope || r.case_summary} className="max-w-[12rem]" />
@@ -85,32 +82,18 @@ function RecoveryRow({ row: r, open, onToggle }: { row: CompletedRecovery; open:
   );
 }
 
-/** Desktop: the list table; a row click opens the full job detail beneath it. */
-export function RecoveryTable({ rows, expandedId, onToggle, onReopen, reopening }: RowsProps) {
+/** Desktop: the list table; a row opens the job drawer. */
+export function RecoveryTable({ rows, openId, onOpen }: RowsProps) {
   return (
     <div className="crm-list-table hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <thead>
           <tr>
-            {HEADERS.map((h) => <th key={h.label} className={cn(TH, h.className)}>{h.label}</th>)}
+            {HEADERS.map((h) => <th key={h.key} scope="col" className={cn(TH, h.className)}>{h.label}</th>)}
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100">
-          {rows.map((r) => {
-            const open = expandedId === r.id;
-            return (
-              <Fragment key={r.id}>
-                <RecoveryRow row={r} open={open} onToggle={() => onToggle(r.id)} />
-                {open && (
-                  <tr>
-                    <td colSpan={HEADERS.length} className="bg-[var(--color-cream)]/40 px-4 py-3">
-                      <ExpandedDetail row={r} onReopen={() => onReopen(r.id)} reopening={reopening} />
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            );
-          })}
+          {rows.map((r) => <RecoveryRow key={r.id} row={r} selected={openId === r.id} onOpen={() => onOpen(r.id)} />)}
         </tbody>
       </table>
     </div>

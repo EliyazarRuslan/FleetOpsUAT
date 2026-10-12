@@ -3,6 +3,7 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import { EditArea, EditCell, EditDate, InfoCell } from './FleetInlineEditors';
 import LastServicingField from './LastServicingField';
+import { daysLeftNumber, fixKnownTypos, fmtDaysLeft } from './fleetDisplay';
 import { s, servicingBadge, toDateInput } from './fleetListing.helpers';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
@@ -124,22 +125,23 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
   );
 }
 
+/** "SVC 197d" — blank values hide; spreadsheet errors ("#N/A") read "—", never "#N/Ad". */
+function DaysChip({ label, value, warnWhenNegative = false }: { label: string; value: unknown; warnWhenNegative?: boolean }) {
+  if (value == null || String(value).trim() === '') return null;
+  const n = daysLeftNumber(value);
+  const overdue = warnWhenNegative && n != null && n < 0;
+  return (
+    <span className={`text-xs tabular-nums ${overdue ? 'font-semibold text-[var(--color-danger)]' : 'text-neutral-600'}`}>
+      {label} {fmtDaysLeft(value)}
+    </span>
+  );
+}
+
 interface FleetDetailBodyProps {
   v: FleetVehicle;
   svcBadge: ReturnType<typeof servicingBadge>;
   handleSave: FleetSaveFn;
   canEdit: (field: string) => boolean;
-}
-
-/** Plate · model · customer — the detail drawer's header band. */
-export function FleetDetailHeader({ v }: { v: FleetVehicle }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <h2 className="text-sm font-bold text-charcoal">{s(v.vehicleNumber)}</h2>
-      <span className="text-xs text-neutral-500">{s(v.model)}</span>
-      {s(v.customerName) && <span className="text-xs text-neutral-500">· {s(v.customerName)}</span>}
-    </div>
-  );
 }
 
 /**
@@ -153,9 +155,9 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
         <div className="flex flex-wrap items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
           <div className="flex flex-wrap items-center gap-3">
             {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge>}
-            {s(v.servicingDaysToDue) && <span className={`text-xs tabular-nums font-semibold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
-            {s(v.ltaDaysToDue) && <span className="text-xs tabular-nums text-neutral-500">LTA {s(v.ltaDaysToDue)}d</span>}
-            {s(v.avpDaysToDue) && <span className="text-xs tabular-nums text-neutral-500">AVP {s(v.avpDaysToDue)}d</span>}
+            <DaysChip label="SVC" value={v.servicingDaysToDue} warnWhenNegative />
+            <DaysChip label="LTA" value={v.ltaDaysToDue} />
+            <DaysChip label="AVP" value={v.avpDaysToDue} />
           </div>
         </div>
 
@@ -210,7 +212,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
                 <div><span className="text-xs text-neutral-500">LTA Arranged</span><div className="mt-0.5"><EditCell value={s(v.ltaArranged)} rowId={v.id} field="ltaArranged" onSave={handleSave} disabled={!canEdit('ltaArranged')} /></div></div>
                 <EditDate label="AVP Due" value={s(v.avpDueDate)} rowId={v.id} field="avpDueDate" onSave={handleSave} />
                 <div><span className="text-xs text-neutral-500">VEP Install</span><div className="mt-0.5"><EditCell value={s(v.vepInstall)} rowId={v.id} field="vepInstall" onSave={handleSave} disabled={!canEdit('vepInstall')} /></div></div>
-                <InfoCell label="Accident Repair" value={v.accidentRepair} />
+                <InfoCell label="Accident Repair" value={fixKnownTypos(v.accidentRepair)} />
                 <InfoCell label="Vehicle Recall" value={v.vehicleRecall} />
                 <InfoCell label="Car Track" value={v.withCarTrack} />
                 <InfoCell label="OBU By" value={v.obuInstallBy} />

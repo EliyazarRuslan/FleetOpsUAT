@@ -2,38 +2,48 @@
 
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
-import { statusLabel } from '@/lib/status/statusTone';
+import { statusDisplay } from '@/components/vehicle-availability/statusVocabulary';
 import { STATUS_OPTIONS } from './poolTypes';
 
-interface PoolToolbarProps {
-  statsLoading: boolean;
-  isError: boolean;
-  vehicleCount: number;
-  onOpenHistory: () => void;
-  onOpenCustody: () => void;
+interface PoolFiltersProps {
   statusFilter: string;
   onStatusFilter: (status: string) => void;
   readyOnly: boolean;
   onReadyFilter: (ready: boolean) => void;
   onReset: () => void;
-  canCreate: boolean;
-  onCreate: () => void;
 }
 
-/** Pool toolbar — the shared PageHeader lives on the combined page wrapper. */
-export default function PoolToolbar({ statsLoading, isError, vehicleCount, onOpenHistory, onOpenCustody, statusFilter, onStatusFilter, readyOnly, onReadyFilter, onReset, canCreate, onCreate }: PoolToolbarProps) {
+/** Pool filters for the tab frame's toolbar: status · ready to return · reset. */
+export function PoolFilters({ statusFilter, onStatusFilter, readyOnly, onReadyFilter, onReset }: PoolFiltersProps) {
   return (
-    <div className="card flex flex-wrap items-center gap-2 p-3">
-      <div className="w-full sm:w-48">
-        <Select aria-label="Filter replacement status" value={statusFilter} onChange={(e) => onStatusFilter(e.target.value)} options={[{ label: 'All statuses', value: '' }, ...STATUS_OPTIONS.map(value => ({ label: statusLabel(value), value }))]} />
+    <>
+      <div className="w-full sm:w-56">
+        <Select
+          aria-label="Filter replacement status"
+          selectSize="sm"
+          value={statusFilter}
+          onChange={(e) => onStatusFilter(e.target.value)}
+          options={[{ label: 'All statuses', value: '' }, ...STATUS_OPTIONS.map((value) => ({ label: statusDisplay(value), value }))]}
+        />
       </div>
       <Button variant={readyOnly ? 'primary' : 'outline'} size="sm" aria-pressed={readyOnly} title="Vehicles with a recorded ready-to-return date, including future dates" onClick={() => onReadyFilter(!readyOnly)}>Ready to return</Button>
       {(statusFilter || readyOnly) && <Button variant="outline" size="sm" onClick={onReset}>Reset filters</Button>}
-      <span className="mr-auto text-xs text-neutral-500" aria-live="polite">
-        {statsLoading ? 'Loading vehicles…' : isError ? 'Unable to load pool' : `${vehicleCount} matching vehicles`}
-      </span>
-      {canCreate && <Button variant="primary" size="sm" onClick={onCreate}>+ New vehicle</Button>}
-      <details className="w-full border-t border-[var(--color-warm-border)] pt-2">
+    </>
+  );
+}
+
+interface PoolToolsProps {
+  readyOnly: boolean;
+  onOpenHistory: () => void;
+  onOpenCustody: () => void;
+}
+
+/** Secondary pool tools under the toolbar: replacement history · driver custody. */
+export function PoolTools({ readyOnly, onOpenHistory, onOpenCustody }: PoolToolsProps) {
+  return (
+    <>
+      {readyOnly && <p className="text-xs text-neutral-500">Recorded ready-to-return dates, including future dates. This is not an overdue list.</p>}
+      <details className="border-t border-[var(--color-warm-border)] pt-2">
         <summary className="interactive min-h-11 cursor-pointer py-3 text-xs font-semibold text-neutral-600">History & driver custody</summary>
         <div className="flex flex-wrap gap-2 pb-1">
           <Button variant="secondary" size="sm" onClick={onOpenHistory}>
@@ -50,7 +60,6 @@ export default function PoolToolbar({ statsLoading, isError, vehicleCount, onOpe
           </Button>
         </div>
       </details>
-      {readyOnly && <p className="w-full text-xs text-neutral-500">Recorded ready-to-return dates, including future dates. This is not an overdue list.</p>}
-    </div>
+    </>
   );
 }

@@ -4,6 +4,22 @@ import { useState } from 'react';
 import { fmtDate } from '@/lib/format/date';
 import { toDateInput, toReadyIso } from './readyDate';
 
+/** Always-visible edit affordance: dashed underline + pencil, so the cell reads as editable before hover. */
+const EDIT_TRIGGER =
+  'interactive group -mx-1 inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-1 text-left text-xs hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+
+function PencilIcon() {
+  return (
+    <svg className="size-3 shrink-0 text-neutral-400 group-hover:text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.5-1 10.3-10.3a1.87 1.87 0 00-2.65-2.65L5.85 16.35 4 20z" />
+    </svg>
+  );
+}
+
+function EmptyPrompt({ text }: { text: string }) {
+  return <span className="text-neutral-500 underline decoration-dashed underline-offset-2">{text}</span>;
+}
+
 /** Inline-editable "Est. ready" date cell. Commits on blur/Enter, cancels on Escape. */
 export function EditableReadyDate({ value, onSave }: { value: string | null; onSave: (iso: string | null) => void }) {
   const [editing, setEditing] = useState(false);
@@ -14,13 +30,14 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
       <button
         type="button"
         aria-label="Edit estimated ready date"
-        title="Click to edit"
-        className="interactive -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        title="Edit estimated ready date"
+        className={EDIT_TRIGGER}
         onClick={() => { setDraft(toDateInput(value)); setEditing(true); }}
       >
         {value
-          ? <span className="whitespace-nowrap tabular-nums">{fmtDate(value)}</span>
-          : <span className="text-neutral-300">—</span>}
+          ? <span className="whitespace-nowrap tabular-nums text-neutral-700 underline decoration-dashed decoration-neutral-300 underline-offset-2">{fmtDate(value)}</span>
+          : <EmptyPrompt text="Set date" />}
+        <PencilIcon />
       </button>
     );
   }
@@ -42,7 +59,7 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
         if (e.key === 'Enter') commit();
         if (e.key === 'Escape') { setDraft(toDateInput(value)); setEditing(false); }
       }}
-      className="w-[8.5rem] rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="w-[8.5rem] rounded border border-[var(--color-primary)] bg-white px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
     />
   );
 }
@@ -57,13 +74,14 @@ export function EditableNextJob({ value, onSave }: { value: string | null; onSav
       <button
         type="button"
         aria-label="Edit next workshop job"
-        title="Click to edit"
-        className="interactive -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        title={value ? `Edit next workshop job: ${value}` : 'Add next workshop job'}
+        className={EDIT_TRIGGER}
         onClick={() => { setDraft(value ?? ''); setEditing(true); }}
       >
         {value
-          ? <span className="block max-w-[8rem] truncate xl:max-w-[10rem]" title={value}>{value}</span>
-          : <span className="text-neutral-300">—</span>}
+          ? <span className="block max-w-[8rem] truncate text-neutral-700 underline decoration-dashed decoration-neutral-300 underline-offset-2 xl:max-w-[10rem]">{value}</span>
+          : <EmptyPrompt text="Add" />}
+        <PencilIcon />
       </button>
     );
   }
@@ -87,7 +105,7 @@ export function EditableNextJob({ value, onSave }: { value: string | null; onSav
         if (e.key === 'Enter') commit();
         if (e.key === 'Escape') { setDraft(value ?? ''); setEditing(false); }
       }}
-      className="w-[10rem] rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="w-[10rem] rounded border border-[var(--color-primary)] bg-white px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
     />
   );
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NavList } from './NavItems';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/fleet' }));
@@ -31,3 +31,23 @@ describe('navigation discovery', () => {
     expect(screen.queryByRole('link', { name: 'Workshop' })).toBeNull();
   });
 });
+
+describe('collapsed sidebar', () => {
+  it('keeps group dividers between groups', () => {
+    render(<NavList userRoles={[]} collapsed />);
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+  });
+  it('keeps a search icon that opens a page finder', () => {
+    render(<NavList userRoles={[]} collapsed />);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Find a page' }));
+    const box = screen.getByRole('searchbox', { name: 'Find a page' });
+    fireEvent.change(box, { target: { value: 'work' } });
+    const finder = screen.getByRole('region', { name: 'Find a page' });
+    expect(within(finder).getAllByRole('link').map((a) => a.textContent)).toEqual(['Workshop']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+});
+

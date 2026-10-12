@@ -95,7 +95,9 @@ describe('buildAuditWhere', () => {
   it('matches the user filter against both name and email', () => {
     const req = makeFakeRequest();
     const where = buildAuditWhere(req, { module: '', userId: '', search: '', user: 'siti' });
-    expect(where).toBe('WHERE (user_name LIKE @n0 OR user_email LIKE @n0)');
+    expect(where).toBe(
+      'WHERE (user_name LIKE @n0 OR user_email LIKE @n0 OR user_id IN (SELECT id FROM users WHERE full_name LIKE @n0))',
+    );
     expect(req.calls).toEqual([{ name: 'n0', value: '%siti%' }]);
   });
 

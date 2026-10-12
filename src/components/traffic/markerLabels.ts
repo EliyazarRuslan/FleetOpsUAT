@@ -34,3 +34,15 @@ export function fleetMarkerLabel({ vehicle, userName, ageMin, stale }: FleetLabe
 export function incidentMarkerLabel(type: string): string {
   return type.trim() ? `Incident: ${type.trim()}` : 'Incident';
 }
+
+const INCIDENT_LABEL_MAX = 18;
+
+/** Visible text beside an incident marker: the LTA type, shortened at a word boundary when long. */
+export function incidentShortLabel(type: string): string {
+  const t = type.trim();
+  if (!t) return 'Incident';
+  if (t.length <= INCIDENT_LABEL_MAX) return t;
+  const cut = t.slice(0, INCIDENT_LABEL_MAX + 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > 0 ? cut.slice(0, space) : t.slice(0, INCIDENT_LABEL_MAX)).trimEnd()}…`;
+}

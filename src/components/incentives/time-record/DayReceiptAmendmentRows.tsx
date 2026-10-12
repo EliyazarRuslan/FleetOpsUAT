@@ -4,6 +4,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { RowActions } from '@/components/ui/table';
 import { fmtSgTime } from '@/lib/sgTime';
 import { RECEIPT_COLUMNS } from './DayReceiptRows';
+import { plural } from '@/lib/format/number';
 import { fmtMoney } from './ledger.helpers';
 import type { LedgerLine, LineAmendment, LinePendingDelta } from './types';
 
@@ -65,7 +66,7 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
     <tr className="text-xs">
       <td className={`${SUB} font-semibold text-charcoal`} colSpan={RECEIPT_COLUMNS - 2}>
         <span aria-hidden className="mr-1 text-[var(--color-warning)]">↳</span>
-        <span className="tabular-nums">{`${sign}${delta.detailsDelta} detail · $${fmtMoney(Math.abs(delta.amountDelta))}`}</span>
+        <span className="tabular-nums">{`${sign}${delta.detailsDelta} ${plural(Math.abs(delta.detailsDelta), 'detail')} · $${fmtMoney(Math.abs(delta.amountDelta))}`}</span>
         <StatusBadge status={delta.approvalStatus} size="sm" className="ml-2" />
         <span className="ml-2 font-normal italic text-neutral-600">“{delta.reason}”</span>
       </td>

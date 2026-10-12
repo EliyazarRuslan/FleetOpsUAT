@@ -1,14 +1,13 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { TD, TruncCell } from '@/components/ui/table';
-import { activateOnKey } from '@/lib/a11y';
+import { RowOpenButton, TD, TruncCell, rowClickProps } from '@/components/ui/table';
 import { timeAgo } from '@/lib/breakdownTone';
 import { fmtDateTime } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
-import { caseCce, STICKY_FIRST, type CaseColumn, type CaseColumnKey } from '../_lib/caseView';
+import { STICKY_FIRST, type CaseColumn, type CaseColumnKey } from '../_lib/caseView';
 import type { BreakdownCase } from '../_lib/types';
-import { CaseActions, CategoryBadges, SrtPoolCell, UrgencyBadge, VehicleCell } from './CaseCells';
+import { CaseActions, CategoryBadges, CceCell, SrtPoolCell, UrgencyBadge, VehicleCell } from './CaseCells';
 
 interface CellContext {
   selected: boolean;
@@ -16,12 +15,17 @@ interface CellContext {
   stackUrgency: boolean;
   closing: boolean;
   onCloseCase: (c: BreakdownCase) => void;
+  onOpen: () => void;
 }
 
 type CellRenderer = (c: BreakdownCase, ctx: CellContext) => ReactNode;
 
 const CELLS: Record<CaseColumnKey, CellRenderer> = {
-  vehicle: (c) => <VehicleCell breakdownCase={c} />,
+  vehicle: (c, { onOpen }) => (
+    <RowOpenButton onOpen={onOpen} label={c.vehicle.vehicleNumber}>
+      <VehicleCell breakdownCase={c} />
+    </RowOpenButton>
+  ),
   category: (c, { stackUrgency }) => (
     <>
       <CategoryBadges breakdownCase={c} />
@@ -50,7 +54,7 @@ const CELLS: Record<CaseColumnKey, CellRenderer> = {
     </>
   ),
   workshop: (c) => <TruncCell text={c.workshopName} className="max-w-[8rem] text-neutral-600" />,
-  cce: (c) => <TruncCell text={caseCce(c)} className="max-w-[8rem] text-neutral-600" />,
+  cce: (c) => <CceCell breakdownCase={c} className="max-w-[8rem] text-neutral-600" />,
   srt: (c) => <SrtPoolCell breakdownCase={c} />,
   actions: (c, { closing, onCloseCase }) => <CaseActions breakdownCase={c} onCloseCase={onCloseCase} closing={closing} />,
 };
@@ -74,20 +78,12 @@ interface CaseTableRowProps {
   onCloseCase: (c: BreakdownCase) => void;
 }
 
-/** One open case: a clickable summary row that opens the case drawer. */
+/** One open case: the plate is the row's real button; a click anywhere else on the row opens the drawer too. */
 export default function CaseTableRow({ breakdownCase: c, columns, stackUrgency, selected, closing, onOpen, onCloseCase }: CaseTableRowProps) {
   const bg = rowBg(selected, c.urgency === 'URGENT');
-  const ctx: CellContext = { selected, stackUrgency, closing, onCloseCase };
+  const ctx: CellContext = { selected, stackUrgency, closing, onCloseCase, onOpen };
   return (
-    <tr
-      className="group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal"
-      onClick={onOpen}
-      onKeyDown={(e) => { if (e.target === e.currentTarget) activateOnKey(onOpen)(e); }}
-      tabIndex={0}
-      aria-haspopup="dialog"
-      aria-label={`Open case for ${c.vehicle.vehicleNumber}`}
-      aria-current={selected || undefined}
-    >
+    <tr className="group cursor-pointer" {...rowClickProps(onOpen)} aria-current={selected || undefined}>
       {columns.map((col) => (
         <td
           key={col.key}

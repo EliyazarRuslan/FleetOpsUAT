@@ -1,19 +1,47 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { shortRecordId } from './auditLabels';
+
+interface RecordChipProps {
+  recordId: string | null;
+  table?: string | null;
+  /** Plate / reference resolved by the server — shown instead of the raw id. */
+  label?: string | null;
+  /** Where the record opens; renders the label as a link. */
+  href?: string | null;
+}
+
+/** The record's readable label, linked when it has a page. The raw id stays copyable beside it. */
+export default function RecordChip({ recordId, table, label, href }: RecordChipProps) {
+  if (!recordId) return <span className="text-xs text-neutral-400">no record</span>;
+  const text = label ?? shortRecordId(recordId);
+  return (
+    <span className="inline-flex max-w-full items-center gap-1">
+      {href ? (
+        <Link
+          href={href}
+          title={`Open ${text}`}
+          className="interactive truncate rounded-md px-1 text-xs font-medium text-[var(--color-primary-accessible)] underline-offset-2 hover:underline"
+        >
+          {text}
+        </Link>
+      ) : label ? (
+        <span className="truncate text-xs font-medium text-charcoal" title={recordId}>{label}</span>
+      ) : null}
+      <CopyIdButton recordId={recordId} table={table} showId={!label && !href} />
+    </span>
+  );
+}
 
 /**
  * The record id as a copyable monospace chip. Audit record ids are cuids — too
  * long to read and too important to hide, so the chip shows a stub and hands
  * over the full value on click.
  */
-export default function RecordChip({ recordId, table }: { recordId: string | null; table?: string | null }) {
+function CopyIdButton({ recordId, table, showId }: { recordId: string; table?: string | null; showId: boolean }) {
   const [copied, setCopied] = useState(false);
-
-  if (!recordId) {
-    return <span className="text-xs text-neutral-400">no record</span>;
-  }
 
   const copy = async () => {
     try {
@@ -33,9 +61,11 @@ export default function RecordChip({ recordId, table }: { recordId: string | nul
       aria-label={`Copy record id ${recordId}`}
       className="interactive group inline-flex max-w-full items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2 py-1 hover:border-[var(--color-primary)] hover:bg-white"
     >
-      <span className="truncate font-mono text-2xs text-neutral-500 group-hover:text-charcoal">
-        {shortRecordId(recordId)}
-      </span>
+      {showId && (
+        <span className="truncate font-mono text-2xs text-neutral-500 group-hover:text-charcoal">
+          {shortRecordId(recordId)}
+        </span>
+      )}
       {copied ? (
         <svg aria-hidden className="size-3 shrink-0 text-[var(--color-success)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />

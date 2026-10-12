@@ -8,7 +8,7 @@ import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
@@ -123,7 +123,7 @@ export default function CloseRentalsPage() {
   return (
     <Page>
       <PageHeader
-        title="Close Rentals"
+        title="Close rentals"
         description="Record customer returns and check in rental vehicles"
         actions={
           <ExportButton
@@ -144,11 +144,14 @@ export default function CloseRentalsPage() {
           className="mt-3 flex flex-wrap items-end gap-3"
           onSubmit={(e) => { e.preventDefault(); runSearch(); }}
         >
-          <Input
-            label="Vehicle number"
+          <LookupCombobox
+            kind="plate"
+            id="close-rental-plate"
+            label="Vehicle plate"
             className="min-w-[14rem] flex-1"
+            allowFreeText
             value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
+            onChange={(plate) => setSearchInput(plate)}
             placeholder="e.g. SBA1234X"
           />
           <Button type="submit" disabled={searchInput.trim().length === 0}>Look up</Button>

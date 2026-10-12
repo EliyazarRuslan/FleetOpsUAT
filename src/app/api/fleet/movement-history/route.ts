@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, sql } from '@/lib/db';
-import { pageMovementRows } from './paging';
+import { pageMovementRows, sortMovementRows } from './paging';
 
 /**
  * GET /api/fleet/movement-history
@@ -12,7 +12,8 @@ import { pageMovementRows } from './paging';
  *   - current active rentals derived from fc_fleet_listing (customer ≠ IDLE)
  *
  * Optional `q` filters by vehicle number or customer. Optional `page` /
- * `pageSize` (≤ 500) page the log; without `page` the first 500 rows return as
+ * `pageSize` (≤ 500) page the log; optional `sort` (vehicleNumber | movement |
+ * customer | date | actor) and `dir` (asc | desc) order it (default date desc); without `page` the first 500 rows return as
  * before. `meta.total` is always the full match count.
  */
 interface MovementRow {
@@ -105,10 +106,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       });
     }
 
-    // Newest first; nulls last.
-    rows.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
-
-    const { data, meta } = pageMovementRows(rows, params);
+    // Newest first by default; `?sort=` / `?dir=` reorder (blanks last).
+    const { data, meta } = pageMovementRows(sortMovementRows(rows, params), params);
     return NextResponse.json({ success: true, data, meta });
   } catch (err) {
     return NextResponse.json(

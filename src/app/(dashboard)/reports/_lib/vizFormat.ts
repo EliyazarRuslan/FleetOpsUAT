@@ -4,11 +4,11 @@
 // number reads.
 
 import { CAT_OTHER_LABEL } from '@/components/charts/chart-tokens';
+import { fmtMoney } from '@/lib/format/number';
 import { sgDateString } from '@/lib/sgTime';
 import type { VizFormat } from './vizTypes';
 
 const INT = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 0 });
-const SGD = new Intl.NumberFormat('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ONE_DP = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 1 });
 const CELL_NUMBER = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 2 });
 
@@ -28,11 +28,11 @@ export function toNumber(value: unknown): number {
 }
 
 /**
- * Money with the sign outside the symbol — a credit reads `-S$250.25`, never
- * `S$-250.25`.
+ * Compact money for axis ticks, sign outside the symbol like `fmtMoney`:
+ * a credit reads `-$1.2k`, never `$-1.2k`.
  */
-function formatSgd(value: number, digits: (abs: number) => string): string {
-  return `${value < 0 ? '-' : ''}S$${digits(Math.abs(value))}`;
+function compactMoney(value: number): string {
+  return `${value < 0 ? '-' : ''}$${compactNumber(Math.abs(value))}`;
 }
 
 /** Hours as `12h 30m` — whole hours and minutes, never a bare decimal. */
@@ -54,7 +54,7 @@ function formatHours(value: number): string {
 export function formatValue(value: number, format: VizFormat = 'int'): string {
   switch (format) {
     case 'sgd':
-      return formatSgd(value, (abs) => SGD.format(abs));
+      return fmtMoney(value);
     case 'pct':
       return `${ONE_DP.format(value)}%`;
     case 'hours':
@@ -73,7 +73,7 @@ export function formatValue(value: number, format: VizFormat = 'int'): string {
 export function formatAxisValue(value: number, format: VizFormat = 'int'): string {
   switch (format) {
     case 'sgd':
-      return formatSgd(value, (abs) => compactNumber(abs));
+      return compactMoney(value);
     case 'pct':
       return `${ONE_DP.format(value)}%`;
     case 'hours':

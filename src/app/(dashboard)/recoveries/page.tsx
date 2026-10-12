@@ -2,6 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useSearchQuery } from '@/hooks/useSearchQuery';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
@@ -24,9 +25,10 @@ export default function RecoveriesPage() {
   // (Breakdown slot locked, CCR/SRT Job PIC), moved here so Recoveries owns it.
   const [showAddBreakdown, setShowAddBreakdown] = useState(false);
   // Client-side filters over the loaded cases (the page keeps no URL state).
-  const [query, setQuery] = useState('');
+  const search = useSearchQuery();
+  const query = search.query;
   const [status, setStatus] = useState('');
-  // Case waiting on the Resolve case dialog.
+  // Case waiting on the Close case dialog.
   const [closeTarget, setCloseTarget] = useState<BreakdownCase | null>(null);
   const queryClient = useQueryClient();
 
@@ -41,7 +43,7 @@ export default function RecoveriesPage() {
   const closingCaseId = resolve.isPending ? resolve.variables?.id ?? null : null;
 
   const requestClose = (c: BreakdownCase) => { resolve.reset(); setCloseTarget(c); };
-  const clearFilters = () => { setQuery(''); setStatus(''); };
+  const clearFilters = () => { search.clear(); setStatus(''); };
 
   return (
     <Page>
@@ -54,7 +56,7 @@ export default function RecoveriesPage() {
             onClick={() => setShowAddBreakdown(true)}
             title="Adds a recovery/breakdown job to the planner's Breakdown slot and opens a case here"
           >
-            New recovery
+            + New breakdown
           </Button>
         }
       />
@@ -62,7 +64,7 @@ export default function RecoveriesPage() {
       <RecoveryFeedback loadFailed={isError} hasData={Boolean(data)} retrying={isFetching} onRetry={() => void refetch()} />
 
       {cases.length > 0 && (
-        <CaseFilters query={query} status={status} onQuery={setQuery} onStatus={setStatus} uniformNote={layout.uniformNote} />
+        <CaseFilters query={search.input} status={status} onQuery={search.onChange} onClearQuery={search.clear} onStatus={setStatus} uniformNote={layout.uniformNote} />
       )}
 
       <OpenCases
@@ -92,9 +94,9 @@ export default function RecoveriesPage() {
         open={closeTarget !== null}
         onClose={() => setCloseTarget(null)}
         onConfirm={({ reason }) => { if (closeTarget) resolve.mutate({ id: closeTarget.id, reason }); }}
-        title="Resolve case"
-        description={closeTarget ? `Close the case for ${closeTarget.vehicle.vehicleNumber}? It moves to Closed cases and the vehicle's Breakdown status is cleared.` : undefined}
-        confirmLabel="Resolve case"
+        title={closeTarget ? `Close case · ${closeTarget.vehicle.vehicleNumber}` : 'Close case'}
+        description={closeTarget ? `Close the case for ${closeTarget.vehicle.vehicleNumber}? It moves to closed cases as Resolved and the vehicle's breakdown status is cleared.` : undefined}
+        confirmLabel="Close case"
         variant="warning"
         loading={resolve.isPending}
         reason={{ label: 'Reason for closing', placeholder: 'e.g. Fixed on site, towed to workshop, customer cancelled' }}

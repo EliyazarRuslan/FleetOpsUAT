@@ -110,12 +110,16 @@ function useMaintenanceListState() {
     onCommit: (q) => setParams({ q, page: null }),
   });
   const category = params.get("category") ?? "";
-  const status = params.get("status") ?? "";
+  // Due status only applies within one maintenance item.
+  const status = category ? params.get("status") ?? "" : "";
   const mileageOnly = params.get("mileage") === "stale";
   // Any filter change returns to page 1.
   const setFilter = (key: string, value: string | null) => setParams({ [key]: value, page: null });
+  // Clearing the item also clears the status that depended on it.
+  const setCategory = (value: string) =>
+    setParams({ category: value || null, ...(value ? {} : { status: null }), page: null });
   const clearFilters = () => setParams({ category: null, status: null, mileage: null, page: null });
-  return { search, category, status, mileageOnly, page, setPage, setFilter, clearFilters };
+  return { search, category, status, mileageOnly, page, setPage, setFilter, setCategory, clearFilters };
 }
 
 export default function MaintenanceList({
@@ -142,7 +146,7 @@ export default function MaintenanceList({
         values={{ search: search.input, category, status, mileageOnly }}
         onSearch={search.onChange}
         onClearSearch={search.clear}
-        onCategory={(value) => state.setFilter("category", value)}
+        onCategory={state.setCategory}
         onStatus={(value) => state.setFilter("status", value)}
         onMileageOnly={(value) => state.setFilter("mileage", value ? "stale" : null)}
       />

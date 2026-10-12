@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { escapeHtml, fleetMarkerLabel, incidentMarkerLabel, type FleetLabelInput } from './markerLabels';
+import { escapeHtml, fleetMarkerLabel, incidentMarkerLabel, incidentShortLabel, type FleetLabelInput } from './markerLabels';
 
 const INCIDENT_EMOJI: Record<string, string> = {
   'Accident': '💥',
@@ -12,11 +12,15 @@ const INCIDENT_EMOJI: Record<string, string> = {
   'Fire': '🔥',
 };
 
+/** Incident: emoji badge on the exact spot with the incident type as a visible text label beside it. */
 export function incidentIcon(type: string): L.DivIcon {
   const emoji = INCIDENT_EMOJI[type] ?? '⚠️';
   return L.divIcon({
     className: '',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:var(--color-surface-raised);border:2px solid var(--status-danger-fg);box-shadow:var(--shadow-raised);font-size:14px;line-height:1"><span class="sr-only">${escapeHtml(incidentMarkerLabel(type))}</span><span aria-hidden="true">${emoji}</span></div>`,
+    html: `<div style="position:relative;width:28px;height:28px">`
+      + `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:var(--color-surface-raised);border:2px solid var(--status-danger-fg);box-shadow:var(--shadow-raised);font-size:14px;line-height:1"><span class="sr-only">${escapeHtml(incidentMarkerLabel(type))}</span><span aria-hidden="true">${emoji}</span></div>`
+      + `<span aria-hidden="true" style="position:absolute;left:32px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:1px 6px;border-radius:9999px;background:var(--status-danger-fg);color:var(--color-surface-raised);font-size:12px;font-weight:600;line-height:18px;box-shadow:var(--shadow-raised)">${escapeHtml(incidentShortLabel(type))}</span>`
+      + `</div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   });

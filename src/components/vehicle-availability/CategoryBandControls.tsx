@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toast } from '@/components/ui/Toast';
+import { UNCATEGORISED } from './statusVocabulary';
 
 /**
  * Reorder (↑ ↓, per-user) + delete controls for a category band header.
  * Shared by the Replacement Pool and the availability grouped tables. Delete
  * is shown only for managed categories; it reassigns the band's vehicles to
- * Unallocated server-side.
+ * Uncategorised server-side.
  */
 export default function CategoryBandControls({
   name,
@@ -90,7 +91,7 @@ export default function CategoryBandControls({
         onConfirm={() => del.mutate()}
         variant="danger"
         title={count > 0 ? `Delete category "${name}"?` : `Delete empty category "${name}"?`}
-        description={count > 0 ? `Its ${count} vehicle${count === 1 ? '' : 's'} will move to Unallocated.` : undefined}
+        description={count > 0 ? `Its ${count} vehicle${count === 1 ? '' : 's'} will move to ${UNCATEGORISED}.` : undefined}
         confirmLabel="Delete category"
         loading={del.isPending}
       />

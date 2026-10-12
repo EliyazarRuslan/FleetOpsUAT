@@ -5,7 +5,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { UserRow } from '../_lib/types';
 import DeactivateUserDialog from './DeactivateUserDialog';
 import ResetPasswordDialog from './ResetPasswordDialog';
-import EditUserDialog, { type EditUserPayload } from './EditUserDialog';
+import UserFormDialog, { type UserFormPayload } from './UserFormDialog';
 import MobileUserSheet from './MobileUserSheet';
 import type { UsersMutations } from './useUsersMutations';
 
@@ -61,13 +61,14 @@ export default function UsersDialogs({
         onChangeStatus={(u) => { setStatusTarget(u); setMobileTarget(null); }}
       />
 
-      <EditUserDialog
-        key={editTarget?.id ?? 'edit-user-none'}
+      {editTarget && (
+      <UserFormDialog
+        key={editTarget.id}
+        open
         target={editTarget}
         onClose={() => { setEditTarget(null); updateUser.reset(); }}
         selfEdit={editTarget != null && currentUserId === editTarget.id}
-        onSubmit={(payload: EditUserPayload) => {
-          if (!editTarget) return;
+        onSubmit={(payload: UserFormPayload) => {
           updateUser.mutate(
             { id: editTarget.id, payload: { ...payload } },
             { onSuccess: () => setEditTarget(null) },
@@ -76,6 +77,7 @@ export default function UsersDialogs({
         isPending={updateUser.isPending}
         error={updateError}
       />
+      )}
 
       <ResetPasswordDialog
         key={resetTarget?.id ?? 'reset-pw-none'}

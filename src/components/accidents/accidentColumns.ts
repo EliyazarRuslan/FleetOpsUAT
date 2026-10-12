@@ -13,10 +13,12 @@ export interface AccidentColumn extends ColumnVisibility<AccidentRow> {
 }
 
 type CanEdit = (field: string) => boolean;
-type TextField = 'cce' | 'workshop' | 'cxInvoiceNo';
+type TextField = 'workshop' | 'cxInvoiceNo';
+/** CCE code → person name. */
+type PersonName = (value: string | null | undefined) => string;
 
 // Width tiers, so the register fits its card from 1024px up (sidebar = 240px).
-// Every column hidden at a width is in the expanded row (AccidentRowDetail
+// Every column hidden at a width is in the case drawer (AccidentRowDetail
 // lists every field), so nothing drops out of reach.
 const XL_COL = 'hidden xl:table-cell';
 const CCE_COL = 'hidden min-[1400px]:table-cell';
@@ -34,14 +36,18 @@ function textRenderer(field: TextField, onSave: AccidentSave | undefined, canEdi
   };
 }
 
-function baseColumns(onSave: AccidentSave | undefined, canEdit: CanEdit): AccidentColumn[] {
+function baseColumns(onSave: AccidentSave | undefined, canEdit: CanEdit, personName: PersonName): AccidentColumn[] {
   return [
     {
       key: 'mxAccidentNo', label: 'MX no', className: XL_COL, sortField: 'mxAccidentNo', hideWhenEmpty: true, value: (r) => r.mxAccidentNo,
       render: (r) => createElement(RefCell, { value: r.mxAccidentNo?.trim() || '—', className: 'text-neutral-600' }),
     },
     { key: 'claimType', label: 'Claim', sortField: 'claimType', hideWhenEmpty: true, value: (r) => r.claimType, render: (r) => createElement(ClaimCell, { row: r }) },
-    { key: 'cce', label: 'CCE', className: CCE_COL, sortField: 'cce', hideWhenEmpty: true, value: (r) => r.cce, render: textRenderer('cce', onSave, canEdit) },
+    {
+      // The stored value is a CCE code; the table shows the person. Edit it in the case drawer (CCE lookup).
+      key: 'cce', label: 'CCE', className: CCE_COL, sortField: 'cce', hideWhenEmpty: true, value: (r) => r.cce,
+      render: (r) => createElement(TruncCell, { text: r.cce?.trim() ? personName(r.cce) : null, className: TEXT_WIDTH }),
+    },
     {
       // Free text as captured ("13/07/2026 0930HRS") — shown verbatim, not parsed.
       key: 'dateOfAccident', label: 'Accident date', className: WIDE_COL, sortField: 'dateOfAccident',
@@ -50,7 +56,7 @@ function baseColumns(onSave: AccidentSave | undefined, canEdit: CanEdit): Accide
     },
     {
       // Only from 1800px: below that the table would outgrow its card. The full
-      // text stays one click away as "Accident description" in the expanded row.
+      // text stays one click away as "Accident description" in the case drawer.
       key: 'description', label: 'Description', className: WIDEST_COL, hideWhenEmpty: true, value: (r) => r.description,
       render: (r) => createElement(TruncCell, { text: r.description?.trim() || null, className: 'max-w-[14rem]' }),
     },
@@ -58,8 +64,8 @@ function baseColumns(onSave: AccidentSave | undefined, canEdit: CanEdit): Accide
   ];
 }
 
-export function buildColumns(register: AccidentRegister, onSave: AccidentSave | undefined, canEdit: CanEdit): AccidentColumn[] {
-  const base = baseColumns(onSave, canEdit);
+export function buildColumns(register: AccidentRegister, onSave: AccidentSave | undefined, canEdit: CanEdit, personName: PersonName = (v) => v ?? ''): AccidentColumn[] {
+  const base = baseColumns(onSave, canEdit, personName);
   if (register === 'BACKLOG') {
     return [
       ...base,

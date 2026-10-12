@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
 import Spinner from '@/components/ui/spinner';
 import { addDaysIso } from '@/lib/sgTime';
 import { fmtDate } from '@/lib/format/date';
@@ -90,37 +90,27 @@ function RosterTodayDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="modal"
       size="sm"
-      ariaLabel="Today's breakdown roster"
-      header={
-        <div>
-          <p className="text-sm font-semibold text-charcoal">Breakdown roster — today</p>
-          <p className="mt-0.5 text-xs text-neutral-500">
-            {data ? `${fmtDate(data.date)} · duty week ${dutyWeekLabel(data.dutyWeekStart)}` : '…'}
-          </p>
-        </div>
-      }
+      title="Today's breakdown roster"
+      description={data ? `${fmtDate(data.date)} · duty week ${dutyWeekLabel(data.dutyWeekStart)}` : 'Loading…'}
       footer={
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-neutral-500">No. 1 may assign, pend or cancel breakdown jobs.</p>
           <Link
             href={ROSTER_HREF}
             onClick={onClose}
-            className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-charcoal hover:brightness-95"
+            className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-charcoal hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           >
             Open Breakdown Roster
           </Link>
         </div>
       }
     >
-      <div className="px-5 py-4">
-        <RosterTodayBody data={data} isError={isError} />
-      </div>
-    </Dialog>
+      <RosterTodayBody data={data} isError={isError} />
+    </Modal>
   );
 }
 

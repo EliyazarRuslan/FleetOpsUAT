@@ -1,9 +1,8 @@
 'use client';
 
 import Spinner from '@/components/ui/spinner';
-import { poolStatusPill } from '@/components/replacements/poolStatus';
+import StatusPicker from '@/components/vehicle-availability/StatusPicker';
 import { poolDaysOutClass } from '@/components/replacements/daysOut';
-import { statusLabel } from '@/lib/status/statusTone';
 import { NO_ACTION_TITLE, NO_EDIT_TITLE, STATUS_OPTIONS, type ReplacementVehicle } from './poolTypes';
 
 interface PoolAssignCellProps {
@@ -47,22 +46,16 @@ interface PoolStatusSelectProps {
   onSave: (id: string, key: string, val: string) => void;
 }
 
-/**
- * Inline status pill `<select>` (lg + md tables). `min-w-max` sizes it to the
- * longest option, so "Reserved for replacement" never clips.
- */
+/** Inline status pill (lg + md tables) — the full label always shows. */
 export function PoolStatusSelect({ v, canEdit, onSave }: PoolStatusSelectProps) {
   return (
-    <select
-      aria-label={`Status for ${v.vehicle}`}
+    <StatusPicker
       value={v.status}
+      options={STATUS_OPTIONS}
+      onChange={(next) => onSave(v.id, 'status', next)}
       disabled={!canEdit('status')}
-      title={canEdit('status') ? undefined : NO_EDIT_TITLE}
-      onChange={(e) => onSave(v.id, 'status', e.target.value)}
-      className={`h-6 w-full min-w-max rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${poolStatusPill(v.status)} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
-    >
-      {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{statusLabel(opt)}</option>)}
-    </select>
+      ariaLabel={`Status for ${v.vehicle}`}
+    />
   );
 }
 

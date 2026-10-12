@@ -339,7 +339,8 @@ async function exportTrafficProductivity() {
       'Driver': r.driver ? String(r.driver) : '',
       'Total Jobs': total,
       'Completed': completed,
-      'Completion %': total > 0 ? Math.round((completed / total) * 1000) / 10 : 0,
+      // This driver's jobs that reached COMPLETED over all of their jobs (cancelled included).
+      'Crew completion %': total > 0 ? Math.round((completed / total) * 1000) / 10 : 0,
       'Incentive Earned': Number(r.incentive_earned ?? 0),
     };
   });

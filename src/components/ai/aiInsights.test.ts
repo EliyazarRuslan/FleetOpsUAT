@@ -5,6 +5,8 @@ import {
   anomalyTypes,
   asList,
   buildForecastSeries,
+  forecastEmptyReason,
+  forecastPeak,
   forecastSummary,
   scoreBandCounts,
   scoreTone,
@@ -47,5 +49,27 @@ describe('aiInsights helpers', () => {
     expect(forecastSummary('Hire demand', [2, 6], ['2026-09', '2026-10'], (m) => `M${m}`)).toBe(
       'Hire demand forecast over the next 2 months: average 4, peak 6 in M2026-10',
     );
+  });
+});
+
+describe('forecast empty states', () => {
+  const pt = (actual: number | null, forecast: number | null, upper: number | null = null) =>
+    ({ month: '2026-01', actual, forecast, lower: null, upper });
+
+  it('explains an empty series', () => {
+    expect(forecastEmptyReason([], 'work orders')).toMatch(/No work orders came back from MX/);
+  });
+
+  it('explains an all-zero series', () => {
+    expect(forecastEmptyReason([pt(0, null), pt(null, 0)], 'hires')).toMatch(/zero hires/);
+  });
+
+  it('is null when there is something to draw', () => {
+    expect(forecastEmptyReason([pt(3, null), pt(null, 4)], 'hires')).toBeNull();
+  });
+
+  it('peaks over actual, forecast and the upper band', () => {
+    expect(forecastPeak([pt(3, null), pt(null, 4, 9)])).toBe(9);
+    expect(forecastPeak([])).toBe(0);
   });
 });

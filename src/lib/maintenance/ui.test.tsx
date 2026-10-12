@@ -167,7 +167,8 @@ describe("Maintenance capture", () => {
     );
     const saved = vi.fn();
     mount("complete", saved);
-    expect(screen.getByLabelText("Work performed")).toHaveValue("INSPECTION");
+    expect(screen.getByLabelText("Work performed")).toHaveTextContent("Inspection");
+    expect(document.querySelector("input[name=outcome]")).toHaveValue("INSPECTION");
     fireEvent.change(screen.getByLabelText("Odometer (km)"), {
       target: { value: "55000" },
     });

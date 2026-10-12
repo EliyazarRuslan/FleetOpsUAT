@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
@@ -252,7 +252,7 @@ export default function VendorsSection() {
         dirty={!saveMutation.isPending && vendorFormChanged(form, editing)}
         footer={
           <ModalFooter
-            primaryLabel={saveMutation.isPending ? 'Saving…' : 'Save'}
+            primaryLabel={editing ? 'Save changes' : 'Add vendor'}
             onPrimary={() => saveMutation.mutate()}
             loading={saveMutation.isPending}
             disabled={!form.name.trim()}
@@ -290,23 +290,16 @@ export default function VendorsSection() {
       </Modal>
 
       {/* Delete confirm */}
-      <Dialog
-        isOpen={!!confirmRemove}
+      <ConfirmDialog
+        open={!!confirmRemove}
         onClose={() => setConfirmRemove(null)}
-        size="sm"
-        ariaLabel="Delete vendor"
-        header={<h2 className="text-base font-semibold text-charcoal">Delete vendor</h2>}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setConfirmRemove(null)}>Cancel</Button>
-            <Button variant="danger" onClick={() => confirmRemove && removeMutation.mutate(confirmRemove.id)} disabled={removeMutation.isPending}>
-              {removeMutation.isPending ? 'Deleting…' : 'Delete'}
-            </Button>
-          </div>
-        }
-      >
-        <p className="px-6 py-4 text-sm text-neutral-600">Delete <strong>{confirmRemove?.name}</strong>? This cannot be undone.</p>
-      </Dialog>
+        onConfirm={() => confirmRemove && removeMutation.mutate(confirmRemove.id)}
+        variant="danger"
+        title={`Delete vendor · ${confirmRemove?.name ?? ''}`}
+        description="Removes it from every vendor picker. This cannot be undone."
+        confirmLabel="Delete vendor"
+        loading={removeMutation.isPending}
+      />
     </SettingsSection>
   );
 }

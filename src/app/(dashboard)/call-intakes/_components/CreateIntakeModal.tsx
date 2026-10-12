@@ -2,11 +2,16 @@
 
 import { useState } from 'react';
 import Modal from '@/components/ui/modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
+import SubmitHint from '@/components/ui/form/SubmitHint';
+import { missingFields } from '@/components/ui/form/missingFields';
 import { toast } from '@/components/ui/Toast';
+import { postIntake } from './postIntake';
 import { CHANNEL_OPTIONS, type Channel } from './types';
 
 interface CreateIntakeModalProps {
@@ -15,89 +20,83 @@ interface CreateIntakeModalProps {
   onCreated: () => void;
 }
 
+interface IntakeForm {
+  channel: Channel;
+  vehicleNumber: string;
+  customerName: string;
+  customerCode: string;
+  customerPhone: string;
+  summary: string;
+}
+
+const EMPTY: IntakeForm = { channel: 'CALL', vehicleNumber: '', customerName: '', customerCode: '', customerPhone: '', summary: '' };
+const FORM_ID = 'create-intake-form';
+const TEXT_KEYS = ['vehicleNumber', 'customerName', 'customerCode', 'customerPhone', 'summary'] as const;
+
+function toPayload(form: IntakeForm): Record<string, unknown> {
+  const payload: Record<string, unknown> = { channel: form.channel };
+  for (const key of TEXT_KEYS) {
+    const v = form[key].trim();
+    if (v) payload[key] = v;
+  }
+  return payload;
+}
+
+async function fetchVehicleCustomer(plate: string): Promise<{ customer?: string; customerCode?: string } | null> {
+  try {
+    const res = await fetch(`/api/fleet/vehicle-lookup?vehicleNumber=${encodeURIComponent(plate)}`);
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    return json?.success ? json.data : null;
+  } catch (err) {
+    // Lookup is best-effort autofill; manual entry still works.
+    console.error('Vehicle lookup failed', err);
+    return null;
+  }
+}
+
 export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIntakeModalProps) {
-  const [channel, setChannel] = useState<Channel>('CALL');
-  const [vehicleNumber, setVehicleNumber] = useState('');
-  const [customerName, setCustomerName] = useState('');
-  const [customerCode, setCustomerCode] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [summary, setSummary] = useState('');
+  const [form, setForm] = useState<IntakeForm>(EMPTY);
   const [submitting, setSubmitting] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  function reset() {
-    setChannel('CALL');
-    setVehicleNumber('');
-    setCustomerName('');
-    setCustomerCode('');
-    setCustomerPhone('');
-    setSummary('');
-    setFormError(null);
-  }
+  const set = <K extends keyof IntakeForm>(key: K, value: IntakeForm[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const dirty = TEXT_KEYS.some((k) => form[k].trim() !== '') || form.channel !== EMPTY.channel;
+  const missing = missingFields([
+    { label: 'Customer or plate', ok: Boolean(form.customerName.trim() || form.vehicleNumber.trim()) },
+  ]);
 
   function handleClose() {
     if (submitting) return;
-    reset();
+    setForm(EMPTY);
+    setFormError(null);
     onClose();
   }
 
-  async function lookupVehicle() {
-    const vn = vehicleNumber.trim();
-    if (!vn) return;
+  async function pickPlate(plate: string) {
+    set('vehicleNumber', plate);
+    if (!plate.trim()) return;
     setLookingUp(true);
-    try {
-      const res = await fetch(`/api/fleet/vehicle-lookup?vehicleNumber=${encodeURIComponent(vn)}`);
-      if (!res.ok) return;
-      const json = await res.json().catch(() => null);
-      if (json?.success) {
-        if (json.data.customer && !customerName) setCustomerName(json.data.customer);
-        if (json.data.customerCode && !customerCode) setCustomerCode(json.data.customerCode);
-      }
-    } catch {
-      // Lookup is best-effort autofill; manual entry still works.
-    } finally {
-      setLookingUp(false);
-    }
+    const data = await fetchVehicleCustomer(plate.trim());
+    setLookingUp(false);
+    if (!data) return;
+    setForm((f) => ({
+      ...f,
+      customerName: f.customerName || data.customer || '',
+      customerCode: f.customerCode || data.customerCode || '',
+    }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (missing.length) return;
     setFormError(null);
-
-    if (!customerName.trim() && !vehicleNumber.trim()) {
-      setFormError('Provide a customer name or a vehicle plate.');
-      return;
-    }
-
     setSubmitting(true);
     try {
-      const payload: Record<string, unknown> = { channel };
-      if (vehicleNumber.trim()) payload.vehicleNumber = vehicleNumber.trim();
-      if (customerName.trim()) payload.customerName = customerName.trim();
-      if (customerCode.trim()) payload.customerCode = customerCode.trim();
-      if (customerPhone.trim()) payload.customerPhone = customerPhone.trim();
-      if (summary.trim()) payload.summary = summary.trim();
-
-      const res = await fetch('/api/call-intakes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        throw new Error(errJson?.error ?? `Failed to create intake (HTTP ${res.status})`);
-      }
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        const msg = json?.error ?? `Failed to create intake (HTTP ${res.status})`;
-        setFormError(msg);
-        toast.error(msg);
-        setSubmitting(false);
-        return;
-      }
+      await postIntake('/api/call-intakes', toPayload(form), 'Failed to create intake');
       toast.success('Intake recorded');
-      reset();
+      setForm(EMPTY);
       onCreated();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to create intake';
@@ -109,66 +108,77 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="New intake" size="md">
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title="New intake"
+      size="md"
+      dirty={dirty && !submitting}
+      footer={
+        <ModalFooter
+          primaryLabel="Record intake"
+          form={FORM_ID}
+          loading={submitting}
+          disabled={missing.length > 0}
+          primaryDescribedBy="create-intake-missing"
+          hint={<SubmitHint id="create-intake-missing" missing={missing} />}
+        />
+      }
+    >
+      <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
             label="Channel"
             required
-            value={channel}
-            onChange={(e) => setChannel(e.target.value as Channel)}
+            value={form.channel}
+            onChange={(e) => set('channel', e.target.value as Channel)}
             options={CHANNEL_OPTIONS}
           />
-          <Input
+          <LookupCombobox
+            kind="plate"
+            id="intake-plate"
             label="Vehicle plate"
-            value={vehicleNumber}
-            onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
-            onBlur={lookupVehicle}
+            value={form.vehicleNumber}
+            onChange={(v) => void pickPlate(v)}
+            allowFreeText
             placeholder="e.g. GBC1234A"
-            disabled={lookingUp}
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <LookupCombobox
+            kind="customer"
+            id="intake-customer"
             label="Customer name"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
+            value={form.customerName}
+            onChange={(v, opt) => setForm((f) => ({ ...f, customerName: v, customerCode: opt?.hint ?? f.customerCode }))}
+            allowFreeText
             placeholder={lookingUp ? 'Looking up…' : 'Auto-fills from plate'}
           />
           <Input
             label="Customer code"
-            value={customerCode}
-            onChange={(e) => setCustomerCode(e.target.value)}
+            value={form.customerCode}
+            onChange={(e) => set('customerCode', e.target.value)}
             placeholder="Optional"
           />
         </div>
 
         <Input
           label="Customer phone"
-          value={customerPhone}
-          onChange={(e) => setCustomerPhone(e.target.value)}
+          value={form.customerPhone}
+          onChange={(e) => set('customerPhone', e.target.value)}
           placeholder="Optional"
         />
 
         <Textarea
           label="Notes"
           rows={3}
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
+          value={form.summary}
+          onChange={(e) => set('summary', e.target.value)}
           placeholder="What did the customer report?"
         />
 
-        {formError && <p className="text-xs font-medium text-red-600">{formError}</p>}
-
-        <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
-          <Button type="button" variant="outline" onClick={handleClose} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={submitting}>
-            {submitting ? 'Saving...' : 'Record Intake'}
-          </Button>
-        </div>
+        {formError && <ErrorInlineAlert message={formError} />}
       </form>
     </Modal>
   );

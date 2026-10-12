@@ -70,7 +70,8 @@ describe('AssignReplacementModal — on cover tab', () => {
     await screen.findByText(/covers SGA1A/i);
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
     fireEvent.click(await screen.findByLabelText(/move to SGB2B/i));
-    fireEvent.change(screen.getByLabelText(/SGA1A goes to/i), { target: { value: 'Available' } });
+    fireEvent.click(screen.getByRole('combobox', { name: /SGA1A goes to/i }));
+    fireEvent.click(screen.getByRole('option', { name: 'Available' }));
     fireEvent.click(screen.getByRole('button', { name: /confirm/i }));
     await waitFor(() =>
       expect(calls.some((c) => c.includes('"coverMode":"swap"') && c.includes('"releasedStatus":"Available"'))).toBe(true),

@@ -133,6 +133,12 @@ export interface CancelledJob {
   timeSlot: string | null;
   /** From the audit trail's status→CANCELLED entry; null on pre-audit rows. */
   cancelledBy: string | null;
+  /** The canceller's current display name (users.full_name), else `cancelledBy`. */
+  cancelledByName?: string | null;
+  /** Reason from the Cancel dialog (JOB_CANCELLED history row). */
+  cancelledReason?: string | null;
+  /** The job's PIC — lets the board's Job PIC filter apply to this list. */
+  jobPic?: string | null;
   cancelledAt: string | null;
 }
 

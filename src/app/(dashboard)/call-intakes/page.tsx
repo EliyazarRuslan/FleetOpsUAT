@@ -25,15 +25,15 @@ interface ListResponse {
 type StatusFilter = '' | IntakeStatus;
 
 const STATUS_OPTIONS: { label: string; value: StatusFilter }[] = [
-  { label: 'All Statuses', value: '' },
+  { label: 'All statuses', value: '' },
   { label: 'Open', value: 'OPEN' },
   { label: 'Routed', value: 'ROUTED' },
   { label: 'Closed', value: 'CLOSED' },
 ];
 
 const SCOPE_OPTIONS = [
-  { label: 'My Intakes', value: 'me' },
-  { label: 'All Intakes', value: 'all' },
+  { label: 'My intakes', value: 'me' },
+  { label: 'All intakes', value: 'all' },
 ];
 
 export default function CallIntakesPage() {
@@ -182,6 +182,7 @@ export default function CallIntakesPage() {
       <CloseIntakeDialog
         open={!!closeTarget}
         pending={closeMutation.isPending}
+        plate={closeTarget?.vehicle_number}
         onClose={() => setCloseTarget(null)}
         onConfirm={() => closeTarget && closeMutation.mutate(closeTarget.id)}
       />

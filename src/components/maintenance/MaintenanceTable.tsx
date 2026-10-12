@@ -24,6 +24,7 @@ import {
   notSetUpCount,
   planFor,
 } from "./listHelpers";
+import { missingShort, needsDataText } from "./needsData";
 import { displayDate, displayKm } from "./presentation";
 
 const MILEAGE_HINT =
@@ -126,9 +127,18 @@ function PlanCell({
         <span className="sr-only">Not set up</span>
       </td>
     );
+  const missing = needsDataText(plan);
   return (
     <td className={TD}>
-      <StatusBadge status={plan.assessment.status} />
+      <span title={missing ?? undefined} className="inline-flex flex-col items-start gap-0.5">
+        <StatusBadge status={plan.assessment.status} />
+        {missing && <span className="sr-only">{missing}</span>}
+        {missing && (
+          <span aria-hidden className="max-w-[7rem] text-xs leading-tight text-neutral-500">
+            {missingShort(plan)}
+          </span>
+        )}
+      </span>
     </td>
   );
 }

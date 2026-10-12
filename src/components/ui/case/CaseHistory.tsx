@@ -19,6 +19,8 @@ interface CaseHistoryProps {
   pageSize?: number;
   /** Extra content under the timeline, e.g. the runner-link feed. */
   children?: ReactNode;
+  /** Hide the heading when the surrounding panel already titles the timeline. */
+  showTitle?: boolean;
 }
 
 const DOT: Record<SemanticTone, string> = {
@@ -87,11 +89,11 @@ function Timeline({ events, pageSize }: { events: readonly CaseHistoryEvent[]; p
  * with tone dots, a skeleton while loading, an inline error with Retry and a
  * plain empty line. Feed it events mapped through the historyEvents adapters.
  */
-export default function CaseHistory({ events, title = 'History', loading = false, error, onRetry, emptyText = 'No history recorded yet.', pageSize = 6, children }: CaseHistoryProps) {
+export default function CaseHistory({ events, title = 'History', loading = false, error, onRetry, emptyText = 'No history recorded yet.', pageSize = 6, children, showTitle = true }: CaseHistoryProps) {
   const retry = onRetry ? <button type="button" onClick={onRetry} className="interactive rounded-sm px-1 text-xs font-semibold underline">Retry</button> : undefined;
   return (
     <section aria-label={title}>
-      <h3 className="section-title mb-2">{title}</h3>
+      {showTitle && <h3 className="section-title mb-2">{title}</h3>}
       {error && <ErrorInlineAlert message={error} action={retry} className="mb-3" />}
       {loading && events.length === 0 && <LoadingRows />}
       {!loading && events.length === 0 && !error && <p className="text-xs text-neutral-500">{emptyText}</p>}

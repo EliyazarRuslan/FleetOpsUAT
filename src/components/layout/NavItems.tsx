@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
-import { GROUP_LABELS, GROUP_ORDER, type NavGroup, type NavItem } from './nav-config';
+import { GROUP_LABELS, type NavGroup, type NavItem } from './nav-config';
 import { useVisibleNav } from './useVisibleNav';
+import { groupNavItems, visibleGroups } from './navSearch';
+import NavItemLink from './NavItemLink';
+import CollapsedNavSearch from './CollapsedNavSearch';
 
 interface NavListProps {
   userRoles: Role[];
@@ -29,22 +31,48 @@ function readCollapsedGroups(): Set<NavGroup> {
   }
 }
 
+function GroupHeader({ group, collapsed, onToggle }: { group: NavGroup; collapsed: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={!collapsed}
+      className="shell-control group/header flex min-h-9 w-full items-center justify-between px-3 pt-3 pb-1 text-left transition-colors"
+    >
+      <span className="text-xs font-semibold uppercase tracking-section">{GROUP_LABELS[group]}</span>
+      <svg
+        className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-200', collapsed ? '-rotate-90' : 'rotate-0')}
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth={2}
+        aria-hidden="true"
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </button>
+  );
+}
+
+function PageSearch({ search, setSearch, noMatches }: { search: string; setSearch: (v: string) => void; noMatches: boolean }) {
+  return (
+    <div className="mb-3 space-y-1 px-1">
+      <input type="search" aria-label="Find a page" placeholder="Find a page…" value={search}
+        onChange={event => setSearch(event.target.value)}
+        className="nav-search min-h-11 w-full border px-3 text-sm" />
+      {search && <button type="button" onClick={() => setSearch('')} className="shell-control interactive min-h-11 px-2 text-xs" aria-label="Clear page search">Clear search</button>}
+      {noMatches && <p role="status" className="shell-muted px-2 py-2 text-xs">No matching pages</p>}
+    </div>
+  );
+}
+
 export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed = false }: NavListProps) {
   const pathname = usePathname();
   const items = useVisibleNav(userRoles);
   const [search, setSearch] = useState('');
   const query = collapsed ? '' : search.trim().toLowerCase();
-
-  const grouped = useMemo(
-    () =>
-      items.filter(item => item.label.toLowerCase().includes(query)).reduce<Partial<Record<NavGroup, NavItem[]>>>((acc, item) => {
-        const group = item.group;
-        acc[group] = acc[group] || [];
-        acc[group]!.push(item);
-        return acc;
-      }, {}),
-    [items, query],
-  );
+  const grouped = groupNavItems(items, query);
+  const groups = visibleGroups(grouped);
 
   const isItemActive = useCallback(
     (item: NavItem) =>
@@ -78,44 +106,18 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
 
   return (
     <>
-      {!collapsed && (
-        <div className="mb-3 space-y-1 px-1">
-          <input type="search" aria-label="Find a page" placeholder="Find a page…" value={search}
-            onChange={event => setSearch(event.target.value)}
-            className="nav-search min-h-11 w-full border px-3 text-sm" />
-          {search && <button type="button" onClick={() => setSearch('')} className="shell-control interactive min-h-11 px-2 text-xs" aria-label="Clear page search">Clear search</button>}
-          {query && !Object.keys(grouped).length && <p role="status" className="shell-muted px-2 py-2 text-xs">No matching pages</p>}
-        </div>
-      )}
-      {GROUP_ORDER.map((group) => {
-        const groupItems = grouped[group];
-        if (!groupItems?.length) return null;
-
+      {collapsed
+        ? <CollapsedNavSearch items={items} isActive={isItemActive} onItemClick={onItemClick} />
+        : <PageSearch search={search} setSearch={setSearch} noMatches={Boolean(query) && groups.length === 0} />}
+      {groups.map((group, index) => {
         // Every group has a header and can collapse; search always reveals matches.
+        // The icon-only rail drops the headers but keeps a divider between groups.
         const isGroupCollapsed = !query && !collapsed && collapsedGroups.has(group);
-
         return (
           <div key={group} className="mb-1">
-            {!collapsed && (
-              <button
-                type="button"
-                onClick={() => toggleGroup(group)}
-                aria-expanded={!isGroupCollapsed}
-                className="shell-control group/header flex min-h-9 w-full items-center justify-between px-3 pt-3 pb-1 text-left transition-colors"
-              >
-                <span className="text-xs font-semibold uppercase tracking-section">{GROUP_LABELS[group]}</span>
-                <svg
-                  className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-200', isGroupCollapsed ? '-rotate-90' : 'rotate-0')}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-            )}
+            {collapsed
+              ? index > 0 && <hr className="shell-divider mx-2 my-2 border-t" />
+              : <GroupHeader group={group} collapsed={isGroupCollapsed} onToggle={() => toggleGroup(group)} />}
             <div
               hidden={isGroupCollapsed}
               className={cn(
@@ -123,43 +125,16 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
                 isGroupCollapsed ? 'max-h-0 opacity-0' : 'max-h-[1000px] opacity-100',
               )}
             >
-              {groupItems.map((item) => {
-                const isActive = isItemActive(item);
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={onItemClick}
-                    aria-current={isActive ? 'page' : undefined}
-                    aria-label={collapsed ? item.label : undefined}
-                    title={collapsed ? item.label : undefined}
-                    className={cn(
-                      'nav-link group relative flex items-center overflow-hidden border border-transparent text-sm font-medium transition-colors duration-200 ease-out',
-                      // Touch-friendly height: 44px on mobile drawer, 40px on desktop sidebar
-                      variant === 'sheet' ? 'min-h-[44px] py-2.5' : 'min-h-[40px]',
-                      collapsed ? 'justify-center px-2 py-2' : 'gap-3 px-3 py-2',
-                    )}
-                  >
-                    {isActive && (
-                      <span aria-hidden className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--color-primary)]" />
-                    )}
-                    <svg
-                      className={cn(
-                        'h-5 w-5 shrink-0 transition-colors',
-                      )}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
-                    </svg>
-                    {!collapsed && <span className={cn('truncate whitespace-nowrap', isActive && 'font-semibold')}>{item.label}</span>}
-                  </Link>
-                );
-              })}
+              {(grouped[group] ?? []).map((item) => (
+                <NavItemLink
+                  key={item.href}
+                  item={item}
+                  active={isItemActive(item)}
+                  iconOnly={collapsed}
+                  touch={variant === 'sheet'}
+                  onClick={onItemClick}
+                />
+              ))}
             </div>
           </div>
         );

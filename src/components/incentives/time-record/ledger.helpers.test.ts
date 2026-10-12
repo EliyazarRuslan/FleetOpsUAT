@@ -198,3 +198,20 @@ describe('Earnings Pulse helpers', () => {
     expect(fmtDayShort('2026-09-04')).toBe('4 Sep');
   });
 });
+
+describe('pulse period', () => {
+  it('says "Full month" for a past month and "to date" otherwise', async () => {
+    const { pulsePeriodLabel, isPastMonth } = await import('./ledger.helpers');
+    expect(isPastMonth('2026-09', '2026-10-12')).toBe(true);
+    expect(isPastMonth('2026-10', '2026-10-12')).toBe(false);
+    expect(pulsePeriodLabel('2026-09', '2026-10-12')).toBe('Full month');
+    expect(pulsePeriodLabel('2026-10', '2026-10-12')).toBe('to date');
+  });
+  it('drops the month-end projection once the month is over', async () => {
+    const { pulseStats } = await import('./ledger.helpers');
+    const pulse = { month: '2026-09', monthToDate: 10, detailing: 5, recoveryDuty: 5, otTrips: 0, deductions: 0, projectedMonthEnd: 10, previousMonth: null, daily: [] };
+    const keys = (complete: boolean) => pulseStats(pulse as never, complete).map((s) => s.key);
+    expect(keys(true)).not.toContain('projected');
+    expect(keys(false)).toContain('projected');
+  });
+});

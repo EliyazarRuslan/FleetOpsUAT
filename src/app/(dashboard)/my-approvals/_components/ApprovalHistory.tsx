@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import { fmtDateTime } from '@/lib/format/date';
+import { actionLabel, actionTone, historyActorName } from '../_lib/actionLabels';
 
 /** One row from the workflow action history. Mirrors the API contract. */
 interface WorkflowActionRecord {
@@ -28,6 +29,8 @@ interface ApprovalHistoryProps {
   instanceId: number;
   /** Only fetch once the disclosure is actually open. */
   enabled: boolean;
+  /** Requester name, credited on a system-raised "Requested" line. */
+  requester?: string | null;
 }
 
 /**
@@ -35,7 +38,7 @@ interface ApprovalHistoryProps {
  * query stays disabled until the parent disclosure expands, so collapsed
  * cards never hit the network.
  */
-export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistoryProps) {
+export default function ApprovalHistory({ instanceId, enabled, requester = null }: ApprovalHistoryProps) {
   const { data, isPending, isError, error, refetch } = useQuery<HistoryResponse>({
     queryKey: ['workflow-history', instanceId],
     queryFn: async () => {
@@ -112,9 +115,9 @@ export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistory
             </div>
             <div className="flex-1 pb-0.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <StatusBadge status={rec.action} size="sm" />
+                <StatusBadge tone={actionTone(rec.action)} size="sm">{actionLabel(rec.action)}</StatusBadge>
                 <span className="text-sm font-medium text-charcoal">
-                  {rec.actorName ?? 'System'}
+                  {historyActorName(rec, requester)}
                 </span>
                 <span className="text-xs tabular-nums text-neutral-500">
                   {fmtDateTime(rec.createdAt, rec.createdAt)}

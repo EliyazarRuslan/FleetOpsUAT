@@ -1,15 +1,19 @@
-import { visibleColumns } from '@/components/ui/table';
+import { visibleColumns } from '@/components/ui/table/columns';
 import type { ColumnDef } from './genericFleetTypes';
 
 type Row = Record<string, unknown>;
 
-/** Rows where any column contains the (case-insensitive) query. */
-export function filterRows(rows: Row[], columns: ColumnDef[], query: string): Row[] {
+/** Extra searchable text for a cell, e.g. the person's name behind a CCE code. */
+export type CellText = (col: ColumnDef, value: unknown) => string;
+
+/** Rows where any column (raw value or its display text) contains the (case-insensitive) query. */
+export function filterRows(rows: Row[], columns: ColumnDef[], query: string, display?: CellText): Row[] {
   const q = query.trim().toLowerCase();
   if (!q) return rows;
   return rows.filter((row) => columns.some((col) => {
     const v = row[col.key];
-    return v && String(v).toLowerCase().includes(q);
+    if (!v) return false;
+    return String(v).toLowerCase().includes(q) || (display?.(col, v).toLowerCase().includes(q) ?? false);
   }));
 }
 

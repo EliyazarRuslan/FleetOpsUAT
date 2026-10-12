@@ -1,9 +1,12 @@
 'use client';
 
-import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
-import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo, useRef, useState } from 'react';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import Select from '@/components/ui/Select';
+import Input from '@/components/ui/Input';
+import { modalTitle } from '@/components/ui/dialogClose';
+import { statusLabel } from '@/lib/status/statusTone';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import { normalizePhone } from '@/lib/runnerHelpers';
@@ -35,7 +38,7 @@ interface PickupRunnersResponse {
 }
 
 /**
- * Modal that creates a one-time CCR/SRT link for a BREAKDOWN case and opens a
+ * Modal that creates a one-time SRT link for a BREAKDOWN case and opens a
  * pre-filled WhatsApp handoff message (no recipient — WhatsApp's chat picker
  * lets the dispatcher choose a person or group). Mirrors
  * `src/components/command-center/SendToRunnerModal.tsx` (detailing flow).
@@ -51,7 +54,6 @@ export default function SendToBreakdownRunnerModal({
   severity,
   onClose,
 }: Props) {
-  useLockBodyScroll();
   // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, link, UI flags); reducer would not improve cohesion
   const [runnerName, setRunnerName] = useState<string>('');
   const [runnerPhone, setRunnerPhone] = useState<string>('');
@@ -62,23 +64,6 @@ export default function SendToBreakdownRunnerModal({
   const runnerUserIdRef = useRef<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
-  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
-  const [mounted, setMounted] = useState(false);
-  const overlayRef = useRef<HTMLDivElement>(null);
-  // Trap activates on `mounted` — the portal renders null until then. Escape
-  // is ignored while a send is in flight.
-  useFocusTrap(mounted, overlayRef, {
-    onEscape: () => {
-      if (!submitting) onClose();
-    },
-  });
-
-  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- SSR portal gate: first client render must match the server's null before the portal mounts
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
-    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; mounted IS read in render (`if (!mounted) return null`); a lazy useState initializer would evaluate true on the client but false on the server and mismatch hydration
-  }, []);
-
   const { data: runnersData, isLoading: runnersLoading } = useQuery<PickupRunnersResponse>({
     queryKey: ['pickup-runners'],
     queryFn: async () => {
@@ -120,11 +105,11 @@ export default function SendToBreakdownRunnerModal({
       });
       if (!res.ok) {
         const errBody: LinkResponse = await res.json().catch(() => ({ success: false }));
-        throw new Error(errBody.error || 'Could not create runner link');
+        throw new Error(errBody.error || 'Could not create SRT link');
       }
       const json: LinkResponse = await res.json().catch(() => ({ success: false }));
       if (!json.success || !json.data) {
-        throw new Error(json.error || 'Could not create runner link');
+        throw new Error(json.error || 'Could not create SRT link');
       }
 
       const { url, jobRef } = json.data;
@@ -147,7 +132,7 @@ export default function SendToBreakdownRunnerModal({
       toast.success(`Breakdown link sent to ${runnerName.trim()}`);
       onClose();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to send CCR/SRT link';
+      const msg = err instanceof Error ? err.message : 'Failed to send SRT link';
       setError(msg);
       toast.error(msg);
     } finally {
@@ -155,142 +140,50 @@ export default function SendToBreakdownRunnerModal({
     }
   }
 
-  if (!mounted) return null;
-
-  const modal = (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
-      onClick={() => (submitting ? undefined : onClose())}
-      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on link send that a top-layer native <dialog> shown via showModal() would occlude; preserves backdrop-click close, animate-fade-in/scale-in, and z-50 overlay stacking per the documented Dialog primitive rationale
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="send-breakdown-runner-title"
+  const runnerOptions = runners.map((r) => ({ value: r.name, label: r.name }));
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title={modalTitle('Send to SRT', vehicleNumber)}
+      description={customerName ? `Customer: ${customerName}${severity ? ` · Urgency: ${statusLabel(severity)}` : ''}` : undefined}
+      dirty={(runnerName !== '' || runnerPhone !== '') && !submitting}
+      footer={
+        <ModalFooter
+          primaryLabel={submitting ? 'Sending…' : 'Send via WhatsApp'}
+          onPrimary={() => void handleSubmit()}
+          loading={submitting}
+          disabled={!canSubmit}
+        />
+      }
     >
-      <div
-        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-        role="document"
-      >
-        <BreakdownRunnerHeader vehicleNumber={vehicleNumber} customerName={customerName} severity={severity} />
-
-        <div className="space-y-4 p-5">
-          <div>
-            <label
-              className="mb-1 block text-xs font-semibold text-[var(--color-gb-ink-soft)]"
-              htmlFor="breakdown-runner-name"
-            >
-              CCR/SRT name
-            </label>
-            <select
-              id="breakdown-runner-name"
-              value={runnerName}
-              onChange={(e) => handleRunnerSelect(e.target.value)}
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
-              disabled={submitting || runnersLoading}
-            >
-              <option value="">
-                {runnersLoading ? 'Loading CCR/SRT…' : 'Select CCR/SRT…'}
-              </option>
-              {runners.map((r) => (
-                <option key={r.id} value={r.name}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              className="mb-1 block text-xs font-semibold text-[var(--color-gb-ink-soft)]"
-              htmlFor="breakdown-runner-phone"
-            >
-              CCR/SRT phone
-            </label>
-            <input
-              id="breakdown-runner-phone"
-              type="tel"
-              inputMode="tel"
-              value={runnerPhone}
-              onChange={(e) => setRunnerPhone(e.target.value)}
-              placeholder="+65 8123 4567"
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 tabular-nums text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
-              autoComplete="off"
-              disabled={submitting}
-            />
-            <PhoneValidityHint phone={runnerPhone} valid={phoneValid} />
-          </div>
-
-          {error && (
-            <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
-              {error}
-            </div>
-          )}
-
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-              aria-label={`Cancel sending breakdown CCR/SRT link for ${vehicleNumber || 'case'}`}
-              className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-              aria-label={`Send breakdown CCR/SRT link for ${vehicleNumber || 'case'} via WhatsApp`}
-              className="interactive inline-flex items-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-40"
-            >
-              <svg
-                className="size-3.5"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M12 2C6.48 2 2 6.48 2 12c0 1.76.46 3.42 1.27 4.86L2 22l5.26-1.38A9.96 9.96 0 0012 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm5.42 14.18c-.23.66-1.36 1.27-1.9 1.33-.5.07-1.12.1-1.81-.12-.42-.13-.96-.32-1.65-.62-2.91-1.26-4.81-4.19-4.95-4.38-.15-.19-1.18-1.58-1.18-3.01 0-1.43.75-2.13 1.02-2.42.26-.29.58-.36.78-.36h.56c.18 0 .43-.07.67.52.24.58.82 2.01.9 2.16.07.15.12.32.02.52-.1.19-.15.31-.29.48-.14.17-.31.38-.44.51-.14.14-.29.29-.12.57.17.29.73 1.21 1.58 1.95 1.08.95 2 1.25 2.29 1.39.29.14.46.12.64-.07.19-.19.74-.85.94-1.15.19-.29.39-.24.64-.15.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.69-.16 1.35z" />
-              </svg>
-              {submitting ? 'Sending…' : 'Send via WhatsApp'}
-            </button>
-          </div>
-        </div>
+      <div className="space-y-4">
+        <Select
+          id="breakdown-runner-name"
+          label="SRT"
+          required
+          value={runnerName}
+          onChange={(e) => handleRunnerSelect(e.target.value)}
+          options={runnerOptions}
+          placeholder={runnersLoading ? 'Loading SRTs…' : 'Select SRT'}
+          disabled={submitting || runnersLoading}
+        />
+        <Input
+          id="breakdown-runner-phone"
+          label="SRT phone"
+          required
+          type="tel"
+          inputMode="tel"
+          value={runnerPhone}
+          onChange={(e) => setRunnerPhone(e.target.value)}
+          placeholder="+65 8123 4567"
+          autoComplete="off"
+          disabled={submitting}
+          error={runnerPhone && !phoneValid ? 'Enter at least 8 digits (country code + number).' : undefined}
+        />
+        {error && <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
       </div>
-    </div>
-  );
-
-  return createPortal(modal, document.body);
-}
-
-/** Modal header: plate in the title, customer and severity beneath. */
-function BreakdownRunnerHeader({
-  vehicleNumber,
-  customerName,
-  severity,
-}: Pick<Props, 'vehicleNumber' | 'customerName' | 'severity'>) {
-  return (
-    <div className="border-b border-[var(--color-warm-border)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-      <h2 id="send-breakdown-runner-title" className="text-xl font-semibold">
-        Send to CCR/SRT · {vehicleNumber || 'Breakdown case'}
-      </h2>
-      {customerName && (
-        <p className="mt-0.5 text-sm text-neutral-500">
-          Customer: {customerName}
-          {severity ? ` · Severity: ${severity}` : ''}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Inline validation line under the phone field — only once something is typed. */
-function PhoneValidityHint({ phone, valid }: { phone: string; valid: boolean }) {
-  if (!phone || valid) return null;
-  return (
-    <p className="mt-1 text-xs text-[var(--color-gb-alert)]">
-      Enter at least 8 digits (country code + number).
-    </p>
+    </Modal>
   );
 }

@@ -79,6 +79,16 @@ export function buildRentalPayload(
   return payload;
 }
 
+/** True once anything differs from the empty form (closing then asks "Discard changes?"). */
+export function isRentalFormDirty(value: RentalEventFormValue): boolean {
+  if (value.mileage.trim() !== '' || value.notes.trim() !== '' || value.voucherAmount.trim() !== '') return true;
+  if (value.fuelLevel !== EMPTY_FORM.fuelLevel || value.issueVoucher !== EMPTY_FORM.issueVoucher) return true;
+  if (value.voucherType !== EMPTY_FORM.voucherType) return true;
+  return (Object.keys(EMPTY_FORM.checklist) as (keyof ChecklistState)[]).some(
+    (k) => value.checklist[k] !== EMPTY_FORM.checklist[k],
+  );
+}
+
 /** Form state controller hook — keeps the modal bodies tiny. */
 export function useRentalEventForm() {
   const [value, setValue] = useState<RentalEventFormValue>(EMPTY_FORM);

@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useMemo, useState } from 'react';
-import StatusBadge from '@/components/ui/StatusBadge';
+import { VehicleStatusBadge } from './StatusPicker';
 import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import TablePager from '@/components/ui/TablePager';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
@@ -119,7 +119,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
   );
 
   return (
-    <div className="card overflow-hidden">
+    <div>
       {/* Desktop */}
       <div className="crm-list-table rt-scroll rt-sticky-first hidden md:block">
         <table className="w-full text-xs">
@@ -203,7 +203,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                   {onSave ? (
                     <StatusSelect row={r} value={r.status} onSave={onSave} disabled={!canEdit('status')} />
                   ) : r.status?.trim() ? (
-                    <StatusBadge status={r.status} size="sm" />
+                    <VehicleStatusBadge status={r.status} />
                   ) : (
                     '—'
                   )}
@@ -242,7 +242,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
             >
               <span className="flex items-center gap-2">
                 <PlateCell plate={r.vehicleNo} className="font-semibold" />
-                {r.status?.trim() && <StatusBadge status={r.status} size="sm" />}
+                {r.status?.trim() && <VehicleStatusBadge status={r.status} />}
               </span>
               <span className="mt-0.5 block truncate text-xs text-neutral-500">{displayText(r.company)}</span>
               <span className="mt-0.5 block text-xs">

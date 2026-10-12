@@ -22,6 +22,14 @@ describe('generic fleet rows', () => {
     expect(filterRows(rows, cols, '  ')).toHaveLength(2);
   });
 
+  it('also matches the display text, e.g. a CCE name behind its code', () => {
+    const cce: ColumnDef[] = [{ key: 'cce', label: 'CCE', kind: 'cce' }];
+    const data = [{ cce: 'ALICEHUNGYN' }, { cce: 'BOBTAN' }];
+    const names = (_col: ColumnDef, v: unknown) => (v === 'ALICEHUNGYN' ? 'Alice Hung' : String(v));
+    expect(filterRows(data, cce, 'alice hung', names)).toEqual([{ cce: 'ALICEHUNGYN' }]);
+    expect(filterRows(data, cce, 'alice hung')).toEqual([]);
+  });
+
   it('sorts naturally and keeps blanks last', () => {
     const data = [{ n: '' }, { n: '10' }, { n: '2' }];
     expect(sortRows(data, 'n', 'asc').map((r) => r.n)).toEqual(['2', '10', '']);

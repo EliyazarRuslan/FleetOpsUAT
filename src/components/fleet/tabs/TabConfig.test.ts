@@ -15,3 +15,10 @@ describe('fleetTabItems', () => {
     expect(recalls).toMatchObject({ count: 3, countTone: 'danger' });
   });
 });
+
+describe('merged tabs', () => {
+  it('folds Active fleet listing into CCE fleet listing', () => {
+    expect(fleetTabItems().map((t) => t.id)).not.toContain('fleet-listing');
+    expect(fleetTabItems().map((t) => t.id)).toContain('cce-fleet-listing');
+  });
+});

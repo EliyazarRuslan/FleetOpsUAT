@@ -4,6 +4,7 @@ import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
 import StatusBadge from '@/components/ui/StatusBadge';
 import SaveBar from '@/components/ui/SaveBar';
+import SearchInput from '@/components/ui/SearchInput';
 import {
   ACCESS_MODULES,
   MODULE_CREATE_FIELD,
@@ -196,19 +197,15 @@ interface AccessToolbarProps {
 function AccessToolbar({ search, onSearch, canCopy, copyBlocked, onCopy, mode }: AccessToolbarProps) {
   return (
     <div className="flex w-full flex-wrap items-center gap-2">
-      <div className="relative min-w-0 flex-1 sm:max-w-xs">
-        <svg aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-        </svg>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          aria-label="Search modules, fields and actions"
-          placeholder="Search modules, fields, actions…"
-          className="h-9 w-full rounded-lg border border-[var(--color-warm-border)] bg-white pl-8 pr-2 text-xs text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none"
-        />
-      </div>
+      <SearchInput
+        className="min-w-0 flex-1 sm:max-w-xs"
+        inputSize="md"
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+        onClear={() => onSearch('')}
+        aria-label="Search modules, fields and actions"
+        placeholder="Search modules, fields, actions…"
+      />
       {canCopy && (
         <button
           type="button"

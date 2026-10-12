@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
@@ -76,23 +76,14 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
   };
 
   return (
-    <Dialog
-      isOpen={isOpen}
+    <Modal
+      open={isOpen}
       onClose={onClose}
-      variant="modal"
       size="xl"
-      ariaLabel="Driver Custody"
-      header={
-        <div>
-          <p className="label-section text-neutral-400">Replacement Pool</p>
-          <h2 className="text-lg font-semibold text-charcoal">Driver Custody</h2>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            Trace who physically drove a vehicle — enter the plate and the time on a summons
-          </p>
-        </div>
-      }
+      title="Trace driver custody"
+      description="Who physically drove a vehicle — enter the plate and the time on a summons."
     >
-      <div className="px-6 py-4 space-y-4">
+      <div className="space-y-4">
         {/* Search form */}
         <form
           className="flex flex-col sm:flex-row sm:items-end gap-3"
@@ -210,6 +201,6 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
           </div>
         )}
       </div>
-    </Dialog>
+    </Modal>
   );
 }

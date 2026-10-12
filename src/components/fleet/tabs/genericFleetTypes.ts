@@ -1,12 +1,7 @@
 import type { StatusTone } from '@/components/ui/StatusBadge';
+import type { CreateFieldDef } from '../createFields';
 
-export interface CreateFieldDef {
-  key: string;
-  label: string;
-  type?: 'text' | 'number' | 'date';
-  required?: boolean;
-  placeholder?: string;
-}
+export type { CreateFieldDef } from '../createFields';
 
 /**
  * How a cell displays its value:
@@ -39,8 +34,13 @@ export interface GenericFleetTabConfig {
   /** Permission module for field-level edit grants (RBAC deny-by-default). */
   module: string;
   columns: ColumnDef[];
-  emptyTitle?: string;
-  emptyDescription?: string;
+  /** Row noun for counts / pager / export: ["OBU record", "OBU records"]. */
+  noun: readonly [singular: string, plural: string];
+  /** Empty tab: say why — where this register's data comes from. */
+  emptyTitle: string;
+  emptyDescription: string;
+  /** Where the data is entered, when that is another page. */
+  emptyLink?: { href: string; label: string };
   /** When set, renders a "Create new" button + modal that POSTs to apiUrl. */
   createFields?: CreateFieldDef[];
   createTitle?: string;

@@ -48,7 +48,7 @@ export const MANAGEMENT_VOLUME_REPORTS: ReportDef[] = [
   {
     key: 'total-jobs-created',
     group: 'management',
-    label: 'Total Jobs Created',
+    label: 'Total Jobs Scheduled',
     description: 'Every planner job scheduled in the range, with a month-by-month split.',
     viz: metricViz({
       // Planner date, not created_at — the Management Dashboard's "Jobs created" counts by created_at.
@@ -109,7 +109,7 @@ export const MANAGEMENT_VOLUME_REPORTS: ReportDef[] = [
     key: 'total-jobs-failed',
     group: 'management',
     label: 'Total Jobs Failed',
-    description: 'Jobs with at least one unsuccessful workshop visit or a MARKED_FAILED action.',
+    description: 'Month-by-month count of jobs with at least one unsuccessful workshop visit or a MARKED_FAILED action.',
     viz: metricViz({
       label: 'Jobs Failed',
       trendTitle: 'Jobs Failed by Month',
@@ -206,7 +206,7 @@ export const MANAGEMENT_VOLUME_REPORTS: ReportDef[] = [
     key: 'total-jobs-outstanding',
     group: 'management',
     label: 'Total Jobs Outstanding',
-    description: 'Jobs still open right now — not completed, not cancelled, no failure recorded.',
+    description: 'Month-by-month count of jobs still open right now — not completed, not cancelled, no failure recorded.',
     viz: metricViz({
       label: 'Jobs Outstanding',
       trendTitle: 'Jobs Outstanding by Month',

@@ -1,5 +1,6 @@
-import type { ColumnVisibility } from '@/components/ui/table';
+import { visibleColumns, type ColumnVisibility } from '@/components/ui/table/columns';
 import { cleanCce } from '../cceDisplay';
+import type { FleetListingVariant } from './fleetListingQuery';
 import type { FleetVehicle } from './fleetListingTypes';
 
 export type FleetColumnKey = 'vehicle' | 'customer' | 'model' | 'cce' | 'backup' | 'salesperson' | 'servicing' | 'dispatch';
@@ -31,3 +32,12 @@ export const FLEET_COLUMNS: FleetColumn[] = [
   { key: 'servicing', label: 'Servicing', sortKey: 'servicingOverdue' },
   { key: 'dispatch', label: 'Dispatch' },
 ];
+
+/** Columns that say nothing on the IDLE tab: every row's customer is IDLE, and nobody sells an idle car. */
+const IDLE_HIDDEN: ReadonlySet<FleetColumnKey> = new Set(['customer', 'salesperson']);
+
+/** The listing's columns for this tab and page of rows. */
+export function fleetColumnsFor(variant: FleetListingVariant, rows: readonly FleetVehicle[]): FleetColumn[] {
+  const cols = variant === 'idle' ? FLEET_COLUMNS.filter((c) => !IDLE_HIDDEN.has(c.key)) : FLEET_COLUMNS;
+  return visibleColumns(cols, [...rows]);
+}

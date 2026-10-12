@@ -2,8 +2,10 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DashTab } from '@/lib/managementDashboard/types';
+import { tvStartIndex } from '../_lib/dashUrl';
 import { useFullscreen } from '../_lib/useFullscreen';
 import { useTvCycle } from '../_lib/useTvCycle';
+import { useTvFit } from '../_lib/useTvFit';
 
 const CYCLE_MS = 20_000;
 
@@ -15,6 +17,8 @@ export interface TvModeTab {
 interface TvModeProps {
   /** Visible tabs in cycle order — already filtered by permission. */
   tabs: TvModeTab[];
+  /** The tab the viewer was on — the cycle opens there. */
+  initialTab: DashTab;
   /** Renders one band. Called for the active tab only. */
   render: (tab: DashTab) => ReactNode;
   onExit: () => void;
@@ -27,12 +31,18 @@ interface TvModeProps {
  * surfaces and scale the type up for a wall-mounted screen. Fullscreen is
  * requested on mount; when the browser refuses (or has no Fullscreen API) the
  * same `fixed inset-0` overlay stands in, so the mode always works.
+ *
+ * The band is zoomed up for a far-away screen and shrunk to fit when it would
+ * still run past the bottom (`useTvFit`), so the kiosk never scrolls.
  */
-export default function TvMode({ tabs, render, onExit }: TvModeProps) {
+export default function TvMode({ tabs, initialTab, render, onExit }: TvModeProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   const { enter, exit } = useFullscreen(wrapperRef);
-  const { index, progress } = useTvCycle(tabs.length, { intervalMs: CYCLE_MS, paused });
+  const { index, progress } = useTvCycle(tabs.length, { intervalMs: CYCLE_MS, paused, startIndex: tvStartIndex(tabs, initialTab) });
+  const fit = useTvFit(stageRef, boxRef);
 
   // TvButton already requested fullscreen inside its click (a user gesture);
   // this covers a direct `?tv=1` link, where the browser may refuse and the
@@ -66,7 +76,7 @@ export default function TvMode({ tabs, render, onExit }: TvModeProps) {
     <div
       ref={wrapperRef}
       data-kiosk
-      className="fixed inset-0 z-50 overflow-auto bg-charcoal p-8 text-white"
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-charcoal px-8 py-6 text-white"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -74,7 +84,7 @@ export default function TvMode({ tabs, render, onExit }: TvModeProps) {
     >
       <TvHeader title={active?.label ?? 'Management Dashboard'} paused={paused} onExit={handleExit} />
       <div
-        className="mt-4 h-0.5 w-full overflow-hidden rounded-full bg-white/10"
+        className="mt-4 h-0.5 shrink-0 w-full overflow-hidden rounded-full bg-white/10"
         role="progressbar"
         aria-label="Time until the next band"
         aria-valuemin={0}
@@ -87,9 +97,13 @@ export default function TvMode({ tabs, render, onExit }: TvModeProps) {
         />
       </div>
 
-      <div className="mt-8">{body}</div>
+      <div ref={stageRef} className="mt-6 min-h-0 flex-1 overflow-hidden">
+        <div ref={boxRef} className="origin-top" style={{ transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined }}>
+          <div style={{ zoom: fit.zoom }}>{body}</div>
+        </div>
+      </div>
 
-      <p className="mt-10 text-center text-xs text-white/40">
+      <p className="mt-4 shrink-0 text-center text-xs text-white/40">
         Esc or the Exit button leaves TV mode · hover to pause
       </p>
     </div>

@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { RowActions } from '@/components/ui/table';
+import { RowActions, RowOpenButton, rowClickProps } from '@/components/ui/table';
+import SearchInput from '@/components/ui/SearchInput';
+import Select from '@/components/ui/Select';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 import ListPager from '../ListPager';
 import type { BacklogJob } from '../BacklogRow';
@@ -16,6 +18,19 @@ type Handler = ((id: string) => void) | undefined;
 
 const AGE_FILTERS: AgeFilter[] = ['all', 'fresh', 'aging', 'stale', 'critical'];
 
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'newest', label: 'Newest first' },
+  { value: 'company', label: 'Company A→Z' },
+];
+
+const isSortKey = (v: string): v is SortKey => SORT_OPTIONS.some((o) => o.value === v);
+
+function rowLabel(job: WaitJob): string {
+  const waiting = job.days != null ? `, waiting ${job.days} day${job.days === 1 ? '' : 's'}` : '';
+  return `${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}${waiting}`;
+}
+
 function WaitJobRow({ job, onJobClick, onPromote, onCancel }: { job: WaitJob; onJobClick: Handler; onPromote: Handler; onCancel: Handler }) {
   const getFresh = useFreshRegistry();
   const { days, bucket } = job;
@@ -23,17 +38,12 @@ function WaitJobRow({ job, onJobClick, onPromote, onCancel }: { job: WaitJob; on
   const open = () => onJobClick?.(job.id);
   return (
     <li className={glowClass(getFresh('detailing', job.id))}>
-      <div className="flex items-start gap-2 px-4 py-2">
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={open}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
-          aria-label={`${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}${days != null ? `, waiting ${days} days` : ''}`}
-          className="interactive min-w-0 flex-1 cursor-pointer rounded-md text-left hover:bg-neutral-50/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
-        >
+      <div {...rowClickProps(open)} className="flex cursor-pointer items-start gap-2 px-4 py-2 hover:bg-neutral-50/70">
+        <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <p className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</p>
+            <RowOpenButton onOpen={open} label={rowLabel(job)}>
+              <span className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</span>
+            </RowOpenButton>
             {bucket && (
               <span title={`Waiting ${days} day${days === 1 ? '' : 's'}`}>
                 <StatusBadge tone={bucket === 'critical' ? 'danger' : 'neutral'} size="sm">{days}d</StatusBadge>
@@ -72,7 +82,7 @@ function CriticalGroup({ jobs, onJobClick, onPromote, onCancel }: { jobs: WaitJo
           <svg className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
-          Critical · 7+ days
+          Critical · 7 days or more
         </span>
         <span className="text-xs tabular-nums text-neutral-500">{jobs.length}</span>
       </button>
@@ -106,27 +116,24 @@ function AgeChips({ counts, value, onChange }: { counts: Record<AgeFilter, numbe
 function TriageControls({ t }: { t: ReturnType<typeof useWaitListTriage> }) {
   return (
     <div className="space-y-2 border-b border-[var(--color-warm-border)] px-4 py-2">
-      <input
-        type="text"
+      <SearchInput
         value={t.search}
         onChange={(e) => t.setSearch(e.target.value)}
+        onClear={() => t.setSearch('')}
         placeholder="Search vehicle, company, scope…"
         aria-label="Search wait list"
-        className="h-8 w-full rounded-md border border-neutral-200 bg-white px-2 text-sm placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
       />
       <AgeChips counts={t.counts} value={t.ageFilter} onChange={t.setAgeFilter} />
-      <label className="flex items-center gap-2 text-xs text-neutral-500">
-        Sort
-        <select
+      <div className="flex items-center gap-2 text-xs text-neutral-500">
+        <span aria-hidden>Sort</span>
+        <Select
+          aria-label="Sort wait list"
+          selectSize="compact"
+          options={SORT_OPTIONS}
           value={t.sort}
-          onChange={(e) => t.setSort(e.target.value as SortKey)}
-          className="h-7 rounded-md border border-neutral-200 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
-        >
-          <option value="oldest">Oldest first</option>
-          <option value="newest">Newest first</option>
-          <option value="company">Company A→Z</option>
-        </select>
-      </label>
+          onChange={(e) => { if (isSortKey(e.target.value)) t.setSort(e.target.value); }}
+        />
+      </div>
     </div>
   );
 }
@@ -149,7 +156,7 @@ export default function WaitListSection({ jobs, onJobClick, onPromote, onCancel,
   const t = useWaitListTriage(jobs);
   const empty = emptyMessage(jobs.length, t.sorted.length);
   const badges = t.counts.critical > 0 ? (
-    <span title="Jobs waiting more than 7 days"><StatusBadge tone="danger" size="sm">{t.counts.critical} critical</StatusBadge></span>
+    <span title="Jobs waiting 7 days or more"><StatusBadge tone="danger" size="sm">{t.counts.critical} critical</StatusBadge></span>
   ) : null;
   return (
     <BacklogSectionShell

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import { fmtDate } from '@/lib/format/date';
 import CorrectServicingDialog from './CorrectServicingDialog';
 import { s } from './fleetListing.helpers';
@@ -15,6 +16,7 @@ import type { FleetVehicle } from './fleetListingTypes';
  */
 export default function LastServicingField({ v }: { v: FleetVehicle }) {
   const { canDo } = useModulePermissions('fleet-listing');
+  const { name } = usePeopleDirectory();
   const [open, setOpen] = useState(false);
   const date = s(v.lastServicingDate);
   const km = s(v.lastServicingMileage);
@@ -39,8 +41,8 @@ export default function LastServicingField({ v }: { v: FleetVehicle }) {
       </div>
       <div className="mt-0.5 min-h-8 w-full rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600 whitespace-pre-wrap break-words">{value || '—'}</div>
       {manual && (
-        <p className="mt-1 text-xs leading-snug text-neutral-400" data-testid="last-servicing-provenance">
-          Corrected by {s(v.lastServicingEditedBy) || 'unknown'}
+        <p className="mt-1 text-xs leading-snug text-neutral-500" data-testid="last-servicing-provenance">
+          Corrected by {s(v.lastServicingEditedBy) ? name(s(v.lastServicingEditedBy)) : 'unknown'}
           {v.lastServicingEditedAt ? ` · ${fmtDate(s(v.lastServicingEditedAt))}` : ''}
           {s(v.lastServicingEditReason) ? ` · “${s(v.lastServicingEditReason)}”` : ''}
         </p>

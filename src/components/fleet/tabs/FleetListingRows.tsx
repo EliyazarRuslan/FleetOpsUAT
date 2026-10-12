@@ -1,46 +1,21 @@
 'use client';
 
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PLATE_COL, PlateCell, RowExpandButton, RowOpenButton, TD, TH, TruncCell, rowClickProps, visibleColumns } from '@/components/ui/table';
+import { PlateCell, RowExpandButton, RowOpenButton, TruncCell, rowClickProps } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import CceText from '@/components/fleet/CceText';
-import { cceLabel, cleanCce } from '@/components/fleet/cceDisplay';
+import { cleanCce } from '@/components/fleet/cceDisplay';
 import DispatchCell from '@/components/fleet/DispatchCell';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
-import FleetDetailDrawer from './FleetDetailDrawer';
 import { EditArea, EditCell, InfoCell } from './FleetInlineEditors';
 import LastServicingField from './LastServicingField';
-import { BELOW_WIDE, FLEET_COLUMNS, type FleetColumn } from './fleetListingColumns';
+import { BELOW_WIDE } from './fleetListingColumns';
 import { s, servicingBadge, vehicleTypeTone } from './fleetListing.helpers';
+import { servicingLabel } from './servicingStatus';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
-export type SortDir = 'asc' | 'desc';
-
-// Sortable column header — click to toggle asc/desc.
-function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
-  label: string; columnKey: string; sortKey: string; sortDir: SortDir;
-  onSort: (key: string) => void; className?: string;
-}) {
-  const active = sortKey === columnKey;
-  return (
-    <th className={cn('label-th p-0 text-left', className)} aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
-      <button
-        type="button"
-        onClick={() => onSort(columnKey)}
-        className="interactive flex w-full items-center gap-1 whitespace-nowrap px-3 py-2 text-left hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-        aria-label={`Sort by ${label}`}
-      >
-        {label}
-        <span aria-hidden className={cn('text-xs leading-none', active ? 'text-amber-600' : 'text-neutral-300')}>
-          {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
-        </span>
-      </button>
-    </th>
-  );
-}
-
 interface RowsProps {
-  vehicles: FleetVehicle[];
+  vehicles: readonly FleetVehicle[];
   expandedId: string | null;
   /** Receives the next expanded id (null collapses). */
   onExpand: (id: string | null) => void;
@@ -49,17 +24,11 @@ interface RowsProps {
   dispatchMode: 'fleet' | 'idle';
 }
 
-interface DesktopTableProps extends RowsProps {
-  sortKey: string;
-  sortDir: SortDir;
-  onSort: (key: string) => void;
-}
-
 /** Caps for the long text cells: tight below xl, roomier as the card widens. */
 const TEXT_CAP = 'max-w-[8rem] xl:max-w-[11rem] 2xl:max-w-[16rem]';
 
 /** Plate (opens the detail drawer) + type badge; no chevron, nothing expands in place. */
-function VehicleCell({ v, onOpen }: { v: FleetVehicle; onOpen: () => void }) {
+export function VehicleCell({ v, onOpen }: { v: FleetVehicle; onOpen: () => void }) {
   return (
     <>
       {/* Wraps the type badge under the plate when the column is narrow. */}
@@ -75,7 +44,7 @@ function VehicleCell({ v, onOpen }: { v: FleetVehicle; onOpen: () => void }) {
 }
 
 /** Customer, with the salesperson stacked beneath it below 2xl. */
-function CustomerCell({ v }: { v: FleetVehicle }) {
+export function CustomerCell({ v }: { v: FleetVehicle }) {
   const sales = displaySalesperson(s(v.salesman));
   return (
     <>
@@ -85,74 +54,30 @@ function CustomerCell({ v }: { v: FleetVehicle }) {
   );
 }
 
-/** CCE, with the backup CCE stacked beneath it below 2xl. */
-function CceCell({ v }: { v: FleetVehicle }) {
-  const backup = cleanCce(v.backupCce);
+/** CCE, with the backup CCE stacked beneath it below 2xl (names, not codes). */
+export function CceCell({ v }: { v: FleetVehicle }) {
   return (
     <>
       <CceText value={v.cceOwner} className={TEXT_CAP} />
-      {backup && <TruncCell text={`Backup: ${backup}`} className={cn(BELOW_WIDE, TEXT_CAP, 'text-xs font-normal text-neutral-500')} />}
+      {cleanCce(v.backupCce) && (
+        <span className={cn(BELOW_WIDE, 'flex items-baseline gap-1 text-xs font-normal text-neutral-500')}>
+          Backup: <CceText value={v.backupCce} className={TEXT_CAP} />
+        </span>
+      )}
     </>
   );
 }
 
-function ServicingCell({ v }: { v: FleetVehicle }) {
-  const badge = servicingBadge(s(v.servicingOverdue));
-  return badge ? <StatusBadge tone={badge.tone} size="sm">{badge.text}</StatusBadge> : <span className="text-neutral-300">—</span>;
+/** Servicing level; levels outside the four known ones still show, as a neutral badge. */
+export function ServicingCell({ v }: { v: FleetVehicle }) {
+  const raw = s(v.servicingOverdue).trim();
+  const badge = servicingBadge(raw);
+  if (badge) return <StatusBadge tone={badge.tone} size="sm">{badge.text}</StatusBadge>;
+  return raw ? <StatusBadge tone="neutral" size="sm">{servicingLabel(raw)}</StatusBadge> : <span className="text-neutral-400">—</span>;
 }
 
-function DispatchFor({ v, mode }: { v: FleetVehicle; mode: 'fleet' | 'idle' }) {
+export function DispatchFor({ v, mode }: { v: FleetVehicle; mode: 'fleet' | 'idle' }) {
   return <DispatchCell vehicleNumber={s(v.vehicleNumber)} vehicleModel={s(v.model)} customerName={s(v.customerName)} cceOwner={s(v.cceOwner)} mode={mode} />;
-}
-
-/** One desktop cell, by column key. */
-function FleetCell({ col, v, onOpen, dispatchMode }: { col: FleetColumn; v: FleetVehicle; onOpen: () => void; dispatchMode: 'fleet' | 'idle' }) {
-  switch (col.key) {
-    case 'vehicle': return <td className={cn(TD, PLATE_COL)}><VehicleCell v={v} onOpen={onOpen} /></td>;
-    case 'customer': return <td className={cn(TD, 'text-neutral-700')}><CustomerCell v={v} /></td>;
-    case 'model': return <td className={cn(TD, col.className, 'text-neutral-700')}><TruncCell text={s(v.model)} /></td>;
-    case 'cce': return <td className={cn(TD, 'font-medium text-neutral-700')}><CceCell v={v} /></td>;
-    case 'backup': return <td className={cn(TD, col.className, 'text-neutral-600')}><CceText value={v.backupCce} emptyLabel="—" /></td>;
-    case 'salesperson': return <td className={cn(TD, col.className, 'whitespace-nowrap text-neutral-600')}>{displaySalesperson(s(v.salesman))}</td>;
-    case 'servicing': return <td className={TD}><ServicingCell v={v} /></td>;
-    case 'dispatch': return <td className={TD} onClick={(e) => e.stopPropagation()}><DispatchFor v={v} mode={dispatchMode} /></td>;
-  }
-}
-
-function FleetRow({ v, cols, isExpanded, onExpand, dispatchMode }: Pick<RowsProps, 'onExpand' | 'dispatchMode'> & { v: FleetVehicle; cols: FleetColumn[]; isExpanded: boolean }) {
-  const open = () => onExpand(v.id);
-  return (
-      <tr
-        className={cn('cursor-pointer transition-colors', isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30')}
-        {...rowClickProps(open)}
-      >
-        {cols.map((col) => <FleetCell key={col.key} col={col} v={v} onOpen={open} dispatchMode={dispatchMode} />)}
-      </tr>
-  );
-}
-
-/** Desktop / tablet table — light header, one line per row; a row opens its detail in a side drawer. */
-export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, canEdit, dispatchMode, sortKey, sortDir, onSort }: DesktopTableProps) {
-  const cols = visibleColumns(FLEET_COLUMNS, vehicles);
-  return (
-    <div className="crm-list-table hidden overflow-x-auto md:block">
-      <table className="w-full text-sm">
-        <thead>
-          <tr>
-            {cols.map((col) => col.sortKey
-              ? <SortableTh key={col.key} label={col.label} columnKey={col.sortKey} sortKey={sortKey} sortDir={sortDir} onSort={onSort} className={col.key === 'vehicle' ? PLATE_COL : col.className} />
-              : <th key={col.key} className={cn(TH, col.className)}>{col.label}</th>)}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-neutral-100">
-          {vehicles.map((v) => (
-            <FleetRow key={v.id} v={v} cols={cols} isExpanded={expandedId === v.id} onExpand={onExpand} dispatchMode={dispatchMode} />
-          ))}
-        </tbody>
-      </table>
-      <FleetDetailDrawer vehicles={vehicles} openId={expandedId} onClose={() => onExpand(null)} handleSave={handleSave} canEdit={canEdit} />
-    </div>
-  );
 }
 
 /** Mobile cards. */
@@ -175,14 +100,14 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                   </RowExpandButton>
                   {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
                 </span>
-                <p className="mt-0.5 truncate text-xs text-neutral-500" title={s(v.customerName)}>{s(v.customerName) || '—'}</p>
+                {dispatchMode === 'fleet' && <p className="mt-0.5 truncate text-xs text-neutral-500" title={s(v.customerName)}>{s(v.customerName) || '—'}</p>}
               </div>
               {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm" className="shrink-0">{svcBadge.text}</StatusBadge>}
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-500">
               {s(v.model) && <span>Model: {s(v.model)}</span>}
-              <span>CCE: {cceLabel(v.cceOwner)}</span>
-              {normalizeSalesperson(s(v.salesman)) && <span>Sales: {displaySalesperson(s(v.salesman))}</span>}
+              <span className="flex items-baseline gap-1">CCE: <CceText value={v.cceOwner} /></span>
+              {dispatchMode === 'fleet' && normalizeSalesperson(s(v.salesman)) && <span>Sales: {displaySalesperson(s(v.salesman))}</span>}
             </div>
             <div className="pt-1">
               <DispatchCell

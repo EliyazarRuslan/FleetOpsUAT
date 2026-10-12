@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import StatusBadge from '@/components/ui/StatusBadge';
+import { VehicleStatusBadge } from './StatusPicker';
 import { PlateCell, RowExpandButton, rowClickProps } from '@/components/ui/table';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { daysOutClass, displayDate, displayText } from './helpers';
@@ -9,6 +9,8 @@ import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
 import { StandbyVehButton } from './MoveAndStandby';
 import CollapseAllButton from './CollapseAllButton';
 import CategoryBandControls from './CategoryBandControls';
+import CategoryBandLabel from './CategoryBandLabel';
+import { UNCATEGORISED } from './statusVocabulary';
 import CreateCategoryButton from './CreateCategoryButton';
 import SortHeaderButton from './SortHeaderButton';
 import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
@@ -43,7 +45,6 @@ function compareRows(a: AvailabilityRow, b: AvailabilityRow, { field, dir }: Sor
   return String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' }) * dir;
 }
 
-const UNCATEGORISED = 'Uncategorised';
 
 const CATEGORY_ORDER: Record<Variant, string[]> = {
   available: [
@@ -79,7 +80,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
   const statusCell = (r: AvailabilityRow): ReactNode => {
     if (onSave) return <StatusSelect row={r} value={r.status} onSave={onSave} disabled={!canEdit('status')} />;
     if (!r.status?.trim()) return '—';
-    return <StatusBadge status={r.status} size="sm" />;
+    return <VehicleStatusBadge status={r.status} />;
   };
 
   const textCell = (field: 'customer' | 'dateReadyToReturn' | 'location' | 'vepInstall' | 'mileage', extra = '') =>
@@ -275,8 +276,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
           aria-expanded={open}
           className="interactive flex flex-1 items-center gap-3 text-left"
         >
-          <span className="group-band-label">{name}</span>
-          <span className="group-band-count">{count}</span>
+          <CategoryBandLabel name={name} count={count} />
           <svg
             className={`size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
@@ -302,7 +302,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
   const allCollapsed = groupNames.length > 0 && groupNames.every((n) => collapsed.has(n));
 
   return (
-    <div className="card overflow-hidden">
+    <div>
       <div className="flex items-center justify-end gap-2 border-b border-neutral-100 px-3 py-2">
         {onSave && <CreateCategoryButton scope={scope} />}
         <CollapseAllButton
@@ -440,7 +440,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                       >
                         <span className="flex items-center gap-2">
                           <PlateCell plate={r.vehicleNo} className="font-semibold" />
-                          {r.status?.trim() && <StatusBadge status={r.status} size="sm" />}
+                          {r.status?.trim() && <VehicleStatusBadge status={r.status} />}
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-neutral-500">
                           {[displayText(r.makeModel), r.customer?.trim() || (r.daysOut?.trim() ? `${r.daysOut} days out` : null)]

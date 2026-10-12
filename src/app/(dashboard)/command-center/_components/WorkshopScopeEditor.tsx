@@ -11,6 +11,8 @@ import {
 import { useJobTypes } from '../_lib/useJobTypes';
 import { useWorkshops } from '../_lib/useWorkshops';
 import ReasonDialog from './ReasonDialog';
+import Combobox from '@/components/ui/form/Combobox';
+import { namesToOptions } from '@/components/ui/form/lookups';
 
 export type { WorkshopScopePair };
 
@@ -71,8 +73,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   });
 
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const workshopOptions = useWorkshops();
-  const jobTypeOptions = useJobTypes(scopeCategory);
+  const workshopOptions = namesToOptions(useWorkshops());
+  const jobTypeOptions = namesToOptions(useJobTypes(scopeCategory));
   // "Accident?" replicates the failure into Recoveries — a detailing action
   // regardless of which page hosts this editor.
   const canFailToAccident = useModulePermissions('detailing').canDo('failed-accident');
@@ -246,8 +248,11 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
     commit(next);
   };
 
-  const update = (i: number, key: keyof WorkshopScopePair, value: string) => {
-    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, [key]: value } : r)));
+  /** A workshop / scope pick saves straight away (the lookup has no blur commit). */
+  const pick = (i: number, key: 'workshop' | 'scope', value: string) => {
+    const next = rows.map((r, idx) => (idx === i ? { ...r, [key]: value } : r));
+    setRows(next);
+    commit(next);
   };
 
   const addRow = () => {
@@ -284,37 +289,31 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
 
   return (
     <div className="space-y-1.5">
-      {/* Suggestion lists — ids scoped by jobId so several editors can mount
-          on one board without duplicate datalist ids. */}
-      <datalist id={`ws-options-${jobId}`}>
-        {workshopOptions.map((w) => <option key={w} value={w} />)}
-      </datalist>
-      <datalist id={`scope-options-${jobId}`}>
-        {jobTypeOptions.map((t) => <option key={t} value={t} />)}
-      </datalist>
       {rows.map((r, i) => (
         <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-warning-bg)_70%,white)] px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-success-bg)_70%,white)] px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
-          <input
+          <Combobox
+            id={`ws-${jobId}-${i}`}
             aria-label={`Workshop ${i + 1}`}
+            noun="workshops"
             placeholder="Workshop"
-            list={`ws-options-${jobId}`}
+            options={workshopOptions}
+            allowFreeText
             value={r.workshop}
-            onChange={(e) => update(i, 'workshop', e.target.value)}
-            onBlur={() => commit(rows)}
+            onChange={(v) => pick(i, 'workshop', v)}
             disabled={!canEditScopes}
-            title={canEditScopes ? r.workshop || undefined : 'Not permitted for your role'}
-            className="h-8 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="min-w-36 flex-1"
           />
-          <input
+          <Combobox
+            id={`scope-${jobId}-${i}`}
             aria-label={`Job scope ${i + 1}`}
+            noun="job types"
             placeholder="Job scope"
-            list={`scope-options-${jobId}`}
+            options={jobTypeOptions}
+            allowFreeText
             value={r.scope}
-            onChange={(e) => update(i, 'scope', e.target.value)}
-            onBlur={() => commit(rows)}
+            onChange={(v) => pick(i, 'scope', v)}
             disabled={!canEditScopes}
-            title={canEditScopes ? undefined : 'Not permitted for your role'}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="min-w-0 flex-1"
           />
           <button
             type="button"

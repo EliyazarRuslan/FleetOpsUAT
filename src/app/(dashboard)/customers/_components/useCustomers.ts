@@ -1,6 +1,7 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { fmtCount } from '@/lib/format/number';
 import type { Customer, CustomersMeta } from './types';
 
 interface CustomersResponse {
@@ -14,9 +15,11 @@ export const PAGE_SIZE = 50;
 const EMPTY_META: CustomersMeta = { total: 0, page: 1, limit: PAGE_SIZE, totalPages: 0 };
 
 function countLabel(total: number, search: string): string {
-  const count = `${total.toLocaleString('en-SG')} ${total === 1 ? 'customer' : 'customers'}`;
+  const count = fmtCount(total, 'customer');
   return search ? `${count} match` : count;
 }
+
+export type CustomersResult = ReturnType<typeof useCustomers>;
 
 /** One server page of the customer directory plus the toolbar count label. */
 export function useCustomers(search: string, page: number) {
@@ -29,6 +32,8 @@ export function useCustomers(search: string, page: number) {
       if (!res.ok) throw new Error('Failed');
       return res.json();
     },
+    // Keep the last page on screen while the next search / page loads.
+    placeholderData: keepPreviousData,
   });
   const { data, isLoading, isError, refetch } = query;
   const meta = data?.meta ?? EMPTY_META;
@@ -38,6 +43,10 @@ export function useCustomers(search: string, page: number) {
   return {
     customers: data?.data ?? [],
     pageCount: meta.totalPages,
+    total: meta.total,
+    pageSize: meta.limit,
+    /** Rows in the (unfiltered) export; unknown while a search narrows the list. */
+    allCount: search ? undefined : meta.total,
     initialLoad,
     isError,
     refetch,

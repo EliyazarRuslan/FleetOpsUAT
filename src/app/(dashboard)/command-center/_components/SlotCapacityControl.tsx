@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import CapacityBar from '@/components/command-center/CapacityBar';
@@ -49,17 +50,8 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe portal gate, set once on mount
   useEffect(() => { setMounted(true); }, []); // react-doctor-disable-line react-doctor/rendering-hydration-no-flicker react-doctor/no-initialize-state -- server renders no popover; the flag flips after hydration so createPortal only runs client-side
 
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    // Right-align under the trigger, then clamp inside the viewport so the
-    // Save button can never sit off-screen.
-    const left = Math.min(
-      Math.max(VIEWPORT_MARGIN, rect.right - POPOVER_W),
-      window.innerWidth - POPOVER_W - VIEWPORT_MARGIN,
-    );
-    setPos({ top: rect.bottom + 8, left });
-  }, [open]);
+  // Escape closes from anywhere and returns focus; focus moves into the panel on open.
+  usePopoverDismiss(open, { onClose: () => setOpen(false), triggerRef, panelRef: popRef });
 
   useEffect(() => {
     if (!open) return;
@@ -68,18 +60,13 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
       if (popRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
-    };
     // A scroll or resize moves the trigger out from under the popover.
     const close = () => setOpen(false);
     document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
     };
@@ -115,12 +102,24 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
     }
   };
 
+  // Position is taken from the trigger on open (right-aligned, clamped inside
+  // the viewport) so the panel renders — and takes focus — in the same pass.
+  const toggle = () => {
+    if (open) { setOpen(false); return; }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const left = Math.min(Math.max(VIEWPORT_MARGIN, rect.right - POPOVER_W), window.innerWidth - POPOVER_W - VIEWPORT_MARGIN);
+    setPos({ top: rect.bottom + 8, left });
+    setDraft(max);
+    setOpen(true);
+  };
+
   return (
     <div className="relative">
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => { setDraft(max); setOpen((v) => !v); }}
+        onClick={toggle}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={`${slotLabel} holds ${max} jobs — click to change`}
@@ -136,8 +135,8 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
       {open && mounted && pos && createPortal(
         // Native <dialog> rendered NON-modally (`open`, not showModal()) so it
         // keeps the trigger's context; portaled to <body> with a clamped fixed
-        // position because the slot header clips overflow. Escape +
-        // outside-click + focus-return are handled above.
+        // position because the slot header clips overflow. Escape/focus via
+        // usePopoverDismiss; outside-click above.
         <dialog
           ref={popRef}
           open

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import StatStrip from '@/components/ui/stat/StatStrip';
 import { fmtDate } from '@/lib/format/date';
 import { statusLabel } from '@/lib/status/statusTone';
+import { WORKSHOP_SUMMARY_KEY, fetchWorkshopSummary } from './workshopSummaryQuery';
 
 /* ----------------------------------------------------------------------------
  * WorkshopSummary — dashboard band for the top of the Workshop page.
@@ -55,12 +56,8 @@ const isOverdue = (iso: string) => new Date(iso).getTime() < Date.now();
 export default function WorkshopSummary() {
   const [showAll, setShowAll] = useState(false);
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: SummaryData }>({
-    queryKey: ['workshop-summary'],
-    queryFn: async () => {
-      const res = await fetch('/api/workshop/summary');
-      if (!res.ok) throw new Error(`Failed to load workshop summary (${res.status})`);
-      return res.json();
-    },
+    queryKey: WORKSHOP_SUMMARY_KEY,
+    queryFn: () => fetchWorkshopSummary<{ success: boolean; data: SummaryData }>(),
     refetchInterval: 60_000,
     staleTime: 60_000,
     retry: 1,

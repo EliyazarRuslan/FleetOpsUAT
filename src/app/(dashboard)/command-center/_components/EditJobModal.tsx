@@ -1,17 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { modalTitle } from '@/components/ui/dialogClose';
-import type { DetailingJob } from '../_lib/types';
-import { s } from '../_lib/constants';
 import SubmitHint from '@/components/ui/form/SubmitHint';
 import { missingFields } from '@/components/ui/form/missingFields';
-import { EDITABLE_JOB_FIELDS, editJobChecks } from '../_lib/jobFormFields';
-import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
+import type { DetailingJob, JobDetailResponse } from '../_lib/types';
+import { s } from '../_lib/constants';
+import { EDITABLE_JOB_FIELDS, editJobChecks, type EditableJobField } from '../_lib/jobFormFields';
+import type { FleetInfo } from './FleetRecordRails';
+import JobFormBody from './create-job/JobFormBody';
 import VehicleSection from './create-job/VehicleSection';
+import ScheduleSection from './create-job/ScheduleSection';
 import CustomerSection from './create-job/CustomerSection';
 import JobDetailsSection from './create-job/JobDetailsSection';
 import AssignmentSection from './create-job/AssignmentSection';
@@ -22,38 +24,31 @@ interface EditJobModalProps {
   onSaved: () => void;
 }
 
-/** Job fields editable from this modal — everything on the detail card EXCEPT
- *  Workshop & Job Scope (those stay in the inline paired editor). */
-const FIELDS = EDITABLE_JOB_FIELDS;
+type FormRecord = Record<EditableJobField, string>;
+const SCHEDULE_KEYS: readonly EditableJobField[] = ['jobDate', 'timeSlot'];
 
-type FieldKey = (typeof FIELDS)[number];
+/** The job's saved values. The board row has no date/slot, so those come from
+ *  GET /api/detailing?id= (the detail panel's query) once it lands. */
+function initialValues(job: DetailingJob, lane: JobDetailResponse['data'] | undefined): FormRecord {
+  const base = Object.fromEntries(
+    EDITABLE_JOB_FIELDS.map((k) => [k, s(job[k as keyof DetailingJob] as string | null)]),
+  ) as FormRecord;
+  return { ...base, jobDate: lane?.jobDate ?? '', timeSlot: lane?.timeSlot ?? '' };
+}
 
-/**
- * Edit Job modal — renders the SAME sections as Add job (Vehicle / Customer /
- * Job details / Assignment, same order) in `mode="edit"`, pre-filled from the
- * job. Saves only changed fields via PATCH /api/detailing; fields that save
- * does not accept are hidden (see _lib/jobFormFields.ts).
- */
-// react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-edit modal; all fields share form/submit state, mirrors CreateJobModal
-export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProps) {
-  const [initial] = useState<Record<FieldKey, string>>(
-    () => Object.fromEntries(FIELDS.map((k) => [k, s(job[k as keyof DetailingJob] as string | null)])) as Record<FieldKey, string>,
-  );
-  const [form, setForm] = useState<Record<FieldKey, string>>({ ...initial });
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+function useJobLane(id: string) {
+  return useQuery<JobDetailResponse>({
+    queryKey: ['detailing-job', id],
+    queryFn: async () => {
+      const res = await fetch(`/api/detailing?id=${encodeURIComponent(id)}`);
+      if (!res.ok) throw new Error('Failed to load the job');
+      return res.json();
+    },
+  });
+}
 
-  const set = (key: string, val: string) => {
-    if ((FIELDS as readonly string[]).includes(key)) setForm((f) => ({ ...f, [key as FieldKey]: val }));
-  };
-  // The Yes/No decision is read-only here; sections use it to show replacement fields.
-  const sectionForm: Record<string, string> = { ...form, replacementDecision: s(job.replacementDecision ?? null) };
-  const missing = missingFields(editJobChecks(form));
-
-  // Fleet-record rails (Contract & Recall / servicing snapshot) — same data
-  // the Add New Job modal shows, keyed on the plate being edited.
-  const plate = form.vehicleNumber.trim().toUpperCase();
-  const { data: lookupData } = useQuery<{ success: boolean; data?: FleetInfo | null }>({
+function useFleetRecord(plate: string): FleetInfo | null {
+  const { data } = useQuery<{ success: boolean; data?: FleetInfo | null }>({
     queryKey: ['vehicle-lookup', plate],
     enabled: plate.length > 0,
     staleTime: 60_000,
@@ -63,31 +58,63 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
       return res.json();
     },
   });
-  const fleetInfo = lookupData?.success ? lookupData.data ?? null : null;
+  return data?.success ? data.data ?? null : null;
+}
 
-  const dirty = FIELDS.some((k) => form[k] !== initial[k]);
+async function patchJob(id: string, changed: Partial<FormRecord>): Promise<void> {
+  const res = await fetch('/api/detailing', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...changed }),
+  });
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => ({}));
+    throw new Error((errJson as { error?: string }).error || 'Failed to save');
+  }
+  const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+  if (!json.success) throw new Error(json.error || 'Failed to save');
+}
+
+/**
+ * Edit job — the SAME sections in the same order as Add job (Vehicle,
+ * Schedule, Customer, Job details, Assignment) in `mode="edit"`, pre-filled
+ * from the job. Saves only changed fields via PATCH /api/detailing; fields
+ * that save does not take are hidden (see _lib/jobFormFields.ts).
+ */
+export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProps) {
+  const queryClient = useQueryClient();
+  const lane = useJobLane(job.id);
+  const initial = initialValues(job, lane.data?.data);
+  // Only edited keys live in state; everything else reads the saved value,
+  // so the schedule fills in once the lane query lands.
+  const [edits, setEdits] = useState<Partial<FormRecord>>({});
+  const form: FormRecord = { ...initial, ...edits };
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const set = (key: string, val: string) => {
+    const field = (key === 'date' ? 'jobDate' : key) as EditableJobField;
+    if ((EDITABLE_JOB_FIELDS as readonly string[]).includes(field)) setEdits((e) => ({ ...e, [field]: val }));
+  };
+  // Sections read `date`; the Yes/No decision is read-only here.
+  const sectionForm: Record<string, string> = { ...form, date: form.jobDate, replacementDecision: s(job.replacementDecision ?? null) };
+  const scheduleReady = lane.isSuccess;
+  const missing = scheduleReady ? missingFields(editJobChecks(form)) : [];
+  const changed = Object.fromEntries(
+    EDITABLE_JOB_FIELDS.filter((k) => form[k] !== initial[k] && (scheduleReady || !SCHEDULE_KEYS.includes(k))).map((k) => [k, form[k]]),
+  ) as Partial<FormRecord>;
+  const dirty = Object.keys(changed).length > 0;
+  const plate = form.vehicleNumber.trim().toUpperCase();
+  const fleetInfo = useFleetRecord(plate);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const changed: Record<string, string> = {};
-    for (const k of FIELDS) {
-      if (form[k] !== initial[k]) changed[k] = form[k];
-    }
-    if (Object.keys(changed).length === 0) { onClose(); return; }
+    if (!dirty) { onClose(); return; }
     setSubmitting(true);
     setError('');
     try {
-      const res = await fetch('/api/detailing', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: job.id, ...changed }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error((errJson as { error?: string }).error || 'Failed to save');
-      }
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to save');
+      await patchJob(job.id, changed);
+      await queryClient.invalidateQueries({ queryKey: ['detailing-job', job.id] });
       onSaved();
       onClose();
     } catch (err) {
@@ -98,18 +125,13 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
   }
 
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="sheet-bottom"
-      size={fleetInfo ? 'full' : 'lg'}
-      ariaLabelledBy="edit-job-title"
+      title={modalTitle('Edit job', s(job.vehicleNumber))}
+      size={fleetInfo ? 'xl' : 'lg'}
+      padded={false}
       dirty={dirty && !submitting}
-      header={
-        <h2 id="edit-job-title" className="truncate text-base font-semibold text-charcoal">
-          {modalTitle('Edit job', s(job.vehicleNumber))}
-        </h2>
-      }
       footer={
         <ModalFooter
           primaryLabel={submitting ? 'Saving…' : 'Save changes'}
@@ -121,31 +143,29 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
         />
       }
     >
-        <form id="edit-job-form" onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          <div className="px-4 sm:px-6 py-4 sm:py-5 bg-[var(--color-muted-bg)]">
-          <div className="flex items-start gap-4">
+      <form id="edit-job-form" onSubmit={handleSubmit}>
+        <JobFormBody fleetInfo={fleetInfo} plate={plate} error={error}>
+          <VehicleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+          {scheduleReady
+            ? <ScheduleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+            : <ScheduleStatus failed={lane.isError} />}
+          <CustomerSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+          <JobDetailsSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+          <AssignmentSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+        </JobFormBody>
+      </form>
+    </Modal>
+  );
+}
 
-          {/* Contract & Recall — same left rail as Add New Job. */}
-          {fleetInfo && <ContractRecallRail info={fleetInfo} />}
-
-          <div className="min-w-0 flex-1 space-y-4">
-
-            {/* Same sections and order as Add job; the plate pick re-keys the
-                vehicle-lookup query above, so the rails refresh. */}
-            <VehicleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
-            <CustomerSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
-            <JobDetailsSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
-            <AssignmentSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
-
-            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
-          </div>
-
-          {/* Servicing & compliance snapshot — same right rail as Add New Job. */}
-          {fleetInfo && <FleetSnapshotRail info={fleetInfo} plate={plate} />}
-          </div>
-          </div>
-
-        </form>
-    </Dialog>
+/** Placeholder card while the job's date/slot load (or if that load fails). */
+function ScheduleStatus({ failed }: { failed: boolean }) {
+  return (
+    <section className="card p-5" aria-label="Schedule">
+      <h3 className="crm-heading">Schedule</h3>
+      <p className="mt-2 text-xs text-neutral-500">
+        {failed ? 'Could not load the date and time slot. Reschedule from the job row instead.' : 'Loading date and time slot…'}
+      </p>
+    </section>
   );
 }

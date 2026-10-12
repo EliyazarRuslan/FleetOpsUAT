@@ -9,7 +9,7 @@ import SettingsSection from '@/components/settings/SettingsSection';
 
 import type { UserRow } from '../_lib/types';
 import { ErrorBanner } from './skeletons';
-import AddUserForm from './AddUserForm';
+import UserFormDialog from './UserFormDialog';
 import UsersListBody from './UsersListBody';
 import UsersDialogs from './UsersDialogs';
 import { useUsersMutations } from './useUsersMutations';
@@ -82,9 +82,12 @@ export default function UsersSection() {
       )}
 
       {showAddUser && (
-        <AddUserForm
-          onSubmit={(payload) => createUser.mutate(payload)}
-          onCancel={() => setShowAddUser(false)}
+        <UserFormDialog
+          open
+          target={null}
+          onClose={() => { setShowAddUser(false); createUser.reset(); }}
+          onSubmit={(payload) =>
+            createUser.mutate({ ...payload, lastName: payload.lastName || undefined, phone: payload.phone || undefined })}
           isPending={createUser.isPending}
           error={createUser.isError ? createUser.error.message : null}
         />

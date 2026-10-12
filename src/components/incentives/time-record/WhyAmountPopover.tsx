@@ -1,6 +1,7 @@
 'use client';
 
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import { fmtCount } from '@/lib/format/number';
 import { DOW_LABELS, type IncentiveCategory } from './types';
 import { fmtDayShort, fmtMoney, type AutoCell, type EvidenceRow, type WhyAmount } from './ledger.helpers';
 
@@ -26,29 +27,21 @@ export default function WhyAmountPopover({
   onClose: () => void;
 }) {
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="modal"
       size="sm"
-      ariaLabel={`Why ${type} is ${fmtMoney(cell.net)}`}
-      header={
-        <div>
-          <p className="text-base font-semibold text-charcoal">{type}</p>
-          <p className="mt-0.5 text-xs text-neutral-500">
-            Why this amount · {category === 'RECOVERY' ? 'Recovery' : 'Detailing'}
-          </p>
-        </div>
-      }
+      title={type}
+      description={`Why this amount · ${category === 'RECOVERY' ? 'Recovery' : 'Detailing'}`}
       footer={
         <p className="text-xs text-neutral-500">
           {why.rows.length === 0
             ? 'No qualifying days yet this month.'
-            : `${why.rows.length} qualifying day${why.rows.length === 1 ? '' : 's'} · click a day to open it in the record.`}
+            : `${fmtCount(why.rows.length, 'qualifying day')} · click a day to open it in the record.`}
         </p>
       }
     >
-      <div className="space-y-4 px-6 py-5">
+      <div className="space-y-4">
         <p className="text-sm leading-relaxed text-neutral-700">{why.rule}</p>
         <AmountBreakdown cell={cell} />
         {why.rows.length > 0 && (
@@ -59,7 +52,7 @@ export default function WhyAmountPopover({
           </ol>
         )}
       </div>
-    </Dialog>
+    </Modal>
   );
 }
 

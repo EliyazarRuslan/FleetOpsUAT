@@ -3,16 +3,18 @@
 import EditCell from '@/components/command-center/EditCell';
 import EditArea from '@/components/command-center/EditArea';
 import ScopeProgress from '@/components/command-center/ScopeProgress';
-import AttachmentGrid from '@/components/command-center/AttachmentGrid';
+import CaseAttachments from '@/components/ui/case/CaseAttachments';
 import TimeCell from '@/components/command-center/TimeCell';
 import { ccrAssignBlockReason } from '@/lib/replacementGate';
 import type { ChainSummary } from '@/lib/replacementChain';
 import type { DetailingJob, SendTarget } from '../../_lib/types';
-import { STATUS_OPTIONS, statusTintClass, s } from '../../_lib/constants';
+import { s } from '../../_lib/constants';
 import { photoCaptionMap, withChecklistCaptions, workshopScopesKey } from '../../_lib/workshopScopes';
 import FieldRow from '../FieldRow';
 import WorkshopScopeEditor from '../WorkshopScopeEditor';
 import CurrentMileageCell from '../job-detail/CurrentMileageCell';
+import JobStatusSelect from '../job-detail/JobStatusSelect';
+import LookupEditCell from '../job-detail/LookupEditCell';
 import ReplacementCell from './ReplacementCell';
 
 type Save = (id: string, key: string, value: string) => void;
@@ -28,7 +30,6 @@ interface MobileJobFieldsProps {
 }
 
 const TEXT_FIELDS: { key: keyof DetailingJob & string; label: string }[] = [
-  { key: 'jobPic', label: 'Job PIC' },
   { key: 'vehicleModel', label: 'Vehicle model' },
 ];
 const TEXT_FIELDS_AFTER_TIME: { key: keyof DetailingJob & string; label: string }[] = [
@@ -97,7 +98,13 @@ function NotesFields({ job, canEdit, handleSave }: Pick<MobileJobFieldsProps, 'j
       </div>
       <div className="col-span-2">
         <FieldRow label={photos.length > 0 ? `Attachment · ${photos.length}` : 'Attachment'}>
-          <AttachmentGrid urls={photos} captions={withChecklistCaptions(photoCaptionMap(job.workshopScopes), job.checklistPhotos)} />
+          <CaseAttachments
+            urls={photos}
+            captions={withChecklistCaptions(photoCaptionMap(job.workshopScopes), job.checklistPhotos)}
+            label={`${s(job.vehicleNumber) || 'Job'} attachments`}
+            showTitle={false}
+            emptyText="No attachments yet."
+          />
         </FieldRow>
       </div>
       <div className="col-span-2">
@@ -115,14 +122,7 @@ export default function MobileJobFields(props: MobileJobFieldsProps) {
   return (
     <div className="grid grid-cols-2 gap-3 border-t border-neutral-100 bg-neutral-50/60 px-4 py-3 text-sm">
       <FieldRow label="Status">
-        <select
-          aria-label="Status"
-          value={j.status}
-          onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-          className={`h-9 w-full rounded-lg border border-neutral-200 px-2 text-sm font-medium focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${statusTintClass(j.status)}`}
-        >
-          {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <JobStatusSelect jobId={j.id} status={j.status} vehicleNumber={s(j.vehicleNumber)} onSave={handleSave} selectSize="md" />
       </FieldRow>
       <FieldRow label="Replacement">
         <ReplacementCell job={j} chain={chain} onSave={handleSave} onAssign={onAssign} />
@@ -132,6 +132,9 @@ export default function MobileJobFields(props: MobileJobFieldsProps) {
       <div className="col-span-2">
         <FieldRow label="Workshop & job scope"><ScopeField {...props} /></FieldRow>
       </div>
+      <FieldRow label="Job PIC">
+        <LookupEditCell list="pic" value={s(j.jobPic)} jobId={j.id} field="jobPic" disabled={!canEdit('jobPic')} onSave={handleSave} />
+      </FieldRow>
       <EditFields job={j} fields={TEXT_FIELDS} canEdit={canEdit} onSave={handleSave} />
       <FieldRow label="Job time">
         <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" disabled={!canEdit('jobTime')} onSave={handleSave} />

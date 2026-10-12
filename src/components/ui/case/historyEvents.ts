@@ -39,6 +39,8 @@ export interface AuditHistoryInput {
   label: string;
   detail: string | null;
   actor: string | null;
+  /** The actor's current display name, resolved server-side; wins over `actor`. */
+  actorName?: string | null;
 }
 
 const KIND_TONE: Record<string, SemanticTone> = {
@@ -69,6 +71,10 @@ const KIND_TONE: Record<string, SemanticTone> = {
   MARKED_FAILED: 'danger',
   JOB_CANCELLED: 'danger',
   SCOPE_REMOVED: 'warning',
+  CCR_REASSIGNED: 'warning',
+  STATUS: 'success',
+  MOVE: 'info',
+  UPDATE: 'neutral',
 };
 
 export const toneForKind = (kind: string): SemanticTone => KIND_TONE[kind] ?? 'neutral';
@@ -104,14 +110,22 @@ export function fromRunnerEvents(
 }
 
 export function fromAuditHistory(events: readonly AuditHistoryInput[]): CaseHistoryEvent[] {
-  return events.map((e) => ({
-    id: eventId('audit', e.kind, e.at, e.label),
-    at: e.at,
-    title: e.label,
-    detail: e.detail,
-    actor: e.actor,
-    tone: toneForKind(e.kind),
-  }));
+  // Same-second audit rows can repeat kind + label — number the repeats so
+  // every row keeps a distinct id.
+  const seen = new Map<string, number>();
+  return events.map((e) => {
+    const base = eventId('audit', e.kind, e.at, e.label);
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return {
+      id: n === 0 ? base : `${base}#${n}`,
+      at: e.at,
+      title: e.label,
+      detail: e.detail,
+      actor: e.actorName || e.actor,
+      tone: toneForKind(e.kind),
+    };
+  });
 }
 
 const time = (at: string | null) => (at ? new Date(at).getTime() : Number.NEGATIVE_INFINITY);

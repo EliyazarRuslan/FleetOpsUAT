@@ -8,6 +8,9 @@ import type { DetailingJob } from '../_lib/types';
 
 afterEach(cleanup);
 
+// jsdom has no ResizeObserver; the board's sticky scrollbar measures with one.
+vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+
 const LIVE = [
   { key: '0930', label: '0930 - 1000', maxSlots: 15 },
   { key: '1130', label: '1130 - 1200', maxSlots: 15 },
@@ -39,6 +42,27 @@ describe('Board capacity = Table capacity', () => {
     const bars = screen.getAllByRole('progressbar').map((b) => b.getAttribute('aria-label'));
     expect(bars).toEqual(['0 of 15 booked', '0 of 15 booked', '2 of 15 booked']);
     expect(screen.getByText('Open breakdown cases')).toBeTruthy();
+    // Sideways scrollbar pinned under the board, not only at the bottom of the page.
+    expect(document.querySelector('[aria-label="Scroll the board sideways"]')).toBeTruthy();
+  });
+
+  it('breakdown cards drop the planner boilerplate prefix', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <KanbanView
+          detail={detail}
+          timedSlots={LIVE}
+          date="2026-10-11"
+          waitlist={[]}
+          breakdowns={[{ id: 'b1', status: 'OPEN', summary: 'Breakdown job from Command Center: Flat tyre', vehicle: { vehicleNumber: 'SBB2B' } }]}
+          setExpandedKanbanJob={vi.fn()}
+          setExpandedId={vi.fn()}
+          switchToTableView={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('Flat tyre')).toBeTruthy();
+    expect(screen.queryByText(/Breakdown job from Command Center/)).toBeNull();
   });
 
   it('KPI slot tiles show the same booked count against the same capacity', () => {

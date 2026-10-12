@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { PlateCell } from '@/components/ui/table';
+import Select from '@/components/ui/Select';
 import { fmtDate } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
 import {
@@ -27,7 +28,7 @@ interface LtaTableProps {
 /**
  * Desktop LTA inspection table.
  *
- * - Status is an inline `<select>` styled per its tone.
+ * - Status is an inline `Select` with a tone dot.
  * - Remarks is an inline-editable cell: click to edit, blur / Enter to commit,
  *   Escape to cancel. Only fires `onRemarksSave` when the value actually changed.
  */
@@ -75,6 +76,12 @@ interface LtaRowProps {
   onOpenDocs: (row: LtaInspection) => void;
 }
 
+/** The status menu, plus the row's current value when it is outside the known list. */
+function statusOptionsFor(status: string): { value: string; label: string }[] {
+  if (!status || STATUS_OPTIONS.some((o) => o.value === status)) return STATUS_OPTIONS;
+  return [{ value: status, label: status }, ...STATUS_OPTIONS];
+}
+
 function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: LtaRowProps) {
   const [editingRemarks, setEditingRemarks] = useState(false);
   const [draft, setDraft] = useState(row.remarks ?? '');
@@ -97,29 +104,18 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
       </td>
 
       <td className="px-4 py-2.5">
-        <select
-          value={STATUS_OPTIONS.some((o) => o.value === row.status) ? row.status : ''}
-          disabled={disabled}
-          aria-label={`Status for ${row.vehicleNumber}`}
-          onChange={(e) => onStatusChange(row, e.target.value as LtaStatus)}
-          className={cn(
-            'h-7 rounded-full border px-2.5 text-xs font-semibold appearance-none',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-            'disabled:cursor-not-allowed',
-            tone,
-          )}
-        >
-          {!STATUS_OPTIONS.some((o) => o.value === row.status) && (
-            <option value="" disabled>
-              {row.status || '—'}
-            </option>
-          )}
-          {STATUS_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-1.5">
+          <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', tone)} />
+          <Select
+            selectSize="compact"
+            className="min-w-36"
+            value={row.status}
+            disabled={disabled}
+            aria-label={`Status for ${row.vehicleNumber}`}
+            onChange={(e) => onStatusChange(row, e.target.value as LtaStatus)}
+            options={statusOptionsFor(row.status)}
+          />
+        </div>
       </td>
 
       <td className="px-4 py-2.5 text-neutral-700">{fmtDate(row.inspectionDueDate, '—')}</td>

@@ -11,6 +11,9 @@ import { slotBooked } from '../_lib/boardCounts';
 import type { OpenBreakdownCase } from '../_lib/useBoardSideData';
 import { slotRangeLabel } from '../_lib/slotLabel';
 import { RENTAL_GROUP_SLOTS, rentalLaneBuckets } from '@/lib/rentalState';
+import type { KanbanJob } from '@/components/command-center/kanban/types';
+import { breakdownCardJob } from '../_lib/breakdownSummary';
+import WideTableScroller from './WideTableScroller';
 
 /** The uncapped, cross-day lanes that get their own Kanban column, in rail
  *  order. Sourced from SLOT_META so labels can't drift from the table view. */
@@ -34,7 +37,24 @@ interface KanbanViewProps {
   switchToTableView: () => void;
 }
 
-/** Column setup + drag/drop wiring for the Kanban view. */
+type CardSource = Pick<DetailingJob, 'id' | 'vehicleNumber' | 'company' | 'jobScope' | 'jobPic' | 'status' | 'replacementVehicle'> & {
+  taskStatus?: string | null;
+};
+
+/** The fields a board card shows. */
+function toCard(j: CardSource): KanbanJob {
+  return {
+    id: j.id,
+    vehicleNumber: j.vehicleNumber,
+    company: j.company,
+    jobScope: j.jobScope,
+    jobPic: j.jobPic,
+    status: j.status,
+    taskStatus: j.taskStatus,
+    replacementVehicle: j.replacementVehicle,
+  };
+}
+
 /** Jobs for a board lane; the rental lanes fold in legacy RETURNS rows by plate. */
 function boardLaneJobs(slots: Record<string, DetailingJob[]>) {
   const rental: Record<string, DetailingJob[]> = rentalLaneBuckets(slots);
@@ -54,7 +74,9 @@ export default function KanbanView({
   const queryClient = useQueryClient();
   const laneJobs = boardLaneJobs(detail.slots);
   return (
+    <WideTableScroller label="the board" className="rounded-lg border border-[var(--color-warm-border)] bg-white">
     <KanbanBoard
+      bounded
       columns={[
         ...timedSlots.map((sm) => ({
           key: sm.key,
@@ -64,16 +86,7 @@ export default function KanbanView({
           draggable: true,
           maxSlots: sm.maxSlots,
           booked: slotBooked(detail.slotBooked, sm.key, (detail.slots[sm.key] ?? []).length),
-          jobs: (detail.slots[sm.key] ?? []).map((j) => ({
-            id: j.id,
-            vehicleNumber: j.vehicleNumber,
-            company: j.company,
-            jobScope: j.jobScope,
-            jobPic: j.jobPic,
-            status: j.status,
-            taskStatus: j.taskStatus,
-            replacementVehicle: j.replacementVehicle,
-          })),
+          jobs: (detail.slots[sm.key] ?? []).map(toCard),
         })),
         {
           // Ready To Return — mirror of the table view's section. Accepts
@@ -88,15 +101,7 @@ export default function KanbanView({
           draggable: true,
           jobs: [...(detail.returned ?? [])]
             .sort((a, b) => Number(a.status === 'COMPLETED') - Number(b.status === 'COMPLETED'))
-            .map((j) => ({
-            id: j.id,
-            vehicleNumber: j.vehicleNumber,
-            company: j.company,
-            jobScope: j.jobScope,
-            jobPic: j.jobPic,
-            status: j.status,
-            replacementVehicle: j.replacementVehicle,
-          })),
+            .map(toCard),
         },
         {
           key: 'WAITLIST',
@@ -104,15 +109,7 @@ export default function KanbanView({
           tone: 'waitlist' as const,
           dropKey: 'WAITLIST',
           draggable: true,
-          jobs: waitlist.map((w) => ({
-            id: w.id,
-            vehicleNumber: w.vehicleNumber,
-            company: w.company,
-            jobScope: w.jobScope,
-            jobPic: w.jobPic,
-            status: w.status,
-            replacementVehicle: w.replacementVehicle,
-          })),
+          jobs: waitlist.map(toCard),
         },
         // Open Rental / Close Rental / Safekeeping and Test Drive are the uncapped cross-day lanes —
         // same neutral treatment, no maxSlots, drops allowed.
@@ -122,15 +119,7 @@ export default function KanbanView({
           tone: 'neutral' as const,
           dropKey: lane.key,
           draggable: true,
-          jobs: laneJobs(lane.key).map((j) => ({
-            id: j.id,
-            vehicleNumber: j.vehicleNumber,
-            company: j.company,
-            jobScope: j.jobScope,
-            jobPic: j.jobPic,
-            status: j.status,
-            replacementVehicle: j.replacementVehicle,
-          })),
+          jobs: laneJobs(lane.key).map(toCard),
         })),
         {
           // Breakdown CASES (all dates) — the KPI tile's number, labelled the
@@ -140,14 +129,7 @@ export default function KanbanView({
           label: 'Open breakdown cases',
           tone: 'breakdown' as const,
           draggable: false,
-          jobs: breakdowns.map((b) => ({
-            id: b.id,
-            vehicleNumber: b.vehicle?.vehicleNumber ?? null,
-            company: null,
-            jobScope: b.summary ?? null,
-            jobPic: b.assignedCce ?? b.vehicle?.cceOwner ?? null,
-            status: b.urgency || b.severity || 'OPEN',
-          })),
+          jobs: breakdowns.map(breakdownCardJob),
         },
       ]}
       onCardClick={(id) => {
@@ -160,7 +142,7 @@ export default function KanbanView({
         const wl = waitlist.find((w) => w.id === id);
         const source = slotHit?.job ?? readyReturnJob;
         if (source) {
-          const slotLabel = slotHit?.label ?? (readyReturnJob ? 'Ready To Return' : null);
+          const slotLabel = slotHit?.label ?? (readyReturnJob ? 'Ready to return' : null);
           setExpandedKanbanJob({
             id: source.id,
             vehicleNumber: source.vehicleNumber,
@@ -195,7 +177,7 @@ export default function KanbanView({
             status: wl.status,
             taskStatus: wl.taskStatus,
             replacementVehicle: wl.replacementVehicle,
-            timeSlotLabel: 'Wait List',
+            timeSlotLabel: 'Wait list',
           });
         } else {
           // A breakdown case card opens its planner job's row on the table.
@@ -237,7 +219,7 @@ export default function KanbanView({
           const json = await res.json();
           if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
           const moveLabel = targetKey === 'READY_RETURN'
-            ? 'Ready To Return'
+            ? 'Ready to return'
             : SLOT_META.find((m) => m.key === targetKey)?.label ?? targetKey;
           toast.success(`Moved to ${moveLabel}`);
           queryClient.invalidateQueries({ queryKey: ['detailing'] });
@@ -247,5 +229,6 @@ export default function KanbanView({
         }
       }}
     />
+    </WideTableScroller>
   );
 }

@@ -8,7 +8,8 @@ const MAX_DAYS = 180;
 /**
  * GET /api/utilization/trend?days=30&product=CV — daily snapshot history for
  * the trend chart. Product totals come from the per-product ZZ_TOTAL rollups;
- * product=ALL sums them per day.
+ * product=ALL sums them per day. `earliest` is the oldest snapshot date in
+ * the scope (any age), or null when there is none.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -52,7 +53,15 @@ export async function GET(request: NextRequest) {
       combinedRate: r.total > 0 ? parseFloat(((r.utilized / r.total) * 100).toFixed(1)) : 0,
     }));
 
-    return NextResponse.json({ success: true, data });
+    // Oldest snapshot in this scope (any age) — lets the page offer the
+    // 90-day range only when there is history beyond 30 days. Additive field.
+    const firstReq = pool.request();
+    if (product !== 'ALL') firstReq.input('product', sql.NVarChar(25), product);
+    const first = await firstReq.query(`SELECT MIN(snapshot_date) AS earliest FROM fc_utilization_snapshots WHERE ${where}`);
+    const earliestRaw = (first.recordset[0] as { earliest: Date | null } | undefined)?.earliest ?? null;
+    const earliest = earliestRaw ? new Date(earliestRaw).toISOString().slice(0, 10) : null;
+
+    return NextResponse.json({ success: true, data, earliest });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

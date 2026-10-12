@@ -1,35 +1,60 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const nav = vi.hoisted(() => ({ search: '' }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(nav.search),
+  usePathname: () => '/workshop',
+  useRouter: () => ({ replace: (url: string) => { nav.search = url.split('?')[1] ?? ''; } }),
+}));
+vi.mock('@/hooks/useModulePermissions', () => ({ useModulePermissions: () => ({ canDo: () => true }) }));
+vi.mock('./_components/QuotationPanel', () => ({ default: () => null }));
+vi.mock('./_components/JobQuotations', () => ({ default: () => <p>Quotations body</p> }));
+vi.mock('./_components/CheckInForm', () => ({ default: () => null }));
+vi.mock('@/components/fleet/WorkshopHistoryPanel', () => ({ default: () => null }));
+vi.mock('./_components/WorkshopSummary', () => ({ default: () => <p>Summary</p> }));
+
 import WorkshopPage from './page';
-vi.mock('@/hooks/useModulePermissions', () => ({useModulePermissions: () => ({canDo: () => true})}));
-vi.mock('./_components/QuotationPanel', () => ({default: () => null}));
-vi.mock('./_components/CheckInForm', () => ({default: () => null}));
-vi.mock('@/components/fleet/WorkshopHistoryPanel', () => ({default: () => null}));
-vi.mock('./_components/WorkshopSummary', () => ({default: () => <p>Summary</p>}));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-it('uses the true total, pages older jobs and resets pagination on search', async () => {
-  const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => new Response(JSON.stringify({success:true,data:[],meta:{total:310,page:1,limit:50}})));
-  vi.stubGlobal('fetch', fetchMock);
-  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
-  render(<QueryClientProvider client={client}><WorkshopPage /></QueryClientProvider>);
-  await waitFor(() => expect(screen.getByText('310 active jobs')).toBeTruthy());
-  fireEvent.click(screen.getByRole('button',{name:'Next page'}));
-  await waitFor(() => expect(fetchMock.mock.calls.some(call => String(call[0]).includes('page=2'))).toBe(true));
-  fireEvent.change(screen.getByRole('searchbox',{name:'Search workshop jobs'}),{target:{value:'TEST1'}});
-  await waitFor(() => expect(fetchMock.mock.calls.some(call => String(call[0]).includes('page=1') && String(call[0]).includes('q=TEST1'))).toBe(true));
+
+const job = (id: string, plate: string, workshopName: string, checkedInAt: string, status = 'ONGOING') => ({
+  id, vehicleId: id, workshopName, workOrderNumber: null, repairType: 'SERVICING', status, mileageIn: null,
+  quotationAmount: null, quotationStatus: null, estimatedReadyAt: null, nextWorkshopJob: null, checkedInAt,
+  completedAt: null, notes: null, daysInWorkshop: 0, vehicle: { vehicleNumber: plate, model: 'Corolla', vehicleType: null, cceOwner: 'ALICE' }, createdBy: null,
 });
-it('returns to a valid page when the last page disappears', async () => {
-  let total = 51;
-  const fetchMock = vi.fn(async () => new Response(JSON.stringify({success:true,data:[],meta:{total,page:1,limit:50}})));
-  vi.stubGlobal('fetch', fetchMock);
-  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
-  render(<QueryClientProvider client={client}><WorkshopPage /></QueryClientProvider>);
-  await waitFor(() => expect(screen.getByText('51 active jobs')).toBeTruthy());
-  total = 50;
-  fireEvent.click(screen.getByRole('button',{name:'Next page'}));
-  await waitFor(() => expect(screen.getByText('50 active jobs')).toBeTruthy());
-  await waitFor(() => expect(screen.queryByRole('navigation',{name:'Pagination'})).toBeNull());
+
+const JOBS = [
+  job('1', 'SNA1A', 'Zeta Motors', '2026-10-10T00:00:00Z'),
+  job('2', 'SNB2B', 'Alpha Works', '2026-09-01T00:00:00Z', 'PENDING'),
+  job('3', 'SNC3C', 'Zeta Motors', '2026-08-01T00:00:00Z'),
+];
+
+beforeEach(() => {
+  nav.search = '';
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: true, data: JOBS, meta: { total: 3, page: 1, limit: 200 } }))));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><WorkshopPage /></QueryClientProvider>);
+}
+
+it('loads every job and lists the longest stay first', async () => {
+  renderPage();
+  await waitFor(() => expect(screen.getByText('3 active jobs')).toBeTruthy());
+  const plates = screen.getAllByTitle(/^Open job details for/).map((b) => b.getAttribute('title'));
+  expect(plates.slice(0, 3)).toEqual(['Open job details for SNC3C', 'Open job details for SNB2B', 'Open job details for SNA1A']);
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('limit=200');
+});
+
+it('opens the job detail drawer from the plate', async () => {
+  renderPage();
+  await waitFor(() => expect(screen.getByText('3 active jobs')).toBeTruthy());
+  fireEvent.click(screen.getAllByTitle('Open job details for SNB2B')[0]);
+  const drawer = await screen.findByRole('dialog', { name: 'Workshop job SNB2B' });
+  expect(within(drawer).getByText('Alpha Works')).toBeTruthy();
+  expect(within(drawer).getByText('Quotations body')).toBeTruthy();
 });

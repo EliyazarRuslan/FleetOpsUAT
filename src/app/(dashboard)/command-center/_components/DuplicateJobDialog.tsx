@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
-import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import { modalTitle } from '@/components/ui/dialogClose';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import { RENTAL_GROUP_SLOTS, RENTAL_STATE_LABEL, type RentalState } from '@/lib/rentalState';
@@ -20,6 +21,20 @@ const LANE_HINT: Record<RentalState, string> = {
   CLOSE_RENTAL: 'Collect the rental vehicle back',
   SAFEKEEPING: 'Hold the vehicle for the customer',
 };
+
+async function postDuplicate(date: string, lane: RentalState, jobId: string) {
+  const res = await fetch('/api/detailing', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ date, timeSlot: lane, duplicateOf: jobId }),
+  });
+  if (!res.ok) {
+    const failed = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(failed.error || 'Duplicate failed');
+  }
+  const json = (await res.json()) as { success?: boolean; error?: string };
+  if (!json.success) throw new Error(json.error || 'Duplicate failed');
+}
 
 /**
  * Duplicate a rental-section job into another rental lane — the same vehicle
@@ -42,19 +57,7 @@ export default function DuplicateJobDialog({
   const [lane, setLane] = useState<RentalState>(choices[0]);
 
   const mutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/detailing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, timeSlot: lane, duplicateOf: target.jobId }),
-      });
-      if (!res.ok) {
-        const failed = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(failed.error || 'Duplicate failed');
-      }
-      const json = (await res.json()) as { success?: boolean; error?: string };
-      if (!json.success) throw new Error(json.error || 'Duplicate failed');
-    },
+    mutationFn: () => postDuplicate(date, lane, target.jobId),
     onSuccess: () => {
       toast.success(`Duplicated ${target.vehicleNumber ?? 'job'} into ${RENTAL_STATE_LABEL[lane]}`);
       void queryClient.invalidateQueries({ queryKey: ['detailing'] });
@@ -64,55 +67,40 @@ export default function DuplicateJobDialog({
   });
 
   return (
-    <Dialog
-      isOpen
-      onClose={onClose}
+    <Modal
+      open
+      onClose={mutation.isPending ? () => {} : onClose}
       size="sm"
-      ariaLabel={`Duplicate ${target.vehicleNumber ?? 'job'}`}
-      blockBackdropClose={mutation.isPending}
-      header={
-        <div>
-          <p className="text-xs font-bold text-[var(--color-primary-dark)]">Duplicate job</p>
-          <p className="tabular-nums text-base font-semibold text-charcoal">{target.vehicleNumber ?? '—'}</p>
-        </div>
-      }
+      title={modalTitle('Duplicate job', target.vehicleNumber)}
+      description={`Same vehicle and customer. Now in ${RENTAL_STATE_LABEL[target.lane]} — pick where the copy goes.`}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="command" size="md" onClick={onClose} disabled={mutation.isPending}>
-            Cancel
-          </Button>
-          <Button type="button" size="md" onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={mutation.isPending}>
-            Duplicate into {RENTAL_STATE_LABEL[lane]}
-          </Button>
-        </div>
+        <ModalFooter
+          primaryLabel={`Duplicate into ${RENTAL_STATE_LABEL[lane]}`}
+          onPrimary={() => mutation.mutate()}
+          loading={mutation.isPending}
+        />
       }
     >
-      <div className="flex flex-col gap-3 px-6 py-4">
-        <p className="text-xs text-neutral-500">
-          Same vehicle and customer. Now in <span className="font-semibold text-charcoal">{RENTAL_STATE_LABEL[target.lane]}</span> — pick
-          where the copy goes.
-        </p>
-        <div role="radiogroup" aria-label="Duplicate into" className="flex flex-col gap-2">
-          {choices.map((l) => (
-            <button
-              key={l}
-              type="button"
-              role="radio"
-              aria-checked={lane === l}
-              onClick={() => setLane(l)}
-              className={cn(
-                'interactive rounded-lg border px-3 py-2.5 text-left transition-colors',
-                lane === l
-                  ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)]'
-                  : 'border-neutral-200 hover:border-[var(--color-primary)]/50',
-              )}
-            >
-              <span className="block text-sm font-semibold text-charcoal">{RENTAL_STATE_LABEL[l]}</span>
-              <span className="block text-xs text-neutral-500">{LANE_HINT[l]}</span>
-            </button>
-          ))}
-        </div>
+      <div role="radiogroup" aria-label="Duplicate into" className="flex flex-col gap-2">
+        {choices.map((l) => (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={lane === l}
+            onClick={() => setLane(l)}
+            className={cn(
+              'interactive rounded-lg border px-3 py-2.5 text-left transition-colors',
+              lane === l
+                ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)]'
+                : 'border-neutral-200 hover:border-[var(--color-primary)]/50',
+            )}
+          >
+            <span className="block text-sm font-semibold text-charcoal">{RENTAL_STATE_LABEL[l]}</span>
+            <span className="block text-xs text-neutral-500">{LANE_HINT[l]}</span>
+          </button>
+        ))}
       </div>
-    </Dialog>
+    </Modal>
   );
 }

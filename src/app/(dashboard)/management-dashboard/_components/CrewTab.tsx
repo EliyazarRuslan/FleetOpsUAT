@@ -7,6 +7,7 @@ import type { CrewPayload } from '@/lib/managementDashboard/types';
 import type { DashState } from '../_lib/dashUrl';
 import { crewHero } from '../_lib/heroTiles';
 import { crewSplitRows, completionPoints } from '../_lib/crew.helpers';
+import { completionDetails } from '../_lib/tooltipDetails';
 import { useDashQuery } from '../_lib/useDashQuery';
 import CrewLeaderboard from './CrewLeaderboard';
 import DashPanel from './DashPanel';
@@ -54,6 +55,8 @@ export default function CrewTab({ state }: { state: DashState }) {
               color={CHART.emerald}
               fill
               viewWidth={680}
+              seriesLabel="Crew completion"
+              details={(index) => completionDetails(data.completionTrend[index] ?? {})}
             />}
           </DashPanel>
         </div>

@@ -14,6 +14,8 @@ export interface TvCycle {
 export interface TvCycleOptions {
   intervalMs?: number;
   paused?: boolean;
+  /** Pane to open on (e.g. the tab the viewer was on). Read once, on mount. */
+  startIndex?: number;
 }
 
 const DEFAULT_INTERVAL_MS = 20_000;
@@ -30,7 +32,7 @@ export function useTvCycle(count: number, options: TvCycleOptions = {}): TvCycle
   const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
   const paused = options.paused ?? false;
 
-  const [rawIndex, setRawIndex] = useState(0);
+  const [rawIndex, setRawIndex] = useState(() => Math.max(0, options.startIndex ?? 0));
   const [progress, setProgress] = useState(0);
 
   const elapsedRef = useRef(0);

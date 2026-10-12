@@ -1,9 +1,9 @@
 'use client';
 
 import StatusBadge from '@/components/ui/StatusBadge';
-import { PlateCell, RowExpandButton } from '@/components/ui/table';
+import { PlateCell, RowOpenButton } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
-import { claimTypeTone } from '@/lib/accidentCases';
+import { claimTypeLabel, claimTypeTone } from '@/lib/accidentCases';
 import type { AccidentRow } from './types';
 
 /** Days-in-workshop beyond this renders in danger tone. */
@@ -15,7 +15,7 @@ function Dash() {
 
 export function ClaimCell({ row }: { row: AccidentRow }) {
   if (!row.claimType?.trim()) return <Dash />;
-  return <StatusBadge tone={claimTypeTone(row.claimType)} size="sm">{row.claimType}</StatusBadge>;
+  return <StatusBadge tone={claimTypeTone(row.claimType)} size="sm">{claimTypeLabel(row.claimType)}</StatusBadge>;
 }
 
 function DaysInWs({ row }: { row: AccidentRow }) {
@@ -59,16 +59,16 @@ export function EstReadyCell({ row }: { row: AccidentRow }) {
   return <span className="whitespace-nowrap text-neutral-600">{label}</span>;
 }
 
-/** Plate plus the vehicle model underneath when it adds information. */
-export function VehicleCell({ row, expanded, onToggle }: { row: AccidentRow; expanded: boolean; onToggle: () => void }) {
+/** Plate (opens the case drawer) plus the vehicle model underneath when it adds information. */
+export function VehicleCell({ row, onOpen }: { row: AccidentRow; onOpen: () => void }) {
   const model = row.vehicleModel?.trim();
   return (
     <>
-      <RowExpandButton expanded={expanded} onToggle={onToggle} label={row.vehicleNo || 'case'}>
+      <RowOpenButton onOpen={onOpen} label={row.vehicleNo || 'case'}>
         <PlateCell plate={row.vehicleNo} />
-      </RowExpandButton>
+      </RowOpenButton>
       {model && model !== row.vehicleNo && (
-        <span className="block max-w-[8.5rem] truncate pl-[18px] text-xs text-neutral-500 xl:max-w-[9rem]" title={model}>
+        <span className="block max-w-[8.5rem] truncate text-xs text-neutral-500 xl:max-w-[9rem]" title={model}>
           {model}
         </span>
       )}

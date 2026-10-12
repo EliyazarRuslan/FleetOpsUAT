@@ -78,7 +78,7 @@ export default function RosterGrid({ month, rows, crew, holidayCount, canEdit, e
             {rows.map((row) => (
               <Fragment key={row.date}>
                 {row.dividerLabel && <TableGroupRow colSpan={COLUMNS.length} label={row.dividerLabel} />}
-                <RosterRow row={row} crew={crew} edit={editState} />
+                <RosterRow row={row} crew={crew} edit={editState} colSpan={COLUMNS.length} />
               </Fragment>
             ))}
           </tbody>

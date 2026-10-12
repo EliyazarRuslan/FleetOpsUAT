@@ -3,6 +3,7 @@
 import Input from '@/components/ui/Input';
 import { groupHitsByTab, type LocateGroup, type LocateHit, type LocateTab } from '@/lib/vehicleLocate';
 import { useVehicleLocate } from './useVehicleLocate';
+import { statusDisplay } from './statusVocabulary';
 
 interface UniversalVehicleSearchProps {
   value: string;
@@ -76,7 +77,7 @@ function hitSummary(hits: LocateHit[]): string {
   const plates = [...new Set(hits.map((h) => h.vehicleNo))];
   const shown = plates.slice(0, 3).join(', ');
   const more = plates.length > 3 ? ` +${plates.length - 3}` : '';
-  const status = hits.length === 1 && hits[0].status ? ` · ${hits[0].status}` : '';
+  const status = hits.length === 1 && hits[0].status ? ` · ${statusDisplay(hits[0].status)}` : '';
   return `${shown}${more}${status}`;
 }
 
@@ -94,7 +95,7 @@ function TabHitChip({ group, isCurrent, onJump }: { group: LocateGroup; isCurren
     >
       <span className="font-semibold">{group.label}</span>
       <span className={isCurrent ? 'text-white/80' : 'text-neutral-500'}>{hitSummary(group.hits)}</span>
-      <span className={`rounded-full px-1.5 text-xs font-bold tabular-nums ${isCurrent ? 'bg-white/20' : 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark,#b47500)]'}`}>
+      <span className={`rounded-full px-1.5 text-xs font-bold tabular-nums ${isCurrent ? 'bg-white/20' : 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)]'}`}>
         {group.hits.length}
       </span>
     </button>

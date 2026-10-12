@@ -1,5 +1,7 @@
 'use client';
 
+import type React from 'react';
+
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the dashboard's primary content; lazy loading would just delay above-the-fold render with a skeleton flash
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import EmptyState from '@/components/ui/EmptyState';
@@ -33,6 +35,16 @@ const MODEL_SERIES = [{ key: 'count', label: 'Vehicles', color: CHART.charcoal }
 
 type Charts = DashboardData['charts'];
 
+const SLICE_SERIES = [{ key: 'value', label: 'Vehicles', color: CHART.charcoal }];
+
+type DonutTipProps = Omit<React.ComponentProps<typeof ChartTooltip>, 'series'>;
+
+/** Pie slices carry their status in the row, not the recharts `label` — pass it as the heading. */
+function SliceTooltip(props: DonutTipProps) {
+  const name = props.payload?.[0]?.payload?.name;
+  return <ChartTooltip {...props} series={SLICE_SERIES} label={name == null ? undefined : String(name)} labelFormat={statusLabel} showTotal={false} />;
+}
+
 /** Donut with a legend underneath — labels never clip at the card edge. */
 function StatusDonut({ data, summary }: { data: Charts['statusDistribution']; summary: string }) {
   const slices = data.map((entry, i) => ({ key: entry.name, label: statusLabel(entry.name), color: STATUS_COLORS[entry.name] || seriesColor(i) }));
@@ -47,7 +59,7 @@ function StatusDonut({ data, summary }: { data: Charts['statusDistribution']; su
               <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={2} label={false} labelLine={false}>
                 {slices.map((slice) => <Cell key={slice.key} fill={slice.color} />)}
               </Pie>
-              <Tooltip formatter={(v, n) => [v, statusLabel(String(n))]} />
+              <Tooltip content={<SliceTooltip />} />
             </PieChart>
           </ResponsiveContainer>
           <ChartLegend series={slices} values={counts} className="mt-2 text-charcoal" />

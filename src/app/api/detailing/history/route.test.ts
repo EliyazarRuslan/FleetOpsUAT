@@ -12,6 +12,10 @@ vi.mock('@/lib/db', () => ({
   sql: { VarChar: () => 'VarChar', NVarChar: () => 'NVarChar' },
 }));
 vi.mock('@/server/fieldPermissions', () => ({ canViewModule: vi.fn(async () => true) }));
+vi.mock('@/server/detailing/displayNames', async (orig) => ({
+  ...(await orig<typeof import('@/server/detailing/displayNames')>()),
+  getDisplayNamesByEmail: vi.fn(async () => new Map([['bob@x.com', 'Bob Tan'], ['ann@x.com', 'Ann Lee']])),
+}));
 
 import { GET } from './route';
 
@@ -21,6 +25,7 @@ interface HistoryEvent {
   label: string;
   detail: string | null;
   actor: string | null;
+  actorName?: string | null;
 }
 
 /** The four queries the route fires, in Promise.all order. */
@@ -119,6 +124,28 @@ describe('GET /api/detailing/history — chronological order', () => {
 
     const list = await events(await GET(req()));
     expect(list.at(-1)?.kind).toBe('JOB_CREATED');
+  });
+
+  it('adds the actor\'s current display name, keeping the stored actor', async () => {
+    m.getReadPool.mockResolvedValue(makePool({
+      actions: [
+        { action: 'MARKED_FAILED', reason: 'no access', detail: null, actor_name: null, actor_email: 'ann@x.com', created_at: '2026-07-20T10:00:00Z' },
+      ],
+      audit: [
+        { field_name: 'status', new_value: 'COMPLETED', summary: null, user_name: 'bob@x.com', user_email: null, created_at: '2026-07-21T08:00:00Z' },
+        { field_name: 'remarks', new_value: 'x', summary: 'Updated remarks', user_name: 'Zed', user_email: 'zed@x.com', created_at: '2026-07-21T07:00:00Z' },
+      ],
+      moves: [
+        { reason: 'MANUAL', from_date: '2026-07-18', from_slot: '0930', to_date: '2026-07-19', to_slot: '0930', moved_by: 'BOB@x.com', created_at: '2026-07-19T00:05:00Z' },
+      ],
+      job: [{ created_at: '2026-07-18T02:00:00Z' }],
+    }));
+
+    const list = await events(await GET(req()));
+    expect(list.find((e) => e.kind === 'STATUS')).toMatchObject({ actor: 'bob@x.com', actorName: 'Bob Tan' });
+    expect(list.find((e) => e.kind === 'UPDATE')).toMatchObject({ actor: 'Zed', actorName: 'Zed' });
+    expect(list.find((e) => e.kind === 'MOVE')?.actorName).toBe('Bob Tan');
+    expect(list.find((e) => e.kind === 'MARKED_FAILED')?.actorName).toBe('Ann Lee');
   });
 
   it('rejects a missing id', async () => {

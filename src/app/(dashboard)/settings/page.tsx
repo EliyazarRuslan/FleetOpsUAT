@@ -9,7 +9,7 @@ import { useUrlState } from '@/hooks/useUrlState';
 import Loading from './loading';
 
 import type { MeResponse } from './_lib/types';
-import { SECTION_ALIASES, SETTINGS_NAV } from './_components/settingsNav';
+import { SECTION_ALIASES, SETTINGS_NAV, matchesSettingsQuery } from './_components/settingsNav';
 import {
   SettingsMobileSelect,
   SettingsSidebarNav,
@@ -76,9 +76,7 @@ function SettingsScreen() {
     [currentRoles],
   );
   const filteredNav = useMemo(() => {
-    const q = navFilter.trim().toLowerCase();
-    if (!q) return visibleNav;
-    return visibleNav.filter((item) => item.label.toLowerCase().includes(q));
+    return visibleNav.filter((item) => matchesSettingsQuery(item, navFilter));
   }, [visibleNav, navFilter]);
   const activeItem =
     visibleNav.find((i) => i.id === section) ?? visibleNav[0] ?? SETTINGS_NAV[0];

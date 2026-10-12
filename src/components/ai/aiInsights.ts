@@ -116,3 +116,20 @@ export function forecastSummary(subject: string, values: number[], months: strin
   const peakMonth = months[values.indexOf(peak)] ?? '';
   return `${subject} forecast over the next ${values.length} months: average ${avg}, peak ${peak} in ${monthLabel(peakMonth)}`;
 }
+
+/** Highest value the chart must fit: actuals, forecast and the upper band. */
+export function forecastPeak(points: ForecastPoint[]): number {
+  return points.reduce((peak, p) => Math.max(peak, p.actual ?? 0, p.forecast ?? 0, p.upper ?? 0), 0);
+}
+
+/**
+ * Why a forecast chart has nothing to draw, or null when it does. The API
+ * returns empty arrays both for "no history" and for an MX outage.
+ */
+export function forecastEmptyReason(points: ForecastPoint[], subject: string): string | null {
+  if (points.length === 0) {
+    return `No ${subject} came back from MX for the last 24 months (or MX was unreachable), so there is nothing to project from.`;
+  }
+  const drawable = points.some((p) => (p.actual ?? 0) > 0 || (p.forecast ?? 0) > 0);
+  return drawable ? null : `MX recorded zero ${subject} in the last 24 months, so the forecast would be a flat zero.`;
+}

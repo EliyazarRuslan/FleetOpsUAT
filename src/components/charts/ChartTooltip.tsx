@@ -19,6 +19,8 @@ export interface ChartTooltipProps {
   labelFormat?: (label: string) => string;
   /** Show the sum line. Turn off when the series don't add up (rates, mixed units). */
   showTotal?: boolean;
+  /** Extra read-only lines under the series, e.g. the counts behind a rate. */
+  details?: (row: Readonly<Record<string, unknown>>) => ReadonlyArray<{ label: string; value: string }>;
   /** Injected by recharts. */
   active?: boolean;
   payload?: readonly TipEntry[];
@@ -45,6 +47,7 @@ export default function ChartTooltip({
   format = String,
   labelFormat,
   showTotal = true,
+  details,
   active,
   payload,
   label,
@@ -72,6 +75,22 @@ export default function ChartTooltip({
           <span className="font-semibold tabular-nums text-charcoal">{format(total)}</span>
         </p>
       )}
+      {details && <TooltipDetails lines={details(payload[0]?.payload ?? {})} />}
     </div>
+  );
+}
+
+/** The `details` lines: quieter than the series, below a hairline. */
+function TooltipDetails({ lines }: { lines: ReadonlyArray<{ label: string; value: string }> }) {
+  if (lines.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-0.5 border-t border-[var(--color-warm-border)] pt-1 text-neutral-600">
+      {lines.map((line) => (
+        <li key={line.label} className="flex justify-between gap-4 whitespace-nowrap">
+          <span>{line.label}</span>
+          <span className="tabular-nums text-charcoal">{line.value}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

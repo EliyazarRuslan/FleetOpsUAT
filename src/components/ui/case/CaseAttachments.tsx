@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { MediaThumb } from '@/components/ui/MediaThumb';
 import { Skeleton } from '@/components/ui/Skeleton';
-import PhotoLightbox from '@/app/(dashboard)/vehicle-history/_components/PhotoLightbox';
+import PhotoLightbox from '@/components/ui/PhotoLightbox';
 import { fmtDateTime } from '@/lib/format/date';
 import { attachmentTiles, type AttachmentCaption, type AttachmentTile } from './attachmentTiles';
 
@@ -19,6 +19,17 @@ interface CaseAttachmentsProps {
   emptyText?: string;
   /** An upload control or note under the grid. */
   children?: ReactNode;
+  /** Adds a remove control to each tile (permission-gated by the caller). */
+  onRemove?: (url: string) => void;
+  /** URL being removed — its tile dims and its remove control disables. */
+  removingUrl?: string | null;
+  /** Hide the heading when the surrounding card already labels the grid. */
+  showTitle?: boolean;
+}
+
+interface RemoveProps {
+  onRemove?: (url: string) => void;
+  removingUrl?: string | null;
 }
 
 const TILE = 'relative block size-20 overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]';
@@ -71,10 +82,29 @@ function Caption({ caption }: { caption?: AttachmentCaption }) {
   );
 }
 
-function Tile({ tile, n, total, label, onOpen }: { tile: AttachmentTile; n: number; total: number; label: string; onOpen: (i: number) => void }) {
-  const { mediaIndex } = tile;
+function RemoveButton({ url, n, removing, onRemove }: { url: string; n: number; removing: boolean; onRemove: (url: string) => void }) {
   return (
-    <li className="w-20">
+    <button
+      type="button"
+      onClick={() => onRemove(url)}
+      disabled={removing}
+      aria-label={`Remove attachment ${n}`}
+      title="Remove attachment"
+      className={`interactive absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full bg-charcoal text-white shadow hover:bg-[var(--color-danger)] disabled:cursor-default ${FOCUS}`}
+    >
+      <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+  );
+}
+
+function Tile({ tile, n, total, label, onOpen, onRemove, removingUrl }: { tile: AttachmentTile; n: number; total: number; label: string; onOpen: (i: number) => void } & RemoveProps) {
+  const { mediaIndex } = tile;
+  const removing = removingUrl === tile.url;
+  return (
+    <li className={`relative w-20 ${removing ? 'opacity-50' : ''}`}>
+      {onRemove && <RemoveButton url={tile.url} n={n} removing={removing} onRemove={onRemove} />}
       {mediaIndex === null ? (
         <PdfTile url={tile.url} n={n} />
       ) : (
@@ -99,18 +129,18 @@ function LoadingTiles() {
  * photo lightbox (arrow keys step). PDFs open in a new tab. Unsafe URLs are
  * dropped (only /uploads and /api/uploads render).
  */
-export default function CaseAttachments({ urls, captions, title = 'Attachments', label, loading = false, emptyText = 'No attachments yet.', children }: CaseAttachmentsProps) {
+export default function CaseAttachments({ urls, captions, title = 'Attachments', label, loading = false, emptyText = 'No attachments yet.', children, onRemove, removingUrl, showTitle = true }: CaseAttachmentsProps) {
   const [open, setOpen] = useState<number | null>(null);
   const { tiles, media } = attachmentTiles(urls, captions);
   const heading = tiles.length > 0 ? `${title} · ${tiles.length}` : title;
   return (
     <section aria-label={title}>
-      <h3 className="section-title mb-2">{heading}</h3>
+      {showTitle && <h3 className="section-title mb-2">{heading}</h3>}
       {loading && tiles.length === 0 && <LoadingTiles />}
       {!loading && tiles.length === 0 && <p className="text-xs text-neutral-500">{emptyText}</p>}
       {tiles.length > 0 && (
         <ul className="flex flex-wrap gap-3">
-          {tiles.map((t, i) => <Tile key={t.url} tile={t} n={i + 1} total={media.length} label={label} onOpen={setOpen} />)}
+          {tiles.map((t, i) => <Tile key={t.url} tile={t} n={i + 1} total={media.length} label={label} onOpen={setOpen} onRemove={onRemove} removingUrl={removingUrl} />)}
         </ul>
       )}
       {children && <div className="mt-3">{children}</div>}

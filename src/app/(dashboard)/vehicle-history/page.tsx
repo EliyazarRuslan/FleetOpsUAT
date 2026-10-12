@@ -53,7 +53,7 @@ export default function VehicleHistoryPage() {
   return (
     <Page>
       <PageHeader title="Vehicle History" description="Search a vehicle to view its operational history." />
-      <SearchHero onSelect={selectVehicle} selected={Boolean(vehicle)} />
+      <SearchHero onSelect={selectVehicle} vehicle={vehicle} />
       {vehicle ? (
         // Keyed on the plate: a new vehicle starts from a clean range and
         // filter selection instead of inheriting the previous one.

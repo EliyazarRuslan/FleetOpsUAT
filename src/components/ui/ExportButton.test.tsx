@@ -39,3 +39,8 @@ it('keeps proper nouns in the scope text', () => {
   render(<ExportButton items={[{type:'command-center',label:'Command Center jobs'}]} />);
   expect(screen.getByRole('link').textContent).toContain('All Command Center jobs');
 });
+
+it('downloads from a custom path when one is given', () => {
+  render(<ExportButton items={[{ type: 'fleet-obu', label: 'OBU records', path: '/api/fleet/export/obu', params: { q: 'SBA' } }]} />);
+  expect(screen.getByRole('link').getAttribute('href')).toBe('/api/fleet/export/obu?q=SBA');
+});

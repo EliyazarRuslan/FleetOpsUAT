@@ -83,3 +83,17 @@ export const TAB_HINTS: Record<SourceTab, string> = {
 
 /** Pool / availability statuses that mean "already out covering someone". */
 export const ON_COVER_STATUSES = ['Replacement', 'Reserved For Replacement'] as const;
+
+/** Where a released cover vehicle goes when a new vehicle takes over. */
+export const RELEASED_STATUS_OPTIONS = [
+  { value: 'Workshop', label: 'Workshop' },
+  { value: 'Available', label: 'Available' },
+  { value: 'Pending QC', label: 'Pending QC' },
+];
+
+/** Chain context for the target vehicle (the API resolves the root). */
+export interface ChainInfo {
+  requested: string;
+  root: string;
+  activeCover: string | null;
+}

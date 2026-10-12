@@ -3,79 +3,44 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import SaveBar from '@/components/ui/SaveBar';
-import { useDebounced } from '@/hooks/useDebounced';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useEditableFields } from '@/hooks/useEditableFields';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
-import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
-import {
-  CLAIM_TYPES,
-  isAccidentTabKey,
-  REGISTER_TABS,
-  type AccidentAction,
-  type AccidentRegister,
-  type AccidentTabKey,
-} from '@/lib/accidentCases';
-import { vehiclePlateError } from '@/lib/vehiclePlate';
-import { legacyDateTimeText } from '@/components/ui/form/dateValues';
+import { usePageParam } from '@/hooks/useUrlState';
+import CreateVehicleModal from '@/components/fleet/CreateVehicleModal';
+import { claimTypeLabel, isAccidentTabKey, REGISTER_TABS, type AccidentRegister, type AccidentTabKey } from '@/lib/accidentCases';
 import AccidentFilters from '@/components/accidents/AccidentFilters';
 import AccidentStatsStrip from '@/components/accidents/AccidentStatsStrip';
 import AccidentTabBar from '@/components/accidents/AccidentTabBar';
-import { sectionOptions, TAB_LABEL } from '@/components/accidents/accidentLabels';
-import type { AccidentRow, AccidentSave, AccidentStats } from '@/components/accidents/types';
+import { accidentCreateFields } from '@/components/accidents/accidentFields';
+import { filterByKpi } from '@/components/accidents/accidentKpi';
+import { TAB_LABEL } from '@/components/accidents/accidentLabels';
+import type { AccidentSave } from '@/components/accidents/types';
 import AccidentRegisterBody from './_components/AccidentRegisterBody';
 import { registerPhase } from './_components/registerPhase';
+import { useAccidentFilters } from './_lib/useAccidentFilters';
+import { useAccidentList, useAccidentWrites, useTabTotal, type AccidentsResponse } from './_lib/useAccidentData';
 
-interface ApiResponse {
-  success: boolean;
-  data: AccidentRow[];
-  stats: AccidentStats;
-}
+// "Log accident" fields — the same list (labels, order) as the case drawer;
+// keys are the POST /api/accidents contract (Backlog only).
+const CREATE_FIELDS = accidentCreateFields();
 
-// "Log accident" modal fields — POST /api/accidents contract (Backlog only).
-const CREATE_FIELDS: CreateFieldDef[] = [
-  // Plate outside the fleet list is allowed only through the explicit "Use 'x'" row.
-  { key: 'vehicleNo', label: 'Vehicle plate', required: true, type: 'lookup', lookup: 'plate', allowFreeText: true, placeholder: 'Search plate, e.g. SBA1234A', validate: vehiclePlateError },
-  { key: 'mxAccidentNo', label: 'MX accident no' },
-  { key: 'orderId', label: 'Pitstop order ID' },
-  {
-    key: 'claimType',
-    label: 'Claim type',
-    type: 'select',
-    placeholder: 'Select claim type',
-    options: CLAIM_TYPES.map((c) => ({ value: c.value, label: c.label })),
-  },
-  {
-    key: 'section',
-    label: 'Group',
-    type: 'select',
-    options: sectionOptions('BACKLOG'),
-  },
-  { key: 'cce', label: 'CCE', type: 'lookup', lookup: 'cce', placeholder: 'Search CCE' },
-  // Picker value is stored in the column's existing text shape ("13/07/2026 0930HRS").
-  { key: 'dateOfAccident', label: 'Date and time of accident', type: 'datetime', toPayload: legacyDateTimeText },
-  { key: 'description', label: 'Accident description' },
-  { key: 'workshop', label: 'Workshop', type: 'lookup', lookup: 'workshop', placeholder: 'Search workshop' },
-  { key: 'customer', label: 'Customer', type: 'lookup', lookup: 'customer', placeholder: 'Search customer' },
-  { key: 'vehicleModel', label: 'Vehicle model' },
-  { key: 'dateInWs', label: 'Date in workshop', type: 'date' },
-  { key: 'estReadyDate', label: 'Est. ready date', type: 'date' },
-];
+type CountedOption = { label: string; value: string; count: number };
 
-function countedOptions(record: Record<string, number> = {}): { label: string; value: string; count: number }[] {
+function countedOptions(record: Record<string, number> = {}, label: (key: string) => string = (k) => k): CountedOption[] {
   return Object.entries(record)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, count]) => ({ label: k, value: k, count }));
+    .map(([k, count]) => ({ label: label(k), value: k, count }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 interface RegisterView {
   tab: AccidentTabKey;
+  otherTab: AccidentTabKey;
   register: AccidentRegister;
   tabLabel: string;
 }
@@ -84,154 +49,78 @@ interface RegisterView {
 function resolveRegisterView(rawTab: string | null): RegisterView {
   const tab: AccidentTabKey = rawTab !== null && isAccidentTabKey(rawTab) ? rawTab : 'backlog';
   const meta = REGISTER_TABS.find((t) => t.key === tab);
-  return { tab, register: meta?.db ?? 'BACKLOG', tabLabel: TAB_LABEL[tab] };
+  const otherTab = REGISTER_TABS.find((t) => t.key !== tab)?.key ?? 'repair-done';
+  return { tab, otherTab, register: meta?.db ?? 'BACKLOG', tabLabel: TAB_LABEL[tab] };
 }
 
 function headerDescription(statsLoading: boolean, total: number | undefined, tabLabel: string): string {
   return statsLoading ? 'Loading cases…' : `${(total ?? 0).toLocaleString('en-SG')} cases · ${tabLabel.toLowerCase()}`;
 }
 
-function hasAnyFilter(q: string, section: string, cce: string, claimType: string): boolean {
-  return Boolean(q.trim() || section || cce || claimType);
+/** Inline table edits are staged and flushed via SaveBar. */
+function useAccidentStaging(patchRow: (body: Record<string, string>) => Promise<void>) {
+  const staged = useStagedEdits({
+    queryKey: ['accidents'],
+    patchRow: (id, fields) => patchRow({ ...(fields as Record<string, string>), id }),
+    applyOptimistic: (old, id, field, value) => {
+      const o = old as AccidentsResponse | undefined;
+      if (!o?.data) return old;
+      return { ...o, data: o.data.map((r) => (r.id === id ? { ...r, [field]: value } : r)) };
+    },
+  });
+  useUnsavedGuard(staged.isDirty);
+  const { stage } = staged;
+  const onSave: AccidentSave = useCallback((id, field, value) => stage(id, field, value), [stage]);
+  return { ...staged, onSave };
+}
+
+function useFilterOptions(data: AccidentsResponse | undefined) {
+  // The API groups by CCE code (SHIRLEENCHIUXY); the filter shows the person's name.
+  const { name: personName } = usePeopleDirectory();
+  const stats = data?.stats;
+  const cceOptions = useMemo(() => countedOptions(stats?.byCce, personName), [stats, personName]);
+  const claimTypeOptions = useMemo(() => countedOptions(stats?.byClaimType, claimTypeLabel), [stats]);
+  return { cceOptions, claimTypeOptions };
 }
 
 function AccidentsInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { tab, register, tabLabel } = resolveRegisterView(searchParams.get('tab'));
-
-  const [q, setQ] = useState('');
-  const [section, setSection] = useState('');
-  const [cce, setCce] = useState('');
-  const [claimType, setClaimType] = useState('');
+  const { tab, otherTab, register, tabLabel } = resolveRegisterView(searchParams.get('tab'));
+  const [page, setPage] = usePageParam();
+  const filters = useAccidentFilters(() => { if (page !== 1) setPage(1); });
   const [createOpen, setCreateOpen] = useState(false);
-  const debouncedQ = useDebounced(q, 350);
 
   const handleTabChange = (next: AccidentTabKey) => {
     if (next === tab) return;
-    setQ('');
-    setSection('');
-    setCce('');
-    setClaimType('');
+    filters.reset();
+    // Replacing the query also drops ?page=.
     router.replace(`/accidents?tab=${next}`);
   };
 
-  const clearFilters = () => {
-    setQ('');
-    setSection('');
-    setCce('');
-    setClaimType('');
-  };
-
-  const { data, isLoading, isError, refetch } = useQuery<ApiResponse>({
-    queryKey: ['accidents', tab, debouncedQ.trim(), section, cce, claimType],
-    queryFn: async () => {
-      const params = new URLSearchParams({ tab });
-      if (debouncedQ.trim()) params.set('q', debouncedQ.trim());
-      if (section) params.set('section', section);
-      if (cce) params.set('cce', cce);
-      if (claimType) params.set('claimType', claimType);
-      const res = await fetch(`/api/accidents?${params}`);
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error((errJson as { error?: string }).error ?? `HTTP ${res.status}`);
-      }
-      let json: Partial<ApiResponse> & { error?: string } = {};
-      try {
-        json = await res.json();
-      } catch {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      if (!res.ok || !json.success || !json.data) throw new Error(json.error ?? `HTTP ${res.status}`);
-      return json as ApiResponse;
-    },
-  });
+  const { data, isLoading, isError, refetch } = useAccidentList(tab, filters);
+  const otherTotal = useTabTotal(otherTab);
+  const writes = useAccidentWrites();
+  const staging = useAccidentStaging(writes.patchRow);
+  const options = useFilterOptions(data);
 
   // Field-level edit grants — null while loading = don't grey (server enforces).
   const editableFields = useEditableFields('accidents');
   const { canCreate, canDo } = useModulePermissions('accidents');
-  const canEdit = useCallback(
-    (field: string) => editableFields === null || editableFields.has(field),
-    [editableFields],
-  );
+  const canEdit = useCallback((field: string) => editableFields === null || editableFields.has(field), [editableFields]);
 
-  // Inline edits are staged and flushed via SaveBar.
-  const { stage, isDirty, count, saving, error, save, discard } = useStagedEdits({
-    queryKey: ['accidents'],
-    patchRow: async (id, fields) => {
-      const res = await fetch('/api/accidents', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, ...fields }),
-      });
-      if (!res.ok) {
-        const errJson: { error?: string } = await res.json().catch(() => ({}));
-        throw new Error(errJson.error ?? `HTTP ${res.status}`);
-      }
-      const json: { success?: boolean; error?: string } = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
-    },
-    applyOptimistic: (old, id, field, value) => {
-      const o = old as ApiResponse | undefined;
-      if (!o?.data) return old;
-      return { ...o, data: o.data.map((r) => (r.id === id ? { ...r, [field]: value } : r)) };
-    },
-  });
-  useUnsavedGuard(isDirty);
-  const handleSave: AccidentSave = useCallback(
-    (id, field, value) => stage(id, field, value),
-    [stage],
-  );
-
-  // Lifecycle actions apply immediately (they move the case between groups /
-  // registers server-side) and then refresh both tabs.
-  const handleAction = useCallback(
-    async (id: string, action: AccidentAction) => {
-      const res = await fetch('/api/accidents', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, action }),
-      });
-      if (!res.ok) {
-        const errJson: { error?: string } = await res.json().catch(() => ({}));
-        throw new Error(errJson.error ?? `HTTP ${res.status}`);
-      }
-      const json: { success?: boolean; error?: string } = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
-      await queryClient.invalidateQueries({ queryKey: ['accidents'] });
-    },
-    [queryClient],
-  );
-
-  const rows = useMemo(() => data?.data ?? [], [data]);
+  const rows = useMemo(() => filterByKpi(data?.data ?? [], filters.kpi), [data, filters.kpi]);
   const stats = data?.stats;
   const statsLoading = isLoading && !data;
-  const hasActiveFilters = hasAnyFilter(q, section, cce, claimType);
-  const activeCount = statsLoading ? null : stats?.total;
-
-  // The API groups by CCE code (SHIRLEENCHIUXY); the filter shows the person's name.
-  const { name: personName } = usePeopleDirectory();
-  const cceOptions = useMemo(
-    () => countedOptions(stats?.byCce)
-      .map((o) => ({ ...o, label: personName(o.value) }))
-      .sort((a, b) => a.label.localeCompare(b.label)),
-    [stats, personName],
-  );
-  const claimTypeOptions = useMemo(() => countedOptions(stats?.byClaimType), [stats]);
+  const counts = { [tab]: statsLoading ? null : stats?.total ?? null, [otherTab]: otherTotal };
+  const openLog = canCreate ? () => setCreateOpen(true) : undefined;
 
   return (
     <Page>
       <PageHeader
         title="Accident"
         description={headerDescription(statsLoading, stats?.total, tabLabel)}
-        actions={
-          canCreate ? (
-            <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
-              Log accident
-            </Button>
-          ) : null
-        }
+        actions={openLog ? <Button variant="primary" size="md" onClick={openLog}>+ Log accident</Button> : null}
       />
 
       <CreateVehicleModal
@@ -248,44 +137,50 @@ function AccidentsInner() {
         stats={stats}
         loading={statsLoading}
         register={register}
-        section={section}
-        onSectionChip={(v) => setSection((prev) => (prev === v ? '' : v))}
-        onClearFilters={clearFilters}
+        section={filters.section}
+        kpi={filters.kpi}
+        onSectionChip={filters.toggleSection}
+        onKpiChip={filters.toggleKpi}
+        onClearFilters={filters.clear}
       />
 
-      <AccidentTabBar activeTab={tab} onTabChange={handleTabChange} activeCount={activeCount} />
+      <AccidentTabBar activeTab={tab} onTabChange={handleTabChange} counts={counts} />
 
       <AccidentFilters
         register={register}
-        q={q}
-        onQChange={setQ}
-        section={section}
-        onSectionChange={setSection}
-        cce={cce}
-        onCceChange={setCce}
-        claimType={claimType}
-        onClaimTypeChange={setClaimType}
-        cceOptions={cceOptions}
-        claimTypeOptions={claimTypeOptions}
-        hasActiveFilters={hasActiveFilters}
-        onClear={clearFilters}
+        q={filters.input}
+        onQChange={filters.onSearch}
+        onQClear={filters.clearSearch}
+        section={filters.section}
+        onSectionChange={filters.setSection}
+        cce={filters.cce}
+        onCceChange={filters.setCce}
+        claimType={filters.claimType}
+        onClaimTypeChange={filters.setClaimType}
+        cceOptions={options.cceOptions}
+        claimTypeOptions={options.claimTypeOptions}
+        hasActiveFilters={filters.hasActive}
+        onClear={filters.clear}
       />
 
       <AccidentRegisterBody
         phase={registerPhase(isError, statsLoading)}
         rows={rows}
-        hasActiveFilters={hasActiveFilters}
+        hasActiveFilters={filters.hasActive}
         onRetry={() => refetch()}
-        onClearFilters={clearFilters}
+        onClearFilters={filters.clear}
         register={register}
-        resetKey={[tab, debouncedQ.trim(), section, cce, claimType].join('|')}
-        onSave={handleSave}
-        onAction={handleAction}
+        page={page}
+        onPage={setPage}
+        onSave={staging.onSave}
+        onPatch={writes.patchCase}
+        onAction={writes.runAction}
         canEdit={canEdit}
         canDo={canDo}
+        onLog={openLog}
       />
 
-      <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
+      <SaveBar count={staging.count} saving={staging.saving} error={staging.error} onSave={staging.save} onDiscard={staging.discard} />
     </Page>
   );
 }

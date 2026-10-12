@@ -90,7 +90,7 @@ export const MANAGEMENT_MONEY_REPORTS: ReportDef[] = [
   {
     key: 'incentives-by-driver',
     group: 'management',
-    label: 'Incentives by Driver',
+    label: 'Incentive Totals by Driver and Status',
     description: 'Ledger totals per driver, split by status, for the range.',
     // By Status is PENDING / APPROVED / PAID — a handful of slices that do sum
     // to the ledger total, so a donut is honest here.

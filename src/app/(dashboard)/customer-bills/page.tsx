@@ -1,5 +1,6 @@
 'use client';
 
+import { RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import Page from '@/components/ui/Page';
@@ -252,19 +253,14 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                 return (
                   <tr
                     key={b.id}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`Open bill ${b.billRef} for ${b.customerName}`}
-                    onClick={() => onRowClick(b)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onRowClick(b);
-                      }
-                    }}
-                    className="border-b border-neutral-50 cursor-pointer hover:bg-amber-50/40 focus-visible:bg-amber-50/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal transition-colors"
+                    {...rowClickProps(() => onRowClick(b))}
+                    className="border-b border-neutral-50 cursor-pointer hover:bg-amber-50/40 transition-colors"
                   >
-                    <td className="px-4 py-3 font-bold text-primary-accessible whitespace-nowrap">{b.billRef}</td>
+                    <td className="px-4 py-3 font-bold text-primary-accessible whitespace-nowrap">
+                      <RowOpenButton onOpen={() => onRowClick(b)} label={`bill ${b.billRef} for ${b.customerName}`}>
+                        {b.billRef}
+                      </RowOpenButton>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-neutral-700">{b.customerName}</div>
                       <div className="text-xs tabular-nums text-neutral-400">{b.customerCode}</div>

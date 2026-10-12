@@ -99,6 +99,30 @@ export const CLAIM_TYPES = [
   { value: 'NC', label: 'NC — No Claim' },
 ] as const;
 
+/** Spelled-out claim type names (sentence case) — what the UI shows instead of the code. */
+const CLAIM_TYPE_NAMES: Record<string, string> = {
+  OD: 'Own damage',
+  TP: 'Third party',
+  R: 'Repair',
+  RO: 'Repair only',
+  MS: 'Mutual settlement',
+  WS: 'Windscreen',
+  NR: 'Non reporting',
+  NC: 'No claim',
+};
+
+/** "OD" → "Own damage"; unknown free text shows as stored; blank → ''. */
+export function claimTypeLabel(claim: string | null | undefined): string {
+  const text = (claim ?? '').trim();
+  return CLAIM_TYPE_NAMES[text.toUpperCase()] ?? text;
+}
+
+/** Select options: the code is stored, the name is shown. */
+export const CLAIM_TYPE_OPTIONS: { value: string; label: string }[] = CLAIM_TYPES.map((c) => ({
+  value: c.value,
+  label: claimTypeLabel(c.value),
+}));
+
 export function claimTypeTone(claim: string | null | undefined): SectionMeta['tone'] {
   const t = (claim ?? '').trim().toUpperCase();
   if (t.startsWith('TP')) return 'danger';

@@ -53,5 +53,16 @@ export const quotationsHeaderDescription = (total: number, pages: number): strin
 export const notPermitted = (allowed: boolean): string | undefined =>
   (allowed ? undefined : 'Not permitted for your role');
 
+/** Status filter: "Pending approval" (draft + sent, server-side) first, then each stored status. */
+export const STATUS_FILTER_OPTIONS = [
+  { label: 'All statuses', value: '' },
+  { label: 'Pending approval', value: 'pending_approval' },
+  { label: 'Draft', value: 'draft' },
+  { label: 'Sent', value: 'sent' },
+  { label: 'Approved', value: 'approved' },
+  { label: 'Rejected', value: 'rejected' },
+  { label: 'Expired', value: 'expired' },
+];
+
 /** Quotations still awaiting a decision. */
 export const isPendingStatus = (status: string): boolean => ['draft', 'sent'].includes(status);

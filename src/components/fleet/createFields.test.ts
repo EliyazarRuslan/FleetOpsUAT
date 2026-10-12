@@ -22,4 +22,10 @@ describe('createPayload', () => {
       when: 'x2026-07-13T09:30',
     });
   });
+
+  it('mirrors one field into the other API keys it feeds', () => {
+    const fields: CreateFieldDef[] = [{ key: 'vehicleType', label: 'Vehicle type', mirrorTo: ['typeOfVehicle'] }];
+    expect(createPayload(fields, { vehicleType: 'PV' })).toEqual({ vehicleType: 'PV', typeOfVehicle: 'PV' });
+    expect(createPayload(fields, { vehicleType: '' })).toEqual({});
+  });
 });

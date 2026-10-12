@@ -9,6 +9,7 @@ import {
   MONTH_PATTERN,
   monthEnd,
   monthStart,
+  countsAsOpen,
   type CalendarDay,
 } from '@/app/(dashboard)/command-center/_lib/calendar';
 import { countsTowardBoard, laneOf } from '@/app/(dashboard)/command-center/_lib/boardCounts';
@@ -22,6 +23,8 @@ import { countsTowardBoard, laneOf } from '@/app/(dashboard)/command-center/_lib
  * guard in ../route.ts). A day with five cancellations is an empty day, not a
  * busy one. The cancelled count is still reported under `statuses` so the cell
  * can show it. `total` therefore equals `statuses.completed + statuses.outstanding`.
+ * `statuses.open` (additive) counts jobs still to do — see `countsAsOpen` — and
+ * drives the calendar's "still open on a past day" flag.
  *
  * Days with no jobs at all are omitted; the client fills the grid.
  */
@@ -33,7 +36,7 @@ const querySchema = z.object({
 interface DayAccumulator {
   total: number;
   bySlot: Record<string, number>;
-  statuses: { completed: number; outstanding: number; cancelled: number };
+  statuses: { completed: number; outstanding: number; cancelled: number; open: number };
 }
 
 export async function GET(request: NextRequest) {
@@ -78,7 +81,7 @@ export async function GET(request: NextRequest) {
 
       let acc = byDate.get(date);
       if (!acc) {
-        acc = { total: 0, bySlot: {}, statuses: { completed: 0, outstanding: 0, cancelled: 0 } };
+        acc = { total: 0, bySlot: {}, statuses: { completed: 0, outstanding: 0, cancelled: 0, open: 0 } };
         byDate.set(date, acc);
       }
 
@@ -90,6 +93,7 @@ export async function GET(request: NextRequest) {
       acc.bySlot[slot] = (acc.bySlot[slot] ?? 0) + count;
       if (status === 'COMPLETED') acc.statuses.completed += count;
       else acc.statuses.outstanding += count;
+      if (countsAsOpen(status, slot)) acc.statuses.open += count;
     }
 
     const days: CalendarDay[] = [...byDate.entries()]

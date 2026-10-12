@@ -3,60 +3,52 @@
 import { Fragment, useMemo, useState } from 'react';
 import SortableTableHead from '@/components/ui/SortableTableHead';
 import TablePager from '@/components/ui/TablePager';
-import { PLATE_COL, TD, rowClickProps, usePagedRows, visibleColumns } from '@/components/ui/table';
-import { REGISTER_SECTIONS, type AccidentAction, type AccidentRegister } from '@/lib/accidentCases';
+import { DEFAULT_PAGE_SIZE, PLATE_COL, TD, paginate, rowClickProps, visibleColumns } from '@/components/ui/table';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
+import { REGISTER_SECTIONS, type AccidentRegister } from '@/lib/accidentCases';
+import AccidentCaseDrawer from './AccidentCaseDrawer';
 import AccidentGroupBand from './AccidentGroupBand';
 import AccidentMobileList from './AccidentMobileList';
-import AccidentRowDetail, { type AccidentRowDetailProps } from './AccidentRowDetail';
 import { VehicleCell } from './AccidentCells';
 import { buildColumns, type AccidentColumn } from './accidentColumns';
 import { groupRows, hasSeveralGroups, nextSort, orderRows, type AccidentGroup, type SortState } from './accidentTableModel';
+import type { AccidentPatch } from './useAccidentEdits';
+import type { AccidentActionRunner } from './useAccidentLifecycle';
 import type { AccidentRow, AccidentSave } from './types';
 
 interface GroupedAccidentTableProps {
   rows: AccidentRow[];
   register: AccidentRegister;
-  /** Changes when the result set changes (tab, search, filters) — sends paging back to page 1. */
-  resetKey?: string;
+  /** 1-based page (the page keeps it in the URL and resets it when filters change). */
+  page: number;
+  onPage: (page: number) => void;
+  /** Staged inline table edits (flushed by the page's SaveBar). */
   onSave?: AccidentSave;
-  onAction?: (id: string, action: AccidentAction) => Promise<void>;
+  /** Case drawer Save: one PATCH with the changed fields. */
+  onPatch: AccidentPatch;
+  onAction?: AccidentActionRunner;
   /** Field-level edit grants — omit / always-true when not gating. */
   canEdit?: (field: string) => boolean;
   /** Action grants for the lifecycle buttons — omit / always-true when not gating. */
   canDo?: (action: string) => boolean;
 }
 
-type DetailProps = Omit<AccidentRowDetailProps, 'row'>;
+const ALWAYS = () => true;
 
-const ALWAYS_EDITABLE = () => true;
-const ALWAYS_PERMITTED = () => true;
-
-function DesktopRow({ row, cols, expanded, onToggle, detail }: { row: AccidentRow; cols: AccidentColumn[]; expanded: boolean; onToggle: () => void; detail: DetailProps }) {
+function DesktopRow({ row, cols, selected, onOpen }: { row: AccidentRow; cols: AccidentColumn[]; selected: boolean; onOpen: () => void }) {
   return (
-    <>
-      <tr
-        className={`cursor-pointer transition-colors ${expanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
-        {...rowClickProps(onToggle)}
-      >
-        <td className={`${TD} ${PLATE_COL}`}>
-          <VehicleCell row={row} expanded={expanded} onToggle={onToggle} />
+    <tr className={`cursor-pointer transition-colors ${selected ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`} {...rowClickProps(onOpen)}>
+      <td className={`${TD} ${PLATE_COL}`}>
+        <VehicleCell row={row} onOpen={onOpen} />
+      </td>
+      {cols.map((c) => (
+        // Cells truncate their own text (TruncCell / capped editors), so the
+        // columns can shrink to fit the card instead of forcing nowrap widths.
+        <td key={c.key} className={`${TD} text-neutral-600 ${c.className ?? ''}`}>
+          {c.render(row)}
         </td>
-        {cols.map((c) => (
-          // Cells truncate their own text (TruncCell / capped editors), so the
-          // columns can shrink to fit the card instead of forcing nowrap widths.
-          <td key={c.key} className={`${TD} text-neutral-600 ${c.className ?? ''}`}>
-            {c.render(row)}
-          </td>
-        ))}
-      </tr>
-      {expanded && (
-        <tr>
-          <td colSpan={cols.length + 1} className="p-0" onClick={(e) => e.stopPropagation()}>
-            <AccidentRowDetail row={row} {...detail} />
-          </td>
-        </tr>
-      )}
-    </>
+      ))}
+    </tr>
   );
 }
 
@@ -66,14 +58,13 @@ interface DesktopTableProps {
   showBands: boolean;
   collapsed: ReadonlySet<string>;
   onToggleGroup: (key: string) => void;
-  expandedId: string | null;
-  onToggleRow: (id: string) => void;
+  selectedId: string | null;
+  onOpenRow: (id: string) => void;
   sort: SortState | null;
   onSort: (field: keyof AccidentRow) => void;
-  detail: DetailProps;
 }
 
-function DesktopTable({ groups, cols, showBands, collapsed, onToggleGroup, expandedId, onToggleRow, sort, onSort, detail }: DesktopTableProps) {
+function DesktopTable({ groups, cols, showBands, collapsed, onToggleGroup, selectedId, onOpenRow, sort, onSort }: DesktopTableProps) {
   return (
     <div className="crm-list-table rt-scroll hidden md:block">
       <table className="w-full text-sm">
@@ -90,10 +81,9 @@ function DesktopTable({ groups, cols, showBands, collapsed, onToggleGroup, expan
                     </td>
                   </tr>
                 )}
-                {open &&
-                  group.rows.map((r) => (
-                    <DesktopRow key={r.id} row={r} cols={cols} expanded={expandedId === r.id} onToggle={() => onToggleRow(r.id)} detail={detail} />
-                  ))}
+                {open && group.rows.map((r) => (
+                  <DesktopRow key={r.id} row={r} cols={cols} selected={selectedId === r.id} onOpen={() => onOpenRow(r.id)} />
+                ))}
               </Fragment>
             );
           })}
@@ -103,40 +93,44 @@ function DesktopTable({ groups, cols, showBands, collapsed, onToggleGroup, expan
   );
 }
 
-/**
- * Accident register table: rows grouped by section (group bars only when the
- * result spans more than one section), sortable inside each group, paged at
- * 50, with all-empty columns hidden. Rows expand into the editable detail.
- */
-export default function GroupedAccidentTable({ rows, register, resetKey = '', onSave, onAction, canEdit = ALWAYS_EDITABLE, canDo = ALWAYS_PERMITTED }: GroupedAccidentTableProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+function useCollapsedGroups() {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [sort, setSort] = useState<SortState | null>(null);
-
-  const allCols = useMemo(() => buildColumns(register, onSave, canEdit), [register, onSave, canEdit]);
-  const cols = useMemo(() => visibleColumns(allCols, rows), [allCols, rows]);
-  const ordered = useMemo(() => orderRows(rows, sort, REGISTER_SECTIONS[register]), [rows, sort, register]);
-  const paged = usePagedRows(ordered, `${register}|${resetKey}`);
-  const groups = useMemo(() => groupRows(paged.rows, ordered), [paged.rows, ordered]);
-  const showBands = hasSeveralGroups(rows);
-
-  const toggleGroup = (key: string) => {
+  const toggle = (key: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
-  };
-  const toggleRow = (id: string) => setExpandedId((prev) => (prev === id ? null : id));
-  const detail: DetailProps = { onSave, onAction, canEdit, canDo };
-  const shared = { groups, showBands, collapsed, onToggleGroup: toggleGroup, expandedId, onToggleRow: toggleRow, detail };
+  return [collapsed, toggle] as const;
+}
+
+/**
+ * Accident register table: rows grouped by section (group bars only when the
+ * result spans more than one section), sortable inside each group, paged at
+ * 50, with all-empty columns hidden. A row opens the case drawer.
+ */
+export default function GroupedAccidentTable({ rows, register, page, onPage, onSave, onPatch, onAction, canEdit = ALWAYS, canDo = ALWAYS }: GroupedAccidentTableProps) {
+  // Looked up from the live rows, so the drawer closes once a case leaves this view.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [collapsed, toggleGroup] = useCollapsedGroups();
+  const [sort, setSort] = useState<SortState | null>(null);
+  const { name: personName } = usePeopleDirectory();
+
+  const allCols = useMemo(() => buildColumns(register, onSave, canEdit, personName), [register, onSave, canEdit, personName]);
+  const cols = useMemo(() => visibleColumns(allCols, rows), [allCols, rows]);
+  const ordered = useMemo(() => orderRows(rows, sort, REGISTER_SECTIONS[register]), [rows, sort, register]);
+  const paged = paginate(ordered, page, DEFAULT_PAGE_SIZE);
+  const groups = useMemo(() => groupRows(paged.rows, ordered), [paged.rows, ordered]);
+  const selected = rows.find((r) => r.id === selectedId) ?? null;
+  const shared = { groups, showBands: hasSeveralGroups(rows), collapsed, onToggleGroup: toggleGroup, selectedId, onOpenRow: setSelectedId };
 
   return (
     <div className="card overflow-hidden">
       <DesktopTable {...shared} cols={cols} sort={sort} onSort={(field) => setSort((prev) => nextSort(prev, field))} />
-      <AccidentMobileList {...shared} />
-      <TablePager page={paged.page} pageCount={paged.pageCount} onPage={paged.setPage} total={paged.total} pageSize={paged.pageSize} label="cases" />
+      <AccidentMobileList {...shared} personName={personName} />
+      <TablePager page={paged.page} pageCount={paged.pageCount} onPage={onPage} total={ordered.length} pageSize={DEFAULT_PAGE_SIZE} label="cases" />
+      <AccidentCaseDrawer row={selected} onClose={() => setSelectedId(null)} onPatch={onPatch} onAction={onAction} canEdit={canEdit} canDo={canDo} />
     </div>
   );
 }

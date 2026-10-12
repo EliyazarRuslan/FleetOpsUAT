@@ -2,9 +2,10 @@
 
 import { useId, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import TablePager from '@/components/ui/TablePager';
+import Pagination from '@/components/ui/Pagination';
 import { PLATE_COL, PlateCell, TD, TH, TruncCell, usePagedRows } from '@/components/ui/table';
 import { fmtDateTime } from '@/lib/format/date';
+import { fmtInt, plural } from '@/lib/format/number';
 import type { UtilizationReport, UtilizationVehicle } from '@/server/utilization';
 import { foStatus, PAGE_SIZE } from './utilization.helpers';
 
@@ -76,7 +77,7 @@ function ConflictsTable({ conflicts }: { conflicts: UtilizationVehicle[] }) {
           </tbody>
         </table>
       </div>
-      <TablePager page={paged.page} pageCount={paged.pageCount} onPage={paged.setPage} total={paged.total} pageSize={paged.pageSize} label="conflicts" />
+      <Pagination page={paged.page} pageCount={paged.pageCount} onPage={paged.setPage} total={paged.total} pageSize={paged.pageSize} noun="conflict" />
     </>
   );
 }
@@ -85,12 +86,12 @@ export function ConflictsBanner({ conflicts }: { conflicts: UtilizationVehicle[]
   const [open, setOpen] = useState(false);
   const tableId = useId();
   if (conflicts.length === 0) return null;
-  const noun = conflicts.length > 1 ? 'conflicts' : 'conflict';
+  const noun = plural(conflicts.length, 'conflict');
   return (
     <section className="card border-amber-200 bg-amber-50/70 px-4 py-2.5 text-sm text-amber-800" aria-label="Status conflicts">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="min-w-0 flex-1">
-          <span className="font-semibold tabular-nums">{conflicts.length} {noun}:</span> MX shows hired and FleetOps
+          <span className="font-semibold tabular-nums">{fmtInt(conflicts.length)} {noun}:</span> MX shows hired and FleetOps
           shows the vehicle out. Counted once, but ops should reconcile these.
         </p>
         <DisclosureButton open={open} onToggle={() => setOpen((v) => !v)} controls={tableId}>
@@ -107,11 +108,11 @@ export function ConflictsBanner({ conflicts }: { conflicts: UtilizationVehicle[]
 /* ── Unknown plates — excluded from every count ───────────────────────────── */
 export function UnknownPlatesBanner({ unknownPlates }: { unknownPlates: UtilizationReport['unknownPlates'] }) {
   if (unknownPlates.length === 0) return null;
-  const noun = unknownPlates.length > 1 ? 'plates' : 'plate';
+  const noun = plural(unknownPlates.length, 'plate');
   return (
     <div role="status" className="card border-red-200 bg-red-50/60 px-4 py-2.5 text-sm text-red-700">
       <p>
-        <span className="font-semibold tabular-nums">{unknownPlates.length} FleetOps replacement {noun}</span> not in
+        <span className="font-semibold tabular-nums">{fmtInt(unknownPlates.length)} FleetOps replacement {noun}</span> not in
         the MX eligible fleet. Excluded from every count; fix the plate or the MX asset record.
       </p>
       <ul className="mt-2 flex flex-wrap gap-1.5">

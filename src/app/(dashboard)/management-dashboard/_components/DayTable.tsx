@@ -63,7 +63,8 @@ export default function DayTable({ buckets, jobsByBucket }: Props) {
   if (buckets.length === 0) return <EmptyState compact bare title="No jobs in this window" />;
 
   return (
-    <div className="max-h-[420px] overflow-auto">
+    // No inner height cap: an opened period grows the page instead of scrolling inside the card.
+    <div className="overflow-x-auto">
       <table className="w-full border-collapse" aria-label={dayTableAria(buckets)}>
         <thead className="dash-sticky-head sticky top-0 z-10">
           <tr>

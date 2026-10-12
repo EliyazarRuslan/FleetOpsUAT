@@ -4,11 +4,11 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import CaseSection from '@/components/ui/case/CaseSection';
 import CaseHistory from '@/components/ui/case/CaseHistory';
 import type { CaseField } from '@/components/ui/case/caseFields';
-import { fromRunnerEvents, mergeHistory } from '@/components/ui/case/historyEvents';
 import CompletedJobPhotos from './CompletedJobPhotos';
 import CompletedJobExpenses from './CompletedJobExpenses';
 import { fmtDate, fmtDateTime } from '@/lib/format/date';
-import { DASH, eventLabel, moneyOrDash, slotLabel } from './completedJobDetail.format';
+import { DASH, moneyOrDash, slotLabel } from './completedJobDetail.format';
+import { completedJobHistory } from './completedJobHistory';
 import type { DetailData, JobDetail, ReportSnapshot, Submission } from './completedJobDetail.types';
 
 const badge = (status: string | null) => (status ? <StatusBadge status={status} size="sm" /> : null);
@@ -93,7 +93,7 @@ export default function CompletedJobDetailSections({ data, job }: { data: Detail
       )}
       <CaseHistory
         title="History"
-        events={mergeHistory(fromRunnerEvents(data.events, eventLabel))}
+        events={completedJobHistory(data)}
         emptyText="No runner check-in history recorded."
       />
     </>

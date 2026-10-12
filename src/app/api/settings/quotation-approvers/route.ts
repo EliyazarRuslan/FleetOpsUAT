@@ -69,6 +69,19 @@ export async function POST(request: NextRequest) {
     }
 
     const pool = await getPool();
+    // Service / test logins are never people — the picker hides them, and the
+    // API refuses them so a crafted request can't route quotations to one.
+    const person = await pool.request()
+      .input('uid', sql.Int, parsed.data.userId)
+      .query<{ email: string; full_name: string | null }>('SELECT email, full_name FROM users WHERE id = @uid');
+    const target = person.recordset[0];
+    if (!target) {
+      return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 });
+    }
+    if (isServiceAccount({ email: target.email, name: target.full_name })) {
+      return NextResponse.json({ success: false, error: 'Service and test accounts cannot be approvers' }, { status: 400 });
+    }
+
     const exists = await pool.request()
       .input('uid', sql.Int, parsed.data.userId)
       .query('SELECT 1 FROM fc_quotation_approvers WHERE user_id = @uid');

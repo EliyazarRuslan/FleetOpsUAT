@@ -7,15 +7,15 @@ import { TAB_LABEL } from './accidentLabels';
 interface AccidentTabBarProps {
   activeTab: AccidentTabKey;
   onTabChange: (tab: AccidentTabKey) => void;
-  /** Total for the active tab only — avoids stale cross-tab counts. */
-  activeCount?: number | null;
+  /** Register totals per tab (null while loading) — both tabs show a count. */
+  counts: Partial<Record<AccidentTabKey, number | null>>;
 }
 
-export default function AccidentTabBar({ activeTab, onTabChange, activeCount }: AccidentTabBarProps) {
+export default function AccidentTabBar({ activeTab, onTabChange, counts }: AccidentTabBarProps) {
   const items = REGISTER_TABS.map((tab) => ({
     id: tab.key,
     label: TAB_LABEL[tab.key],
-    count: tab.key === activeTab && activeCount != null ? activeCount : undefined,
+    count: counts[tab.key] ?? undefined,
   }));
   return <Tabs items={items} value={activeTab} onChange={onTabChange} ariaLabel="Accident registers" />;
 }

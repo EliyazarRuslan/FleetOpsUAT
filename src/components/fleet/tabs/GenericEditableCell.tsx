@@ -2,12 +2,22 @@
 
 import { useCallback, useState } from 'react';
 import { toISODate } from '@/lib/dateField';
+import Select from '@/components/ui/Select';
 import GenericCellDisplay from './GenericCellDisplay';
 import type { ColumnDef } from './genericFleetTypes';
 
 type SaveFn = (id: string, key: string, val: string) => void;
 
-const EDIT_INPUT = 'w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-sm outline-none focus:ring-1 focus:ring-amber-400';
+const EDIT_INPUT = 'w-full rounded border border-[var(--color-primary)] bg-white px-1 py-0.5 text-sm outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30';
+
+/** Edit affordance: a pencil that appears on row hover / keyboard focus. */
+function PencilIcon() {
+  return (
+    <svg className="size-3 shrink-0 text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+      <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+    </svg>
+  );
+}
 
 function hasValue(column: ColumnDef, value: unknown): boolean {
   if (column.kind === 'cce') return true; // CceText draws its own "Unassigned"
@@ -88,11 +98,13 @@ export default function GenericEditableCell({ value, column, rowId, onSave, disa
     return (
       <button
         type="button"
-        className="interactive -mx-1 inline-block max-w-full min-w-[2rem] cursor-pointer rounded px-1 text-left transition-colors hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="group interactive -mx-1 inline-flex max-w-full min-w-[2rem] cursor-pointer items-center gap-1 rounded px-1 text-left transition-colors hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
         onClick={() => { setDraft(String(value ?? '')); setEditing(true); }}
         aria-label={`Edit ${column.label}`}
+        title="Click to edit"
       >
-        <Resting column={column} value={value} />
+        <span className="min-w-0"><Resting column={column} value={value} /></span>
+        <PencilIcon />
       </button>
     );
   }
@@ -102,11 +114,18 @@ export default function GenericEditableCell({ value, column, rowId, onSave, disa
   }
 
   if (column.type === 'select' && column.options) {
+    const current = String(value ?? '');
     return (
-      <select ref={(el) => { el?.focus(); }} aria-label={`Edit ${column.label}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} className={EDIT_INPUT}>
-        <option value="">—</option>
-        {column.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-      </select>
+      <Select
+        aria-label={`Edit ${column.label}`}
+        selectSize="compact"
+        value={current}
+        options={[{ value: '', label: '—' }, ...column.options.map((opt) => ({ value: opt, label: opt }))]}
+        onChange={(e) => {
+          if (e.target.value !== current) onSave(rowId, column.key, e.target.value);
+          setEditing(false);
+        }}
+      />
     );
   }
 

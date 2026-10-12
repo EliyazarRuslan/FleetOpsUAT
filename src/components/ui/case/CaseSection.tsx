@@ -30,6 +30,13 @@ function FieldEditor({ field, edit }: { field: CaseField; edit: CaseEditApi }) {
   const label = field.label ?? fieldLabel(field.key);
   const value = edit.draft[field.key] ?? '';
   const onChange = (next: string) => edit.set(field.key, next);
+  if (field.edit?.render) {
+    return (
+      <div className={cn('min-w-0', field.wide && 'col-span-full')}>
+        {field.edit.render({ id, label, value, onChange, disabled: edit.saving })}
+      </div>
+    );
+  }
   return (
     <div className={cn('min-w-0', field.wide && 'col-span-full')}>
       <label htmlFor={id} className="label-th">{label}</label>

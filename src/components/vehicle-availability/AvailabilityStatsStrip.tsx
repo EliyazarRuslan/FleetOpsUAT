@@ -1,16 +1,17 @@
 'use client';
 
 import StatStrip from '@/components/ui/stat/StatStrip';
-import { normalizeStatusKey } from './helpers';
+import { statusKey } from './statusVocabulary';
 import type { AvailabilityStats, TabKey } from './types';
 
 interface AvailabilityStatsStripProps {
   stats?: AvailabilityStats;
   loading: boolean;
   tab: TabKey;
+  /** Active status filter key (statusKey). */
   status: string;
   category: string;
-  onStatusChip: (rawStatus: string) => void;
+  onStatusChip: (statusKey: string) => void;
   onCategoryChip: (rawCategory: string) => void;
   onClearFilters: () => void;
   /** Long Term only: rows with contract end past-due or within 90 days. */
@@ -30,12 +31,13 @@ interface Chip {
 
 const DISPOSAL_KEYS = new Set(['confirmed to dispose', 'reserved for disposal', 'pending dealer collection']);
 
-function findRawKey(record: Record<string, number>, normalized: string): string | null {
-  return Object.keys(record).find((k) => normalizeStatusKey(k) === normalized) ?? null;
+/** Count for one status key — every stored spelling summed ("LT" + "Long Term"). */
+function countFor(record: Record<string, number>, key: string): number {
+  return sumWhere(record, (k) => k === key);
 }
 
-function sumWhere(record: Record<string, number>, predicate: (normalizedKey: string) => boolean): number {
-  return Object.entries(record).reduce((acc, [k, v]) => (predicate(normalizeStatusKey(k)) ? acc + v : acc), 0);
+function sumWhere(record: Record<string, number>, predicate: (key: string) => boolean): number {
+  return Object.entries(record).reduce((acc, [k, v]) => (predicate(statusKey(k)) ? acc + v : acc), 0);
 }
 
 export default function AvailabilityStatsStrip({
@@ -53,14 +55,14 @@ export default function AvailabilityStatsStrip({
   const byCategory = stats?.byCategory ?? {};
   const total = stats?.total ?? 0;
 
-  const statusChip = (label: string, normalized: string): Chip => {
-    const rawKey = findRawKey(byStatus, normalized);
+  const statusChip = (label: string, key: string): Chip => {
+    const value = countFor(byStatus, key);
     return {
       label,
-      value: rawKey ? byStatus[rawKey] : 0,
+      value,
       tone: 'neutral',
-      onClick: rawKey ? () => onStatusChip(rawKey) : undefined,
-      active: rawKey != null && status === rawKey,
+      onClick: value > 0 ? () => onStatusChip(key) : undefined,
+      active: status === key,
     };
   };
 
@@ -97,7 +99,8 @@ export default function AvailabilityStatsStrip({
       ...Object.keys(byCategory)
         .sort()
         .map((pool): Chip => ({
-          label: pool,
+          // Category chips say so, so "ShortTerm Pool" never reads as a status.
+          label: `Category · ${pool}`,
           value: byCategory[pool],
           tone: 'neutral',
           onClick: () => onCategoryChip(pool),
@@ -105,10 +108,9 @@ export default function AvailabilityStatsStrip({
         })),
     ];
   } else {
-    const onHire = findRawKey(byStatus, 'lt');
     chips = [
-      { label: 'Total', value: total, tone: 'neutral' },
-      { label: 'On hire', value: onHire ? byStatus[onHire] : 0, tone: 'neutral' },
+      { label: 'Total', value: total, tone: 'neutral', onClick: onClearFilters },
+      { ...statusChip('Long term', 'long term'), label: 'On hire (long term)' },
       { label: 'Ending within 90 days', value: endingSoon ?? 0, tone: 'danger' },
     ];
   }

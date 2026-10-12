@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import type { RosterDay, RosterDayInput } from '@/lib/breakdownRoster/types';
+import { doubleBookings, type DoubleBooking } from '@/lib/breakdownRoster/validation';
 import { apiFetch, errorMessage, jsonInit } from './api';
 import { EMPTY_DRAFT, draftCount, draftToDayInputs, setDraftCell, type RosterDraft } from './rosterDraft';
 import { QK_ROSTER, type RosterField, type RosterMonthData } from './rosterTypes';
@@ -25,6 +26,8 @@ export interface RosterEditor {
   count: number;
   dirty: boolean;
   saving: boolean;
+  /** Changed dates where one person holds two slots — Save is blocked until fixed. */
+  conflicts: DoubleBooking[];
   start: () => void;
   setCell: (date: string, field: RosterField, value: string) => void;
   /** Leave edit mode and drop the draft (callers confirm first when dirty). */
@@ -68,10 +71,12 @@ export function useRosterEditor(month: string): RosterEditor {
     setSession((prev) => (prev?.month === month ? { month, draft: setDraftCell(prev.draft, date, field, value, original) } : prev));
   };
 
+  const conflicts = count > 0 ? doubleBookings(draftToDayInputs(draft, savedDays())) : [];
+
   const submit = () => {
     const inputs = draftToDayInputs(draft, savedDays());
     if (inputs.length === 0) setSession(null);
-    else save.mutate(inputs);
+    else if (doubleBookings(inputs).length === 0) save.mutate(inputs);
   };
 
   const leave = () => {
@@ -86,6 +91,7 @@ export function useRosterEditor(month: string): RosterEditor {
     count,
     dirty: count > 0,
     saving: save.isPending,
+    conflicts,
     start: () => setSession({ month, draft: EMPTY_DRAFT }),
     setCell,
     discard: () => setSession(null),

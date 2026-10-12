@@ -5,15 +5,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
+import SearchInput from '@/components/ui/SearchInput';
+import { useSearchQuery } from '@/hooks/useSearchQuery';
 import ExportButton from '@/components/ui/ExportButton';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 import TablePager from '@/components/ui/TablePager';
 import { toast } from '@/components/ui/Toast';
 import { jobCountLabel } from './_lib/format';
 import type { CompletedRecovery, CompletedRecoveryResponse } from './_lib/types';
 import { RecoveryCards, RecoveryTable } from './_components/RecoveryRows';
+import CompletedCaseDrawer from './_components/CompletedCaseDrawer';
 
 /** Server page size for /api/recoveries/completed. */
 const PAGE_SIZE = 100;
@@ -77,7 +81,7 @@ interface ResultsProps {
 }
 
 function Results({ rows, searching, onReopen, reopening }: ResultsProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   if (rows.length === 0) {
     return (
       <EmptyState
@@ -87,27 +91,30 @@ function Results({ rows, searching, onReopen, reopening }: ResultsProps) {
       />
     );
   }
-  const props = {
-    rows,
-    expandedId,
-    onToggle: (id: string) => setExpandedId((current) => (current === id ? null : id)),
-    onReopen,
-    reopening,
-  };
+  const props = { rows, openId, onOpen: setOpenId };
   return (
     <>
       <RecoveryCards {...props} />
       <RecoveryTable {...props} />
+      <CompletedCaseDrawer row={rows.find((r) => r.id === openId) ?? null} onClose={() => setOpenId(null)} onReopen={onReopen} reopening={reopening} />
     </>
   );
 }
 
-function FilterBar({ filters, onChange }: { filters: Filters; onChange: (next: Filters) => void }) {
+interface SearchBox {
+  input: string;
+  onChange: (text: string) => void;
+  clear: () => void;
+}
+
+function FilterBar({ filters, search, onChange }: { filters: Filters; search: SearchBox; onChange: (next: Filters) => void }) {
   return (
     <div className="card flex flex-wrap items-end gap-3 p-3">
-      <Input
-        value={filters.q}
-        onChange={(e) => onChange({ ...filters, q: e.target.value })}
+      <SearchInput
+        inputSize="md"
+        value={search.input}
+        onChange={(e) => search.onChange(e.target.value)}
+        onClear={search.clear}
         placeholder="Search vehicle, job ref, company, SRT, workshop…"
         aria-label="Search completed recoveries"
         className="w-full sm:w-80"
@@ -141,13 +148,16 @@ function FilterBar({ filters, onChange }: { filters: Filters; onChange: (next: F
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function RecoveryCompletedPage() {
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [dates, setDates] = useState<Filters>(NO_FILTERS);
   const [page, setPage] = useState(1);
+  // A new search starts back on page 1.
+  const search = useSearchQuery({ delay: 350, onCommit: () => setPage(1) });
+  const filters: Filters = { ...dates, q: search.query };
   const reopen = useReopen();
   const { canDo } = useModulePermissions('recovery-completed');
   const canExport = canDo('export');
 
-  const { data, isLoading, isError, error } = useQuery<CompletedRecoveryResponse, Error>({
+  const { data, isLoading, isError, error, refetch } = useQuery<CompletedRecoveryResponse, Error>({
     queryKey: ['recovery-completed', filters, page],
     queryFn: () => fetchCompleted(filters, page),
   });
@@ -172,8 +182,9 @@ export default function RecoveryCompletedPage() {
 
       <FilterBar
         filters={filters}
+        search={search}
         onChange={(next) => {
-          setFilters(next);
+          setDates(next);
           setPage(1);
         }}
       />
@@ -181,7 +192,7 @@ export default function RecoveryCompletedPage() {
       {isLoading ? (
         <div className="flex justify-center py-16"><Spinner size="lg" /></div>
       ) : isError ? (
-        <EmptyState bare tone="error" title="Could not load" description={error.message} />
+        <ErrorState bare what="completed recovery jobs" error={error} onRetry={() => refetch()} />
       ) : (
         <div>
           <Results

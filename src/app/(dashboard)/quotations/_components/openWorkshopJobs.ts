@@ -3,6 +3,8 @@ export interface OpenWorkshopJob {
   id: string;
   workshopName: string | null;
   status: string;
+  workOrderNumber?: string | null;
+  checkedInAt?: string | null;
   vehicle?: { vehicleNumber: string | null; model: string | null } | null;
   vehicleNumber?: string | null;
 }
@@ -38,9 +40,25 @@ export async function fetchAllOpenWorkshopJobs(
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const body = await fetchPage(fetcher, page);
     const rows = body.data ?? [];
-    jobs = [...jobs, ...rows];
+    jobs = dedupeJobs([...jobs, ...rows]);
     if (rows.length < PAGE_LIMIT || jobs.length >= (body.meta?.total ?? 0)) return { jobs, total: jobs.length };
     if (page === MAX_PAGES) return { jobs, total: body.meta?.total ?? jobs.length };
   }
   return { jobs, total: jobs.length };
+}
+
+/** Each workshop job once (paging can repeat a row that moved between pages). */
+export function dedupeJobs<T extends { id: string }>(jobs: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return jobs.filter((j) => {
+    if (seen.has(j.id)) return false;
+    seen.add(j.id);
+    return true;
+  });
+}
+
+/** "WO 88231", or a short job id when the job has no work order yet. */
+export function jobReference(job: Pick<OpenWorkshopJob, 'id' | 'workOrderNumber'>): string {
+  const wo = job.workOrderNumber?.trim();
+  return wo ? `WO ${wo}` : `Job …${job.id.slice(-6).toUpperCase()}`;
 }

@@ -42,7 +42,7 @@ export default function OpenCases(props: OpenCasesProps) {
         icon={<AllClearIcon />}
         title="All clear"
         description={<>No active recovery cases. {closedCount > 0 && `${closedCount} closed ${closedCount === 1 ? 'case' : 'cases'} in history.`}</>}
-        action={<Button variant="primary" onClick={props.onNew}>New recovery</Button>}
+        action={<Button variant="primary" onClick={props.onNew}>+ New breakdown</Button>}
       />
     );
   }

@@ -147,6 +147,7 @@ export default function VehicleHistoryView({ vehicleNumber }: VehicleHistoryView
         loadingMore={eventsQuery.isFetchingNextPage}
         onLoadMore={() => eventsQuery.fetchNextPage()}
         filtered={types.length > 0 || range.preset !== 'all'}
+        vehicleNumber={vehicleNumber}
         actions={<HistoryExportButton canExport={canExport} unavailable={incomplete || eventsQuery.isPending || eventsQuery.isError || events.length === 0} downloading={downloading} onClick={download} />}
       />
     </div>

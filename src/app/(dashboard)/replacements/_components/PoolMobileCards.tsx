@@ -2,7 +2,7 @@
 
 import { fmtDate } from '@/lib/format/date';
 import Button from '@/components/ui/Button';
-import StatusBadge from '@/components/ui/StatusBadge';
+import { VehicleStatusBadge } from '@/components/vehicle-availability/StatusPicker';
 import { poolDaysOutClass } from '@/components/replacements/daysOut';
 import { NO_EDIT_TITLE, s, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
@@ -63,7 +63,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="whitespace-nowrap font-semibold text-sm tabular-nums text-charcoal">{v.vehicle}</span>
           </div>
-          <StatusBadge status={v.status} className="shrink-0" />
+          <VehicleStatusBadge status={v.status} size="md" />
         </div>
 
         {/* Model line */}

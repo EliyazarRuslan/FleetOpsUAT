@@ -5,6 +5,7 @@ import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer
 import EmptyState from '@/components/ui/EmptyState';
 import { CHART, CHART_CURSOR, CHART_GRID_STROKE, CHART_LINE_TYPE, CHART_MARGIN, CHART_TICK, ChartLegend, ChartTooltip, hasChartData } from '@/components/charts';
 import type { ManpowerPoint } from '@/lib/managementDashboard/types';
+import { manpowerDetails } from '../_lib/tooltipDetails';
 
 // Two units (people and jobs per person), so the tooltip carries no total.
 const SERIES = [
@@ -49,7 +50,7 @@ export default function ManpowerChart({ points }: { points: ManpowerPoint[] }) {
           <XAxis dataKey="label" tick={CHART_TICK} tickLine={false} axisLine={{ stroke: CHART_GRID_STROKE }} interval="preserveStartEnd" minTickGap={4} />
           <YAxis yAxisId="people" tick={CHART_TICK} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
           <YAxis yAxisId="avg" orientation="right" tick={CHART_TICK} tickLine={false} axisLine={false} width={36} />
-          <Tooltip cursor={CHART_CURSOR} content={<ChartTooltip series={SERIES} showTotal={false} />} />
+          <Tooltip cursor={CHART_CURSOR} content={<ChartTooltip series={SERIES} showTotal={false} details={manpowerDetails} />} />
           <Bar yAxisId="people" dataKey="activeCce" name="Active CCE" fill={CHART.sky} maxBarSize={40} radius={[4, 4, 0, 0]}>
             <LabelList dataKey="activeCce" position="top" fontSize={12} fontWeight={600} fill="currentColor" formatter={countLabel} />
           </Bar>

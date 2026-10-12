@@ -10,7 +10,6 @@ export interface FleetTab {
 export const FLEET_TABS: FleetTab[] = [
   { id: 'overdue-summary', label: 'Dashboard' },
   { id: 'cce-fleet-listing', label: 'CCE fleet listing' },
-  { id: 'fleet-listing', label: 'Active fleet listing' },
   { id: 'idle-vehicle', label: 'Idle vehicles' },
   { id: 'lta-inspection', label: 'LTA inspection', countTone: 'warning' },
   { id: 'vep', label: 'VEP' },

@@ -3,6 +3,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 import { getAccessModule } from '@/lib/accessCatalog';
+import { actorDisplayName, getDisplayNamesByEmail } from '@/server/detailing/displayNames';
 
 /** Field key → admin label, for readable "Edited" detail lines. */
 const FIELD_LABELS: Record<string, string> = Object.fromEntries(
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
     const pool = await getReadPool();
-    const [jobResult, movesResult, createdResult, editsResult] = await Promise.all([
+    const [jobResult, movesResult, createdResult, editsResult, names] = await Promise.all([
       pool.request().input('id', sql.VarChar(100), id).query(`
         SELECT CONVERT(varchar(10), job_date, 23) AS job_date, time_slot, status,
                job_creation_date, created_at, attended_by, attended_at, completed_by, updated_at
@@ -58,12 +59,16 @@ export async function GET(request: NextRequest) {
         WHERE module = 'detailing' AND record_id = @id AND action = 'UPDATE'
         ORDER BY created_at
       `),
+      getDisplayNamesByEmail(),
     ]);
+    // Stored actors are emails or name snapshots — show today's display name.
+    const nameOf = (email: unknown, stored: unknown) => actorDisplayName(names, email, stored);
 
     const job = jobResult.recordset[0];
     if (!job) return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
 
-    type Event = { at: string | null; kind: string; label: string; detail?: string };
+    /** `actorName` (additive): the actor's current display name, when known. */
+    type Event = { at: string | null; kind: string; label: string; detail?: string; actorName?: string | null };
     const events: Event[] = [];
 
     type ActionRow = {
@@ -77,23 +82,25 @@ export async function GET(request: NextRequest) {
     const actionRows = (createdResult.recordset ?? []) as ActionRow[];
 
     const creator = actionRows.find((r) => r.action === 'JOB_CREATED');
-    const creatorName = creator?.actor_name || creator?.actor_email || null;
+    const creatorName = creator ? nameOf(creator.actor_email, creator.actor_name) : null;
     events.push({
       at: job.created_at ? new Date(job.created_at).toISOString() : null,
       kind: 'CREATED',
       label: creatorName ? `Job created by ${creatorName}` : 'Job created',
       detail: job.job_creation_date ? `Sheet date ${job.job_creation_date}` : undefined,
+      actorName: creatorName,
     });
 
     // Open Rental ⇄ Close Rental, driven by the job's replacement vehicle.
     for (const r of actionRows) {
       if (r.action !== 'RENTAL_STATE_CHANGED') continue;
-      const actor = r.actor_name || r.actor_email || null;
+      const actor = nameOf(r.actor_email, r.actor_name);
       events.push({
         at: r.created_at ? new Date(r.created_at).toISOString() : null,
         kind: 'RENTAL_STATE_CHANGED',
         label: r.detail ? `Rental state ${r.detail}` : 'Rental state changed',
         detail: [r.reason, actor ? `by ${actor}` : null].filter(Boolean).join(' — ') || undefined,
+        actorName: actor,
       });
     }
 
@@ -117,7 +124,7 @@ export async function GET(request: NextRequest) {
     const editGroups: EditGroup[] = [];
     for (const row of editsResult.recordset as Array<Record<string, unknown>>) {
       const at = new Date(row.created_at as string);
-      const user = String(row.user_name || row.user_email || 'Unknown');
+      const user = nameOf(row.user_email, row.user_name) ?? 'Unknown';
       const field = row.field_name ? String(row.field_name) : null;
       const last = editGroups[editGroups.length - 1];
       if (last && last.user === user && at.getTime() - last.at.getTime() < 60_000) {
@@ -133,12 +140,14 @@ export async function GET(request: NextRequest) {
         at: g.at.toISOString(),
         kind: 'EDITED',
         label: `Edited by ${g.user}`,
+        actorName: g.user === 'Unknown' ? null : g.user,
         detail: labels.length > 0 ? labels.slice(0, 6).join(', ') + (labels.length > 6 ? ` +${labels.length - 6} more` : '') : undefined,
       });
     }
 
     for (const m of movesResult.recordset as Array<Record<string, unknown>>) {
       const reason = String(m.reason);
+      const mover = nameOf(null, m.moved_by);
       events.push({
         at: m.created_at ? new Date(m.created_at as string).toISOString() : null,
         kind: reason,
@@ -152,25 +161,30 @@ export async function GET(request: NextRequest) {
                 : reason === 'REOPENED'
                   ? `Reopened from Cancelled — back to Wait List (${m.to_date})`
                   : `Rescheduled ${m.from_date} · ${m.from_slot ?? '—'} → ${m.to_date} · ${m.to_slot ?? '—'}`,
-        detail: m.moved_by ? `by ${m.moved_by}` : undefined,
+        detail: mover ? `by ${mover}` : undefined,
+        actorName: mover,
       });
     }
 
     if (job.attended_at) {
+      const attendedBy = nameOf(null, job.attended_by);
       events.push({
         at: new Date(job.attended_at).toISOString(),
         kind: 'ATTENDED',
-        label: `Attended${job.attended_by ? ` by ${job.attended_by}` : ''}`,
+        label: `Attended${attendedBy ? ` by ${attendedBy}` : ''}`,
+        actorName: attendedBy,
       });
     }
     if (job.status === 'READY_RETURN') {
       events.push({ at: job.updated_at ? new Date(job.updated_at).toISOString() : null, kind: 'READY_RETURN', label: 'Ready to return' });
     }
     if (job.status === 'COMPLETED') {
+      const completedBy = nameOf(null, job.completed_by);
       events.push({
         at: job.updated_at ? new Date(job.updated_at).toISOString() : null,
         kind: 'COMPLETED',
-        label: `Completed${job.completed_by ? ` by ${job.completed_by}` : ''}`,
+        label: `Completed${completedBy ? ` by ${completedBy}` : ''}`,
+        actorName: completedBy,
       });
     }
 

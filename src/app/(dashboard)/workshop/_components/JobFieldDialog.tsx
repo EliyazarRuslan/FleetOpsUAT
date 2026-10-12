@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import { modalTitle } from '@/components/ui/dialogClose';
 import Input from '@/components/ui/Input';
-import Button from '@/components/ui/Button';
+import { DateField } from '@/components/ui/form/DateField';
 import { toDateInput, toReadyIso } from './readyDate';
 import type { JobField } from './jobRowActions';
 import type { WorkshopJob } from './workshopJobs';
@@ -29,28 +31,33 @@ function payloadFor(field: JobField, draft: string): Record<string, unknown> {
  */
 export default function JobFieldDialog({ job, field, onSave, onClose }: JobFieldDialogProps) {
   const [draft, setDraft] = useState(() => initialDraft(job, field));
+  const formId = useId();
+  const inputId = useId();
   const isReady = field === 'ready';
-  const plate = job.vehicle.vehicleNumber;
+  const dirty = draft !== initialDraft(job, field);
 
   const submit = (e: React.FormEvent) => {
     // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
     e.preventDefault();
-    if (draft !== initialDraft(job, field)) onSave(job.id, payloadFor(field, draft));
+    if (dirty) onSave(job.id, payloadFor(field, draft));
     onClose();
   };
 
   return (
-    <Modal open onClose={onClose} size="sm" title={`${isReady ? 'Est. ready date' : 'Next job'} — ${plate}`}>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      dirty={dirty}
+      title={modalTitle(isReady ? 'Edit est. ready date' : 'Edit next job', job.vehicle.vehicleNumber)}
+      footer={<ModalFooter primaryLabel="Save" form={formId} disabled={!dirty} />}
+    >
+      <form id={formId} onSubmit={submit}>
         {isReady ? (
-          <Input label="Est. ready date" type="date" value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <DateField id={inputId} label="Est. ready date" value={draft} onChange={setDraft} hint="Leave empty to clear it." />
         ) : (
-          <Input label="Next job" type="text" maxLength={255} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <Input id={inputId} label="Next job" type="text" maxLength={255} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. Tyre change at Ang Mo Kio" />
         )}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit">Save</Button>
-        </div>
       </form>
     </Modal>
   );

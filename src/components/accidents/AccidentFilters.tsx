@@ -1,7 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import SearchInput from '@/components/ui/SearchInput';
 import Select from '@/components/ui/Select';
 import type { AccidentRegister } from '@/lib/accidentCases';
 import { sectionOptions as registerSectionOptions } from './accidentLabels';
@@ -15,8 +15,11 @@ interface FilterOption {
 
 interface AccidentFiltersProps {
   register: AccidentRegister;
+  /** Search text as typed. */
   q: string;
   onQChange: (q: string) => void;
+  /** Empty the search (× button and Escape). */
+  onQClear: () => void;
   section: string;
   onSectionChange: (section: string) => void;
   cce: string;
@@ -34,6 +37,7 @@ export default function AccidentFilters({
   register,
   q,
   onQChange,
+  onQClear,
   section,
   onSectionChange,
   cce,
@@ -50,10 +54,12 @@ export default function AccidentFilters({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="min-w-0 flex-1 sm:min-w-[200px]">
-        <Input
+        <SearchInput
+          inputSize="md"
           placeholder="Search plate, MX no, customer, workshop, invoice…"
           value={q}
           onChange={(e) => onQChange(e.target.value)}
+          onClear={onQClear}
           aria-label="Search accident cases"
         />
       </div>

@@ -93,7 +93,8 @@ export async function GET(request: NextRequest) {
     const [jobs, total] = await Promise.all([
       db.workshopJob.findMany({
         where,
-        orderBy: { checkedInAt: 'desc' },
+        // id breaks check-in ties so OFFSET paging never repeats or skips a job.
+        orderBy: [{ checkedInAt: 'desc' }, { id: 'desc' }],
         skip,
         take,
         include: {

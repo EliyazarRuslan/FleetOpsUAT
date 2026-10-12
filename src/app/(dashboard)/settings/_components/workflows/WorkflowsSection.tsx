@@ -6,19 +6,24 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
-import { cn } from '@/lib/utils';
+import StatusBadge from '@/components/ui/StatusBadge';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import Textarea from '@/components/ui/textarea';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import SubmitHint from '@/components/ui/form/SubmitHint';
+import { fmtCount } from '@/lib/format/number';
 
 import { ErrorBanner, TableRowSkeleton } from '../skeletons';
 import ProcessConfigDrawer from './ProcessConfigDrawer';
-import {
-  type WorkflowProcess,
-  useCreateProcess,
-  useUpdateProcess,
-  useWorkflowProcesses,
-} from './useWorkflowAdmin';
+import { useCreateProcess, useWorkflowProcesses } from './useWorkflowAdmin';
+import { PROCESS_STATE_LABEL, processState } from './workflowState';
 
-const inputCls =
-  'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+const OBJECT_TYPES = [
+  { value: 'QUOTATION', label: 'Quotation' },
+  { value: 'DETAILING_REOPEN', label: 'Detailing reopen' },
+  { value: 'USER_REGISTRATION', label: 'User registration' },
+];
 
 /**
  * Workflows settings section — Maximo "Processes" list. Lists every workflow
@@ -28,23 +33,21 @@ const inputCls =
  */
 export default function WorkflowsSection() {
   const { data: processes = [], isLoading, isError, refetch } = useWorkflowProcesses();
-  const updateProcess = useUpdateProcess();
 
-  const [configureTarget, setConfigureTarget] = useState<WorkflowProcess | null>(null);
+  // Keep only the id, so the drawer always sees the live row (state changes
+  // after Publish land in the list cache).
+  const [configureId, setConfigureId] = useState<number | null>(null);
+  const configureTarget = processes.find((p) => p.id === configureId) ?? null;
   const [showCreate, setShowCreate] = useState(false);
-
-  const toggle = (process: WorkflowProcess, field: 'enabled' | 'active', value: boolean) => {
-    updateProcess.mutate({ id: process.id, patch: { [field]: value } });
-  };
 
   return (
     <SettingsSection
       eyebrow="Workflow"
       title="Workflows"
-      description={`Define and govern the workflow processes that route work across the Command Center. Toggle a process on or off, or open Configure to edit its steps.${processes.length ? ` · ${processes.length} process${processes.length === 1 ? '' : 'es'}` : ''}`}
+      description={`Define and govern the workflow processes that route work across the Command Center. Open Configure to edit steps and switch a process between Draft and Active, then Save or Publish.${processes.length ? ` · ${fmtCount(processes.length, 'process', 'processes')}` : ''}`}
       actions={
         <Button variant="primary" onClick={() => setShowCreate(true)}>
-          + New Process
+          + New process
         </Button>
       }
     >
@@ -60,7 +63,7 @@ export default function WorkflowsSection() {
           description="Create your first process to start defining approval and routing flows."
           action={
             <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>
-              + New Process
+              + New process
             </Button>
           }
         />
@@ -74,8 +77,7 @@ export default function WorkflowsSection() {
                   <th className="px-4 py-3 text-left label-th">Description</th>
                   <th className="px-4 py-3 text-left label-th">Object</th>
                   <th className="px-4 py-3 text-right label-th">Revision</th>
-                  <th className="px-4 py-3 text-center label-th">Enabled</th>
-                  <th className="px-4 py-3 text-center label-th">Active</th>
+                  <th className="px-4 py-3 text-left label-th">State</th>
                   <th className="px-4 py-3 text-right label-th">Configure</th>
                 </tr>
               </thead>
@@ -89,27 +91,17 @@ export default function WorkflowsSection() {
                     <td className="px-4 py-2.5 text-neutral-600">{p.description || '—'}</td>
                     <td className="px-4 py-2.5 text-neutral-600">{p.objectType}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-neutral-600">{p.revision}</td>
-                    <td className="px-4 py-2.5 text-center">
-                      <ToggleSwitch
-                        label={`Enable ${p.name}`}
-                        checked={p.enabled}
-                        disabled={updateProcess.isPending}
-                        onChange={(v) => toggle(p, 'enabled', v)}
-                      />
-                    </td>
-                    <td className="px-4 py-2.5 text-center">
-                      <ToggleSwitch
-                        label={`Activate ${p.name}`}
-                        checked={p.active}
-                        disabled={updateProcess.isPending}
-                        onChange={(v) => toggle(p, 'active', v)}
-                      />
+                    <td className="px-4 py-2.5">
+                      <StatusBadge tone={processState(p) === 'ACTIVE' ? 'success' : 'neutral'} size="sm">
+                        {PROCESS_STATE_LABEL[processState(p)]}
+                      </StatusBadge>
                     </td>
                     <td className="px-4 py-2.5 text-right">
                       <Button
                         variant="command"
                         size="compact"
-                        onClick={() => setConfigureTarget(p)}
+                        onClick={() => setConfigureId(p.id)}
+                        aria-label={`Configure ${p.name}`}
                       >
                         Configure
                       </Button>
@@ -124,50 +116,13 @@ export default function WorkflowsSection() {
 
       {/* Per-process step drawer — key forces a clean remount per process. */}
       <ProcessConfigDrawer
-        key={configureTarget?.id ?? 'none'}
+        key={configureId ?? 'none'}
         process={configureTarget}
-        onClose={() => setConfigureTarget(null)}
+        onClose={() => setConfigureId(null)}
       />
 
       <CreateProcessModal isOpen={showCreate} onClose={() => setShowCreate(false)} />
     </SettingsSection>
-  );
-}
-
-/* --------------------------------------------------------------- ToggleSwitch */
-
-interface ToggleSwitchProps {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (next: boolean) => void;
-}
-
-/** Accessible switch — real button with role="switch" + aria-checked. */
-function ToggleSwitch({ label, checked, disabled, onChange }: ToggleSwitchProps) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2',
-        checked ? 'bg-[var(--color-primary)]' : 'bg-neutral-300',
-        disabled && 'cursor-not-allowed opacity-50',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'inline-block size-4 rounded-full bg-white shadow transition-transform',
-          checked ? 'translate-x-4' : 'translate-x-0.5',
-        )}
-      />
-    </button>
   );
 }
 
@@ -187,6 +142,11 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
     objectType.trim().length > 0 &&
     !createProcess.isPending;
   const hasInput = [processKey, name, description, objectType].some((v) => v.trim().length > 0);
+  const missing = [
+    ...(processKey.trim() ? [] : ['Process key']),
+    ...(name.trim() ? [] : ['Name']),
+    ...(objectType ? [] : ['Object type']),
+  ];
 
   const reset = () => {
     setProcessKey('');
@@ -211,6 +171,9 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
         name: name.trim(),
         description: description.trim() || undefined,
         objectType: objectType.trim(),
+        // New processes start as Draft; they go live from the drawer's Publish.
+        enabled: true,
+        active: false,
       },
       {
         onSuccess: () => {
@@ -232,75 +195,21 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
       dirty={!createProcess.isPending && hasInput}
       footer={
         <ModalFooter
-          primaryLabel="Create"
+          primaryLabel="Create draft"
           onPrimary={submit}
           loading={createProcess.isPending}
           disabled={!canSubmit}
+          hint={<SubmitHint missing={missing} />}
         />
       }
     >
       <div className="grid gap-3">
-        <div className="min-w-0">
-          <label htmlFor="proc-key" className="label-th">
-            Process key<span aria-hidden className="ml-0.5 font-semibold text-red-500">*</span>
-          </label>
-          <input
-            id="proc-key"
-            type="text"
-            value={processKey}
-            onChange={(e) => setProcessKey(e.target.value)}
-            placeholder="e.g. quotation_approval"
-            maxLength={100}
-            className={inputCls}
-            required
-          />
-        </div>
-        <div className="min-w-0">
-          <label htmlFor="proc-name" className="label-th">
-            Name<span aria-hidden className="ml-0.5 font-semibold text-red-500">*</span>
-          </label>
-          <input
-            id="proc-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Quotation Approval"
-            maxLength={120}
-            className={inputCls}
-            required
-          />
-        </div>
-        <div className="min-w-0">
-          <label htmlFor="proc-object" className="label-th">
-            Object type<span aria-hidden className="ml-0.5 font-semibold text-red-500">*</span>
-          </label>
-          <select
-            id="proc-object"
-            value={objectType}
-            onChange={(e) => setObjectType(e.target.value)}
-            className={inputCls}
-            required
-          >
-            <option value="" disabled>
-              Select an object type…
-            </option>
-            <option value="QUOTATION">Quotation</option>
-            <option value="DETAILING_REOPEN">Detailing reopen</option>
-            <option value="USER_REGISTRATION">User registration</option>
-          </select>
-        </div>
-        <div className="min-w-0">
-          <label htmlFor="proc-desc" className="label-th">Description</label>
-          <textarea
-            id="proc-desc"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={2}
-            maxLength={500}
-            className="mt-1 w-full min-w-0 rounded-lg border border-neutral-200 px-3 py-2 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
-          />
-        </div>
-        {actionError && <p role="alert" className="text-xs text-red-600">{actionError}</p>}
+        <Input id="proc-key" label="Process key" required value={processKey} onChange={(e) => setProcessKey(e.target.value)} placeholder="e.g. quotation_approval" maxLength={100} />
+        <Input id="proc-name" label="Name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Quotation approval" maxLength={120} />
+        <Select id="proc-object" label="Object type" required placeholder="Select an object type…" value={objectType} options={OBJECT_TYPES} onChange={(e) => setObjectType(e.target.value)} />
+        <Textarea id="proc-desc" label="Description" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={500} />
+        <p className="text-xs text-neutral-500">New processes start as Draft. Add steps, then Publish from Configure.</p>
+        {actionError && <ErrorInlineAlert message={actionError} />}
       </div>
     </Modal>
   );

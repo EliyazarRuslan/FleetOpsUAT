@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
-import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/modal';
+import ErrorState from '@/components/ui/ErrorState';
 import Spinner from '@/components/ui/spinner';
 import { formatCurrency } from '@/lib/utils';
 import { humanizeCategory, type CustomerClaimDto } from './claimTypes';
@@ -51,80 +52,42 @@ export default function ClaimReviewModal({ claimId, onClose }: ClaimReviewModalP
 
   const claim = data?.data;
 
-  const headerNode = (
-    <div className="min-w-0">
-      <h2 className="truncate text-base font-semibold text-neutral-900">
-        {claim ? `Claim ${claim.claimRef}` : 'Field claim'}
-      </h2>
-      {claim && (
-        <p className="mt-0.5 truncate text-xs text-neutral-500">
-          {humanizeCategory(claim.category)} · {formatCurrency(Number(claim.amount))}
-        </p>
-      )}
-    </div>
-  );
+  const [dirty, setDirty] = useState(false);
+  const close = () => {
+    setDirty(false);
+    onClose();
+  };
 
   return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      variant="modal"
+    <Modal
+      open={isOpen}
+      onClose={close}
       size="lg"
-      blockBackdropClose
-      header={headerNode}
+      dirty={dirty}
+      title={claim ? `Review claim · ${claim.claimRef}` : 'Review claim'}
+      description={claim ? `${humanizeCategory(claim.category)} · ${formatCurrency(Number(claim.amount))}` : undefined}
     >
-      <div className="px-6 py-5">
-        {isPending ? (
-          <div className="flex items-center justify-center gap-3 py-16 text-sm text-neutral-500">
-            <Spinner size="sm" />
-            Loading claim…
-          </div>
-        ) : isError || !claim ? (
-          <div
-            role="alert"
-            className="flex flex-col items-center gap-3 rounded-xl border border-red-100 bg-red-50/60 px-6 py-10 text-center"
-          >
-            <p className="text-sm font-semibold text-charcoal">Failed to load claim</p>
-            <p className="text-xs text-neutral-500">
-              {error instanceof Error ? error.message : 'The claim could not be retrieved.'}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => void refetch()}>
-              Retry
-            </Button>
-          </div>
-        ) : (
-          <ClaimBody
+      {isPending ? (
+        <div className="flex items-center justify-center gap-3 py-16 text-sm text-neutral-500">
+          <Spinner size="sm" />
+          Loading claim…
+        </div>
+      ) : isError || !claim ? (
+        <ErrorState what="this claim" error={error} onRetry={refetch} bare />
+      ) : (
+        <div className="space-y-5">
+          <ClaimDetails claim={claim} />
+          <ClaimPhotoGrid claim={claim} />
+          <ClaimActionPanel
             claim={claim}
-            onClose={onClose}
+            onDirty={setDirty}
             onMutated={() => {
               void queryClient.invalidateQueries({ queryKey: ['customer-claims'] });
               void refetch();
             }}
           />
-        )}
-      </div>
-    </Dialog>
-  );
-}
-
-/* ------------------------------------------------------------------ *
- * Claim body — composes details, gallery, and the action panel
- * ------------------------------------------------------------------ */
-
-function ClaimBody({
-  claim,
-  onClose,
-  onMutated,
-}: {
-  claim: CustomerClaimDto;
-  onClose: () => void;
-  onMutated: () => void;
-}) {
-  return (
-    <div className="space-y-5">
-      <ClaimDetails claim={claim} />
-      <ClaimPhotoGrid claim={claim} />
-      <ClaimActionPanel claim={claim} onClose={onClose} onMutated={onMutated} />
-    </div>
+        </div>
+      )}
+    </Modal>
   );
 }

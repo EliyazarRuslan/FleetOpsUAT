@@ -10,6 +10,7 @@ import { s } from '../_lib/constants';
 import { nextSort, sortJobs, type SortColumn, type SortState } from '../_lib/sortJobs';
 import { slotPanelState } from '../_lib/slotPanelState';
 import { slotRangeLabel } from '../_lib/slotLabel';
+import { filterNeedsYouRows } from '../_lib/kpiFocus';
 import SlotPanelFallback from './SlotPanelFallback';
 import WideTableScroller from './WideTableScroller';
 import AssignReplacementModal from './AssignReplacementModal';
@@ -87,6 +88,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
   const panelState = slotPanelState({ hasDetail: Boolean(detail), isLoading, isError, jobCount: jobs.length, ghostCount: ghosts.length, adding });
 
   if (panelState === 'empty') {
+    if (needsYouFilter) return null;
     return (
       <div id={`slot-section-${sm.key}`} className="scroll-mt-20">
         <EmptySlotLine slotKey={sm.key} label={label} maxSlots={sm.maxSlots} booked={booked} onAdd={() => setAddingSlot(sm.key)} headerAction={headerAction} />
@@ -94,7 +96,10 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
     );
   }
 
-  const rows = sortJobs(jobs, st.sort);
+  // An active Needs-you chip hides the rows it doesn't count; a lane with
+  // none left drops off the board until the chip is cleared.
+  const rows = filterNeedsYouRows(sortJobs(jobs, st.sort), sm.key, needsYouFilter);
+  if (needsYouFilter && rows.length === 0 && !adding) return null;
   return (
     <section id={`slot-section-${sm.key}`} aria-label={label} className="card scroll-mt-20">
       <SlotPanelHeader

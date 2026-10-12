@@ -45,7 +45,7 @@ export function fullTimestamp(iso: string | null): string {
 }
 
 /** Human label for the approval's target — vehicle · job number when resolved, else the raw id. */
-export function itemTitle(item: PendingItem): string {
+export function itemTitle(item: Pick<PendingItem, 'title' | 'objectId'>): string {
   return item.title ?? `#${item.objectId}`;
 }
 
@@ -64,4 +64,10 @@ function asName(value: string | null | undefined): string | null {
  */
 export function requesterLabel(item: Pick<PendingItem, 'requestedBy' | 'initiatorName'>): string {
   return asName(item.requestedBy) ?? asName(item.initiatorName) ?? UNKNOWN_REQUESTER;
+}
+
+/** The requester's name, or null when only an id / nothing is recorded. */
+export function requesterName(item: Pick<PendingItem, 'requestedBy' | 'initiatorName'>): string | null {
+  const label = requesterLabel(item);
+  return label === UNKNOWN_REQUESTER ? null : label;
 }

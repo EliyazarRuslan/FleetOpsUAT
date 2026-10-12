@@ -53,7 +53,7 @@ export default function ModuleAccessCard({
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
-          <span className={`min-w-0 truncate text-sm font-semibold ${canView ? 'text-charcoal' : 'text-neutral-400'}`}>
+          <span className={`min-w-0 break-words text-sm font-semibold ${canView ? 'text-charcoal' : 'text-neutral-400'}`}>
             {mod.label}
           </span>
         </button>
@@ -229,7 +229,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               >
                 {item.granted ? '✓' : '–'}
               </span>
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <span className="min-w-0 flex-1 break-words">{item.label}</span>
               {item.sensitive && (
                 <span className="shrink-0 rounded bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-xs font-bold uppercase tracking-[var(--tracking-label)] text-[var(--status-warning-fg)]">
                   Sensitive

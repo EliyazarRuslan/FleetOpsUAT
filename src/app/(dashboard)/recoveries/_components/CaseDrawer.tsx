@@ -8,7 +8,7 @@ import { useCaseEdit, type CaseEditApi } from '@/components/ui/case/useCaseEdit'
 import type { SendTarget } from '@/app/(dashboard)/command-center/_lib/types';
 import type { BreakdownCase } from '../_lib/types';
 import { sourceJobEditValues } from '../_lib/caseJourney';
-import { CaseStatusBadge, CategoryBadges, UrgencyBadge } from './CaseCells';
+import { CaseStatusBadge, CategoryBadges, SrtHolder, UrgencyBadge } from './CaseCells';
 import RecoveryCaseDetail from './RecoveryCaseDetail';
 
 interface CaseDrawerProps {
@@ -41,7 +41,7 @@ function DrawerHeader({ breakdownCase: c, closing, onCloseCase }: Pick<CaseDrawe
         <>
           <CategoryBadges breakdownCase={c} />
           <UrgencyBadge breakdownCase={c} />
-          {c.holderName?.trim() && <span className="text-xs text-neutral-600">SRT: {c.holderName}</span>}
+          <SrtHolder name={c.holderName} />
         </>
       }
       primaryAction={{ label: closing ? 'Closing…' : 'Close case', ariaLabel: `Close case for ${plate}`, onClick: () => onCloseCase(c), loading: closing }}

@@ -7,12 +7,15 @@ import type { RequiredCheck } from '@/components/ui/form/missingFields';
 
 export type JobFormMode = 'create' | 'edit';
 
-/** Fields EditJobModal saves. Everything else is create-only. */
+/** Fields EditJobModal saves. Everything else is create-only: workshop and
+ *  job scope stay in the inline paired editor (Send to workshop mirrors
+ *  them), Job PIC is changed on the job row, the Yes/No decision too. */
 export const EDITABLE_JOB_FIELDS = [
   'vehicleNumber', 'vehicleModel', 'vehReplRemarks', 'replacementVehicleModel', 'backToBack', 'rplVehLocation',
   'company', 'username', 'contactNumber', 'address', 'userEmail',
+  'jobDate', 'timeSlot',
   'jobTime', 'detailId',
-  'retBy', 'remarks',
+  'pickUpBy', 'retBy', 'remarks',
 ] as const;
 
 export type EditableJobField = (typeof EDITABLE_JOB_FIELDS)[number];
@@ -48,7 +51,11 @@ export function createJobChecks(form: Record<string, string | undefined>, hasSco
   ];
 }
 
-/** Required checks for Edit job. */
+/** Required checks for Edit job (form order). */
 export function editJobChecks(form: Record<string, string | undefined>): RequiredCheck[] {
-  return [{ label: 'Vehicle plate', value: form.vehicleNumber }];
+  return [
+    { label: 'Vehicle plate', value: form.vehicleNumber },
+    { label: 'Date', value: form.jobDate },
+    { label: 'Time slot', value: form.timeSlot },
+  ];
 }

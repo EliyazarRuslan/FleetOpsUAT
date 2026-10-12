@@ -9,7 +9,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { fleetTabItems } from '@/components/fleet/tabs/TabConfig';
 import {
   DEFAULT_FLEET_TAB,
-  isFleetTabId,
+  canonicalFleetTab,
   readSavedFleetTab,
   resolveFleetTab,
   saveFleetTab,
@@ -27,11 +27,11 @@ function FleetTabPanel({ tab }: { tab: string }) {
   const generic = GENERIC_FLEET_TABS[tab];
   return (
     <div className="card overflow-hidden p-0">
-      {tab === 'fleet-listing' && <FleetListingTab excludeCustomer="IDLE" />}
-      {tab === 'idle-vehicle' && <FleetListingTab customerFilter="IDLE" dispatchMode="idle" />}
-      {tab === 'cce-fleet-listing' && <FleetListingTab />}
+      {/* Active fleet listing was merged in: ?tab=fleet-listing lands here with "Assigned only" on. */}
+      {tab === 'cce-fleet-listing' && <FleetListingTab key="cce" variant="cce" />}
+      {tab === 'idle-vehicle' && <FleetListingTab key="idle" variant="idle" />}
       {/* key: each register keeps its own search/sort/page state, as before. */}
-      {generic && <GenericFleetTab key={tab} {...generic} />}
+      {generic && <GenericFleetTab key={tab} tabId={tab} {...generic} />}
       {tab === 'movement-history' && <MovementTabPanel />}
     </div>
   );
@@ -42,10 +42,9 @@ function FleetPageInner() {
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  // Honor ?tab= deep links (dashboard KPI cards + worklist "View all") on entry.
-  const [activeTab, setActiveTab] = useState(() =>
-    isFleetTabId(tabParam) ? tabParam : DEFAULT_FLEET_TAB,
-  );
+  // Honor ?tab= deep links (dashboard KPI cards + worklist "View all") on entry;
+  // retired ids (fleet-listing) resolve to the tab that now shows them.
+  const [activeTab, setActiveTab] = useState(() => canonicalFleetTab(tabParam) ?? DEFAULT_FLEET_TAB);
 
   // Restore the last tab after a remount (e.g. leaving for Data Load and
   // coming back) — sessionStorage can't be read during SSR/hydration, so this

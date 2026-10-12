@@ -1,9 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import EmptyState from '@/components/ui/EmptyState';
 import StatStrip from '@/components/ui/stat/StatStrip';
-import { LineChart, Donut, HeatGrid, BarList, statusColor, CHART } from '@/components/charts';
+import { LineChart, Donut, HeatGrid, BarList, ChartEmpty, statusColor, CHART } from '@/components/charts';
 import {
   FLEET_DASHBOARD_HREF, businessKpiItems, hasHeat, hasTrend, jobStatusItems, jobTypeItems, type AnalyticsData,
 } from '../_lib/analytics';
@@ -48,7 +47,7 @@ export function JobsTrendCard({ points }: { points: AnalyticsData['jobsTrend'] }
     <ChartCard id="analytics-trend" title="Jobs created, last 30 days">
       {hasTrend(points)
         ? <LineChart points={points} fill viewWidth={900} />
-        : <EmptyState compact bare title="No daily job trend yet" description="The analytics service doesn't report jobs per day" />}
+        : <ChartEmpty height={200} description="No jobs were created in the last 30 days." />}
     </ChartCard>
   );
 }
@@ -59,7 +58,7 @@ export function JobsByStatusCard({ rows }: { rows: AnalyticsData['jobsByStatus']
     <ChartCard id="analytics-status" title="Wash & handoff jobs by status">
       {items.length > 0
         ? <Donut items={items} centerLabel="Total" colorFn={(l) => statusColor(rawByLabel.get(l) ?? l)} />
-        : <EmptyState compact bare title="No wash or handoff jobs recorded" description="Planner jobs are counted in Reports and the Management Dashboard" />}
+        : <ChartEmpty height={200} description="No wash or handoff jobs recorded. Planner jobs are counted in Reports and the Management Dashboard." />}
     </ChartCard>
   );
 }
@@ -69,7 +68,7 @@ export function JobsByHourCard({ matrix }: { matrix: AnalyticsData['jobsByHour']
     <ChartCard id="analytics-hour" title="Jobs by day and hour">
       {hasHeat(matrix)
         ? <HeatGrid matrix={matrix} />
-        : <EmptyState compact bare title="No hourly job data yet" description="The analytics service doesn't report jobs by hour" />}
+        : <ChartEmpty height={200} description="No jobs recorded by day and hour yet." />}
     </ChartCard>
   );
 }
@@ -80,7 +79,7 @@ export function VehiclesByTypeCard({ rows }: { rows: AnalyticsData['vehiclesByTy
     <ChartCard id="analytics-vehicle-type" title="Vehicles by type">
       {items.length > 0
         ? <BarList items={items} colorFn={barColor} />
-        : <EmptyState compact bare title="No vehicle types recorded" />}
+        : <ChartEmpty height={200} description="No vehicle types recorded." />}
     </ChartCard>
   );
 }
@@ -91,7 +90,7 @@ export function JobsByTypeCard({ rows }: { rows: AnalyticsData['jobsByType'] }) 
     <ChartCard id="analytics-job-type" title="Wash & handoff jobs by type">
       {items.length > 0
         ? <BarList items={items} colorFn={barColor} />
-        : <EmptyState compact bare title="No wash or handoff jobs recorded" description="Planner jobs are counted in Reports and the Management Dashboard" />}
+        : <ChartEmpty height={200} description="No wash or handoff jobs recorded. Planner jobs are counted in Reports and the Management Dashboard." />}
     </ChartCard>
   );
 }

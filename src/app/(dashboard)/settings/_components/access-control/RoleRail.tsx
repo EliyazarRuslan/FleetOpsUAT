@@ -132,7 +132,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                   }`}
                 >
                   <span className={`size-1.5 shrink-0 rounded-full ${dotClass(r.key)}`} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{roleLabel(r)}</span>
+                  <span className="min-w-0 flex-1 break-words">{roleLabel(r)}</span>
                   {count > 0 && (
                     <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-3xs font-semibold text-neutral-400 tabular-nums ring-1 ring-[var(--color-warm-border)]">
                       {count}

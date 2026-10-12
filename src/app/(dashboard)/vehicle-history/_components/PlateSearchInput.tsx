@@ -1,10 +1,12 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import { fetchSuggestions } from '../_lib/api';
+import { knownNoMatch } from '../_lib/noMatch';
+import type { VehicleSuggestion } from '../_lib/types';
 import { useDebouncedValue } from '../_lib/useDebouncedValue';
 
 const MIN_QUERY = 2;
@@ -16,6 +18,8 @@ interface PlateSearchInputProps {
   variant?: 'hero' | 'compact';
   autoFocus?: boolean;
   placeholder?: string;
+  /** The plate already on screen — the box keeps showing what was searched. */
+  initialValue?: string;
 }
 
 /**
@@ -27,11 +31,13 @@ export default function PlateSearchInput({
   variant = 'hero',
   autoFocus = false,
   placeholder = 'Search a vehicle number…',
+  initialValue = '',
 }: PlateSearchInputProps) {
   const inputId = useId();
   const listId = `${inputId}-suggestions`;
 
-  const [text, setText] = useState('');
+  const queryClient = useQueryClient();
+  const [text, setText] = useState(initialValue);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -45,11 +51,15 @@ export default function PlateSearchInput({
     staleTime: 60_000,
   });
 
-  const listVisible = open && longEnough && suggestions.length > 0;
+  // A shorter prefix already found nothing → say so now, not after the debounce.
+  const noMatch = knownNoMatch(text, (q) => queryClient.getQueryData<VehicleSuggestion[]>(['vh-suggest', q]), MIN_QUERY);
+  const settledEmpty = longEnough && query === text.trim() && !isFetching && suggestions.length === 0;
+  const listVisible = open && longEnough && !noMatch && suggestions.length > 0;
   const hero = variant === 'hero';
 
   function choose(vehicleNumber: string) {
-    setText('');
+    // Keep the searched plate in the box so it's clear what is on screen.
+    setText(vehicleNumber);
     setOpen(false);
     setActiveIndex(-1);
     onSelect(vehicleNumber);
@@ -161,11 +171,18 @@ export default function PlateSearchInput({
         </ul>
       )}
 
-      {open && longEnough && !isFetching && suggestions.length === 0 && (
-        <p className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl border border-[var(--color-warm-border)] bg-white px-4 py-3 text-xs text-neutral-500">
-          {isError ? 'Suggestions are unavailable. You can still search an exact vehicle number.' : `No fleet vehicle matches “${query}”. Press Search to look up its history anyway.`}
-        </p>
-      )}
+      {open && (noMatch || settledEmpty) && <NoMatchNote error={isError && !noMatch} />}
     </div>
+  );
+}
+
+/** Under the box when the fleet register has no such plate (or suggestions are down). */
+function NoMatchNote({ error }: { error: boolean }) {
+  return (
+    <p role="status" className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl border border-[var(--color-warm-border)] bg-white px-4 py-3 text-xs text-neutral-500">
+      {error
+        ? 'Suggestions are unavailable. You can still search an exact vehicle number.'
+        : <><span className="font-semibold text-charcoal">Not in fleet register.</span> Press Search to look up its history anyway.</>}
+    </p>
   );
 }

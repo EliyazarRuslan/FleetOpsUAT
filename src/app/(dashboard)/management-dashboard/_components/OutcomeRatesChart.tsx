@@ -7,6 +7,7 @@ import { CHART, CHART_GRID_STROKE, CHART_LINE_TYPE, CHART_MARGIN, CHART_TICK, Ch
 import type { JobsBucket } from '@/lib/managementDashboard/types';
 import { hasRates, overviewRows, ratesAria } from '../_lib/dailyJobs.helpers';
 import { pct } from '../_lib/format';
+import { outcomeDetails } from '../_lib/tooltipDetails';
 
 const LINES = [
   { key: 'completionPct', label: 'Jobs closed %', color: CHART.emerald },
@@ -28,7 +29,7 @@ export default function OutcomeRatesChart({ buckets }: { buckets: JobsBucket[] }
           <CartesianGrid vertical={false} stroke={CHART_GRID_STROKE} />
           <XAxis dataKey="label" tick={CHART_TICK} tickLine={false} axisLine={{ stroke: CHART_GRID_STROKE }} interval="preserveStartEnd" minTickGap={4} />
           <YAxis domain={[0, 100]} tickFormatter={tickPct} tick={CHART_TICK} tickLine={false} axisLine={false} allowDecimals={false} width={44} />
-          <Tooltip content={<ChartTooltip series={LINES} format={readPct} showTotal={false} />} />
+          <Tooltip content={<ChartTooltip series={LINES} format={readPct} showTotal={false} details={outcomeDetails} />} />
           {LINES.map((line) => (
             <Line key={line.key} type={CHART_LINE_TYPE} connectNulls={false} dataKey={line.key} name={line.label} stroke={line.color} strokeWidth={2} dot={{ r: 2, strokeWidth: 0, fill: line.color }} activeDot={{ r: 4 }} />
           ))}

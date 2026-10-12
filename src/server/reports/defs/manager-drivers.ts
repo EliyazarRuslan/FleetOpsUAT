@@ -215,7 +215,7 @@ export const MANAGER_DRIVER_REPORTS: ReportDef[] = [
   {
     key: 'driver-incentives-earned',
     group: 'manager',
-    label: 'Driver Incentives Earned',
+    label: 'Driver Incentive Ledger Entries',
     description: 'Every ledger entry accrued in the range, per driver, with its status.',
     viz: {
       kpis: [

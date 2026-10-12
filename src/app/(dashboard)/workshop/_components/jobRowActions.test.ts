@@ -9,20 +9,27 @@ const job = {
 } as unknown as WorkshopJob;
 
 const actions = (): JobRowActions => ({
-  onSearchVehicle: vi.fn(), onUpdate: vi.fn(), onQuote: vi.fn(), onHistory: vi.fn(), onEditField: vi.fn(), onCustomerUpdate: vi.fn(),
+  onOpen: vi.fn(), onSearchVehicle: vi.fn(), onUpdate: vi.fn(), onQuote: vi.fn(), onHistory: vi.fn(), onEditField: vi.fn(), onCustomerUpdate: vi.fn(),
 });
 
 describe('buildRowActions', () => {
-  it('keeps Update visible and every other action in the menu', () => {
+  it('keeps Send update visible and every other action in the menu, each a verb', () => {
     const a = actions();
     const { primary, items } = buildRowActions(job, a);
-    expect(primary.label).toBe('Update');
-    expect(items.map((i) => i.label)).toEqual(['Mark complete', 'Additional quote', 'Quote', 'History', 'Edit est. ready date', 'Edit next job']);
+    expect(primary.label).toBe('Send update');
+    expect(items.map((i) => i.label)).toEqual([
+      'Open job details', 'Mark complete', 'Request additional quote', 'View quotations', 'View workshop history',
+      'Show all jobs for SNC1A', 'Edit est. ready date', 'Edit next job',
+    ]);
     items[0].onClick();
+    expect(a.onOpen).toHaveBeenCalledWith(job);
+    items[1].onClick();
     expect(a.onUpdate).toHaveBeenCalledWith('j1', { status: 'COMPLETED' });
-    items[3].onClick();
-    expect(a.onHistory).toHaveBeenCalledWith('SNC1A');
     items[4].onClick();
+    expect(a.onHistory).toHaveBeenCalledWith('SNC1A');
+    items[5].onClick();
+    expect(a.onSearchVehicle).toHaveBeenCalledWith('SNC1A');
+    items[6].onClick();
     expect(a.onEditField).toHaveBeenCalledWith(job, 'ready');
   });
 

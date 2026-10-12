@@ -28,6 +28,17 @@ describe('fromAuditHistory', () => {
     const [ev] = fromAuditHistory([{ at: '2026-10-01T00:00:00Z', kind: 'MARKED_FAILED', label: 'Marked FAILED', detail: 'No show', actor: 'Dee' }]);
     expect(ev).toMatchObject({ title: 'Marked FAILED', detail: 'No show', actor: 'Dee', tone: 'danger' });
   });
+
+  it('prefers the resolved display name over the stored actor', () => {
+    const [ev] = fromAuditHistory([{ at: '2026-10-01T00:00:00Z', kind: 'STATUS', label: 'Status → CANCELLED', detail: null, actor: 'dee@x.com', actorName: 'Dee Tan' }]);
+    expect(ev.actor).toBe('Dee Tan');
+  });
+
+  it('gives same-second repeated rows distinct ids', () => {
+    const row = { at: '2026-10-01T00:00:00Z', kind: 'UPDATE', label: 'Updated remarks', detail: null, actor: 'Dee' };
+    const ids = fromAuditHistory([row, row]).map((e) => e.id);
+    expect(new Set(ids).size).toBe(2);
+  });
 });
 
 describe('mergeHistory', () => {

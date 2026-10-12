@@ -9,14 +9,13 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
-import Input from '@/components/ui/Input';
-import Textarea from '@/components/ui/textarea';
 import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import ExportButton from '@/components/ui/ExportButton';
 import ErrorState from '@/components/ui/ErrorState';
 import { fmtCount, fmtMoney } from '@/lib/format/number';
 import { Skeleton } from '@/components/ui/Skeleton';
+import BookingFormModal from './_components/BookingFormModal';
 
 interface Booking {
   id: string;
@@ -39,18 +38,9 @@ const BOOKING_TRANSITIONS: Record<string, { value: string; label: string }[]> = 
 };
 
 // ── Page ──────────────────────────────────────────────────────
-// react-doctor-disable-next-line react-doctor/prefer-useReducer -- booking form has independent slices (toggle, fields, async); reducer would not improve clarity
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function BookingsPage() {
-  // TODO: refactor to useReducer (8 useState — booking form fields tightly related)
   const [showCreate, setShowCreate] = useState(false);
-  const [vehicleNumber, setVehicleNumber] = useState('');
-  const [customerName, setCustomerName] = useState('');
-  const [customerCode, setCustomerCode] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [dailyRate, setDailyRate] = useState('');
-  const [bookingNotes, setBookingNotes] = useState('');
   const queryClient = useQueryClient();
 
   const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: Booking[] }>({
@@ -66,20 +56,6 @@ export default function BookingsPage() {
       return json;
     },
     retry: 1,
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => {
-      const res = await fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      setShowCreate(false);
-      setVehicleNumber(''); setCustomerName(''); setCustomerCode('');
-      setStartDate(''); setEndDate(''); setDailyRate(''); setBookingNotes('');
-    },
   });
 
   const statusMutation = useMutation({
@@ -115,42 +91,7 @@ export default function BookingsPage() {
         <Button className="flex w-full justify-center" onClick={() => setShowCreate(true)}>+ New booking</Button>
       </div>
 
-      {showCreate && (
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold text-charcoal">Create booking</h3>
-          <form
-            onSubmit={(e) => {
-              // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
-              e.preventDefault();
-              createMutation.mutate({
-                vehicleNumber,
-                customerName,
-                customerCode: customerCode || undefined,
-                startDate,
-                endDate,
-                dailyRate: dailyRate ? parseFloat(dailyRate) : undefined,
-                notes: bookingNotes || undefined,
-              });
-            }}
-            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <Input label="Vehicle number" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
-            <Input label="Customer name" required type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Company or person" />
-            <Input label="Customer code" type="text" value={customerCode} onChange={(e) => setCustomerCode(e.target.value)} placeholder="e.g. C00001234" />
-            <Input label="Daily rate ($)" type="number" step="0.01" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} placeholder="e.g. 100" />
-            <Input label="Start date" required type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            <Input label="End date" required type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-            <div className="sm:col-span-2 lg:col-span-4">
-              <Textarea label="Notes" rows={3} value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} placeholder="Additional booking notes…" />
-            </div>
-            <div className="sm:col-span-2 lg:col-span-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating…' : 'Create booking'}</Button>
-            </div>
-            {createMutation.isError && <p className="sm:col-span-2 lg:col-span-4 text-xs text-red-600">{createMutation.error.message}</p>}
-          </form>
-        </div>
-      )}
+      {showCreate && <BookingFormModal onClose={() => setShowCreate(false)} />}
 
       {isError && (
         <ErrorInlineAlert

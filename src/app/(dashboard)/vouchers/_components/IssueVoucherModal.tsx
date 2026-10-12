@@ -2,12 +2,16 @@
 
 import { useState } from 'react';
 import Modal from '@/components/ui/modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
+import { DateField } from '@/components/ui/form/DateField';
 import { toast } from '@/components/ui/Toast';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { EMPTY_VOUCHER, isVoucherDirty, voucherPayload, type VoucherForm, type VoucherType } from './issueVoucherForm';
 
 interface IssueVoucherModalProps {
   open: boolean;
@@ -15,44 +19,40 @@ interface IssueVoucherModalProps {
   onCreated: () => void;
 }
 
-interface ApiResponse {
-  success: boolean;
-  data?: { voucher_ref?: string };
-  error?: string;
-}
+const FORM_ID = 'issue-voucher-form';
+const TYPE_OPTIONS = [
+  { label: 'Recovery', value: 'RECOVERY' },
+  { label: 'Exchange', value: 'EXCHANGE' },
+];
 
-type VoucherType = 'RECOVERY' | 'EXCHANGE';
+async function postVoucher(form: VoucherForm): Promise<string> {
+  const res = await fetch('/api/vouchers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(voucherPayload(form)),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(err?.error ?? `Failed to issue voucher (HTTP ${res.status})`);
+  }
+  const json = (await res.json().catch(() => null)) as { success?: boolean; data?: { voucher_ref?: string }; error?: string } | null;
+  if (!json?.success) throw new Error(json?.error ?? `Failed to issue voucher (HTTP ${res.status})`);
+  return json.data?.voucher_ref ?? '—';
+}
 
 export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVoucherModalProps) {
   const { canEdit } = useModulePermissions('vouchers');
-  const [type, setType] = useState<VoucherType>('RECOVERY');
-  const [breakdownId, setBreakdownId] = useState('');
-  const [jobId, setJobId] = useState('');
-  const [customerCode, setCustomerCode] = useState('');
-  const [customerName, setCustomerName] = useState('');
-  const [vehicleId, setVehicleId] = useState('');
-  const [amount, setAmount] = useState('');
-  const [validUntil, setValidUntil] = useState('');
-  const [notes, setNotes] = useState('');
+  const [form, setForm] = useState<VoucherForm>(EMPTY_VOUCHER);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  function resetForm() {
-    setType('RECOVERY');
-    setBreakdownId('');
-    setJobId('');
-    setCustomerCode('');
-    setCustomerName('');
-    setVehicleId('');
-    setAmount('');
-    setValidUntil('');
-    setNotes('');
-    setFormError(null);
-  }
+  const set = <K extends keyof VoucherForm>(key: K, value: VoucherForm[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const text = (key: keyof Omit<VoucherForm, 'type'>) => ({ value: form[key], onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(key, e.target.value) });
 
   function handleClose() {
     if (submitting) return;
-    resetForm();
+    setForm(EMPTY_VOUCHER);
+    setFormError(null);
     onClose();
   }
 
@@ -61,47 +61,9 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
     setFormError(null);
     setSubmitting(true);
     try {
-      const payload: Record<string, unknown> = { type };
-      if (breakdownId.trim()) payload.breakdownId = breakdownId.trim();
-      if (jobId.trim()) payload.jobId = jobId.trim();
-      if (customerCode.trim()) payload.customerCode = customerCode.trim();
-      if (customerName.trim()) payload.customerName = customerName.trim();
-      if (vehicleId.trim()) payload.vehicleId = vehicleId.trim();
-      if (amount.trim()) {
-        const num = parseFloat(amount);
-        if (Number.isFinite(num) && num >= 0) payload.amount = num;
-      }
-      if (validUntil.trim()) {
-        // End of the Singapore day the operator picked — the offset is stated
-        // so the expiry does not shift with the device's zone.
-        payload.validUntil = new Date(`${validUntil}T23:59:59+08:00`).toISOString();
-      }
-      if (notes.trim()) payload.notes = notes.trim();
-
-      const res = await fetch('/api/vouchers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        const msg = (err as { error?: string }).error ?? `Failed to issue voucher (HTTP ${res.status})`;
-        setFormError(msg);
-        toast.error(msg);
-        setSubmitting(false);
-        return;
-      }
-      const json: ApiResponse = await res.json();
-      if (!json.success) {
-        const msg = json.error ?? `Failed to issue voucher (HTTP ${res.status})`;
-        setFormError(msg);
-        toast.error(msg);
-        setSubmitting(false);
-        return;
-      }
-      const ref = json.data?.voucher_ref ?? '—';
+      const ref = await postVoucher(form);
       toast.success(`Voucher ${ref} issued`);
-      resetForm();
+      setForm(EMPTY_VOUCHER);
       onCreated();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to issue voucher';
@@ -113,95 +75,56 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Issue voucher" size="lg">
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Select
-            label="Type"
-            required
-            value={type}
-            onChange={(e) => setType(e.target.value as VoucherType)}
-            options={[
-              { label: 'Recovery', value: 'RECOVERY' },
-              { label: 'Exchange', value: 'EXCHANGE' },
-            ]}
-          />
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title="Issue voucher"
+      size="lg"
+      dirty={isVoucherDirty(form) && !submitting}
+      footer={<ModalFooter primaryLabel="Issue voucher" form={FORM_ID} loading={submitting} />}
+    >
+      <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Select label="Type" required value={form.type} onChange={(e) => set('type', e.target.value as VoucherType)} options={TYPE_OPTIONS} />
           <Input
-            label="Amount (SGD)"
+            label="Amount"
+            unit="SGD"
             type="number"
             min="0"
             step="0.01"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            {...text('amount')}
             placeholder="e.g. 50.00"
             disabled={!canEdit('amount')}
             title={canEdit('amount') ? undefined : 'Not permitted for your role'}
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label="Customer code"
-            value={customerCode}
-            onChange={(e) => setCustomerCode(e.target.value)}
-            placeholder="e.g. GBC1234"
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <LookupCombobox
+            kind="customer"
+            id="voucher-customer"
+            label="Customer"
+            value={form.customerName}
+            onChange={(v, opt) => setForm((f) => ({ ...f, customerName: v, customerCode: opt?.hint ?? f.customerCode }))}
+            allowFreeText
+            placeholder="Search customers"
           />
-          <Input
-            label="Customer name"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            placeholder="Display name"
-          />
+          <Input label="Customer code" {...text('customerCode')} placeholder="Fills from the customer" />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label="Vehicle ID"
-            value={vehicleId}
-            onChange={(e) => setVehicleId(e.target.value)}
-            placeholder="Internal vehicle ID"
-          />
-          <Input
-            label="Valid until"
-            type="date"
-            value={validUntil}
-            onChange={(e) => setValidUntil(e.target.value)}
-          />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input label="Vehicle ID" {...text('vehicleId')} placeholder="Internal vehicle ID" />
+          <DateField id="voucher-valid-until" label="Valid until" value={form.validUntil} onChange={(v) => set('validUntil', v)} />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label="Breakdown ID"
-            value={breakdownId}
-            onChange={(e) => setBreakdownId(e.target.value)}
-            placeholder="Optional"
-          />
-          <Input
-            label="Job ID"
-            value={jobId}
-            onChange={(e) => setJobId(e.target.value)}
-            placeholder="Optional"
-          />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Input label="Breakdown ID" {...text('breakdownId')} placeholder="Optional" />
+          <Input label="Job ID" {...text('jobId')} placeholder="Optional" />
         </div>
 
-        <Textarea
-          label="Notes"
-          rows={3}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Optional remarks"
-        />
+        <Textarea label="Notes" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Optional remarks" />
 
-        {formError && <p className="text-xs font-medium text-red-600">{formError}</p>}
-
-        <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
-          <Button type="button" variant="outline" onClick={handleClose} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={submitting}>
-            {submitting ? 'Issuing...' : 'Issue Voucher'}
-          </Button>
-        </div>
+        {formError && <ErrorInlineAlert message={formError} />}
       </form>
     </Modal>
   );

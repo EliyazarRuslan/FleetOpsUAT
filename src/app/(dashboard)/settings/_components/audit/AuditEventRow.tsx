@@ -11,6 +11,13 @@ import RecordChip from './RecordChip';
 /** Field pills shown inline before collapsing into a "+N" counter. */
 const INLINE_PILLS = 3;
 
+/** Server-resolved display name first, then the people directory, then the stored value. */
+function actorName(event: AuditEvent, name: (raw: string) => string): string {
+  if (event.userDisplayName) return event.userDisplayName;
+  const stored = event.userName || event.userEmail;
+  return stored ? name(stored) : 'Unknown user';
+}
+
 /**
  * One change event — a user's edit to one record, however many fields it
  * touched. Collapsed it reads as a sentence; expanded it shows the field diff.
@@ -50,7 +57,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
                 className="text-sm font-medium text-charcoal"
                 title={event.userEmail ?? undefined}
               >
-                {event.userName || event.userEmail ? people.name(event.userName || event.userEmail) : 'Unknown user'}
+                {actorName(event, people.name)}
               </span>
               <StatusBadge tone={actionTone(event.action)} size="sm">
                 {event.action}
@@ -86,15 +93,15 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
         </button>
 
         {/* Sibling of the disclosure button — a button can't nest inside one. */}
-        <div className="hidden shrink-0 pt-0.5 md:block md:max-w-[11rem]">
-          <RecordChip recordId={event.recordId} table={event.recordTable} />
+        <div className="hidden shrink-0 pt-0.5 md:block md:max-w-[14rem]">
+          <RecordChip recordId={event.recordId} table={event.recordTable} label={event.recordLabel} href={event.recordHref} />
         </div>
       </div>
 
       {open && (
         <div id={panelId} className="border-t border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3 sm:px-5 sm:pl-24">
           <div className="mb-2 flex flex-wrap items-center gap-2 md:hidden">
-            <RecordChip recordId={event.recordId} table={event.recordTable} />
+            <RecordChip recordId={event.recordId} table={event.recordTable} label={event.recordLabel} href={event.recordHref} />
           </div>
           {event.summary && named.length > 0 && (
             <p className="mb-2 text-xs text-neutral-500">{event.summary}</p>

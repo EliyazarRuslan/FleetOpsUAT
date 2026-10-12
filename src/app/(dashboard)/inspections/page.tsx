@@ -12,7 +12,9 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
-import Modal from '@/components/ui/modal';
+import Pagination from '@/components/ui/Pagination';
+import { usePageParam } from '@/hooks/useUrlState';
+import CreateInspectionModal from './_components/CreateInspectionModal';
 import EmptyState from '@/components/ui/EmptyState';
 import ExportButton from '@/components/ui/ExportButton';
 import Page from '@/components/ui/Page';
@@ -87,7 +89,7 @@ export default function InspectionsPage() {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [appliedType, setAppliedType] = useState('');
   const [appliedStatus, setAppliedStatus] = useState('');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   // Column sort applies to the fetched page only — the API returns its own order.
   const [sort, setSort] = useState<SortState | null>(null);
 
@@ -239,6 +241,7 @@ export default function InspectionsPage() {
       {/* Filters */}
       <div className="space-y-2">
         <Input
+          aria-label="Search vehicle"
           placeholder="Search vehicle assetnum or reg no…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -249,12 +252,14 @@ export default function InspectionsPage() {
             options={typeOptions}
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
+            aria-label="Inspection type"
             className="shrink-0 w-44 text-sm font-medium"
           />
           <Select
             options={statusOptions}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Status"
             className="shrink-0 w-44 text-sm font-medium"
           />
           <Button variant="secondary" onClick={handleSearch} className="shrink-0 text-sm font-bold">
@@ -318,36 +323,14 @@ export default function InspectionsPage() {
             )}
           />
 
-          {pagination.total > 0 && (
-            <div className="flex items-center justify-between px-1">
-              <p className="text-xs text-neutral-500">
-                {(pagination.page - 1) * pagination.pageSize + 1}–
-                {Math.min(pagination.page * pagination.pageSize, pagination.total)} of{' '}
-                {pagination.total.toLocaleString()}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="compact"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={pagination.page <= 1}
-                >
-                  Prev
-                </Button>
-                <span className="text-xs text-neutral-500">
-                  {pagination.page}/{Math.max(1, pagination.totalPages)}
-                </span>
-                <Button
-                  variant="outline"
-                  size="compact"
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={pagination.page >= pagination.totalPages}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            page={pagination.page}
+            pageCount={pagination.totalPages}
+            onPage={setPage}
+            total={pagination.total}
+            pageSize={pagination.pageSize}
+            noun="inspection"
+          />
         </>
       )}
 
@@ -365,115 +348,5 @@ export default function InspectionsPage() {
         />
       )}
     </Page>
-  );
-}
-
-function CreateInspectionModal({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (id: number) => void;
-}) {
-  const [form, setForm] = useState({
-    vehicle_regno: '',
-    inspection_type: 'pre_rental',
-    booking_id: '',
-  });
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.vehicle_regno.trim()) {
-      setError('Vehicle reg no is required');
-      return;
-    }
-
-    setSubmitting(true);
-    setError('');
-
-    try {
-      const body: Record<string, string> = {
-        vehicle_assetnum: form.vehicle_regno.trim(),
-        vehicle_regno: form.vehicle_regno.trim(),
-        inspection_type: form.inspection_type,
-      };
-      if (form.booking_id.trim()) body.booking_id = form.booking_id.trim();
-
-      const res = await fetch('/api/inspections', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        setError((j as { error?: string }).error || 'Failed to create inspection');
-        return;
-      }
-      const json = await res.json();
-      if (json.success) {
-        onCreated(json.data.id);
-      } else {
-        setError(json.error || 'Failed to create inspection');
-      }
-    } catch {
-      setError('Network error. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <Modal open={true} onClose={onClose} title="New inspection" size="md">
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-sm font-medium text-red-700">
-            {error}
-          </div>
-        )}
-
-        <Input
-          label="Vehicle reg no"
-          required
-          value={form.vehicle_regno}
-          onChange={(e) => setForm(prev => ({ ...prev, vehicle_regno: e.target.value.toUpperCase() }))}
-          placeholder="e.g. SBA1234A"
-          className="text-sm font-medium"
-        />
-
-        <Select
-          label="Inspection type"
-          required
-          value={form.inspection_type}
-          onChange={(e) => setForm(prev => ({ ...prev, inspection_type: e.target.value }))}
-          options={[
-            { label: 'Pre-rental', value: 'pre_rental' },
-            { label: 'Post-return', value: 'post_return' },
-            { label: 'Ad hoc', value: 'ad_hoc' },
-          ]}
-          className="text-sm font-medium"
-        />
-
-        <Input
-          label="Booking ID"
-          value={form.booking_id}
-          onChange={(e) => setForm(prev => ({ ...prev, booking_id: e.target.value }))}
-          placeholder="Optional"
-          hint="Leave empty for standalone inspection"
-          className="text-sm font-medium"
-        />
-
-        <div className="flex gap-3 justify-end pt-2">
-          <Button variant="outline" onClick={onClose} type="button" className="text-sm font-bold">
-            Cancel
-          </Button>
-          <Button type="submit" loading={submitting} className="text-sm font-bold">
-            Create
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }

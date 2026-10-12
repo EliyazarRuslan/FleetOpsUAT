@@ -107,3 +107,8 @@ export function readDashState(get: (key: string) => string | null, fallbackMonth
     tv: get('tv') === '1',
   };
 }
+
+/** Where TV mode's cycle opens: the tab being viewed, else the first granted one. */
+export function tvStartIndex(tabs: readonly { key: DashTab }[], current: DashTab): number {
+  return Math.max(0, tabs.findIndex((tab) => tab.key === current));
+}

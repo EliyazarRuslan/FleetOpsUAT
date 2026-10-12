@@ -8,6 +8,7 @@ import { workshopScopesKey } from '../../_lib/workshopScopes';
 import WorkshopScopeEditor from '../WorkshopScopeEditor';
 import FieldRow from '../FieldRow';
 import FailedHistory from './FailedHistory';
+import LookupEditCell from './LookupEditCell';
 import CurrentMileageCell from './CurrentMileageCell';
 import VehicleReadingsPanel from './VehicleReadingsPanel';
 
@@ -54,10 +55,10 @@ export default function JobDetailsCard({
         {/* Job PIC — the person who created the job. Seeded from the
             creator (or the vehicle's Fleet CCE) and editable here: the
             slot row shows it read-only, so this is its only edit surface. */}
-        <FieldRow label="Job PIC"><EditCell value={s(j.jobPic)} jobId={j.id} field="jobPic" variant="box" disabled={!canEdit('jobPic')} onSave={handleSave} /></FieldRow>
+        <FieldRow label="Job PIC"><LookupEditCell list="pic" value={s(j.jobPic)} jobId={j.id} field="jobPic" disabled={!canEdit('jobPic')} onSave={handleSave} /></FieldRow>
         {/* Company lives here rather than on the row — slot rows are
             read-only, so the expanded panel is the only inline surface. */}
-        <FieldRow label="Company"><EditCell value={s(j.company)} jobId={j.id} field="company" variant="box" disabled={!canEdit('company')} onSave={handleSave} /></FieldRow>
+        <FieldRow label="Company"><LookupEditCell list="customer" value={s(j.company)} jobId={j.id} field="company" disabled={!canEdit('company')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" variant="box" disabled={!canEdit('username')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" variant="box" disabled={!canEdit('contactNumber')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" variant="box" disabled={!canEdit('vehicleModel')} onSave={handleSave} /></FieldRow>

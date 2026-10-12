@@ -10,6 +10,8 @@ import { RENTAL_SECTION_SLOTS, rentalLaneBuckets, type RentalState } from '@/lib
 import JobDetailExpanded from './JobDetailExpanded';
 import ReasonDialog from './ReasonDialog';
 import DuplicateJobDialog, { type DuplicateTarget } from './DuplicateJobDialog';
+import JobHistoryModal from './JobHistoryModal';
+import { matchesPic } from '@/components/command-center/backlog/backlogFilters';
 import { logJobAction } from '../_lib/jobActionLog';
 
 /** The uncapped, cross-day rail lanes — the merged Open / Close Rental lane
@@ -34,6 +36,13 @@ interface BacklogRailSectionProps {
   openSignal: number;
   /** A Wait List / rail row asked to be promoted onto a timed slot. */
   onPromote: (job: WaitlistJob) => void;
+  /** The board's Job PIC filter ('' = everyone) — applied to every backlog list. */
+  picFilter?: string;
+}
+
+/** Keep only rows whose PIC matches the board filter (same rule as the board query). */
+function byPic<T extends { jobPic?: string | null }>(rows: readonly T[], picFilter: string): T[] {
+  return picFilter.trim() ? rows.filter((r) => matchesPic(r.jobPic, picFilter)) : [...rows];
 }
 
 /**
@@ -54,15 +63,25 @@ export default function BacklogRailSection({
   onReopen,
   openSignal,
   onPromote,
+  picFilter = '',
 }: BacklogRailSectionProps) {
   const queryClient = useQueryClient();
   // Wait List cancel target (job id) — the reason dialog is open while set.
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [duplicateTarget, setDuplicateTarget] = useState<DuplicateTarget | null>(null);
+  // Wait List / Cancelled row opened — those rows have no inline panel, so
+  // the job's history opens in a dialog.
+  const [historyJobId, setHistoryJobId] = useState<string | null>(null);
   if (!detail) return null;
   const slots = detail.slots;
   // Open / Close / Safekeeping, legacy RETURNS rows folded in by their plate.
   const rentalBuckets = rentalLaneBuckets(slots);
+  const cancelledRows = byPic(detail.cancelled ?? [], picFilter);
+  const waitlistRows = byPic(waitlist, picFilter);
+  const historyPlate =
+    waitlist.find((w) => w.id === historyJobId)?.vehicleNumber
+    ?? (detail.cancelled ?? []).find((c) => c.id === historyJobId)?.vehicleNumber
+    ?? null;
 
   // Wait List cancel: same reason dialog as the job-detail Cancel, so every
   // cancelled job on the rail carries a reason.
@@ -125,10 +144,10 @@ export default function BacklogRailSection({
       rentalLanes={RENTAL_LANE_META.map((m) => ({
         key: m.key as RentalState,
         label: m.label,
-        jobs: rentalBuckets[m.key as RentalState],
+        jobs: byPic(rentalBuckets[m.key as RentalState], picFilter),
       }))}
-      testDrive={slots.TEST_DRIVE ?? []}
-      cancelled={detail.cancelled ?? []}
+      testDrive={byPic(slots.TEST_DRIVE ?? [], picFilter)}
+      cancelled={cancelledRows}
       expandedId={expandedId}
       renderExpanded={(jobId) => {
         // DetailingJob carries no timeSlot, so the lane is whichever
@@ -154,7 +173,7 @@ export default function BacklogRailSection({
         const job = (detail.cancelled ?? []).find((c) => c.id === id);
         if (job) onReopen(job);
       }}
-      waitlist={waitlist.map((w) => ({
+      waitlist={waitlistRows.map((w) => ({
         id: w.id,
         vehicleNumber: w.vehicleNumber,
         company: w.company,
@@ -167,6 +186,7 @@ export default function BacklogRailSection({
       }))}
       // Toggle, matching a slot row: a second click closes the panel.
       onJobClick={(id) => setExpandedId(expandedId === id ? null : id)}
+      onOpenJob={setHistoryJobId}
       openSignal={openSignal}
       onCancel={cancelWaitlistJob}
       onPromote={promote}
@@ -180,6 +200,9 @@ export default function BacklogRailSection({
         onConfirm={(reason) => void confirmCancelWaitlistJob(reason)}
         onCancel={() => setCancelTarget(null)}
       />
+    )}
+    {historyJobId && (
+      <JobHistoryModal jobId={historyJobId} vehicleNumber={historyPlate} onClose={() => setHistoryJobId(null)} />
     )}
     {duplicateTarget && (
       <DuplicateJobDialog target={duplicateTarget} date={date} onClose={() => setDuplicateTarget(null)} />

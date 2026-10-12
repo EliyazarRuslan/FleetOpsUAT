@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import JobSendToRunnerModal from '@/app/(dashboard)/command-center/_components/JobSendToRunnerModal';
 import { useJobDetailEdits } from '@/app/(dashboard)/command-center/_lib/useJobDetailEdits';
 import type { SendTarget } from '@/app/(dashboard)/command-center/_lib/types';
+import RecoveryTermLabel from '@/components/recoveries/RecoveryTermLabel';
 import CaseDrawer from './CaseDrawer';
 import CaseTableRow from './CaseTableRow';
 import CaseCard from './CaseCard';
@@ -79,7 +80,7 @@ export default function RecoveryCasesTable({ cases, layout, onCloseCase, closing
                     scope="col"
                     className={cn(TH, 'bg-[var(--color-muted-bg)]', col.className, col.key === 'vehicle' && STICKY_FIRST)}
                   >
-                    {col.header}
+                    {col.key === 'srt' ? <RecoveryTermLabel term="SRT" /> : col.header}
                   </th>
                 ))}
               </tr>

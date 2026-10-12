@@ -43,6 +43,10 @@ interface SlaBreach {
   actualMinutes: number;
   message: string;
   href: string;
+  /** Source record id: planner job id (WAITLIST_AGED, RTR_AGED) or breakdown case id. */
+  caseId: string;
+  /** Planner job date (yyyy-MM-dd) for the planner-job rules; null otherwise. */
+  jobDate: string | null;
 }
 
 const RECOVERY_WARN_MIN = 30;
@@ -166,6 +170,8 @@ export async function GET(request: NextRequest) {
         actualMinutes: r.actual_minutes,
         message: `Recovery idle ${r.actual_minutes} min — no dispatch yet`,
         href: `/recoveries`,
+        caseId: r.id,
+        jobDate: null,
       });
     }
 
@@ -189,6 +195,8 @@ export async function GET(request: NextRequest) {
         href: r.job_date
           ? `/command-center?date=${encodeURIComponent(r.job_date)}`
           : `/command-center`,
+        caseId: r.id,
+        jobDate: r.job_date,
       });
     }
 
@@ -209,6 +217,8 @@ export async function GET(request: NextRequest) {
         actualMinutes: r.actual_minutes,
         message: 'Replacement needed · none assigned',
         href: `/replacements?assign=${encodeURIComponent(r.vehicle_no ?? '')}`,
+        caseId: r.id,
+        jobDate: null,
       });
     }
 
@@ -230,6 +240,8 @@ export async function GET(request: NextRequest) {
         actualMinutes: r.actual_days * 1440,
         message: `Ready to Return ${r.actual_days} days — vehicle not collected back`,
         href: `/command-center`,
+        caseId: r.id,
+        jobDate: r.job_date,
       });
     }
 

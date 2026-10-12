@@ -3,6 +3,7 @@ import { rolesOf } from '@/types/auth';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, sql } from '@/lib/db';
 import { canViewModule } from '@/server/fieldPermissions';
+import { actorDisplayName as actorNameOf, getDisplayNamesByEmail } from '@/server/detailing/displayNames';
 
 interface HistoryEvent {
   at: string;
@@ -10,6 +11,9 @@ interface HistoryEvent {
   label: string;
   detail: string | null;
   actor: string | null;
+  /** The actor's current display name (users / mobile_users by email); falls
+   *  back to the stored actor. Additive — `actor` keeps the stored value. */
+  actorName: string | null;
 }
 
 const ACTION_LABEL: Record<string, string> = {
@@ -44,14 +48,14 @@ export async function GET(request: NextRequest) {
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
     const pool = await getReadPool();
-    const [actions, audit, moves, job] = await Promise.all([
+    const [actions, audit, moves, job, names] = await Promise.all([
       pool.request().input('jobId', sql.VarChar(100), id).query(`
         IF OBJECT_ID('fc_detailing_job_actions', 'U') IS NOT NULL
-          SELECT action, reason, detail, actor_name, created_at
+          SELECT action, reason, detail, actor_name, actor_email, created_at
           FROM fc_detailing_job_actions WHERE job_id = @jobId
       `),
       pool.request().input('jobId', sql.NVarChar(100), id).query(`
-        SELECT TOP 200 field_name, new_value, summary, user_name, created_at
+        SELECT TOP 200 field_name, new_value, summary, user_name, user_email, created_at
         FROM fc_audit_log
         WHERE record_table = 'fc_detailing_jobs' AND record_id = @jobId
         ORDER BY created_at DESC
@@ -64,6 +68,7 @@ export async function GET(request: NextRequest) {
       pool.request().input('jobId', sql.VarChar(100), id).query(`
         SELECT created_at, job_date, time_slot FROM fc_detailing_jobs WHERE id = @jobId
       `),
+      getDisplayNamesByEmail(),
     ]);
 
     const events: HistoryEvent[] = [];
@@ -71,17 +76,19 @@ export async function GET(request: NextRequest) {
     for (const r of actions.recordset ?? []) {
       const action = String(r.action);
       const actor = r.actor_name ? String(r.actor_name) : null;
+      const actorName = actorNameOf(names, r.actor_email, r.actor_name);
       events.push({
         at: String(r.created_at),
         kind: action,
         label: action === CREATED
-          ? (actor ? `Job created by ${actor}` : 'Job created')
+          ? (actorName ? `Job created by ${actorName}` : 'Job created')
           : ACTION_LABEL[action] ?? action,
         // A creation row's reason is the channel stamp, not a CCE-typed reason.
         detail: action === CREATED
           ? (r.detail ? String(r.detail) : null)
           : [r.detail, r.reason ? `Reason: ${r.reason}` : null].filter(Boolean).join(' — ') || null,
         actor,
+        actorName,
       });
     }
 
@@ -95,6 +102,7 @@ export async function GET(request: NextRequest) {
         label: 'Job created',
         detail: null,
         actor: null,
+        actorName: null,
       });
     }
 
@@ -107,6 +115,7 @@ export async function GET(request: NextRequest) {
           : String(r.summary ?? `Updated ${r.field_name}`),
         detail: null,
         actor: r.user_name ? String(r.user_name) : null,
+        actorName: actorNameOf(names, r.user_email, r.user_name),
       });
     }
 
@@ -117,6 +126,7 @@ export async function GET(request: NextRequest) {
         label: r.reason === 'CARRY_FORWARD' ? 'Carried forward' : 'Rescheduled',
         detail: `${r.from_date}${r.from_slot ? ` ${r.from_slot}` : ''} → ${r.to_date}${r.to_slot ? ` ${r.to_slot}` : ''}`,
         actor: r.moved_by ? String(r.moved_by) : null,
+        actorName: actorNameOf(names, null, r.moved_by),
       });
     }
 

@@ -6,7 +6,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
-import Button from '@/components/ui/Button';
+import Pagination from '@/components/ui/Pagination';
+import { usePageParam } from '@/hooks/useUrlState';
 import ExportButton from '@/components/ui/ExportButton';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -91,7 +92,7 @@ function GroupCard({ title, children, span }: { title: string; children: React.R
 
 export default function RepairCompletedPage() {
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const limit = 100;
 
@@ -124,6 +125,7 @@ export default function RepairCompletedPage() {
               type="text"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              aria-label="Search cases"
               placeholder="Search vehicle, accident no, CCE, customer, workshop…"
             />
           </div>
@@ -226,16 +228,14 @@ export default function RepairCompletedPage() {
               </table>
             </div>
 
-            {meta.totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
-                <p className="text-xs text-neutral-500">{((page - 1) * limit) + 1}–{Math.min(page * limit, meta.total)} of {meta.total.toLocaleString()}</p>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="compact" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}>Prev</Button>
-                  <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
-                  <Button variant="outline" size="compact" onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages}>Next</Button>
-                </div>
-              </div>
-            )}
+            <Pagination
+              page={page}
+              pageCount={meta.totalPages}
+              onPage={setPage}
+              total={meta.total}
+              pageSize={limit}
+              noun="case"
+            />
           </>
         )}
       </div>

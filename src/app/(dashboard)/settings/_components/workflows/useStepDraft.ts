@@ -19,7 +19,8 @@ export function useStepDraft(processId: number) {
   const drop = (stepId: number) =>
     setStaged((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => Number(id) !== stepId)));
 
-  const save = async () => {
+  /** Sends every staged edit; resolves true when all of them saved. */
+  const save = async (): Promise<boolean> => {
     setSaving(true);
     try {
       const entries = Object.entries(staged).map(([id, patch]) => [Number(id), patch] as const);
@@ -28,6 +29,7 @@ export function useStepDraft(processId: number) {
       const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
       setStaged((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !savedIds.has(Number(id)))));
       setError(failed ? (failed.reason instanceof Error ? failed.reason.message : 'Failed to update step') : '');
+      return !failed;
     } finally {
       setSaving(false);
     }

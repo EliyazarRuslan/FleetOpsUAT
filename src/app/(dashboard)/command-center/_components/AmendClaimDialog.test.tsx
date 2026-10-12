@@ -26,9 +26,13 @@ function setup(fetchImpl: typeof fetch, onSaved = vi.fn(), onClose = vi.fn()) {
   return { onSaved, onClose, invalidate };
 }
 
-const save = () => screen.getByRole('button', { name: 'Save amendment' }) as HTMLButtonElement;
-const reason = () => screen.getByLabelText('Reason for change');
-const count = () => screen.getByLabelText('No. of Detail');
+const save = () => screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+const reason = () => screen.getByLabelText(/Reason for change/);
+const count = () => screen.getByRole('combobox', { name: /No\. of Detail/ });
+const pickCount = (n: string) => {
+  fireEvent.click(count());
+  fireEvent.click(screen.getByRole('option', { name: n }));
+};
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -36,12 +40,13 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe('AmendClaimDialog', () => {
   it('shows the current count and keeps Save disabled until the count changes and the reason is long enough', () => {
     setup(vi.fn());
-    expect(screen.getByText('CRSVC-100 -01 · 2 details')).toBeTruthy();
-    expect((count() as HTMLSelectElement).value).toBe('2');
+    expect(screen.getByText('Amend claim · CRSVC-100 -01')).toBeTruthy();
+    expect(screen.getByText('Filed: 2 details')).toBeTruthy();
+    expect(count().textContent).toContain('2 (current)');
     expect(save().disabled).toBe(true);
     fireEvent.change(reason(), { target: { value: 'customer added a second car' } });
     expect(save().disabled).toBe(true);
-    fireEvent.change(count(), { target: { value: '3' } });
+    pickCount('3');
     expect(save().disabled).toBe(false);
     fireEvent.change(reason(), { target: { value: 'short' } });
     expect(save().disabled).toBe(true);
@@ -53,7 +58,7 @@ describe('AmendClaimDialog', () => {
       json: async () => ({ success: true, data: { previous: { numberOfDetail: 2 }, current: { numberOfDetail: 3 } } }),
     });
     const { onSaved, onClose, invalidate } = setup(fetchMock as unknown as typeof fetch);
-    fireEvent.change(count(), { target: { value: '3' } });
+    pickCount('3');
     fireEvent.change(reason(), { target: { value: 'customer added a second car' } });
     fireEvent.click(save());
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -69,7 +74,7 @@ describe('AmendClaimDialog', () => {
   it('shows the server error inline and stays open', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ success: false, error: 'already amended' }) });
     const { onSaved, onClose } = setup(fetchMock as unknown as typeof fetch);
-    fireEvent.change(count(), { target: { value: '3' } });
+    pickCount('3');
     fireEvent.change(reason(), { target: { value: 'customer added a second car' } });
     fireEvent.click(save());
     expect(await screen.findByText('already amended')).toBeTruthy();

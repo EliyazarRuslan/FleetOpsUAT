@@ -15,6 +15,9 @@ import SrtFormModal from '@/components/recoveries/SrtFormModal';
 import type { SendTarget } from '@/app/(dashboard)/command-center/_lib/types';
 import { timeAgo } from '@/lib/breakdownTone';
 import { fmtDateTime } from '@/lib/format/date';
+import { statusLabel } from '@/lib/status/statusTone';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
+import { termDefinition } from '@/components/recoveries/recoveryTerms';
 import CaseReplacementControls from './CaseReplacementControls';
 import CaseRunnerProgress from './CaseRunnerProgress';
 import { PlannerJobPanel, SourceJobSection } from './SourceJobSections';
@@ -34,18 +37,18 @@ interface RecoveryCaseDetailProps {
 
 /** Case-level fields. The status lives in the drawer header (one status per
  *  case — see caseStatus), so the raw recovery lifecycle is not repeated. */
-function caseFields(c: BreakdownCase): CaseField[] {
+function caseFields(c: BreakdownCase, person: (v: string) => string): CaseField[] {
   return [
     { key: 'summary', value: c.summary ?? '', wide: true },
     { key: 'customer', value: [c.customerName, c.customerPhone].filter(Boolean).join(' · ') },
     { key: 'location', value: c.location ?? '' },
     { key: 'reportedAt', label: 'Reported', value: fmtDateTime(c.reportedAt) },
     { key: 'workshopName', label: 'Workshop', value: c.workshopName ?? '' },
-    { key: 'cce', label: 'CCE', value: caseCce(c) },
-    { key: 'recoveryTeam', label: 'Team', value: c.recoveryTeam ?? '' },
-    { key: 'towVendor', label: 'Tow', value: c.towVendor ?? '' },
-    { key: 'onsiteVendor', label: 'Onsite', value: c.onsiteVendor ?? '' },
-    { key: 'claimType', label: 'Claim', value: c.claimType ?? '' },
+    { key: 'cce', label: 'CCE', value: caseCce(c) ? person(caseCce(c)) : '' },
+    { key: 'recoveryTeam', label: 'Recovery team', value: c.recoveryTeam ?? '' },
+    { key: 'towVendor', label: 'Tow vendor', value: c.towVendor ?? '' },
+    { key: 'onsiteVendor', label: 'On-site vendor', value: c.onsiteVendor ?? '' },
+    { key: 'claimType', label: 'Claim type', value: c.claimType ? statusLabel(c.claimType) : '' },
     { key: 'reportedBy', value: c.reportedByUser?.fullName ?? '' },
     { key: 'appointmentAt', label: 'Appointment', value: c.appointmentAt ? fmtDateTime(c.appointmentAt) : '' },
     { key: 'elapsed', value: timeAgo(c.minutesSinceReport) },
@@ -100,7 +103,7 @@ function CaseControls({ breakdownCase: c, onCaseChanged }: { breakdownCase: Brea
   const [showSrtForm, setShowSrtForm] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button size="compact" variant="outline" onClick={() => setShowSrtForm(true)}>
+      <Button size="compact" variant="outline" onClick={() => setShowSrtForm(true)} title={termDefinition('SRT')}>
         SRT form
       </Button>
       {c.sourceJob && <CaseReplacementControls job={c.sourceJob} caseId={c.id} onSaved={onCaseChanged} />}
@@ -140,9 +143,10 @@ export default function RecoveryCaseDetail({
   onCaseChanged,
   jobEdit,
 }: RecoveryCaseDetailProps) {
+  const { name } = usePeopleDirectory();
   return (
     <CaseDetail>
-      <CaseSection title="Case" fields={caseFields(c)} columns={3}>
+      <CaseSection title="Case" fields={caseFields(c, name)} columns={3}>
         <CaseControls breakdownCase={c} onCaseChanged={onCaseChanged} />
       </CaseSection>
       {c.mobileReport && <CaseSection title="Mobile report" fields={mobileReportFields(c.mobileReport)} />}

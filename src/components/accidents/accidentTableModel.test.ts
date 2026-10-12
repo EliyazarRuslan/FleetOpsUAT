@@ -70,6 +70,6 @@ describe('accident labels and stats', () => {
       bySection: { 'AETOS (PENDING FOR ARRANGEMENT)': 1, 'CERTIS (PENDING FOR ARRANGEMENT)': 2 },
     });
     expect(items.find((i) => i.label === 'Pending arrangement')?.value).toBe(3);
-    expect(items.filter((i) => i.kind === 'metric' && i.tone).map((i) => i.label)).toEqual(['Overdue']);
+    expect(items.filter((i) => i.kind === 'kpi' && i.tone).map((i) => i.label)).toEqual(['Overdue']);
   });
 });

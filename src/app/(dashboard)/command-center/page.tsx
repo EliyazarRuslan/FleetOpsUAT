@@ -14,7 +14,7 @@ import JobExpandModal, { type JobExpandData } from '@/components/command-center/
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Page from '@/components/ui/Page';
 
-import type { CancelledJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
+import type { CancelledJob, DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
 import { slotBooked, withCapacities } from './_lib/boardCounts';
@@ -23,6 +23,9 @@ import { useDateDeepLink } from './_lib/useDateDeepLink';
 import { useDetailingBoard } from './_lib/useDetailingBoard';
 import { useBoardSideData } from './_lib/useBoardSideData';
 import { useSearchAutoExpand } from './_lib/useSearchAutoExpand';
+import { useKpiFocus } from './_lib/useKpiFocus';
+import { useJobDeepLink } from './_lib/useJobDeepLink';
+import { findBoardJob } from './_lib/findBoardJob';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
@@ -35,6 +38,8 @@ import BacklogRailSection from './_components/BacklogRailSection';
 import PromoteJobModal from './_components/PromoteJobModal';
 import BoardSendToRunnerModal from './_components/BoardSendToRunnerModal';
 import CreateJobModal from './_components/CreateJobModal';
+import EditJobModal from './_components/EditJobModal';
+import ShowWhen from './_components/ShowWhen';
 
 // localStorage-backed view preference as an external store: the server
 // snapshot is always 'table', so server HTML and the hydration render match;
@@ -88,6 +93,8 @@ function CommandCenterPageInner() {
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
+  // Board card "Edit job" → the same Edit job modal the table rows open.
+  const [boardEditJob, setBoardEditJob] = useState<DetailingJob | null>(null);
   // Saved view lives in localStorage, read via useSyncExternalStore so the
   // server (and first client render) always shows 'table' — no hydration
   // mismatch — then flips to the stored view once hydrated.
@@ -185,6 +192,29 @@ function CommandCenterPageInner() {
   const jumpToTotal = () =>
     jumpToSection(`slot-section-${TIMED_SLOT_META[0].key}`, () => setCollapsed({}));
 
+  // SLA banner deep link (?job=): open the row and the sections that may
+  // hold it (Wait List, Ready to Return), on the table view.
+  useJobDeepLink((id) => {
+    setExpandedId(id);
+    setBacklogOpenSignal((n) => n + 1);
+    setReadyReturnOpenSignal((n) => n + 1);
+  }, () => setViewPersist('table'));
+
+  // KPI tiles filter the table view to their section (pressed while
+  // selected); a second click or "Total jobs" shows everything again.
+  const kpi = useKpiFocus(timedSlots.map((sm) => sm.key));
+  const KPI_JUMPS: Record<string, () => void> = {
+    'ready-return': jumpToReadyReturn,
+    waitlist: jumpToWaitlist,
+    'open-rental': jumpToOpenRental,
+    breakdown: jumpToBreakdowns,
+  };
+  const onKpiTile = (key: string) => {
+    const next = kpi.toggle(key);
+    if (!next) return jumpToTotal();
+    (KPI_JUMPS[next] ?? (() => jumpToSlot(next)))();
+  };
+
   // Reopen a cancelled job → status back to PENDING on the Wait List, dated
   // today so its aging badge restarts. Confirmed first: it puts a job the CCE
   // team had written off back into the live queue.
@@ -263,12 +293,8 @@ function CommandCenterPageInner() {
           waitlistCount={waitlist.length}
           breakdownCount={breakdowns.length}
           readyReturnCount={returned.length}
-          onTotalClick={jumpToTotal}
-          onSlotClick={jumpToSlot}
-          onWaitlistClick={jumpToWaitlist}
-          onOpenRentalClick={jumpToOpenRental}
-          onBreakdownClick={jumpToBreakdowns}
-          onReadyReturnClick={jumpToReadyReturn}
+          selected={kpi.focus}
+          onTileClick={onKpiTile}
         />
       )}
 
@@ -298,7 +324,7 @@ function CommandCenterPageInner() {
       {view === 'calendar' && (
         <CalendarView
           selectedDate={date}
-          onPickDate={(iso) => { setDate(iso); setViewPersist('table'); }}
+          onPickDate={(iso, v) => { setDate(iso); setViewPersist(v); }}
         />
       )}
 
@@ -322,6 +348,10 @@ function CommandCenterPageInner() {
           onClose={() => setExpandedKanbanJob(null)}
           onEdit={(id) => {
             setExpandedKanbanJob(null);
+            const job = findBoardJob(detail, id);
+            if (job) { setBoardEditJob(job); return; }
+            // Not on today's board payload (e.g. a backlog card) — fall back
+            // to the table row's detail panel.
             setExpandedId(id);
             setViewPersist('table');
           }}
@@ -334,7 +364,7 @@ function CommandCenterPageInner() {
           <p className="hidden text-sm text-neutral-500 md:block">
             Essential columns · Select a vehicle row for full job details, or use All columns on a slot to see every field.
           </p>
-          {timedSlots.map((sm, idx) => (
+          {timedSlots.filter((sm) => kpi.visible(sm.key)).map((sm, idx) => (
             <SlotTablePanel
               key={sm.key}
               slot={sm}
@@ -364,7 +394,7 @@ function CommandCenterPageInner() {
           ))}
 
           {/* ── RETURN VEHICLES — today's completed returns ── */}
-          {detail && (
+          <ShowWhen when={Boolean(detail) && kpi.visible('ready-return') && !needsYouFilter}>
             <div id="ready-return-vehicles" className="scroll-mt-20">
               <ReturnVehiclesSection
                 jobs={returned}
@@ -376,10 +406,12 @@ function CommandCenterPageInner() {
                 openSignal={readyReturnOpenSignal}
               />
             </div>
-          )}
+          </ShowWhen>
 
           {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
+          <ShowWhen when={kpi.visible('backlog')}>
           <BacklogRailSection
+            picFilter={picFilter}
             detail={detail}
             date={date}
             waitlist={waitlist}
@@ -393,11 +425,13 @@ function CommandCenterPageInner() {
             openSignal={backlogOpenSignal}
             onPromote={setPromoteJob}
           />
+          </ShowWhen>
 
           {/* ── BREAKDOWN JOBS — same slot-table UI as the timed lanes. Open
               breakdown jobs are cross-day (they stay on every board from their
               job_date until completed/cancelled), and their expanded panel's
               assign flow reads SRT + dispatches the Recovery mobile app. ── */}
+          <ShowWhen when={kpi.visible('breakdown')}>
           <div id="breakdown-jobs" className="scroll-mt-20">
             <SlotTablePanel
               slot={{ key: 'BREAKDOWN', label: 'Breakdown jobs' }}
@@ -425,6 +459,7 @@ function CommandCenterPageInner() {
               headerAction={<RosterTodayButton />}
             />
           </div>
+          </ShowWhen>
         </>
       )}
 
@@ -461,6 +496,10 @@ function CommandCenterPageInner() {
           handleSave={handleSave}
           onClose={() => setSendTarget(null)}
         />
+      )}
+
+      {boardEditJob && (
+        <EditJobModal job={boardEditJob} onClose={() => setBoardEditJob(null)} onSaved={invalidateDetailing} />
       )}
 
       {/* ── CREATE JOB MODAL ── */}

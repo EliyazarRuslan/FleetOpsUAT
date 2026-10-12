@@ -4,7 +4,8 @@
  * often arrive as spreadsheet error/placeholder text ("#N/A", "N/A", "-")
  * rather than NULL. Display-only cleanup — the stored value is untouched.
  */
-const PLACEHOLDERS = new Set(['', '#N/A', 'N/A', 'NA', '#REF!', '#VALUE!', '#NAME?', '-', '—', '–', '0', 'NULL', 'NIL', 'NONE']);
+export const CCE_PLACEHOLDERS: readonly string[] = ['', '#N/A', 'N/A', 'NA', '#REF!', '#VALUE!', '#NAME?', '-', '—', '–', '0', 'NULL', 'NIL', 'NONE'];
+const PLACEHOLDERS = new Set(CCE_PLACEHOLDERS);
 
 export const UNASSIGNED_LABEL = 'Unassigned';
 

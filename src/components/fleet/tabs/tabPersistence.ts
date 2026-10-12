@@ -5,8 +5,21 @@ export const DEFAULT_FLEET_TAB = 'overdue-summary';
 /** sessionStorage key holding the last fleet tab the user was on. */
 export const FLEET_TAB_STORAGE_KEY = 'fleet:active-tab';
 
+/** Retired tab ids and the tab that now shows them (old links and saved tabs keep working). */
+export const FLEET_TAB_ALIASES: Readonly<Record<string, string>> = {
+  // Active fleet listing = CCE fleet listing with "Assigned only" on.
+  'fleet-listing': 'cce-fleet-listing',
+};
+
 export function isFleetTabId(id: string | null): id is string {
   return !!id && FLEET_TABS.some((t) => t.id === id);
+}
+
+/** The live tab for an id (aliases resolved), or null when it is not a fleet tab. */
+export function canonicalFleetTab(id: string | null): string | null {
+  if (!id) return null;
+  const target = FLEET_TAB_ALIASES[id] ?? id;
+  return isFleetTabId(target) ? target : null;
 }
 
 /**
@@ -14,9 +27,7 @@ export function isFleetTabId(id: string | null): id is string {
  * last tab persisted for this browser session, then the dashboard.
  */
 export function resolveFleetTab(tabParam: string | null, saved: string | null): string {
-  if (isFleetTabId(tabParam)) return tabParam;
-  if (isFleetTabId(saved)) return saved;
-  return DEFAULT_FLEET_TAB;
+  return canonicalFleetTab(tabParam) ?? canonicalFleetTab(saved) ?? DEFAULT_FLEET_TAB;
 }
 
 export function readSavedFleetTab(): string | null {

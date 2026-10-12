@@ -1,6 +1,6 @@
 'use client';
 
-import StatusBadge from '@/components/ui/StatusBadge';
+import { VehicleStatusBadge } from './StatusPicker';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import { useChainSummaries } from '@/hooks/useChainSummaries';
@@ -167,9 +167,7 @@ function DetailHeader({ row, onSave, categoryOptions, canEdit }: EditorContext &
         {onSave ? (
           <StatusSelect row={row} value={row.status} onSave={onSave} disabled={!canEdit('status')} />
         ) : (
-          row.status && (
-            <StatusBadge status={row.status} size="sm" />
-          )
+          row.status && <VehicleStatusBadge status={row.status} />
         )}
         {row.daysOut?.trim() && (
           <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500">{row.daysOut} days out</span>

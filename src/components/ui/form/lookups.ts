@@ -146,8 +146,8 @@ export function useSalespersonOptions(): LookupResult {
 }
 
 /**
- * Fleet vehicle type codes. There is no master-list endpoint; this is the
- * same fixed set the Fleet Listing type filter offers.
+ * Fallback vehicle type codes, used until (or if) the data-built list below
+ * can't load — e.g. a role without Fleet Listing access.
  */
 export const VEHICLE_TYPE_OPTIONS: readonly ComboboxOption[] = [
   { value: 'PV', label: 'PV', hint: 'Passenger vehicle' },
@@ -155,7 +155,29 @@ export const VEHICLE_TYPE_OPTIONS: readonly ComboboxOption[] = [
   { value: 'BV', label: 'BV' },
 ];
 
-/** Vehicle type codes (static — see VEHICLE_TYPE_OPTIONS). Hook-shaped so it swaps for an endpoint later. */
+/**
+ * Vehicle types as the fleet actually records them: the distinct
+ * fc_fleet_listing.vehicle_type values, normalised by @/lib/format/vehicleType
+ * (GET /api/fleet/facets). "Unknown" (blanks / spreadsheet errors) is not
+ * offered. Known codes keep their hint.
+ */
+export function vehicleTypesToOptions(types: readonly { value: string; count?: number }[]): ComboboxOption[] {
+  const hints = new Map(VEHICLE_TYPE_OPTIONS.map((o) => [o.value, o.hint]));
+  return namesToOptions(types.map((t) => t.value).filter((v) => v !== 'Unknown')).map((o) => ({ ...o, hint: hints.get(o.value) }));
+}
+
+/** Fleet vehicle types built from the data, falling back to PV / CV / BV. */
 export function useVehicleTypeOptions(): LookupResult {
-  return { options: [...VEHICLE_TYPE_OPTIONS], loading: false, loadError: false };
+  const res = useQuery({
+    queryKey: ['fleet-facets', 'vehicle-types'],
+    staleTime: FIVE_MIN,
+    queryFn: async () => {
+      const res = await fetch('/api/fleet/facets');
+      if (!res.ok) throw new Error(`Lookup failed (HTTP ${res.status})`);
+      const json = (await res.json()) as { data?: { types?: { value: string; count?: number }[] } };
+      return vehicleTypesToOptions(json.data?.types ?? []);
+    },
+  });
+  const options = res.data && res.data.length > 0 ? res.data : [...VEHICLE_TYPE_OPTIONS];
+  return { options, loading: res.isLoading, loadError: false };
 }

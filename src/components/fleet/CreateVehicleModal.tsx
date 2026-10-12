@@ -35,11 +35,11 @@ function fieldErrors(fields: CreateFieldDef[], form: Record<string, string>): Re
   return errors;
 }
 
-/** Selects default to their first option; text/date/number start empty. */
+/** Selects default to their first option (unless `noDefault`); text/date/number start empty. */
 function initialFormState(fields: CreateFieldDef[]): Record<string, string> {
   const init: Record<string, string> = {};
   for (const f of fields) {
-    if (f.type === 'select' && f.options && f.options.length > 0) {
+    if (f.type === 'select' && !f.noDefault && f.options && f.options.length > 0) {
       init[f.key] = f.options[0].value;
     }
   }

@@ -8,10 +8,16 @@ describe('jobFieldVisible', () => {
     expect(jobFieldVisible('create', 'replacementDecision')).toBe(true);
   });
   it('hides fields the edit save does not accept', () => {
-    expect(jobFieldVisible('edit', 'timeSlot')).toBe(false);
     expect(jobFieldVisible('edit', 'workshopScopes')).toBe(false);
+    expect(jobFieldVisible('edit', 'sendToWorkshop')).toBe(false);
+    expect(jobFieldVisible('edit', 'jobPic')).toBe(false);
     expect(jobFieldVisible('edit', 'retBy')).toBe(true);
     expect(jobFieldVisible('edit', 'company')).toBe(true);
+  });
+  it('edit saves the schedule and pick-up by like Add shows them', () => {
+    expect(jobFieldVisible('edit', 'jobDate')).toBe(true);
+    expect(jobFieldVisible('edit', 'timeSlot')).toBe(true);
+    expect(jobFieldVisible('edit', 'pickUpBy')).toBe(true);
   });
 });
 
@@ -37,7 +43,8 @@ describe('required checks', () => {
     const checks = createJobChecks({ vehicleNumber: 'SBA1', replacementDecision: 'NONE', timeSlot: '0930', date: '2026-07-13' }, true);
     expect(missingFields(checks)).toEqual([]);
   });
-  it('edit only needs the plate', () => {
-    expect(missingFields(editJobChecks({ vehicleNumber: '' }))).toEqual(['Vehicle plate']);
+  it('edit needs the plate, date and time slot', () => {
+    expect(missingFields(editJobChecks({ vehicleNumber: '', jobDate: '', timeSlot: '' }))).toEqual(['Vehicle plate', 'Date', 'Time slot']);
+    expect(missingFields(editJobChecks({ vehicleNumber: 'SBA1', jobDate: '2026-10-12', timeSlot: '0930' }))).toEqual([]);
   });
 });

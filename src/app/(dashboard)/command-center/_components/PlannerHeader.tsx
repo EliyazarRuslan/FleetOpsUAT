@@ -3,6 +3,7 @@
 import PageHeader from '@/components/ui/PageHeader';
 import Tabs from '@/components/ui/tabs';
 import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
 import { todaySg, addDaysIso } from '@/lib/sgTime';
 import type { PlannerView } from '../_lib/types';
 import { VIEW_TABS } from '../_lib/plannerViews';
@@ -60,18 +61,19 @@ function DateNav({ date, setDate }: { date: string; setDate: (d: string) => void
 
 function PicFilter({ pics, picFilter, setPicFilter }: Pick<PlannerHeaderProps, 'pics' | 'picFilter' | 'setPicFilter'>) {
   if (pics.length === 0) return null;
+  const options = [{ value: '', label: 'All Job PICs' }, ...pics.map((p) => ({ value: p, label: p }))];
   return (
-    <label className="flex items-center gap-2 text-sm font-medium text-neutral-600">
-      Job PIC
-      <select
+    <div className="flex items-center gap-2 text-sm font-medium text-neutral-600">
+      <span>Job PIC</span>
+      <Select
+        id="planner-pic"
+        aria-label="Job PIC — filters the board and the backlog"
+        options={options}
         value={picFilter}
         onChange={(e) => setPicFilter(e.target.value)}
-        className="h-9 rounded-lg border border-neutral-200 bg-white px-2 text-sm text-charcoal focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
-      >
-        <option value="">All Job PICs</option>
-        {pics.map((p) => <option key={p} value={p}>{p}</option>)}
-      </select>
-    </label>
+        className="min-w-44"
+      />
+    </div>
   );
 }
 

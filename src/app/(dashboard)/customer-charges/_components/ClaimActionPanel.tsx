@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import type { CustomerClaimDto } from './claimTypes';
@@ -22,12 +21,13 @@ import { isTerminalStatus } from './claimAction.helpers';
 
 export default function ClaimActionPanel({
   claim,
-  onClose,
   onMutated,
+  onDirty,
 }: {
   claim: CustomerClaimDto;
-  onClose: () => void;
   onMutated: () => void;
+  /** Reports unsaved review input so the dialog can guard its close. */
+  onDirty: (dirty: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const { canDo, canEdit } = useModulePermissions('customer-charges');
@@ -56,6 +56,7 @@ export default function ClaimActionPanel({
     },
     onSuccess: () => {
       toast.success(`${claim.claimRef} approved`);
+      onDirty(false);
       onMutated();
     },
     onError: (err: unknown) => {
@@ -71,6 +72,7 @@ export default function ClaimActionPanel({
       toast.success(`${claim.claimRef} rejected`);
       setRejecting(false);
       setRejectReason('');
+      onDirty(false);
       onMutated();
     },
     onError: (err: unknown) => {
@@ -98,6 +100,10 @@ export default function ClaimActionPanel({
     setRejecting(false);
     setRejectReason('');
   };
+  const edit = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    onDirty(true);
+  };
 
   return (
     <>
@@ -108,7 +114,7 @@ export default function ClaimActionPanel({
             rejectReason={rejectReason}
             pending={reject.isPending}
             canDo={canDo}
-            onReason={setRejectReason}
+            onReason={edit(setRejectReason)}
             onCancel={cancelReject}
             onConfirm={() => reject.mutate()}
           />
@@ -122,9 +128,9 @@ export default function ClaimActionPanel({
             approving={approve.isPending}
             canDo={canDo}
             canEdit={canEdit}
-            onCustomerCode={setCustomerCode}
-            onCustomerName={setCustomerName}
-            onAmountOverride={setAmountOverride}
+            onCustomerCode={edit(setCustomerCode)}
+            onCustomerName={edit(setCustomerName)}
+            onAmountOverride={edit(setAmountOverride)}
             onReject={() => setRejecting(true)}
             onApprove={() => approve.mutate()}
           />
@@ -143,12 +149,6 @@ export default function ClaimActionPanel({
       )}
 
       {isTerminalStatus(claim.status) && <TerminalSection claim={claim} />}
-
-      <div className="flex justify-end border-t border-neutral-100 pt-4">
-        <Button variant="ghost" onClick={onClose} disabled={busy}>
-          Close
-        </Button>
-      </div>
     </>
   );
 }

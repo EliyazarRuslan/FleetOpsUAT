@@ -3,50 +3,46 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import { PlateCell } from '@/components/ui/table';
 import AccidentGroupBand from './AccidentGroupBand';
-import AccidentRowDetail, { type AccidentRowDetailProps } from './AccidentRowDetail';
 import { ClaimCell } from './AccidentCells';
 import type { AccidentGroup } from './accidentTableModel';
 import type { AccidentRow } from './types';
-
-type DetailProps = Omit<AccidentRowDetailProps, 'row'>;
 
 interface AccidentMobileListProps {
   groups: AccidentGroup[];
   showBands: boolean;
   collapsed: ReadonlySet<string>;
   onToggleGroup: (key: string) => void;
-  expandedId: string | null;
-  onToggleRow: (id: string) => void;
-  detail: DetailProps;
+  selectedId: string | null;
+  onOpenRow: (id: string) => void;
+  /** CCE code → person name. */
+  personName: (value: string | null | undefined) => string;
 }
 
-function summaryLine(r: AccidentRow): string {
-  return [r.mxAccidentNo ? `MX ${r.mxAccidentNo}` : null, r.workshop, r.cce].filter(Boolean).join(' · ') || '—';
+function summaryLine(r: AccidentRow, personName: AccidentMobileListProps['personName']): string {
+  return [r.mxAccidentNo ? `MX ${r.mxAccidentNo}` : null, r.workshop, r.cce ? personName(r.cce) : null].filter(Boolean).join(' · ') || '—';
 }
 
-function MobileCard({ row, expanded, onToggle, detail }: { row: AccidentRow; expanded: boolean; onToggle: () => void; detail: DetailProps }) {
+function MobileCard({ row, selected, onOpen, personName }: { row: AccidentRow; selected: boolean; onOpen: () => void; personName: AccidentMobileListProps['personName'] }) {
   return (
-    <div>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        className={`interactive block w-full px-4 py-3 text-left ${expanded ? 'bg-amber-50/40' : ''}`}
-      >
-        <span className="flex flex-wrap items-center gap-2">
-          <PlateCell plate={row.vehicleNo} />
-          {row.claimType?.trim() && <ClaimCell row={row} />}
-          {row.isOverdue && <StatusBadge tone="danger" size="sm">Overdue</StatusBadge>}
-        </span>
-        <span className="mt-0.5 block truncate text-xs text-neutral-500">{summaryLine(row)}</span>
-      </button>
-      {expanded && <AccidentRowDetail row={row} {...detail} />}
-    </div>
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      aria-label={`Open details for ${row.vehicleNo}`}
+      className={`interactive block w-full px-4 py-3 text-left ${selected ? 'bg-amber-50/40' : ''}`}
+    >
+      <span className="flex flex-wrap items-center gap-2">
+        <PlateCell plate={row.vehicleNo} />
+        {row.claimType?.trim() && <ClaimCell row={row} />}
+        {row.isOverdue && <StatusBadge tone="danger" size="sm">Overdue</StatusBadge>}
+      </span>
+      <span className="mt-0.5 block truncate text-xs text-neutral-500">{summaryLine(row, personName)}</span>
+    </button>
   );
 }
 
-/** Card list for narrow screens — same groups, paging and detail as the table. */
-export default function AccidentMobileList({ groups, showBands, collapsed, onToggleGroup, expandedId, onToggleRow, detail }: AccidentMobileListProps) {
+/** Card list for narrow screens — same groups and paging as the table; a card opens the case drawer. */
+export default function AccidentMobileList({ groups, showBands, collapsed, onToggleGroup, selectedId, onOpenRow, personName }: AccidentMobileListProps) {
   return (
     <div className="md:hidden">
       {groups.map((group) => {
@@ -57,7 +53,7 @@ export default function AccidentMobileList({ groups, showBands, collapsed, onTog
             {open && (
               <div className="divide-y divide-neutral-100">
                 {group.rows.map((r) => (
-                  <MobileCard key={r.id} row={r} expanded={expandedId === r.id} onToggle={() => onToggleRow(r.id)} detail={detail} />
+                  <MobileCard key={r.id} row={r} selected={selectedId === r.id} onOpen={() => onOpenRow(r.id)} personName={personName} />
                 ))}
               </div>
             )}

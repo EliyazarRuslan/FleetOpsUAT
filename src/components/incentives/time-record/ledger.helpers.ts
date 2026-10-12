@@ -3,6 +3,7 @@ import { DAILY_WD_AMOUNT, SATURDAY_AMOUNT } from '@/lib/earningsLedger/rules';
 import { DETAIL_RATE, KPI_AMOUNT, KPI_JOB_TARGET } from '@/server/timesheet/autoIncentives';
 import type { StatStripItem } from '@/components/ui/stat/StatStrip';
 import { fmtDate } from '@/lib/format/date';
+import { fmtCount } from '@/lib/format/number';
 import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, IncentiveRow, LedgerLine, LedgerTargetKind, TimesheetDay } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -135,7 +136,7 @@ export function submittedForCategory(d: TimesheetDay, category: IncentiveCategor
     : Math.max(d.detailingJobs - d.recoveryFormJobs, 0);
 }
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n: number, word: string): string => fmtCount(n, word);
 
 function refsSuffix(refs: readonly string[]): string {
   if (refs.length === 0) return '';
@@ -306,16 +307,27 @@ export function fmtDollars(n: number, negative = false): string {
   return `${negative && n > 0 ? '−' : ''}$${fmtMoney(Math.abs(n))}`;
 }
 
-/** The Earnings Pulse KPI tiles: net to date, its four sources, the month-end projection. */
-export function pulseStats(pulse: EarningsPulse): StatStripItem[] {
-  return [
-    { key: 'net', label: 'Net incentives earned', value: fmtDollars(pulse.monthToDate) },
+/** True when `month` (YYYY-MM) ended before `today` (YYYY-MM-DD). */
+export function isPastMonth(month: string, today: string): boolean {
+  return month < today.slice(0, 7);
+}
+
+/** Earnings heading period: a finished month is the "Full month", the current one is "to date". */
+export function pulsePeriodLabel(month: string, today: string): string {
+  return isPastMonth(month, today) ? 'Full month' : 'to date';
+}
+
+/** The Earnings Pulse KPI tiles: net to date, its four sources, and (while the month runs) the month-end projection. */
+export function pulseStats(pulse: EarningsPulse, complete = false): StatStripItem[] {
+  const items: StatStripItem[] = [
+    { key: 'net', label: complete ? 'Net incentives for the month' : 'Net incentives earned', value: fmtDollars(pulse.monthToDate) },
     { key: 'jobs', label: 'Job incentives', value: fmtDollars(pulse.detailing) },
     { key: 'duty', label: 'Recovery duty', value: fmtDollars(pulse.recoveryDuty) },
     { key: 'trips', label: 'OT trips', value: fmtDollars(pulse.otTrips) },
     { key: 'deductions', label: 'Deductions', value: fmtDollars(pulse.deductions, true) },
-    { key: 'projected', label: 'Projected month end', value: fmtDollars(pulse.projectedMonthEnd), sub: `By ${fmtDate(lastDayOfMonth(pulse.month))}` },
   ];
+  if (complete) return items;
+  return [...items, { key: 'projected', label: 'Projected month end', value: fmtDollars(pulse.projectedMonthEnd), sub: `By ${fmtDate(lastDayOfMonth(pulse.month))}` }];
 }
 
 /** Which amount a row shows: the keyed value wins, otherwise the AUTO net. */

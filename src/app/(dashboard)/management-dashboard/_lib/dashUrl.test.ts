@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { readDashState, buildDashUrl, toQuery } from './dashUrl';
+import { readDashState, buildDashUrl, toQuery, tvStartIndex } from './dashUrl';
 afterEach(() => vi.useRealTimers());
 const read = (q = '') => { const p = new URLSearchParams(q); return readDashState(k => p.get(k), '2026-09'); };
 describe('dashboard date defaults', () => {
@@ -24,5 +24,17 @@ describe('dashboard date defaults', () => {
     expect(read()).toMatchObject({ from: '2026-09-01', to: '2026-09-01' });
     expect(read('from=2026-09-03')).toMatchObject({ from: '2026-09-03', to: undefined });
     expect(read('to=2026-09-25')).toMatchObject({ from: undefined, to: '2026-09-25' });
+  });
+});
+describe('TV mode entry', () => {
+  it('keeps the viewed tab in the TV link', () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-09-11T00:00:00Z'));
+    const url = buildDashUrl({ ...read('tab=crew'), tv: true });
+    expect(read(url.split('?')[1])).toMatchObject({ tab: 'crew', tv: true });
+  });
+  it('starts the cycle on that tab, or the first granted one', () => {
+    const tabs = [{ key: 'jobs' }, { key: 'incentives' }, { key: 'crew' }] as const;
+    expect(tvStartIndex(tabs, 'crew')).toBe(2);
+    expect(tvStartIndex(tabs, 'cce')).toBe(0);
   });
 });

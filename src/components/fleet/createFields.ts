@@ -10,6 +10,8 @@ export interface CreateFieldDef {
   /** 'lookup' = searchable master list (see `lookup`); 'datetime' = date + time picker. */
   type?: 'text' | 'date' | 'datetime' | 'number' | 'select' | 'lookup';
   options?: { value: string; label: string }[];
+  /** Select only: start empty (no first-option default) so the user must choose. */
+  noDefault?: boolean;
   /** Which master list a 'lookup' field searches. */
   lookup?: LookupKind;
   /** Lookup only: accept a value outside the master list (explicit "Use 'x'" row). */
@@ -24,6 +26,8 @@ export interface CreateFieldDef {
   validate?: (value: string) => string | null;
   /** Shape the value for the API (e.g. a picker value → the column's legacy text format). */
   toPayload?: (value: string) => string;
+  /** Also send the value under these keys (one form field feeding several API columns). */
+  mirrorTo?: readonly string[];
 }
 
 /** Labels of required fields still empty, in form order. */
@@ -39,6 +43,7 @@ export function createPayload(fields: readonly CreateFieldDef[], form: Record<st
     if (!raw) continue;
     if (f.type === 'number') body[f.key] = Number(raw);
     else body[f.key] = f.toPayload ? f.toPayload(raw) : raw;
+    for (const key of f.mirrorTo ?? []) body[key] = body[f.key];
   }
   return body;
 }

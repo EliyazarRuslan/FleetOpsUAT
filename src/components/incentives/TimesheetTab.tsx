@@ -4,9 +4,10 @@ import { useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 import MonthPicker from '@/components/ui/MonthPicker';
-import Select from '@/components/ui/Select';
+import Combobox from '@/components/ui/form/Combobox';
 import Spinner from '@/components/ui/spinner';
 import { fmtDate, fmtMonth } from '@/lib/format/date';
+import { employeeOptions } from './employeeOptions';
 import IncentiveTable from './time-record/IncentiveTable';
 import EarningsPulse from './time-record/EarningsPulse';
 import DayGrid from './time-record/DayGrid';
@@ -42,13 +43,6 @@ function TimesheetStatus({ data, month }: { data: TimesheetData; month: string }
   return null;
 }
 
-function employeeOptions(employees: EmployeeRow[]) {
-  return employees.map((e) => ({
-    value: e.mobileUserId,
-    label: `${e.name}${e.monthJobs > 0 ? ` · ${e.monthJobs} job${e.monthJobs === 1 ? '' : 's'}` : ''}`,
-  }));
-}
-
 function TimesheetControls({
   data,
   month,
@@ -62,12 +56,19 @@ function TimesheetControls({
 }) {
   return (
     <div className="card flex flex-wrap items-end gap-4 p-4">
-      <div className="min-w-[240px]">
-        <Select
+      <div className="w-full sm:w-80">
+        <Combobox
+          id="incentives-employee"
           label="Employee"
+          noun="employees"
+          placeholder="Search by name or code"
           value={data.effectiveUserId}
-          onChange={(e) => onEmployeeChange(e.target.value)}
+          onChange={(id) => {
+            if (id) onEmployeeChange(id);
+          }}
           options={employeeOptions(data.employees)}
+          loading={data.employeesQuery.isLoading}
+          loadError={data.employeesQuery.isError}
         />
       </div>
       <div className="flex flex-col gap-1.5">

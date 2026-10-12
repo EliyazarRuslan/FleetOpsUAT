@@ -60,6 +60,7 @@ function ManagementDashboardInner() {
     return (
       <TvMode
         tabs={visibleTabs.map((tab) => ({ key: tab.key, label: tab.label }))}
+        initialTab={state.tab}
         render={(tab) => <TabBody tab={tab} state={state} />}
         onExit={() => go({ tv: false })}
       />

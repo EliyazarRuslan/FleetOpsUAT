@@ -37,6 +37,9 @@ interface BacklogRailProps {
   /** Cancelled jobs for the board's date window — reopenable, never scheduled. */
   cancelled?: CancelledBacklogJob[];
   onJobClick?: (jobId: string) => void;
+  /** Wait List / Cancelled row opened (those rows have no inline panel) —
+   *  defaults to `onJobClick`. */
+  onOpenJob?: (jobId: string) => void;
   onPromote?: (jobId: string) => void;
   onCancel?: (jobId: string) => void;
   /** Ask the planner to reopen a cancelled job (it owns the confirm + PATCH). */
@@ -110,6 +113,7 @@ export default function BacklogRail({
   waitlist,
   cancelled = NO_CANCELLED,
   onJobClick,
+  onOpenJob,
   onPromote,
   onCancel,
   onReopen,
@@ -120,9 +124,10 @@ export default function BacklogRail({
   renderExpanded,
   onDuplicate,
 }: BacklogRailProps) {
+  const openJob = onOpenJob ?? onJobClick;
   return (
     <aside className="space-y-3" aria-label="Backlog — Wait List, Open / Close Rental, Test Drive / Self Drive, Cancelled">
-      <WaitListSection jobs={waitlist} onJobClick={onJobClick} onPromote={onPromote} onCancel={onCancel} openSignal={openSignal} />
+      <WaitListSection jobs={waitlist} onJobClick={openJob} onPromote={onPromote} onCancel={onCancel} openSignal={openSignal} />
 
       {/* Open / Close Rental — three lanes the CCE picks. Assigning a
           replacement moves Open → Close. */}
@@ -155,7 +160,7 @@ export default function BacklogRail({
 
       <CancelledSection
         jobs={cancelled}
-        onJobClick={onJobClick}
+        onJobClick={openJob}
         onReopen={onReopen}
         canReopen={canReopen}
         reopeningId={reopeningId}

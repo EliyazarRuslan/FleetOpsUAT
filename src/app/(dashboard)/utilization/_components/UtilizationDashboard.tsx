@@ -38,8 +38,13 @@ export default function UtilizationDashboard() {
     queryKey: ['utilization-trend', product, trendDays],
     queryFn: async () => {
       const res = await fetch(`/api/utilization/trend?days=${trendDays}&product=${encodeURIComponent(product)}`);
-      if (!res.ok) throw new Error('Failed to load trend');
-      return res.json();
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as Partial<TrendResponse>;
+        // "Not migrated" is a state the panel explains, not an error.
+        if (err.code === 'NOT_MIGRATED') return { success: false, data: [], code: err.code };
+        throw new Error(err.error || 'Failed to load trend');
+      }
+      return (await res.json()) as TrendResponse;
     },
     staleTime: 5 * 60_000,
   });

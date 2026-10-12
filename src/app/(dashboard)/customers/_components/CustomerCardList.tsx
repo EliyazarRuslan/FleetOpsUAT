@@ -1,8 +1,10 @@
 'use client';
 
+import { plural } from '@/lib/format/number';
 import { cn } from '@/lib/utils';
 import AgreementDetail from './AgreementDetail';
 import CustomerInfo from './CustomerInfo';
+import ContractEnd from './ContractEnd';
 import RegNosCell from './RegNosCell';
 import type { Customer, CustomerExpansion } from './types';
 
@@ -19,10 +21,11 @@ function CustomerCardSummary({ customer: c }: { customer: Customer }) {
           <p className="mt-0.5 text-xs tabular-nums text-neutral-500">{c.code}</p>
         </div>
         <span className="shrink-0 text-xs text-neutral-500">
-          <span className="font-semibold tabular-nums text-charcoal">{c.agreementCount}</span> agreements
+          <span className="font-semibold tabular-nums text-charcoal">{c.agreementCount}</span> {plural(c.agreementCount, 'agreement')}
         </span>
       </div>
-      <div className="mt-2 flex items-center gap-3 text-xs text-neutral-500">
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-neutral-500">
+        {c.latestEnd && <span>Ends <ContractEnd date={c.latestEnd} /></span>}
         {c.phone && <span className="tabular-nums">{c.phone}</span>}
         {c.email && <span className="truncate">{c.email}</span>}
       </div>

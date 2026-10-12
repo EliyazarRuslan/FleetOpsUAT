@@ -1,0 +1,76 @@
+'use client';
+
+import { useId, useState, type ReactNode } from 'react';
+import SearchInput from '@/components/ui/SearchInput';
+import ExportButton, { type ExportButtonItem } from '@/components/ui/ExportButton';
+import ColumnsPanel from './ColumnsPanel';
+
+export interface ToolbarSearch {
+  value: string;
+  onChange: (text: string) => void;
+  onClear: () => void;
+  placeholder: string;
+  /** Accessible name, e.g. "Search OBU records". */
+  label: string;
+}
+
+export interface ToolbarColumns {
+  columns: ReadonlyArray<{ key: string; label: string }>;
+  hidden: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+  onReset: () => void;
+}
+
+interface DataTableToolbarProps {
+  search: ToolbarSearch;
+  /** Filter controls (Selects, toggles) between the search and the count. */
+  filters?: ReactNode;
+  /** "1,234 vehicles" — already pluralised. */
+  count?: string;
+  saving?: boolean;
+  exportItem?: ExportButtonItem;
+  /** Rows the export would contain; 0 disables it. */
+  exportRows?: number;
+  columns?: ToolbarColumns;
+  /** Primary action(s), e.g. "+ New vehicle". */
+  actions?: ReactNode;
+}
+
+const COLUMNS_BUTTON =
+  'interactive inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+
+/** Shared toolbar of every Fleet data tab: search · filters · count · columns · export · actions. */
+export default function DataTableToolbar({ search, filters, count, saving, exportItem, exportRows, columns, actions }: DataTableToolbarProps) {
+  const panelId = useId();
+  const [showColumns, setShowColumns] = useState(false);
+  const hiddenCount = columns?.hidden.size ?? 0;
+  return (
+    <>
+      <div className="border-b border-neutral-100 px-4 py-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <SearchInput
+            aria-label={search.label}
+            placeholder={search.placeholder}
+            value={search.value}
+            onChange={(e) => search.onChange(e.target.value)}
+            onClear={search.onClear}
+            className="sm:max-w-xs sm:flex-1"
+          />
+          {filters}
+          <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500 sm:ml-auto" aria-live="polite">
+            {count}
+            {saving && <span className="ml-2 text-[var(--color-warning)]">Saving…</span>}
+          </span>
+          {columns && (
+            <button type="button" className={`${COLUMNS_BUTTON} hidden md:inline-flex`} aria-expanded={showColumns} aria-controls={panelId} onClick={() => setShowColumns((v) => !v)}>
+              Columns{hiddenCount > 0 ? ` · ${hiddenCount} hidden` : ''}
+            </button>
+          )}
+          {exportItem && <ExportButton items={[exportItem]} rowCount={exportRows} />}
+          {actions}
+        </div>
+      </div>
+      {columns && showColumns && <ColumnsPanel id={panelId} {...columns} />}
+    </>
+  );
+}

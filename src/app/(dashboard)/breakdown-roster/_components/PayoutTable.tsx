@@ -1,6 +1,6 @@
 'use client';
 
-import { DAY_TYPES, DAY_TYPE_LABEL, ROSTER_SLOTS, SLOT_SHORT, type PayoutCell, type PayoutReport, type PayoutRow } from '@/lib/breakdownRoster/types';
+import { DAY_TYPES, DAY_TYPE_LABEL, ROSTER_SLOTS, SLOT_LABEL, type PayoutCell, type PayoutReport, type PayoutRow } from '@/lib/breakdownRoster/types';
 import EmptyState from '@/components/ui/EmptyState';
 import { formatCurrency } from '@/lib/utils';
 import { fmtSigned, payoutTotals } from '../_lib/payout.helpers';
@@ -69,10 +69,10 @@ function TotalsRow({ rows }: { rows: readonly PayoutRow[] }) {
   );
 }
 
-/** Per-person payout: days × amount per slot and day type, duty $, adjustments, total. */
-export default function PayoutTable({ report }: { report: PayoutReport }) {
+/** Per-person payout: days × amount per slot and day type, duty $, adjustments, total (headed "Projected" while the month has days to come). */
+export default function PayoutTable({ report, projected = false }: { report: PayoutReport; projected?: boolean }) {
   return (
-    <section className="card overflow-hidden" aria-label="Payout by person">
+    <section className="card overflow-hidden" aria-label={projected ? 'Projected payout by person' : 'Payout by person'}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse xl:min-w-[900px]">
           <thead>
@@ -84,13 +84,13 @@ export default function PayoutTable({ report }: { report: PayoutReport }) {
                   {DAY_TYPE_LABEL[dt]}
                 </th>
               ))}
-              <th scope="col" rowSpan={2} className={`${CELL_HEAD} ${XL_COL} border-l border-[var(--color-warm-border)]`}>Duty</th>
+              <th scope="col" rowSpan={2} className={`${CELL_HEAD} ${XL_COL} border-l border-[var(--color-warm-border)]`}>{projected ? 'Projected duty' : 'Duty'}</th>
               <th scope="col" rowSpan={2} className={`${CELL_HEAD} ${XL_COL}`}>Adj.</th>
-              <th scope="col" rowSpan={2} className={`${CELL_HEAD} border-l border-[var(--color-warm-border)] xl:border-l-0`}>Total</th>
+              <th scope="col" rowSpan={2} className={`${CELL_HEAD} border-l border-[var(--color-warm-border)] xl:border-l-0`}>{projected ? 'Projected total' : 'Total'}</th>
             </tr>
             <tr className="bg-neutral-50/80">
               {DAY_TYPES.map((dt) => ROSTER_SLOTS.map((slot) => (
-                <th key={`${dt}-${slot}`} scope="col" className={`${CELL_HEAD} ${slot === 1 ? 'border-l border-[var(--color-warm-border)]' : ''}`}>{SLOT_SHORT[slot]}</th>
+                <th key={`${dt}-${slot}`} scope="col" className={`${CELL_HEAD} ${slot === 1 ? 'border-l border-[var(--color-warm-border)]' : ''}`}>{SLOT_LABEL[slot]}</th>
               )))}
             </tr>
           </thead>

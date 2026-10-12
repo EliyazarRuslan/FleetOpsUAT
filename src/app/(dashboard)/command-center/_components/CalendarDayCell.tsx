@@ -28,17 +28,20 @@ interface CalendarDayCellProps {
   isSelected: boolean;
   /** Roving tabindex — exactly one cell in the grid is tabbable. */
   isRover: boolean;
+  /** Jobs still open on a past day — flagged in red; 0 for today and later. */
+  pastOpen: number;
   onPick: (iso: string) => void;
 }
 
 /** Cell shell classes — selection, weekend tint, today ring, out-of-month fade. */
-function cellClassName(cell: MonthCell, isToday: boolean, isSelected: boolean): string {
+function cellClassName(cell: MonthCell, isToday: boolean, isSelected: boolean, pastOpen: boolean): string {
   return cn(
     'interactive flex min-h-[52px] flex-col gap-1 rounded-lg border p-1.5 text-left sm:min-h-[88px] sm:p-2',
     'transition-colors hover:border-charcoal/40',
-    isSelected
-      ? 'border-charcoal bg-[var(--color-primary-100)]'
-      : 'border-[var(--color-warm-border)]',
+    isSelected && 'border-charcoal bg-[var(--color-primary-100)]',
+    !isSelected && (pastOpen
+      ? 'border-[color-mix(in_srgb,var(--color-danger)_45%,transparent)]'
+      : 'border-[var(--color-warm-border)]'),
     !isSelected && (isWeekendColumn(cell.weekday) ? 'bg-[var(--color-muted-bg)]' : 'bg-white'),
     isToday && 'ring-2 ring-[var(--color-primary)] ring-offset-1',
     !cell.inMonth && 'opacity-55',
@@ -69,7 +72,7 @@ function dayCounts(day: CalendarDay | undefined) {
  * deliberately quiet — no zeroes, no empty bars.
  */
 export default function CalendarDayCell({
-  cell, day, capacities, isToday, isSelected, isRover, onPick,
+  cell, day, capacities, isToday, isSelected, isRover, pastOpen, onPick,
 }: CalendarDayCellProps) {
   const { total, completed, outstanding } = dayCounts(day);
 
@@ -79,9 +82,9 @@ export default function CalendarDayCell({
       data-iso={cell.iso}
       tabIndex={isRover ? 0 : -1}
       onClick={() => onPick(cell.iso)}
-      aria-label={dayAriaLabel(cell.iso, total)}
+      aria-label={dayAriaLabel(cell.iso, total, pastOpen)}
       aria-current={isSelected ? 'date' : undefined}
-      className={cellClassName(cell, isToday, isSelected)}
+      className={cellClassName(cell, isToday, isSelected, pastOpen > 0)}
     >
       <span className="flex items-baseline justify-between gap-1">
         <span className={dayNumberClassName(cell, isToday)}>
@@ -95,6 +98,8 @@ export default function CalendarDayCell({
       </span>
 
       {total > 0 && <LaneFillBars day={day} capacities={capacities} />}
+
+      {pastOpen > 0 && <PastOpenFlag count={pastOpen} />}
 
       {total > 0 && <DayStatusSummary completed={completed} outstanding={outstanding} />}
     </button>
@@ -137,6 +142,23 @@ function DayStatusSummary({ completed, outstanding }: { completed: number; outst
       {completed > 0 && `${completed} done`}
       {completed > 0 && outstanding > 0 && ' · '}
       {outstanding > 0 && `${outstanding} open`}
+    </span>
+  );
+}
+
+/** Red tag on a past day that still has jobs to do (visible on phones too). */
+function PastOpenFlag({ count }: { count: number }) {
+  return (
+    <span
+      className="chip-danger inline-flex w-fit items-center gap-1 rounded-full px-1.5 text-xs leading-4 font-semibold text-tabular"
+      aria-hidden
+      title={`${count} still open`}
+    >
+      <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01" />
+      </svg>
+      {count}
+      <span className="hidden sm:inline">open</span>
     </span>
   );
 }

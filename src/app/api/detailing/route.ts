@@ -219,18 +219,29 @@ export async function GET(request: NextRequest) {
     const cancelledResult = await pool.request()
       .input('date', sql.VarChar(10), date)
       .query(`
-        SELECT TOP 100 j.id, j.vehicle_number, j.company, j.job_scope, j.remarks,
+        SELECT TOP 100 j.id, j.vehicle_number, j.company, j.job_scope, j.remarks, j.job_pic,
                CONVERT(varchar(10), j.job_date, 23) AS job_date, j.time_slot, j.updated_at,
                ca.user_name AS cancelled_by, ca.created_at AS cancelled_at,
+               cu.full_name AS cancelled_by_name,
                cr.reason AS cancelled_reason
         FROM fc_detailing_jobs j
         OUTER APPLY (
-          SELECT TOP 1 a.user_name, a.created_at
+          SELECT TOP 1 a.user_name, a.user_email, a.user_id, a.created_at
           FROM fc_audit_log a
           WHERE a.record_table = 'fc_detailing_jobs' AND a.record_id = j.id
             AND a.field_name = 'status' AND a.new_value = 'CANCELLED'
           ORDER BY a.created_at DESC
         ) ca
+        -- Read-time name: the audit row stores the actor's id / email (and a
+        -- name snapshot); show the user's current display name.
+        OUTER APPLY (
+          SELECT TOP 1 u.full_name
+          FROM users u
+          WHERE u.id = TRY_CONVERT(int, CONVERT(nvarchar(64), ca.user_id))
+             OR u.email = ca.user_email
+             OR u.email = ca.user_name
+          ORDER BY CASE WHEN u.id = TRY_CONVERT(int, CONVERT(nvarchar(64), ca.user_id)) THEN 0 ELSE 1 END
+        ) cu
         OUTER APPLY (
           SELECT TOP 1 x.reason
           FROM fc_detailing_job_actions x
@@ -251,6 +262,10 @@ export async function GET(request: NextRequest) {
       jobDate: r.job_date,
       timeSlot: r.time_slot ?? null,
       cancelledBy: r.cancelled_by ?? null,
+      // Additive: current display name of the canceller (falls back to the
+      // stored snapshot when no user row matches).
+      cancelledByName: r.cancelled_by_name ?? r.cancelled_by ?? null,
+      jobPic: r.job_pic ?? null,
       cancelledAt: r.cancelled_at ?? r.updated_at ?? null,
       cancelledReason: r.cancelled_reason ?? null,
     }));

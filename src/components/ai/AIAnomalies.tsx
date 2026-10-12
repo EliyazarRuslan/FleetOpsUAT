@@ -7,6 +7,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import StatStrip from '@/components/ui/stat/StatStrip';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
+import { fmtCount, fmtInt } from '@/lib/format/number';
 import { statusLabel } from '@/lib/status/statusTone';
 import { type Anomaly, anomalyTypes, asList, fetchAiJson, severityCounts } from './aiInsights';
 
@@ -37,19 +39,21 @@ function AnomalyCard({ anomaly }: { anomaly: Anomaly }) {
   );
 }
 
-function TypeFilter({ types, value, onChange }: { types: string[]; value: string; onChange: (v: string) => void }) {
+/** Hidden when every anomaly has the same type (the filter would do nothing). */
+function TypeFilter({ list, value, onChange }: { list: Anomaly[]; value: string; onChange: (v: string) => void }) {
+  const options = [
+    { value: '', label: 'All types' },
+    ...anomalyTypes(list).map((t) => ({ value: t, label: statusLabel(t), count: list.filter((a) => a.type === t).length })),
+  ];
   return (
-    <select
+    <Select
       aria-label="Filter anomalies by type"
       value={value}
+      options={options}
       onChange={(e) => onChange(e.target.value)}
-      className="h-9 rounded-lg border border-neutral-200 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-    >
-      <option value="">All types</option>
-      {types.map((t) => (
-        <option key={t} value={t}>{statusLabel(t)}</option>
-      ))}
-    </select>
+      hideWhenFewerThan={2}
+      className="w-56"
+    />
   );
 }
 
@@ -79,8 +83,8 @@ export default function AIAnomalies() {
     <div className="space-y-4">
       <AnomalyStats list={list} />
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-neutral-500">{filtered.length} of {list.length} anomalies</p>
-        <TypeFilter types={anomalyTypes(list)} value={typeFilter} onChange={setTypeFilter} />
+        <p className="text-sm text-neutral-500">{typeFilter ? `${fmtInt(filtered.length)} of ${fmtCount(list.length, 'anomaly', 'anomalies')}` : fmtCount(list.length, 'anomaly', 'anomalies')}</p>
+        <TypeFilter list={list} value={typeFilter} onChange={setTypeFilter} />
       </div>
       {filtered.length === 0 ? (
         <EmptyState

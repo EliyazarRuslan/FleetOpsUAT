@@ -4,12 +4,11 @@ import { useState } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import { CAT_PALETTE } from '@/components/charts';
 import type { CrewRow } from '@/lib/managementDashboard/types';
+import { rankCrew, type CrewSortKey as SortKey } from '../_lib/crewRank';
 import { dec1, int } from '../_lib/format';
 import PctBar from './PctBar';
 import RankChip from './RankChip';
 import SegmentedControl from './SegmentedControl';
-
-type SortKey = 'completed' | 'completionPct';
 
 const SORTS: readonly { key: SortKey; label: string }[] = [
   { key: 'completed', label: 'Completed' },
@@ -54,7 +53,8 @@ export default function CrewLeaderboard({ rows }: { rows: CrewRow[] }) {
 
   if (rows.length === 0) return <EmptyState compact bare title="No crew activity in this window" />;
 
-  const sorted = [...rows].sort((a, b) => b[sort] - a[sort] || b.completed - a.completed);
+  // Ranks follow the sort the viewer picked, not the server's default order.
+  const sorted = rankCrew(rows, sort);
 
   return (
     <div className="space-y-3">

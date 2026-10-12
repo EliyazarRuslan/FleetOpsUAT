@@ -70,3 +70,20 @@ export function fmtSigned(amount: number, fmt: (n: number) => string): string {
   if (amount === 0) return fmt(0);
   return `${amount > 0 ? '+' : '−'}${fmt(Math.abs(amount))}`;
 }
+
+const DAY_MS = 86_400_000;
+const utcDay = (iso: string): number => Date.parse(`${iso}T00:00:00Z`);
+
+export interface PayoutProjection {
+  /** Some rostered days have not been worked yet, so the figures are a forecast. */
+  projected: boolean;
+  /** Days from today (inclusive) to the end of the window. */
+  futureDays: number;
+}
+
+/** Whether a payout window still has days to come (today counts — its duty is not done). Dates are SGT yyyy-mm-dd. */
+export function payoutProjection(from: string, to: string, todaySgDate: string): PayoutProjection {
+  const start = Math.max(utcDay(from), utcDay(todaySgDate));
+  const futureDays = Math.max(0, Math.round((utcDay(to) - start) / DAY_MS) + 1);
+  return { projected: futureDays > 0, futureDays };
+}

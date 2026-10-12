@@ -1,5 +1,6 @@
 /** Number / date formatting shared by the Management Dashboard bands. */
 
+import { fmtInt } from '@/lib/format/number';
 import { formatCurrency } from '@/lib/utils';
 
 /** "$1,234.00" — the money convention (SGD dollars, never cents). */
@@ -26,7 +27,7 @@ export function share(value: number | null | undefined): string {
 
 /** Thousand-separated integer. */
 export function int(value: number | null | undefined): string {
-  return (value ?? 0).toLocaleString('en-SG');
+  return fmtInt(value ?? 0);
 }
 
 /** One decimal place, trailing ".0" kept so a column stays on the same rhythm. */

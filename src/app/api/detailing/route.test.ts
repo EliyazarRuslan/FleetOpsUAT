@@ -889,4 +889,24 @@ describe('GET /api/detailing — board counting rules', () => {
     expect(body.data.summary.cancelled).toBe(3);
     expect(body.data.slotBooked).toEqual({ '0930': 3, '1330': 1 });
   });
+
+  it('cancelled rows carry the canceller\'s display name and the job PIC, keeping cancelledBy', async () => {
+    const calls: string[] = [];
+    const pool = routingPool(calls, (q) => {
+      if (q.includes("j.status = 'CANCELLED'")) {
+        return [
+          { id: 'C1', vehicle_number: 'SNC1A', job_pic: 'Ann', cancelled_by: 'bob@x.com', cancelled_by_name: 'Bob Tan', cancelled_at: '2026-08-12T02:00:00Z' },
+          { id: 'C2', vehicle_number: 'SNC2B', job_pic: null, cancelled_by: 'Old Name', cancelled_by_name: null, cancelled_at: null, updated_at: '2026-08-11T02:00:00Z' },
+        ];
+      }
+      return [];
+    });
+    m.getReadPool.mockResolvedValue(pool);
+    m.getPool.mockResolvedValue(pool);
+    const body = await (await GET(new NextRequest('http://localhost/api/detailing?date=2026-08-12'))).json();
+    const cancelledSql = calls.find((q) => q.includes("j.status = 'CANCELLED'"))!;
+    expect(cancelledSql).toMatch(/FROM users u/);
+    expect(body.data.cancelled[0]).toMatchObject({ id: 'C1', cancelledBy: 'bob@x.com', cancelledByName: 'Bob Tan', jobPic: 'Ann' });
+    expect(body.data.cancelled[1]).toMatchObject({ cancelledBy: 'Old Name', cancelledByName: 'Old Name', jobPic: null });
+  });
 });

@@ -5,6 +5,7 @@ import { PlateCell, RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { fmtDate } from '@/lib/format/date';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
+import CategoryBandLabel from '@/components/vehicle-availability/CategoryBandLabel';
 import { StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
 import { EditCell, EditDate } from './PoolEditCells';
 import { DaysOutValue, PoolAssignCell, PoolStatusSelect } from './PoolRowCells';
@@ -12,7 +13,8 @@ import { SortableTh } from './SortableTh';
 import { POOL_COL_VISIBILITY as VIS, poolOptionalColumns, poolVisibleColumnCount, type PoolOptionalColumns } from './poolColumns';
 import { usePoolWidthTier } from './usePoolWidthTier';
 import type { SortKey, SortState } from './poolSort';
-import { UNALLOCATED, s, type PoolGroup, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
+import { UNCATEGORISED } from '@/components/vehicle-availability/statusVocabulary';
+import { s, type PoolGroup, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
 interface PoolGroupBandProps {
   groupName: string;
@@ -37,8 +39,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
             aria-expanded={!collapsed}
             className="interactive flex flex-1 items-center gap-3 text-left"
           >
-            <span className="group-band-label">{groupName}</span>
-            <span className="group-band-count">{rowCount}</span>
+            <CategoryBandLabel name={groupName} count={rowCount} />
             <svg
               className={`size-3 text-neutral-500 transition-transform ${collapsed ? '' : 'rotate-90'}`}
               fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
@@ -46,7 +47,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
             </svg>
           </button>
-          {groupName !== UNALLOCATED && (
+          {groupName !== UNCATEGORISED && (
             <span className="flex items-center gap-1">
               <button
                 type="button"

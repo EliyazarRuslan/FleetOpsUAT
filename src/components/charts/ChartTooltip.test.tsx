@@ -12,6 +12,19 @@ const SERIES = [
 ];
 
 describe('ChartTooltip', () => {
+  it('adds the detail lines read from the hovered row', () => {
+    render(
+      <ChartTooltip
+        series={SERIES}
+        active
+        label="9 Oct"
+        details={(row) => [{ label: 'Created', value: String(row.created) }]}
+        payload={[{ dataKey: 'detailing', value: 3, payload: { detailing: 3, created: 7 } }]}
+      />,
+    );
+    expect(screen.getByText('Created').parentElement?.textContent).toBe('Created7');
+  });
+
   it('renders nothing when inactive', () => {
     const { container } = render(<ChartTooltip series={SERIES} active={false} payload={[]} />);
     expect(container.textContent).toBe('');
