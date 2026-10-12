@@ -4,6 +4,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { humanizeRole, type UserRow } from '../../../_lib/types';
 import { displayName, userRoles } from '../../../_components/userDisplay.helpers';
 import { UserAvatar } from '../../../_components/userDisplay';
+import ServiceAccountBadge from '../../../_components/ServiceAccountBadge';
 
 /** Avatar + name/email/roles line, status badge and back link. */
 export default function UserDetailHeader({ target }: { target: UserRow }) {
@@ -22,6 +23,7 @@ export default function UserDetailHeader({ target }: { target: UserRow }) {
         </div>
       </div>
       <div className="flex items-center gap-3">
+        {target.is_service_account && <ServiceAccountBadge />}
         <StatusBadge tone={target.status === 'active' ? 'success' : 'neutral'} className="capitalize">
           {target.status}
         </StatusBadge>

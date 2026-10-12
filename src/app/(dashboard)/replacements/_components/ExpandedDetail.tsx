@@ -1,9 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { fmtDate } from '@/lib/format/date';
-import { toast } from '@/components/ui/Toast';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import OpenCoversList from '@/components/replacements/OpenCoversList';
@@ -13,58 +10,8 @@ import { poolDaysOutClass } from '@/components/replacements/daysOut';
 import { MoveMenu, StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
 import { EditArea, EditCell, EditDate } from './PoolEditCells';
+import WashVehicleButton from './WashVehicleButton';
 import { NO_ACTION_TITLE, NO_EDIT_TITLE, s, type ReplacementVehicle } from './poolTypes';
-
-function WashVehicleCheckbox({ vehicleNumber }: { vehicleNumber: string }) {
-  const queryClient = useQueryClient();
-  const [sent, setSent] = useState(false);
-
-  const mutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/wash-jobs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vehicleNumber,
-          washVendor: 'TBA',
-          notes: 'Queued from Replacement Pool',
-        }),
-      });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error((j as { error?: string }).error || 'Failed to queue wash job');
-      }
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'Failed to queue wash job');
-      return json.data;
-    },
-    onSuccess: () => {
-      setSent(true);
-      queryClient.invalidateQueries({ queryKey: ['wash-jobs'] });
-      toast.success(`${vehicleNumber} queued for wash`);
-    },
-    onError: (err: Error) => {
-      toast.error(err.message);
-    },
-  });
-
-  return (
-    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-neutral-700" title="Create wash job under Wash Jobs module">
-      <input
-        type="checkbox"
-        checked={sent}
-        disabled={mutation.isPending || sent}
-        onChange={() => {
-          if (!sent && !mutation.isPending) mutation.mutate();
-        }}
-        className="size-4 rounded border-neutral-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]/40"
-      />
-      <span className={sent ? 'font-semibold text-[var(--color-primary-dark)]' : ''}>
-        {mutation.isPending ? 'Queuing…' : sent ? 'Queued for wash' : 'Wash Vehicle'}
-      </span>
-    </label>
-  );
-}
 
 /** Pool row actions: send to any availability tab, or flag on the Standby view. */
 function PoolMoveActions({ v }: { v: ReplacementVehicle }) {
@@ -85,7 +32,6 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
-/** Shared expanded-detail body — reused across mobile card, md table, lg table. */
 /** Category picker — moves a pool vehicle between category bands (writes `category`). */
 function CategorySelect({ v, onSave, disabled = false }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   const { data: categories } = usePoolCategories();
@@ -125,7 +71,7 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
   return (
     <>
       <div className="mt-4 pt-3 border-t border-neutral-100">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2">
             <span className="label-section text-neutral-400">Replacement &amp; rental</span>
             <ChainChip root={s(v.replacementFor)} summary={chainSummary} />
@@ -150,12 +96,12 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
           )}
           </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
           <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('replacementReason')} /></FieldRow>
           <FieldRow label="Reservation date"><span className="text-xs">{v.reservationDate ? fmtDate(v.reservationDate) : '—'}</span></FieldRow>
           <FieldRow label="Test drive date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('testDriveDate')} /></FieldRow>
           <FieldRow label="Roll-out date"><span className="text-xs">{v.rollOutDate ? fmtDate(v.rollOutDate) : '—'}</span></FieldRow>
-          <FieldRow label="Wash"><WashVehicleCheckbox vehicleNumber={v.vehicle} /></FieldRow>
+          <FieldRow label="Wash"><WashVehicleButton vehicleNumber={v.vehicle} /></FieldRow>
           <FieldRow label="Rental (short term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
           <FieldRow label="Rental (long term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
         </div>
@@ -171,21 +117,27 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
   );
 }
 
+/** Plate · model · colour · status — the detail drawer's header band. */
+export function ExpandedDetailHeader({ v }: { v: ReplacementVehicle }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-2">
+      <h2 className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{v.vehicle}</h2>
+      <span className="text-xs text-neutral-500 truncate max-w-full">{s(v.makeModel)}</span>
+      {v.colour && (
+        <>
+          <span className="text-xs text-neutral-400 hidden sm:inline">|</span>
+          <span className="text-xs text-neutral-500">{s(v.colour)}</span>
+        </>
+      )}
+      <StatusBadge status={v.status} className="sm:ml-auto" />
+    </div>
+  );
+}
+
+/** Row detail body — rendered inside PoolDetailDrawer (never inside the scrolling table). */
 export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary, load, onReleaseRoot }: ExpandedDetailProps) {
   return (
-    <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 pb-3 border-b border-neutral-100">
-        <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{v.vehicle}</span>
-        <span className="text-xs text-neutral-500 truncate max-w-full">{s(v.makeModel)}</span>
-        {v.colour && (
-          <>
-            <span className="text-xs text-neutral-400 hidden sm:inline">|</span>
-            <span className="text-xs text-neutral-500">{s(v.colour)}</span>
-          </>
-        )}
-        <StatusBadge status={v.status} className="sm:ml-auto" />
-      </div>
+    <div className="bg-white px-4 py-4 sm:px-6 sm:py-5">
 
       {/* Remarks (prominent) */}
       <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
@@ -196,7 +148,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
       </div>
 
       {/* Detail grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 sm:gap-x-6 gap-y-3">
         <FieldRow label="Category"><CategorySelect v={v} onSave={onSave} disabled={!canEdit('category')} /></FieldRow>
         <FieldRow label="Allocation"><span className="text-xs">{s(v.allocation) || '—'}</span></FieldRow>
         <FieldRow label="OBU unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
@@ -207,7 +159,7 @@ export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign =
         <FieldRow label="Days out">
           {v.daysOut != null ? (
             <span className={`text-xs ${poolDaysOutClass(v.daysOut)}`}>{v.daysOut} days</span>
-          ) : <span className="text-xs">-</span>}
+          ) : <span className="text-xs">—</span>}
         </FieldRow>
         <FieldRow label="Ready to return"><span className="text-xs">{v.dateReadyToReturn ? fmtDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
         <FieldRow label="Car park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('carParkLocation')} /></FieldRow>

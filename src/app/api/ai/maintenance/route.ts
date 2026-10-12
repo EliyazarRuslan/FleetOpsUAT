@@ -86,6 +86,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     console.error('Maintenance prediction error:', error);
-    return NextResponse.json([]);
+    // Never answer [] here: the panel would read it as "no vehicles need
+    // maintenance" while the real cause is that the Maximo mirror is unreachable.
+    return NextResponse.json(
+      { error: 'Maximo work-order data is unavailable right now, so vehicles could not be scored' },
+      { status: 503 },
+    );
   }
 }

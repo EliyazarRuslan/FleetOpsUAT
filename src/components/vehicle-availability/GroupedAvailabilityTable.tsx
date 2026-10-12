@@ -69,9 +69,10 @@ const MODEL_COL = 'hidden min-[1400px]:table-cell';
 const XL_COL = 'hidden xl:table-cell';
 const WIDE_COL = 'hidden 2xl:table-cell';
 
+/** Computed from Date Out (see withComputedDaysOut) — read-only, "—" when not out. */
 function daysOutCell(r: AvailabilityRow): ReactNode {
   if (!r.daysOut?.trim()) return '—';
-  return <span className={daysOutClass(r.daysOut)}>{r.daysOut}</span>;
+  return <span className={daysOutClass(r.daysOut)}>{r.daysOut}d</span>;
 }
 
 function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, canEdit: (field: string) => boolean): Column[] {
@@ -81,10 +82,10 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
     return <StatusBadge status={r.status} size="sm" />;
   };
 
-  const textCell = (field: 'customer' | 'daysOut' | 'dateReadyToReturn' | 'location' | 'vepInstall' | 'mileage', extra = '') =>
+  const textCell = (field: 'customer' | 'dateReadyToReturn' | 'location' | 'vepInstall' | 'mileage', extra = '') =>
     function TextEditableCell(r: AvailabilityRow): ReactNode {
       if (onSave) return <EditCell row={r} field={field} value={r[field]} onSave={onSave} className={extra} disabled={!canEdit(field)} />;
-      return field === 'daysOut' ? daysOutCell(r) : displayText(r[field]);
+      return displayText(r[field]);
     };
 
   const dateCell = (field: 'dateOut' | 'ordDate' | 'contractEndDate') =>
@@ -92,9 +93,6 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
       if (onSave) return <EditDate row={r} field={field} value={r[field]} display={displayDate(r[field])} onSave={onSave} disabled={!canEdit(field)} />;
       return displayDate(r[field]);
     };
-
-  const daysOutEditable = (r: AvailabilityRow): ReactNode =>
-    onSave ? <EditCell row={r} field="daysOut" value={r.daysOut} onSave={onSave} className={daysOutClass(r.daysOut)} disabled={!canEdit('daysOut')} /> : daysOutCell(r);
 
   if (variant === 'available') {
     return [
@@ -110,7 +108,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
         render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} /> : displayText(r.remarks)),
       },
       { key: 'dateOut', label: 'Date out', className: 'w-24', sortField: 'dateOut', render: dateCell('dateOut') },
-      { key: 'daysOut', label: 'Days out', className: 'w-16', sortField: 'daysOut', render: daysOutEditable },
+      { key: 'daysOut', label: 'Days out', className: 'w-16', sortField: 'daysOut', render: daysOutCell },
       // "Ready to Return" lives in the row detail — dropping it from the list
       // keeps the Standby column on-screen without horizontal scrolling.
       { key: 'location', label: 'Location', className: `w-24 ${WIDE_COL}`, sortField: 'location', render: textCell('location') },
@@ -157,7 +155,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
     { key: 'vep', label: 'VEP', className: WIDE_COL, sortField: 'vepInstall', render: textCell('vepInstall') },
     { key: 'contractEnd', label: 'Contract end', sortField: 'contractEndDate', render: dateCell('contractEndDate') },
     { key: 'dateOut', label: 'Date out', sortField: 'dateOut', render: dateCell('dateOut') },
-    { key: 'daysOut', label: 'Days out', className: XL_COL, sortField: 'daysOut', render: daysOutEditable },
+    { key: 'daysOut', label: 'Days out', className: XL_COL, sortField: 'daysOut', render: daysOutCell },
     { key: 'ready', label: 'Ready to return', className: XL_COL, sortField: 'dateReadyToReturn', render: textCell('dateReadyToReturn') },
     {
       key: 'remarks',

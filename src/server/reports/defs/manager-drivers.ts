@@ -21,7 +21,7 @@ import { failedJobIds, loadFailures } from '../failures';
 import { loadIncentives } from '../incentives';
 import { byCountDesc, countBy } from '../aggregate';
 import { cols } from '../sheets';
-import { TOP_N } from '../viz';
+import { TOP_N, topNTitle } from '../viz';
 
 const DRIVER_NOTE = `${RANGE_BASIS_NOTE} A driver is the job's pick-up driver, falling back to the first CCR dispatched on a workshop visit.`;
 
@@ -70,7 +70,7 @@ function driverCountReport(options: {
         { label: countLabel, sheet: 'By Driver', agg: 'sum', column: 'jobs', format: 'int' },
       ],
       charts: [
-        { type: 'hbar', title: `${countLabel} by Driver`, sheet: 'By Driver', x: 'driver', y: 'jobs', format: 'int', limit: TOP_N },
+        { type: 'hbar', title: topNTitle(`${countLabel} by Driver`), sheet: 'By Driver', x: 'driver', y: 'jobs', format: 'int', limit: TOP_N },
       ],
       tableSheet: 'Jobs',
     },
@@ -120,8 +120,8 @@ function driverRateReport(options: {
         { label: outcomeLabel, sheet: 'By Driver', agg: 'sum', column: 'outcome', format: 'int' },
       ],
       charts: [
-        { type: 'hbar', title: `${outcomeLabel} — Rate by Driver`, sheet: 'By Driver', x: 'driver', y: 'rate', format: 'pct', limit: TOP_N },
-        { type: 'hbar', title: 'Jobs Assigned by Driver', sheet: 'By Driver', x: 'driver', y: 'jobs', format: 'int', limit: TOP_N },
+        { type: 'hbar', title: topNTitle(`${outcomeLabel} — Rate by Driver`), sheet: 'By Driver', x: 'driver', y: 'rate', format: 'pct', limit: TOP_N },
+        { type: 'hbar', title: topNTitle('Jobs Assigned by Driver'), sheet: 'By Driver', x: 'driver', y: 'jobs', format: 'int', limit: TOP_N },
       ],
       tableSheet: 'By Driver',
     },
@@ -225,7 +225,7 @@ export const MANAGER_DRIVER_REPORTS: ReportDef[] = [
         { label: 'Pending', sheet: 'By Driver', agg: 'sum', column: 'pending', format: 'sgd' },
       ],
       charts: [
-        { type: 'hbar', title: 'Accrued by Driver', sheet: 'By Driver', x: 'driver', y: 'total', format: 'sgd', limit: TOP_N },
+        { type: 'hbar', title: topNTitle('Accrued by Driver'), sheet: 'By Driver', x: 'driver', y: 'total', format: 'sgd', limit: TOP_N },
       ],
       tableSheet: 'Entries',
     },

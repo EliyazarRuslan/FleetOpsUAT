@@ -632,6 +632,21 @@ describe('PATCH/DELETE /api/detailing — replicated breakdown case cascade', ()
     expect(caseCascade(calls)).toBeUndefined();
   });
 
+  it('cancelling from the row detail (PATCH status CANCELLED) cancels its replicated case too', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(calls));
+    const res = await PATCH(patchReq({ id: 'job-1', status: 'CANCELLED' }));
+    expect(res.status).toBe(200);
+    const bc = caseCascade(calls);
+    expect(bc).toBeDefined();
+    expect(bc!.query).toContain("'CANCELLED'");
+    expect(bc!.query).toContain('source_detailing_job_id');
+    expect(Object.values(bc!.inputs)).toContain('job-1');
+    const md = dispatchCascade(calls);
+    expect(md).toBeDefined();
+    expect(md!.query).toContain("'CANCELLED'");
+  });
+
   it('cancelling a job (DELETE) cancels its replicated case and open dispatches', async () => {
     const calls: CapturedCall[] = [];
     m.getPool.mockResolvedValue(capturingPool(calls, [[{ rows: 1 }]]));
@@ -824,5 +839,54 @@ describe('POST /api/detailing — Duplicate into another rental lane', () => {
     });
     const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: 'SAFEKEEPING', duplicateOf: 'nope' }));
     expect(res.status).toBe(404);
+  });
+});
+
+describe('GET /api/detailing — board counting rules', () => {
+  /** Pool that answers by query text, so the test doesn't depend on query order. */
+  function routingPool(calls: string[], answer: (q: string) => unknown[]) {
+    return {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn(() => c),
+          query: vi.fn(async (text: string) => {
+            calls.push(text);
+            return { recordset: answer(text) };
+          }),
+        };
+        return c;
+      }),
+    };
+  }
+
+  beforeEach(() => {
+    m.getUserFromRequest.mockResolvedValue({ userId: 'u1', email: 'cce@x', roles: ['cce'] });
+  });
+
+  it('day total excludes cancelled jobs and slotBooked counts every non-cancelled job per lane', async () => {
+    const calls: string[] = [];
+    const pool = routingPool(calls, (q) => {
+      if (q.includes('COUNT(DISTINCT job_pic)')) return [{ total: 6, picCount: 2, completed: 1, cancelled: 3 }];
+      if (q.includes('GROUP BY time_slot, status')) {
+        return [
+          { time_slot: '0930', status: 'PENDING', cnt: 2 },
+          { time_slot: '0930', status: 'COMPLETED', cnt: 1 },
+          { time_slot: '0930', status: 'CANCELLED', cnt: 3 },
+          { time_slot: '1330', status: 'READY_RETURN', cnt: 1 },
+        ];
+      }
+      return [];
+    });
+    m.getReadPool.mockResolvedValue(pool);
+    m.getPool.mockResolvedValue(pool);
+    const res = await GET(new NextRequest('http://localhost/api/detailing?date=2026-08-12'));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const summarySql = calls.find((q) => q.includes('COUNT(DISTINCT job_pic)'))!;
+    // total must not count CANCELLED rows (calendar + capacity rule)
+    expect(summarySql).toMatch(/SUM\(CASE WHEN status IS NULL OR status <> 'CANCELLED' THEN 1 ELSE 0 END\) AS total/);
+    expect(body.data.summary.total).toBe(6);
+    expect(body.data.summary.cancelled).toBe(3);
+    expect(body.data.slotBooked).toEqual({ '0930': 3, '1330': 1 });
   });
 });

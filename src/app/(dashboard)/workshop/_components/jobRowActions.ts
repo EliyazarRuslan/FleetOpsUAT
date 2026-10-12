@@ -1,5 +1,4 @@
 import type { RowAction } from '@/components/ui/table';
-import { sendCustomerUpdate } from './customerUpdate';
 import { transitionsFor, type WorkshopJob } from './workshopJobs';
 
 export type JobField = 'ready' | 'next';
@@ -12,10 +11,12 @@ export interface JobRowActions {
   onHistory: (vehicleNumber: string) => void;
   /** Opens the edit dialog for est. ready / next job (reachable even when the column is hidden). */
   onEditField: (job: WorkshopJob, field: JobField) => void;
+  /** Opens the WhatsApp message preview; sending happens only after the user confirms there. */
+  onCustomerUpdate: (job: WorkshopJob) => void;
 }
 
 /**
- * One visible action ("Update" — WhatsApp the customer) plus a "⋮" menu with
+ * One visible action ("Update" — preview, then WhatsApp the customer) plus a "⋮" menu with
  * the status transitions, quotations, history and field edits.
  */
 export function buildRowActions(job: WorkshopJob, actions: JobRowActions): { primary: RowAction; items: RowAction[] } {
@@ -29,7 +30,7 @@ export function buildRowActions(job: WorkshopJob, actions: JobRowActions): { pri
     primary: {
       label: 'Update',
       ariaLabel: `Send WhatsApp customer update for ${plate}`,
-      onClick: () => sendCustomerUpdate(job),
+      onClick: () => actions.onCustomerUpdate(job),
     },
     items: [
       ...transitions,

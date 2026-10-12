@@ -1,9 +1,11 @@
-// View helpers for the Recoveries case list: badge tones, the SRT pool
-// stage, the client-side search/stage filter and column visibility.
+// View helpers for the Recoveries case list: badge tones, the client-side
+// search/status filter, the open/closed split and column visibility.
 
 import { visibleColumns, type ColumnVisibility } from '@/components/ui/table';
 import type { SemanticTone } from '@/components/ui/statusTones';
 import { statusLabel } from '@/lib/status/statusTone';
+import { compareRecoveryCases } from '@/lib/breakdownTone';
+import { caseStatus, isOpenCaseStatus } from './caseStatus';
 import type { BreakdownCase } from './types';
 
 /** Red for urgent/critical, amber for high, neutral otherwise. */
@@ -35,35 +37,6 @@ export function incidentTypeLabel(type: string | null): string {
   return '—';
 }
 
-/** Where an open case sits in the SRT shared pool. */
-export type SrtStage = 'UNCLAIMED' | 'DISPATCHED' | 'ONSITE' | 'RECOVERED';
-
-const STAGE_META: Record<SrtStage, { label: string; tone: SemanticTone }> = {
-  UNCLAIMED: { label: 'Unclaimed', tone: 'warning' },
-  DISPATCHED: { label: 'Dispatched', tone: 'neutral' },
-  ONSITE: { label: 'On site', tone: 'info' },
-  RECOVERED: { label: 'Recovered', tone: 'success' },
-};
-
-export const SRT_STAGES = Object.keys(STAGE_META) as SrtStage[];
-
-export function srtStage(c: Pick<BreakdownCase, 'holderName' | 'recoveryStatus'>): SrtStage {
-  if (!c.holderName?.trim()) return 'UNCLAIMED';
-  const lifecycle = (c.recoveryStatus ?? '').toUpperCase();
-  if (lifecycle === 'RECOVERED' || lifecycle === 'ONSITE') return lifecycle;
-  return 'DISPATCHED';
-}
-
-export function srtStageMeta(stage: SrtStage): { label: string; tone: SemanticTone } {
-  return STAGE_META[stage];
-}
-
-/** Status filter options: every open case, or one pool stage. */
-export const STAGE_FILTER_OPTIONS = [
-  { value: '', label: 'All open cases' },
-  ...SRT_STAGES.map((s) => ({ value: s, label: STAGE_META[s].label })),
-];
-
 /** Case-insensitive match on plate, customer, reporter and SRT holder. */
 export function matchesSearch(c: BreakdownCase, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -72,8 +45,20 @@ export function matchesSearch(c: BreakdownCase, query: string): boolean {
     .some((v) => (v ?? '').toLowerCase().includes(q));
 }
 
-export function filterOpenCases(cases: BreakdownCase[], query: string, stage: string): BreakdownCase[] {
-  return cases.filter((c) => matchesSearch(c, query) && (!stage || srtStage(c) === stage));
+/** Search plus the one-status filter (open and closed statuses alike). */
+export function filterCases(cases: BreakdownCase[], query: string, status: string): BreakdownCase[] {
+  return cases.filter((c) => matchesSearch(c, query) && (!status || caseStatus(c) === status));
+}
+
+const closedAt = (c: BreakdownCase) => Date.parse(c.resolvedAt ?? c.reportedAt) || 0;
+
+/** Open cases (unclaimed first, then oldest) and closed ones (newest first),
+ *  split on the one displayed status — a case whose planner job completed
+ *  never lists as open while Recovery Completed shows that job. */
+export function splitCases(cases: BreakdownCase[]): { open: BreakdownCase[]; closed: BreakdownCase[] } {
+  const open = cases.filter((c) => isOpenCaseStatus(caseStatus(c))).sort(compareRecoveryCases);
+  const closed = cases.filter((c) => !isOpenCaseStatus(caseStatus(c))).sort((a, b) => closedAt(b) - closedAt(a));
+  return { open, closed };
 }
 
 export type CaseColumnKey =
@@ -96,15 +81,10 @@ const categoryValue = (c: BreakdownCase) => `${incidentTypeLabel(c.incidentType)
 const urgencyValue = (c: BreakdownCase) => urgencyLabel(c.urgency, c.severity);
 
 // Width tiers, so the table fits its card from 1024px up (sidebar = 240px).
-// Every column hidden at a width has its value in the expanded row there
-// (RecoveryCaseDetail → CaseFacts uses the matching `*_FACT` class).
+// Every column hidden at a width still shows in the case drawer (CaseFacts).
 export const XL_COL = 'hidden xl:table-cell';
 export const WIDE_COL = 'hidden min-[1920px]:table-cell';
 export const CCE_COL = 'hidden min-[1400px]:table-cell';
-/** Expanded-row fact classes: shown exactly where the column above is hidden. */
-export const XL_FACT = 'xl:hidden';
-export const WIDE_FACT = 'min-[1920px]:hidden';
-export const CCE_FACT = 'min-[1400px]:hidden';
 
 export const CASE_COLUMNS: CaseColumn[] = [
   { key: 'vehicle', header: 'Vehicle' },
@@ -112,7 +92,7 @@ export const CASE_COLUMNS: CaseColumn[] = [
   { key: 'urgency', header: 'Urgency', value: urgencyValue, hideWhenUniform: true },
   // Phone sits under the customer name.
   { key: 'customer', header: 'Customer' },
-  // Below 1920px the location stacks under the summary (and below xl, both move to the expanded row).
+  // Below 1920px the location stacks under the summary (and below xl, both live in the drawer only).
   { key: 'location', header: 'Location', className: WIDE_COL },
   { key: 'reported', header: 'Reported' },
   { key: 'summary', header: 'Summary', className: XL_COL },

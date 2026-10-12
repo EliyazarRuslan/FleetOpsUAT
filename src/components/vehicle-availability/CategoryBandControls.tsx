@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toast } from '@/components/ui/Toast';
 
 /**
@@ -26,6 +28,7 @@ export default function CategoryBandControls({
   onMoveDown: () => void;
 }) {
   const queryClient = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const del = useMutation({
     mutationFn: async () => {
       const res = await fetch(`/api/pool-categories?scope=${encodeURIComponent(scope)}&name=${encodeURIComponent(name)}`, {
@@ -40,6 +43,7 @@ export default function CategoryBandControls({
       return json.data as { moved: number };
     },
     onSuccess: () => {
+      setConfirmDelete(false);
       toast.success(`Category "${name}" deleted`);
       queryClient.invalidateQueries({ queryKey: ['pool-categories'] });
       queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
@@ -74,17 +78,22 @@ export default function CategoryBandControls({
           aria-label={`Delete category ${name}`}
           title="Delete this category"
           disabled={del.isPending}
-          onClick={() => {
-            const msg = count > 0
-              ? `Delete category "${name}"? Its ${count} vehicle${count === 1 ? '' : 's'} will move to Unallocated.`
-              : `Delete empty category "${name}"?`;
-            if (window.confirm(msg)) del.mutate();
-          }}
+          onClick={() => setConfirmDelete(true)}
           className="interactive rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] disabled:opacity-50"
         >
           <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
       )}
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => del.mutate()}
+        variant="danger"
+        title={count > 0 ? `Delete category "${name}"?` : `Delete empty category "${name}"?`}
+        description={count > 0 ? `Its ${count} vehicle${count === 1 ? '' : 's'} will move to Unallocated.` : undefined}
+        confirmLabel="Delete category"
+        loading={del.isPending}
+      />
     </span>
   );
 }

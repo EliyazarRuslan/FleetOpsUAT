@@ -2,7 +2,8 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import { RowActions } from '@/components/ui/table';
-import { incidentTone, incidentTypeLabel, severityNote, srtStage, srtStageMeta, urgencyLabel, urgencyTone } from '../_lib/caseView';
+import { incidentTone, incidentTypeLabel, severityNote, urgencyLabel, urgencyTone } from '../_lib/caseView';
+import { caseStatus, caseStatusMeta } from '../_lib/caseStatus';
 import type { BreakdownCase } from '../_lib/types';
 
 /** Close is the one visible action; the exchange voucher sits behind "⋮".
@@ -31,11 +32,11 @@ export function CaseActions({ breakdownCase: c, onCloseCase, closing }: {
   );
 }
 
-/** Chevron + plate + model, matching the board's expandable first cell. */
-export function VehicleCell({ breakdownCase: c, expanded }: { breakdownCase: BreakdownCase; expanded: boolean }) {
+/** Chevron + plate + model; the chevron hints that the row opens the case drawer. */
+export function VehicleCell({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
   return (
     <span className="flex items-start gap-1.5">
-      <svg className={`mt-1 size-3 shrink-0 text-neutral-400 transition-transform ${expanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+      <svg className="mt-1 size-3 shrink-0 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
       </svg>
       <span className="min-w-0">
@@ -66,17 +67,19 @@ export function UrgencyBadge({ breakdownCase: c, withSeverity = false }: { break
   );
 }
 
-/** Pool state: Unclaimed until an SRT accepts/is sent the case, then the
- *  holder's name with the field-lifecycle badge stacked beneath it. */
+/** The case's one status (see caseStatus) as a badge. */
+export function CaseStatusBadge({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
+  const { label, tone } = caseStatusMeta(caseStatus(c));
+  return <StatusBadge tone={tone} size="sm">{label}</StatusBadge>;
+}
+
+/** SRT column: the holder's name (when someone holds the case) above the
+ *  case's one status — Unclaimed, Dispatched, On site, Recovered, … */
 export function SrtPoolCell({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
-  if (c.status === 'RESOLVED') {
-    return <span className="text-neutral-400">{c.holderName ?? '—'}</span>;
-  }
-  const { label, tone } = srtStageMeta(srtStage(c));
   return (
     <span className="inline-flex flex-col items-start gap-1 whitespace-nowrap">
       {c.holderName?.trim() && <span className="block max-w-[5.5rem] truncate font-medium text-neutral-700 xl:max-w-[7rem]" title={c.holderName}>{c.holderName}</span>}
-      <StatusBadge tone={tone} size="sm">{label}</StatusBadge>
+      <CaseStatusBadge breakdownCase={c} />
     </span>
   );
 }

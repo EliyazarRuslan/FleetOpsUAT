@@ -50,7 +50,7 @@ export function createdAria(buckets: readonly JobsBucket[]): string {
 /** Spoken summary of the outcome-rates chart. */
 export function ratesAria(buckets: readonly JobsBucket[]): string {
   const totals = totalsOf(buckets);
-  return `Outcome rates across ${buckets.length} periods: ${totals.completionPct.toFixed(1)} percent completion overall, ${totals.cancelled} cancelled and ${totals.failed} failed.`;
+  return `Outcome rates across ${buckets.length} periods: ${totals.completionPct.toFixed(1)} percent of jobs closed overall, ${totals.cancelled} cancelled and ${totals.failed} failed.`;
 }
 
 /** Spoken summary of the day table. */

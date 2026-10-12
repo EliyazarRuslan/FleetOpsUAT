@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import JobSendToRunnerModal from '@/app/(dashboard)/command-center/_components/JobSendToRunnerModal';
 import { useJobDetailEdits } from '@/app/(dashboard)/command-center/_lib/useJobDetailEdits';
 import type { SendTarget } from '@/app/(dashboard)/command-center/_lib/types';
-import RecoveryCaseDetail from './RecoveryCaseDetail';
+import CaseDrawer from './CaseDrawer';
 import CaseTableRow from './CaseTableRow';
 import CaseCard from './CaseCard';
 import { STICKY_FIRST, type CaseColumnLayout } from '../_lib/caseView';
@@ -24,40 +24,37 @@ interface RecoveryCasesTableProps {
   closingCaseId: string | null;
 }
 
-/** Lists whose rows move when an expanded source job is edited. */
+/** Lists whose rows move when a source job in the drawer is edited. */
 const INVALIDATE_KEYS: QueryKey[] = [['breakdowns'], ['detailing']];
 
 /**
- * Open recovery cases as one flat jobs table — no slot grouping. A row expands
- * into the case detail, which carries the board's own job detail panel when
- * the case was replicated from a detailing job. Cards below md.
+ * Open recovery cases as one flat jobs table — no slot grouping. A row opens
+ * the case detail in a right-side drawer (outside the horizontal scroller, so
+ * its actions are never off-screen); the drawer carries the board's own job
+ * detail panel when the case was replicated from a detailing job. Cards below md.
  */
 export default function RecoveryCasesTable({ cases, layout, onCloseCase, closingCaseId }: RecoveryCasesTableProps) {
   const queryClient = useQueryClient();
-  // One case expanded at a time, same as the planner's panels.
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // One case open in the drawer at a time. Looked up from the live list, so
+  // the drawer closes by itself once the case resolves and leaves it.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = cases.find((c) => c.id === selectedId) ?? null;
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
 
-  // Inline edits inside the expanded panel autosave through the same staged
+  // Inline edits inside the drawer autosave through the same staged
   // buffer the planner uses; the optimistic write lands on the by-id query
   // that feeds the panel.
   const staging = useJobDetailEdits(INVALIDATE_KEYS);
   const handleSave = staging.stage;
   const refreshCases = () => queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
 
-  const rowProps = (c: BreakdownCase) => {
-    const expanded = expandedId === c.id;
-    return {
-      breakdownCase: c,
-      expanded,
-      closing: closingCaseId === c.id,
-      onToggle: () => setExpandedId(expanded ? null : c.id),
-      onCloseCase,
-      detail: expanded ? (
-        <RecoveryCaseDetail breakdownCase={c} handleSave={handleSave} setSendTarget={setSendTarget} onCaseChanged={refreshCases} />
-      ) : null,
-    };
-  };
+  const rowProps = (c: BreakdownCase) => ({
+    breakdownCase: c,
+    selected: selectedId === c.id,
+    closing: closingCaseId === c.id,
+    onOpen: () => setSelectedId(c.id),
+    onCloseCase,
+  });
 
   return (
     <>
@@ -95,6 +92,16 @@ export default function RecoveryCasesTable({ cases, layout, onCloseCase, closing
           </table>
         </div>
       </div>
+
+      <CaseDrawer
+        breakdownCase={selected}
+        onClose={() => setSelectedId(null)}
+        handleSave={handleSave}
+        setSendTarget={setSendTarget}
+        onCaseChanged={refreshCases}
+        onCloseCase={onCloseCase}
+        closing={selected !== null && closingCaseId === selected.id}
+      />
 
       {sendTarget && (
         <JobSendToRunnerModal

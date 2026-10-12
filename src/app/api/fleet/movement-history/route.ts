@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, sql } from '@/lib/db';
+import { pageMovementRows } from './paging';
 
 /**
  * GET /api/fleet/movement-history
@@ -10,7 +11,9 @@ import { getReadPool, sql } from '@/lib/db';
  *   - logged movement events (vehicle_events: VEHICLE_RETURNED / VEHICLE_RENTED_OUT)
  *   - current active rentals derived from fc_fleet_listing (customer ≠ IDLE)
  *
- * Optional `q` filters by vehicle number or customer.
+ * Optional `q` filters by vehicle number or customer. Optional `page` /
+ * `pageSize` (≤ 500) page the log; without `page` the first 500 rows return as
+ * before. `meta.total` is always the full match count.
  */
 interface MovementRow {
   id: string;
@@ -31,7 +34,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
-    const search = (new URL(request.url).searchParams.get('q') || '').trim();
+    const params = new URL(request.url).searchParams;
+    const search = (params.get('q') || '').trim();
     const pool = await getReadPool();
 
     const eventReq = pool.request();
@@ -104,7 +108,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // Newest first; nulls last.
     rows.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
 
-    return NextResponse.json({ success: true, data: rows.slice(0, 500), meta: { total: rows.length } });
+    const { data, meta } = pageMovementRows(rows, params);
+    return NextResponse.json({ success: true, data, meta });
   } catch (err) {
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : 'Failed' },

@@ -16,7 +16,7 @@ import GroupedAvailabilityTable from './GroupedAvailabilityTable';
 import AvailabilityBoard from './AvailabilityBoard';
 import LongTermTable from './LongTermTable';
 import type { ModuleView } from '@/components/replacements/ViewToggle';
-import { isEndingSoon } from './helpers';
+import { isEndingSoon, withComputedDaysOut } from './helpers';
 import type { AvailabilityRow, AvailabilitySave, AvailabilityStats, TabKey } from './types';
 
 interface ApiResponse {
@@ -185,7 +185,8 @@ export default function AvailabilityRegister({ tab, view = 'table', q: externalQ
     [editableFields],
   );
 
-  const rows = useMemo(() => data?.data ?? [], [data]);
+  // Days out is always derived from Date Out, never the stored sheet value.
+  const rows = useMemo(() => (data?.data ?? []).map((r) => withComputedDaysOut(r)), [data]);
   const hasActiveFilters = Boolean(q.trim() || status || category);
 
   const statusOptions = useMemo(() => countedOptions(stats?.byStatus), [stats]);

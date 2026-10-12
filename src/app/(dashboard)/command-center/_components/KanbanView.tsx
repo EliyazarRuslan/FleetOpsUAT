@@ -6,7 +6,9 @@ import KanbanBoard from '@/components/command-center/KanbanBoard';
 import type { JobExpandData } from '@/components/command-center/JobExpandModal';
 
 import type { DetailingJob, ReturnedJob, WaitlistJob } from '../_lib/types';
-import { SLOT_META, TIMED_SLOT_META } from '../_lib/constants';
+import { SLOT_META } from '../_lib/constants';
+import { slotBooked } from '../_lib/boardCounts';
+import type { OpenBreakdownCase } from '../_lib/useBoardSideData';
 import { slotRangeLabel } from '../_lib/slotLabel';
 import { RENTAL_GROUP_SLOTS, rentalLaneBuckets } from '@/lib/rentalState';
 
@@ -18,21 +20,15 @@ const UNTIMED_LANE_META = UNTIMED_LANE_KEYS.flatMap((key) => {
   return meta ? [meta] : [];
 });
 
-interface BreakdownLite {
-  id: string;
-  summary?: string | null;
-  urgency?: string | null;
-  severity?: string;
-  assignedCce?: string | null;
-  vehicle?: { vehicleNumber?: string | null; cceOwner?: string | null } | null;
-}
-
 interface KanbanViewProps {
-  detail: { slots: Record<string, DetailingJob[]>; returned?: ReturnedJob[] };
+  detail: { slots: Record<string, DetailingJob[]>; returned?: ReturnedJob[]; slotBooked?: Record<string, number> };
+  /** Timed lanes with Traffic's live capacities — same list the table uses. */
+  timedSlots: { key: string; label: string; maxSlots?: number }[];
   /** The date the planner is currently showing (YYYY-MM-DD) — dropped cards land on THIS board. */
   date: string;
   waitlist: WaitlistJob[];
-  breakdowns: BreakdownLite[];
+  /** Open breakdown cases (cancelled-source cases already dropped). */
+  breakdowns: OpenBreakdownCase[];
   setExpandedKanbanJob: (job: JobExpandData | null) => void;
   setExpandedId: (id: string | null) => void;
   switchToTableView: () => void;
@@ -47,6 +43,7 @@ function boardLaneJobs(slots: Record<string, DetailingJob[]>) {
 
 export default function KanbanView({
   detail,
+  timedSlots,
   date,
   waitlist,
   breakdowns,
@@ -59,13 +56,14 @@ export default function KanbanView({
   return (
     <KanbanBoard
       columns={[
-        ...TIMED_SLOT_META.map((sm) => ({
+        ...timedSlots.map((sm) => ({
           key: sm.key,
           label: slotRangeLabel(sm.label),
           tone: 'slot' as const,
           dropKey: sm.key,
           draggable: true,
           maxSlots: sm.maxSlots,
+          booked: slotBooked(detail.slotBooked, sm.key, (detail.slots[sm.key] ?? []).length),
           jobs: (detail.slots[sm.key] ?? []).map((j) => ({
             id: j.id,
             vehicleNumber: j.vehicleNumber,
@@ -135,8 +133,11 @@ export default function KanbanView({
           })),
         })),
         {
+          // Breakdown CASES (all dates) — the KPI tile's number, labelled the
+          // same. The table's "Breakdown jobs" panel lists planner jobs in the
+          // Breakdown lane instead, so the two can differ.
           key: 'BREAKDOWN',
-          label: 'Breakdown',
+          label: 'Open breakdown cases',
           tone: 'breakdown' as const,
           draggable: false,
           jobs: breakdowns.map((b) => ({
@@ -152,7 +153,7 @@ export default function KanbanView({
       onCardClick={(id) => {
         // Every column backed by `slots` — timed lanes plus the uncapped ones.
         // Carry each job's lane label along so the lookup stays one pass.
-        const slotHit = [...TIMED_SLOT_META, ...UNTIMED_LANE_META]
+        const slotHit = [...timedSlots, ...UNTIMED_LANE_META]
           .flatMap((sm) => laneJobs(sm.key).map((job) => ({ job, label: sm.label })))
           .find((entry) => entry.job.id === id);
         const readyReturnJob = (detail.returned ?? []).find((j) => j.id === id);
@@ -197,7 +198,9 @@ export default function KanbanView({
             timeSlotLabel: 'Wait List',
           });
         } else {
-          setExpandedId(id);
+          // A breakdown case card opens its planner job's row on the table.
+          const bdCase = breakdowns.find((b) => b.id === id);
+          setExpandedId(bdCase?.sourceDetailingJobId ?? id);
           switchToTableView();
         }
       }}
@@ -219,7 +222,7 @@ export default function KanbanView({
           // Timed slots + the uncapped lanes are scoped to the board being
           // viewed — pin jobDate to THAT date so a card dropped on tomorrow's
           // board lands on tomorrow, not today.
-          if (TIMED_SLOT_META.some((m) => m.key === targetKey) || UNTIMED_LANE_KEYS.includes(targetKey)) {
+          if (timedSlots.some((m) => m.key === targetKey) || UNTIMED_LANE_KEYS.includes(targetKey)) {
             body.jobDate = date;
           }
           const res = await fetch('/api/detailing', {

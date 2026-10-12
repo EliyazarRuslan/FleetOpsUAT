@@ -17,6 +17,7 @@ import Page from '@/components/ui/Page';
 import type { CancelledJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
+import { slotBooked, withCapacities } from './_lib/boardCounts';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
 import { useDateDeepLink } from './_lib/useDateDeepLink';
 import { useDetailingBoard } from './_lib/useDetailingBoard';
@@ -81,7 +82,8 @@ function CommandCenterPageInner() {
   // Capacities as Traffic has them set; the SLOT_META numbers are the fallback
   // until the first fetch lands.
   const slotCapacities = useSlotCapacities();
-  const timedSlots = TIMED_SLOT_META.map((m) => ({ ...m, maxSlots: slotCapacities?.[m.key] ?? m.maxSlots }));
+  // One capacity source for every view (Board, Table, KPI, Promote).
+  const timedSlots = withCapacities(TIMED_SLOT_META, slotCapacities);
   // TODO: refactor to useReducer (large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
@@ -257,6 +259,7 @@ function CommandCenterPageInner() {
         <SummaryStrip
           summary={summary}
           detail={detail}
+          timedSlots={timedSlots}
           waitlistCount={waitlist.length}
           breakdownCount={breakdowns.length}
           readyReturnCount={returned.length}
@@ -303,9 +306,10 @@ function CommandCenterPageInner() {
       {view === 'kanban' && detail && (
         <KanbanView
           detail={detail}
+          timedSlots={timedSlots}
           date={date}
           waitlist={waitlist}
-          breakdowns={breakdowns as Parameters<typeof KanbanView>[0]['breakdowns']}
+          breakdowns={breakdowns}
           setExpandedKanbanJob={setExpandedKanbanJob}
           setExpandedId={setExpandedId}
           switchToTableView={() => setViewPersist('table')}
@@ -337,6 +341,7 @@ function CommandCenterPageInner() {
               slotIndex={idx}
               date={date}
               jobs={laneJobs(detail, sm.key)}
+              booked={slotBooked(detail?.slotBooked, sm.key, laneJobs(detail, sm.key).length)}
               ghosts={(detail?.ghosts ?? []).filter((g) => g.slot === sm.key)}
               detail={detail}
               isLoading={isLoading}

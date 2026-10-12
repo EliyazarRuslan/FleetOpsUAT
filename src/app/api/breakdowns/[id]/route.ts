@@ -25,6 +25,10 @@ const updateSchema = z.object({
   // PIC assignment
   assignedTo: z.number().int().optional(),
   assignedCce: z.string().max(100).optional(),
+  // Close-case reason (Resolve case dialog). breakdown_cases has no notes
+  // column, so it is kept on the audit entry, the resolve vehicle event and
+  // the vehicle status history row — never on the case itself.
+  reason: z.string().trim().max(500).optional(),
 });
 
 const RECOVERY_TRANSITIONS: Record<string, string[]> = {
@@ -48,6 +52,109 @@ async function linkExistingWorkshopJob(
 ): Promise<unknown> {
   if (activeJob.jobId || !jobId) return null;
   return db.workshopJob.update({ where: { id: activeJob.id }, data: { jobId } });
+}
+
+type UpdateInput = z.infer<typeof updateSchema>;
+type ExistingCase = NonNullable<Awaited<ReturnType<typeof db.breakdownCase.findUnique>>>;
+type Actor = Awaited<ReturnType<typeof requireModuleView>>;
+
+interface Resolution {
+  id: string;
+  user: Actor;
+  existing: ExistingCase;
+  data: UpdateInput;
+  /** Close-case reason from the Resolve case dialog; null when none given. */
+  reason: string | null;
+}
+
+const reasonPayload = (reason: string | null) => (reason ? JSON.stringify({ reason }) : undefined);
+
+/** Resolved into a workshop: WORKSHOP status, one active workshop job, event. */
+async function resolveToWorkshop({ id, user, existing, reason }: Resolution, wsName: string): Promise<void> {
+  // One active workshop job per vehicle: reuse it rather than opening a
+  // second row on /workshop. Only claim its job link when it has none.
+  const activeJob = await findActiveWorkshopJob(existing.vehicleId);
+
+  await Promise.all([
+    changeVehicleStatus({
+      vehicleId: existing.vehicleId,
+      newCode: 'WORKSHOP',
+      source: 'BREAKDOWN_CASE',
+      actorUserId: user.userId,
+      workshopName: wsName,
+      notes: `Post-breakdown: sent to ${wsName}${reason ? ` — ${reason}` : ''}`,
+    }).catch((e) => console.error('[breakdowns PATCH] workshop status change failed:', e)),
+    activeJob
+      ? linkExistingWorkshopJob(activeJob, existing.jobId)
+      // Create workshop job so it appears on Workshop page
+      : db.workshopJob.create({
+        data: {
+          vehicleId: existing.vehicleId,
+          jobId: existing.jobId,
+          workshopName: wsName,
+          repairType: 'ACCIDENT_REPAIR',
+          status: 'CHECK_IN',
+          notes: `From breakdown #${id}: ${existing.summary}`,
+          createdByUserId: user.userId,
+        },
+      }),
+    db.vehicleEvent.create({
+      data: {
+        vehicleId: existing.vehicleId,
+        actorUserId: user.userId,
+        eventType: 'BREAKDOWN_TO_WORKSHOP',
+        eventSummary: activeJob
+          ? `Breakdown resolved → linked to existing workshop job ${activeJob.id} at ${activeJob.workshopName}`
+          : `Breakdown resolved → workshop job created at ${wsName}`,
+        eventPayload: reasonPayload(reason),
+      },
+    }),
+  ]);
+}
+
+/** Resolved without workshop — back to AVAILABLE via the canonical mutation.
+ *  The old bare updateMany cleared BREAKDOWN without a new current row,
+ *  leaving the vehicle with NO current status. */
+async function resolveToAvailable({ id, user, existing, reason }: Resolution): Promise<void> {
+  await changeVehicleStatus({
+    vehicleId: existing.vehicleId,
+    newCode: 'AVAILABLE',
+    source: 'BREAKDOWN',
+    actorUserId: user.userId,
+    breakdownCaseId: id,
+    ...(reason ? { notes: `Case closed: ${reason}` } : {}),
+  });
+
+  await db.vehicleEvent.create({
+    data: {
+      vehicleId: existing.vehicleId,
+      actorUserId: user.userId,
+      eventType: 'BREAKDOWN_RESOLVED',
+      eventSummary: `Breakdown resolved for case ${id}${reason ? ` — ${reason}` : ''}`,
+      eventPayload: reasonPayload(reason),
+    },
+  });
+}
+
+/** Close Case side effects: vehicle status (workshop or available) and the
+ *  best-effort recovery incentive. */
+async function applyResolution(r: Resolution): Promise<void> {
+  const wsName = r.data.workshopName || r.existing.workshopName;
+  if (r.data.sendToWorkshop && wsName) await resolveToWorkshop(r, String(wsName));
+  else await resolveToAvailable(r);
+
+  // Credits the named recovery team (incoming override or the value already
+  // on the case). Skips when no team is recorded — nobody to credit. Accrual
+  // is non-critical and must never break the resolution.
+  const recoveryCompleter = r.data.recoveryTeam ?? r.existing.recoveryTeam;
+  if (!recoveryCompleter) return;
+  await accrueIncentiveForJob({
+    jobType: 'RECOVERY',
+    jobId: r.id,
+    completerName: recoveryCompleter,
+    role: 'recovery_team',
+    sourceRef: r.id,
+  }).catch((e) => console.error('[breakdowns PATCH] incentive accrual failed:', e));
 }
 
 export async function PATCH(
@@ -106,92 +213,13 @@ export async function PATCH(
 
     const updated = await db.breakdownCase.update({ where: { id }, data: updates });
 
-    logRowDiffAudit(user, 'recoveries', 'BreakdownCase', id, parsed.data, existing, BD_AUDIT_FIELDS)
+    const reason = parsed.data.status === 'RESOLVED' ? parsed.data.reason || null : null;
+    logRowDiffAudit(user, 'recoveries', 'BreakdownCase', id, parsed.data, existing, BD_AUDIT_FIELDS, reason ? `Closed case: ${reason}` : undefined)
       .catch((e) => console.error('[breakdowns PATCH] audit failed:', e));
 
     // Event logging per action type
     if (parsed.data.status === 'RESOLVED') {
-      // Clear breakdown status — route to workshop or available
-      if (parsed.data.sendToWorkshop && (parsed.data.workshopName || existing.workshopName)) {
-        const wsName = String(parsed.data.workshopName || existing.workshopName);
-        // One active workshop job per vehicle: reuse it rather than opening a
-        // second row on /workshop. Only claim its job link when it has none.
-        const activeJob = await findActiveWorkshopJob(existing.vehicleId);
-
-        await Promise.all([
-          changeVehicleStatus({
-            vehicleId: existing.vehicleId,
-            newCode: 'WORKSHOP',
-            source: 'BREAKDOWN_CASE',
-            actorUserId: user.userId,
-            workshopName: wsName,
-            notes: `Post-breakdown: sent to ${wsName}`,
-          }).catch(() => {}),
-          activeJob
-            ? linkExistingWorkshopJob(activeJob, existing.jobId)
-            // Create workshop job so it appears on Workshop page
-            : db.workshopJob.create({
-              data: {
-                vehicleId: existing.vehicleId,
-                jobId: existing.jobId,
-                workshopName: wsName,
-                repairType: 'ACCIDENT_REPAIR',
-                status: 'CHECK_IN',
-                notes: `From breakdown #${id}: ${existing.summary}`,
-                createdByUserId: user.userId,
-              },
-            }),
-          db.vehicleEvent.create({
-            data: {
-              vehicleId: existing.vehicleId,
-              actorUserId: user.userId,
-              eventType: 'BREAKDOWN_TO_WORKSHOP',
-              eventSummary: activeJob
-                ? `Breakdown resolved → linked to existing workshop job ${activeJob.id} at ${activeJob.workshopName}`
-                : `Breakdown resolved → workshop job created at ${wsName}`,
-            },
-          }),
-        ]);
-      } else {
-        // Resolved without workshop — back to AVAILABLE via the canonical
-        // mutation. The old bare updateMany cleared BREAKDOWN without a new
-        // current row, leaving the vehicle with NO current status.
-        await changeVehicleStatus({
-          vehicleId: existing.vehicleId,
-          newCode: 'AVAILABLE',
-          source: 'BREAKDOWN',
-          actorUserId: user.userId,
-          breakdownCaseId: id,
-        });
-
-        await db.vehicleEvent.create({
-          data: {
-            vehicleId: existing.vehicleId,
-            actorUserId: user.userId,
-            eventType: 'BREAKDOWN_RESOLVED',
-            eventSummary: `Breakdown resolved for case ${id}`,
-          },
-        });
-      }
-
-      // Best-effort incentive accrual for the recovery team on resolution.
-      // Credits the named recovery team (incoming override or the value already
-      // on the case). Skips when no team is recorded — nobody to credit. Never
-      // throws, but guard anyway so accrual can't break the resolution.
-      const recoveryCompleter = parsed.data.recoveryTeam ?? existing.recoveryTeam;
-      if (recoveryCompleter) {
-        try {
-          await accrueIncentiveForJob({
-            jobType: 'RECOVERY',
-            jobId: id,
-            completerName: recoveryCompleter,
-            role: 'recovery_team',
-            sourceRef: id,
-          }).catch(() => {});
-        } catch {
-          // swallow — accrual is non-critical
-        }
-      }
+      await applyResolution({ id, user, existing, data: parsed.data, reason });
     }
 
     if (parsed.data.recoveryStatus) {

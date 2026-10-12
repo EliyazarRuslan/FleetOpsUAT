@@ -103,7 +103,7 @@ function vehicleFields({ row, onSave, canEdit }: EditorContext): DetailField[] {
 function movementFields(row: AvailabilityRow): DetailField[] {
   return [
     { label: 'Date Out', value: dateOrNull(row.dateOut) },
-    { label: 'Days Out', value: row.daysOut },
+    { label: 'Days Out', value: row.daysOut ? `${row.daysOut} days` : null },
     { label: 'Ready to Return', value: row.dateReadyToReturn },
     { label: 'Contract End', value: dateOrNull(row.contractEndDate) },
     { label: 'Location', value: row.location },

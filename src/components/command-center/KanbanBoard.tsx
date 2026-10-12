@@ -52,7 +52,7 @@ function Column({ col, collapsed, onToggle, dragOver, setDragOver, dragging, set
         dropActive ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/40' : 'border-neutral-200'
       } ${collapsed ? 'min-h-[44px]' : 'min-h-[200px]'}`}
     >
-      <KanbanColumnHead label={col.label} count={col.jobs.length} maxSlots={col.maxSlots} collapsed={collapsed} onToggle={onToggle} />
+      <KanbanColumnHead label={col.label} count={col.booked ?? col.jobs.length} maxSlots={col.maxSlots} collapsed={collapsed} onToggle={onToggle} />
       {!collapsed && (
         <div className="flex-1 space-y-2 overflow-y-auto p-2">
           {col.jobs.length === 0 ? (

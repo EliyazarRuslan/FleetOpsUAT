@@ -1,5 +1,7 @@
 'use client';
 
+import CapacityBar from '../CapacityBar';
+
 interface KanbanColumnHeadProps {
   label: string;
   count: number;
@@ -23,7 +25,8 @@ export default function KanbanColumnHead({ label, count, maxSlots, collapsed, on
         </svg>
         <h3 className="truncate text-sm font-semibold text-charcoal" title={label}>{label}</h3>
       </span>
-      <span className="shrink-0 text-xs tabular-nums text-neutral-500">{maxSlots ? `${count}/${maxSlots}` : count}</span>
+      {/* Same readout as the table's slot header — booked/capacity. */}
+      <span className="shrink-0"><CapacityBar count={count} max={maxSlots} /></span>
     </button>
   );
 }

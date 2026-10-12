@@ -2,6 +2,7 @@
 
 import TablePager from '@/components/ui/TablePager';
 import CollapseAllButton from '@/components/vehicle-availability/CollapseAllButton';
+import PoolDetailDrawer from './PoolDetailDrawer';
 import PoolMobileCards from './PoolMobileCards';
 import type { SortKey, SortState } from './poolSort';
 import PoolTableLg, { type PoolGroupControls } from './PoolTableLg';
@@ -56,6 +57,7 @@ export default function PoolTableCard({ groups, pageVehicles, groupControls, onC
       <PoolTableLg groups={groups} groupControls={groupControls} sort={sort} onSort={onSort} row={row} />
       <PoolTableMd pageVehicles={pageVehicles} sort={sort} onSort={onSort} row={row} />
       <PoolMobileCards pageVehicles={pageVehicles} row={row} />
+      <PoolDetailDrawer vehicles={pageVehicles} row={row} />
 
       <TablePager
         page={pager.page}

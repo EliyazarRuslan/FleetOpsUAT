@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toast } from '@/components/ui/Toast';
 import { STANDBY_CATEGORIES } from '@/lib/standbyVehicles';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
@@ -52,6 +54,8 @@ export function MoveMenu({ context }: { context: MoveContext }) {
   // Only availability rows can move INTO the pool, so only they need the list.
   const { data: poolCategories } = usePoolCategories();
   const canMove = useModulePermissions('vehicle-availability').canDo('move');
+  // Target picked in the select, awaiting confirmation.
+  const [pendingTarget, setPendingTarget] = useState<string | null>(null);
 
   const mutation = useMutation({
     // target encodes the destination: an availability tab code, 'pool' (→
@@ -67,6 +71,7 @@ export function MoveMenu({ context }: { context: MoveContext }) {
       return postJson('/api/vehicle-availability/move', { id: context.id, targetTab: target });
     },
     onSuccess: (data, target) => {
+      setPendingTarget(null);
       const label = labelForTarget(target);
       toast.success(`${data.vehicle ?? context.vehicleNo} moved to ${label}`);
       queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
@@ -84,6 +89,7 @@ export function MoveMenu({ context }: { context: MoveContext }) {
       : AVAILABILITY_TARGETS.filter((t) => t.value !== context.sourceTab);
 
   return (
+    <>
     <select
       value=""
       aria-label={`Move ${context.vehicleNo} to another tab`}
@@ -100,9 +106,7 @@ export function MoveMenu({ context }: { context: MoveContext }) {
         const target = e.target.value;
         if (!target) return;
         e.target.value = '';
-        if (window.confirm(`Move ${context.vehicleNo} to ${labelForTarget(target)}? It will leave the current tab.`)) {
-          mutation.mutate(target);
-        }
+        setPendingTarget(target);
       }}
       className="interactive h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
     >
@@ -125,6 +129,17 @@ export function MoveMenu({ context }: { context: MoveContext }) {
         ))}
       </optgroup>
     </select>
+    <ConfirmDialog
+      open={pendingTarget !== null}
+      onClose={() => setPendingTarget(null)}
+      onConfirm={() => { if (pendingTarget) mutation.mutate(pendingTarget); }}
+      variant="warning"
+      title={`Move ${context.vehicleNo} to ${pendingTarget ? labelForTarget(pendingTarget) : ''}?`}
+      description="It will leave the current tab."
+      confirmLabel="Move vehicle"
+      loading={mutation.isPending}
+    />
+    </>
   );
 }
 

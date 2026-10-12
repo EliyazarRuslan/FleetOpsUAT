@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Tabs from '@/components/ui/tabs';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { fleetTabItems } from '@/components/fleet/tabs/TabConfig';
 import {
   DEFAULT_FLEET_TAB,
@@ -61,17 +62,19 @@ function FleetPageInner() {
 
   // Switching tabs unmounts the active tab, which would silently drop staged
   // edits — confirm first when the current tab has unsaved changes.
-  const handleTabChange = (id: string) => {
-    if (id === activeTab) return;
-    if (hasUnsavedStagedEdits() && !window.confirm('You have unsaved changes. Switch tab without saving?')) {
-      return;
-    }
+  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const switchTab = (id: string) => {
     setActiveTab(id);
     saveFleetTab(id);
     // App Router must own ?tab= — history.replaceState leaves useSearchParams
     // stale, so deep links / remounts can restore the previous query over the
     // saved tab (same pattern as accidents / replacements).
     router.replace(`/fleet?tab=${id}`, { scroll: false });
+  };
+  const handleTabChange = (id: string) => {
+    if (id === activeTab) return;
+    if (hasUnsavedStagedEdits()) setPendingTab(id);
+    else switchTab(id);
   };
 
   return (
@@ -82,6 +85,15 @@ function FleetPageInner() {
       />
       <Tabs items={fleetTabItems(hiddenTabIds)} value={activeTab} onChange={handleTabChange} ariaLabel="Fleet sections" />
       {activeTab === 'overdue-summary' ? <FleetDashboard /> : <FleetTabPanel tab={activeTab} />}
+      <ConfirmDialog
+        open={pendingTab !== null}
+        onClose={() => setPendingTab(null)}
+        onConfirm={() => { if (pendingTab) switchTab(pendingTab); setPendingTab(null); }}
+        variant="warning"
+        title="Switch tab without saving?"
+        description="You have unsaved changes on this tab. They will be discarded."
+        confirmLabel="Discard and switch"
+      />
     </Page>
   );
 }

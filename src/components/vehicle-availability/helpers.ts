@@ -1,5 +1,6 @@
 import { fmtDate } from '@/lib/format/date';
-import { POOL_DAYS_OUT_ALERT_DAYS } from '@/components/replacements/daysOut';
+import { POOL_DAYS_OUT_ALERT_DAYS, computeDaysOut } from '@/components/replacements/daysOut';
+import type { AvailabilityRow } from './types';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}/;
 const DAY_MS = 86_400_000;
@@ -52,4 +53,14 @@ function parseIsoDateMs(value: string | null): number | null {
   if (!value || !ISO_DATE_RE.test(value.trim())) return null;
   const t = new Date(value.trim()).getTime();
   return Number.isNaN(t) ? null : t;
+}
+
+/**
+ * Replace the stored "No of Days Out" text (a frozen copy of the import sheet,
+ * e.g. -46266 for rows with no Date Out) with the count computed from Date Out.
+ * Null when there is no meaningful count — see computeDaysOut.
+ */
+export function withComputedDaysOut(row: AvailabilityRow, now?: Date): AvailabilityRow {
+  const days = computeDaysOut(row.dateOut, { status: row.status, now });
+  return { ...row, daysOut: days == null ? null : String(days) };
 }

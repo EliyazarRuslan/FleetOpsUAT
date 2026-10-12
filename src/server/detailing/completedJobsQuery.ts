@@ -14,6 +14,9 @@
  *                             only shown APPROVED once every CCR claim is approved,
  *                             and any outstanding claim keeps it PENDING.
  *
+ * Rows sort on (completed_at, id): bulk updates leave ties on updated_at,
+ * and OFFSET paging over a non-unique sort can show a job on two pages.
+ *
  * `whereSql` must be built from constant fragments and @named params only.
  */
 
@@ -90,7 +93,7 @@ export function buildCompletedJobsSql(whereSql: string): { listSql: string; coun
     ) s
     WHERE ${whereSql}
     ) t
-    ORDER BY t.completed_at DESC
+    ORDER BY t.completed_at DESC, t.id DESC
     OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY
   `;
 

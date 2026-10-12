@@ -19,17 +19,23 @@ const m = vi.hoisted(() => {
   pushBreakdownNew: vi.fn(),
   getReadPool: vi.fn(),
   sendPushToUser: vi.fn(),
+  requireModuleView: vi.fn(),
+  findMany: vi.fn(),
+  count: vi.fn(),
   };
 });
 
 vi.mock('@/lib/auth', () => ({ AuthError: m.AuthError }));
 vi.mock('@/server/accessControl', () => ({
   requireModuleCreate: m.requireModuleCreate,
+  requireModuleView: m.requireModuleView,
 }));
 vi.mock('@/server/db', () => ({
   db: {
     vehicle: { findUnique: m.vehicleFindUnique },
-    breakdownCase: { create: m.breakdownCreate, findMany: vi.fn() },
+    breakdownCase: { create: m.breakdownCreate, findMany: m.findMany, count: m.count },
+    mobileDispatch: { findMany: vi.fn(async () => []) },
+    mobileUser: { findMany: vi.fn(async () => []) },
     vehicleEvent: { create: m.vehicleEventCreate },
   },
 }));
@@ -47,7 +53,7 @@ vi.mock('@/server/events', () => ({
 }));
 vi.mock('@/server/fcm', () => ({ sendPushToUser: m.sendPushToUser }));
 
-import { POST } from './route';
+import { GET, POST } from './route';
 
 function postReq(body: unknown) {
   return new NextRequest('http://localhost/api/breakdowns', {
@@ -163,5 +169,42 @@ describe('POST /api/breakdowns', () => {
         data: expect.objectContaining({ urgency: 'URGENT', recoveryStatus: 'DISPATCHED' }),
       }),
     );
+  });
+});
+
+describe('GET /api/breakdowns', () => {
+  const row = (id: string, status: string) => ({
+    id, status, sourceDetailingJobId: null, reportedAt: new Date('2026-10-01T00:00:00Z'),
+    assignedToUser: null, breakdownReports: [],
+  });
+  const getReq = (qs = '') => new NextRequest(`http://localhost/api/breakdowns${qs}`);
+
+  beforeEach(() => {
+    m.requireModuleView.mockResolvedValue({ userId: 1, email: 'u@x.com', role: 'cce' });
+    m.count.mockResolvedValue(0);
+  });
+
+  it('with includeResolved, loads every open case separately from the capped closed history and reports the true closed total', async () => {
+    m.findMany
+      .mockResolvedValueOnce([row('o1', 'OPEN')])
+      .mockResolvedValueOnce([row('r1', 'RESOLVED'), row('x1', 'CANCELLED')]);
+    m.count.mockResolvedValueOnce(250);
+    const res = await GET(getReq('?includeResolved=true'));
+    const body = await res.json();
+    expect(body.data.map((c: { id: string }) => c.id)).toEqual(['o1', 'r1', 'x1']);
+    expect(body.meta).toEqual({ closedTotal: 250, closedReturned: 2 });
+    const [openArgs, closedArgs] = m.findMany.mock.calls.map((c) => c[0]);
+    expect(openArgs.where).toEqual({ status: 'OPEN' });
+    expect(closedArgs.where).toEqual({ status: { not: 'OPEN' } });
+    expect(closedArgs.take).toBe(200);
+    expect(m.count).toHaveBeenCalledWith({ where: { status: { not: 'OPEN' } } });
+  });
+
+  it('without includeResolved, returns open cases only and no meta', async () => {
+    m.findMany.mockResolvedValueOnce([row('o1', 'OPEN')]);
+    const body = await (await GET(getReq())).json();
+    expect(m.findMany).toHaveBeenCalledTimes(1);
+    expect(m.findMany.mock.calls[0][0].where).toEqual({ status: 'OPEN' });
+    expect(body.meta).toBeUndefined();
   });
 });

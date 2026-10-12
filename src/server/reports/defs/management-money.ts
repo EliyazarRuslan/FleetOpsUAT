@@ -209,7 +209,7 @@ export const MANAGEMENT_MONEY_REPORTS: ReportDef[] = [
     // their own chart because their scales have nothing to do with each other.
     viz: {
       kpis: [
-        { label: 'Jobs Created', sheet: 'Monthly Trends', agg: 'sum', column: 'created', format: 'int' },
+        { label: 'Jobs Scheduled (planner date)', sheet: 'Monthly Trends', agg: 'sum', column: 'created', format: 'int' },
         { label: 'Jobs Completed', sheet: 'Monthly Trends', agg: 'sum', column: 'completed', format: 'int' },
         { label: 'Jobs Failed', sheet: 'Monthly Trends', agg: 'sum', column: 'failed', format: 'int' },
         { label: 'Incentives Paid', sheet: 'Monthly Trends', agg: 'sum', column: 'incentivesPaid', format: 'sgd' },

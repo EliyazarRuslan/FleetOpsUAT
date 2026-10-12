@@ -10,7 +10,7 @@ import { pct } from '../_lib/format';
 import ChartTooltip from './ChartTooltip';
 
 const LINES = [
-  { key: 'completionPct', label: 'Completion %', color: CHART.emerald },
+  { key: 'completionPct', label: 'Jobs closed %', color: CHART.emerald },
   { key: 'cancelledPct', label: 'Cancelled %', color: CHART.neutral },
   { key: 'failedPct', label: 'Failed %', color: CHART.red },
 ] as const;

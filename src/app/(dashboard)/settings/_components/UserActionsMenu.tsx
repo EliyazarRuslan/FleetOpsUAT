@@ -13,6 +13,8 @@ interface UserActionsMenuProps {
   changeStatusDisabled?: boolean;
   /** Label for the change-status item, reflecting the current status. */
   changeStatusLabel?: string;
+  /** Render the change-status item red (deactivation). */
+  changeStatusDanger?: boolean;
   /** Accessible label for the kebab trigger. */
   ariaLabel?: string;
 }
@@ -24,6 +26,7 @@ export default function UserActionsMenu({
   onChangeStatus,
   changeStatusDisabled = false,
   changeStatusLabel = 'Change status',
+  changeStatusDanger = false,
   ariaLabel = 'More actions',
 }: UserActionsMenuProps) {
   return (
@@ -32,7 +35,14 @@ export default function UserActionsMenu({
       primary={{ label: 'Edit', onClick: onEdit }}
       items={[
         { label: 'Reset password', onClick: onResetPassword },
-        { label: changeStatusLabel, onClick: onChangeStatus, disabled: changeStatusDisabled, separated: true },
+        {
+          label: changeStatusLabel,
+          onClick: onChangeStatus,
+          disabled: changeStatusDisabled,
+          separated: true,
+          // Deactivation is destructive (red); reactivating is not.
+          danger: changeStatusDanger,
+        },
       ]}
     />
   );

@@ -4,7 +4,6 @@ import { Fragment } from 'react';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import { PlateCell } from '@/components/ui/table';
-import ExpandedDetail from './ExpandedDetail';
 import { EditCell } from './PoolEditCells';
 import { DaysOutValue, ExpandChevron, PoolAssignCell, PoolStatusSelect } from './PoolRowCells';
 import { SortableTh } from './SortableTh';
@@ -12,7 +11,7 @@ import type { SortKey, SortState } from './poolSort';
 import { s, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
 function PoolRowMd({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
-  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
+  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, chainFor, loadFor, expandedId, onToggleExpanded } = row;
   const isExpanded = expandedId === v.id;
   const toggle = () => onToggleExpanded(isExpanded ? null : v.id);
   return (
@@ -55,14 +54,6 @@ function PoolRowMd({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
           </span>
         </td>
       </tr>
-
-      {isExpanded && (
-        <tr>
-          <td colSpan={assignVehicle ? 5 : 4} className="p-0" onClick={(e) => e.stopPropagation()}>
-            <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} load={loadFor(v.vehicle)} onReleaseRoot={onReleaseRoot} />
-          </td>
-        </tr>
-      )}
     </Fragment>
   );
 }

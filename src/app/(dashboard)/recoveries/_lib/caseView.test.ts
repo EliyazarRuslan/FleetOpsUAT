@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caseColumnLayout, filterOpenCases, incidentTone, matchesSearch, srtStage, urgencyLabel, urgencyTone } from './caseView';
+import { caseColumnLayout, filterCases, incidentTone, matchesSearch, splitCases, urgencyLabel, urgencyTone } from './caseView';
 import type { BreakdownCase } from './types';
 
 function makeCase(over: Partial<BreakdownCase> = {}): BreakdownCase {
@@ -27,16 +27,6 @@ describe('badge tones', () => {
   });
 });
 
-describe('srtStage', () => {
-  it('reads the pool stage from the holder and lifecycle', () => {
-    expect(srtStage({ holderName: null, recoveryStatus: 'ONSITE' })).toBe('UNCLAIMED');
-    expect(srtStage({ holderName: ' ', recoveryStatus: null })).toBe('UNCLAIMED');
-    expect(srtStage({ holderName: 'Ali', recoveryStatus: null })).toBe('DISPATCHED');
-    expect(srtStage({ holderName: 'Ali', recoveryStatus: 'onsite' })).toBe('ONSITE');
-    expect(srtStage({ holderName: 'Ali', recoveryStatus: 'RECOVERED' })).toBe('RECOVERED');
-  });
-});
-
 describe('filtering', () => {
   const a = makeCase();
   const b = makeCase({ id: 'c2', vehicle: { vehicleNumber: 'SKX9Z', model: '', cceOwner: null }, customerName: null, reportedByUser: null, holderName: 'Ali Rahman' });
@@ -50,10 +40,36 @@ describe('filtering', () => {
     expect(matchesSearch(b, '  ')).toBe(true);
   });
 
-  it('combines search with the stage filter', () => {
-    expect(filterOpenCases([a, b], '', 'UNCLAIMED')).toEqual([a]);
-    expect(filterOpenCases([a, b], '', 'DISPATCHED')).toEqual([b]);
-    expect(filterOpenCases([a, b], 'sba', '')).toEqual([a]);
+  it('combines search with the status filter', () => {
+    const c = makeCase({ id: 'c3', status: 'CANCELLED', recoveryStatus: 'CANCELLED' });
+    expect(filterCases([a, b, c], '', 'UNCLAIMED')).toEqual([a]);
+    expect(filterCases([a, b, c], '', 'DISPATCHED')).toEqual([b]);
+    expect(filterCases([a, b, c], '', 'CANCELLED')).toEqual([c]);
+    expect(filterCases([a, b], 'sba', '')).toEqual([a]);
+  });
+});
+
+describe('splitCases', () => {
+  const sourceJob = (status: string) => ({ status }) as BreakdownCase['sourceJob'];
+
+  it('moves a case whose planner job completed out of the open list', () => {
+    const open = makeCase({ id: 'open' });
+    const jobDone = makeCase({ id: 'done', holderName: 'Ali', sourceJob: sourceJob('COMPLETED') });
+    const result = splitCases([open, jobDone]);
+    expect(result.open.map((c) => c.id)).toEqual(['open']);
+    expect(result.closed.map((c) => c.id)).toEqual(['done']);
+  });
+
+  it('lists cancelled and resolved cases as closed, newest first', () => {
+    const older = makeCase({ id: 'old', status: 'RESOLVED', resolvedAt: '2026-10-01T00:00:00Z' });
+    const newer = makeCase({ id: 'new', status: 'CANCELLED', reportedAt: '2026-10-05T00:00:00Z' });
+    expect(splitCases([older, newer]).closed.map((c) => c.id)).toEqual(['new', 'old']);
+  });
+
+  it('keeps unclaimed cases ahead of held ones', () => {
+    const held = makeCase({ id: 'held', holderName: 'Ali', minutesSinceReport: 90 });
+    const pool = makeCase({ id: 'pool', minutesSinceReport: 10 });
+    expect(splitCases([held, pool]).open.map((c) => c.id)).toEqual(['pool', 'held']);
   });
 });
 

@@ -86,6 +86,9 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Desktop opens the row detail in a drawer; kept apart from the mobile
+  // card expansion so one never opens the other.
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const limit = FLEET_LISTING_PAGE_SIZE;
 
@@ -187,8 +190,8 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
         <>
           <FleetDesktopTable
             vehicles={vehicles}
-            expandedId={expandedId}
-            onExpand={setExpandedId}
+            expandedId={detailId}
+            onExpand={setDetailId}
             handleSave={handleSave}
             canEdit={canEdit}
             dispatchMode={dispatchMode}

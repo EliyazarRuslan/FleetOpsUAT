@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { TD, TruncCell } from '@/components/ui/table';
 import { activateOnKey } from '@/lib/a11y';
 import { timeAgo } from '@/lib/breakdownTone';
@@ -11,7 +11,7 @@ import type { BreakdownCase } from '../_lib/types';
 import { CaseActions, CategoryBadges, SrtPoolCell, UrgencyBadge, VehicleCell } from './CaseCells';
 
 interface CellContext {
-  expanded: boolean;
+  selected: boolean;
   /** Urgency stacks under the category below 1920px (both badge columns shown). */
   stackUrgency: boolean;
   closing: boolean;
@@ -21,7 +21,7 @@ interface CellContext {
 type CellRenderer = (c: BreakdownCase, ctx: CellContext) => ReactNode;
 
 const CELLS: Record<CaseColumnKey, CellRenderer> = {
-  vehicle: (c, { expanded }) => <VehicleCell breakdownCase={c} expanded={expanded} />,
+  vehicle: (c) => <VehicleCell breakdownCase={c} />,
   category: (c, { stackUrgency }) => (
     <>
       <CategoryBadges breakdownCase={c} />
@@ -56,8 +56,8 @@ const CELLS: Record<CaseColumnKey, CellRenderer> = {
 };
 
 /** Opaque row backgrounds, so the sticky Vehicle cell never shows rows sliding beneath it. */
-function rowBg(expanded: boolean, urgent: boolean): string {
-  if (expanded) return 'bg-amber-50';
+function rowBg(selected: boolean, urgent: boolean): string {
+  if (selected) return 'bg-amber-50';
   if (urgent) return 'bg-red-50 group-hover:bg-red-100/70';
   return 'bg-[var(--color-surface-raised)] group-hover:bg-[var(--color-muted-bg)]';
 }
@@ -66,42 +66,36 @@ interface CaseTableRowProps {
   breakdownCase: BreakdownCase;
   columns: CaseColumn[];
   stackUrgency: boolean;
-  expanded: boolean;
+  /** This case is open in the drawer. */
+  selected: boolean;
   closing: boolean;
-  onToggle: () => void;
+  /** Open the case detail drawer. */
+  onOpen: () => void;
   onCloseCase: (c: BreakdownCase) => void;
-  /** Expanded panel content, spanning every visible column. */
-  detail: ReactNode;
 }
 
-/** One open case: a clickable summary row plus its expanded detail row. */
-export default function CaseTableRow({ breakdownCase: c, columns, stackUrgency, expanded, closing, onToggle, onCloseCase, detail }: CaseTableRowProps) {
-  const bg = rowBg(expanded, c.urgency === 'URGENT');
-  const ctx: CellContext = { expanded, stackUrgency, closing, onCloseCase };
+/** One open case: a clickable summary row that opens the case drawer. */
+export default function CaseTableRow({ breakdownCase: c, columns, stackUrgency, selected, closing, onOpen, onCloseCase }: CaseTableRowProps) {
+  const bg = rowBg(selected, c.urgency === 'URGENT');
+  const ctx: CellContext = { selected, stackUrgency, closing, onCloseCase };
   return (
-    <Fragment>
-      <tr
-        className="group cursor-pointer"
-        onClick={onToggle}
-        onKeyDown={(e) => { if (e.target === e.currentTarget) activateOnKey(onToggle)(e); }}
-        tabIndex={0}
-        aria-expanded={expanded}
-      >
-        {columns.map((col) => (
-          <td
-            key={col.key}
-            className={cn(TD, bg, col.className, col.key === 'vehicle' && STICKY_FIRST)}
-          >
-            {CELLS[col.key](c, ctx)}
-          </td>
-        ))}
-      </tr>
-      {expanded && (
-        // Shields the detail panel's own controls from the row toggle.
-        <tr onClick={(e) => e.stopPropagation()}>
-          <td colSpan={columns.length} className="p-0">{detail}</td>
-        </tr>
-      )}
-    </Fragment>
+    <tr
+      className="group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal"
+      onClick={onOpen}
+      onKeyDown={(e) => { if (e.target === e.currentTarget) activateOnKey(onOpen)(e); }}
+      tabIndex={0}
+      aria-haspopup="dialog"
+      aria-label={`Open case for ${c.vehicle.vehicleNumber}`}
+      aria-current={selected || undefined}
+    >
+      {columns.map((col) => (
+        <td
+          key={col.key}
+          className={cn(TD, bg, col.className, col.key === 'vehicle' && STICKY_FIRST)}
+        >
+          {CELLS[col.key](c, ctx)}
+        </td>
+      ))}
+    </tr>
   );
 }

@@ -4,7 +4,6 @@ import { fmtDate } from '@/lib/format/date';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { poolDaysOutClass } from '@/components/replacements/daysOut';
-import ExpandedDetail from './ExpandedDetail';
 import { ExpandChevron } from './PoolRowCells';
 import { NO_EDIT_TITLE, s, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
@@ -45,12 +44,11 @@ function PoolMobileAssignAction({ v, assignVehicle, canAssign, alreadyAssigned, 
 }
 
 function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
-  const { assignVehicle, assigningId, onAssign, canEdit, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
+  const { assignVehicle, assigningId, onAssign, canEdit, expandedId, onToggleExpanded } = row;
   const isExpanded = expandedId === v.id;
   const isAssigning = assigningId === v.id;
-  // Assign-mode row gates. Note: `canAssign` here is the per-row "can this
-  // vehicle take the assignment" flag (not the module permission) and is what
-  // the expanded detail receives on mobile — matches the original behaviour.
+  // Assign-mode row gates: `canAssign` here is the per-row "can this vehicle
+  // take the assignment" flag (not the module permission).
   const canAssign = Boolean(assignVehicle) && !v.replacementFor;
   const alreadyAssigned = Boolean(assignVehicle) && Boolean(v.replacementFor);
 
@@ -117,8 +115,6 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
           onAssign={onAssign}
         />
       )}
-
-      {isExpanded && <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} load={loadFor(v.vehicle)} onReleaseRoot={onReleaseRoot} />}
     </div>
   );
 }

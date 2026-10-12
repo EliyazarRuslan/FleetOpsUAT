@@ -38,6 +38,12 @@ describe('buildCompletedJobsSql', () => {
     );
   });
 
+  it('sorts on a unique key so OFFSET paging never repeats or skips a job', () => {
+    // Bulk updates leave several jobs with the same updated_at; ordering on
+    // that alone lets SQL Server return a tied job on two pages.
+    expect(listSql).toMatch(/ORDER BY t\.completed_at DESC,\s*t\.id DESC/);
+  });
+
   it('pages the list with bound offset/pageSize params', () => {
     expect(listSql).toContain(where);
     expect(listSql).toMatch(/OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY/);

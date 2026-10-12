@@ -70,7 +70,7 @@ export default function DayTable({ buckets, jobsByBucket }: Props) {
             {HEADS.map((head, index) => (
               <th key={head} scope="col" className={`label-th px-2 py-2 ${index === 0 ? 'pl-3 text-left' : 'text-right'}`}>{head}</th>
             ))}
-            <th scope="col" className="label-th py-2 pl-2 pr-3 text-right">Completion</th>
+            <th scope="col" className="label-th py-2 pl-2 pr-3 text-right">Jobs closed</th>
           </tr>
         </thead>
         <tbody>

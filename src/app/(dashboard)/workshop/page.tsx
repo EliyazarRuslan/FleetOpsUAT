@@ -16,6 +16,7 @@ import CheckInForm from './_components/CheckInForm';
 import WorkshopJobsList from './_components/WorkshopJobsList';
 import JobFieldDialog from './_components/JobFieldDialog';
 import UpdateStatus from './_components/UpdateStatus';
+import CustomerUpdateDialog from './_components/CustomerUpdateDialog';
 import type { JobField } from './_components/jobRowActions';
 import Modal from '@/components/ui/modal';
 import WorkshopHistoryPanel from '@/components/fleet/WorkshopHistoryPanel';
@@ -50,6 +51,7 @@ export default function WorkshopPage() {
   const [groupBy, setGroupBy] = useState<GroupBy>('');
   const [quoteJob, setQuoteJob] = useState<WorkshopJob | null>(null);
   const [historyVehicle, setHistoryVehicle] = useState<string | null>(null);
+  const [customerUpdateJob, setCustomerUpdateJob] = useState<WorkshopJob | null>(null);
   const [fieldEdit, setFieldEdit] = useState<{ job: WorkshopJob; field: JobField } | null>(null);
   const queryClient = useQueryClient();
 
@@ -181,6 +183,7 @@ export default function WorkshopPage() {
           onQuote: setQuoteJob,
           onHistory: setHistoryVehicle,
           onEditField: (job, field) => setFieldEdit({ job, field }),
+          onCustomerUpdate: setCustomerUpdateJob,
         }}
         onRetry={() => refetch()}
         onClearFilters={clearFilters}
@@ -194,6 +197,10 @@ export default function WorkshopPage() {
         <Modal open onClose={() => setHistoryVehicle(null)} title={`Workshop history — ${historyVehicle}`}>
           <WorkshopHistoryPanel vehicleNumber={historyVehicle} />
         </Modal>
+      )}
+
+      {customerUpdateJob && (
+        <CustomerUpdateDialog key={customerUpdateJob.id} job={customerUpdateJob} onClose={() => setCustomerUpdateJob(null)} />
       )}
 
       {fieldEdit && (

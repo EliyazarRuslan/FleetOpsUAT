@@ -15,8 +15,9 @@ interface PhotoLightboxProps {
 }
 
 /**
- * Enlarged photo view. Dialog already handles Escape, the focus trap and the
- * scroll lock; this adds left/right stepping through the event's photos.
+ * Enlarged photo view. Dialog handles Escape, backdrop click, the focus trap
+ * and the scroll lock; this adds a visible close button and left/right
+ * stepping through the event's photos.
  */
 export default function PhotoLightbox({ photos, index, onIndexChange, onClose, label }: PhotoLightboxProps) {
   const open = index !== null;
@@ -35,8 +36,10 @@ export default function PhotoLightbox({ photos, index, onIndexChange, onClose, l
       if (event.key === 'ArrowRight') step(1);
       if (event.key === 'ArrowLeft') step(-1);
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    // Capture phase: Dialog stops arrow keys at the panel, so a bubbling
+    // listener would miss them whenever a button inside has focus.
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
   }, [open]);
 
   return (
@@ -44,6 +47,7 @@ export default function PhotoLightbox({ photos, index, onIndexChange, onClose, l
       {open && (
         <div className="relative flex items-center justify-center bg-neutral-900 p-2">
           <MediaFull url={photos[index]} alt={`${label} — attachment ${index + 1} of ${count}`} />
+          <CloseButton onClick={onClose} />
 
           {count > 1 && (
             <>
@@ -80,6 +84,21 @@ function StepButton({ side, label, onClick }: { side: 'left' | 'right'; label: s
           strokeLinejoin="round"
           d={side === 'left' ? 'M15.75 19.5L8.25 12l7.5-7.5' : 'M8.25 4.5l7.5 7.5-7.5 7.5'}
         />
+      </svg>
+    </button>
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Close photo viewer"
+      className="interactive absolute right-3 top-3 rounded-full bg-white/90 p-2 text-charcoal hover:bg-white"
+    >
+      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
       </svg>
     </button>
   );

@@ -36,6 +36,21 @@ export const EXPORT_ITEMS = [
 
 export const FLEET_DASHBOARD_HREF = '/fleet?tab=overdue-summary';
 
+/**
+ * Headline counts. Each label names what it counts: `totalJobs` is the
+ * wash / open-rental handoff `jobs` table (empty on a fresh PROD), NOT the
+ * planner jobs that Reports and the Management Dashboard count — those live in
+ * `fc_detailing_jobs` (`totalDetailingJobs`, all time here; Reports window them
+ * by planner date, so a report total is a subset of this figure).
+ */
+export function businessKpiItems(data: AnalyticsData): { label: string; value: number; sub: string }[] {
+  return [
+    { label: 'GBCR customers', value: data.totalCustomers, sub: 'Active agreements' },
+    { label: 'Planner jobs', value: data.totalDetailingJobs, sub: 'All time · Reports count these by planner date' },
+    { label: 'Wash & handoff jobs', value: data.totalJobs, sub: 'All time · wash and rental handoff jobs only' },
+  ];
+}
+
 export interface BarItem {
   label: string;
   count: number;

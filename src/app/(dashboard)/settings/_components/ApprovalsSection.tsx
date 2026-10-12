@@ -8,12 +8,14 @@ import SettingsSection from '@/components/settings/SettingsSection';
 
 import { useSettingsUsers } from '../_lib/useSettingsUsers';
 import { ErrorBanner, TableRowSkeleton } from './skeletons';
+import ServiceAccountBadge from './ServiceAccountBadge';
 
 interface Approver {
   id: number;
   userId: number;
   name: string;
   email: string;
+  isServiceAccount?: boolean;
 }
 
 /**
@@ -28,9 +30,10 @@ export default function ApprovalsSection() {
   const [actionError, setActionError] = useState('');
 
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Approver[] }>({
-    queryKey: ['quotation-approvers'],
+    // includeService: admins must still see (and remove) a service login already in the pool.
+    queryKey: ['quotation-approvers', 'admin'],
     queryFn: async () => {
-      const res = await fetch('/api/settings/quotation-approvers');
+      const res = await fetch('/api/settings/quotation-approvers?includeService=1');
       if (!res.ok) throw new Error('Failed to load approvers');
       return res.json();
     },
@@ -41,7 +44,7 @@ export default function ApprovalsSection() {
   const allUsers = usersData?.data ?? [];
   const approverUserIds = new Set(approvers.map((a) => a.userId));
   const candidates = allUsers.filter(
-    (u) => u.status === 'active' && !approverUserIds.has(u.id),
+    (u) => u.status === 'active' && !u.is_service_account && !approverUserIds.has(u.id),
   );
 
   const addMutation = useMutation({
@@ -145,7 +148,10 @@ export default function ApprovalsSection() {
             <tbody className="divide-y divide-neutral-100">
               {approvers.map((a) => (
                 <tr key={a.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal">{a.name}</td>
+                  <td className="px-4 py-2.5 font-semibold text-charcoal">
+                    {a.name}
+                    {a.isServiceAccount && <ServiceAccountBadge className="ml-2" />}
+                  </td>
                   <td className="px-4 py-2.5 text-neutral-600">{a.email}</td>
                   <td className="px-4 py-2.5 text-right">
                     <Button

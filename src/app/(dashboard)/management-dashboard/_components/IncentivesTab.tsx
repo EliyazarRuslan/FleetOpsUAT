@@ -50,7 +50,7 @@ export default function IncentivesTab({ state }: { state: DashState }) {
             <CrewIncentiveBars crew={data.crew} />
           </DashPanel>
           <div className="space-y-4">
-            <DashPanel title="Where the money goes" hint="roster duty carved out of recovery">
+            <DashPanel title="Where the money goes" hint="month total incl. planned roster duty">
               {data.split.detailing + data.split.recovery + data.split.rosterDuty > 0
                 ? <Donut items={splitSlices(data.split)} colorFn={sliceColor} centerLabel="Payout" valueFormat={money} label="Incentive payout split" />
                 : <EmptyState compact bare title="No payout this month" />}
@@ -66,7 +66,7 @@ export default function IncentivesTab({ state }: { state: DashState }) {
 
       <section className="space-y-3">
         <DashSectionHeader title="Per-crew ledger figures" />
-        <DashPanel title="Crew payout" hint="sorted by total">
+        <DashPanel title="Crew payout" hint="month total incl. planned roster duty · sorted by total">
           <CrewIncentiveTable crew={data.crew} month={data.month} />
         </DashPanel>
       </section>

@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { activateOnKey } from '@/lib/a11y';
 import { timeAgo } from '@/lib/breakdownTone';
 import { fmtDateTime } from '@/lib/format/date';
@@ -10,36 +9,38 @@ import { CaseActions, CategoryBadges, UrgencyBadge, VehicleCell } from './CaseCe
 
 interface CaseCardProps {
   breakdownCase: BreakdownCase;
-  expanded: boolean;
+  /** This case is open in the drawer. */
+  selected: boolean;
   closing: boolean;
   /** Badges are dropped when every listed case shares the value. */
   showCategory: boolean;
   showUrgency: boolean;
-  onToggle: () => void;
+  /** Open the case detail drawer. */
+  onOpen: () => void;
   onCloseCase: (c: BreakdownCase) => void;
-  detail: ReactNode;
 }
 
-/** Below md: one open case as a card; the summary block toggles the detail. */
-export default function CaseCard({ breakdownCase: c, expanded, closing, showCategory, showUrgency, onToggle, onCloseCase, detail }: CaseCardProps) {
+/** Below md: one open case as a card; the summary block opens the case drawer. */
+export default function CaseCard({ breakdownCase: c, selected, closing, showCategory, showUrgency, onOpen, onCloseCase }: CaseCardProps) {
   const cce = caseCce(c);
   return (
     <div className={c.urgency === 'URGENT' ? 'bg-red-50/30' : ''}>
       <div className="px-4 py-3">
-        {/* Only the summary block toggles — the actions sit outside it so no
-            control ends up nested inside the disclosure. */}
+        {/* Only the summary block opens the drawer — the actions sit outside
+            it so no control ends up nested inside another. */}
         <div
           role="button"
           tabIndex={0}
-          aria-expanded={expanded}
-          onClick={onToggle}
-          onKeyDown={activateOnKey(onToggle)}
+          aria-haspopup="dialog"
+          aria-current={selected || undefined}
+          onClick={onOpen}
+          onKeyDown={activateOnKey(onOpen)}
           className="interactive w-full cursor-pointer text-left"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <VehicleCell breakdownCase={c} expanded={expanded} />
+                <VehicleCell breakdownCase={c} />
                 {showCategory ? <CategoryBadges breakdownCase={c} /> : null}
                 {showUrgency ? <UrgencyBadge breakdownCase={c} /> : null}
               </div>
@@ -56,7 +57,6 @@ export default function CaseCard({ breakdownCase: c, expanded, closing, showCate
           <CaseActions breakdownCase={c} onCloseCase={onCloseCase} closing={closing} />
         </div>
       </div>
-      {expanded && detail}
     </div>
   );
 }

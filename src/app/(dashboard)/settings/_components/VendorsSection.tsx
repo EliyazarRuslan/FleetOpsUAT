@@ -239,7 +239,7 @@ export default function VendorsSection() {
           </div>
         }
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 px-6 py-4 sm:grid-cols-2">
           <Field label="Name" required>
             <input aria-label="Vendor name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className={inputCls} />
           </Field>
@@ -285,7 +285,7 @@ export default function VendorsSection() {
           </div>
         }
       >
-        <p className="text-sm text-neutral-600">Delete <strong>{confirmRemove?.name}</strong>? This cannot be undone.</p>
+        <p className="px-6 py-4 text-sm text-neutral-600">Delete <strong>{confirmRemove?.name}</strong>? This cannot be undone.</p>
       </Dialog>
     </SettingsSection>
   );

@@ -6,7 +6,6 @@ import { fmtDate } from '@/lib/format/date';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import { StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
-import ExpandedDetail from './ExpandedDetail';
 import { EditCell, EditDate } from './PoolEditCells';
 import { DaysOutValue, ExpandChevron, PoolAssignCell, PoolStatusSelect } from './PoolRowCells';
 import { SortableTh } from './SortableTh';
@@ -115,11 +114,10 @@ interface PoolRowLgProps {
   v: ReplacementVehicle;
   row: PoolRowContext;
   cols: PoolOptionalColumns;
-  colSpan: number;
 }
 
-function PoolRowLg({ v, row, cols, colSpan }: PoolRowLgProps) {
-  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
+function PoolRowLg({ v, row, cols }: PoolRowLgProps) {
+  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, chainFor, loadFor, expandedId, onToggleExpanded } = row;
   const isExpanded = expandedId === v.id;
   return (
     <Fragment>
@@ -160,14 +158,6 @@ function PoolRowLg({ v, row, cols, colSpan }: PoolRowLgProps) {
           <StandbyVehButton vehicleNo={v.vehicle} source="pool" />
         </td>
       </tr>
-
-      {isExpanded && (
-        <tr>
-          <td colSpan={colSpan} className="p-0" onClick={(e) => e.stopPropagation()}>
-            <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} load={loadFor(v.vehicle)} onReleaseRoot={onReleaseRoot} />
-          </td>
-        </tr>
-      )}
     </Fragment>
   );
 }
@@ -242,7 +232,7 @@ export default function PoolTableLg({ groups, groupControls, sort, onSort, row }
                 onDelete={() => onRequestDeleteCategory({ name: groupName, count: groupRows.length })}
               />
               {!collapsedGroups.has(groupName) && groupRows.map((v) => (
-                <PoolRowLg key={v.id} v={v} row={row} cols={cols} colSpan={colSpan} />
+                <PoolRowLg key={v.id} v={v} row={row} cols={cols} />
               ))}
             </Fragment>
           ))}

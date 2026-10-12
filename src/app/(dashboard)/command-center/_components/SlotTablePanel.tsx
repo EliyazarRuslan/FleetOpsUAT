@@ -29,6 +29,9 @@ interface SlotTablePanelProps {
   slotIndex?: number;
   date: string;
   jobs: DetailingJob[];
+  /** Booked count for the capacity readout (every non-cancelled job of the
+   *  day in this lane, incl. done ones). Defaults to the visible rows. */
+  booked?: number;
   /** Carried-forward tombstones whose ORIGINAL slot is this panel. */
   ghosts?: GhostJob[];
   detail: { pics: string[] } | undefined;
@@ -73,7 +76,7 @@ function usePanelState(jobs: DetailingJob[]) {
  * and the expanded job-detail row. An empty slot collapses to a single line.
  */
 export default function SlotTablePanel(props: SlotTablePanelProps) {
-  const { slot: sm, date, jobs, ghosts = NO_GHOSTS, detail, isLoading, isError, isFetching, refetch, collapsed, onToggleCollapse, expandedId, setExpandedId, addingSlot, setAddingSlot, setCreateModalSlot, setShowCreateModal, needsYouFilter, handleSave, setSendTarget, invalidateDetailing, headerAction } = props;
+  const { slot: sm, date, jobs, booked = jobs.length, ghosts = NO_GHOSTS, detail, isLoading, isError, isFetching, refetch, collapsed, onToggleCollapse, expandedId, setExpandedId, addingSlot, setAddingSlot, setCreateModalSlot, setShowCreateModal, needsYouFilter, handleSave, setSendTarget, invalidateDetailing, headerAction } = props;
   // Field-level edit grants — null while loading = don't grey (server enforces).
   const editableFields = useEditableFields('detailing');
   const canEdit = (field: string) => editableFields === null || editableFields.has(field);
@@ -86,7 +89,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
   if (panelState === 'empty') {
     return (
       <div id={`slot-section-${sm.key}`} className="scroll-mt-20">
-        <EmptySlotLine slotKey={sm.key} label={label} maxSlots={sm.maxSlots} onAdd={() => setAddingSlot(sm.key)} headerAction={headerAction} />
+        <EmptySlotLine slotKey={sm.key} label={label} maxSlots={sm.maxSlots} booked={booked} onAdd={() => setAddingSlot(sm.key)} headerAction={headerAction} />
       </div>
     );
   }
@@ -97,7 +100,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
       <SlotPanelHeader
         slotKey={sm.key}
         label={label}
-        count={jobs.length}
+        count={booked}
         maxSlots={sm.maxSlots}
         collapsed={collapsed}
         onToggleCollapse={onToggleCollapse}
@@ -130,7 +133,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
                 maxSlots={sm.maxSlots}
                 date={date}
                 rows={rows}
-                jobCount={jobs.length}
+                jobCount={booked}
                 ghosts={ghosts}
                 allColumns={st.allColumns}
                 sort={st.sort}

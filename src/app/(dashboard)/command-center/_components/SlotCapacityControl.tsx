@@ -172,6 +172,14 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               {count} jobs already booked — the lane will read over capacity.
             </p>
           )}
+          <p className="mt-2 text-xs text-neutral-500">Allowed {MIN_CAPACITY}–{MAX_CAPACITY}.</p>
+          {/* Capacity is one number per lane, not per date — say so before Save. */}
+          <p
+            role="note"
+            className="mt-2 rounded-md border border-[var(--status-warning-fg)]/30 bg-[var(--status-warning-bg)] px-2 py-1.5 text-xs font-semibold text-[var(--status-warning-fg)]"
+          >
+            Applies to every day — past, today and future boards all use this capacity.
+          </p>
           <div className="mt-3 flex items-center justify-end gap-2">
             <button
               type="button"
@@ -189,7 +197,6 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
-          <p className="mt-2 text-xs text-neutral-400">Allowed {MIN_CAPACITY}–{MAX_CAPACITY}. Applies to every day&apos;s board.</p>
         </dialog>,
         document.body,
       )}

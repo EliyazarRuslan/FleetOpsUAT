@@ -3,22 +3,27 @@
 import { useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
+import SaveBar from '@/components/ui/SaveBar';
 import StatusBadge from '@/components/ui/StatusBadge';
 
 import { useSettingsUsers } from '../../_lib/useSettingsUsers';
+import { useSettingsUnsavedGuard } from '../../_lib/settingsNavigation';
 import { ROLES, humanizeRole } from '../../_lib/types';
 import { ErrorBanner, TableRowSkeleton } from '../skeletons';
 import {
   type AssigneeType,
+  type StepPatch,
   type WorkflowProcess,
   type WorkflowStep,
   useCreateStep,
   useDeleteStep,
   useProcessSteps,
-  useUpdateStep,
   useWorkflowGroups,
 } from './useWorkflowAdmin';
+import { withStagedPatch } from './stepStaging';
+import { useStepDraft } from './useStepDraft';
 
 interface ProcessConfigDrawerProps {
   /** The process being configured, or null when the drawer is closed. */
@@ -45,72 +50,172 @@ const STEP_TYPES = ['START', 'APPROVAL', 'TERMINAL'];
  * lets an admin edit each step's assignee (Person / Role / Group), routing
  * targets (on-approve / on-reject step keys), and add or remove steps.
  *
+ * Step edits are staged: they show at once but are only sent on Save; Discard
+ * reverts. Closing with unsaved edits asks first. Removing a step asks first.
+ *
  * Mounted with `key={process.id}` by the parent so it remounts per process —
  * no effect needed to sync local state from props.
  */
 export default function ProcessConfigDrawer({ process, onClose }: ProcessConfigDrawerProps) {
   const processId = process?.id ?? null;
   const { data: steps = [], isLoading, isError, refetch } = useProcessSteps(processId);
+  const draft = useStepDraft(processId ?? 0);
+  const deleteStep = useDeleteStep(processId ?? 0);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<WorkflowStep | null>(null);
+  const [removeError, setRemoveError] = useState('');
+  useSettingsUnsavedGuard(draft.count > 0);
+
+  const requestClose = () => (draft.count > 0 ? setConfirmClose(true) : onClose());
+
+  const removeStep = (step: WorkflowStep) => {
+    setRemoveTarget(null);
+    setRemoveError('');
+    deleteStep.mutate(step.id, {
+      onSuccess: () => draft.drop(step.id),
+      onError: (e) => setRemoveError(e instanceof Error ? e.message : 'Failed to remove step'),
+    });
+  };
 
   return (
     <Dialog
       isOpen={process !== null}
-      onClose={onClose}
+      // While a confirm sits on top, Escape belongs to it — not the drawer.
+      onClose={confirmClose || removeTarget ? () => {} : requestClose}
       variant="drawer-right"
       ariaLabel="Configure workflow process"
-      header={
-        process && (
-          <div className="min-w-0">
-            <p className="label-eyebrow">{process.objectType}</p>
-            <h3 className="mt-0.5 truncate text-sm font-semibold text-charcoal">{process.name}</h3>
-            <p className="mt-0.5 truncate text-xs text-neutral-500">
-              {process.processKey} · rev {process.revision}
-            </p>
-          </div>
-        )
-      }
+      header={process && <DrawerHeader process={process} />}
+      footer={draftFooter(draft)}
     >
       {process && (
         <div className="space-y-4 px-6 py-4">
           {isError && <ErrorBanner message="Failed to load steps" onRetry={() => refetch()} />}
+          {removeError && <p role="alert" className="text-xs text-red-600">{removeError}</p>}
 
-          {isLoading ? (
-            <div className="card overflow-hidden p-0" aria-busy="true" aria-label="Loading steps">
-              {Array.from({ length: 3 }).map((_, i) => <TableRowSkeleton key={i} cols={3} />)}
-            </div>
-          ) : steps.length === 0 ? (
-            <EmptyState
-              title="No steps configured"
-              description="Add the first step below to start defining this workflow."
-            />
-          ) : (
-            <ul className="space-y-3">
-              {[...steps]
-                .sort((a, b) => a.sequence - b.sequence)
-                .map((step) => (
-                  <StepEditor
-                    key={step.id}
-                    processId={process.id}
-                    step={step}
-                    steps={steps}
-                  />
-                ))}
-            </ul>
-          )}
+          <StepsList
+            steps={steps}
+            isLoading={isLoading}
+            draft={draft}
+            busy={draft.saving || deleteStep.isPending}
+            onRemove={setRemoveTarget}
+          />
 
           <AddStepForm processId={process.id} existingSteps={steps} />
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmClose}
+        onClose={() => setConfirmClose(false)}
+        onConfirm={() => {
+          setConfirmClose(false);
+          onClose();
+        }}
+        variant="warning"
+        title="Close without saving?"
+        description="Your step changes have not been saved. Closing discards them."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+      />
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onClose={() => setRemoveTarget(null)}
+        onConfirm={() => {
+          if (removeTarget) removeStep(removeTarget);
+        }}
+        variant="danger"
+        title={`Remove step “${removeTarget?.name ?? ''}”?`}
+        description="The step is deleted right away and cannot be restored. Check any steps that route to it."
+        confirmLabel="Remove step"
+      />
     </Dialog>
+  );
+}
+
+type StepDraft = ReturnType<typeof useStepDraft>;
+
+/** Drawer footer only while there is something to save (Dialog draws its border when set). */
+function draftFooter(draft: StepDraft) {
+  return draft.count > 0 || draft.saving ? <DraftFooter draft={draft} /> : undefined;
+}
+
+/** Save / Discard for staged step edits. */
+function DraftFooter({ draft }: { draft: StepDraft }) {
+  return (
+    <SaveBar
+      mode="staged"
+      placement="inline"
+      count={draft.count}
+      saving={draft.saving}
+      error={draft.error || null}
+      onSave={() => void draft.save()}
+      onDiscard={draft.discard}
+    />
+  );
+}
+
+function StepsList({
+  steps,
+  isLoading,
+  draft,
+  busy,
+  onRemove,
+}: {
+  steps: WorkflowStep[];
+  isLoading: boolean;
+  draft: StepDraft;
+  busy: boolean;
+  onRemove: (step: WorkflowStep) => void;
+}) {
+  if (isLoading) {
+    return (
+      <div className="card overflow-hidden p-0" aria-busy="true" aria-label="Loading steps">
+        {Array.from({ length: 3 }).map((_, i) => <TableRowSkeleton key={i} cols={3} />)}
+      </div>
+    );
+  }
+  if (steps.length === 0) {
+    return <EmptyState title="No steps configured" description="Add the first step below to start defining this workflow." />;
+  }
+  return (
+    <ul className="space-y-3">
+      {[...steps]
+        .sort((a, b) => a.sequence - b.sequence)
+        .map((step) => (
+          <StepEditor
+            key={step.id}
+            step={withStagedPatch(step, draft.staged)}
+            steps={steps}
+            busy={busy}
+            onStage={(patch) => draft.stage(step, patch)}
+            onRemove={() => onRemove(step)}
+          />
+        ))}
+    </ul>
+  );
+}
+
+function DrawerHeader({ process }: { process: WorkflowProcess }) {
+  return (
+    <div className="min-w-0">
+      <p className="label-eyebrow">{process.objectType}</p>
+      <h3 className="mt-0.5 truncate text-sm font-semibold text-charcoal">{process.name}</h3>
+      <p className="mt-0.5 truncate text-xs text-neutral-500">
+        {process.processKey} · rev {process.revision}
+      </p>
+    </div>
   );
 }
 
 /* ----------------------------------------------------------------- StepEditor */
 
 interface StepEditorProps {
-  processId: number;
+  /** The step as it will be saved (saved row + staged edits). */
   step: WorkflowStep;
   steps: WorkflowStep[];
+  busy: boolean;
+  onStage: (patch: StepPatch) => void;
+  onRemove: () => void;
 }
 
 /** Resolve the human label for a step's current assignee reference. */
@@ -142,8 +247,9 @@ function AssigneeRefField({
         className={selectCls}
       >
         <option value="">(select person)</option>
+        {/* Service / test logins are not offered, unless already selected. */}
         {users.flatMap((u) =>
-          u.status === 'active' ? (
+          u.status === 'active' && (!u.is_service_account || String(u.id) === value) ? (
             <option key={u.id} value={String(u.id)}>
               {u.full_name?.trim() || u.email}
             </option>
@@ -198,36 +304,13 @@ function AssigneeRefField({
   );
 }
 
-function StepEditor({ processId, step, steps }: StepEditorProps) {
-  const updateStep = useUpdateStep(processId);
-  const deleteStep = useDeleteStep(processId);
-  const [actionError, setActionError] = useState('');
-
+function StepEditor({ step, steps, busy, onStage, onRemove }: StepEditorProps) {
   // Other steps' keys — routing targets cannot point at the step itself.
   const otherStepKeys = steps
     .filter((s) => s.id !== step.id)
     .sort((a, b) => a.sequence - b.sequence);
 
-  const patch = (changes: Parameters<typeof updateStep.mutate>[0]['patch']) => {
-    setActionError('');
-    updateStep.mutate(
-      { id: step.id, patch: changes },
-      {
-        onError: (e) =>
-          setActionError(e instanceof Error ? e.message : 'Failed to update step'),
-      },
-    );
-  };
-
-  const handleRemove = () => {
-    setActionError('');
-    deleteStep.mutate(step.id, {
-      onError: (e) =>
-        setActionError(e instanceof Error ? e.message : 'Failed to remove step'),
-    });
-  };
-
-  const busy = updateStep.isPending || deleteStep.isPending;
+  const patch = onStage;
 
   return (
     <li className="card space-y-3 p-4">
@@ -244,7 +327,7 @@ function StepEditor({ processId, step, steps }: StepEditorProps) {
         </div>
         <button
           type="button"
-          onClick={handleRemove}
+          onClick={onRemove}
           disabled={busy}
           className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
         >
@@ -339,7 +422,6 @@ function StepEditor({ processId, step, steps }: StepEditorProps) {
         Requires approval
       </label>
 
-      {actionError && <p className="text-xs text-red-600">{actionError}</p>}
     </li>
   );
 }

@@ -103,7 +103,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
             {saving ? 'Saving...' : 'Add'}
           </Button>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          {maxSlots && <span className="text-xs text-neutral-400">{currentCount}/{maxSlots} slots used</span>}
+          {maxSlots && <span className="text-xs text-neutral-400">{currentCount}/{maxSlots} booked</span>}
           {error && <span className="text-xs text-red-600 font-semibold">{error}</span>}
         </div>
       </td>

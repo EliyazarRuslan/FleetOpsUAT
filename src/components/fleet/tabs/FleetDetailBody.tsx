@@ -131,20 +131,27 @@ interface FleetDetailBodyProps {
   canEdit: (field: string) => boolean;
 }
 
+/** Plate · model · customer — the detail drawer's header band. */
+export function FleetDetailHeader({ v }: { v: FleetVehicle }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h2 className="text-sm font-bold text-charcoal">{s(v.vehicleNumber)}</h2>
+      <span className="text-xs text-neutral-500">{s(v.model)}</span>
+      {s(v.customerName) && <span className="text-xs text-neutral-500">· {s(v.customerName)}</span>}
+    </div>
+  );
+}
+
 /**
- * Expanded fleet-vehicle detail body. Extracted from the table row so the
- * dense multi-card grid stays within the JSX depth budget; behaviour unchanged.
+ * Fleet-vehicle detail body, shown in the desktop detail drawer (FleetDetailDrawer).
+ * Single column so it never needs to scroll sideways.
  */
 export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: FleetDetailBodyProps) {
   return (
-      <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
-        {/* Header strip with key metrics */}
-        <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
-          <span className="text-sm font-bold text-charcoal">{s(v.vehicleNumber)}</span>
-          <span className="text-xs text-neutral-500">{s(v.model)}</span>
-          <span className="text-xs text-neutral-400">|</span>
-          <span className="text-xs text-neutral-500">{s(v.customerName)}</span>
-          <div className="ml-auto flex items-center gap-3">
+      <div className="bg-white px-4 py-4 sm:px-6 sm:py-5">
+        {/* Key metrics strip */}
+        <div className="flex flex-wrap items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
+          <div className="flex flex-wrap items-center gap-3">
             {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge>}
             {s(v.servicingDaysToDue) && <span className={`text-xs tabular-nums font-semibold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
             {s(v.ltaDaysToDue) && <span className="text-xs tabular-nums text-neutral-500">LTA {s(v.ltaDaysToDue)}d</span>}
@@ -152,8 +159,8 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
           </div>
         </div>
 
-        {/* Two-column card layout */}
-        <div className="grid gap-4 lg:grid-cols-2">
+        {/* Cards — one column so the panel never scrolls sideways */}
+        <div className="grid gap-4">
           {/* Left column */}
           <div className="space-y-4">
             {/* Operations Card */}

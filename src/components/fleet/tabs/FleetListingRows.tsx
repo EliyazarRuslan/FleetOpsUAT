@@ -7,7 +7,7 @@ import CceText from '@/components/fleet/CceText';
 import { cceLabel, cleanCce } from '@/components/fleet/cceDisplay';
 import DispatchCell from '@/components/fleet/DispatchCell';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
-import FleetDetailBody from './FleetDetailBody';
+import FleetDetailDrawer from './FleetDetailDrawer';
 import { EditArea, EditCell, InfoCell } from './FleetInlineEditors';
 import LastServicingField from './LastServicingField';
 import { BELOW_WIDE, FLEET_COLUMNS, type FleetColumn } from './fleetListingColumns';
@@ -127,14 +127,14 @@ function FleetCell({ col, v, open, dispatchMode }: { col: FleetColumn; v: FleetV
   }
 }
 
-function FleetRow({ v, cols, isExpanded, onExpand, handleSave, canEdit, dispatchMode }: Omit<RowsProps, 'vehicles' | 'expandedId'> & { v: FleetVehicle; cols: FleetColumn[]; isExpanded: boolean }) {
+function FleetRow({ v, cols, isExpanded, onExpand, dispatchMode }: Pick<RowsProps, 'onExpand' | 'dispatchMode'> & { v: FleetVehicle; cols: FleetColumn[]; isExpanded: boolean }) {
   const toggle = () => onExpand(isExpanded ? null : v.id);
   return (
-    <>
       <tr
         className={cn('cursor-pointer transition-colors', isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30')}
         tabIndex={0}
-        aria-expanded={isExpanded}
+        aria-haspopup="dialog"
+        aria-label={`${s(v.vehicleNumber)} — open details`}
         onClick={toggle}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -143,18 +143,10 @@ function FleetRow({ v, cols, isExpanded, onExpand, handleSave, canEdit, dispatch
       >
         {cols.map((col) => <FleetCell key={col.key} col={col} v={v} open={isExpanded} dispatchMode={dispatchMode} />)}
       </tr>
-      {isExpanded && (
-        <tr>
-          <td colSpan={cols.length} className="p-0" onClick={(e) => e.stopPropagation()}>
-            <FleetDetailBody v={v} svcBadge={servicingBadge(s(v.servicingOverdue))} handleSave={handleSave} canEdit={canEdit} />
-          </td>
-        </tr>
-      )}
-    </>
   );
 }
 
-/** Desktop / tablet table — light header, one line per row, expandable detail. */
+/** Desktop / tablet table — light header, one line per row; a row opens its detail in a side drawer. */
 export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, canEdit, dispatchMode, sortKey, sortDir, onSort }: DesktopTableProps) {
   const cols = visibleColumns(FLEET_COLUMNS, vehicles);
   return (
@@ -169,10 +161,11 @@ export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, 
         </thead>
         <tbody className="divide-y divide-neutral-100">
           {vehicles.map((v) => (
-            <FleetRow key={v.id} v={v} cols={cols} isExpanded={expandedId === v.id} onExpand={onExpand} handleSave={handleSave} canEdit={canEdit} dispatchMode={dispatchMode} />
+            <FleetRow key={v.id} v={v} cols={cols} isExpanded={expandedId === v.id} onExpand={onExpand} dispatchMode={dispatchMode} />
           ))}
         </tbody>
       </table>
+      <FleetDetailDrawer vehicles={vehicles} openId={expandedId} onClose={() => onExpand(null)} handleSave={handleSave} canEdit={canEdit} />
     </div>
   );
 }

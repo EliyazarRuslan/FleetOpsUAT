@@ -13,7 +13,7 @@ type SortKey = 'completed' | 'completionPct';
 
 const SORTS: readonly { key: SortKey; label: string }[] = [
   { key: 'completed', label: 'Completed' },
-  { key: 'completionPct', label: 'Completion %' },
+  { key: 'completionPct', label: 'Crew completion %' },
 ];
 
 // Below xl (1024px viewport) Assigned, OT hrs and Failed stack under Completed,
@@ -24,7 +24,7 @@ const HEADS: readonly { label: string; className?: string }[] = [
   { label: 'Crew' },
   { label: 'Assigned', className: XL_COL },
   { label: 'Completed' },
-  { label: 'Completion' },
+  { label: 'Crew completion' },
   { label: 'Detailing / recovery' },
   { label: 'Avg / day' },
   { label: 'OT hrs', className: XL_COL },

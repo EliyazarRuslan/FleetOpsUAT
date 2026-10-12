@@ -1,22 +1,40 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Dialog from './Dialog';
 import Button, { type Variant as ButtonVariant } from './Button';
 import { cn } from '@/lib/utils';
 
 type ConfirmVariant = 'danger' | 'warning' | 'info';
 
+export interface ConfirmResult {
+  /** Trimmed reason text; '' when no reason field is shown. */
+  reason: string;
+}
+
+interface ReasonField {
+  label: string;
+  placeholder?: string;
+  /** Default true: the action stays disabled until a reason is entered. */
+  required?: boolean;
+}
+
 interface ConfirmDialogProps {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: (result: ConfirmResult) => void;
   title: string;
   description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: ConfirmVariant;
   loading?: boolean;
+  /** Ask for a reason (e.g. "Resolve case"); it is passed to onConfirm. */
+  reason?: ReasonField;
+  /** Exact phrase the user must type before a destructive action is enabled. */
+  typedConfirmation?: string;
+  /** Extra content between the description and the buttons (e.g. a message preview). */
+  children?: React.ReactNode;
 }
 
 // Icon tint per variant, on the shared status tokens. The confirm button
@@ -50,45 +68,71 @@ const variantIcons: Record<ConfirmVariant, React.ReactNode> = {
   ),
 };
 
-export default function ConfirmDialog({
-  open,
-  onClose,
-  onConfirm,
-  title,
-  description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
-  variant = 'info',
-  loading = false,
-}: ConfirmDialogProps) {
-  return (
-    <Dialog isOpen={open} onClose={onClose} variant="modal" size="sm">
-      <div className="p-6 space-y-4">
-        <div className="flex gap-4">
-          <div className={cn('shrink-0 mt-0.5', iconClasses[variant])}>
-            {variantIcons[variant]}
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-base font-semibold text-neutral-900">{title}</h3>
-            {description && (
-              <p className="mt-1.5 text-sm text-neutral-500 leading-relaxed">{description}</p>
-            )}
-          </div>
-        </div>
+const FIELD_CLASS =
+  'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal';
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-          <Button variant="command" onClick={onClose} disabled={loading}>
-            {cancelLabel}
-          </Button>
-          <Button
-            variant={confirmButtonVariant[variant]}
-            onClick={onConfirm}
-            loading={loading}
-          >
-            {confirmLabel}
-          </Button>
+type BodyProps = Omit<ConfirmDialogProps, 'open'>;
+
+/**
+ * Dialog body. Rendered only while the dialog is open, so the reason and typed
+ * phrase start empty on every open without any reset effect.
+ */
+function ConfirmBody({
+  onClose, onConfirm, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
+  variant = 'info', loading = false, reason, typedConfirmation, children,
+}: BodyProps) {
+  const [reasonText, setReasonText] = useState('');
+  const [typed, setTyped] = useState('');
+  const reasonMissing = Boolean(reason && reason.required !== false && reasonText.trim() === '');
+  const phraseMissing = Boolean(typedConfirmation && typed !== typedConfirmation);
+
+  return (
+    <div className="p-6 space-y-4">
+      <div className="flex gap-4">
+        <div className={cn('shrink-0 mt-0.5', iconClasses[variant])}>{variantIcons[variant]}</div>
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-neutral-900">{title}</h3>
+          {description && <p className="mt-1.5 text-sm text-neutral-500 leading-relaxed">{description}</p>}
         </div>
       </div>
+      {children}
+      {reason && (
+        <label className="block space-y-1.5 text-sm font-medium text-charcoal">
+          <span>{reason.label}</span>
+          <textarea
+            rows={3}
+            value={reasonText}
+            onChange={(e) => setReasonText(e.target.value)}
+            placeholder={reason.placeholder}
+            className={FIELD_CLASS}
+          />
+        </label>
+      )}
+      {typedConfirmation && (
+        <label className="block space-y-1.5 text-sm font-medium text-charcoal">
+          <span>Type {typedConfirmation} to confirm</span>
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className={FIELD_CLASS} />
+        </label>
+      )}
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+        <Button variant="command" onClick={onClose} disabled={loading}>{cancelLabel}</Button>
+        <Button
+          variant={confirmButtonVariant[variant]}
+          onClick={() => onConfirm({ reason: reasonText.trim() })}
+          loading={loading}
+          disabled={reasonMissing || phraseMissing}
+        >
+          {confirmLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default function ConfirmDialog({ open, ...body }: ConfirmDialogProps) {
+  return (
+    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm">
+      <ConfirmBody {...body} />
     </Dialog>
   );
 }

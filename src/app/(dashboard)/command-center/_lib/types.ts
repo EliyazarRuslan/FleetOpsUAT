@@ -141,7 +141,11 @@ export interface DetailingResponse {
   data: {
     date: string;
     slots: Record<string, DetailingJob[]>;
-    summary: { total: number; picCount: number; completed: number };
+    /** Day total excludes CANCELLED (shared rule: ./boardCounts). */
+    summary: { total: number; picCount: number; completed: number; cancelled?: number };
+    /** Booked jobs per lane for the date — every non-cancelled job, ignoring
+     *  the PIC/search filter. Drives every capacity readout. */
+    slotBooked?: Record<string, number>;
     pics: string[];
     returned?: ReturnedJob[];
     ghosts?: GhostJob[];

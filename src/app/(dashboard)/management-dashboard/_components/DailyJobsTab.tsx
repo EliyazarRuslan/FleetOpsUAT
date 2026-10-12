@@ -34,7 +34,7 @@ export default function DailyJobsTab({ state }: { state: DashState }) {
           <DashPanel title="Jobs created" hint="Detailing and Recovery stacked">
             <JobsCreatedChart buckets={data.buckets} />
           </DashPanel>
-          <DashPanel title="Outcome rates" hint="% per period">
+          <DashPanel title="Outcome rates" hint="% of jobs created per period">
             <OutcomeRatesChart buckets={data.buckets} />
           </DashPanel>
         </div>

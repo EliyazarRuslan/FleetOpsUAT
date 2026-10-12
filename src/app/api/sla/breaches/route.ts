@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool } from '@/lib/db';
 import { RECOVERY_IDLE_MINUTES_SQL } from '@/server/sla/recoveryIdle';
+import { LIVE_SOURCE_JOB_SQL } from '@/app/(dashboard)/command-center/_lib/boardCounts';
 
 /**
  * SLA Breach detector — v0.
@@ -11,6 +12,9 @@ import { RECOVERY_IDLE_MINUTES_SQL } from '@/server/sla/recoveryIdle';
  * populated by producers. Once Phases 2/3 wire appendEvent() into the
  * mutation paths, this query should migrate to fc_job_events as the
  * primary source and the per-table queries should become fallback only.
+ *
+ * A breakdown case whose planner job was cancelled is not live work, so the
+ * case rules (1, 3) skip it — shared rule in command-center/_lib/boardCounts.
  *
  * Rules implemented in v0:
  *   1. RECOVERY_IDLE        — breakdown reported >30min ago, no recovery
@@ -65,9 +69,11 @@ export async function GET(request: NextRequest) {
           idle.actual_minutes
         FROM breakdown_cases bc
         LEFT JOIN vehicles v ON v.id = bc.vehicle_id
+        LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id
         CROSS APPLY (SELECT ${RECOVERY_IDLE_MINUTES_SQL} AS actual_minutes) idle
         WHERE bc.status = 'OPEN'
           AND bc.recovery_status IS NULL
+          AND ${LIVE_SOURCE_JOB_SQL}
           AND idle.actual_minutes >= ${RECOVERY_WARN_MIN}
         ORDER BY bc.reported_at ASC
       `),
@@ -100,6 +106,7 @@ export async function GET(request: NextRequest) {
         CROSS APPLY (SELECT ${RECOVERY_IDLE_MINUTES_SQL} AS actual_minutes) idle
         WHERE bc.status = 'OPEN'
           AND v.vehicle_number IS NOT NULL
+          AND ${LIVE_SOURCE_JOB_SQL}
           AND idle.actual_minutes >= ${RECOVERY_WARN_MIN}
           AND (
             (

@@ -12,7 +12,8 @@ interface OpenCasesProps {
   loadFailed: boolean;
   /** Every open case, before search/status filtering. */
   totalOpen: number;
-  resolvedCount: number;
+  /** Resolved + cancelled cases in the history below. */
+  closedCount: number;
   cases: BreakdownCase[];
   layout: CaseColumnLayout;
   closingCaseId: string | null;
@@ -31,7 +32,7 @@ function AllClearIcon() {
 
 /** Open cases: spinner, "All clear", "No matches", or the case table. */
 export default function OpenCases(props: OpenCasesProps) {
-  const { loading, loadFailed, totalOpen, resolvedCount, cases } = props;
+  const { loading, loadFailed, totalOpen, closedCount, cases } = props;
   if (loading) return <div className="flex items-center justify-center py-20"><Spinner /></div>;
   if (totalOpen === 0) {
     if (loadFailed) return null;
@@ -40,7 +41,7 @@ export default function OpenCases(props: OpenCasesProps) {
         tone="success"
         icon={<AllClearIcon />}
         title="All clear"
-        description={<>No active recovery cases. {resolvedCount > 0 && `${resolvedCount} resolved cases in history.`}</>}
+        description={<>No active recovery cases. {closedCount > 0 && `${closedCount} closed ${closedCount === 1 ? 'case' : 'cases'} in history.`}</>}
         action={<Button variant="primary" onClick={props.onNew}>New recovery</Button>}
       />
     );

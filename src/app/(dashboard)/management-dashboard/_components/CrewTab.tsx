@@ -44,7 +44,7 @@ export default function CrewTab({ state }: { state: DashState }) {
               ? <GroupedBar data={crewSplitRows(data.leaderboard)} xKey="name" bars={SPLIT_BARS} height={300} stacked />
               : <EmptyState compact bare title="No crew activity in this window" />}
           </DashPanel>
-          <DashPanel title="Completion trend" hint="completed ÷ assigned per period">
+          <DashPanel title="Crew completion trend" hint="jobs finished ÷ jobs handled per period">
             {data.completionTrend.length === 0 ? <EmptyState compact bare title="No completion data in this window" /> : <LineChart
               points={completionPoints(data.completionTrend)}
               label="Crew completion percentage over the window"

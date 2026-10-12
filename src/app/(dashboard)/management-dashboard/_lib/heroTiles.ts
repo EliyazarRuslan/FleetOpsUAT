@@ -30,9 +30,10 @@ export function jobsHero(payload: DailyJobsPayload): StatStripItem[] {
     { label: 'Completed today', value: int(payload.hero.completedToday), sub: `${int(completed)} in window` },
     { label: 'Open backlog', value: int(payload.hero.openBacklog), sub: 'All non-terminal jobs' },
     {
-      label: 'Completion % MTD',
+      // Job status, not crew visits: a multi-visit job stays open until its last visit closes.
+      label: 'Jobs closed %',
       value: pct(payload.hero.completionPctMtd),
-      sub: `Prev month ${pct(payload.hero.completionPctPrevMonth)} · ${signedPp(payload.hero.completionPctMtd - payload.hero.completionPctPrevMonth)}`,
+      sub: `Completed ÷ (created − cancelled), jobs created in window · prev month ${pct(payload.hero.completionPctPrevMonth)} (${signedPp(payload.hero.completionPctMtd - payload.hero.completionPctPrevMonth)})`,
     },
   ];
 }
@@ -58,22 +59,26 @@ export function crewHero(payload: CrewPayload): StatStripItem[] {
   return [
     { label: 'Completed', value: int(completed), sub: `${int(failed)} failed` },
     { label: 'Assigned', value: int(assigned), sub: `${int(payload.leaderboard.length)} crew` },
-    { label: 'Completion %', value: pct(assigned ? (completed / assigned) * 100 : 0), sub: 'Completed ÷ assigned' },
+    { label: 'Crew completion %', value: pct(assigned ? (completed / assigned) * 100 : 0), sub: 'Jobs the crew finished their part of ÷ jobs handled' },
     { label: 'Top performer', value: top?.name ?? '—', sub: top ? `${int(top.completed)} completed` : 'No jobs in window' },
   ];
 }
 
 export function incentivesHero(payload: IncentivesPayload): StatStripItem[] {
   const { tiles } = payload;
+  // Older cached payloads may predate monthTotal / plannedRosterDuty.
+  const monthTotal = tiles.monthTotal ?? tiles.totalMtd;
+  const planned = tiles.plannedRosterDuty ?? 0;
   return [
     {
-      label: 'Total payout MTD',
+      label: 'Earned to date',
       value: money(tiles.totalMtd),
-      sub: `Prev month ${money(tiles.prevMonthTotal)}`,
-      delta: { value: Number(changePct(tiles.totalMtd, tiles.prevMonthTotal).toFixed(1)), label: 'vs prev month' },
+      sub: planned > 0 ? `Excludes ${money(planned)} roster duty after today` : `Prev month total ${money(tiles.prevMonthTotal)}`,
+      delta: { value: Number(changePct(tiles.totalMtd, tiles.prevMonthTotal).toFixed(1)), label: "vs last month's total" },
     },
+    { label: 'Month total (ledger)', value: money(monthTotal), sub: 'Incl. planned roster duty · matches the crew table' },
     { label: 'Projected month-end', value: money(tiles.projectedMonthEnd), sub: 'Run-rate to month close' },
-    { label: 'Roster duty share', value: share(tiles.rosterShare), sub: 'Of total payout' },
+    { label: 'Roster duty share', value: share(tiles.rosterShare), sub: 'Of the month total' },
     { label: 'Deductions', value: money(tiles.deductions), sub: 'Netted off the tables' },
   ];
 }

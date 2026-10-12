@@ -8,7 +8,7 @@ import { useEditableFields } from '@/hooks/useEditableFields';
 import ClaimAllowanceCard from './ClaimAllowanceCard';
 import JobJourneyTimeline from './JobJourneyTimeline';
 import JobHistoryModal from './JobHistoryModal';
-import ReasonDialog from './ReasonDialog';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { logJobAction } from '../_lib/jobActionLog';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
 import JobDetailHeader from './job-detail/JobDetailHeader';
@@ -56,7 +56,7 @@ export default function JobDetailExpanded({
    *  Any active CCR/SRT link is revoked too so the runner can't keep acting
    *  on a dead job. Reopen Job undoes. */
   const handleCancelJob = () => setCancelPending(true);
-  const confirmCancelJob = (reason: string) => {
+  const confirmCancelJob = ({ reason }: { reason: string }) => {
     setCancelPending(false);
     // Stage the status flip first (optimistic cache write + debounced PATCH)
     // so the board reacts immediately; the reason row is written alongside,
@@ -81,20 +81,21 @@ export default function JobDetailExpanded({
         handleSave={handleSave}
         onCancelJob={handleCancelJob}
       />
-      {cancelPending && (
-        <ReasonDialog
-          title={`Cancel job ${s(j.vehicleNumber) || ''}?`}
-          message={
-            hasActiveLink
-              ? 'The job moves to the Cancelled rail and the active CCR/SRT link is revoked. The reason is recorded in the job history; Reopen Job undoes the cancel.'
-              : 'The job moves to the Cancelled rail. The reason is recorded in the job history; Reopen Job undoes the cancel.'
-          }
-          confirmLabel="Cancel job"
-          tone="danger"
-          onConfirm={confirmCancelJob}
-          onCancel={() => setCancelPending(false)}
-        />
-      )}
+      <ConfirmDialog
+        open={cancelPending}
+        onClose={() => setCancelPending(false)}
+        onConfirm={confirmCancelJob}
+        variant="danger"
+        title={`Cancel job ${s(j.vehicleNumber) || ''}?`}
+        description={
+          hasActiveLink
+            ? 'The job moves to the Cancelled rail and the active CCR/SRT link is revoked. The reason is recorded in the job history; Reopen Job undoes the cancel.'
+            : 'The job moves to the Cancelled rail. The reason is recorded in the job history; Reopen Job undoes the cancel.'
+        }
+        reason={{ label: 'Reason for cancelling', placeholder: 'e.g. customer called off the appointment' }}
+        confirmLabel="Cancel job"
+        cancelLabel="Keep job"
+      />
 
       {/* Two-column card layout */}
       {/* Left card wider (3/5) so the Workshop rows fit Assign to CCR +

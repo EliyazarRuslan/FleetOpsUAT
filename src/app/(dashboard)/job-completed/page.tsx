@@ -34,6 +34,8 @@ function VehicleCell({ job }: { job: CompletedJob }) {
         {job.source === 'RECOVERY' && <StatusBadge tone="warning" size="sm">Recovery</StatusBadge>}
       </div>
       <TruncCell text={job.vehicleModel} className="max-w-[8.5rem] text-xs text-neutral-500" />
+      {/* The job date column only shows from xl; without it repeat visits to one plate look identical. */}
+      <p className="whitespace-nowrap text-xs tabular-nums text-neutral-500 xl:hidden">{jobDateLabel(job.jobDate, job.timeSlot)}</p>
     </div>
   );
 }

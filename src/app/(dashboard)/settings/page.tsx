@@ -1,7 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 
@@ -13,10 +14,17 @@ import {
   SettingsTabRail,
 } from './_components/SettingsNavChrome';
 import SettingsSectionPane from './_components/SettingsSectionPane';
+import { SettingsNavContext, hasUnsavedSettingsChanges } from './_lib/settingsNavigation';
 
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState('users');
   const section = SECTION_ALIASES[activeSection] ?? activeSection;
+  // A section switch unmounts the pane, so staged edits would vanish silently.
+  const [pendingSection, setPendingSection] = useState<string | null>(null);
+  const selectSection = useCallback((id: string) => {
+    if (id !== section && hasUnsavedSettingsChanges()) setPendingSection(id);
+    else setActiveSection(id);
+  }, [section]);
 
   // Deep link: /settings?section=audit-log opens that pane (Audit Log filter
   // links rely on this). One-time URL read on mount, same pattern as the
@@ -77,27 +85,43 @@ export default function SettingsPage() {
         <SettingsSidebarNav
           items={filteredNav}
           activeId={section}
-          onSelect={setActiveSection}
+          onSelect={selectSection}
           filter={navFilter}
           onFilterChange={setNavFilter}
         />
 
         {/* Tablet (md–lg) — horizontal snap-scroll tab bar with edge fade */}
-        <SettingsTabRail items={visibleNav} activeId={section} onSelect={setActiveSection} />
+        <SettingsTabRail items={visibleNav} activeId={section} onSelect={selectSection} />
 
         {/* Mobile (<md) — dropdown selector */}
         <SettingsMobileSelect
           items={visibleNav}
           activeId={section}
           activeLabel={activeItem.label}
-          onSelect={setActiveSection}
+          onSelect={selectSection}
         />
 
         {/* Content area */}
         <div className="flex-1 min-w-0 p-4 sm:p-6 lg:pt-6 lg:overflow-y-auto">
-          <SettingsSectionPane section={section} roles={currentRoles} />
+          <SettingsNavContext.Provider value={selectSection}>
+            <SettingsSectionPane section={section} roles={currentRoles} />
+          </SettingsNavContext.Provider>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingSection !== null}
+        onClose={() => setPendingSection(null)}
+        onConfirm={() => {
+          if (pendingSection) setActiveSection(pendingSection);
+          setPendingSection(null);
+        }}
+        variant="warning"
+        title="Leave without saving?"
+        description="This section has unsaved changes. Leaving now discards them."
+        confirmLabel="Discard changes"
+        cancelLabel="Stay"
+      />
     </Page>
   );
 }

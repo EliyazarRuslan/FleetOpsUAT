@@ -7,6 +7,7 @@ import JobJourneyTimeline from '@/app/(dashboard)/command-center/_components/Job
 import ClaimAllowanceCard from '@/app/(dashboard)/command-center/_components/ClaimAllowanceCard';
 import { photoCaptionMap, withChecklistCaptions } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { fmtDate } from '@/lib/format/date';
+import { statusLabel } from '@/lib/status/statusTone';
 import { replacementLabel } from '../_lib/format';
 import type { CompletedRecovery } from '../_lib/types';
 
@@ -47,7 +48,7 @@ function DetailFields({ row: r }: { row: CompletedRecovery }) {
       <Field label="Replacement" value={replacementLabel(r)} />
       <Field label="Replacement location" value={r.rpl_veh_location} />
       <Field label="Back to back" value={r.back_to_back} />
-      <Field label="Recovery status" value={r.recovery_status} />
+      <Field label="Field recovery" value={r.recovery_status ? statusLabel(r.recovery_status) : null} />
       <Field label="Incident" value={r.case_summary} />
       <Field label="Action taken" value={r.action_taken} />
       <Field label="Remarks" value={r.remarks} />

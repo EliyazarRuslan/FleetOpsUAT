@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { parseRolesCsv } from '@/types/auth';
 import { getValidRoleKeys } from '@/server/customRoles';
 import { logActionAudit } from '@/server/audit';
+import { isServiceAccount } from '@/server/people/serviceAccounts';
 
 // Roles that also need a mobile app (mobile_users) account
 const FIELD_ROLES: readonly string[] = ['ccr', 'srt', 'driver', 'recovery_team', 'inspector'];
@@ -36,6 +37,8 @@ export async function GET(request: NextRequest) {
     const mapped = users.recordset.map((row) => ({
       ...row,
       roles: parseRolesCsv(row.roles as string | null | undefined, row.role),
+      // Admins still manage service / test logins here; pickers leave them out.
+      is_service_account: isServiceAccount({ email: row.email, name: row.full_name }),
     }));
 
     return NextResponse.json({ success: true, data: mapped, moduleAccess: moduleMap });

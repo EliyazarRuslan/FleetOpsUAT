@@ -27,6 +27,8 @@ const COLUMNS: readonly { label: string; className?: string }[] = [
   { label: 'Recommendation' },
 ];
 const TEXT_CAP = 'max-w-[10rem] 2xl:max-w-[16rem]';
+const FLEET_SERVICING_HREF = '/fleet?tab=overdue-summary';
+const LINK_CLASS = 'rounded font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
 
 function ScoreCell({ score }: { score: number }) {
   const tone = scoreTone(score);
@@ -91,8 +93,8 @@ export default function AIMaintenance() {
       <EmptyState
         tone="error"
         title="Couldn't load maintenance scores"
-        description="The maintenance service returned an error. Check your connection and try again."
-        action={<Button variant="command" onClick={() => void refetch()}>Retry</Button>}
+        description="Maximo work-order data couldn't be reached, so no vehicles were scored. This is not the same as no vehicles needing service: the Fleet servicing list uses FleetOps data and still works."
+        action={<div className="flex flex-wrap justify-center gap-2"><Button variant="command" onClick={() => void refetch()}>Retry</Button><Link href={FLEET_SERVICING_HREF} className={LINK_CLASS}>Open Fleet servicing list</Link></div>}
       />
     );
   }
@@ -100,14 +102,16 @@ export default function AIMaintenance() {
 
   const list = asList<MaintenanceItem>(data);
   if (list.length === 0) {
-    return <EmptyState title="No maintenance scores available" description="No vehicles currently meet the scoring criteria." />;
+    return <EmptyState title="No maintenance scores available" description="Maximo returned no eligible fleet assets to score." />;
   }
 
   return (
     <div className="space-y-4">
       <MaintenanceStats list={list} />
       <p className="text-sm text-neutral-500">
-        Urgency scores (0–100) based on service history, repair frequency, vehicle age, cost ratio and open work orders.
+        Urgency scores (0–100) from Maximo work orders for the 50 assets with the highest lifetime cost: service history,
+        repair frequency, vehicle age, cost ratio and open work orders. Servicing due and overdue counts come from FleetOps
+        data instead — see the <Link href={FLEET_SERVICING_HREF} className={LINK_CLASS}>Fleet servicing list</Link>.
       </p>
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">

@@ -20,6 +20,7 @@ import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/li
 import { DUPLICATE_COPY_COLUMNS, duplicateDate, isDuplicateTarget, loadDuplicateSource } from '@/server/detailing/duplicateJob';
 import { ensureJobActionsTable, recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
+import { bookedBySlot } from '@/app/(dashboard)/command-center/_lib/boardCounts';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
 import { nextJobRef } from '@/server/detailing/jobRef';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
@@ -259,12 +260,40 @@ export async function GET(request: NextRequest) {
       .input('date', sql.VarChar(10), date)
       .query(`
         SELECT
-          COUNT(*) AS total,
+          SUM(CASE WHEN status IS NULL OR status <> 'CANCELLED' THEN 1 ELSE 0 END) AS total,
           COUNT(DISTINCT job_pic) AS picCount,
-          SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
+          SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed,
+          SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled
         FROM fc_detailing_jobs WHERE job_date = @date
       `);
-    const summary = summaryResult.recordset[0] || { total: 0, picCount: 0, completed: 0 };
+    // Day total follows the shared counting rule (boardCounts): a cancelled
+    // job left the board, so it is not a job of the day — same number the
+    // calendar shows for this date. `cancelled` rides alongside.
+    const summaryRow = summaryResult.recordset[0] ?? {};
+    const summary = {
+      total: Number(summaryRow.total ?? 0),
+      picCount: Number(summaryRow.picCount ?? 0),
+      completed: Number(summaryRow.completed ?? 0),
+      cancelled: Number(summaryRow.cancelled ?? 0),
+    };
+
+    // Booked per lane — unfiltered by PIC/search, every non-cancelled job
+    // dated today. The same rule the create guard uses before it diverts a
+    // job to the Wait List, so the capacity readouts match it.
+    const bookedResult = await pool.request()
+      .input('date', sql.VarChar(10), date)
+      .query(`
+        SELECT time_slot, status, COUNT(*) AS cnt
+        FROM fc_detailing_jobs WHERE job_date = @date
+        GROUP BY time_slot, status
+      `);
+    const slotBooked = bookedBySlot(
+      (bookedResult.recordset ?? []).map((r: Record<string, unknown>) => ({
+        timeSlot: r.time_slot as string | null,
+        status: r.status as string | null,
+        count: Number(r.cnt ?? 0),
+      })),
+    );
 
     // Get PIC list for filter
     const picResult = await pool.request()
@@ -274,7 +303,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: { date, slots, summary, pics, returned, ghosts, cancelled },
+      data: { date, slots, summary, slotBooked, pics, returned, ghosts, cancelled },
     });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
@@ -868,6 +897,13 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    // Cancelling from the row detail stages a PATCH (not DELETE) — cascade the
+    // same way, or the replicated case stays OPEN and keeps counting on the
+    // Board's breakdown column, the KPI tile and the SLA banner.
+    if (String(fields.status ?? '').toUpperCase() === 'CANCELLED') {
+      await cancelReplicatedBreakdownCase(pool, id, 'PATCH');
+    }
+
     // Reassignment reconciliation: CCRs whose pairs left this job lose their
     // open dispatch, unless pick-up-by / attended-by still names them (they
     // remain involved). Best-effort — a failure here must not fail the PATCH.
@@ -1008,6 +1044,38 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+/** Cancel the replicated breakdown case + its open dispatches, or the job
+ *  lingers in the mobile Recoveries "Active" pool, the Board's open breakdown
+ *  cases and the SLA banner (same cascade the mobile lead-action CANCEL
+ *  performs in the other direction). Best-effort: the planner job is already
+ *  cancelled either way. Shared by DELETE and a PATCH to status CANCELLED. */
+async function cancelReplicatedBreakdownCase(
+  pool: Awaited<ReturnType<typeof getPool>>,
+  jobId: string,
+  caller: 'DELETE' | 'PATCH',
+): Promise<void> {
+  try {
+    await pool.request()
+      .input('jid', sql.VarChar(100), jobId)
+      .query(`
+        UPDATE breakdown_cases
+        SET status = 'CANCELLED', recovery_status = 'CANCELLED'
+        WHERE source_detailing_job_id = @jid
+          AND status NOT IN ('RESOLVED', 'CANCELLED');
+
+        UPDATE md
+        SET md.status = 'CANCELLED', md.cancelled_at = GETDATE(), md.updated_at = GETDATE()
+        FROM fc_mobile_dispatches md
+        JOIN breakdown_cases bc ON bc.id = md.case_id
+        WHERE md.case_type = 'BREAKDOWN'
+          AND bc.source_detailing_job_id = @jid
+          AND md.status IN ('DISPATCHED', 'ACK');
+      `);
+  } catch (caseErr) {
+    console.error(`[detailing ${caller}] breakdown-case cancel cascade failed:`, caseErr);
+  }
+}
+
 // DELETE — cancel a detailing job (soft-cancel). Used by the Wait List
 // "Cancel" action to remove a parked job from the backlog. Keeps the row for
 // audit but flags it CANCELLED so it drops out of the Wait List and boards.
@@ -1034,29 +1102,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Job not found or already cancelled' }, { status: 404 });
     }
 
-    // Cancel the replicated breakdown case + its open dispatches too, or the
-    // job lingers in the mobile Recoveries "Active" pool (same cascade the
-    // mobile lead-action CANCEL performs in the other direction).
-    try {
-      await pool.request()
-        .input('jid', sql.VarChar(100), id)
-        .query(`
-          UPDATE breakdown_cases
-          SET status = 'CANCELLED', recovery_status = 'CANCELLED'
-          WHERE source_detailing_job_id = @jid
-            AND status NOT IN ('RESOLVED', 'CANCELLED');
-
-          UPDATE md
-          SET md.status = 'CANCELLED', md.cancelled_at = GETDATE(), md.updated_at = GETDATE()
-          FROM fc_mobile_dispatches md
-          JOIN breakdown_cases bc ON bc.id = md.case_id
-          WHERE md.case_type = 'BREAKDOWN'
-            AND bc.source_detailing_job_id = @jid
-            AND md.status IN ('DISPATCHED', 'ACK');
-        `);
-    } catch (caseErr) {
-      console.error('[detailing DELETE] breakdown-case cancel cascade failed:', caseErr);
-    }
+    await cancelReplicatedBreakdownCase(pool, id, 'DELETE');
 
     logPatchAudit(
       user,

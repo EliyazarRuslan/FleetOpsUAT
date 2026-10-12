@@ -1,8 +1,9 @@
 'use client';
 
-import { Fragment, useMemo } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -192,6 +193,7 @@ export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
     },
   });
 
+  const [confirmClear, setConfirmClear] = useState(false);
   const clear = useMutation({
     mutationFn: async () => {
       const res = await fetch('/api/standby-vehicles', { method: 'DELETE' });
@@ -241,11 +243,17 @@ export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
         onCollapseAll={() => collapseAll(groups.map(([name]) => name))}
         onExpandAll={expandAll}
         clearing={clear.isPending}
-        onClear={() => {
-          if (window.confirm('Clear the whole Standby Vehicle list? Vehicles stay in their own tabs.')) {
-            clear.mutate();
-          }
-        }}
+        onClear={() => setConfirmClear(true)}
+      />
+      <ConfirmDialog
+        open={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        onConfirm={() => clear.mutate(undefined, { onSettled: () => setConfirmClear(false) })}
+        variant="danger"
+        title="Clear the whole Standby Vehicle list?"
+        description="Vehicles stay in their own tabs."
+        confirmLabel="Clear list"
+        loading={clear.isPending}
       />
 
       {isError ? (

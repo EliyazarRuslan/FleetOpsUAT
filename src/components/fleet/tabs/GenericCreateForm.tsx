@@ -42,12 +42,12 @@ export default function GenericCreateForm({ apiUrl, queryKey, fields, title, onC
     <form
       // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
       onSubmit={(e) => { e.preventDefault(); if (!missingRequired) create.mutate(); }}
-      className="p-6 space-y-4 w-[min(92vw,34rem)]"
+      className="w-full min-w-0 space-y-4 p-4 sm:p-6"
     >
       <h3 className="text-base font-semibold text-charcoal">{title}</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map((f) => (
-          <div key={f.key} className={f.required ? 'sm:col-span-2' : ''}>
+          <div key={f.key} className={f.required ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
             <label htmlFor={`create-${f.key}`} className="label-th block mb-1">
               {f.label}{f.required && <span className="ml-0.5 text-red-500">*</span>}
             </label>
@@ -58,7 +58,7 @@ export default function GenericCreateForm({ apiUrl, queryKey, fields, title, onC
               value={form[f.key] ?? ''}
               onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
               placeholder={f.placeholder}
-              className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-sm focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+              className="h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-sm focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
             />
           </div>
         ))}

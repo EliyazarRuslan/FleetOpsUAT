@@ -107,7 +107,8 @@ export default function Dialog({
 
   // Focus trap + Escape close + focus restore (shared with the hand-rolled
   // modal overlays via the hook).
-  useFocusTrap(isOpen, panelRef, { onEscape: onClose });
+  // Active only once the portal has mounted, so initial focus can land inside.
+  useFocusTrap(isOpen && mounted, panelRef, { onEscape: onClose });
 
   // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal — flicker is unavoidable and correct
   useEffect(() => {
@@ -163,7 +164,10 @@ export default function Dialog({
   return createPortal(
     <>
       <div className="fixed inset-0 z-40 bg-black/40" onClick={handleBackdrop} aria-hidden />
-      <div className={containerCls}>
+      {/* The container sits above the backdrop, so a click on its empty area IS
+          the backdrop click. Stop it bubbling (through the portal) to React
+          ancestors such as a clickable table row. */}
+      <div role="presentation" className={containerCls} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) handleBackdrop(); }}>
         <div
           ref={panelRef}
           // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- this primitive already provides what native <dialog> would (role/aria-modal, focus trap, Escape, focus restore, scroll lock, inert background, portal); converting risks top-layer vs z-index layering and the imperative showModal() API across every consumer
@@ -173,7 +177,11 @@ export default function Dialog({
           aria-labelledby={ariaLabelledBy}
           className={cn(panelDefaultCls, className)}
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            // Escape and Tab must reach the focus trap's document listener
+            // (close + focus cycling); everything else stays inside the panel.
+            if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
+          }}
         >
           {header && <DialogHeader header={header} onClose={onClose} />}
           {hasChrome ? (

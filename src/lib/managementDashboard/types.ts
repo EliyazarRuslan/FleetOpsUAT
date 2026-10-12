@@ -136,7 +136,12 @@ export interface IncentiveTrendPoint {
 export interface IncentivesPayload {
   month: string;
   tiles: {
+    /** Earned to date: ledger net minus roster duty planned after today. */
     totalMtd: number;
+    /** Ledger month total (Σ crew total) — what the donut and crew table add up to. */
+    monthTotal: number;
+    /** Roster duty on days after today: monthTotal − totalMtd (before per-crew flooring). */
+    plannedRosterDuty: number;
     projectedMonthEnd: number;
     prevMonthTotal: number;
     /** 0–1 share of Σ total that is roster duty. */

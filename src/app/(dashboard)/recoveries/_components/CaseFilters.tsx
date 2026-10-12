@@ -2,19 +2,19 @@
 
 import SearchInput from '@/components/ui/SearchInput';
 import Select from '@/components/ui/Select';
-import { STAGE_FILTER_OPTIONS } from '../_lib/caseView';
+import { CASE_STATUS_FILTER_OPTIONS } from '../_lib/caseStatus';
 
 interface CaseFiltersProps {
   query: string;
-  stage: string;
+  status: string;
   onQuery: (q: string) => void;
-  onStage: (s: string) => void;
+  onStatus: (s: string) => void;
   /** "Breakdown · Non urgent" when every listed case shares those values. */
   uniformNote: string;
 }
 
-/** Search (plate / customer / reporter / SRT) and the SRT pool stage filter. */
-export default function CaseFilters({ query, stage, onQuery, onStage, uniformNote }: CaseFiltersProps) {
+/** Search (plate / customer / reporter / SRT) and the one-status filter (every status, Cancelled included). */
+export default function CaseFilters({ query, status, onQuery, onStatus, uniformNote }: CaseFiltersProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SearchInput
@@ -28,9 +28,9 @@ export default function CaseFilters({ query, stage, onQuery, onStage, uniformNot
       <Select
         className="w-full sm:w-48"
         aria-label="Status"
-        options={STAGE_FILTER_OPTIONS}
-        value={stage}
-        onChange={(e) => onStage(e.target.value)}
+        options={CASE_STATUS_FILTER_OPTIONS}
+        value={status}
+        onChange={(e) => onStatus(e.target.value)}
       />
       {uniformNote && <span className="text-sm text-neutral-500">All cases shown: {uniformNote}</span>}
     </div>

@@ -42,6 +42,7 @@ import PoolTableCard from './_components/PoolTableCard';
 import PoolToolbar from './_components/PoolToolbar';
 import { STATUS_OPTIONS, UNALLOCATED, type PoolGroup, type ReplacementVehicle, type Stats } from './_components/poolTypes';
 import { COMBINED_TABS } from './_lib/combinedTabs';
+import { computeDaysOut } from '@/components/replacements/daysOut';
 
 // "New Vehicle" modal fields — POST /api/fleet/replacements contract.
 const CREATE_FIELDS: CreateFieldDef[] = [
@@ -180,7 +181,13 @@ function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFil
     setPage(1);
   }, [setPage, onFilterChange]);
 
-  const rawVehicles = data?.data;
+  // Days out is always derived from Date Out on the client (SGT, never
+  // negative, hidden for Available) — also keeps it right after a staged
+  // Date Out edit.
+  const rawVehicles = useMemo(
+    () => data?.data.map((v) => ({ ...v, daysOut: computeDaysOut(v.dateOut, { status: v.status }) })),
+    [data],
+  );
   const vehicles = useMemo(() => {
     const list = readyOnly ? (rawVehicles ?? []).filter(v => hasReadyToReturnDate(v.dateReadyToReturn)) : rawVehicles ?? [];
     if (!sort) return list;

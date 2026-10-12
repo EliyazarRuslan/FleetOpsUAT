@@ -21,6 +21,7 @@ const m = vi.hoisted(() => {
   vehicleEventCreate: vi.fn(),
   vehicleStatusUpdateMany: vi.fn(),
   changeVehicleStatus: vi.fn(),
+  logRowDiffAudit: vi.fn(),
   };
 });
 
@@ -40,6 +41,9 @@ vi.mock('@/server/db', () => ({
 vi.mock('@/server/mutations/vehicleStatusChange', () => ({
   changeVehicleStatus: m.changeVehicleStatus,
 }));
+
+vi.mock('@/server/audit', () => ({ logRowDiffAudit: m.logRowDiffAudit }));
+vi.mock('@/server/incentives', () => ({ accrueIncentiveForJob: vi.fn(async () => undefined) }));
 
 import { PATCH } from './route';
 
@@ -75,6 +79,7 @@ beforeEach(() => {
   m.workshopUpdate.mockResolvedValue({ id: 'W-OLD' });
   m.vehicleStatusUpdateMany.mockResolvedValue({ count: 1 });
   m.changeVehicleStatus.mockResolvedValue(undefined);
+  m.logRowDiffAudit.mockResolvedValue(undefined);
 });
 
 describe('PATCH /api/breakdowns/[id]', () => {
@@ -225,5 +230,48 @@ describe('PATCH /api/breakdowns/[id]', () => {
         data: expect.objectContaining({ eventType: 'BREAKDOWN_ESCALATED' }),
       }),
     );
+  });
+
+  it('RESOLVED with a reason keeps it on the audit entry, the resolve event and the status history', async () => {
+    const res = await PATCH(patchReq({ status: 'RESOLVED', reason: '  Customer fixed it on site ' }), { params });
+    expect(res.status).toBe(200);
+    // No breakdown_cases column for it — the case row update carries no reason.
+    expect(m.update.mock.calls[0][0].data).not.toHaveProperty('reason');
+    expect(m.logRowDiffAudit).toHaveBeenCalledWith(
+      expect.anything(), 'recoveries', 'BreakdownCase', 'B-1', expect.anything(), expect.anything(), expect.anything(),
+      'Closed case: Customer fixed it on site',
+    );
+    expect(m.vehicleEventCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          eventType: 'BREAKDOWN_RESOLVED',
+          eventSummary: expect.stringContaining('Customer fixed it on site'),
+          eventPayload: JSON.stringify({ reason: 'Customer fixed it on site' }),
+        }),
+      }),
+    );
+    expect(m.changeVehicleStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ newCode: 'AVAILABLE', notes: 'Case closed: Customer fixed it on site' }),
+    );
+  });
+
+  it('RESOLVED to workshop with a reason puts it on the workshop event', async () => {
+    const res = await PATCH(patchReq({ status: 'RESOLVED', sendToWorkshop: true, workshopName: 'WS-A', reason: 'Gearbox' }), { params });
+    expect(res.status).toBe(200);
+    expect(m.vehicleEventCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ eventType: 'BREAKDOWN_TO_WORKSHOP', eventPayload: JSON.stringify({ reason: 'Gearbox' }) }) }),
+    );
+  });
+
+  it('RESOLVED without a reason still works and logs no reason summary', async () => {
+    const res = await PATCH(patchReq({ status: 'RESOLVED' }), { params });
+    expect(res.status).toBe(200);
+    expect(m.logRowDiffAudit.mock.calls[0][7]).toBeUndefined();
+  });
+
+  it('400 when the reason is longer than 500 characters', async () => {
+    const res = await PATCH(patchReq({ status: 'RESOLVED', reason: 'x'.repeat(501) }), { params });
+    expect(res.status).toBe(400);
+    expect(m.update).not.toHaveBeenCalled();
   });
 });

@@ -130,7 +130,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
       </div>
       <TablePager page={paged.page} pageCount={paged.pageCount} pageSize={paged.pageSize} total={paged.total} onPage={paged.setPage} label="records" />
       {canCreate && createFields && (
-        <Dialog isOpen={showCreate} onClose={() => setShowCreate(false)} variant="modal" ariaLabel={createTitle ?? 'Create new'}>
+        <Dialog isOpen={showCreate} onClose={() => setShowCreate(false)} variant="modal" size="lg" blockBackdropClose ariaLabel={createTitle ?? 'Create new'}>
           {showCreate && (
             <GenericCreateForm apiUrl={apiUrl} queryKey={queryKey} fields={createFields} title={createTitle ?? 'Create new'} onClose={() => setShowCreate(false)} />
           )}

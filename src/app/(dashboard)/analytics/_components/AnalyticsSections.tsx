@@ -5,7 +5,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import StatStrip from '@/components/ui/stat/StatStrip';
 import { LineChart, Donut, HeatGrid, BarList, statusColor, CHART } from '@/components/charts';
 import {
-  FLEET_DASHBOARD_HREF, hasHeat, hasTrend, jobStatusItems, jobTypeItems, type AnalyticsData,
+  FLEET_DASHBOARD_HREF, businessKpiItems, hasHeat, hasTrend, jobStatusItems, jobTypeItems, type AnalyticsData,
 } from '../_lib/analytics';
 import { groupVehicleTypes } from '@/lib/format/vehicleType';
 
@@ -24,11 +24,7 @@ export function BusinessKpis({ data }: { data: AnalyticsData }) {
   return (
     <StatStrip
       hideWhenAllZero={false}
-      items={[
-        { label: 'GBCR customers', value: data.totalCustomers, sub: 'Active agreements' },
-        { label: 'Dispatch jobs', value: data.totalJobs, sub: 'All time' },
-        { label: 'Detailing jobs', value: data.totalDetailingJobs, sub: 'Daily planner' },
-      ]}
+      items={businessKpiItems(data)}
     />
   );
 }
@@ -60,10 +56,10 @@ export function JobsTrendCard({ points }: { points: AnalyticsData['jobsTrend'] }
 export function JobsByStatusCard({ rows }: { rows: AnalyticsData['jobsByStatus'] }) {
   const { items, rawByLabel } = jobStatusItems(rows);
   return (
-    <ChartCard id="analytics-status" title="Jobs by status">
+    <ChartCard id="analytics-status" title="Wash & handoff jobs by status">
       {items.length > 0
         ? <Donut items={items} centerLabel="Total" colorFn={(l) => statusColor(rawByLabel.get(l) ?? l)} />
-        : <EmptyState compact bare title="No jobs recorded" />}
+        : <EmptyState compact bare title="No wash or handoff jobs recorded" description="Planner jobs are counted in Reports and the Management Dashboard" />}
     </ChartCard>
   );
 }
@@ -92,10 +88,10 @@ export function VehiclesByTypeCard({ rows }: { rows: AnalyticsData['vehiclesByTy
 export function JobsByTypeCard({ rows }: { rows: AnalyticsData['jobsByType'] }) {
   const items = jobTypeItems(rows);
   return (
-    <ChartCard id="analytics-job-type" title="Jobs by type">
+    <ChartCard id="analytics-job-type" title="Wash & handoff jobs by type">
       {items.length > 0
         ? <BarList items={items} colorFn={barColor} />
-        : <EmptyState compact bare title="No dispatch jobs recorded" description="Jobs by type counts rows in the dispatch jobs table" />}
+        : <EmptyState compact bare title="No wash or handoff jobs recorded" description="Planner jobs are counted in Reports and the Management Dashboard" />}
     </ChartCard>
   );
 }

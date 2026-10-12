@@ -18,6 +18,9 @@ export interface KanbanColumn {
   /** Set false to disable drag/drop on this column entirely. */
   draggable?: boolean;
   maxSlots?: number;
+  /** Booked count for the capacity readout (shared rule: every non-cancelled
+   *  job of the day, incl. done ones). Defaults to the visible cards. */
+  booked?: number;
   jobs: KanbanJob[];
 }
 

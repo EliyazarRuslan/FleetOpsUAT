@@ -10,6 +10,7 @@ import {
   type AccessField,
   type AccessModule,
 } from '@/lib/accessCatalog';
+import { stageFlag, type StagedFlags } from '../../_lib/staging';
 
 /** Policy mode reported by GET /api/me/nav. */
 export type PolicyMode = 'legacy' | 'v2';
@@ -98,4 +99,38 @@ export function filterModules(modules: AccessModule[], query: string): ModuleMat
     if (fields.length === 0 && actions.length === 0) return [];
     return [{ mod, fields, actions, wholeModule: false }];
   });
+}
+
+/* ------------------------------------------------------------ staged edits */
+
+/** Unsaved grants keyed `role::module` → field_name → value. */
+export type StagedGrants = Readonly<Record<string, StagedFlags>>;
+
+/** Stage entries for one role::module; reverted fields and empty groups drop out. */
+export function stageGrants(
+  staged: StagedGrants,
+  groupKey: string,
+  entries: readonly { fieldName: string; canEdit: boolean }[],
+  saved: ModuleGrants,
+): StagedGrants {
+  const group = entries.reduce<StagedFlags>(
+    (acc, e) => stageFlag(acc, e.fieldName, e.canEdit, saved[e.fieldName]),
+    staged[groupKey] ?? {},
+  );
+  const rest = Object.fromEntries(Object.entries(staged).filter(([k]) => k !== groupKey));
+  return Object.keys(group).length > 0 ? { ...rest, [groupKey]: group } : rest;
+}
+
+/** Number of pending field edits across every role::module. */
+export function countStagedGrants(staged: StagedGrants): number {
+  return Object.values(staged).reduce((n, group) => n + Object.keys(group).length, 0);
+}
+
+/** The saved matrix with staged edits laid over it (new objects only). */
+export function overlayGrants(matrix: PermMatrix, staged: StagedGrants): PermMatrix {
+  return Object.entries(staged).reduce<PermMatrix>((acc, [groupKey, group]) => {
+    const [role, module] = groupKey.split('::');
+    const roleGrants = acc[role] ?? {};
+    return { ...acc, [role]: { ...roleGrants, [module]: { ...(roleGrants[module] ?? {}), ...group } } };
+  }, matrix);
 }

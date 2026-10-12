@@ -57,6 +57,28 @@ function CardHead({ eyebrow, title, description }: { eyebrow: string; title: str
   );
 }
 
+/** The one place that says outbound email is off and what turns it on. */
+function EmailOffBanner({ cfg }: { cfg: EmailSettings | undefined }) {
+  if (!cfg || cfg.enabled) return null;
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-warning-fg)_35%,transparent)] bg-[var(--status-warning-bg)] p-4"
+    >
+      <svg className="mt-0.5 size-5 shrink-0 text-[var(--status-warning-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+      </svg>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-[var(--status-warning-fg)]">Outbound email is off</p>
+        <p className="mt-0.5 text-xs text-charcoal">
+          FleetOps is not sending any email, and test sends are blocked. To turn it on, set the SMTP host, user and
+          password in the server environment, then restart the app.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Read-only outbound mailer configuration (Settings → Email Settings).
  * Sensitive values stay server-side — only "Configured" flags are shown.
@@ -102,6 +124,8 @@ export default function EmailSettingsSection() {
     >
       {isLoading && <p className="text-sm text-neutral-500">Loading mailer status…</p>}
       {isError && <p className="text-sm text-red-600">Failed to load email settings.</p>}
+
+      <EmailOffBanner cfg={cfg} />
 
       {cfg && (
         <div className="space-y-4">
@@ -180,11 +204,6 @@ export default function EmailSettingsSection() {
                 {testMutation.isPending ? 'Sending…' : 'Send test email'}
               </button>
             </form>
-            {!cfg.enabled && (
-              <p className="mt-2 text-xs text-neutral-500">
-                Mailer must be fully configured (host, user, and password) before test sends are allowed.
-              </p>
-            )}
           </div>
 
           {/* Operational note */}

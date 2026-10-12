@@ -51,8 +51,9 @@ export const MANAGEMENT_VOLUME_REPORTS: ReportDef[] = [
     label: 'Total Jobs Created',
     description: 'Every planner job scheduled in the range, with a month-by-month split.',
     viz: metricViz({
-      label: 'Jobs Created',
-      trendTitle: 'Jobs Created by Month',
+      // Planner date, not created_at — the Management Dashboard's "Jobs created" counts by created_at.
+      label: 'Jobs Scheduled (planner date)',
+      trendTitle: 'Jobs Scheduled by Month',
       format: 'int',
       trend: 'bar',
       tableSheet: 'Jobs',
@@ -242,7 +243,8 @@ export const MANAGEMENT_VOLUME_REPORTS: ReportDef[] = [
     // The Breakdown sheet carries an "All jobs" total row alongside its parts,
     // so it is a bar chart, not a donut — the slices would not sum to the whole.
     viz: metricViz({
-      label: 'Completion Rate',
+      // Cancelled stay in the denominator here; the dashboard's "Jobs closed %" drops them.
+      label: 'Completion Rate (cancelled included)',
       trendTitle: 'Completion Rate by Month',
       format: 'pct',
       tableSheet: 'Breakdown',

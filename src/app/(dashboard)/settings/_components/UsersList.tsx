@@ -2,6 +2,7 @@ import Link from 'next/link';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { type UserRow } from '../_lib/types';
 import UserActionsMenu from './UserActionsMenu';
+import ServiceAccountBadge from './ServiceAccountBadge';
 import { RoleBadges, UserAvatar } from './userDisplay';
 import { displayName, userRoles, formatLastLogin } from './userDisplay.helpers';
 
@@ -47,8 +48,11 @@ export default function UsersList({
                   >
                     <UserAvatar name={displayName(u)} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-charcoal group-hover:text-[var(--color-primary-accessible)]">
-                        {displayName(u)}
+                      <span className="flex items-center gap-2">
+                        <span className="block truncate text-sm font-semibold text-charcoal group-hover:text-[var(--color-primary-accessible)]">
+                          {displayName(u)}
+                        </span>
+                        {u.is_service_account && <ServiceAccountBadge />}
                       </span>
                       <span className="block truncate text-xs text-neutral-500">{u.email}</span>
                     </span>
@@ -78,6 +82,7 @@ export default function UsersList({
                     onChangeStatus={() => onChangeStatus(u)}
                     changeStatusDisabled={currentUserId === u.id}
                     changeStatusLabel={u.status === 'active' ? 'Deactivate user' : 'Reactivate user'}
+                    changeStatusDanger={u.status === 'active'}
                     ariaLabel={`More actions for ${displayName(u)}`}
                   />
                 </td>
@@ -101,6 +106,7 @@ export default function UsersList({
                 <UserAvatar name={displayName(u)} size="sm" />
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-charcoal text-sm">{displayName(u)}</p>
+                  {u.is_service_account && <ServiceAccountBadge />}
                   <p className="truncate text-xs text-neutral-500">{u.email}</p>
                 </div>
               </div>

@@ -11,12 +11,13 @@ import {
   monthStart,
   type CalendarDay,
 } from '@/app/(dashboard)/command-center/_lib/calendar';
+import { countsTowardBoard, laneOf } from '@/app/(dashboard)/command-center/_lib/boardCounts';
 
 /**
  * Month roll-up behind the Command Center calendar view: one row per day that
  * has jobs, with the per-lane counts the grid draws its fill bars from.
  *
- * Counting rule — `total` and `bySlot` exclude CANCELLED jobs, because a
+ * Counting rule (shared: _lib/boardCounts) — `total` and `bySlot` exclude CANCELLED jobs, because a
  * cancelled row leaves the board and frees its slot (see the POST capacity
  * guard in ../route.ts). A day with five cancellations is an empty day, not a
  * busy one. The cancelled count is still reported under `statuses` so the cell
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
     for (const row of result.recordset ?? []) {
       const date = String(row.job_date ?? '').slice(0, 10);
       if (!date) continue;
-      const slot = String(row.time_slot ?? '').trim() || '0930';
+      const slot = laneOf(row.time_slot);
       const status = String(row.status ?? '').trim().toUpperCase();
       const count = Number(row.cnt ?? 0);
       if (!Number.isFinite(count) || count <= 0) continue;
@@ -81,7 +82,7 @@ export async function GET(request: NextRequest) {
         byDate.set(date, acc);
       }
 
-      if (status === 'CANCELLED') {
+      if (!countsTowardBoard(status)) {
         acc.statuses.cancelled += count;
         continue;
       }

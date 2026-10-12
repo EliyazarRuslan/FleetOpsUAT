@@ -11,7 +11,7 @@ import { timeAgo } from '@/lib/breakdownTone';
 import { fmtDateTime } from '@/lib/format/date';
 import CaseReplacementControls from './CaseReplacementControls';
 import CaseRunnerProgress from './CaseRunnerProgress';
-import { caseCce, CCE_FACT, WIDE_FACT, XL_FACT } from '../_lib/caseView';
+import { caseCce } from '../_lib/caseView';
 import type { BreakdownCase } from '../_lib/types';
 
 interface RecoveryCaseDetailProps {
@@ -25,28 +25,28 @@ interface RecoveryCaseDetailProps {
 interface FactItem {
   label: string;
   value: string;
-  /** Responsive visibility: a column's value shows here only where that column is hidden. */
-  className?: string;
 }
 
-/** One labelled fact in the case strip; blank values are dropped by the caller. */
-function Fact({ label, value, className }: FactItem) {
+/** One labelled fact; blank values are dropped by the caller. */
+function Fact({ label, value }: FactItem) {
   return (
-    <span className={`inline-flex items-baseline gap-1.5 ${className ?? ''}`}>
-      <span className="label-th">{label}</span>
-      <span className="text-xs text-neutral-700">{value}</span>
-    </span>
+    <div className="min-w-0">
+      <dt className="label-th">{label}</dt>
+      <dd className="break-words text-sm text-neutral-700">{value}</dd>
+    </div>
   );
 }
 
-/** Case-level fields the table row has no column for at the current width. */
+/** Case-level fields. The status lives in the drawer header (one status per
+ *  case — see caseStatus), so the raw recovery lifecycle is not repeated. */
 function CaseFacts({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
   const facts: FactItem[] = [
-    { label: 'Summary', value: c.summary ?? '', className: XL_FACT },
-    { label: 'Location', value: c.location ?? '', className: XL_FACT },
-    { label: 'Workshop', value: c.workshopName ?? '', className: WIDE_FACT },
-    { label: 'CCE', value: caseCce(c), className: CCE_FACT },
-    { label: 'Recovery', value: c.recoveryStatus ?? '' },
+    { label: 'Summary', value: c.summary ?? '' },
+    { label: 'Customer', value: [c.customerName, c.customerPhone].filter(Boolean).join(' · ') },
+    { label: 'Location', value: c.location ?? '' },
+    { label: 'Reported', value: fmtDateTime(c.reportedAt) },
+    { label: 'Workshop', value: c.workshopName ?? '' },
+    { label: 'CCE', value: caseCce(c) },
     { label: 'Team', value: c.recoveryTeam ?? '' },
     { label: 'Tow', value: c.towVendor ?? '' },
     { label: 'Onsite', value: c.onsiteVendor ?? '' },
@@ -57,9 +57,9 @@ function CaseFacts({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
   ].filter((f) => f.value.trim() !== '');
 
   return (
-    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
       {facts.map((f) => <Fact key={f.label} {...f} />)}
-    </div>
+    </dl>
   );
 }
 
@@ -111,10 +111,10 @@ export default function RecoveryCaseDetail({
   const [showSrtForm, setShowSrtForm] = useState(false);
 
   return (
-    <div className="space-y-3 border-t border-b-2 border-neutral-200 bg-[var(--color-cream)]/40 px-4 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <CaseFacts breakdownCase={c} />
-        <span className="flex items-center gap-2">
+    <div className="space-y-4 px-6 py-5">
+      <CaseFacts breakdownCase={c} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="flex flex-wrap items-center gap-2">
           {/* CCE pre-fills the SRT form here; the mobile form opens with it. */}
           <Button size="compact" variant="outline" onClick={() => setShowSrtForm(true)}>
             SRT form

@@ -42,3 +42,11 @@ export function statChart(sheet: string, title: string): VizChart {
 
 /** Top-N cut shared by every ranked hbar. Beyond this the bars are unreadable. */
 export const TOP_N = 15;
+
+/**
+ * Title for a chart cut at TOP_N, so the cut is visible next to a KPI that
+ * counts every row (e.g. "Drivers 19" beside a 15-bar chart).
+ */
+export function topNTitle(title: string): string {
+  return `${title} (top ${TOP_N})`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldIncentives, type IncentivesSource } from './incentivesFold';
+import { foldIncentives, rosterOnlyMembers, type IncentivesSource } from './incentivesFold';
 
 function member(over: Partial<IncentivesSource['crew'][number]> & { name: string }) {
   return {
@@ -70,5 +70,42 @@ describe('foldIncentives', () => {
       { month: '2026-04', total: 2, detailing: 2, recovery: 0 },
     ];
     expect(foldIncentives({ ...BASE, trend }).trend).toEqual(trend);
+  });
+
+  it('exposes the ledger month total and the roster duty still to come, so the MTD tile can be reconciled with the donut', () => {
+    const payload = foldIncentives({
+      ...BASE,
+      crew: [
+        member({ name: 'Ali', recovery: 760, rosterDuty: 760, monthToDate: 300, projected: 760, futureRosterDuty: 460 }),
+        member({ name: 'Bea', detailing: 40, recovery: 560, rosterDuty: 560, monthToDate: 160, projected: 600, futureRosterDuty: 440 }),
+      ],
+    });
+    expect(payload.tiles.monthTotal).toBe(1360);
+    expect(payload.tiles.plannedRosterDuty).toBe(900);
+    expect(payload.tiles.totalMtd).toBe(460);
+    // The donut's three slices add up to the same ledger month total.
+    const { detailing, recovery, rosterDuty } = payload.split;
+    expect(detailing + recovery + rosterDuty).toBe(payload.tiles.monthTotal);
+  });
+
+  it('treats a missing futureRosterDuty as 0', () => {
+    expect(foldIncentives({ ...BASE, crew: [member({ name: 'Ali', recovery: 10 })] }).tiles.plannedRosterDuty).toBe(0);
+  });
+});
+
+describe('rosterOnlyMembers', () => {
+  const row = (userId: string, total: number) => ({ userId, name: `N-${userId}`, total });
+
+  it('returns rostered crew the ledger list does not cover (e.g. deactivated mobile accounts)', () => {
+    const extra = rosterOnlyMembers(new Set(['a', 'b']), [row('a', 760), row('x', 30), row('b', 560)]);
+    expect(extra).toEqual([{ mobileUserId: 'x', name: 'N-x', total: 30 }]);
+  });
+
+  it('skips rows that pay nothing', () => {
+    expect(rosterOnlyMembers(new Set(), [row('x', 0)])).toEqual([]);
+  });
+
+  it('keeps negative adjustment-only rows so the totals still reconcile', () => {
+    expect(rosterOnlyMembers(new Set(), [row('x', -20)])).toEqual([{ mobileUserId: 'x', name: 'N-x', total: -20 }]);
   });
 });

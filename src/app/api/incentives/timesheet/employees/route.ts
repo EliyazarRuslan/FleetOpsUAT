@@ -3,6 +3,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { listTimesheetEmployees, isValidMonth } from '@/server/timesheet/timesheet';
 import type { Role } from '@/types/auth';
+import { withoutServiceAccounts } from '@/server/people/serviceAccounts';
 
 const READ_ROLES: Role[] = ['super_admin', 'branch_manager', 'cce', 'finance'];
 
@@ -21,7 +22,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'month=YYYY-MM is required' }, { status: 400 });
     }
 
-    const data = await listTimesheetEmployees(month);
+    // Service / test logins never appear in a people picker.
+    const data = withoutServiceAccounts(await listTimesheetEmployees(month), (e) => ({ email: e.email, name: e.name }));
     return NextResponse.json({ success: true, data });
   } catch (error) {
     if (error instanceof AuthError) {

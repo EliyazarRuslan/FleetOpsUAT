@@ -1,5 +1,7 @@
 'use client';
 
+import Button from './Button';
+
 interface SaveBarProps {
   /** Number of pending field edits (auto-save flushes them shortly). */
   count: number;
@@ -8,21 +10,78 @@ interface SaveBarProps {
   /** Retry failed edits without asking the user to re-enter them. */
   onSave?: () => void;
   onDiscard?: () => void;
+  /**
+   * 'auto' (default): auto-save feedback, as before.
+   * 'staged': edits are held until the user presses Save; Discard reverts.
+   */
+  mode?: 'auto' | 'staged';
+  /** 'floating' (default) pins the bar to the viewport; 'inline' renders in flow (dialog footers). */
+  placement?: 'floating' | 'inline';
 }
 
-/**
- * Auto-save feedback with an explicit failed state and manual retry.
- * Hidden while clean; errors remain visible until retried or discarded.
- */
-export default function SaveBar({ count, saving, error, onSave }: SaveBarProps) {
+const FLOATING_CLS =
+  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20';
+const FLOATING_STYLE = { bottom: 'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))' };
+const INLINE_CLS = 'flex flex-wrap items-center gap-2';
+
+function stagedLabel(count: number, saving: boolean, error: string | null | undefined): string {
+  if (saving) return 'Saving…';
+  if (error) return error;
+  return `${count} unsaved change${count === 1 ? '' : 's'}`;
+}
+
+/** Status dot + text shared by the staged bar. */
+function StagedStatus({ failed, saving, label }: { failed: boolean; saving: boolean; label: string }) {
+  const textCls = failed ? 'text-[var(--color-danger)]' : 'text-[var(--color-primary-accessible)]';
+  return (
+    <>
+      <span
+        className={`size-2 shrink-0 rounded-full ${failed ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-primary)]'} ${saving ? 'animate-pulse' : ''}`}
+        aria-hidden="true"
+      />
+      <span className={`mr-auto text-xs font-semibold ${textCls}`}>{label}</span>
+    </>
+  );
+}
+
+const PLACEMENT = {
+  floating: { className: FLOATING_CLS, style: FLOATING_STYLE },
+  inline: { className: INLINE_CLS, style: undefined },
+} as const;
+
+/** Staged-changes bar: "N unsaved changes" + Discard + Save. Hidden while clean. */
+function StagedSaveBar({ count, saving, error, onSave, onDiscard, placement = 'floating' }: SaveBarProps) {
+  if (count === 0 && !saving) return null;
+  const failed = Boolean(error) && !saving;
+  return (
+    <div {...PLACEMENT[placement]} role={failed ? 'alert' : 'status'} aria-live="polite">
+      <StagedStatus failed={failed} saving={saving} label={stagedLabel(count, saving, error)} />
+      {onDiscard && (
+        <Button variant="command" size="sm" onClick={onDiscard} disabled={saving}>
+          Discard
+        </Button>
+      )}
+      {onSave && (
+        <Button size="sm" onClick={onSave} loading={saving} disabled={saving || count === 0}>
+          Save changes
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export default function SaveBar(props: SaveBarProps) {
+  if (props.mode === 'staged') return <StagedSaveBar {...props} />;
+  return <AutoSaveBar {...props} />;
+}
+
+function AutoSaveBar({ count, saving, error, onSave }: SaveBarProps) {
   if (count === 0 && !saving) return null;
 
   return (
     <div
-      className="animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20"
-      style={{
-        bottom: 'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
-      }}
+      className={FLOATING_CLS}
+      style={FLOATING_STYLE}
       role={error && !saving ? 'alert' : 'status'}
       aria-live="polite"
     >
