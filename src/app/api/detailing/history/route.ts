@@ -25,6 +25,8 @@ const ACTION_LABEL: Record<string, string> = {
   RENTAL_STATE_CHANGED: 'Rental state changed',
   CLAIM_TIER_ADJUSTED: 'Major job claim adjusted',
   CLAIM_AUTO_FAILED: 'Failed-visit $12 claim added',
+  CLAIM_EARLY_START_AUTHORIZED: 'Early-start $25 authorized',
+  CLAIM_EARLY_START_DECLINED: 'Early-start $25 declined',
   RECOVERY_OUTCOME_FIXED: 'Vehicle outcome: Fixed on site',
   RECOVERY_OUTCOME_WORKSHOP: 'Vehicle outcome: Sent to workshop',
   RECOVERY_OUTCOME_OUTSOURCED: 'Vehicle outcome: Outsourced',

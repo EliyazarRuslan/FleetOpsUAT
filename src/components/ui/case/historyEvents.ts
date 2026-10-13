@@ -72,6 +72,8 @@ const KIND_TONE: Record<string, SemanticTone> = {
   REVOKED: 'danger',
   MOBILE_CANCELLED: 'danger',
   MARKED_FAILED: 'danger',
+  CLAIM_EARLY_START_AUTHORIZED: 'success',
+  CLAIM_EARLY_START_DECLINED: 'warning',
   JOB_CANCELLED: 'danger',
   SCOPE_REMOVED: 'warning',
   CCR_REASSIGNED: 'warning',

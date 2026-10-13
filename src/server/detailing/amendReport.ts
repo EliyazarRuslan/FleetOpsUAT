@@ -325,7 +325,7 @@ async function resolveCcrEmail(
 }
 
 /** Everything that must succeed or fail together; runs inside the open transaction. */
-async function runAmendment(
+export async function runAmendment(
   executor: ClaimExecutor,
   input: AmendInput,
 ): Promise<{ target: TargetRow; newId: string; figures: ClaimFigures; projection: ProjectionOutcome }> {
@@ -351,7 +351,7 @@ async function runAmendment(
   return { target, newId, figures, projection };
 }
 
-function auditAmendment(input: AmendInput, target: TargetRow, newId: string): void {
+export function auditAmendment(input: AmendInput, target: TargetRow, newId: string): void {
   const { actor } = input;
   const isWeb = actor.kind === 'WEB';
   logAudit({
