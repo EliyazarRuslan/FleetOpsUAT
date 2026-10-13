@@ -12,6 +12,7 @@ import ScopeProgress from '@/components/command-center/ScopeProgress';
 import ClaimAllowanceCard from '@/app/(dashboard)/command-center/_components/ClaimAllowanceCard';
 import { photoCaptionMap, withChecklistCaptions } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import RecoveryTermLabel from '@/components/recoveries/RecoveryTermLabel';
+import VehicleOutcomeCard from '@/components/recoveries/VehicleOutcomeCard';
 import { fmtDateTime } from '@/lib/format/date';
 import { completedJobFields } from '../_lib/completedFields';
 import { recoveryCrew } from '../_lib/format';
@@ -58,6 +59,7 @@ function CompletedJourney({ jobId }: { jobId: string }) {
 function CompletedCaseBody({ row: r }: { row: CompletedRecovery }) {
   return (
     <CaseDetail>
+      <VehicleOutcomeCard outcome={r.vehicle_outcome} recordedBy={r.outcome_by} recordedAt={r.outcome_at} />
       <CaseSection title="Job" fields={completedJobFields(r)} />
       <CaseAttachments
         urls={r.photo_urls}

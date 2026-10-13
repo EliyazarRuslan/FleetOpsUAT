@@ -210,6 +210,55 @@ describe('POST /api/mobile/detailing-reports', () => {
       expect((await res.json()).error).toContain('vendor');
     });
 
+    const outcomeCalls = () =>
+      m.recordJobAction.mock.calls
+        .map(([entry]) => entry as { action: string; detail?: string | null; reason: string })
+        .filter((e) => e.action.startsWith('RECOVERY_OUTCOME_'));
+
+    it('records the outcome on the job History once the submit commits', async () => {
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' }));
+      expect(res.status).toBe(200);
+      expect(outcomeCalls()).toEqual([
+        expect.objectContaining({
+          jobId: PAYLOAD.detailingJobId,
+          action: 'RECOVERY_OUTCOME_WORKSHOP',
+          detail: 'MV Changi',
+          reason: 'Vehicle outcome: Sent to workshop',
+        }),
+      ]);
+      expect(m.commit.mock.invocationCallOrder[0]).toBeLessThan(m.recordJobAction.mock.invocationCallOrder.at(-1) ?? 0);
+    });
+
+    it('records the vendor for Outsourced and no destination for Fixed on site', async () => {
+      await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'OUTSOURCED', towVendor: 'ABC Towing' }));
+      await POST(reportReq({ ...PAYLOAD, clientReportId: 'crid-2', vehicleOutcome: 'RETURNED' }));
+      expect(outcomeCalls().map((e) => [e.action, e.detail])).toEqual([
+        ['RECOVERY_OUTCOME_OUTSOURCED', 'ABC Towing'],
+        ['RECOVERY_OUTCOME_FIXED', null],
+      ]);
+    });
+
+    it('does not record an outcome when none was sent', async () => {
+      await POST(reportReq(PAYLOAD));
+      expect(outcomeCalls()).toHaveLength(0);
+    });
+
+    it('does not record the outcome twice for an offline replay', async () => {
+      m.findFirst.mockResolvedValueOnce({ id: 'rep-1', detailingJobId: PAYLOAD.detailingJobId });
+      m.getPool.mockResolvedValue(makePool([{ status: 'COMPLETED' }]));
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'RETURNED' }));
+      expect((await res.json()).data.deduped).toBe(true);
+      expect(outcomeCalls()).toHaveLength(0);
+    });
+
+    it('keeps the submit successful when the History write fails', async () => {
+      m.recordJobAction.mockRejectedValue(new Error('db down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'RETURNED' }));
+      expect(res.status).toBe(200);
+      vi.mocked(console.error).mockRestore();
+    });
+
     it('400s an unknown outcome', async () => {
       const { res } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'LOST' });
       expect(res.status).toBe(400);

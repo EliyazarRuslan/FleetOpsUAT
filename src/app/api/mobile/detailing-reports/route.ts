@@ -21,6 +21,7 @@ import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
 import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
 import { computeClaimTotals } from '@/server/claims/projectRunnerClaim';
 import { recordJobAction } from '@/server/detailing/jobActions';
+import { recordVehicleOutcome } from '@/server/recoveries/vehicleOutcomeHistory';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -438,6 +439,7 @@ export async function POST(request: NextRequest) {
       throw error;
     }
     if (result.ok) {
+      await recordOutcomeAfterCommit(data, mobileUser, result);
       if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null })
         .catch((error) => console.error('[detailing-reports] geocode failed:', error));
       if (data.detailingJobId) await accrueIncentiveForJob({
@@ -455,6 +457,30 @@ export async function POST(request: NextRequest) {
   }
 }
 
+
+/** Recovery Form outcome → job History, once per fresh submit (an offline
+ *  replay returns `deduped` and already logged it). Best-effort. */
+async function recordOutcomeAfterCommit(
+  data: z.infer<typeof reportSchema>,
+  mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
+  result: NextResponse,
+): Promise<void> {
+  if (!data.vehicleOutcome || !data.detailingJobId) return;
+  try {
+    const body = (await result.clone().json()) as { data?: { deduped?: boolean } };
+    if (body.data?.deduped) return;
+    await recordVehicleOutcome({
+      jobId: data.detailingJobId,
+      outcome: data.vehicleOutcome,
+      workshopName: data.workshopName,
+      towVendor: data.towVendor,
+      actorEmail: mobileUser.email,
+      actorName: mobileUser.fullName || mobileUser.email,
+    });
+  } catch (error) {
+    console.error('[detailing-reports] vehicle outcome history failed:', error);
+  }
+}
 
 const TIER_LABEL = { claim12: '$12', claim25: '$25', claim40: '$40' } as const;
 

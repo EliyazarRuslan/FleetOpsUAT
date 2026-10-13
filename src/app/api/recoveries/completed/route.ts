@@ -5,16 +5,22 @@ import { getReadPool, sql } from '@/lib/db';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos } from '@/lib/detailingChecklist';
 import type { Role } from '@/types/auth';
+import { ensureJobActionsTable } from '@/server/detailing/jobActions';
 import {
   CompletedFilterError,
+  OUTCOME_APPLY,
   bindCompletedInputs,
   completedRecoveryWhere,
   parseCompletedRecoveryFilters,
+  vehicleOutcomeOf,
 } from '@/server/recoveries/completedRecoveries';
 
 const READ_ROLES: Role[] = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer', 'recovery_team', 'cce',
 ];
+
+/** Folded into vehicle_outcome by vehicleOutcomeOf — never sent as-is. */
+const RAW_OUTCOME_COLUMNS = new Set(['outcome_action', 'outcome_destination', 'tow_vendor']);
 
 /**
  * GET /api/recoveries/completed?page&limit&q&from&to
@@ -35,6 +41,8 @@ export async function GET(request: NextRequest) {
     const filters = parseCompletedRecoveryFilters(url.searchParams);
     const { where, inputs } = completedRecoveryWhere(filters);
 
+    // The outcome join reads the lazily created action log — make sure it exists.
+    await ensureJobActionsTable();
     const pool = await getReadPool();
     const req = bindCompletedInputs(pool.request(), inputs);
     req.input('offset', sql.Int, (page - 1) * limit);
@@ -52,9 +60,11 @@ export async function GET(request: NextRequest) {
           CONVERT(varchar(10), j.job_date, 23) AS job_date,
           j.updated_at AS completed_at,
           bc.summary AS case_summary, bc.location AS case_location,
-          bc.recovery_status
+          bc.recovery_status, bc.tow_vendor,
+          oc.outcome_action, oc.outcome_destination, oc.outcome_by, oc.outcome_at
         FROM fc_detailing_jobs j
         LEFT JOIN breakdown_cases bc ON bc.source_detailing_job_id = j.id
+        ${OUTCOME_APPLY}
         WHERE ${where}
         ORDER BY j.updated_at DESC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
@@ -69,11 +79,17 @@ export async function GET(request: NextRequest) {
       success: true,
       // photo_urls / checklist_photos are stored as JSON strings — hand the
       // client parsed values so the attachment grid renders them directly.
-      data: rows.recordset.map((r: Record<string, unknown>) => ({
-        ...r,
-        photo_urls: parsePhotoUrls(r.photo_urls),
-        checklist_photos: parseChecklistPhotos(r.checklist_photos),
-      })),
+      // The outcome columns resolve into one vehicle_outcome object (recorded
+      // pick, else inferred from the tow vendor); the raw columns stay server-side.
+      data: rows.recordset.map((r: Record<string, unknown>) => {
+        const row = Object.fromEntries(Object.entries(r).filter(([key]) => !RAW_OUTCOME_COLUMNS.has(key)));
+        return {
+          ...row,
+          ...vehicleOutcomeOf(r),
+          photo_urls: parsePhotoUrls(r.photo_urls),
+          checklist_photos: parseChecklistPhotos(r.checklist_photos),
+        };
+      }),
       meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
     });
   } catch (error) {

@@ -1,4 +1,5 @@
 import type { ChecklistPhotos } from '@/lib/detailingChecklist';
+import type { ResolvedOutcome } from '@/lib/recoveries/vehicleOutcome';
 
 /** One row of GET /api/recoveries/completed. */
 export interface CompletedRecovery {
@@ -38,6 +39,12 @@ export interface CompletedRecovery {
   case_summary: string | null;
   case_location: string | null;
   recovery_status: string | null;
+  /** Where the customer's vehicle ended up — the SRT's Recovery Form answer,
+   *  or inferred from the case's tow vendor on older jobs; null = unknown. */
+  vehicle_outcome: ResolvedOutcome | null;
+  /** SRT who recorded the outcome (null when inferred or unknown). */
+  outcome_by: string | null;
+  outcome_at: string | null;
 }
 
 export interface CompletedRecoveryResponse {

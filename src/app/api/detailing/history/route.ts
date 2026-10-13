@@ -25,6 +25,9 @@ const ACTION_LABEL: Record<string, string> = {
   RENTAL_STATE_CHANGED: 'Rental state changed',
   CLAIM_TIER_ADJUSTED: 'Major job claim adjusted',
   CLAIM_AUTO_FAILED: 'Failed-visit $12 claim added',
+  RECOVERY_OUTCOME_FIXED: 'Vehicle outcome: Fixed on site',
+  RECOVERY_OUTCOME_WORKSHOP: 'Vehicle outcome: Sent to workshop',
+  RECOVERY_OUTCOME_OUTSOURCED: 'Vehicle outcome: Outsourced',
 };
 
 const CREATED = 'JOB_CREATED';
@@ -83,8 +86,9 @@ export async function GET(request: NextRequest) {
         label: action === CREATED
           ? (actorName ? `Job created by ${actorName}` : 'Job created')
           : ACTION_LABEL[action] ?? action,
-        // A creation row's reason is the channel stamp, not a CCE-typed reason.
-        detail: action === CREATED
+        // A creation row's reason is the channel stamp, not a CCE-typed reason;
+        // an outcome row's reason repeats its label — both show detail only.
+        detail: action === CREATED || action.startsWith('RECOVERY_OUTCOME_')
           ? (r.detail ? String(r.detail) : null)
           : [r.detail, r.reason ? `Reason: ${r.reason}` : null].filter(Boolean).join(' — ') || null,
         actor,

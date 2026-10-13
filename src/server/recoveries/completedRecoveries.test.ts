@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   CompletedFilterError,
+  OUTCOME_APPLY,
   completedRecoveryWhere,
   parseCompletedRecoveryFilters,
+  vehicleOutcomeOf,
 } from './completedRecoveries';
 
 const params = (q: string) => new URLSearchParams(q);
@@ -49,5 +51,41 @@ describe('completedRecoveryWhere', () => {
       ['q', '%SNC%'], ['from', '2026-10-01'], ['to', '2026-10-09'],
     ]);
     expect(where).not.toContain('SNC');
+  });
+});
+
+describe('vehicle outcome on completed recoveries', () => {
+  it('reads the latest recorded outcome for every outcome kind', () => {
+    for (const kind of ['RECOVERY_OUTCOME_FIXED', 'RECOVERY_OUTCOME_WORKSHOP', 'RECOVERY_OUTCOME_OUTSOURCED']) {
+      expect(OUTCOME_APPLY).toContain(`'${kind}'`);
+    }
+    expect(OUTCOME_APPLY).toMatch(/TOP 1[\s\S]*ORDER BY a\.created_at DESC/);
+  });
+
+  it('maps a recorded outcome with who recorded it', () => {
+    expect(
+      vehicleOutcomeOf({
+        outcome_action: 'RECOVERY_OUTCOME_WORKSHOP', outcome_destination: 'MV Changi',
+        outcome_by: 'Farhan', outcome_at: new Date('2026-10-13T10:30:00Z'), tow_vendor: null,
+      }),
+    ).toEqual({
+      vehicle_outcome: { outcome: 'WORKSHOP', destination: 'MV Changi', inferred: false },
+      outcome_by: 'Farhan',
+      outcome_at: '2026-10-13T10:30:00.000Z',
+    });
+  });
+
+  it('infers Outsourced from the tow vendor on older jobs, without a recorder', () => {
+    expect(
+      vehicleOutcomeOf({ outcome_action: null, outcome_destination: null, outcome_by: null, outcome_at: null, tow_vendor: 'ABC Towing' }),
+    ).toEqual({
+      vehicle_outcome: { outcome: 'OUTSOURCED', destination: 'ABC Towing', inferred: true },
+      outcome_by: null,
+      outcome_at: null,
+    });
+  });
+
+  it('is null when nothing was recorded', () => {
+    expect(vehicleOutcomeOf({}).vehicle_outcome).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import RecoveryTermLabel from '@/components/recoveries/RecoveryTermLabel';
+import VehicleOutcomeChip from '@/components/recoveries/VehicleOutcomeChip';
 import { PLATE_COL, PlateCell, RefCell, RowOpenButton, TD, TH, TruncCell, rowClickProps } from '@/components/ui/table';
 import { fmtDateTime } from '@/lib/format/date';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,7 @@ const HEADERS: readonly { key: string; label: ReactNode; className?: string }[] 
   { key: 'vehicle', label: 'Vehicle' },
   { key: 'ref', label: 'Job ref', className: XL_COL },
   { key: 'company', label: 'Company' },
-  { key: 'scope', label: 'Job scope · Workshop' },
+  { key: 'scope', label: 'Job scope · Outcome' },
   { key: 'srt', label: <RecoveryTermLabel term="SRT" />, className: XL_COL },
   { key: 'completed', label: 'Completed' },
 ];
@@ -50,6 +51,7 @@ export function RecoveryCards({ rows, openId, onOpen }: RowsProps) {
             <span className="mt-0.5 block text-xs text-neutral-500">
               {[r.company, recoveryCrew(r), fmtDateTime(r.completed_at)].filter((v) => v && v !== '—').join(' · ')}
             </span>
+            <VehicleOutcomeChip outcome={r.vehicle_outcome} className="mt-1" />
           </button>
         </div>
       ))}
@@ -74,7 +76,9 @@ function RecoveryRow({ row: r, selected, onOpen }: { row: CompletedRecovery; sel
       </td>
       <td className={cn(TD, 'text-neutral-600')}>
         <TruncCell text={r.job_scope || r.case_summary} className="max-w-[12rem]" />
-        {r.send_to_workshop && <TruncCell text={`Workshop: ${r.send_to_workshop}`} className="max-w-[12rem] text-xs text-neutral-500" />}
+        {r.vehicle_outcome
+          ? <VehicleOutcomeChip outcome={r.vehicle_outcome} className="max-w-[14rem]" />
+          : r.send_to_workshop && <TruncCell text={`Workshop: ${r.send_to_workshop}`} className="max-w-[12rem] text-xs text-neutral-500" />}
       </td>
       <td className={cn(TD, XL_COL, 'whitespace-nowrap text-neutral-600')}>{crew}</td>
       <td className={cn(TD, 'whitespace-nowrap tabular-nums text-neutral-600')}>{fmtDateTime(r.completed_at, '—')}</td>

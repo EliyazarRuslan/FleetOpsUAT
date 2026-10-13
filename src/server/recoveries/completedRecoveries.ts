@@ -1,5 +1,6 @@
 import { getReadPool, sql } from '@/lib/db';
 import { sgTimestampMinute } from '@/lib/sgTime';
+import { OUTCOME_ACTIONS, outcomeSummary, resolveVehicleOutcome, type ResolvedOutcome } from '@/lib/recoveries/vehicleOutcome';
 
 /**
  * Shared filter for Recovery Completed — the page API
@@ -72,6 +73,43 @@ export function bindCompletedInputs(req: sql.Request, inputs: readonly SqlInput[
 
 const str = (v: unknown): string => (v == null ? '' : String(v));
 
+/**
+ * Latest Recovery Form outcome per job (fc_detailing_job_actions, written on
+ * submit). Correlated on `j`; selects outcome_action / outcome_destination /
+ * outcome_by / outcome_at. Action kinds are fixed literals.
+ */
+export const OUTCOME_APPLY = `
+  OUTER APPLY (
+    SELECT TOP 1 a.action AS outcome_action, a.detail AS outcome_destination,
+      a.actor_name AS outcome_by, a.created_at AS outcome_at
+    FROM fc_detailing_job_actions a
+    WHERE a.job_id = j.id AND a.action IN (${OUTCOME_ACTIONS.map((a) => `'${a}'`).join(', ')})
+    ORDER BY a.created_at DESC, a.id DESC
+  ) oc`;
+
+export interface CompletedOutcomeFields {
+  vehicle_outcome: ResolvedOutcome | null;
+  /** SRT who recorded it — null when inferred. */
+  outcome_by: string | null;
+  outcome_at: string | null;
+}
+
+/** Row columns from OUTCOME_APPLY + bc.tow_vendor → the client's outcome fields. */
+export function vehicleOutcomeOf(r: Record<string, unknown>): CompletedOutcomeFields {
+  const vehicle_outcome = resolveVehicleOutcome({
+    action: r.outcome_action as string | null | undefined,
+    destination: r.outcome_destination as string | null | undefined,
+    towVendor: r.tow_vendor as string | null | undefined,
+  });
+  const recorded = vehicle_outcome !== null && !vehicle_outcome.inferred;
+  const at = r.outcome_at;
+  return {
+    vehicle_outcome,
+    outcome_by: recorded ? ((r.outcome_by as string | null) ?? null) : null,
+    outcome_at: recorded && at != null ? (at instanceof Date ? at.toISOString() : String(at)) : null,
+  };
+}
+
 /** Rows for the "recovery-completed" xlsx export (newest first, capped). */
 export async function exportCompletedRecoveries(filters: CompletedRecoveryFilters): Promise<Record<string, unknown>[]> {
   const { where, inputs } = completedRecoveryWhere(filters);
@@ -81,28 +119,34 @@ export async function exportCompletedRecoveries(filters: CompletedRecoveryFilter
       j.username, j.contact_number, j.attended_by, j.completed_by, j.send_to_workshop,
       j.action_taken, j.replacement_vehicle, j.remarks,
       CONVERT(varchar(10), j.job_date, 23) AS job_date, j.updated_at AS completed_at,
-      bc.summary AS case_summary, bc.location AS case_location
+      bc.summary AS case_summary, bc.location AS case_location, bc.tow_vendor,
+      oc.outcome_action, oc.outcome_destination
     FROM fc_detailing_jobs j
     LEFT JOIN breakdown_cases bc ON bc.source_detailing_job_id = j.id
+    ${OUTCOME_APPLY}
     WHERE ${where}
     ORDER BY j.updated_at DESC
   `);
-  return result.recordset.map((r: Record<string, unknown>) => ({
-    'Job Ref': str(r.detail_id),
-    'Vehicle': str(r.vehicle_number),
-    'Model': str(r.vehicle_model),
-    'Company': str(r.company),
-    'Customer Name (Driver)': str(r.username),
-    'Contact': str(r.contact_number),
-    'Incident': str(r.case_summary),
-    'Location': str(r.case_location),
-    'Attended By': str(r.attended_by),
-    'Completed By': str(r.completed_by),
-    'Workshop': str(r.send_to_workshop),
-    'Action Taken': str(r.action_taken),
-    'Replacement Vehicle': str(r.replacement_vehicle),
-    'Remarks': str(r.remarks),
-    'Job Date': str(r.job_date),
-    'Completed At': sgTimestampMinute(r.completed_at as Date | string | null),
-  }));
+  return result.recordset.map((r: Record<string, unknown>) => {
+    const { vehicle_outcome: o } = vehicleOutcomeOf(r);
+    return {
+      'Job Ref': str(r.detail_id),
+      'Vehicle': str(r.vehicle_number),
+      'Model': str(r.vehicle_model),
+      'Company': str(r.company),
+      'Customer Name (Driver)': str(r.username),
+      'Contact': str(r.contact_number),
+      'Incident': str(r.case_summary),
+      'Location': str(r.case_location),
+      'Attended By': str(r.attended_by),
+      'Completed By': str(r.completed_by),
+      'Vehicle Outcome': o ? outcomeSummary(o.outcome, o.destination) : '',
+      'Workshop': str(r.send_to_workshop),
+      'Action Taken': str(r.action_taken),
+      'Replacement Vehicle': str(r.replacement_vehicle),
+      'Remarks': str(r.remarks),
+      'Job Date': str(r.job_date),
+      'Completed At': sgTimestampMinute(r.completed_at as Date | string | null),
+    };
+  });
 }
