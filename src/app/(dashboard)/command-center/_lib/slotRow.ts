@@ -24,5 +24,11 @@ export function carriedBadge(job: DetailingJob): { label: string; tone: 'warning
   };
 }
 
-/** Columns on the desktop slot table (incl. the actions column). */
+/** Columns on the desktop slot table (incl. the actions column), excluding
+ *  the leading run-order column the timed slots add. */
 export const SLOT_TABLE_COLS = 13;
+
+/** Column count with or without the run-order column. */
+export function slotTableCols(withRunOrder: boolean): number {
+  return SLOT_TABLE_COLS + (withRunOrder ? 1 : 0);
+}

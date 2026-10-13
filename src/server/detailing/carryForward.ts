@@ -1,6 +1,7 @@
 import type { ConnectionPool } from 'mssql';
 import { getPool, sql } from '@/lib/db';
 import { todaySg, addDaysIso } from '@/lib/sgTime';
+import { appendSlotOrderSql } from './slotOrder';
 
 /**
  * Nightly carry-forward: jobs still untouched at end of day roll to the next
@@ -13,6 +14,11 @@ import { todaySg, addDaysIso } from '@/lib/sgTime';
  */
 
 const TIMED_SLOTS = ['0930', '1130', '1330'];
+
+/** End of the target day's slot (same slot, new date). */
+const CARRIED_SLOT_ORDER = appendSlotOrderSql('@to', 'fc_detailing_jobs.time_slot');
+/** End of the Wait List on the job's own date. */
+const WAITLISTED_SLOT_ORDER = appendSlotOrderSql('fc_detailing_jobs.job_date', "'WAITLIST'");
 
 /** True when any workshop_scopes pair carries a non-empty CCR name. */
 export function hasAssignedCcr(workshopScopesJson: string | null | undefined): boolean {
@@ -88,6 +94,9 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
             AND m.reason IN ('MANUAL', 'PROMOTE')
             AND CAST(m.created_at AS DATE) = CAST(GETDATE() AS DATE)
         )
+      -- Board order, so carried jobs keep their relative run order when
+      -- they are appended to the next day's slot.
+      ORDER BY j.time_slot, j.slot_order, j.created_at, j.id
     `),
   ]);
 
@@ -100,7 +109,13 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
         await pool.request()
           .input('id', sql.NVarChar(100), row.id)
           .input('to', sql.Date, target)
-          .query('UPDATE fc_detailing_jobs SET job_date = @to, updated_at = GETDATE() WHERE id = @id');
+          // Appended after the jobs already booked on that day's slot — the
+          // old position would collide with theirs.
+          .query(`
+            UPDATE fc_detailing_jobs
+            SET job_date = @to, slot_order = ${CARRIED_SLOT_ORDER}, updated_at = GETDATE()
+            WHERE id = @id
+          `);
         await pool.request()
           .input('id', sql.NVarChar(100), row.id)
           .input('from', sql.Date, today)
@@ -116,7 +131,11 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
         // job_date stays put so the waitlist aging badge counts from today.
         await pool.request()
           .input('id', sql.NVarChar(100), row.id)
-          .query("UPDATE fc_detailing_jobs SET time_slot = 'WAITLIST', updated_at = GETDATE() WHERE id = @id");
+          .query(`
+            UPDATE fc_detailing_jobs
+            SET time_slot = 'WAITLIST', slot_order = ${WAITLISTED_SLOT_ORDER}, updated_at = GETDATE()
+            WHERE id = @id
+          `);
         await pool.request()
           .input('id', sql.NVarChar(100), row.id)
           .input('from', sql.Date, today)

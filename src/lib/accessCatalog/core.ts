@@ -5,11 +5,13 @@
 import type { AccessModule } from './types';
 
 export const CORE_MODULES: AccessModule[] = [
-  // Mirrors EDITABLE_FIELDS in src/app/api/detailing/route.ts.
+  // Mirrors EDITABLE_FIELDS in src/app/api/detailing/route.ts, plus slotOrder
+  // (PATCH /api/detailing/reorder — also allowed by the Time Slot grant).
   { module: 'detailing', label: 'Command Center', group: 'core', navHref: '/command-center', fields: [
     { key: 'jobPic', label: 'Job PIC' }, { key: 'status', label: 'Status' }, { key: 'jobScope', label: 'Job Scope' },
     { key: 'remarks', label: 'Remarks' }, { key: 'vehReplRemarks', label: 'Veh Repl Remarks' },
     { key: 'jobDate', label: 'Reschedule Date' }, { key: 'timeSlot', label: 'Time Slot' },
+    { key: 'slotOrder', label: 'Slot Run Order' },
     { key: 'workshopScopes', label: 'Workshop & Scope' }, { key: 'jobType', label: 'Job Type' },
     { key: 'username', label: 'Customer Name' }, { key: 'contactNumber', label: 'Contact Number' },
     { key: 'vehicleNumber', label: 'Vehicle Number' }, { key: 'vehicleModel', label: 'Vehicle Model' },

@@ -11,6 +11,8 @@ import { nextSort, sortJobs, type SortColumn, type SortState } from '../_lib/sor
 import { slotPanelState } from '../_lib/slotPanelState';
 import { slotRangeLabel } from '../_lib/slotLabel';
 import { filterNeedsYouRows } from '../_lib/kpiFocus';
+import { reorderAvailability } from '../_lib/slotReorderState';
+import { useSlotReorder, type SlotReorderApi } from '../_lib/useSlotReorder';
 import SlotPanelFallback from './SlotPanelFallback';
 import WideTableScroller from './WideTableScroller';
 import AssignReplacementModal from './AssignReplacementModal';
@@ -72,6 +74,30 @@ function usePanelState(jobs: DetailingJob[]) {
   return { assignTarget, setAssignTarget, editJob, setEditJob, allColumns, setAllColumns, sort, onSort, chains, onAssign };
 }
 
+/** Drag-to-reorder for the timed slots — null on lanes without a run order. */
+function usePanelReorder(
+  slotKey: string, date: string, jobs: DetailingJob[], sortActive: boolean,
+  needsYouFilter: NeedsYouCategory | null, canEdit: (field: string) => boolean,
+) {
+  const canReorder = canEdit('slotOrder') || canEdit('timeSlot');
+  const availability = reorderAvailability({ slotKey, canReorder, sortActive, needsYouFilter });
+  const reorder = useSlotReorder({ slotKey, date, jobs, availability });
+  return { ordered: reorder.ordered, api: availability.kind === 'off' ? null : reorder };
+}
+
+/** Screen-reader instructions for the grips plus the polite move announcer. */
+function ReorderA11y({ reorder }: { reorder: SlotReorderApi | null }) {
+  if (!reorder) return null;
+  return (
+    <>
+      <p id={reorder.helpId} className="sr-only">
+        Run order. Press Space or Enter on a grip to pick up a job, the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.
+      </p>
+      <p role="status" className="sr-only">{reorder.announcement}</p>
+    </>
+  );
+}
+
 /**
  * One time-slot panel: light collapsible header, mobile cards, desktop table
  * and the expanded job-detail row. An empty slot collapses to a single line.
@@ -82,6 +108,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
   const editableFields = useEditableFields('detailing');
   const canEdit = (field: string) => editableFields === null || editableFields.has(field);
   const st = usePanelState(jobs);
+  const reorder = usePanelReorder(sm.key, date, jobs, st.sort !== null, needsYouFilter, canEdit);
   const label = slotRangeLabel(sm.label);
   const adding = addingSlot === sm.key;
   // First-load skeleton / error, empty lane, or the real table.
@@ -98,7 +125,8 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
 
   // An active Needs-you chip hides the rows it doesn't count; a lane with
   // none left drops off the board until the chip is cleared.
-  const rows = filterNeedsYouRows(sortJobs(jobs, st.sort), sm.key, needsYouFilter);
+  // Run order (with any just-dropped move) → column sort → Needs-you filter.
+  const rows = filterNeedsYouRows(sortJobs(reorder.ordered, st.sort), sm.key, needsYouFilter);
   if (needsYouFilter && rows.length === 0 && !adding) return null;
   return (
     <section id={`slot-section-${sm.key}`} aria-label={label} className="card scroll-mt-20">
@@ -113,6 +141,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
         onToggleColumns={() => st.setAllColumns(!st.allColumns)}
         headerAction={headerAction}
       />
+      <ReorderA11y reorder={reorder.api} />
       {!collapsed && (
         <div id={`slot-panel-${sm.key}`}>
           {panelState !== 'table' ? (
@@ -131,6 +160,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
                 onAssign={st.onAssign}
                 handleSave={handleSave}
                 setSendTarget={setSendTarget}
+                reorder={reorder.api}
               />
               <SlotDesktopTable
                 slotKey={sm.key}
@@ -154,6 +184,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
                 onAssign={st.onAssign}
                 handleSave={handleSave}
                 setSendTarget={setSendTarget}
+                reorder={reorder.api}
               />
             </WideTableScroller>
           )}

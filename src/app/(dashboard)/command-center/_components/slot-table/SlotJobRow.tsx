@@ -1,13 +1,14 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { RowExpandButton, TruncCell, rowClickProps } from '@/components/ui/table';
 import type { ChainSummary } from '@/lib/replacementChain';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import type { DetailingJob, SendTarget } from '../../_lib/types';
 import { s } from '../../_lib/constants';
-import { SLOT_TABLE_COLS, carriedBadge, needsYouClass, taskRowClass } from '../../_lib/slotRow';
+import { carriedBadge, needsYouClass, slotTableCols, taskRowClass } from '../../_lib/slotRow';
+import type { RowReorder } from '../../_lib/useSlotReorder';
 import JobDetailExpanded from '../JobDetailExpanded';
 import ReplacementCell from './ReplacementCell';
 import { CcrCell, ScopeCell, WorkshopCell } from './PairCells';
@@ -29,6 +30,8 @@ interface SlotJobRowProps {
   onAssign: () => void;
   handleSave: (id: string, key: string, value: string) => void;
   setSendTarget: (t: SendTarget | null) => void;
+  /** Timed slots: the run-order handle cell and the row's drag preview. */
+  reorder?: { row: RowReorder; grip: ReactNode };
 }
 
 function VehicleCell({ job, expanded, onToggle }: { job: DetailingJob; expanded: boolean; onToggle: () => void }) {
@@ -77,12 +80,16 @@ function EditButton({ plate, onEdit }: { plate: string; onEdit: () => void }) {
 
 /** One job on the desktop slot table, plus its expanded detail row. */
 export default function SlotJobRow(props: SlotJobRowProps) {
-  const { job: j, slotKey, slotLabel, date, expanded, freshCls, needsYouFilter, chain, onToggle, onEdit, onAssign, handleSave, setSendTarget } = props;
+  const { job: j, slotKey, slotLabel, date, expanded, freshCls, needsYouFilter, chain, onToggle, onEdit, onAssign, handleSave, setSendTarget, reorder } = props;
+  // The open detail row moves with its job while it is dragged.
+  const unit = reorder ? { 'data-reorder-unit': j.id, style: reorder.row.style } : {};
   return (
     <Fragment>
       <tr
-        className={`cursor-pointer text-sm transition-colors ${freshCls} ${needsYouClass(j, slotKey, needsYouFilter)} ${taskRowClass(j, expanded)}`} {...rowClickProps(onToggle)}
+        {...unit}
+        className={`cursor-pointer text-sm transition-colors ${freshCls} ${needsYouClass(j, slotKey, needsYouFilter)} ${taskRowClass(j, expanded)} ${reorder?.row.motionClass ?? ''} ${reorder?.row.liftClass ?? ''}`} {...rowClickProps(onToggle)}
       >
+        {reorder && <td className="w-10 py-1.5 pl-2 pr-0 align-top" onClick={stop}>{reorder.grip}</td>}
         <td className={`${TD} text-neutral-700`}>
           {s(j.jobPic) ? <TruncCell text={s(j.jobPic)} className="max-w-[8rem] xl:max-w-[10rem]" /> : <span className="text-neutral-300">—</span>}
           {/* Essential view below 2xl: the Job time column is hidden, the time stacks here. */}
@@ -104,8 +111,8 @@ export default function SlotJobRow(props: SlotJobRowProps) {
         <td className={`${TD} text-right`} onClick={stop}><EditButton plate={s(j.vehicleNumber)} onEdit={onEdit} /></td>
       </tr>
       {expanded && (
-        <tr>
-          <td colSpan={SLOT_TABLE_COLS} className="p-0" onClick={stop}>
+        <tr {...unit} className={reorder?.row.motionClass}>
+          <td colSpan={slotTableCols(Boolean(reorder))} className="p-0" onClick={stop}>
             <JobDetailExpanded job={j} date={date} slotKey={slotKey} slotLabel={slotLabel} handleSave={handleSave} setSendTarget={setSendTarget} />
           </td>
         </tr>

@@ -909,3 +909,61 @@ describe('GET /api/detailing — board counting rules', () => {
     expect(body.data.cancelled[1]).toMatchObject({ cancelledBy: 'Old Name', cancelledByName: 'Old Name', jobPic: null });
   });
 });
+
+describe('PATCH /api/detailing — slot run order on move', () => {
+  /** Pool recording every query; every query answers with an empty recordset. */
+  function recordingPool() {
+    const sent: { q: string; inputs: Record<string, unknown> }[] = [];
+    return {
+      sent,
+      request: () => {
+        const inputs: Record<string, unknown> = {};
+        const c: Record<string, unknown> = {};
+        c.input = (k: string, _t: unknown, v: unknown) => { inputs[k] = v; return c; };
+        c.query = async (q: string) => { sent.push({ q, inputs }); return { recordset: [] }; };
+        return c;
+      },
+    };
+  }
+  const jobUpdate = (sent: { q: string; inputs: Record<string, unknown> }[]) =>
+    sent.find((c) => c.q.startsWith('UPDATE fc_detailing_jobs SET'));
+
+  beforeEach(() => {
+    m.sgMinutesOfDay.mockReturnValue(6 * 60); // before every cutoff
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('appends a job moved into another slot at the end of that slot', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    const res = await PATCH(patchReq({ id: 'job-1', timeSlot: '1130', jobDate: FUTURE_DATE }));
+    expect(res.status).toBe(200);
+    const update = jobUpdate(pool.sent)!;
+    const slotParam = Object.entries(update.inputs).find(([, v]) => v === '1130')![0];
+    const dateParam = Object.entries(update.inputs).find(([, v]) => v === FUTURE_DATE)![0];
+    expect(update.q).toContain('slot_order = CASE WHEN');
+    expect(update.q).toContain(`o.job_date = CONVERT(date, @${dateParam}) AND o.time_slot = @${slotParam}`);
+  });
+
+  it('a date-only reschedule keeps the slot and appends on the new day', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', jobDate: FUTURE_DATE }));
+    expect(jobUpdate(pool.sent)!.q).toContain('o.time_slot = fc_detailing_jobs.time_slot');
+  });
+
+  it('leaves slot_order alone on edits that do not move the job', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', remarks: 'call first' }));
+    expect(jobUpdate(pool.sent)!.q).not.toContain('slot_order');
+  });
+
+  it('GET orders each slot by slot_order with a stable tiebreak', async () => {
+    const pool = recordingPool();
+    m.getReadPool.mockResolvedValue(pool);
+    await GET(new NextRequest(`http://localhost/api/detailing?date=${FUTURE_DATE}`));
+    expect(pool.sent[0].q).toMatch(/j\.slot_order, j\.created_at, j\.id\s*$/);
+  });
+});

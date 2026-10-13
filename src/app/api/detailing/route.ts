@@ -15,6 +15,7 @@ import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos } from '@/lib/detailingChecklist';
 import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
+import { SLOT_ORDER_BY, slotOrderOnMoveClause } from '@/server/detailing/slotOrder';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/lib/rentalState';
 import { DUPLICATE_COPY_COLUMNS, duplicateDate, isDuplicateTarget, loadDuplicateSource } from '@/server/detailing/duplicateJob';
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest) {
           WHEN 'OPEN_RENTAL' THEN 4 WHEN 'CLOSE_RENTAL' THEN 4 WHEN 'SAFEKEEPING' THEN 4 WHEN 'RETURNS' THEN 4
           WHEN 'TEST_DRIVE' THEN 5 WHEN 'WAITLIST' THEN 6 ELSE 7
         END,
-        j.slot_order
+        ${SLOT_ORDER_BY}
     `);
 
     // Current display names, so a rename in Settings shows on the board
@@ -823,13 +824,20 @@ export async function PATCH(request: NextRequest) {
     req.input('id', sql.VarChar(100), id);
 
     const setClauses: string[] = [];
+    const paramOf: Record<string, string> = {};
     let pi = 0;
     for (const [key, value] of Object.entries(fields)) {
       const col = EDITABLE_FIELDS[key];
       if (!col) continue;
       const p = `p${pi++}`;
+      paramOf[key] = p;
       setClauses.push(`${col} = @${p}`);
       req.input(p, sql.NVarChar, value == null ? null : String(value));
+    }
+    // A job moved to another date/slot lands at the END of its new slot's run
+    // order instead of colliding with whoever already holds its old number.
+    if (paramOf.jobDate || paramOf.timeSlot) {
+      setClauses.push(slotOrderOnMoveClause(paramOf.jobDate, paramOf.timeSlot));
     }
 
     // Replacement decision: 'NONE' = no replacement needed; 'NEEDED' = replacement
