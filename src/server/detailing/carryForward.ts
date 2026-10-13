@@ -2,6 +2,7 @@ import type { ConnectionPool } from 'mssql';
 import { getPool, sql } from '@/lib/db';
 import { todaySg, addDaysIso } from '@/lib/sgTime';
 import { appendSlotOrderSql } from './slotOrder';
+import { laneRankMoveSet } from './laneOrder';
 
 /**
  * Nightly carry-forward: jobs still untouched at end of day roll to the next
@@ -102,6 +103,8 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
 
   let carried = 0;
   let waitlisted = 0;
+  // Parked jobs land at the bottom of the Wait List's unranked block.
+  const waitlistRankSet = await laneRankMoveSet({ slot: "'WAITLIST'" });
   for (const row of candidates.recordset as Array<{ id: string; time_slot: string; workshop_scopes: string | null }>) {
     try {
       if (hasAssignedCcr(row.workshop_scopes)) {
@@ -133,7 +136,7 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
           .input('id', sql.NVarChar(100), row.id)
           .query(`
             UPDATE fc_detailing_jobs
-            SET time_slot = 'WAITLIST', slot_order = ${WAITLISTED_SLOT_ORDER}, updated_at = GETDATE()
+            SET time_slot = 'WAITLIST', slot_order = ${WAITLISTED_SLOT_ORDER}${waitlistRankSet}, updated_at = GETDATE()
             WHERE id = @id
           `);
         await pool.request()

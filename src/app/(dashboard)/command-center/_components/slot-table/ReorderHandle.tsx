@@ -1,6 +1,6 @@
 'use client';
 
-import type { RowReorder } from '../../_lib/useSlotReorder';
+import type { RowReorder } from '../../_lib/useRunOrder';
 
 interface ReorderHandleProps {
   plate: string;

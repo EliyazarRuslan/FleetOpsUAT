@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { RowExpandButton, rowClickProps } from '@/components/ui/table';
+import { reorderUnitProps, type RowGrip } from '@/app/(dashboard)/command-center/_components/run-order/withGrip';
 
 /** One untimed-lane job as the backlog rail renders it. */
 export interface BacklogJob {
@@ -16,6 +17,8 @@ export interface BacklogJob {
   waitingSince?: string | null;
   /** Customer rejected the assigned replacement — job needs re-planning. */
   replRejected?: boolean;
+  /** CCE-set section run order; null / absent = unranked. */
+  laneRank?: number | null;
 }
 
 const PLATE_BUTTON = 'interactive rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
@@ -42,6 +45,7 @@ export default function BacklogRow({
   action,
   onJobClick,
   renderExpanded,
+  reorder,
 }: {
   job: BacklogJob;
   isExpanded: boolean;
@@ -51,14 +55,17 @@ export default function BacklogRow({
   action: ReactNode;
   onJobClick?: (jobId: string) => void;
   renderExpanded?: (jobId: string) => ReactNode;
+  /** Section run order: the grip and the row's drag preview. */
+  reorder?: RowGrip;
 }) {
   return (
-    <li className={glow}>
+    <li {...reorderUnitProps(reorder, j.id, glow)}>
       <div
         {...rowClickProps(() => onJobClick?.(j.id))}
-        className={`w-full cursor-pointer px-4 py-2 text-left transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/70'}`}
+        className={`w-full cursor-pointer py-2 pr-4 text-left transition-colors ${reorder ? 'pl-1' : 'pl-4'} ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/70'}`}
       >
         <div className="flex items-start gap-2">
+          {reorder && <div className="shrink-0">{reorder.grip}</div>}
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <PlateButton job={j} isExpanded={isExpanded} expandable={Boolean(renderExpanded)} onClick={() => onJobClick?.(j.id)} />

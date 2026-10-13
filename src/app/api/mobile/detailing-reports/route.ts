@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { laneRankMoveSetIfKnown } from '@/server/detailing/laneOrder';
 import { warnBlankRequired } from '@/server/formRules/warn';
 import {
   OVERTIME_PAIR_MESSAGE,
@@ -775,7 +776,7 @@ async function submitReport(
           SET status = 'COMPLETED',
               runner_status = 'DELIVERED',
               task_status = 'DONE',
-              completed_by = @completed_by,
+              completed_by = @completed_by${laneRankMoveSetIfKnown({ status: "'COMPLETED'" })},
               updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP', 'READY_RETURN'))
         `);

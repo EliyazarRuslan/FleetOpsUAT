@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
+import { laneRankMoveSet } from '@/server/detailing/laneOrder';
 import { getUserFromRequest } from '@/lib/auth';
 import { verifyRunnerAttachment } from '@/server/runnerAttachments';
 import { pushRunnerUpdate } from '@/server/events';
@@ -201,7 +202,9 @@ export async function POST(
       ),
     );
 
-    // Mark job DONE + overall status COMPLETED
+    // Mark job DONE + overall status COMPLETED (leaving its lane's run order
+    // unless it was already in Ready to return).
+    const rankSet = await laneRankMoveSet({ status: "'COMPLETED'" });
     await pool
       .request()
       .input('id', sql.NVarChar(100), tokenRow.job_id)
@@ -209,7 +212,7 @@ export async function POST(
         UPDATE fc_detailing_jobs
         SET task_status = 'DONE',
             runner_status = 'DELIVERED',
-            status = 'COMPLETED',
+            status = 'COMPLETED'${rankSet},
             updated_at = GETDATE()
         WHERE id = @id
       `);

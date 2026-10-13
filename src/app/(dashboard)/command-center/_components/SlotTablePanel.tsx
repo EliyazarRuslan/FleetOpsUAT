@@ -11,8 +11,9 @@ import { nextSort, sortJobs, type SortColumn, type SortState } from '../_lib/sor
 import { slotPanelState } from '../_lib/slotPanelState';
 import { slotRangeLabel } from '../_lib/slotLabel';
 import { filterNeedsYouRows } from '../_lib/kpiFocus';
-import { reorderAvailability } from '../_lib/slotReorderState';
-import { useSlotReorder, type SlotReorderApi } from '../_lib/useSlotReorder';
+import { panelReorderAvailability, panelRunOrderRows } from '../_lib/panelRunOrder';
+import { useSlotReorder } from '../_lib/useSlotReorder';
+import RunOrderA11y from './run-order/RunOrderA11y';
 import SlotPanelFallback from './SlotPanelFallback';
 import WideTableScroller from './WideTableScroller';
 import AssignReplacementModal from './AssignReplacementModal';
@@ -57,6 +58,10 @@ interface SlotTablePanelProps {
   /** Extra control rendered in the section header, beside the capacity
    *  control (e.g. the Breakdown panel's Main SRT nomination button). */
   headerAction?: React.ReactNode;
+  /** The board's Job PIC filter or search is on. The cross-day Breakdown
+   *  lane's run order is shared across boards, so it pauses while the list
+   *  is partial; the timed slots stay subset-safe. */
+  listFiltered?: boolean;
 }
 
 /** Panel-local UI state: sort, column mode, and the two modals. */
@@ -74,28 +79,17 @@ function usePanelState(jobs: DetailingJob[]) {
   return { assignTarget, setAssignTarget, editJob, setEditJob, allColumns, setAllColumns, sort, onSort, chains, onAssign };
 }
 
-/** Drag-to-reorder for the timed slots — null on lanes without a run order. */
-function usePanelReorder(
-  slotKey: string, date: string, jobs: DetailingJob[], sortActive: boolean,
-  needsYouFilter: NeedsYouCategory | null, canEdit: (field: string) => boolean,
-) {
-  const canReorder = canEdit('slotOrder') || canEdit('timeSlot');
-  const availability = reorderAvailability({ slotKey, canReorder, sortActive, needsYouFilter });
-  const reorder = useSlotReorder({ slotKey, date, jobs, availability });
+/** Drag-to-reorder for the timed slots and the cross-day Breakdown lane —
+ *  null on lanes without a run order. */
+function usePanelReorder(input: {
+  slotKey: string; date: string; jobs: DetailingJob[]; sortActive: boolean;
+  needsYouFilter: NeedsYouCategory | null; listFiltered: boolean; canEdit: (field: string) => boolean;
+}) {
+  const canReorder = input.canEdit('slotOrder') || input.canEdit('timeSlot');
+  const rows = panelRunOrderRows(input.slotKey, input.jobs);
+  const availability = panelReorderAvailability({ ...input, canReorder });
+  const reorder = useSlotReorder({ slotKey: input.slotKey, date: input.date, jobs: rows, availability });
   return { ordered: reorder.ordered, api: availability.kind === 'off' ? null : reorder };
-}
-
-/** Screen-reader instructions for the grips plus the polite move announcer. */
-function ReorderA11y({ reorder }: { reorder: SlotReorderApi | null }) {
-  if (!reorder) return null;
-  return (
-    <>
-      <p id={reorder.helpId} className="sr-only">
-        Run order. Press Space or Enter on a grip to pick up a job, the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.
-      </p>
-      <p role="status" className="sr-only">{reorder.announcement}</p>
-    </>
-  );
 }
 
 /**
@@ -103,12 +97,12 @@ function ReorderA11y({ reorder }: { reorder: SlotReorderApi | null }) {
  * and the expanded job-detail row. An empty slot collapses to a single line.
  */
 export default function SlotTablePanel(props: SlotTablePanelProps) {
-  const { slot: sm, date, jobs, booked = jobs.length, ghosts = NO_GHOSTS, detail, isLoading, isError, isFetching, refetch, collapsed, onToggleCollapse, expandedId, setExpandedId, addingSlot, setAddingSlot, setCreateModalSlot, setShowCreateModal, needsYouFilter, handleSave, setSendTarget, invalidateDetailing, headerAction } = props;
+  const { slot: sm, date, jobs, booked = jobs.length, ghosts = NO_GHOSTS, detail, isLoading, isError, isFetching, refetch, collapsed, onToggleCollapse, expandedId, setExpandedId, addingSlot, setAddingSlot, setCreateModalSlot, setShowCreateModal, needsYouFilter, handleSave, setSendTarget, invalidateDetailing, headerAction, listFiltered = false } = props;
   // Field-level edit grants — null while loading = don't grey (server enforces).
   const editableFields = useEditableFields('detailing');
   const canEdit = (field: string) => editableFields === null || editableFields.has(field);
   const st = usePanelState(jobs);
-  const reorder = usePanelReorder(sm.key, date, jobs, st.sort !== null, needsYouFilter, canEdit);
+  const reorder = usePanelReorder({ slotKey: sm.key, date, jobs, sortActive: st.sort !== null, needsYouFilter, listFiltered, canEdit });
   const label = slotRangeLabel(sm.label);
   const adding = addingSlot === sm.key;
   // First-load skeleton / error, empty lane, or the real table.
@@ -141,7 +135,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
         onToggleColumns={() => st.setAllColumns(!st.allColumns)}
         headerAction={headerAction}
       />
-      <ReorderA11y reorder={reorder.api} />
+      <RunOrderA11y api={reorder.api} />
       {!collapsed && (
         <div id={`slot-panel-${sm.key}`}>
           {panelState !== 'table' ? (

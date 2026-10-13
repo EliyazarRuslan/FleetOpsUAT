@@ -418,6 +418,7 @@ function CommandCenterPageInner() {
           <ShowWhen when={kpi.visible('backlog')}>
           <BacklogRailSection
             picFilter={picFilter}
+            search={search}
             detail={detail}
             date={date}
             waitlist={waitlist}
@@ -463,6 +464,7 @@ function CommandCenterPageInner() {
               setSendTarget={setSendTarget}
               invalidateDetailing={invalidateDetailing}
               headerAction={<RosterTodayButton />}
+              listFiltered={Boolean(picFilter || search)}
             />
           </div>
           </ShowWhen>

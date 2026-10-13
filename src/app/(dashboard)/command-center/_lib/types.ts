@@ -72,6 +72,9 @@ export interface DetailingJob {
   currentMileage?: number | null;
   currentMileageAt?: string | null;
   currentMileageBy?: string | null;
+  /** CCE-set run order inside a cross-day section (fc_detailing_jobs.lane_rank)
+   *  — Ready to return, rental lanes, Test drive, Breakdown. null = unranked. */
+  laneRank?: number | null;
 }
 
 /** GET /api/detailing?id= — the job in board shape plus the lane it sits in.
@@ -173,6 +176,8 @@ export interface WaitlistJob {
   taskStatus: string;
   /** Customer rejected the assigned replacement — surfaced as a waitlist chip. */
   replRejected?: boolean;
+  /** CCE-set Wait List run order (fc_detailing_jobs.lane_rank); null = unranked. */
+  laneRank?: number | null;
 }
 
 export interface BreakdownRow {

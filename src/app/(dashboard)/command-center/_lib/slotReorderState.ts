@@ -135,7 +135,29 @@ export type ReorderAvailability =
   | { kind: 'disabled'; reason: string }
   | { kind: 'enabled' };
 
-/** Whether this panel offers drag-to-reorder, and why not when it can't. */
+/** Why a list's run order is off right now — the handle's tooltip. */
+export const RUN_ORDER_BLOCKED = {
+  permission: 'You do not have permission to change the run order',
+  sort: 'Clear the column sort to reorder',
+  needsYou: 'Clear the Needs-you filter to reorder',
+  filter: 'Clear the Job PIC filter and search to reorder',
+} as const;
+
+/**
+ * Whether a list offers drag-to-reorder: permission first, then the first
+ * active blocker (a sort, filter or search that makes the list partial or
+ * re-ordered), else enabled.
+ */
+export function runOrderAvailability(input: {
+  canReorder: boolean;
+  blockers?: readonly (string | null | false | undefined)[];
+}): ReorderAvailability {
+  if (!input.canReorder) return { kind: 'disabled', reason: RUN_ORDER_BLOCKED.permission };
+  const reason = (input.blockers ?? []).find((b): b is string => typeof b === 'string' && b !== '');
+  return reason ? { kind: 'disabled', reason } : { kind: 'enabled' };
+}
+
+/** Whether a timed slot panel offers drag-to-reorder, and why not when it can't. */
 export function reorderAvailability(input: {
   slotKey: string;
   canReorder: boolean;
@@ -143,10 +165,10 @@ export function reorderAvailability(input: {
   needsYouFilter: NeedsYouCategory | null;
 }): ReorderAvailability {
   if (!isReorderableSlot(input.slotKey)) return { kind: 'off' };
-  if (!input.canReorder) return { kind: 'disabled', reason: 'You do not have permission to change the run order' };
-  if (input.sortActive) return { kind: 'disabled', reason: 'Clear the column sort to reorder' };
-  if (input.needsYouFilter) return { kind: 'disabled', reason: 'Clear the Needs-you filter to reorder' };
-  return { kind: 'enabled' };
+  return runOrderAvailability({
+    canReorder: input.canReorder,
+    blockers: [input.sortActive && RUN_ORDER_BLOCKED.sort, input.needsYouFilter && RUN_ORDER_BLOCKED.needsYou],
+  });
 }
 
 /** Tooltip copy for a disabled handle; null when enabled or off. */

@@ -11,6 +11,11 @@ import WaitListSection from './backlog/WaitListSection';
 import CancelledSection, { type CancelledBacklogJob } from './backlog/CancelledSection';
 import { useCollapsible } from './backlog/useCollapsible';
 import { pageWindow } from './backlog/backlogAge';
+import type { LaneSection } from '@/lib/laneOrder';
+import { useSectionRunOrder, type RailRunOrder } from '@/app/(dashboard)/command-center/_lib/useSectionRunOrder';
+import { RUN_ORDER_BLOCKED } from '@/app/(dashboard)/command-center/_lib/slotReorderState';
+import { withGrip } from '@/app/(dashboard)/command-center/_components/run-order/withGrip';
+import RunOrderA11y from '@/app/(dashboard)/command-center/_components/run-order/RunOrderA11y';
 
 /**
  * BacklogRail — the untimed lanes as distinct backlogs: Wait List,
@@ -54,6 +59,8 @@ interface BacklogRailProps {
   expandedId?: string | null;
   /** Planner-supplied job-detail panel for the expanded row. */
   renderExpanded?: (jobId: string) => React.ReactNode;
+  /** Planner context for the sections' run order; absent = no run order. */
+  runOrder?: RailRunOrder;
 }
 
 /** Promote (to a timed slot) as the one visible action; extras behind ⋮. */
@@ -71,8 +78,10 @@ function LaneActions({ job, noun, onPromote, extra = NO_ACTIONS }: { job: Backlo
 }
 
 // ── Generic paged lane (Test Drive / Self Drive) ──
-function BacklogSection({ title, jobs, empty, renderAction, onJobClick, openSignal = 0, expandedId = null, renderExpanded }: {
+function BacklogSection({ title, section, jobs, empty, renderAction, onJobClick, openSignal = 0, expandedId = null, renderExpanded, runOrder: config }: {
   title: string;
+  /** The lane's run-order section. */
+  section: LaneSection;
   jobs: BacklogJob[];
   empty: string;
   renderAction: (job: BacklogJob) => React.ReactNode;
@@ -80,16 +89,21 @@ function BacklogSection({ title, jobs, empty, renderAction, onJobClick, openSign
   openSignal?: number;
   expandedId?: string | null;
   renderExpanded?: (jobId: string) => React.ReactNode;
+  runOrder?: RailRunOrder;
 }) {
   const { collapsed, toggle } = useCollapsible(false, openSignal);
   const [page, setPage] = useState(0);
-  const { pageCount, current, start, visible } = pageWindow(jobs, page);
+  const runOrder = useSectionRunOrder({ section, date: config?.date ?? '', rows: jobs, blockers: [config?.boardFiltered && RUN_ORDER_BLOCKED.filter], off: !config });
+  const { pageCount, current, start, visible } = pageWindow(runOrder.ordered, page);
+  const api = runOrder.api;
+  const rowOf = api?.bind(visible, start);
   const slug = title.toLowerCase().replace(/\s+/g, '-');
   const getFresh = useFreshRegistry();
   return (
     <BacklogSectionShell id={`backlog-${slug}`} title={title} count={jobs.length} collapsed={collapsed} onToggle={toggle} empty={jobs.length === 0 ? empty : null}>
-      <ul className="divide-y divide-neutral-100">
-        {visible.map((j) => (
+      <RunOrderA11y api={api} />
+      <ul data-reorder-list className="divide-y divide-neutral-100">
+        {visible.map((j, index) => (
           <BacklogRow
             key={j.id}
             job={j}
@@ -99,6 +113,7 @@ function BacklogSection({ title, jobs, empty, renderAction, onJobClick, openSign
             action={renderAction(j)}
             onJobClick={onJobClick}
             renderExpanded={renderExpanded}
+            reorder={api && rowOf ? withGrip(api, rowOf(j, index), j.vehicleNumber ?? '') : undefined}
           />
         ))}
       </ul>
@@ -123,16 +138,18 @@ export default function BacklogRail({
   expandedId = null,
   renderExpanded,
   onDuplicate,
+  runOrder,
 }: BacklogRailProps) {
   const openJob = onOpenJob ?? onJobClick;
   return (
     <aside className="space-y-3" aria-label="Backlog — Wait List, Open / Close Rental, Test Drive / Self Drive, Cancelled">
-      <WaitListSection jobs={waitlist} onJobClick={openJob} onPromote={onPromote} onCancel={onCancel} openSignal={openSignal} />
+      <WaitListSection jobs={waitlist} onJobClick={openJob} onPromote={onPromote} onCancel={onCancel} openSignal={openSignal} runOrder={runOrder} />
 
       {/* Open / Close Rental — three lanes the CCE picks. Assigning a
           replacement moves Open → Close. */}
       <RentalLanesSection
         lanes={rentalLanes}
+        runOrder={runOrder}
         openSignal={openSignal}
         expandedId={expandedId}
         renderExpanded={renderExpanded}
@@ -149,6 +166,8 @@ export default function BacklogRail({
 
       <BacklogSection
         title="Test drive / self drive"
+        section="TEST_DRIVE"
+        runOrder={runOrder}
         jobs={testDrive}
         empty="No test-drive / self-drive jobs today"
         openSignal={openSignal}

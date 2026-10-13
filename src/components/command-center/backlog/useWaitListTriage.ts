@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
+import { sortByLaneRank } from '@/lib/laneOrder';
 import type { BacklogJob } from '../BacklogRow';
 import { bucketFor, daysWaiting, pageWindow, type AgeBucket } from './backlogAge';
 
 export type AgeFilter = 'all' | AgeBucket;
-export type SortKey = 'oldest' | 'newest' | 'company';
+/** 'run' = the CCE-set run order (ranked first, then oldest first). */
+export type SortKey = 'run' | 'oldest' | 'newest' | 'company';
 export type WaitJob = BacklogJob & { days: number | null; bucket: AgeBucket | null };
 
 function matches(j: WaitJob, ageFilter: AgeFilter, q: string): boolean {
@@ -12,13 +14,32 @@ function matches(j: WaitJob, ageFilter: AgeFilter, q: string): boolean {
   return `${j.vehicleNumber ?? ''} ${j.company ?? ''} ${j.jobScope ?? ''}`.toLowerCase().includes(q);
 }
 
-function compare(sort: SortKey) {
+function compare(sort: Exclude<SortKey, 'run'>) {
   return (a: WaitJob, b: WaitJob) => {
     if (sort === 'company') return (a.company ?? '').localeCompare(b.company ?? '');
     const da = a.days ?? -1;
     const db = b.days ?? -1;
     return sort === 'oldest' ? db - da : da - db;
   };
+}
+
+/** The Wait List in `sort` order (stable — never mutates `jobs`). */
+export function sortWaitJobs(jobs: readonly WaitJob[], sort: SortKey): WaitJob[] {
+  const sorted = [...jobs].sort(compare(sort === 'run' ? 'oldest' : sort));
+  return sort === 'run' ? sortByLaneRank(sorted) : sorted;
+}
+
+/**
+ * One page of the list. Page first, then split the page — the pinned
+ * Critical group shows this page's critical jobs, so the counters match the
+ * rows on screen. Run order is never split: the CCE's sequence is the point.
+ */
+export function waitListPage(list: readonly WaitJob[], page: number, ageFilter: AgeFilter, sort: SortKey) {
+  const { pageCount, current, start, visible } = pageWindow(list, page);
+  const pinCritical = ageFilter === 'all' && sort !== 'run';
+  const critical = pinCritical ? visible.filter((j) => j.bucket === 'critical') : [];
+  const rest = pinCritical ? visible.filter((j) => j.bucket !== 'critical') : visible;
+  return { pageCount, current, start, visible, critical, rest };
 }
 
 /**
@@ -28,7 +49,7 @@ function compare(sort: SortKey) {
 export function useWaitListTriage(jobs: BacklogJob[]) {
   const [search, setSearchRaw] = useState('');
   const [ageFilter, setAgeFilterRaw] = useState<AgeFilter>('all');
-  const [sort, setSortRaw] = useState<SortKey>('oldest');
+  const [sort, setSortRaw] = useState<SortKey>('run');
   const [page, setPage] = useState(0);
 
   const decorated = useMemo<WaitJob[]>(
@@ -42,20 +63,15 @@ export function useWaitListTriage(jobs: BacklogJob[]) {
   }, [decorated]);
   const sorted = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return decorated.filter((j) => matches(j, ageFilter, q)).sort(compare(sort));
+    return sortWaitJobs(decorated.filter((j) => matches(j, ageFilter, q)), sort);
   }, [decorated, ageFilter, search, sort]);
-
-  // Page first, then split the page — the pinned Critical group shows this
-  // page's critical jobs, so the counters match the rows on screen.
-  const { pageCount, current, start, visible } = pageWindow(sorted, page);
-  const pinCritical = ageFilter === 'all';
-  const critical = pinCritical ? visible.filter((j) => j.bucket === 'critical') : [];
-  const rest = pinCritical ? visible.filter((j) => j.bucket !== 'critical') : visible;
+  // The whole list in its default (oldest-first) order — run order ranks it.
+  const oldestFirst = useMemo(() => sortWaitJobs(decorated, 'oldest'), [decorated]);
 
   return {
     search, setSearch: (v: string) => { setSearchRaw(v); setPage(0); },
     ageFilter, setAgeFilter: (v: AgeFilter) => { setAgeFilterRaw(v); setPage(0); },
     sort, setSort: (v: SortKey) => { setSortRaw(v); setPage(0); },
-    setPage, counts, sorted, pageCount, current, start, visibleCount: visible.length, critical, rest,
+    page, setPage, counts, sorted, oldestFirst,
   };
 }

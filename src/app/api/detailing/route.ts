@@ -17,6 +17,8 @@ import { unionDetailingAttachmentUrls } from '@/lib/detailingAttachments';
 import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
 import { SLOT_ORDER_BY, slotOrderOnMoveClause } from '@/server/detailing/slotOrder';
+import { READY_RETURN_SECTION_WHERE, laneRankOnMoveClause } from '@/server/detailing/laneOrder';
+import { ensureLaneRankColumn } from '@/server/detailing/laneRankColumn';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/lib/rentalState';
 import { DUPLICATE_COPY_COLUMNS, duplicateDate, isDuplicateTarget, loadDuplicateSource } from '@/server/detailing/duplicateJob';
@@ -177,26 +179,7 @@ export async function GET(request: NextRequest) {
             ORDER BY t.created_at DESC
           ) AS latest_job_ref
         FROM fc_detailing_jobs j
-        WHERE (
-            -- Still awaiting return: stays in the section for 60 days from the
-            -- RTR stamp, then drops off.
-            j.ready_return_at IS NOT NULL
-            AND j.status = 'READY_RETURN'
-            AND CAST(j.ready_return_at AS date) <= @date
-            AND j.ready_return_at >= DATEADD(day, -60, CAST(@date AS datetime2))
-          )
-           -- Returned today: a COMPLETED job shows on the board for the day it
-           -- was completed and clears the next day, so the section reads as
-           -- today's returns rather than an ever-growing archive. There is no
-           -- completed_at column, so updated_at is the completion time — the
-           -- same value the section's TIME column already displays.
-           -- /job-completed keeps every completed job, searchable by date.
-           -- Recovery-lane (BREAKDOWN slot) completions live on the dedicated
-           -- Recovery Completed page instead of the RTR section.
-           OR (j.status = 'COMPLETED' AND CAST(j.updated_at AS date) = @date
-               AND (j.time_slot IS NULL OR j.time_slot <> 'BREAKDOWN'))
-           -- Legacy rows from before the ready_return_at column: old behavior.
-           OR (j.ready_return_at IS NULL AND j.status = 'READY_RETURN' AND j.job_date <= @date)
+        WHERE ${READY_RETURN_SECTION_WHERE}
         ORDER BY j.updated_at DESC
       `);
     const returned = returnedResult.recordset.map((r: Record<string, unknown>) => ({
@@ -412,6 +395,8 @@ function mapJobRow(
     vehicleNumber: r.vehicle_number, vehicleModel: r.vehicle_model,
     replacementVehicle: r.replacement_vehicle, replacementVehicleModel: r.replacement_vehicle_model,
     replacementDecision: r.replacement_decision ?? null,
+    // CCE-set section run order; absent until the lane_rank column exists.
+    laneRank: typeof r.lane_rank === 'number' ? r.lane_rank : null,
     backToBack: r.back_to_back, company: r.company, address: r.address,
     jobTime: r.job_time, jobScope: r.job_scope, sendToWorkshop: r.send_to_workshop,
     // The pair's `ccr` is a name snapshot taken at dispatch; `ccrEmail` is the
@@ -845,6 +830,12 @@ export async function PATCH(request: NextRequest) {
     // order instead of colliding with whoever already holds its old number.
     if (paramOf.jobDate || paramOf.timeSlot) {
       setClauses.push(slotOrderOnMoveClause(paramOf.jobDate, paramOf.timeSlot));
+    }
+    // A job entering or leaving a section (Wait List, a rental lane, Ready to
+    // return, …) drops its section run order — it lands at the bottom of the
+    // new section's unranked block. Skipped while the column can't exist.
+    if ((paramOf.timeSlot || paramOf.status) && (await ensureLaneRankColumn())) {
+      setClauses.push(laneRankOnMoveClause(paramOf.timeSlot, paramOf.status));
     }
 
     // Replacement decision: 'NONE' = no replacement needed; 'NEEDED' = replacement

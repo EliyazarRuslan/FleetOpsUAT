@@ -31,10 +31,10 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetchMock.mockClear(); });
 
-function renderPanel(slotKey = '0930') {
+function renderPanel(slotKey = '0930', opts: { jobs?: DetailingJob[]; listFiltered?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false }, mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><SlotTablePanel
-    slot={{ key: slotKey, label: 'Morning' }} date="2026-10-13" jobs={JOBS}
+    slot={{ key: slotKey, label: 'Morning' }} date="2026-10-13" jobs={opts.jobs ?? JOBS} listFiltered={opts.listFiltered}
     detail={{ pics: [] }} isLoading={false} isError={false} isFetching={false} refetch={vi.fn()}
     collapsed={false} onToggleCollapse={vi.fn()} expandedId={null} setExpandedId={vi.fn()}
     addingSlot={null} setAddingSlot={vi.fn()} setCreateModalSlot={vi.fn()} setShowCreateModal={vi.fn()}
@@ -98,8 +98,28 @@ it('disables the grips while a column sort is active', () => {
   expect(table.getAllByTitle('Clear the column sort to reorder')).toHaveLength(3);
 });
 
-it('offers no run order outside the timed slots', () => {
-  const table = renderPanel('BREAKDOWN');
+it('offers no run order on lanes without one', () => {
+  const table = renderPanel('WAITLIST');
   expect(table.queryAllByRole('button', { name: /^Reorder / })).toHaveLength(0);
   expect(table.queryByText('Run order')).toBeNull();
+});
+
+it('Breakdown jobs: ranked jobs first, and a move saves the cross-day section order', async () => {
+  const ranked = [JOBS[0], JOBS[1], { ...JOBS[2], laneRank: 1 }];
+  const table = renderPanel('BREAKDOWN', { jobs: ranked });
+  expect(plates(table)).toEqual(['CCC3C', 'AAA1A', 'BBB2B']);
+  const handle = table.getByRole('button', { name: 'Reorder BBB2B' });
+  fireEvent.keyDown(handle, { key: 'Enter' });
+  fireEvent.keyDown(handle, { key: 'Home' });
+  fireEvent.keyDown(handle, { key: 'Enter' });
+  expect(plates(table)).toEqual(['BBB2B', 'CCC3C', 'AAA1A']);
+  await waitFor(() => expect(reorderCalls()).toHaveLength(1));
+  const [, init] = reorderCalls()[0] as unknown as [string, RequestInit];
+  expect(JSON.parse(String(init.body))).toEqual({ section: 'BREAKDOWN', date: '2026-10-13', orderedIds: ['B', 'C', 'A'], movedId: 'B' });
+});
+
+it('Breakdown jobs: pauses the run order while the board is filtered', () => {
+  const table = renderPanel('BREAKDOWN', { listFiltered: true });
+  expect(table.queryAllByRole('button', { name: /^Reorder / })).toHaveLength(0);
+  expect(table.getAllByTitle('Clear the Job PIC filter and search to reorder')).toHaveLength(3);
 });

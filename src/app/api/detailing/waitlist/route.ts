@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool } from '@/lib/db';
+import { WAITLIST_SECTION_WHERE } from '@/server/detailing/laneOrder';
 
 /**
  * Wait List — date-less view of all jobs parked at time_slot = 'WAITLIST'.
@@ -20,8 +21,7 @@ export async function GET(request: NextRequest) {
           WHERE m.job_id = j.id AND m.reason = 'REPL_REJECTED'
         ) THEN 1 ELSE 0 END AS bit) AS repl_rejected
       FROM fc_detailing_jobs j
-      WHERE j.time_slot = 'WAITLIST'
-        AND (j.status IS NULL OR j.status NOT IN ('CANCELLED', 'COMPLETED'))
+      WHERE ${WAITLIST_SECTION_WHERE}
       ORDER BY j.job_date ASC, j.slot_order ASC
     `);
 
@@ -37,6 +37,8 @@ export async function GET(request: NextRequest) {
       status: r.status,
       taskStatus: r.task_status || '',
       replRejected: Boolean(r.repl_rejected),
+      // CCE-set run order; null until ranked (or before the column exists).
+      laneRank: typeof r.lane_rank === 'number' ? r.lane_rank : null,
     }));
 
     return NextResponse.json({ success: true, data });

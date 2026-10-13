@@ -11,8 +11,10 @@ import { rtrDayNumber } from '../../_lib/returnVehicles';
 import JobDetailExpanded from '../JobDetailExpanded';
 import { ScopeCell, WorkshopCell } from '../slot-table/PairCells';
 import { RETURN_COL } from './returnColumns';
+import type { RowGrip } from '../run-order/withGrip';
 
-const RETURN_TABLE_COLS = 10;
+/** Columns incl. actions, plus the leading run-order column when shown. */
+const returnTableCols = (withRunOrder: boolean) => 10 + (withRunOrder ? 1 : 0);
 
 const TD = 'px-3 py-2.5 align-top';
 const stop = (e: React.MouseEvent) => e.stopPropagation();
@@ -76,15 +78,24 @@ interface ReturnJobRowProps {
   onToggle: () => void;
   handleSave: (id: string, key: string, value: string) => void;
   setSendTarget: (t: SendTarget | null) => void;
+  /** Run-order grip cell and the row's drag preview. */
+  reorder?: RowGrip;
 }
 
 /** One Ready-to-Return row plus its expanded job-detail panel. */
-export default function ReturnJobRow({ job: j, date, expanded, onToggle, handleSave, setSendTarget }: ReturnJobRowProps) {
+export default function ReturnJobRow({ job: j, date, expanded, onToggle, handleSave, setSendTarget, reorder }: ReturnJobRowProps) {
   const slotKey = j.timeSlot || '0930';
   const slotLabel = SLOT_META.find((m) => m.key === slotKey)?.label ?? slotKey;
+  // The open detail row moves with its job while it is dragged.
+  const unit = reorder ? { 'data-reorder-unit': j.id, style: reorder.row.style } : {};
   return (
     <Fragment>
-      <tr className={`cursor-pointer text-sm transition-colors ${expanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`} {...rowClickProps(onToggle)}>
+      <tr
+        {...unit}
+        className={`cursor-pointer text-sm transition-colors ${expanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'} ${reorder?.row.motionClass ?? ''} ${reorder?.row.liftClass ?? ''}`}
+        {...rowClickProps(onToggle)}
+      >
+        {reorder && <td className="w-10 py-1.5 pl-2 pr-0 align-top" onClick={stop}>{reorder.grip}</td>}
         <td className={`${TD} min-w-[7.5rem]`}><VehicleCell job={j} expanded={expanded} onToggle={onToggle} /></td>
         <td className={`${TD} text-neutral-600`}><TruncCell text={j.company} className="max-w-[9rem] xl:max-w-[11rem]" /></td>
         <td className={`${TD} ${RETURN_COL.wide} text-neutral-600`}><WorkshopCell job={j} /></td>
@@ -105,8 +116,8 @@ export default function ReturnJobRow({ job: j, date, expanded, onToggle, handleS
         </td>
       </tr>
       {expanded && (
-        <tr>
-          <td colSpan={RETURN_TABLE_COLS} className="p-0" onClick={stop}>
+        <tr {...unit} className={reorder?.row.motionClass}>
+          <td colSpan={returnTableCols(Boolean(reorder))} className="p-0" onClick={stop}>
             <JobDetailExpanded job={j} date={date} slotKey={slotKey} slotLabel={slotLabel} handleSave={handleSave} setSendTarget={setSendTarget} />
           </td>
         </tr>

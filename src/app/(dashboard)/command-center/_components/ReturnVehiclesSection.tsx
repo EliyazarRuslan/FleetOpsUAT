@@ -6,6 +6,10 @@ import type { ReturnedJob, SendTarget } from '../_lib/types';
 import WideTableScroller from './WideTableScroller';
 import ReturnJobRow from './return-vehicles/ReturnJobRow';
 import { RETURN_COL } from './return-vehicles/returnColumns';
+import RunOrderA11y from './run-order/RunOrderA11y';
+import RunOrderTh from './run-order/RunOrderTh';
+import { withGrip } from './run-order/withGrip';
+import { useSectionRunOrder } from '../_lib/useSectionRunOrder';
 
 interface Props {
   jobs: ReturnedJob[];
@@ -33,10 +37,12 @@ const HEAD: { label: string; className?: string }[] = [
 
 /**
  * Ready to return vehicles — jobs flagged READY_RETURN plus the day's
- * COMPLETED returns. Rows expand into the same job-detail panel as slot rows.
+ * COMPLETED returns, in the CCE's run order (ranked first, then newest
+ * first). Rows expand into the same job-detail panel as slot rows.
  */
 export default function ReturnVehiclesSection({ jobs, date, handleSave, expandedId, setExpandedId, setSendTarget, openSignal = 0 }: Props) {
   const { collapsed, toggle } = useCollapsible(false, openSignal);
+  const runOrder = useSectionRunOrder({ section: 'READY_RETURN', date, rows: jobs });
   return (
     <BacklogSectionShell
       id="return-vehicles"
@@ -46,16 +52,18 @@ export default function ReturnVehiclesSection({ jobs, date, handleSave, expanded
       onToggle={toggle}
       empty={jobs.length === 0 ? 'Nothing here yet · Press Ready to return on a workshop row and the vehicle appears here' : null}
     >
+      <RunOrderA11y api={runOrder} />
       <WideTableScroller className="rounded-b-lg" label="ready to return vehicles">
-        <table className="w-full text-sm">
+        <table data-reorder-list className="w-full text-sm">
           <thead>
             <tr className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
+              <RunOrderTh />
               {HEAD.map((h) => <th key={h.label} className={`label-th whitespace-nowrap px-3 py-2 text-left ${h.className ?? ''}`}>{h.label}</th>)}
               <th className="label-th px-3 py-2 text-right"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
-            {jobs.map((j) => {
+            {runOrder.ordered.map((j, index) => {
               const expanded = expandedId === j.id;
               return (
                 <ReturnJobRow
@@ -66,6 +74,7 @@ export default function ReturnVehiclesSection({ jobs, date, handleSave, expanded
                   onToggle={() => setExpandedId(expanded ? null : j.id)}
                   handleSave={handleSave}
                   setSendTarget={setSendTarget}
+                  reorder={withGrip(runOrder, runOrder.row(j, index), j.vehicleNumber ?? '')}
                 />
               );
             })}

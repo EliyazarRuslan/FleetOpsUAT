@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   logActionAudit: vi.fn(),
   pushJobUpdated: vi.fn(),
   reorderSlotJobs: vi.fn(),
+  reorderLaneSection: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ getUserFromRequest: m.getUserFromRequest }));
@@ -20,9 +21,18 @@ vi.mock('@/server/detailing/slotOrder', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/server/detailing/slotOrder')>()),
   reorderSlotJobs: m.reorderSlotJobs,
 }));
+vi.mock('@/server/detailing/laneOrder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/detailing/laneOrder')>()),
+  reorderLaneSection: m.reorderLaneSection,
+}));
+vi.mock('@/lib/sgTime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sgTime')>()),
+  todaySg: () => '2026-10-14',
+}));
 
 import { PATCH } from './route';
 import { SlotOrderConflictError } from '@/server/detailing/slotOrder';
+import { LaneOrderConflictError, LaneRankUnavailableError } from '@/server/detailing/laneOrder';
 
 const CCE = { userId: 4, email: 'cce@x.com', role: 'cce' };
 const BODY = { date: '2026-10-13', slot: '0930', orderedIds: ['c', 'a', 'b'], movedId: 'c' };
@@ -46,6 +56,7 @@ beforeEach(() => {
   m.canEditField.mockImplementation(async (_roles: string[], _mod: string, field: string) => field === 'timeSlot');
   m.logActionAudit.mockResolvedValue(undefined);
   m.reorderSlotJobs.mockResolvedValue({ order: ['c', 'a', 'b'], previous: ['a', 'b', 'c'] });
+  m.reorderLaneSection.mockResolvedValue({ order: ['c', 'a', 'b'], previous: ['a', 'b', 'c'] });
 });
 
 describe('PATCH /api/detailing/reorder — auth', () => {
@@ -148,5 +159,74 @@ describe('PATCH /api/detailing/reorder — write', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     m.pushJobUpdated.mockImplementation(() => { throw new Error('socket down'); });
     expect((await call(BODY)).status).toBe(200);
+  });
+});
+
+describe('PATCH /api/detailing/reorder — section form', () => {
+  const SECTION = { section: 'WAITLIST', date: '2026-10-13', orderedIds: ['c', 'a', 'b'], movedId: 'c' };
+
+  it('writes the section order across boards, audits as laneRank and broadcasts', async () => {
+    const { status, json } = await call(SECTION);
+    expect(status).toBe(200);
+    expect(json).toEqual({ success: true, data: { date: '2026-10-13', section: 'WAITLIST', order: ['c', 'a', 'b'] }, error: null });
+    expect(m.reorderLaneSection).toHaveBeenCalledWith({ pool: true }, { section: 'WAITLIST', date: '2026-10-13', orderedIds: ['c', 'a', 'b'] });
+    expect(m.reorderSlotJobs).not.toHaveBeenCalled();
+    expect(m.logActionAudit).toHaveBeenCalledWith(CCE, expect.objectContaining({
+      recordId: 'c', fieldName: 'laneRank', oldValue: '3', newValue: '1',
+      summary: 'Run order in Wait list: position 3 → 1 of 3',
+    }));
+    expect(m.pushJobUpdated).toHaveBeenCalledWith({ id: 'c' });
+  });
+
+  it.each(['READY_RETURN', 'OPEN_RENTAL', 'CLOSE_RENTAL', 'SAFEKEEPING', 'TEST_DRIVE', 'BREAKDOWN'])('accepts %s', async (section) => {
+    expect((await call({ ...SECTION, section })).status).toBe(200);
+  });
+
+  it('defaults the board date to today (SGT)', async () => {
+    const { json } = await call({ section: 'TEST_DRIVE', orderedIds: ['a'] });
+    expect(json.data.date).toBe('2026-10-14');
+    expect(m.reorderLaneSection).toHaveBeenCalledWith({ pool: true }, expect.objectContaining({ date: '2026-10-14' }));
+  });
+
+  it.each([
+    ['Cancelled (an archive)', { ...SECTION, section: 'CANCELLED' }, /section must be one of/],
+    ['a timed slot as section', { ...SECTION, section: '0930' }, /section must be one of/],
+    ['a bad date', { ...SECTION, date: '13/10/2026' }, /YYYY-MM-DD/],
+    ['an empty list', { ...SECTION, orderedIds: [], movedId: undefined }, /at least one/],
+    ['duplicate ids', { ...SECTION, orderedIds: ['a', 'a'], movedId: 'a' }, /only once/],
+    ['a movedId outside the list', { ...SECTION, movedId: 'zz' }, /movedId/],
+  ])('400 for %s', async (_label, body, message) => {
+    const { status, json } = await call(body);
+    expect(status).toBe(400);
+    expect(json.error).toMatch(message);
+    expect(m.reorderLaneSection).not.toHaveBeenCalled();
+  });
+
+  it('allows a long Wait List but still caps it', async () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `j${i}`);
+    expect((await call({ ...SECTION, orderedIds: ids(150), movedId: 'j0' })).status).toBe(200);
+    expect((await call({ ...SECTION, orderedIds: ids(501), movedId: 'j0' })).status).toBe(400);
+  });
+
+  it('403 without a grant, before touching the section', async () => {
+    m.canEditField.mockResolvedValue(false);
+    expect((await call(SECTION)).status).toBe(403);
+    expect(m.reorderLaneSection).not.toHaveBeenCalled();
+  });
+
+  it('409 with the unknown ids when a job left the section', async () => {
+    m.reorderLaneSection.mockRejectedValue(new LaneOrderConflictError(['b']));
+    const { status, json } = await call(SECTION);
+    expect(status).toBe(409);
+    expect(json).toMatchObject({ success: false, unknownIds: ['b'] });
+    expect(json.error).toMatch(/no longer in this section/);
+    expect(m.pushJobUpdated).not.toHaveBeenCalled();
+  });
+
+  it('503 while the lane_rank column cannot be created', async () => {
+    m.reorderLaneSection.mockRejectedValue(new LaneRankUnavailableError());
+    const { status, json } = await call(SECTION);
+    expect(status).toBe(503);
+    expect(json.error).toMatch(/add-lane-rank-columns/);
   });
 });

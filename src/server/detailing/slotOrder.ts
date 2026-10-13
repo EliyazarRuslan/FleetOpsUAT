@@ -53,6 +53,8 @@ export interface ReorderInput {
   date: string;
   slot: string;
   orderedIds: string[];
+  /** The job the CCE moved — the caller audits it; unused here. */
+  movedId?: string;
 }
 
 export interface ReorderResult {

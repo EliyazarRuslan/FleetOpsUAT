@@ -6,13 +6,13 @@ import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 import type { ChainSummary } from '@/lib/replacementChain';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import type { DetailingJob, GhostJob, SendTarget } from '../../_lib/types';
-import { disabledReasonOf } from '../../_lib/slotReorderState';
 import { s } from '../../_lib/constants';
 import type { SortColumn, SortState } from '../../_lib/sortJobs';
 import SortableTh from '../SortableTh';
 import NewJobForm from '../NewJobForm';
 import SlotJobRow from './SlotJobRow';
-import ReorderHandle from './ReorderHandle';
+import RunOrderTh from '../run-order/RunOrderTh';
+import { withGrip } from '../run-order/withGrip';
 import type { SlotReorderApi } from '../../_lib/useSlotReorder';
 import { slotTableCols } from '../../_lib/slotRow';
 
@@ -73,7 +73,7 @@ export interface SlotDesktopTableProps {
   onAssign: (job: DetailingJob) => void;
   handleSave: (id: string, key: string, value: string) => void;
   setSendTarget: (t: SendTarget | null) => void;
-  /** Timed slots: drag-to-reorder state; null hides the run-order column. */
+  /** Timed slots + Breakdown: drag-to-reorder state; null hides the run-order column. */
   reorder: SlotReorderApi | null;
 }
 
@@ -101,22 +101,9 @@ function GhostRow({ ghost: g, runOrder }: { ghost: GhostJob; runOrder: boolean }
   );
 }
 
-/** Handle cell + drag preview for one row, or undefined off the timed slots. */
+/** Handle cell + drag preview for one row, or undefined without a run order. */
 function rowReorder(reorder: SlotReorderApi | null, job: DetailingJob, index: number) {
-  if (!reorder) return undefined;
-  const row = reorder.row(job, index);
-  const grip = <ReorderHandle plate={s(job.vehicleNumber)} reorder={row} disabledReason={disabledReasonOf(reorder.availability)} helpId={reorder.helpId} />;
-  return { row, grip };
-}
-
-/** Leading run-order header: a muted "#" that explains itself on hover. */
-function RunOrderTh() {
-  return (
-    <th className="label-th w-10 py-2 pl-2 pr-0 text-left" title="Run order — the sequence every CCE sees">
-      <span aria-hidden="true">#</span>
-      <span className="sr-only">Run order</span>
-    </th>
-  );
+  return reorder ? withGrip(reorder, reorder.row(job, index), s(job.vehicleNumber)) : undefined;
 }
 
 /** The md+ slot table: sortable light header, job rows, ghosts. */

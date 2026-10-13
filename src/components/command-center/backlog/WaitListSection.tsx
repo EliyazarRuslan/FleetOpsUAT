@@ -13,12 +13,17 @@ import BacklogSectionShell from './BacklogSectionShell';
 import { useCollapsible } from './useCollapsible';
 import { useWaitListTriage, type AgeFilter, type SortKey, type WaitJob } from './useWaitListTriage';
 import { AGE_BUCKET_META } from './backlogAge';
+import { useWaitListRunOrder, type RowOrder } from './useWaitListRunOrder';
+import type { RailRunOrder } from '@/app/(dashboard)/command-center/_lib/useSectionRunOrder';
+import RunOrderA11y from '@/app/(dashboard)/command-center/_components/run-order/RunOrderA11y';
+import { reorderUnitProps } from '@/app/(dashboard)/command-center/_components/run-order/withGrip';
 
 type Handler = ((id: string) => void) | undefined;
 
 const AGE_FILTERS: AgeFilter[] = ['all', 'fresh', 'aging', 'stale', 'critical'];
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'run', label: 'Run order' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'newest', label: 'Newest first' },
   { value: 'company', label: 'Company A→Z' },
@@ -31,29 +36,41 @@ function rowLabel(job: WaitJob): string {
   return `${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}${waiting}`;
 }
 
-function WaitJobRow({ job, onJobClick, onPromote, onCancel }: { job: WaitJob; onJobClick: Handler; onPromote: Handler; onCancel: Handler }) {
-  const getFresh = useFreshRegistry();
+interface RowHandlers { onJobClick: Handler; onPromote: Handler; onCancel: Handler; rowOrder: RowOrder }
+
+function WaitBadges({ job }: { job: WaitJob }) {
   const { days, bucket } = job;
+  return (
+    <>
+      {bucket && (
+        <span title={`Waiting ${days} day${days === 1 ? '' : 's'}`}>
+          <StatusBadge tone={bucket === 'critical' ? 'danger' : 'neutral'} size="sm">{days}d</StatusBadge>
+        </span>
+      )}
+      {job.replRejected && (
+        <span title="Customer rejected the replacement vehicle — re-plan this job">
+          <StatusBadge tone="warning" size="sm">Repl. rejected</StatusBadge>
+        </span>
+      )}
+    </>
+  );
+}
+
+function WaitJobRow({ job, onJobClick, onPromote, onCancel, rowOrder }: RowHandlers & { job: WaitJob }) {
+  const getFresh = useFreshRegistry();
   const plate = job.vehicleNumber || 'job';
   const open = () => onJobClick?.(job.id);
+  const order = rowOrder(job);
   return (
-    <li className={glowClass(getFresh('detailing', job.id))}>
-      <div {...rowClickProps(open)} className="flex cursor-pointer items-start gap-2 px-4 py-2 hover:bg-neutral-50/70">
+    <li {...reorderUnitProps(order, job.id, glowClass(getFresh('detailing', job.id)))}>
+      <div {...rowClickProps(open)} className={`flex cursor-pointer items-start gap-2 py-2 pr-4 hover:bg-neutral-50/70 ${order ? 'pl-1' : 'pl-4'}`}>
+        {order && <div className="shrink-0">{order.grip}</div>}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <RowOpenButton onOpen={open} label={rowLabel(job)}>
               <span className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</span>
             </RowOpenButton>
-            {bucket && (
-              <span title={`Waiting ${days} day${days === 1 ? '' : 's'}`}>
-                <StatusBadge tone={bucket === 'critical' ? 'danger' : 'neutral'} size="sm">{days}d</StatusBadge>
-              </span>
-            )}
-            {job.replRejected && (
-              <span title="Customer rejected the replacement vehicle — re-plan this job">
-                <StatusBadge tone="warning" size="sm">Repl. rejected</StatusBadge>
-              </span>
-            )}
+            <WaitBadges job={job} />
           </div>
           <p className="truncate text-xs text-neutral-500" title={job.company ?? undefined}>{job.company || '—'}</p>
           {job.jobScope && <p className="mt-0.5 truncate text-xs text-neutral-500" title={job.jobScope}>{job.jobScope}</p>}
@@ -68,7 +85,7 @@ function WaitJobRow({ job, onJobClick, onPromote, onCancel }: { job: WaitJob; on
   );
 }
 
-function CriticalGroup({ jobs, onJobClick, onPromote, onCancel }: { jobs: WaitJob[]; onJobClick: Handler; onPromote: Handler; onCancel: Handler }) {
+function CriticalGroup({ jobs, ...handlers }: RowHandlers & { jobs: WaitJob[] }) {
   const [open, setOpen] = useState(true);
   return (
     <div className="border-b border-[var(--color-warm-border)]">
@@ -88,7 +105,7 @@ function CriticalGroup({ jobs, onJobClick, onPromote, onCancel }: { jobs: WaitJo
       </button>
       {open && (
         <ul className="divide-y divide-neutral-100">
-          {jobs.map((j) => <WaitJobRow key={j.id} job={j} onJobClick={onJobClick} onPromote={onPromote} onCancel={onCancel} />)}
+          {jobs.map((j) => <WaitJobRow key={j.id} job={j} {...handlers} />)}
         </ul>
       )}
     </div>
@@ -144,16 +161,21 @@ function emptyMessage(total: number, shown: number): string | null {
   return null;
 }
 
-/** Wait List — the one lane big enough to need search, age filters, sort and a pinned Critical group. */
-export default function WaitListSection({ jobs, onJobClick, onPromote, onCancel, openSignal = 0 }: {
+/** Wait List — the one lane big enough to need search, age filters, sort, a
+ *  pinned Critical group and a CCE-set run order (the default sort). */
+export default function WaitListSection({ jobs, onJobClick, onPromote, onCancel, openSignal = 0, runOrder: config }: {
   jobs: BacklogJob[];
   onJobClick?: (jobId: string) => void;
   onPromote?: (jobId: string) => void;
   onCancel?: (jobId: string) => void;
   openSignal?: number;
+  /** Planner context for the run order; absent = no run order. */
+  runOrder?: RailRunOrder;
 }) {
   const { collapsed, toggle } = useCollapsible(false, openSignal);
   const t = useWaitListTriage(jobs);
+  const w = useWaitListRunOrder(t, config);
+  const handlers = { onJobClick, onPromote, onCancel, rowOrder: w.rowOrder };
   const empty = emptyMessage(jobs.length, t.sorted.length);
   const badges = t.counts.critical > 0 ? (
     <span title="Jobs waiting 7 days or more"><StatusBadge tone="danger" size="sm">{t.counts.critical} critical</StatusBadge></span>
@@ -168,17 +190,18 @@ export default function WaitListSection({ jobs, onJobClick, onPromote, onCancel,
       onToggle={toggle}
     >
       {jobs.length > 0 && <TriageControls t={t} />}
+      <RunOrderA11y api={w.api} />
       {empty ? (
         <EmptyState compact bare title={empty} />
       ) : (
         <>
-          {t.critical.length > 0 && <CriticalGroup jobs={t.critical} onJobClick={onJobClick} onPromote={onPromote} onCancel={onCancel} />}
-          {t.rest.length > 0 && (
-            <ul className="divide-y divide-neutral-100">
-              {t.rest.map((j) => <WaitJobRow key={j.id} job={j} onJobClick={onJobClick} onPromote={onPromote} onCancel={onCancel} />)}
+          {w.page.critical.length > 0 && <CriticalGroup jobs={w.page.critical} {...handlers} />}
+          {w.page.rest.length > 0 && (
+            <ul data-reorder-list className="divide-y divide-neutral-100">
+              {w.page.rest.map((j) => <WaitJobRow key={j.id} job={j} {...handlers} />)}
             </ul>
           )}
-          <ListPager page={t.current} pageCount={t.pageCount} rangeStart={t.start + 1} rangeEnd={t.start + t.visibleCount} total={t.sorted.length} onPage={t.setPage} label="wait list" />
+          <ListPager page={w.page.current} pageCount={w.page.pageCount} rangeStart={w.page.start + 1} rangeEnd={w.page.start + w.page.visible.length} total={t.sorted.length} onPage={t.setPage} label="wait list" />
         </>
       )}
     </BacklogSectionShell>

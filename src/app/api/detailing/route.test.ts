@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   requirePrincipalAction: vi.fn(),
   sgMinutesOfDay: vi.fn(),
   recordFailedVisit: vi.fn(),
+  ensureLaneRankColumn: vi.fn(async () => true),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -43,6 +44,10 @@ vi.mock('@/server/fieldPermissions', () => ({
   canEditField: m.canEditField,
   canViewModule: vi.fn(async () => true),
   canCreateInModule: vi.fn(async () => true),
+}));
+vi.mock('@/server/detailing/laneRankColumn', () => ({
+  ensureLaneRankColumn: m.ensureLaneRankColumn,
+  laneRankColumnKnown: () => true,
 }));
 vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: m.syncDetailingToWorkshop }));
 vi.mock('@/server/events', () => ({
@@ -958,6 +963,40 @@ describe('PATCH /api/detailing — slot run order on move', () => {
     m.getPool.mockResolvedValue(pool);
     await PATCH(patchReq({ id: 'job-1', remarks: 'call first' }));
     expect(jobUpdate(pool.sent)!.q).not.toContain('slot_order');
+  });
+
+  it('a job moved into another lane (e.g. the Wait List) drops its section run order', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', timeSlot: 'WAITLIST' }));
+    const update = jobUpdate(pool.sent)!;
+    const slotParam = Object.entries(update.inputs).find(([, v]) => v === 'WAITLIST')![0];
+    expect(update.q).toContain('lane_rank = CASE WHEN');
+    expect(update.q).toContain(`ISNULL(@${slotParam}, '')`);
+    expect(update.q).toContain('THEN fc_detailing_jobs.lane_rank ELSE NULL END');
+  });
+
+  it('entering Ready to return compares the section by status', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', status: 'READY_RETURN' }));
+    const update = jobUpdate(pool.sent)!;
+    const statusParam = Object.entries(update.inputs).find(([, v]) => v === 'READY_RETURN')![0];
+    expect(update.q).toContain(`UPPER(ISNULL(@${statusParam}, '')) IN ('READY_RETURN', 'COMPLETED') THEN 'RTR'`);
+  });
+
+  it('leaves lane_rank alone on edits that cannot change the section, and when the column is missing', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', remarks: 'call first' }));
+    expect(jobUpdate(pool.sent)!.q).not.toContain('lane_rank');
+
+    m.ensureLaneRankColumn.mockResolvedValueOnce(false);
+    const pool2 = recordingPool();
+    m.getPool.mockResolvedValue(pool2);
+    const res = await PATCH(patchReq({ id: 'job-1', timeSlot: 'TEST_DRIVE' }));
+    expect(res.status).toBe(200);
+    expect(jobUpdate(pool2.sent)!.q).not.toContain('lane_rank');
   });
 
   it('GET orders each slot by slot_order with a stable tiebreak', async () => {

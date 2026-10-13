@@ -17,6 +17,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { laneRankMoveSet } from '@/server/detailing/laneOrder';
 import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
@@ -87,6 +88,8 @@ export async function POST(
 
     // Re-check CANCELLED in the WHERE so two CCEs pressing Reopen at once
     // can't both claim the transition.
+    // Lands at the bottom of the Wait List's unranked block.
+    const rankSet = await laneRankMoveSet({ slot: '@slot', status: '@status' });
     const updated = await pool.request()
       .input('id', sql.VarChar(100), id)
       .input('status', sql.NVarChar(50), REOPEN_STATUS)
@@ -96,7 +99,7 @@ export async function POST(
       .query(`
         UPDATE fc_detailing_jobs
         SET status = @status, time_slot = @slot, job_date = @d,
-            slot_order = @ord, updated_at = GETDATE()
+            slot_order = @ord${rankSet}, updated_at = GETDATE()
         WHERE id = @id AND status = 'CANCELLED'
       `);
     if (updated.rowsAffected[0] === 0) {

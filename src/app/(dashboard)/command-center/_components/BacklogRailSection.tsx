@@ -38,6 +38,8 @@ interface BacklogRailSectionProps {
   onPromote: (job: WaitlistJob) => void;
   /** The board's Job PIC filter ('' = everyone) — applied to every backlog list. */
   picFilter?: string;
+  /** The board's search ('' = none) — it filters the board's lane lists. */
+  search?: string;
 }
 
 /** Keep only rows whose PIC matches the board filter (same rule as the board query). */
@@ -64,6 +66,7 @@ export default function BacklogRailSection({
   openSignal,
   onPromote,
   picFilter = '',
+  search = '',
 }: BacklogRailSectionProps) {
   const queryClient = useQueryClient();
   // Wait List cancel target (job id) — the reason dialog is open while set.
@@ -183,6 +186,7 @@ export default function BacklogRailSection({
         replacementVehicle: w.replacementVehicle,
         waitingSince: w.jobDate,
         replRejected: w.replRejected,
+        laneRank: w.laneRank ?? null,
       }))}
       // Toggle, matching a slot row: a second click closes the panel.
       onJobClick={(id) => setExpandedId(expandedId === id ? null : id)}
@@ -190,6 +194,7 @@ export default function BacklogRailSection({
       openSignal={openSignal}
       onCancel={cancelWaitlistJob}
       onPromote={promote}
+      runOrder={{ date, boardFiltered: Boolean(picFilter.trim() || search.trim()), picFiltered: Boolean(picFilter.trim()) }}
     />
     {cancelTarget && (
       <ReasonDialog
