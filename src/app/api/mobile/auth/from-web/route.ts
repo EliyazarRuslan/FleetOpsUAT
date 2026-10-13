@@ -1,4 +1,4 @@
-import { getLinkedWebAccount } from '@/server/sessionAccount';
+import { canAccessMobileApp, getLinkedWebAccount } from '@/server/sessionAccount';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { signMobileToken } from '@/lib/mobile-auth';
@@ -74,7 +74,13 @@ export async function GET(request: NextRequest) {
 
     const linkedAccount = await getLinkedWebAccount(email);
     const existingMobile = await db.mobileUser.findUnique({ where: { email } });
-    if ((linkedAccount && linkedAccount.status !== 'active') || (existingMobile && !existingMobile.active)) {
+    if (!linkedAccount || !canAccessMobileApp(linkedAccount)) {
+      return NextResponse.json(
+        { success: false, error: 'Your web role is not authorized for mobile access' },
+        { status: 403 },
+      );
+    }
+    if (existingMobile && !existingMobile.active) {
       return NextResponse.json({ success: false, error: 'Account disabled' }, { status: 401 });
     }
 

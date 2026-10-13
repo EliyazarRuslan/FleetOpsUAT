@@ -45,3 +45,21 @@ export function currentMobileRole(account: SessionAccount | null, mobileRole: st
   if (roles.includes('branch_manager')) return 'branch_manager';
   return ['super_admin', 'branch_manager'].includes(mobileRole) ? 'FIELD_OFFICER' : mobileRole;
 }
+
+const MOBILE_WEB_ROLES = new Set([
+  'ccr',
+  'srt',
+  'driver',
+  'recovery_team',
+  'inspector',
+  'super_admin',
+  'branch_manager',
+]);
+
+/** Web-linked accounts are deny-by-default for the mobile application. */
+export function canAccessMobileApp(account: SessionAccount): boolean {
+  return (
+    account.status === 'active' &&
+    parseRolesCsv(account.roles, account.role).some((role) => MOBILE_WEB_ROLES.has(role))
+  );
+}

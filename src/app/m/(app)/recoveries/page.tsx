@@ -45,6 +45,37 @@ const TABS: { value: RecoveryTab; label: string }[] = [
   { value: 'completed', label: 'Completed' },
 ];
 
+const leadSheetSubtitle = (isLead: boolean): string =>
+  isLead ? 'No. 1 SRT — decide what happens with this job' : 'Decide what happens with this job';
+
+/** Toast after a decision-sheet action; anything unlisted = pending replacement. */
+const LEAD_ACTION_TOAST: Partial<Record<string, string>> = {
+  CANCEL: 'Job cancelled',
+  PEND: 'Job pended',
+  RETURN_POOL: 'Job returned to the pool',
+};
+
+/** Pool ordering: mine → unclaimed → taken; urgent first inside each band; newest first. */
+function sortPool(list: readonly RecoveryListItem[]): RecoveryListItem[] {
+  const band = (r: RecoveryListItem) => (r.mine ? 0 : !r.assigneeName ? 1 : 2);
+  const urgent = (r: RecoveryListItem) => (r.urgency?.toUpperCase() === 'URGENT' ? 0 : 1);
+  return [...list].sort(
+    (a, b) => band(a) - band(b) || urgent(a) - urgent(b) || b.reportedAt.localeCompare(a.reportedAt),
+  );
+}
+
+/**
+ * What a tap on a pool row does: rostered SRTs (No. 1–3) get the decision
+ * sheet for active breakdowns; the holder gets their member sheet; anyone
+ * else reviews read-only. Accidents and completed cases open directly.
+ */
+function recoveryTapAction(r: RecoveryListItem, tab: RecoveryTab, canDecide: boolean): 'decide' | 'member' | 'review' | 'open' {
+  const isBreakdown = (r.incidentType ?? 'BREAKDOWN').toUpperCase() !== 'ACCIDENT';
+  if (tab !== 'active' || !isBreakdown) return 'open';
+  if (canDecide) return 'decide';
+  return r.mine ? 'member' : 'review';
+}
+
 /**
  * Recoveries — mirrors the Jobs (Detailing) screen: stat tiles, an
  * Active/Completed segmented control and a flat card list.
@@ -91,6 +122,9 @@ export default function RecoveriesPage() {
     staleTime: 5 * 60 * 1000,
   });
   const isLead = srtLeadQuery.data?.isMe === true;
+  const mySlot = srtLeadQuery.data?.mySlot ?? null;
+  // No. 1, No. 2, and No. 3 share the decision sheet. Accept must not claim first.
+  const canDecide = srtLeadQuery.data?.canDispatch === true;
   const weekLead = srtLeadQuery.data?.lead ?? null;
   const [assignTarget, setAssignTarget] = useState<RecoveryListItem | null>(null);
   const [leadTarget, setLeadTarget] = useState<RecoveryListItem | null>(null);
@@ -128,57 +162,55 @@ export default function RecoveriesPage() {
     [router],
   );
 
-  // No. 1 SRT: tapping a breakdown card opens the decision sheet (assign /
-  // proceed / pend / cancel). The assigned SRT gets open-or-return. Unclaimed
-  // or another SRT's job opens in review — view only; claim via Accept Job on
-  // the row (any rostered SRT — first accept wins).
+  // No. 1, No. 2, and No. 3: every active breakdown opens the decision sheet
+  // (Review / Assign / Proceeding / Pend / Cancel). Accept does not claim
+  // the job — Proceeding does. An SRT who is not rostered today still claims
+  // from the row, or opens someone else's job in review.
   const openRecovery = useCallback(
     (r: RecoveryListItem) => {
-      const isBreakdown = (r.incidentType ?? 'BREAKDOWN').toUpperCase() !== 'ACCIDENT';
-      if (tab === 'active' && isBreakdown) {
-        if (isLead) {
-          setLeadTarget(r);
-          return;
-        }
-        if (r.mine) {
-          setMemberTarget(r);
-          return;
-        }
-        navigateToRecovery(r, { review: true });
-        return;
-      }
-      navigateToRecovery(r);
+      const action = recoveryTapAction(r, tab, canDecide);
+      if (action === 'decide') setLeadTarget(r);
+      else if (action === 'member') setMemberTarget(r);
+      else navigateToRecovery(r, action === 'review' ? { review: true } : undefined);
     },
-    [tab, isLead, navigateToRecovery],
+    [tab, canDecide, navigateToRecovery],
   );
 
-  /** Shared-pool Accept — any SRT. After claim, open the form to work it. */
+  /** Off-roster Accept still claims immediately. Rostered SRTs get the sheet. */
   const acceptCase = acceptMutation.mutate;
   const handleAccept = useCallback(
     (caseId: string) => {
       const target = (activeQuery.data ?? []).find((r) => r.id === caseId);
+      if (target && canDecide) {
+        setLeadTarget(target);
+        return;
+      }
       acceptCase(caseId, {
         onSuccess: () => {
           if (target) navigateToRecovery(target);
         },
       });
     },
-    [activeQuery.data, acceptCase, navigateToRecovery],
+    [activeQuery.data, acceptCase, navigateToRecovery, canDecide],
   );
 
+  /** Decision sheet → Proceeding: claim (unless already mine), then open the form. */
+  const proceedWithLead = useCallback(() => {
+    if (!leadTarget) return;
+    const target = leadTarget;
+    const open = () => {
+      setLeadTarget(null);
+      navigateToRecovery(target);
+    };
+    if (target.mine) open();
+    else acceptCase(target.id, { onSuccess: open });
+  }, [leadTarget, acceptCase, navigateToRecovery]);
+
   // Pool ordering: mine → unclaimed → taken; urgent first inside each band.
-  const displayed = useMemo(() => {
-    const list = current.data ?? [];
-    if (tab === 'completed') return list;
-    const band = (r: RecoveryListItem) => (r.mine ? 0 : !r.assigneeName ? 1 : 2);
-    const urgent = (r: RecoveryListItem) => (r.urgency?.toUpperCase() === 'URGENT' ? 0 : 1);
-    return [...list].sort(
-      (a, b) =>
-        band(a) - band(b) ||
-        urgent(a) - urgent(b) ||
-        b.reportedAt.localeCompare(a.reportedAt),
-    );
-  }, [current.data, tab]);
+  const displayed = useMemo(
+    () => (tab === 'completed' ? current.data ?? [] : sortPool(current.data ?? [])),
+    [current.data, tab],
+  );
 
   if (current.isError && current.error instanceof MobileApiError && current.error.status === 401) {
     handleLogout();
@@ -210,6 +242,8 @@ export default function RecoveriesPage() {
 
       <RecoveriesToolbar
         isLead={isLead}
+        mySlot={mySlot}
+        canDecide={canDecide}
         activeCount={activeQuery.data?.length}
         completedCount={completedQuery.data?.length}
         pending={pending}
@@ -227,39 +261,19 @@ export default function RecoveriesPage() {
         onAccept={handleAccept}
       />
 
-      {/* No. 1 SRT decision sheet — assign / proceed / pend / cancel */}
+      {/* No. 1 / 2 / 3 decision sheet — review / assign / proceed / pend / cancel */}
       <LeadActionsSheet
         recovery={leadTarget}
+        subtitle={leadSheetSubtitle(isLead)}
         onClose={() => setLeadTarget(null)}
         onAssign={() => setAssignTarget(leadTarget)}
         onReview={() => {
           if (leadTarget) navigateToRecovery(leadTarget, { review: true });
         }}
         proceeding={leadTarget != null && acceptingId === leadTarget.id}
-        onProceed={() => {
-          if (!leadTarget) return;
-          const target = leadTarget;
-          // Already mine (or Proceeding re-tapped): straight to the form.
-          if (target.mine) {
-            setLeadTarget(null);
-            navigateToRecovery(target);
-            return;
-          }
-          acceptMutation.mutate(target.id, {
-            onSuccess: () => {
-              setLeadTarget(null);
-              navigateToRecovery(target);
-            },
-          });
-        }}
+        onProceed={proceedWithLead}
         onActionDone={(action) => {
-          toast.success(
-            action === 'CANCEL'
-              ? 'Job cancelled'
-              : action === 'PEND'
-                ? 'Job pended'
-                : 'Job marked pending replacement',
-          );
+          toast.success(LEAD_ACTION_TOAST[action] ?? 'Job marked pending replacement');
           void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
           void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
         }}
@@ -273,8 +287,8 @@ export default function RecoveriesPage() {
         onOpenJob={() => {
           if (memberTarget) navigateToRecovery(memberTarget);
         }}
-        onReturned={(leadName) => {
-          toast.success(`Job returned to ${leadName}`);
+        onReturned={() => {
+          toast.success('Job returned to the pool');
           void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
           void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
         }}
@@ -300,6 +314,8 @@ export default function RecoveriesPage() {
 
 function RecoveriesToolbar({
   isLead,
+  mySlot,
+  canDecide,
   activeCount,
   completedCount,
   pending,
@@ -308,6 +324,8 @@ function RecoveriesToolbar({
   onReport,
 }: {
   isLead: boolean;
+  mySlot: 1 | 2 | 3 | null;
+  canDecide: boolean;
   activeCount: number | undefined;
   completedCount: number | undefined;
   pending: number;
@@ -315,13 +333,14 @@ function RecoveriesToolbar({
   onTab: (tab: RecoveryTab) => void;
   onReport: () => void;
 }) {
+  const slotLabel = isLead ? 1 : mySlot;
   return (
     <>
-      {isLead && (
+      {canDecide && slotLabel != null && (
         <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
-          <span aria-hidden className="text-sm">👑</span>
+          {isLead && <span aria-hidden className="text-sm">👑</span>}
           <p className="text-xs font-semibold text-[var(--color-primary-dark,#b47500)]">
-            You are No. 1 SRT today — tap a breakdown job to assign, pend or cancel it.
+            You are No. {slotLabel} SRT today — tap a breakdown job to review, assign, or proceed.
           </p>
         </div>
       )}

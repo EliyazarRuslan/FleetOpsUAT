@@ -9,6 +9,7 @@ import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import { nextJobRef, type JobRefPrefix } from '@/server/detailing/jobRef';
 import { needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
 import { canonicalExternalPublicHost } from '@/lib/sso-redirect';
+import { stampCcrOnDetailingJob } from '@/server/detailing/stampCcrAssignment';
 import type { Role } from '@/types/auth';
 
 const ALLOWED_ROLES: Role[] = [
@@ -29,6 +30,8 @@ const linkSchema = z.object({
   // in the mobile webapp (fc_mobile_dispatches). Optional: free-typed names
   // (not in the roster) skip mobile scoping and just get the WhatsApp link.
   runnerUserId: z.number().int().positive().optional(),
+  /** Workshop visit number to pin this CCR onto (planner pair.seq). */
+  pairSeq: z.number().int().min(1).max(99).optional(),
   // PIN is being phased out of the dispatch flow. When absent, the token is
   // minted with a NULL pin_hash and verified by token alone.
   pin: z
@@ -90,7 +93,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const { jobId, jobType, runnerName, runnerPhone, runnerUserId, pin: suppliedPin } = parsed.data;
+    const { jobId, jobType, runnerName, runnerPhone, runnerUserId, pin: suppliedPin, pairSeq } = parsed.data;
 
     const pool = await getPool();
 
@@ -240,6 +243,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // assignment into fc_mobile_dispatches so only they (and admins) see it.
     // Best-effort — never fail the link if the runner has no resolvable mobile
     // identity (e.g. free-typed name, or email missing).
+    let runnerEmail: string | null = null;
     if (runnerUserId) {
       try {
         const db = getDb();
@@ -252,6 +256,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         const email = webUserRes.recordset[0]?.email?.trim().toLowerCase();
         const fullName = webUserRes.recordset[0]?.full_name?.trim() || null;
         if (email && email.includes('@')) {
+          runnerEmail = email;
           const mobileUser = await db.mobileUser.upsert({
             where: { email },
             // Keep the mobile display name in step with the web full name when
@@ -274,6 +279,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         }
       } catch (dispatchErr) {
         console.error('[runner link] mobile dispatch mirror failed:', dispatchErr);
+      }
+    }
+
+    // Pin the CCR onto the workshop pair here. The planner also writes the
+    // same JSON via PATCH, but that path is a field-edit and can 403 or lose
+    // a race — this job then has a WhatsApp link and no chip.
+    if (jobType === 'DETAILING' && pairSeq && runnerName?.trim()) {
+      try {
+        const stamped = await stampCcrOnDetailingJob({
+          jobId,
+          pairSeq,
+          runnerName: runnerName.trim(),
+          runnerEmail,
+        });
+        if (!stamped) console.error('[runner link] CCR stamp: no matching visit', { jobId, pairSeq });
+      } catch (stampErr) {
+        console.error('[runner link] CCR stamp failed:', stampErr);
       }
     }
 

@@ -45,6 +45,7 @@ export default function JobSendToRunnerModal({ target, handleSave, onClose }: Jo
       defaultAddress={job.address}
       company={job.company}
       jobScope={scope ?? job.jobScope}
+      pairSeq={pairSeq}
       onClose={onClose}
       onAssigned={(runnerName, runnerEmail) => {
         if (pairIndex == null) return;

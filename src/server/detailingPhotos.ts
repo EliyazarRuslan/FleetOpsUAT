@@ -149,7 +149,8 @@ export async function appendVisitPhotos(
  * Merge new Vehicle Checklist photo URLs into fc_detailing_jobs.checklist_photos
  * (read-modify-write per category: append, dedupe, cap at
  * {@link MAX_CHECKLIST_PHOTOS}). Callers merge the same URLs into photo_urls
- * separately — this column only carries the Front/Back/OBU categorization.
+ * separately (use {@link flattenChecklistPhotoUrls} so Replacement is included)
+ * — this column only carries the Front/Back/Dashboard/Replacement categorization.
  *
  * Returns false when the job row doesn't exist, true otherwise.
  */

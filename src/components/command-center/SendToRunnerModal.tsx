@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
@@ -21,6 +22,8 @@ interface Props {
   defaultAddress?: string | null;
   company?: string | null;
   jobScope?: string | null;
+  /** Workshop visit number — the server pins the CCR onto this pair. */
+  pairSeq?: number | null;
   onAssigned?: (runnerName: string, runnerEmail: string | null) => void;
   onClose: () => void;
 }
@@ -93,9 +96,11 @@ export default function SendToRunnerModal({
   defaultAddress,
   company,
   jobScope,
+  pairSeq,
   onAssigned,
   onClose,
 }: Props) {
+  const queryClient = useQueryClient();
   // Breakdown handoffs go to the SRT crew only; detailing keeps the full
   // CCR/SRT roster. Drives the roster filter and every label below.
   const isBreakdown = jobType === 'BREAKDOWN';
@@ -121,6 +126,7 @@ export default function SendToRunnerModal({
         runnerName: name,
         runnerPhone: runnerPhone.trim(),
         ...(runnerUserId ? { runnerUserId } : {}),
+        ...(pairSeq ? { pairSeq } : {}),
       });
       const message = handoffMessage({ vehicleNumber, defaultTimeSlot, defaultAddress, company, jobScope }, url, jobRef);
       // No phone in the wa.me URL: WhatsApp opens its chat picker so the
@@ -128,6 +134,8 @@ export default function SendToRunnerModal({
       window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
       toast.success(`Link sent to ${name}`);
       onAssigned?.(name, runnerEmail);
+      void queryClient.invalidateQueries({ queryKey: ['detailing'] });
+      void queryClient.invalidateQueries({ queryKey: ['detailing-job'] });
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to send runner link';

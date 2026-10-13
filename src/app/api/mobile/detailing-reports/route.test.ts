@@ -55,9 +55,12 @@ vi.mock('@/server/geocode', () => ({ recordGeocodedPing: m.recordGeocodedPing })
 vi.mock('@/server/detailingPhotos', () => ({
   mergeDetailingJobPhotoUrls: vi.fn(),
   appendVisitPhotos: vi.fn(),
+  mergeChecklistPhotos: vi.fn(),
 }));
 
-import { POST, __resetVepColumnsCache, __resetAmendmentColumnsCache } from './route';
+import { __resetVepColumnsCache } from '@/server/mobile/reportVepColumns';
+import { __resetAmendmentColumnsCache } from '@/server/mobile/reportAmendmentColumns';
+import { POST } from './route';
 
 /** Pool that answers every SELECT with `rows` (empty recordset by default). */
 function makePool(rows: Record<string, unknown>[] = []) {

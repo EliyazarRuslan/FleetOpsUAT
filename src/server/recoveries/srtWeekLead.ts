@@ -15,8 +15,10 @@ import { slotsForDate } from '@/server/breakdownRoster/slots';
  *  2. Manual nomination (`fc_srt_week_leads`, one row per Monday-start week)
  *     — the CCE fallback for dates with no roster Main.
  *
- * Only the No. 1 may assign / pend / cancel. Other SRTs may open a job to
- * read it; that open must not start the job.
+ * Anyone on today's roster (No. 1, 2, or 3) may assign / pend / cancel from
+ * the decision sheet. `isMe` stays No. 1 only — that chip and banner. An SRT
+ * who is not rostered today may open a job to read it; that open must not
+ * start the job.
  */
 
 /** SQL fragment — role name is a constant, never user input. */
@@ -54,7 +56,7 @@ export interface LeadAccess {
   lead: SrtWeekLead | null;
   /** Caller is the No. 1 this week (roster Main, or manual nominee). */
   isMe: boolean;
-  /** Same as isMe — only No. 1 may assign / pend / cancel. */
+  /** No. 1, a rostered standby (No. 2 / No. 3), or the manual nominee. */
   canDispatch: boolean;
   /** Where `lead` came from; null when nobody is lead. */
   source: LeadSource | null;
@@ -271,8 +273,8 @@ export function slotOfCaller(roster: RosterSlotsToday | null, caller: CallerIden
 }
 
 /**
- * Who may assign / pend / cancel: only the No. 1 (id or email). Roster Main
- * wins; the manual nomination applies only when today has no roster Main.
+ * Who may assign / pend / cancel: anyone on today's roster (No. 1, 2, or 3),
+ * or the manual nominee when the roster has no Main. `isMe` stays No. 1 only.
  */
 export async function resolveLeadAccess(caller: CallerIdentity): Promise<LeadAccess> {
   const today = todaySg();
@@ -280,13 +282,14 @@ export async function resolveLeadAccess(caller: CallerIdentity): Promise<LeadAcc
   const rosterLead = roster ? leadFromRoster(roster) : null;
   const lead = rosterLead ?? (await getManualWeekLead(mondayOfIso(today)));
   const isMe = lead != null && isNominatedLead(lead, caller);
+  const mySlot = slotOfCaller(roster, caller);
   return {
     lead,
     isMe,
-    canDispatch: isMe,
+    canDispatch: isMe || mySlot != null,
     source: lead ? (rosterLead ? 'roster' : 'manual') : null,
     slots: slotsOf(roster),
     dutyWeekStart: roster?.dutyWeekStart ?? dutyWeekStart(today),
-    mySlot: slotOfCaller(roster, caller),
+    mySlot,
   };
 }

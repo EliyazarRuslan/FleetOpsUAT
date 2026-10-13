@@ -10,12 +10,15 @@ import {
   type OvertimeColumns,
 } from '@/lib/overtime';
 import { overtimeShape } from '@/lib/overtimeSchema';
+import { flattenChecklistPhotoUrls } from '@/lib/detailingChecklist';
 import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { getDetailingLock } from '@/server/mobile/completionLock';
 import { createDetailingReport, findDetailingReport, completeDetailingDispatch, type DetailingExecutor } from '@/server/mobile/detailingReportStore';
 import { splitExpenseClaims, type FiledExpenseRow } from '@/server/mobile/expenseClaimSplit';
+import { hasVepColumns } from '@/server/mobile/reportVepColumns';
+import { hasAmendmentColumns } from '@/server/mobile/reportAmendmentColumns';
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
 import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
 import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
@@ -47,8 +50,8 @@ const optionalDateString = z
   .optional()
   .transform((v) => (v ? v : undefined));
 
-export const WORKSHOP_NAME_MESSAGE = 'Enter the workshop the vehicle was sent to.';
-export const TOW_VENDOR_MESSAGE = 'Enter the vendor the recovery was outsourced to.';
+const WORKSHOP_NAME_MESSAGE = 'Enter the workshop the vehicle was sent to.';
+const TOW_VENDOR_MESSAGE = 'Enter the vendor the recovery was outsourced to.';
 
 const reportSchema = z.object({
   // Linkage
@@ -199,65 +202,6 @@ const OVERTIME_UPDATE_SETS =
  * claim finance has already actioned is left untouched and logged; the
  * unique index rules out a second row.
  */
-const VEP_COLUMNS = ['vep_number', 'replacement_vep_number', 'replacement_fuel_type'] as const;
-let vepColumnsReady: boolean | null = null;
-
-/** Test hook — the column check is cached per process. */
-export function __resetVepColumnsCache(): void {
-  vepColumnsReady = null;
-}
-
-/**
- * True once scripts/add-report-vep-columns.ts has run. Checked once per
- * process; while false the VEP / replacement-fuel keys are dropped from the
- * report so submissions keep filing.
- */
-async function hasVepColumns(pool: DetailingExecutor): Promise<boolean> {
-  if (vepColumnsReady != null) return vepColumnsReady;
-  const res = await pool.request().query<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM sys.columns
-     WHERE object_id = OBJECT_ID('detailing_reports')
-       AND name IN ('vep_number', 'replacement_vep_number', 'replacement_fuel_type')`,
-  );
-  vepColumnsReady = Number(res.recordset[0]?.n ?? 0) === VEP_COLUMNS.length;
-  if (!vepColumnsReady) {
-    console.error(
-      '[detailing-reports] VEP columns missing — run scripts/add-report-vep-columns.ts; VEP / replacement fuel type not stored',
-    );
-  }
-  return vepColumnsReady;
-}
-
-let amendmentColumnsReady: boolean | null = null;
-
-/** Test hook — the column check is cached per process. */
-export function __resetAmendmentColumnsCache(): void {
-  amendmentColumnsReady = null;
-}
-
-/**
- * True once scripts/add-claim-amendments.ts has run. Checked once per
- * process; while false the claim mirror omits the amendment columns, the
- * totals ignore the (absent) superseded predicate and visitSeq is dropped
- * from the report so submissions keep filing.
- */
-async function hasAmendmentColumns(pool: DetailingExecutor): Promise<boolean> {
-  if (amendmentColumnsReady != null) return amendmentColumnsReady;
-  const res = await pool.request().query<{ ready: number }>(
-    `SELECT CASE
-       WHEN COL_LENGTH('fc_runner_submissions', 'amendment_count') IS NOT NULL
-        AND COL_LENGTH('detailing_reports', 'visit_seq') IS NOT NULL
-       THEN 1 ELSE 0 END AS ready`,
-  );
-  amendmentColumnsReady = Number(res.recordset[0]?.ready ?? 0) === 1;
-  if (!amendmentColumnsReady) {
-    console.error(
-      '[detailing-reports] claim amendment columns missing — run scripts/add-claim-amendments.ts; visit seq and amendment chain not stored',
-    );
-  }
-  return amendmentColumnsReady;
-}
-
 /** Auto-row cleanup fragments gated on hasAmendmentColumns(). Fixed literals. */
 const AUTO_CLEANUP_SUPERSEDED = ' AND superseded_at IS NULL';
 const AUTO_CLEANUP_VISIT_SCOPE = ' AND (visit_seq IS NULL OR visit_seq = @visit_seq)';
@@ -721,11 +665,10 @@ async function submitReport(
     }
 
     // Vehicle Checklist shots: categorization in checklist_photos, URLs
-    // also merged into photo_urls so grids/counts stay one source of truth.
+    // also merged into photo_urls (incl. replacement) so grids/counts stay
+    // one source of truth.
     const checklist = data.checklistPhotos;
-    const checklistUrls = checklist
-      ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
-      : [];
+    const checklistUrls = flattenChecklistPhotoUrls(checklist);
     if (checklist && checklistUrls.length > 0) {
       await mergeChecklistPhotos(data.detailingJobId, checklist, pool);
       await mergeDetailingJobPhotoUrls(data.detailingJobId, checklistUrls, pool);

@@ -35,4 +35,21 @@ describe('getClientIp', () => {
   it('trims X-Real-IP', () => {
     expect(getClientIp(req({ 'x-real-ip': ' 198.51.100.7 ' }))).toBe('198.51.100.7');
   });
+
+  it('removes an IIS source port from an IPv4 proxy value', () => {
+    expect(getClientIp(req({ 'x-forwarded-for': '10.242.5.9:50769' }))).toBe('10.242.5.9');
+    expect(getClientIp(req({ 'x-real-ip': '10.10.0.68:59763' }))).toBe('10.10.0.68');
+  });
+
+  it('normalizes bracketed IPv6 proxy values with ports', () => {
+    expect(getClientIp(req({ 'x-forwarded-for': '[2001:db8::1]:443' }))).toBe('2001:db8::1');
+  });
+
+  it('preserves a raw IPv6 address', () => {
+    expect(getClientIp(req({ 'x-real-ip': '2001:db8::1' }))).toBe('2001:db8::1');
+  });
+
+  it("groups malformed proxy values under 'unknown'", () => {
+    expect(getClientIp(req({ 'x-forwarded-for': 'attacker-controlled' }))).toBe('unknown');
+  });
 });

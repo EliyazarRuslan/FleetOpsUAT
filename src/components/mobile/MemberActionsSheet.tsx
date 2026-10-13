@@ -11,24 +11,22 @@ import { cn } from '@/lib/utils';
 
 interface MemberActionsSheetProps {
   recovery: RecoveryDto | null;
-  /** The week's "Nombor 1 SRT" — where a hand-back goes. Null = none nominated. */
+  /** Kept so existing callers still type-check. Return goes to the pool. */
   lead: { name: string; mobileUserId: string } | null;
   onClose: () => void;
   /** Open the job form and work it. */
   onOpenJob: () => void;
-  /** Fired after the hand-back lands — parent toasts + refreshes. */
-  onReturned: (leadName: string) => void;
+  /** Fired after the job is back in the open pool — parent toasts + refreshes. */
+  onReturned: () => void;
 }
 
 /**
- * No. 2/3 SRT decision sheet — opens when a non-lead SRT taps a breakdown
- * card they hold. Two calls: open the job and work it, or hand it back to
- * the No. 1 SRT with the reason they cannot perform it (RECOVERY_RETURNED
- * on the job's Journey; the No. 1 decides what happens next).
+ * Opens when an SRT taps a breakdown they hold and they are not on today's
+ * roster sheet. Two calls: open the job, or put it back in the open pool
+ * with a reason so any of No. 1 / No. 2 / No. 3 can take it.
  */
 export default function MemberActionsSheet({
   recovery,
-  lead,
   onClose,
   onOpenJob,
   onReturned,
@@ -39,10 +37,10 @@ export default function MemberActionsSheet({
 
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- parent owns the cache: onReturned invalidates ['mobile-recoveries'] + ['mobile-assignments'] on the Recoveries page
   const { mutate: returnJob, isPending } = useMutation({
-    mutationFn: (payload: { mobileUserId: string; reason: string }) =>
-      mobileApi.post(`/api/mobile/recoveries/${recovery?.id}/assign`, payload),
+    mutationFn: (payload: { reason: string }) =>
+      mobileApi.post(`/api/mobile/recoveries/${recovery?.id}/release`, payload),
     onSuccess: () => {
-      onReturned(lead?.name ?? 'No. 1 SRT');
+      onReturned();
       handleClose();
     },
     onError: (err: unknown) => {
@@ -71,7 +69,7 @@ export default function MemberActionsSheet({
         <div>
           <p className="text-base font-semibold text-neutral-900">{title}</p>
           <p className="mt-0.5 text-xs text-neutral-500">
-            Your job — open it, or return it to the No. 1 SRT
+            Your job — open it, or return it to the pool
           </p>
         </div>
       }
@@ -124,14 +122,9 @@ export default function MemberActionsSheet({
               }}
             />
             <ActionRow
-              label="Cannot perform"
-              hint={
-                lead
-                  ? `Return the job to ${lead.name} (No. 1 SRT) with a reason`
-                  : 'No No. 1 SRT nominated this week — ask the CCE to set one'
-              }
+              label="Return to pool"
+              hint="Put it back so any of No. 1, No. 2, or No. 3 can take it"
               tone="danger"
-              disabled={!lead}
               onClick={() => setReturning(true)}
             />
           </div>
@@ -171,14 +164,13 @@ export default function MemberActionsSheet({
                 className="flex-1"
                 type="button"
                 loading={isPending}
-                disabled={isPending || !lead || reason.trim().length === 0}
+                disabled={isPending || reason.trim().length === 0}
                 onClick={() => {
-                  if (!lead) return;
                   setServerError(null);
-                  returnJob({ mobileUserId: lead.mobileUserId, reason: reason.trim() });
+                  returnJob({ reason: reason.trim() });
                 }}
               >
-                Return to No. 1
+                Return to pool
               </Button>
             </div>
           </div>

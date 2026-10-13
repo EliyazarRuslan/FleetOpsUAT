@@ -16,6 +16,8 @@ interface VehicleNotesCardProps {
 
 /** Right card (2/5): replacement vehicle, notes, attachments. */
 export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowReplHistory }: VehicleNotesCardProps) {
+  // GET /api/detailing already unions photo_urls + visit + checklist (incl.
+  // replacement) into photoUrls — see mapJobRow.
   const photoUrls = j.photoUrls ?? [];
   return (
     <div className="rounded-lg border border-neutral-200 overflow-hidden lg:col-span-2">

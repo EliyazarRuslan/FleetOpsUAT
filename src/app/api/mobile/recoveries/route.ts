@@ -8,8 +8,13 @@ import { todaySg } from '@/lib/sgTime';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { nextJobRef } from '@/server/detailing/jobRef';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
+import { reportedAtIso } from '@/server/sla/recoveryIdle';
 import { ensureHoldColumns } from '@/server/recoveries/breakdownHold';
 import { recordJobAction } from '@/server/detailing/jobActions';
+import {
+  canViewMobileRecoveryPool,
+  resolveMobileCallerWebUser,
+} from '@/server/mobile/resolveCallerWebUser';
 
 /**
  * GET /api/mobile/recoveries
@@ -91,6 +96,14 @@ export async function GET(request: NextRequest) {
         { status: 401 },
       );
     }
+    const pool = await getReadPool();
+    const callerWebUser = await resolveMobileCallerWebUser(pool, mobileUser.email);
+    if (!callerWebUser || !canViewMobileRecoveryPool(callerWebUser)) {
+      return NextResponse.json(
+        { success: false, error: 'Not authorized to view the recovery pool' },
+        { status: 403 },
+      );
+    }
 
     // Shared pool — every CCR/SRT sees every open breakdown/accident case.
     // Ownership rides along: the latest active dispatch names the holder
@@ -110,7 +123,6 @@ export async function GET(request: NextRequest) {
          AND (bc.status = 'RESOLVED' OR (bc.status NOT IN ('RESOLVED', 'CANCELLED') AND (${srtDone} OR dj.workshop_scopes IS NOT NULL)))`
       : `bc.status NOT IN ('RESOLVED', 'CANCELLED') AND (dj.status IS NULL OR NOT ${srtDone})`;
     await ensureHoldColumns();
-    const pool = await getReadPool();
     const result = await pool
       .request()
       .input('me', sql.NVarChar(100), mobileUser.id)
@@ -182,10 +194,7 @@ export async function GET(request: NextRequest) {
       severity: r.severity ?? 'NORMAL',
       status: r.status,
       towRequired: r.tow_required === true || r.tow_required === 1,
-      reportedAt:
-        r.reported_at instanceof Date
-          ? r.reported_at.toISOString()
-          : new Date(r.reported_at).toISOString(),
+      reportedAt: reportedAtIso(r.reported_at),
       recoveryStatus: r.recovery_status ?? null,
       holdStatus: r.hold_status ?? null,
       holdReason: r.hold_reason ?? null,

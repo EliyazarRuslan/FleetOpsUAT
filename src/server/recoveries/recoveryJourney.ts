@@ -123,3 +123,49 @@ export async function stampRecoveryPair(
   // Scope row just changed hands.
   pushJobUpdated({ id: jobId });
 }
+
+/**
+ * Clear the SRT stamp on the original recovery pair so a job returned to
+ * the open pool no longer shows the previous holder on the board.
+ */
+export async function clearRecoveryPair(caseId: string): Promise<void> {
+  const jobId = await sourceJobIdOf(caseId);
+  if (!jobId) return;
+
+  const pool = await getPool();
+  const jobRow = await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .query<{ workshop_scopes: string | null }>(
+      'SELECT workshop_scopes FROM fc_detailing_jobs WHERE id = @id',
+    );
+  if (jobRow.recordset.length === 0) return;
+
+  const pairs: WorkshopScopePair[] = withPairSeqs(
+    normalizeWorkshopScopes(jobRow.recordset[0].workshop_scopes),
+  );
+  if (pairs.length === 0) return;
+
+  const originalSeq = Math.min(...pairs.map((p) => p.seq ?? Infinity));
+  let changed = false;
+  const next = pairs.map((p) => {
+    if (p.completed || (p.seq ?? Infinity) !== originalSeq) return p;
+    if (!p.ccr && !p.ccrEmail && !p.dispatchedAt) return p;
+    changed = true;
+    const rest = { ...p };
+    delete rest.ccr;
+    delete rest.ccrEmail;
+    delete rest.dispatchedAt;
+    return rest;
+  });
+  if (!changed) return;
+
+  await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .input('ws', sql.NVarChar(sql.MAX), JSON.stringify(next))
+    .query(
+      'UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id',
+    );
+  pushJobUpdated({ id: jobId });
+}

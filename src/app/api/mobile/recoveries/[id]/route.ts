@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { reportedAtIso } from '@/server/sla/recoveryIdle';
 
 /**
  * GET /api/mobile/recoveries/[id]
@@ -232,7 +233,7 @@ export async function GET(
       severity: row.severity ?? 'NORMAL',
       status: row.status,
       towRequired: row.tow_required === true || row.tow_required === 1,
-      reportedAt: toIso(row.reported_at) ?? new Date().toISOString(),
+      reportedAt: reportedAtIso(row.reported_at),
       appointmentAt: toIso(row.appointment_at),
       resolvedAt: toIso(row.resolved_at),
       reportedByName: row.reported_by_name ?? null,

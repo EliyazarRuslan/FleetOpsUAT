@@ -75,7 +75,7 @@ describe('POST /api/mobile/assignments/[id]/scope-completed — replacement stay
   it('stamps replacementKeptAt/By on the visit being completed when the CCR declares it', async () => {
     const { pool, calls } = makePool([[{ workshop_scopes: JSON.stringify(SCOPES) }]]);
     m.getPool.mockResolvedValue(pool);
-    const res = await POST(req({ replacementStaysOut: true }), { params });
+    const res = await POST(req({ replacementStaysOut: true, actionTaken: 'Returned customer vehicle' }), { params });
     expect(res.status).toBe(200);
     const pairs = savedPairs(calls);
     expect(pairs[1]).toMatchObject({ completed: true, replacementKeptBy: 'Ravi Kumar' });
@@ -86,7 +86,7 @@ describe('POST /api/mobile/assignments/[id]/scope-completed — replacement stay
   it('leaves the pair untouched without the flag', async () => {
     const { pool, calls } = makePool([[{ workshop_scopes: JSON.stringify(SCOPES) }]]);
     m.getPool.mockResolvedValue(pool);
-    const res = await POST(req({}), { params });
+    const res = await POST(req({ actionTaken: 'Returned customer vehicle' }), { params });
     expect(res.status).toBe(200);
     const pairs = savedPairs(calls);
     expect(pairs[1].completed).toBe(true);
