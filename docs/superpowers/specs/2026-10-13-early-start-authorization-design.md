@@ -44,13 +44,15 @@ Withdrawing amends the `25` back out. The decision row and the amendment commit 
 ## Who
 
 - New sensitive action `detailing::authorize-early-start` ("Authorize Early-Start $25").
-- `scripts/add-early-start-decisions.ts` grants it to `traffic_controller` and `branch_manager`;
-  legacy mode also lets those roles through. Super admin always.
+- **Traffic only** (user, 2026-10-13 — not CCE, not branch manager). `scripts/add-early-start-decisions.ts`
+  grants it to `traffic_controller` and removes any `branch_manager` grant; legacy mode lets
+  `traffic_controller` through. Super admin always passes.
 
 ## Web UI (Command Center)
 
-1. **Early starts section** under the KPI strip, visible only to holders of the action and only on days
-   that have early starts. Opens by itself while anything awaits Traffic.
+1. **Early starts section** under the KPI strip, always present for holders of the action (one-line
+   header "none today" when empty, an error line with Retry when loading fails). Opens by itself while
+   anything awaits Traffic.
    Row: Start time (large) + "38 min early" · CCR · plate · job-visit ref · "Requested by CCR" ·
    workshop · scope · completed time · state chip + controls. Footer states the cap and that Finance
    still approves in Incentives.

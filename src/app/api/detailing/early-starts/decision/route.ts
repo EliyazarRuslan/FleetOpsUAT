@@ -39,7 +39,8 @@ const bodySchema = z
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const user = await requireModuleAction(request, 'detailing', 'authorize-early-start', {
-      legacyRoles: ['super_admin', 'branch_manager', 'traffic_controller'],
+      // Traffic only (user decision 2026-10-13); super_admin always passes.
+      legacyRoles: ['traffic_controller'],
     });
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {

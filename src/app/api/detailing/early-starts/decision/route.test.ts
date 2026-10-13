@@ -44,7 +44,7 @@ describe('POST /api/detailing/early-starts/decision', () => {
   it('gates on detailing::authorize-early-start with Traffic in the legacy roles', async () => {
     await POST(post(BODY));
     expect(m.requireModuleAction).toHaveBeenCalledWith(expect.anything(), 'detailing', 'authorize-early-start', {
-      legacyRoles: expect.arrayContaining(['traffic_controller']),
+      legacyRoles: ['traffic_controller'],
     });
   });
 

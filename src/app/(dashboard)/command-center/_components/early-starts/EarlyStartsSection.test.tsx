@@ -82,9 +82,23 @@ describe('EarlyStartsSection', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('renders nothing on a day without early starts', async () => {
+  it('keeps a collapsed "None today" header on a quiet day so Traffic can find it', async () => {
     mount([]);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(screen.queryByText('Early starts')).toBeNull();
+    expect(await screen.findByText('None today')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Early starts/ }));
+    expect(await screen.findByText(/No CCR visit on this day started before 08:30/)).toBeTruthy();
+  });
+
+  it('shows an error line with Retry when the list fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({ success: false, error: 'Failed to load early starts' }) })));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <EarlyStartsSection date="2026-10-13" canDecide />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Couldn't load")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Early starts/ }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Failed to load early starts');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 });
