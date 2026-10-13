@@ -11,12 +11,19 @@ import { getReadPool, sql } from '@/lib/db';
  */
 
 export interface JobStatementRow {
+  /** Which claim table the row came from — submissionIds are only unique per source. */
+  source: 'detailing' | 'breakdown';
   submissionId: number;
   jobId: string;
   detailId: string | null;
   vehicleNumber: string | null;
   company: string | null;
+  /** Planner job date (or breakdown activation date) — context only. */
   jobDate: string | null;
+  /** Day the crew member did the work — the period/chart basis. Same rule
+   *  as the timesheet: the latest filed report's detail_date, else its
+   *  submit day, else the claim's submit day, else the job date. */
+  workDate: string | null;
   submittedAt: string | null;
   numDetails: number | null;
   majorClaimTier: string | null;
@@ -43,7 +50,7 @@ export interface JobStatement {
 }
 
 export interface JobStatementFilter {
-  /** Statement month "YYYY-MM" (SG job date, falls back to submit date). */
+  /** Statement month "YYYY-MM" (by work date — see JobStatementRow.workDate). */
   month?: string;
   /** Inclusive date range "YYYY-MM-DD" — the week/day statement views.
    *  Provide both; ignored when `month` is set. */
@@ -75,42 +82,85 @@ export function isValidStatementDate(date: string): boolean {
   );
 }
 
-export async function getJobStatement(filter: JobStatementFilter): Promise<JobStatement> {
-  const pool = await getReadPool();
-  const req = pool.request();
+interface DateRange {
+  from: string;
+  to: string;
+}
 
-  const where: string[] = [];
+/** Last calendar day of a "YYYY-MM" month. */
+function monthLastDay(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${month}-${String(last).padStart(2, '0')}`;
+}
+
+/** The filter's inclusive day range, or null for "all time". Throws on bad input. */
+function resolveRange(filter: JobStatementFilter): DateRange | null {
   if (filter.month) {
     if (!isValidStatementMonth(filter.month)) {
       throw new Error(`Invalid statement month: ${filter.month}`);
     }
-    req.input('month', sql.VarChar(7), filter.month);
-    where.push("FORMAT(COALESCE(j.job_date, s.submitted_at), 'yyyy-MM') = @month");
-  } else if (filter.from || filter.to) {
-    const { from, to } = filter;
-    if (!from || !to || !isValidStatementDate(from) || !isValidStatementDate(to)) {
-      throw new Error(`Invalid statement date range: ${from} → ${to}`);
-    }
-    if (from > to) {
-      throw new Error(`Statement date range is reversed: ${from} → ${to}`);
-    }
-    req.input('from', sql.VarChar(10), from);
-    req.input('to', sql.VarChar(10), to);
-    where.push(
-      'CONVERT(varchar(10), COALESCE(j.job_date, s.submitted_at), 23) >= @from',
-      'CONVERT(varchar(10), COALESCE(j.job_date, s.submitted_at), 23) <= @to',
-    );
+    return { from: `${filter.month}-01`, to: monthLastDay(filter.month) };
+  }
+  if (!filter.from && !filter.to) return null;
+  const { from, to } = filter;
+  if (!from || !to || !isValidStatementDate(from) || !isValidStatementDate(to)) {
+    throw new Error(`Invalid statement date range: ${from} → ${to}`);
+  }
+  if (from > to) {
+    throw new Error(`Statement date range is reversed: ${from} → ${to}`);
+  }
+  return { from, to };
+}
+
+type Executor = { input: (name: string, type: unknown, value: unknown) => unknown };
+
+/** Shared WHERE fragments: period on `dateExpr`, claimant scope on `alias`. */
+function scopeWhere(
+  req: Executor,
+  filter: JobStatementFilter,
+  range: DateRange | null,
+  alias: string,
+  dateExpr: string,
+): string[] {
+  const where: string[] = [];
+  if (range) {
+    req.input('from', sql.VarChar(10), range.from);
+    req.input('to', sql.VarChar(10), range.to);
+    where.push(`${dateExpr} >= @from`, `${dateExpr} <= @to`);
   }
   if (filter.ccrEmail) {
     req.input('ccrEmail', sql.VarChar(255), filter.ccrEmail);
-    where.push('s.ccr_email = @ccrEmail');
+    where.push(`${alias}.ccr_email = @ccrEmail`);
   }
   if (filter.mobileUser) {
     req.input('mobileUserId', sql.NVarChar(100), filter.mobileUser.id);
     req.input('mobileEmail', sql.VarChar(255), filter.mobileUser.email);
-    where.push('(s.mobile_user_id = @mobileUserId OR s.ccr_email = @mobileEmail)');
+    where.push(`(${alias}.mobile_user_id = @mobileUserId OR ${alias}.ccr_email = @mobileEmail)`);
   }
+  return where;
+}
 
+const whereClause = (where: string[]): string => (where.length ? `WHERE ${where.join(' AND ')}` : '');
+
+const isoOrNull = (v: unknown): string | null =>
+  v instanceof Date ? v.toISOString() : ((v as string | null) ?? null);
+
+type Pool = Awaited<ReturnType<typeof getReadPool>>;
+
+/**
+ * Detailing claims. The work date mirrors the timesheet's day key
+ * (COALESCE(detail_date, CAST(submitted_at AS DATE)) on detailing_reports):
+ * a job planned for Monday but done on Wednesday belongs to Wednesday — the
+ * planner job_date only decides the period when nothing better exists.
+ */
+async function loadRunnerRows(
+  pool: Pool,
+  filter: JobStatementFilter,
+  range: DateRange | null,
+): Promise<JobStatementRow[]> {
+  const req = pool.request();
+  const where = scopeWhere(req as unknown as Executor, filter, range, 's', 'wd.work_date');
   const result = await req.query(`
     SELECT TOP 500
       s.id, s.job_id, s.submitted_at, s.approval_status,
@@ -119,26 +169,33 @@ export async function getJobStatement(filter: JobStatementFilter): Promise<JobSt
       s.ccr_email,
       j.vehicle_number, j.company, j.detail_id,
       CONVERT(varchar(10), j.job_date, 23) AS job_date,
+      CONVERT(varchar(10), wd.work_date, 23) AS work_date,
       COALESCE(NULLIF(LTRIM(RTRIM(wu.full_name)), ''), mu.full_name) AS ccr_name
     FROM fc_runner_submissions s
     LEFT JOIN fc_detailing_jobs j ON j.id = s.job_id
     LEFT JOIN mobile_users mu ON mu.id = s.mobile_user_id
     OUTER APPLY (SELECT TOP 1 u.full_name FROM users u WHERE LOWER(u.email) = LOWER(mu.email)) wu
-    ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-    ORDER BY COALESCE(j.job_date, s.submitted_at) DESC, s.id DESC
+    OUTER APPLY (
+      SELECT MAX(COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE))) AS filed_date
+      FROM detailing_reports dr
+      WHERE dr.detailing_job_id = s.job_id AND dr.mobile_user_id = s.mobile_user_id
+    ) rep
+    CROSS APPLY (
+      SELECT COALESCE(rep.filed_date, CAST(s.submitted_at AS DATE), j.job_date) AS work_date
+    ) wd
+    ${whereClause(where)}
+    ORDER BY wd.work_date DESC, s.id DESC
   `);
-
-  const rows: JobStatementRow[] = result.recordset.map((r: Record<string, unknown>) => ({
+  return result.recordset.map((r: Record<string, unknown>) => ({
+    source: 'detailing' as const,
     submissionId: Number(r.id),
     jobId: String(r.job_id),
     detailId: (r.detail_id as string | null) ?? null,
     vehicleNumber: (r.vehicle_number as string | null) ?? null,
     company: (r.company as string | null) ?? null,
     jobDate: (r.job_date as string | null) ?? null,
-    submittedAt:
-      r.submitted_at instanceof Date
-        ? r.submitted_at.toISOString()
-        : ((r.submitted_at as string | null) ?? null),
+    workDate: (r.work_date as string | null) ?? (r.job_date as string | null) ?? null,
+    submittedAt: isoOrNull(r.submitted_at),
     numDetails: r.num_details == null ? null : Number(r.num_details),
     majorClaimTier: (r.major_claim_tier as string | null) ?? null,
     majorClaimAmount: Number(r.major_claim_amount ?? 0),
@@ -149,74 +206,65 @@ export async function getJobStatement(filter: JobStatementFilter): Promise<JobSt
     ccrEmail: (r.ccr_email as string | null) ?? null,
     ccrName: (r.ccr_name as string | null) ?? null,
   }));
+}
 
-  // SRT recovery/breakdown claims (fc_breakdown_submissions) ride the same
-  // statement so every mobile-keyed incentive reflects here — they carry no
-  // dollar columns of their own (the money rides the paired Recovery Form
-  // claim above), so they contribute rows/counts, not amounts.
-  try {
-    const brkReq = pool.request();
-    const brkWhere: string[] = [];
-    if (filter.from && filter.to) {
-      brkReq.input('bfrom', sql.VarChar(10), filter.from);
-      brkReq.input('bto', sql.VarChar(10), filter.to);
-      brkWhere.push(
-        "CONVERT(varchar(10), COALESCE(b.activation_date, b.submitted_at), 23) >= @bfrom",
-        "CONVERT(varchar(10), COALESCE(b.activation_date, b.submitted_at), 23) <= @bto",
-      );
-    }
-    if (filter.ccrEmail) {
-      brkReq.input('bccrEmail', sql.VarChar(255), filter.ccrEmail);
-      brkWhere.push('b.ccr_email = @bccrEmail');
-    }
-    if (filter.mobileUser) {
-      brkReq.input('bMobileUserId', sql.NVarChar(100), filter.mobileUser.id);
-      brkReq.input('bMobileEmail', sql.VarChar(255), filter.mobileUser.email);
-      brkWhere.push('(b.mobile_user_id = @bMobileUserId OR b.ccr_email = @bMobileEmail)');
-    }
-    const brkResult = await brkReq.query(`
-      SELECT TOP 200
-        b.id, b.breakdown_id, b.vehicle_number, b.company, b.approval_status,
-        b.ccr_email, b.submitted_at, b.job_type,
-        CONVERT(varchar(10), COALESCE(b.activation_date, b.submitted_at), 23) AS job_date,
-        COALESCE(NULLIF(LTRIM(RTRIM(wu.full_name)), ''), mu.full_name) AS ccr_name
-      FROM fc_breakdown_submissions b
-      LEFT JOIN mobile_users mu ON mu.id = b.mobile_user_id
-      OUTER APPLY (SELECT TOP 1 u.full_name FROM users u WHERE LOWER(u.email) = LOWER(mu.email)) wu
-      ${brkWhere.length ? `WHERE ${brkWhere.join(' AND ')}` : ''}
-      ORDER BY b.submitted_at DESC
-    `);
-    for (const r of brkResult.recordset as Record<string, unknown>[]) {
-      rows.push({
-        submissionId: Number(r.id),
-        jobId: String(r.breakdown_id ?? ''),
-        detailId: null,
-        vehicleNumber: (r.vehicle_number as string | null) ?? null,
-        company: (r.company as string | null) ?? null,
-        jobDate: (r.job_date as string | null) ?? null,
-        submittedAt:
-          r.submitted_at instanceof Date
-            ? r.submitted_at.toISOString()
-            : ((r.submitted_at as string | null) ?? null),
-        numDetails: null,
-        majorClaimTier: `SRT ${String(r.job_type ?? 'RECOVERY')}`,
-        majorClaimAmount: 0,
-        tripAllowanceTotal: 0,
-        vehExpenseAmount: 0,
-        rplExpenseAmount: 0,
-        approvalStatus: String(r.approval_status ?? 'PENDING'),
-        ccrEmail: (r.ccr_email as string | null) ?? null,
-        ccrName: (r.ccr_name as string | null) ?? null,
-      });
-    }
-    rows.sort((a, b) => String(b.jobDate ?? b.submittedAt ?? '').localeCompare(String(a.jobDate ?? a.submittedAt ?? '')));
-  } catch (brkErr) {
-    console.error('[jobStatement] breakdown submissions merge failed:', brkErr);
-  }
+/** Breakdown day key — identical to the timesheet's (activation date, else submit day). */
+const BREAKDOWN_DAY = 'COALESCE(b.activation_date, CAST(b.submitted_at AS DATE))';
 
+/**
+ * SRT recovery/breakdown claims (fc_breakdown_submissions) ride the same
+ * statement so every mobile-keyed incentive reflects here — they carry no
+ * dollar columns of their own (the money rides the paired Recovery Form
+ * claim), so they contribute rows/counts, not amounts. Same period as the
+ * detailing rows: before 2026-10-13 a month view skipped this filter and
+ * listed every breakdown claim ever filed.
+ */
+async function loadBreakdownRows(
+  pool: Pool,
+  filter: JobStatementFilter,
+  range: DateRange | null,
+): Promise<JobStatementRow[]> {
+  const req = pool.request();
+  const where = scopeWhere(req as unknown as Executor, filter, range, 'b', BREAKDOWN_DAY);
+  const result = await req.query(`
+    SELECT TOP 200
+      b.id, b.breakdown_id, b.vehicle_number, b.company, b.approval_status,
+      b.ccr_email, b.submitted_at, b.job_type,
+      CONVERT(varchar(10), ${BREAKDOWN_DAY}, 23) AS job_date,
+      COALESCE(NULLIF(LTRIM(RTRIM(wu.full_name)), ''), mu.full_name) AS ccr_name
+    FROM fc_breakdown_submissions b
+    LEFT JOIN mobile_users mu ON mu.id = b.mobile_user_id
+    OUTER APPLY (SELECT TOP 1 u.full_name FROM users u WHERE LOWER(u.email) = LOWER(mu.email)) wu
+    ${whereClause(where)}
+    ORDER BY ${BREAKDOWN_DAY} DESC, b.id DESC
+  `);
+  return (result.recordset as Record<string, unknown>[]).map((r) => ({
+    source: 'breakdown' as const,
+    submissionId: Number(r.id),
+    jobId: String(r.breakdown_id ?? ''),
+    detailId: null,
+    vehicleNumber: (r.vehicle_number as string | null) ?? null,
+    company: (r.company as string | null) ?? null,
+    jobDate: (r.job_date as string | null) ?? null,
+    workDate: (r.job_date as string | null) ?? null,
+    submittedAt: isoOrNull(r.submitted_at),
+    numDetails: null,
+    majorClaimTier: `SRT ${String(r.job_type ?? 'RECOVERY')}`,
+    majorClaimAmount: 0,
+    tripAllowanceTotal: 0,
+    vehExpenseAmount: 0,
+    rplExpenseAmount: 0,
+    approvalStatus: String(r.approval_status ?? 'PENDING'),
+    ccrEmail: (r.ccr_email as string | null) ?? null,
+    ccrName: (r.ccr_name as string | null) ?? null,
+  }));
+}
+
+const round2 = (n: number) => Number(n.toFixed(2));
+
+function totalsOf(rows: JobStatementRow[]): JobStatementTotals {
   const counted = rows.filter((r) => r.approvalStatus !== 'REJECTED');
-  const round2 = (n: number) => Number(n.toFixed(2));
-  const totals: JobStatementTotals = {
+  return {
     jobs: counted.length,
     tripAllowance: round2(counted.reduce((sum, r) => sum + r.tripAllowanceTotal, 0)),
     majorClaims: round2(counted.reduce((sum, r) => sum + r.majorClaimAmount, 0)),
@@ -224,6 +272,25 @@ export async function getJobStatement(filter: JobStatementFilter): Promise<JobSt
       counted.reduce((sum, r) => sum + r.vehExpenseAmount + r.rplExpenseAmount, 0),
     ),
   };
+}
 
-  return { rows, totals };
+const sortKey = (r: JobStatementRow): string => r.workDate ?? r.submittedAt ?? '';
+
+export async function getJobStatement(filter: JobStatementFilter): Promise<JobStatement> {
+  const range = resolveRange(filter);
+  const pool = await getReadPool();
+  const runnerRows = await loadRunnerRows(pool, filter, range);
+
+  let breakdownRows: JobStatementRow[] = [];
+  try {
+    breakdownRows = await loadBreakdownRows(pool, filter, range);
+  } catch (brkErr) {
+    console.error('[jobStatement] breakdown submissions merge failed:', brkErr);
+  }
+
+  // Newest work first; ties keep each source's own order (stable sort).
+  const rows = [...runnerRows, ...breakdownRows].sort((a, b) =>
+    sortKey(b).localeCompare(sortKey(a)),
+  );
+  return { rows, totals: totalsOf(rows) };
 }

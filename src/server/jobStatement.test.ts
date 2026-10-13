@@ -18,25 +18,34 @@ import {
 interface CapturedRequest {
   inputs: Record<string, unknown>;
   query: string;
+  /** The SRT breakdown-claims merge query and its inputs. */
+  brk: { inputs: Record<string, unknown>; query: string };
 }
 
-function mockPool(recordset: Record<string, unknown>[]): CapturedRequest {
-  // Captures the MAIN fc_runner_submissions query; the SRT breakdown-claims
-  // merge query returns an empty set so row/total assertions stay stable.
-  const captured: CapturedRequest = { inputs: {}, query: '' };
+function mockPool(
+  recordset: Record<string, unknown>[],
+  brkRecordset: Record<string, unknown>[] = [],
+): CapturedRequest {
+  // Captures both queries separately — each runs on its own request().
+  const captured: CapturedRequest = { inputs: {}, query: '', brk: { inputs: {}, query: '' } };
   m.getReadPool.mockResolvedValue({
-    request: () => ({
-      input: (name: string, _type: unknown, value: unknown) => {
-        captured.inputs[name] = value;
-      },
-      query: (text: string) => {
-        if (text.includes('fc_breakdown_submissions')) {
-          return Promise.resolve({ recordset: [] });
-        }
-        captured.query = text;
-        return Promise.resolve({ recordset });
-      },
-    }),
+    request: () => {
+      const inputs: Record<string, unknown> = {};
+      return {
+        input: (name: string, _type: unknown, value: unknown) => {
+          inputs[name] = value;
+        },
+        query: (text: string) => {
+          if (text.includes('fc_breakdown_submissions')) {
+            captured.brk = { inputs, query: text };
+            return Promise.resolve({ recordset: brkRecordset });
+          }
+          captured.inputs = inputs;
+          captured.query = text;
+          return Promise.resolve({ recordset });
+        },
+      };
+    },
   });
   return captured;
 }
@@ -92,11 +101,50 @@ describe('isValidStatementDate', () => {
 });
 
 describe('getJobStatement', () => {
-  it('filters by month when month is given', async () => {
+  it('filters a month as its first-to-last-day range', async () => {
     const captured = mockPool([baseRow]);
     await getJobStatement({ month: '2026-08' });
-    expect(captured.inputs.month).toBe('2026-08');
-    expect(captured.query).toContain("'yyyy-MM') = @month");
+    expect(captured.inputs.from).toBe('2026-08-01');
+    expect(captured.inputs.to).toBe('2026-08-31');
+    expect(captured.query).not.toContain('@month');
+  });
+
+  it('applies the month to SRT breakdown claims too (they used to list every month)', async () => {
+    const captured = mockPool([baseRow]);
+    await getJobStatement({ month: '2026-02' });
+    expect(captured.brk.inputs.from).toBe('2026-02-01');
+    expect(captured.brk.inputs.to).toBe('2026-02-28');
+    expect(captured.brk.query).toContain('>= @from');
+    expect(captured.brk.query).toContain('<= @to');
+  });
+
+  it('buckets detailing claims by the day the work was filed, not the planned job date', async () => {
+    const captured = mockPool([baseRow]);
+    await getJobStatement({ from: '2026-08-10', to: '2026-08-10' });
+    // Same basis as the timesheet: the report's detail_date, else its submit day.
+    expect(captured.query).toContain('COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE))');
+    expect(captured.query).toMatch(/wd\.work_date >= @from/);
+    expect(captured.query).not.toMatch(/j\.job_date, s\.submitted_at\), 23\) >= @from/);
+  });
+
+  it('exposes workDate on every row and orders newest work first', async () => {
+    mockPool(
+      [
+        { ...baseRow, id: 1, job_date: '2026-08-12', work_date: '2026-08-14' },
+        { ...baseRow, id: 2, job_date: '2026-08-15', work_date: '2026-08-13' },
+      ],
+      [
+        {
+          id: 9, breakdown_id: 'BD-9', vehicle_number: 'GBB1X', company: 'Co',
+          approval_status: 'PENDING', ccr_email: 'ccr@example.com',
+          submitted_at: new Date('2026-08-15T02:00:00Z'), job_type: 'RECOVERY',
+          job_date: '2026-08-15', ccr_name: 'SRT',
+        },
+      ],
+    );
+    const statement = await getJobStatement({ month: '2026-08' });
+    expect(statement.rows.map((r) => r.workDate)).toEqual(['2026-08-15', '2026-08-14', '2026-08-13']);
+    expect(statement.rows[1].jobDate).toBe('2026-08-12');
   });
 
   it('filters by date range when from/to are given', async () => {
