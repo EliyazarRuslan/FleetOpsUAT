@@ -15,9 +15,20 @@ export interface WaitlistResponse {
   data: WaitlistJob[];
 }
 
+/**
+ * True only for a real board payload. Other queries share the ['detailing']
+ * key prefix (the Early-starts list, failed responses), and
+ * setQueriesData({ queryKey: ['detailing'] }) hands every one of them to the
+ * updater — anything else must pass through untouched.
+ */
+export function isBoardResponse(data: unknown): data is DetailingResponse {
+  const slots = (data as { data?: { slots?: unknown } } | null | undefined)?.data?.slots;
+  return typeof slots === 'object' && slots !== null;
+}
+
 /** Board payload with the listed jobs re-ranked (slot lists and Ready to return). */
 export function applyLaneRanksToBoard(data: DetailingResponse | undefined, fullOrder: readonly string[]): DetailingResponse | undefined {
-  if (!data) return data;
+  if (!isBoardResponse(data)) return data;
   const ranks = laneRanksOf(fullOrder);
   const slots = Object.fromEntries(Object.entries(data.data.slots).map(([key, jobs]) => [key, jobs.map((j) => withLaneRank(j, ranks))]));
   const returned = data.data.returned?.map((j) => withLaneRank(j, ranks));
@@ -26,7 +37,7 @@ export function applyLaneRanksToBoard(data: DetailingResponse | undefined, fullO
 
 /** Wait List payload with the listed jobs re-ranked. */
 export function applyLaneRanksToWaitlist(data: WaitlistResponse | undefined, fullOrder: readonly string[]): WaitlistResponse | undefined {
-  if (!data) return data;
+  if (!Array.isArray(data?.data)) return data;
   const ranks = laneRanksOf(fullOrder);
   return { ...data, data: data.data.map((j) => withLaneRank(j, ranks)) };
 }

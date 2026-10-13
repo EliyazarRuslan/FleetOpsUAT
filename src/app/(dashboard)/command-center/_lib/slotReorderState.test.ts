@@ -150,3 +150,10 @@ describe('reorderAvailability', () => {
     expect(disabledReasonOf({ kind: 'enabled' })).toBeNull();
   });
 });
+
+describe('applySlotOrder on a non-board payload', () => {
+  it('passes the Early-starts list through untouched', () => {
+    const earlyStarts = { cutoff: '08:30', amount: 25, items: [] };
+    expect(applySlotOrder(earlyStarts as never, '0930', ['a'])).toBe(earlyStarts);
+  });
+});

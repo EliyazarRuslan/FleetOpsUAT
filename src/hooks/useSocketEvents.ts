@@ -127,6 +127,8 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['detailing'] });
       queryClient.invalidateQueries({ queryKey: ['detailing-job'] });
       queryClient.invalidateQueries({ queryKey: ['job-journey'] });
+      // Command Center → Early starts (Traffic's $25 decisions, new filings).
+      queryClient.invalidateQueries({ queryKey: ['early-starts'] });
     });
 
     s.on('workshop:updated', () => {

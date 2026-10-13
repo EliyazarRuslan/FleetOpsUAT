@@ -125,7 +125,9 @@ export function applySlotOrder(
   slot: string,
   orderedIds: readonly string[],
 ): DetailingResponse | undefined {
-  const jobs: DetailingJob[] | undefined = data?.data.slots[slot];
+  // Optional chain all the way: other ['detailing', …] queries (Early starts)
+  // are not board payloads and must pass through untouched.
+  const jobs: DetailingJob[] | undefined = data?.data?.slots?.[slot];
   if (!data || !jobs) return data;
   return { ...data, data: { ...data.data, slots: { ...data.data.slots, [slot]: orderRows(jobs, orderedIds) } } };
 }

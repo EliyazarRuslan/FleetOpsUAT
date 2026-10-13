@@ -15,8 +15,11 @@ export interface EarlyStartList {
 
 type Filter = { date: string } | { jobId: string };
 
-// Under ['detailing'] so the board's live `job:updated` refresh covers it.
-const keyOf = (f: Filter) => ['detailing', 'early-starts', 'date' in f ? `d:${f.date}` : `j:${f.jobId}`] as const;
+/** Own root key — NOT under ['detailing']: board-wide cache writers
+ *  (autosave, run-order saves) treat every ['detailing', …] entry as a board
+ *  payload. Live refresh comes from useSocketEvents' job:updated handler. */
+export const EARLY_STARTS_KEY = ['early-starts'] as const;
+const keyOf = (f: Filter) => [...EARLY_STARTS_KEY, 'date' in f ? `d:${f.date}` : `j:${f.jobId}`] as const;
 
 /** The API's error text when it sent one, else the fallback. */
 async function errorOf(res: Response, fallback: string): Promise<Error> {
@@ -63,7 +66,7 @@ export function useDecideEarlyStart() {
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Decision not saved', 6000),
     onSettled: (_d, _e, { item }) => {
-      void qc.invalidateQueries({ queryKey: ['detailing', 'early-starts'] });
+      void qc.invalidateQueries({ queryKey: EARLY_STARTS_KEY });
       void qc.invalidateQueries({ queryKey: ['job-claims', item.jobId] });
     },
   });

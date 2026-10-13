@@ -51,3 +51,25 @@ describe('reorder targets', () => {
     expect(targetHelpId({ kind: 'section', date: 'd', section: 'OPEN_RENTAL' })).toBe('section-reorder-help-OPEN_RENTAL');
   });
 });
+
+describe('non-board payloads under the detailing key', () => {
+  // Regression 2026-10-13: Ready to return save failed with "Cannot read
+  // properties of undefined (reading 'slots')" — the Early-starts list is
+  // cached under ['detailing', 'early-starts', …] with no `slots`.
+  const earlyStarts = { cutoff: '08:30', amount: 25, items: [] };
+
+  it('leaves the Early-starts list untouched on a section save', () => {
+    const out = applyLaneRanksToBoard(earlyStarts as never, ['a', 'b']);
+    expect(out).toBe(earlyStarts);
+  });
+
+  it('leaves a success:false board response untouched', () => {
+    const failed = { success: false, error: 'boom' };
+    expect(applyLaneRanksToBoard(failed as never, ['a'])).toBe(failed);
+  });
+
+  it('leaves non-waitlist payloads untouched on the waitlist key', () => {
+    const odd = { success: true, data: { rows: [] } };
+    expect(applyLaneRanksToWaitlist(odd as never, ['a'])).toBe(odd);
+  });
+});

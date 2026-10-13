@@ -29,6 +29,7 @@ import { findBoardJob } from './_lib/findBoardJob';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import EarlyStartsSection from './_components/early-starts/EarlyStartsSection';
+import { isBoardResponse } from './_lib/laneReorderCache';
 import SlotTablePanel from './_components/SlotTablePanel';
 import RosterTodayButton from '@/components/command-center/RosterTodayButton';
 import KanbanView from './_components/KanbanView';
@@ -133,8 +134,9 @@ function CommandCenterPageInner() {
       if (!res.ok) throw new Error('Save failed');
     },
     applyOptimistic: (old, id, field, value) => {
-      const data = old as DetailingResponse | undefined;
-      if (!data) return old;
+      // Every ['detailing', …] entry reaches this updater; only boards change.
+      if (!isBoardResponse(old)) return old;
+      const data = old;
       const newSlots = { ...data.data.slots };
       for (const slotKey of Object.keys(newSlots)) {
         newSlots[slotKey] = newSlots[slotKey].map((j) =>
