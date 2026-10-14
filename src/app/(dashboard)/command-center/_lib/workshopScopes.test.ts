@@ -142,3 +142,17 @@ describe('normalizeWorkshopScopes — failure identity', () => {
     expect(pair.failures?.[0]).toMatchObject({ ccrEmail: 'ravi@goldbellcorp.com', startedAt: '2026-09-29T00:05:00.000Z' });
   });
 });
+
+describe('normalizeWorkshopScopes — Depart stamp (Early Job)', () => {
+  it('keeps departedAt / departedBy / departReportedAt through a read-modify-write', () => {
+    const raw = JSON.stringify([{
+      workshop: 'GBS', scope: 'Servicing', seq: 1, ccr: 'Ahmad',
+      departedAt: '2026-10-14T00:12:00.000Z', departedBy: 'Ahmad Rizal',
+      departReportedAt: '2026-10-14T00:05:00.000Z',
+    }]);
+    expect(normalizeWorkshopScopes(raw)[0]).toMatchObject({
+      departedAt: '2026-10-14T00:12:00.000Z', departedBy: 'Ahmad Rizal',
+      departReportedAt: '2026-10-14T00:05:00.000Z',
+    });
+  });
+});

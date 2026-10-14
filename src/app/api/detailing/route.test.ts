@@ -1006,3 +1006,36 @@ describe('PATCH /api/detailing — slot run order on move', () => {
     expect(pool.sent[0].q).toMatch(/j\.slot_order, j\.created_at, j\.id\s*$/);
   });
 });
+
+describe('PATCH /api/detailing — Depart stamp survives a planner edit', () => {
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('writes departedAt / departedBy / departReportedAt back with the pairs', async () => {
+    const written: unknown[] = [];
+    const gateRow = { workshop_scopes: null, replacement_decision: 'NONE', replacement_vehicle: null, status: 'IN_PROGRESS' };
+    m.getPool.mockResolvedValue({
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((_n: string, _t: unknown, v: unknown) => { written.push(v); return c; }),
+          query: vi.fn(async () => ({ recordset: [gateRow] })),
+        };
+        return c;
+      }),
+    });
+    const pairs = [{
+      seq: 1, workshop: 'GBS', scope: 'Servicing', ccr: 'Ahmad', ccrEmail: 'ahmad@x.com',
+      departedAt: '2026-10-14T00:12:00.000Z', departedBy: 'Ahmad',
+      departReportedAt: '2026-10-14T00:05:00.000Z',
+    }];
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify(pairs) }));
+    expect(res.status).toBe(200);
+    const json = String(written.find((v) => typeof v === 'string' && v.includes('"departedAt"')));
+    expect(json).toContain('"departedAt":"2026-10-14T00:12:00.000Z"');
+    expect(json).toContain('"departedBy":"Ahmad"');
+    expect(json).toContain('"departReportedAt":"2026-10-14T00:05:00.000Z"');
+  });
+});

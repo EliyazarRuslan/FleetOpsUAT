@@ -459,6 +459,11 @@ interface WorkshopScopePairJson {
    *  edits; written by /api/mobile/assignments/[id]/start. */
   startedAt?: string;
   startedBy?: string;
+  /** Mobile Depart stamp (Early Job) — preserved through planner edits;
+   *  written by /api/mobile/assignments/[id]/depart. */
+  departedAt?: string;
+  departedBy?: string;
+  departReportedAt?: string;
   /** Dispatch + collection + completion stamps for the visit (ISO) —
    *  preserved through planner edits. */
   dispatchedAt?: string;
@@ -546,6 +551,9 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     };
     const startedAt = isoOrEmpty(rec.startedAt);
     const startedBy = String(rec.startedBy ?? '').trim().slice(0, 100);
+    const departedAt = isoOrEmpty(rec.departedAt);
+    const departedBy = String(rec.departedBy ?? '').trim().slice(0, 100);
+    const departReportedAt = isoOrEmpty(rec.departReportedAt);
     const dispatchedAt = isoOrEmpty(rec.dispatchedAt);
     const collectedAt = isoOrEmpty(rec.collectedAt);
     const collectedBy = String(rec.collectedBy ?? '').trim().slice(0, 100);
@@ -591,6 +599,9 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         ...(failures.length ? { failures } : {}),
         ...(startedAt ? { startedAt } : {}),
         ...(startedBy ? { startedBy } : {}),
+        ...(departedAt ? { departedAt } : {}),
+        ...(departedBy ? { departedBy } : {}),
+        ...(departReportedAt ? { departReportedAt } : {}),
         ...(dispatchedAt ? { dispatchedAt } : {}),
         ...(collectedAt ? { collectedAt } : {}),
         ...(collectedBy ? { collectedBy } : {}),
