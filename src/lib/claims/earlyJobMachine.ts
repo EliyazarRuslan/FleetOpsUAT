@@ -1,13 +1,14 @@
 // Early Job $25 — who may move the state, and where.
 // Spec: docs/superpowers/specs/2026-10-14-early-job-depart-design.md (States, R1, Q1)
 import {
+  EARLY_JOB_MIN_TIME,
   EARLY_JOB_TAG_LIMIT,
   type EarlyJobAction,
   type EarlyJobLog,
   type EarlyJobSource,
   type EarlyJobState,
 } from './earlyStart';
-import { departOutcome, isTaggableJobTime } from './earlyJobTime';
+import { departOutcome, parseJobTimeMinutes } from './earlyJobTime';
 
 export interface AutoTagFacts {
   jobTime: string | null;
@@ -20,19 +21,40 @@ export interface AutoTagFacts {
 }
 
 const CLOSED = new Set(['CANCELLED', 'FAILED', 'COMPLETED']);
+/** A job in these states pays no Early Job $25, even after a visit started (R6). */
+const VOIDED = new Set(['CANCELLED', 'FAILED']);
 const upper = (v: string | null) => (v ?? '').trim().toUpperCase();
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+export interface EligibilityFacts {
+  jobTime: string | null;
+  timeSlot: string | null;
+  status: string | null;
+}
+
+/** Why a job cannot carry the Early Job tag, or null when it can. One rule for auto-tag and re-tag. */
+export function earlyJobIneligibleReason(f: EligibilityFacts): string | null {
+  if (CLOSED.has(upper(f.status))) return 'Job is cancelled or closed';
+  if (upper(f.timeSlot) === 'BREAKDOWN') return 'Recovery jobs cannot be tagged Early Job';
+  if (!(f.jobTime ?? '').trim()) return 'Job Time is blank';
+  const mins = parseJobTimeMinutes(f.jobTime);
+  if (mins === null) return 'Job Time is not a valid time';
+  if (mins < toMin(EARLY_JOB_MIN_TIME)) return `Job Time before ${EARLY_JOB_MIN_TIME}`;
+  if (mins > toMin(EARLY_JOB_TAG_LIMIT)) return `Job Time after ${EARLY_JOB_TAG_LIMIT}`;
+  return null;
+}
 
 /**
- * Auto-tag on save (R1): tag while Job Time ≤ 09:15, untag when it moves
- * later or the job closes — only while no visit has started, and never over
- * Traffic's explicit untag. The recovery lane is SRT work and never tagged.
+ * Auto-tag on save (R1): tag while Job Time is 06:00-09:15, untag when it
+ * moves out of range or the job closes — only while no visit has started,
+ * except a cancelled/failed job, which loses the tag at any time (R6). Never
+ * overrides Traffic's explicit untag. The recovery lane is never tagged.
  */
 export function autoTagDecision(f: AutoTagFacts): 'TAG' | 'UNTAG' | null {
+  if (f.earlyJob === true && VOIDED.has(upper(f.status))) return 'UNTAG';
   if (f.anyVisitStarted) return null;
   if (f.earlyJob === false && f.source === 'TRAFFIC') return null;
-  const eligible = isTaggableJobTime(f.jobTime)
-    && upper(f.timeSlot) !== 'BREAKDOWN'
-    && !CLOSED.has(upper(f.status));
+  const eligible = earlyJobIneligibleReason(f) === null;
   if (eligible && f.earlyJob !== true) return 'TAG';
   if (!eligible && f.earlyJob === true) return 'UNTAG';
   return null;
@@ -44,8 +66,10 @@ export interface TransitionFacts {
   /** Start on the early visit (ISO), if any. */
   startedAt: string | null;
   jobDate: string;
-  /** Job Time ≤ 09:15. */
-  taggable: boolean;
+  /** For re-tag eligibility (same rule as auto-tag). */
+  jobTime: string | null;
+  timeSlot: string | null;
+  status: string | null;
 }
 
 export type Transition =
@@ -58,7 +82,8 @@ const LOG_FOR: Record<Exclude<EarlyJobState, 'UNTAGGED'>, EarlyJobLog> = {
 
 /** Where a re-tag lands: back to SCHEDULED, or straight to what the visit already did. */
 function retagTarget(f: TransitionFacts): Exclude<EarlyJobState, 'UNTAGGED'> {
-  if (f.departedAt) return departOutcome(new Date(f.departedAt), f.jobDate);
+  const departed = f.departedAt ? new Date(f.departedAt) : null;
+  if (departed && !Number.isNaN(departed.getTime())) return departOutcome(departed, f.jobDate);
   return f.startedAt ? 'LATE' : 'SCHEDULED';
 }
 
@@ -75,7 +100,8 @@ export function trafficTransition(from: EarlyJobState, action: EarlyJobAction, f
       : { ok: false, error: 'Only a held (late) Early Job can be restored' };
   }
   if (from !== 'UNTAGGED') return { ok: false, error: 'This job is already tagged Early Job' };
-  if (!f.taggable) return { ok: false, error: `Only jobs with Job Time up to ${EARLY_JOB_TAG_LIMIT} can be tagged Early Job` };
+  const reason = earlyJobIneligibleReason(f);
+  if (reason) return { ok: false, error: reason };
   const to = retagTarget(f);
   return { ok: true, to, log: LOG_FOR[to] };
 }

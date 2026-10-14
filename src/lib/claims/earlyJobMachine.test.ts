@@ -32,9 +32,20 @@ describe('autoTagDecision (D3, R1)', () => {
     expect(autoTagDecision(facts({ earlyJob: false, source: 'TRAFFIC' }))).toBeNull();
   });
 
+  it('untags a cancelled or failed job even after a visit started (R6)', () => {
+    for (const status of ['CANCELLED', 'FAILED']) {
+      expect(autoTagDecision(facts({ status, earlyJob: true, source: 'AUTO', anyVisitStarted: true }))).toBe('UNTAG');
+    }
+    expect(autoTagDecision(facts({ status: 'COMPLETED', earlyJob: true, source: 'AUTO', anyVisitStarted: true }))).toBeNull();
+  });
+
   it('does nothing once any visit has started', () => {
     expect(autoTagDecision(facts({ anyVisitStarted: true }))).toBeNull();
     expect(autoTagDecision(facts({ jobTime: '10:00', earlyJob: true, anyVisitStarted: true }))).toBeNull();
+  });
+
+  it('does not tag before 06:00', () => {
+    expect(autoTagDecision(facts({ jobTime: '03:00' }))).toBeNull();
   });
 
   it('never tags the recovery lane (SRT, not CCR)', () => {
@@ -47,7 +58,7 @@ describe('autoTagDecision (D3, R1)', () => {
 });
 
 const tf = (over: Partial<TransitionFacts> = {}): TransitionFacts => ({
-  departedAt: null, startedAt: null, jobDate: '2026-10-14', taggable: true, ...over,
+  departedAt: null, startedAt: null, jobDate: '2026-10-14', jobTime: '08:00', timeSlot: '0930', status: 'PENDING', ...over,
 });
 const sgIso = (hhmm: string) => new Date(`2026-10-14T${hhmm}:00+08:00`).toISOString();
 
@@ -74,11 +85,21 @@ describe('trafficTransition', () => {
     expect(trafficTransition('UNTAGGED', 'RETAG', tf({ startedAt: sgIso('08:05') }))).toEqual({ ok: true, to: 'LATE', log: 'LATE' });
   });
 
-  it('refuses to re-tag a job after 09:15 or one already tagged', () => {
-    expect(trafficTransition('UNTAGGED', 'RETAG', tf({ taggable: false }))).toEqual({
-      ok: false, error: 'Only jobs with Job Time up to 09:15 can be tagged Early Job',
-    });
+  it('refuses to re-tag with the same eligibility as auto-tag', () => {
+    const no = (over: Partial<TransitionFacts>) => trafficTransition('UNTAGGED', 'RETAG', tf(over));
+    expect(no({ jobTime: '09:30' })).toEqual({ ok: false, error: 'Job Time after 09:15' });
+    expect(no({ jobTime: '03:00' })).toEqual({ ok: false, error: 'Job Time before 06:00' });
+    expect(no({ jobTime: null })).toEqual({ ok: false, error: 'Job Time is blank' });
+    expect(no({ timeSlot: 'BREAKDOWN' })).toEqual({ ok: false, error: 'Recovery jobs cannot be tagged Early Job' });
+    expect(no({ status: 'CANCELLED' })).toEqual({ ok: false, error: 'Job is cancelled or closed' });
+  });
+
+  it('refuses to re-tag a job already tagged', () => {
     expect(trafficTransition('SCHEDULED', 'RETAG', tf()).ok).toBe(false);
+  });
+
+  it('treats an invalid departedAt as no Depart', () => {
+    expect(trafficTransition('UNTAGGED', 'RETAG', tf({ departedAt: 'garbage' }))).toEqual({ ok: true, to: 'SCHEDULED', log: 'TAGGED' });
   });
 });
 
