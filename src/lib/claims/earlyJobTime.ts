@@ -18,20 +18,18 @@ const MAX_OFFLINE_AGE_MS = 12 * 60 * 60 * 1000;
 const SKEW_MS = 2 * 60 * 1000;
 
 // hh:mm | hh.mm | hhmm / hmm | hh, then an optional am/pm/hrs suffix.
-const TIME_RE = /^(?:(\d{1,2})[:.](\d{2})|(\d{1,2})(\d{2})|(\d{1,2}))\s*(am|pm|hrs?|h)?/i;
-const RANGE_RE = /\d\s*[-–]\s*\d/;
+const TIME_RE = /^(?:(\d{1,2})[:.](\d{2})(?::\d{2})?|(\d{1,2})(\d{2})|(\d{1,2}))\s*(am|pm|hrs?|h)?/i;
 /** What may follow a time: nothing, or the start of a range ("0930hrs - 1000hrs"). */
 const TRAILING_OK_RE = /^\s*(?:[-–]|to\b)/i;
 
 /**
  * Minutes since midnight for a Job Time. Same loose rules as the planner's
- * TimeCell: "09:15", "0930hrs", "930hrs", "830am", "9.30am", "1:30pm". A range
- * reads its start only when the first side carries its own suffix; "2-3pm" and
- * text such as "3 pax" are unparseable.
+ * TimeCell: "09:15", "09:15:59", "0930hrs", "930hrs", "830am", "9.30am", "1:30pm".
+ * A range reads its start ("0930-1000" is 09:30; "2-3pm" is 02:00, which the
+ * 06:00 floor keeps untagged). Trailing text such as "3 pax" is unparseable.
  */
 export function parseJobTimeMinutes(raw: string | null | undefined): number | null {
   const text = (raw ?? '').trim();
-  if (RANGE_RE.test(text)) return null;
   const m = text.match(TIME_RE);
   if (!m) return null;
   const rest = text.slice(m[0].length);
@@ -45,11 +43,18 @@ export function parseJobTimeMinutes(raw: string | null | undefined): number | nu
   return h * 60 + min;
 }
 
-/** Job Time from 06:00 to 09:15 — the only jobs that can carry the Early Job tag. */
-export function isTaggableJobTime(raw: string | null | undefined): boolean {
+/** Why a Job Time cannot be tagged, or null when it is 06:00-09:15. The single range check. */
+export function jobTimeProblem(raw: string | null | undefined): string | null {
+  if (!(raw ?? '').trim()) return 'Job Time is blank';
   const mins = parseJobTimeMinutes(raw);
-  return mins !== null && mins >= MIN_TIME_MIN && mins <= TAG_LIMIT_MIN;
+  if (mins === null) return 'Job Time is not a valid time';
+  if (mins < MIN_TIME_MIN) return `Job Time before ${EARLY_JOB_MIN_TIME}`;
+  if (mins > TAG_LIMIT_MIN) return `Job Time after ${EARLY_JOB_TAG_LIMIT}`;
+  return null;
 }
+
+/** Job Time from 06:00 to 09:15 — the only jobs that can carry the Early Job tag. */
+export const isTaggableJobTime = (raw: string | null | undefined): boolean => jobTimeProblem(raw) === null;
 
 /** Depart is open from 07:00 SGT on the job's day, and on any later day. */
 export function departWindowOpen(at: Date, jobDate: string): boolean {

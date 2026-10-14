@@ -24,9 +24,18 @@ describe('parseJobTimeMinutes', () => {
     expect(parseJobTimeMinutes('1:30')).toBe(90);
   });
 
-  it('treats ranges like 2-3pm and trailing text like 3 pax as unparseable', () => {
-    expect(parseJobTimeMinutes('2-3pm')).toBeNull();
-    expect(parseJobTimeMinutes('2–3pm')).toBeNull();
+  it('ignores seconds', () => {
+    expect(parseJobTimeMinutes('09:15:59')).toBe(555);
+  });
+
+  it('reads the start of a range', () => {
+    expect(parseJobTimeMinutes('0930-1000')).toBe(570);
+    expect(parseJobTimeMinutes('0930hrs - 1000hrs')).toBe(570);
+    expect(parseJobTimeMinutes('8.30-9am')).toBe(510);
+    expect(parseJobTimeMinutes('8:30 – 9:30am')).toBe(510);
+  });
+
+  it('treats trailing text like 3 pax as unparseable', () => {
     expect(parseJobTimeMinutes('3 pax')).toBeNull();
   });
 
@@ -52,6 +61,10 @@ describe('isTaggableJobTime (D2/D3, Q2)', () => {
     for (const t of ['01:30', '02:00', '03:00', '05:59']) expect(isTaggableJobTime(t)).toBe(false);
     expect(isTaggableJobTime('06:00')).toBe(true);
     expect(isTaggableJobTime('2-3pm')).toBe(false);
+    expect(isTaggableJobTime('2–3pm')).toBe(false);
+    expect(isTaggableJobTime('09:15:59')).toBe(true);
+    expect(isTaggableJobTime('0930-1000')).toBe(false);
+    expect(isTaggableJobTime('8.30-9am')).toBe(true);
   });
 
   it('never tags a blank Job Time', () => {

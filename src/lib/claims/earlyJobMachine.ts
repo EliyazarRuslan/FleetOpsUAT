@@ -1,14 +1,12 @@
 // Early Job $25 — who may move the state, and where.
 // Spec: docs/superpowers/specs/2026-10-14-early-job-depart-design.md (States, R1, Q1)
 import {
-  EARLY_JOB_MIN_TIME,
-  EARLY_JOB_TAG_LIMIT,
   type EarlyJobAction,
   type EarlyJobLog,
   type EarlyJobSource,
   type EarlyJobState,
 } from './earlyStart';
-import { departOutcome, parseJobTimeMinutes } from './earlyJobTime';
+import { departOutcome, jobTimeProblem } from './earlyJobTime';
 
 export interface AutoTagFacts {
   jobTime: string | null;
@@ -24,7 +22,6 @@ const CLOSED = new Set(['CANCELLED', 'FAILED', 'COMPLETED']);
 /** A job in these states pays no Early Job $25, even after a visit started (R6). */
 const VOIDED = new Set(['CANCELLED', 'FAILED']);
 const upper = (v: string | null) => (v ?? '').trim().toUpperCase();
-const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 
 export interface EligibilityFacts {
   jobTime: string | null;
@@ -36,12 +33,7 @@ export interface EligibilityFacts {
 export function earlyJobIneligibleReason(f: EligibilityFacts): string | null {
   if (CLOSED.has(upper(f.status))) return 'Job is cancelled or closed';
   if (upper(f.timeSlot) === 'BREAKDOWN') return 'Recovery jobs cannot be tagged Early Job';
-  if (!(f.jobTime ?? '').trim()) return 'Job Time is blank';
-  const mins = parseJobTimeMinutes(f.jobTime);
-  if (mins === null) return 'Job Time is not a valid time';
-  if (mins < toMin(EARLY_JOB_MIN_TIME)) return `Job Time before ${EARLY_JOB_MIN_TIME}`;
-  if (mins > toMin(EARLY_JOB_TAG_LIMIT)) return `Job Time after ${EARLY_JOB_TAG_LIMIT}`;
-  return null;
+  return jobTimeProblem(f.jobTime);
 }
 
 /**
