@@ -1,0 +1,73 @@
+'use client';
+
+import Button from '@/components/ui/Button';
+import type { EarlyJobAction, EarlyJobState } from '@/lib/claims/earlyStart';
+import type { EarlyJobItem } from '../../_lib/earlyJobs';
+
+const PILL = 'rounded-full px-2 py-0.5 text-2xs font-semibold';
+const NEUTRAL = `${PILL} border border-[var(--color-warm-border)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]`;
+
+/** Colour plus words — the label alone carries the state. */
+const CHIP: Record<EarlyJobState, { label: (amount: number) => string; className: string }> = {
+  SCHEDULED: { label: () => 'Scheduled', className: NEUTRAL },
+  ON_TIME: { label: () => 'On time', className: `chip-success ${PILL}` },
+  LATE: { label: (a) => `Late — $${a} held`, className: `chip-warning ${PILL}` },
+  RESTORED: { label: () => 'Restored', className: `chip-success ${PILL}` },
+  UNTAGGED: { label: () => 'Untagged', className: NEUTRAL },
+};
+
+export function EarlyJobStateChip({ item, amount }: { item: EarlyJobItem; amount: number }) {
+  const chip = CHIP[item.state];
+  const by = item.decidedBy && item.state !== 'SCHEDULED' ? ` · ${item.decidedBy}` : '';
+  return <span className={chip.className} title={item.note ?? undefined}>{chip.label(amount)}{by}</span>;
+}
+
+interface EarlyJobActionsProps {
+  item: EarlyJobItem;
+  amount: number;
+  /** Holds detailing::authorize-early-start (Traffic) — otherwise the state reads only. */
+  canDecide: boolean;
+  busy: boolean;
+  onAction: (action: EarlyJobAction) => void;
+}
+
+function RetagButton({ item, plate, busy, onAction }: { item: EarlyJobItem; plate: string; busy: boolean; onAction: (a: EarlyJobAction) => void }) {
+  const blocked = item.retagBlockedReason;
+  return (
+    <>
+      {blocked && <span className="text-2xs text-neutral-500">{blocked}</span>}
+      <Button
+        size="sm"
+        variant="command"
+        loading={busy}
+        disabled={Boolean(blocked)}
+        title={blocked ?? undefined}
+        onClick={() => onAction('RETAG')}
+        aria-label={`Re-tag Early Job ${plate}`}
+      >
+        Re-tag
+      </Button>
+    </>
+  );
+}
+
+/** State chip plus the Traffic controls that fit it: Restore + Untag, Untag, or Re-tag. */
+export default function EarlyJobActions({ item, amount, canDecide, busy, onAction }: EarlyJobActionsProps) {
+  const plate = item.vehicleNumber ?? item.jobRef ?? 'job';
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <EarlyJobStateChip item={item} amount={amount} />
+      {canDecide && item.state === 'LATE' && (
+        <Button size="sm" variant="primary" loading={busy} onClick={() => onAction('RESTORE')} aria-label={`Restore Early Job $${amount} for ${plate}`}>
+          Restore ${amount}
+        </Button>
+      )}
+      {canDecide && item.state !== 'UNTAGGED' && (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAction('UNTAG')} aria-label={`Untag Early Job ${plate}`}>
+          Untag
+        </Button>
+      )}
+      {canDecide && item.state === 'UNTAGGED' && <RetagButton item={item} plate={plate} busy={busy} onAction={onAction} />}
+    </div>
+  );
+}
