@@ -9,7 +9,7 @@ vi.mock('@/lib/db', () => ({
 }));
 
 import {
-  EARLY_JOB_DDL, hasEarlyJobSchema, insertEarlyJobLog, payingJobForCcrDay, readEarlyJob, readEarlyJobs,
+  EARLY_JOB_DDL, earlyJobFrom, hasEarlyJobSchema, insertEarlyJobLog, payingJobForCcrDay, readEarlyJob, readEarlyJobs,
   resetEarlyJobSchemaCache, setEarlyJobTag, toEarlyJobRow,
 } from './earlyJobStore';
 
@@ -37,6 +37,18 @@ describe('EARLY_JOB_DDL', () => {
     const alter = EARLY_JOB_DDL.findIndex((s) => s.includes('ALTER COLUMN mobile_user_id NVARCHAR(100) NULL'));
     expect(drop).toBeGreaterThanOrEqual(0);
     expect(drop).toBeLessThan(alter);
+  });
+});
+
+describe('earlyJobFrom (hint is a fixed type, never free text)', () => {
+  it('accepts no hint or the lock hint', () => {
+    expect(earlyJobFrom()).toMatch(/FROM fc_detailing_jobs j\s+OUTER APPLY/);
+    expect(earlyJobFrom(' WITH (UPDLOCK, HOLDLOCK)')).toMatch(/FROM fc_detailing_jobs j WITH \(UPDLOCK, HOLDLOCK\)\s+OUTER APPLY/);
+  });
+
+  it('rejects any other string at compile time', () => {
+    // @ts-expect-error only '' | ' WITH (UPDLOCK, HOLDLOCK)' may be spliced into the SQL
+    earlyJobFrom(' WITH (NOLOCK); DROP TABLE x');
   });
 });
 

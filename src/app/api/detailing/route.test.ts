@@ -1016,9 +1016,14 @@ describe('PATCH /api/detailing — Depart stamp survives a planner edit', () => 
     m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
   });
 
-  it('writes departedAt / departedBy / departReportedAt back with the pairs', async () => {
+  it('keeps the stored departedAt / departedBy / departReportedAt back with the pairs', async () => {
     const written: unknown[] = [];
-    const gateRow = { workshop_scopes: null, replacement_decision: 'NONE', replacement_vehicle: null, status: 'IN_PROGRESS' };
+    const pairs = [{
+      seq: 1, workshop: 'GBS', scope: 'Servicing', ccr: 'Ahmad', ccrEmail: 'ahmad@x.com',
+      departedAt: '2026-10-14T00:12:00.000Z', departedBy: 'Ahmad',
+      departReportedAt: '2026-10-14T00:05:00.000Z',
+    }];
+    const gateRow = { workshop_scopes: JSON.stringify(pairs), replacement_decision: 'NONE', replacement_vehicle: null, status: 'IN_PROGRESS' };
     m.getPool.mockResolvedValue({
       request: vi.fn(() => {
         const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
@@ -1028,11 +1033,6 @@ describe('PATCH /api/detailing — Depart stamp survives a planner edit', () => 
         return c;
       }),
     });
-    const pairs = [{
-      seq: 1, workshop: 'GBS', scope: 'Servicing', ccr: 'Ahmad', ccrEmail: 'ahmad@x.com',
-      departedAt: '2026-10-14T00:12:00.000Z', departedBy: 'Ahmad',
-      departReportedAt: '2026-10-14T00:05:00.000Z',
-    }];
     const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify(pairs) }));
     expect(res.status).toBe(200);
     const json = String(written.find((v) => typeof v === 'string' && v.includes('"departedAt"')));
@@ -1076,5 +1076,55 @@ describe('Early Job auto-tag hooks', () => {
     }));
     expect(res.status).toBe(200);
     expect(m.autoTagAfterSave).toHaveBeenCalledWith('job-1', { userId: 1, email: 'u@x.com' });
+  });
+});
+
+describe('PATCH /api/detailing — the Depart stamp is server-owned', () => {
+  const STAMP = { departedAt: '2026-10-14T00:10:00.000Z', departedBy: 'Ravi Kumar', departReportedAt: '2026-10-14T00:05:00.000Z' };
+  const PAIR = { seq: 1, workshop: 'Ubi', scope: 'Polish', ccr: 'Ravi Kumar', ccrEmail: 'ravi@x.com' };
+
+  /** Pool: first query answers the gate SELECT; every bound value is recorded. */
+  function recordingPool(storedScopes: string) {
+    const values: unknown[] = [];
+    let first = true;
+    const pool = {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((_n: string, _t: unknown, v: unknown) => { values.push(v); return c; }),
+          query: vi.fn(async () => {
+            if (first) { first = false; return { recordset: [{ workshop_scopes: storedScopes, replacement_decision: 'NONE', replacement_vehicle: null, status: 'IN_PROGRESS' }] }; }
+            return { recordset: [] };
+          }),
+        };
+        return c;
+      }),
+    };
+    return { pool, values };
+  }
+  const savedScopes = (values: unknown[]) =>
+    JSON.parse(String(values.find((v) => typeof v === 'string' && v.startsWith('[{')))) as Record<string, unknown>[];
+
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('keeps the stored stamp and ignores a client-forged one', async () => {
+    const { pool, values } = recordingPool(JSON.stringify([{ ...PAIR, ...STAMP }]));
+    m.getPool.mockResolvedValue(pool);
+    const forged = { ...PAIR, scope: 'Polish+Wax', departedAt: '2026-10-14T00:01:00.000Z', departedBy: 'me', departReportedAt: '2026-10-14T00:00:00.000Z' };
+    expect((await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify([forged]) }))).status).toBe(200);
+    expect(savedScopes(values)[0]).toMatchObject({ scope: 'Polish+Wax', ...STAMP });
+  });
+
+  it('restores a stamp the client dropped, and adds none to a new pair', async () => {
+    const { pool, values } = recordingPool(JSON.stringify([{ ...PAIR, ...STAMP }]));
+    m.getPool.mockResolvedValue(pool);
+    const edit = [{ ...PAIR }, { seq: 2, workshop: 'Ubi', scope: 'New', departedAt: '2026-10-14T00:01:00.000Z' }];
+    await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify(edit) }));
+    const saved = savedScopes(values);
+    expect(saved[0]).toMatchObject(STAMP);
+    expect(saved[1]).not.toHaveProperty('departedAt');
   });
 });

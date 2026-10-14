@@ -125,7 +125,9 @@ export const EARLY_JOB_LATEST_APPLY = `
   ) lg`;
 
 /** SELECT … FROM fc_detailing_jobs j [hint] OUTER APPLY lg — callers append WHERE. */
-export const earlyJobFrom = (hint = ''): string =>
+export type EarlyJobTableHint = '' | ' WITH (UPDLOCK, HOLDLOCK)';
+
+export const earlyJobFrom = (hint: EarlyJobTableHint = ''): string =>
   `${EARLY_JOB_SELECT} FROM fc_detailing_jobs j${hint} ${EARLY_JOB_LATEST_APPLY}`;
 
 const str = (v: unknown): string | null => (v == null || v === '' ? null : String(v));
@@ -167,7 +169,7 @@ export async function readEarlyJob(
   jobId: string,
   opts: { lock?: boolean } = {},
 ): Promise<EarlyJobRow | null> {
-  const hint = opts.lock ? ' WITH (UPDLOCK, HOLDLOCK)' : '';
+  const hint: EarlyJobTableHint = opts.lock ? ' WITH (UPDLOCK, HOLDLOCK)' : '';
   const r = await executor.request()
     .input('job_id', sql.NVarChar(100), jobId)
     .query(`${earlyJobFrom(hint)} WHERE j.id = @job_id`);

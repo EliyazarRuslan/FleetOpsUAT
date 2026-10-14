@@ -19,6 +19,7 @@ import { recordJobMove } from '@/server/detailing/carryForward';
 import { SLOT_ORDER_BY, slotOrderOnMoveClause } from '@/server/detailing/slotOrder';
 import { READY_RETURN_SECTION_WHERE, laneRankOnMoveClause } from '@/server/detailing/laneOrder';
 import { ensureLaneRankColumn } from '@/server/detailing/laneRankColumn';
+import { keepServerDepartStamps } from '@/server/claims/earlyJobStamps';
 import { autoTagAfterSave } from '@/server/claims/earlyJobTagging';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/lib/rentalState';
@@ -748,8 +749,8 @@ export async function PATCH(request: NextRequest) {
     // major job claim once the write lands (spec 2026-09-29).
     let addedFailures: ReturnType<typeof newFailureEntries> = [];
     if ('workshopScopes' in fields) {
-      const pairs = parseWorkshopScopes(fields.workshopScopes);
-      if (pairs === null) {
+      const parsedPairs = parseWorkshopScopes(fields.workshopScopes);
+      if (parsedPairs === null) {
         return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
       }
       // A job whose replacement decision is YES holds every CCR handoff until
@@ -762,6 +763,11 @@ export async function PATCH(request: NextRequest) {
           FROM fc_detailing_jobs WHERE id = @gid
         `);
       const gateRow = gateRes.recordset[0];
+      // The Depart stamp is server-owned: keep what is stored, ignore the client's.
+      const pairs = keepServerDepartStamps(
+        parsedPairs,
+        parseWorkshopScopes(gateRow?.workshop_scopes ?? null) ?? [],
+      );
       addedFailures = newFailureEntries(
         normalizeWorkshopScopes(gateRow?.workshop_scopes ?? null),
         normalizeWorkshopScopes(JSON.stringify(pairs)),
@@ -1181,10 +1187,12 @@ export async function POST(request: NextRequest) {
     // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
     // single-value columns — same contract as PATCH.
     if ('workshopScopes' in fields) {
-      const pairs = parseWorkshopScopes(fields.workshopScopes);
-      if (pairs === null) {
+      const parsedPairs = parseWorkshopScopes(fields.workshopScopes);
+      if (parsedPairs === null) {
         return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
       }
+      // A new job has no Depart yet — only the Depart endpoint writes the stamp.
+      const pairs = keepServerDepartStamps(parsedPairs, []);
       fields.workshopScopes = pairs.length ? JSON.stringify(pairs) : '';
       if (!('sendToWorkshop' in fields) || !fields.sendToWorkshop) {
         fields.sendToWorkshop = pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ');

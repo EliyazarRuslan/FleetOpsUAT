@@ -4,7 +4,7 @@ import type { ClaimExecutor } from './projectRunnerClaim';
 import { payingJobForCcrDay } from './earlyJobStore';
 
 export class EarlyJobError extends Error {
-  constructor(message: string, public readonly status: 400 | 403 | 404 | 409) {
+  constructor(message: string, public readonly status: 400 | 403 | 404 | 409 | 500) {
     super(message);
     this.name = 'EarlyJobError';
   }
@@ -19,7 +19,10 @@ export async function lockCcrDay(executor: ClaimExecutor, mobileUserId: string, 
       EXEC @rc = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
       SELECT @rc AS rc;
     `);
-  if ((r.recordset[0]?.rc ?? -1) < 0) {
+  const rc = r.recordset[0]?.rc ?? -1;
+  // -999 = sp_getapplock called outside a transaction: a programming error, not contention.
+  if (rc === -999) throw new EarlyJobError('lock not taken — no transaction', 500);
+  if (rc < 0) {
     throw new EarlyJobError('Another Early Job change for this CCR is in progress — try again', 409);
   }
 }

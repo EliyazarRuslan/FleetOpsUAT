@@ -27,6 +27,18 @@ describe('lockCcrDay (R4)', () => {
     m.rc = -1;
     await expect(lockCcrDay(exec, 'mu-1', '2026-10-14')).rejects.toMatchObject({ status: 409 });
   });
+
+  it.each([-2, -3])('409s on applock code %i', async (rc) => {
+    m.rc = rc;
+    await expect(lockCcrDay(exec, 'mu-1', '2026-10-14')).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('500s when no transaction held the lock (-999)', async () => {
+    m.rc = -999;
+    await expect(lockCcrDay(exec, 'mu-1', '2026-10-14')).rejects.toMatchObject({
+      status: 500, message: 'lock not taken — no transaction',
+    });
+  });
 });
 
 describe('capConflict', () => {
