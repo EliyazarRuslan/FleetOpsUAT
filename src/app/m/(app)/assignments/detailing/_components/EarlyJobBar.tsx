@@ -70,7 +70,8 @@ export default function EarlyJobBar({ view, started, departOpen, departing, queu
           </p>
         </>
       )}
-      {line && <p className="text-sm font-semibold text-[var(--color-charcoal)]" aria-live="polite">{line}</p>}
+      {/* Always mounted so screen readers announce the swap from tap to verdict. */}
+      <p className="text-sm font-semibold text-[var(--color-charcoal)] empty:hidden" aria-live="polite">{line ?? ''}</p>
       {error && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
     </section>
   );

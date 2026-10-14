@@ -153,4 +153,40 @@ describe('useEarlyJobDepart', () => {
     expect(result.current).toMatchObject({ queued: false, error: 'Depart not recorded — tell Traffic' });
     expect(result.current.view?.departedAt).toBeNull();
   });
+
+  it('blocks Start while a live Depart is in flight', async () => {
+    let resolve: (v: unknown) => void = () => {};
+    m.departOrQueue.mockReturnValue(new Promise((r) => { resolve = r; }));
+    const { result } = renderHook(() => useEarlyJobDepart({ assignmentId: 'job-1', view: VIEW, now: sgt('08:10') }), { wrapper });
+    expect(result.current.blocksStart).toBe(false);
+    act(() => { result.current.depart(); });
+    expect(result.current.blocksStart).toBe(true);
+    await act(async () => { resolve({ status: 'sent', data: { departedAt: 'T', state: 'ON_TIME', outcome: 'ON_TIME', capReached: false } }); });
+    expect(result.current.blocksStart).toBe(false);
+  });
+
+  it('drops the tap overlay when the visit changes', async () => {
+    m.departOrQueue.mockResolvedValue({ status: 'queued', tappedAt: 'Q' });
+    const { result, rerender } = renderHook(
+      ({ visitKey }: { visitKey: string }) => useEarlyJobDepart({ assignmentId: 'job-1', visitKey, view: VIEW, now: sgt('08:10') }),
+      { wrapper, initialProps: { visitKey: '1' } },
+    );
+    await act(async () => { result.current.depart(); });
+    expect(result.current.view?.departedAt).toBe('Q');
+    rerender({ visitKey: '2' });
+    expect(result.current).toMatchObject({ queued: false, view: { departedAt: null } });
+  });
+
+  it('does not set state after unmount', async () => {
+    let resolve: (v: unknown) => void = () => {};
+    m.departOrQueue.mockReturnValue(new Promise((r) => { resolve = r; }));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useEarlyJobDepart({ assignmentId: 'job-1', view: VIEW, now: sgt('08:10') }), { wrapper });
+    act(() => { result.current.depart(); });
+    unmount();
+    await act(async () => { resolve({ status: 'queued', tappedAt: 'Q' }); });
+    expect(err).not.toHaveBeenCalled();
+    err.mockRestore();
+  });
 });
+

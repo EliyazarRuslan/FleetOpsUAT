@@ -70,4 +70,16 @@ describe('EarlyJobBar', () => {
     bar(view(), { error: 'Depart opens at 07:00 on the job day (2026-10-14)' });
     expect(screen.getByRole('alert').textContent).toBe('Depart opens at 07:00 on the job day (2026-10-14)');
   });
+
+  it('keeps one polite live region mounted and swaps only its text', () => {
+    const { container, rerender } = bar(view());
+    const live = container.querySelector('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    expect(live?.textContent).toBe('');
+    rerender(<EarlyJobBar view={view({ state: 'ON_TIME', departedAt: at('08:12') })} started={false} departOpen
+      departing={false} queued={false} error="" onDepart={vi.fn()} />);
+    expect(container.querySelector('[aria-live="polite"]')).toBe(live);
+    expect(live?.textContent).toBe('Departed 08:12 ✓');
+  });
 });
+

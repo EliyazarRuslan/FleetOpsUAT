@@ -165,7 +165,8 @@ export interface DetailingCard {
   visitDelivered: boolean | null;
   /** Completed tab only: this CCR's effective filed report for the card's
    *  visit (null on the active feed and when nothing matches). */
-  effectiveReport: EffectiveReport | null;  /** Early Job $25 for the caller's visit (spec 2026-10-14); attached by the
+  effectiveReport: EffectiveReport | null;
+  /** Early Job $25 for the caller's visit (spec 2026-10-14); attached by the
    *  active feed, absent elsewhere. */
   earlyJob?: EarlyJobView | null;
 }

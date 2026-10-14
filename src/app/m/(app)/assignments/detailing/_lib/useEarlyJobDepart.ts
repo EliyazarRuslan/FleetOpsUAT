@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileApiError } from '@/lib/mobile/client';
 import { departOrQueue, departQueueId } from '@/lib/offline/jobDepart';
@@ -15,6 +15,8 @@ export interface EarlyJobDepart {
   /** SGT clock is past the Depart opening time (07:00). The server re-checks the day. */
   departOpen: boolean;
   departing: boolean;
+  /** A live Depart is in flight — Start must wait for it. */
+  blocksStart: boolean;
   /** The tap is parked offline and the server has not confirmed it yet. */
   queued: boolean;
   error: string;
@@ -79,6 +81,19 @@ export function useEarlyJobDepart({ assignmentId, visitKey, view, awaitingServer
   const [error, setError] = useState('');
   const [held, setHeld] = useState(false);
   const [refreshes, setRefreshes] = useState(0);
+  const [tapKey, setTapKey] = useState(visitKey);
+  // A different visit: this tap's overlay belongs to the previous one.
+  if (tapKey !== visitKey) {
+    setTapKey(visitKey);
+    setLocal(null);
+    setQueuedTap(false);
+    setError('');
+  }
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const queueState = useQueuedDepart(departQueueId(assignmentId, visitKey), queuedTap);
   // Derived state, settled during render: the parked tap left the queue.
   if (queueState === 'drained') {
@@ -110,6 +125,7 @@ export function useEarlyJobDepart({ assignmentId, visitKey, view, awaitingServer
     setError('');
     try {
       const outcome = await departOrQueue(assignmentId, visitKey ? { visitKey } : {});
+      if (!mounted.current) return;
       if (outcome.status === 'queued') {
         setLocal({ departedAt: outcome.tappedAt });
         setQueuedTap(true);
@@ -119,9 +135,10 @@ export function useEarlyJobDepart({ assignmentId, visitKey, view, awaitingServer
       void qc.invalidateQueries({ queryKey: ['mobile-claim-eligibility', assignmentId] });
       void qc.invalidateQueries({ queryKey: ACTIVE_KEY });
     } catch (err) {
+      if (!mounted.current) return;
       setError(err instanceof MobileApiError ? err.message : 'Depart not saved — try again');
     } finally {
-      setDeparting(false);
+      if (mounted.current) setDeparting(false);
     }
   }
 
@@ -129,6 +146,7 @@ export function useEarlyJobDepart({ assignmentId, visitKey, view, awaitingServer
     view: merged,
     departOpen,
     departing,
+    blocksStart: departing,
     queued: queuedTap && !view?.departedAt,
     error,
     depart: () => void run(),

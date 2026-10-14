@@ -1547,7 +1547,7 @@ export default function DetailingFormPage() {
         returning={returning}
         returned={visitReturned === true}
         onReturn={guardReplacement((o) => void handleReturn(o))}
-        startBlockedReason={startBlockedReason}
+        startBlockedReason={early.blocksStart ? 'Saving Depart…' : startBlockedReason}
         // A required reading means Start is a tap (it opens the sheet), never an auto-fire.
         manualStart={manualStart || mileageRequired || early.manualStart}
         departBar={notStarted ? <EarlyJobDepartBar early={early} started={false} /> : null}
