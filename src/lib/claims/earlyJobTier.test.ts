@@ -10,6 +10,12 @@ describe('tierAfterEarlyChange', () => {
   it('never adds a second governed tier (R8)', () => {
     expect(tierAfterEarlyChange('25', true, 'claim25')).toBe('25');
     expect(tierAfterEarlyChange('40', true, 'claim40')).toBe('40');
+    expect(tierAfterEarlyChange('32,40', true, 'claim40')).toBe('32,40');
+  });
+
+  it('lifts a $12 tier to the $25 (higher amount wins)', () => {
+    expect(tierAfterEarlyChange('12', true, 'claim12')).toBe('25');
+    expect(tierAfterEarlyChange('32,12', true, 'claim12')).toBe('32,25');
   });
 
   it('removes the $25 when it stops paying', () => {
@@ -23,9 +29,14 @@ describe('tierAfterEarlyChange', () => {
 });
 
 describe('allowedTierWithEarlyJob', () => {
+  it('keeps the higher amount: a $40 rule tier is not lowered by an Early Job', () => {
+    expect(allowedTierWithEarlyJob('claim40', true)).toBe('claim40');
+  });
+
   it('allows the $25 while the Early Job pays, else the rule decides', () => {
     expect(allowedTierWithEarlyJob(null, true)).toBe('claim25');
-    expect(allowedTierWithEarlyJob('claim40', true)).toBe('claim25');
+    expect(allowedTierWithEarlyJob('claim12', true)).toBe('claim25');
+    expect(allowedTierWithEarlyJob('claim25', true)).toBe('claim25');
     expect(allowedTierWithEarlyJob('claim40', false)).toBe('claim40');
     expect(allowedTierWithEarlyJob(null, false)).toBeNull();
   });
