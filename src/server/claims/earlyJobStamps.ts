@@ -22,7 +22,10 @@ function movedToOtherCcr(a: StampedPair, b: StampedPair): boolean {
 
 export function keepServerDepartStamps<T extends StampedPair>(incoming: readonly T[], stored: readonly StampedPair[]): T[] {
   return incoming.map((pair) => {
-    const { departedAt: _a, departedBy: _b, departReportedAt: _c, ...rest } = pair;
+    const rest: Record<string, unknown> = { ...(pair as Record<string, unknown>) };
+    delete rest.departedAt;
+    delete rest.departedBy;
+    delete rest.departReportedAt;
     const kept = stored.find((s) => s.seq !== undefined && s.seq === pair.seq && !movedToOtherCcr(s, pair));
     if (!kept?.departedAt) return rest as unknown as T;
     return {
