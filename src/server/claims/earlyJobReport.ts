@@ -2,9 +2,8 @@
 // non-failed) report of the job's early visit.
 import { sql } from '@/lib/db';
 import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
-import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { earlyJobPays, earlyJobState } from '@/lib/claims/earlyStart';
-import { earlyVisitSeq } from '@/lib/claims/earlyJobMachine';
+import { earlyVisitOf, normEmail, type EarlyVisit } from './earlyJobVisit';
 import type { ClaimExecutor } from './projectRunnerClaim';
 import { hasEarlyJobSchema, readEarlyJob } from './earlyJobStore';
 
@@ -20,18 +19,23 @@ export interface EarlyReport {
 export async function findEarlyReport(
   executor: ClaimExecutor,
   jobId: string,
-  visitSeq: number | null,
+  early: EarlyVisit,
 ): Promise<EarlyReport | null> {
+  const email = normEmail(early.ccrEmail);
+  if (!email) return null;
   const r = await executor.request()
     .input('job_id', sql.NVarChar(100), jobId)
-    .input('seq', sql.Int, visitSeq)
+    .input('seq', sql.Int, early.seq)
+    .input('email', sql.NVarChar(255), email)
+    .input('single', sql.Int, early.ownPairs === 1 ? 1 : 0)
     .query<Record<string, unknown>>(`
       SELECT TOP 1 dr.id, dr.number_of_detail, dr.major_job_claim, dr.mobile_user_id, mu.email, mu.full_name
       FROM detailing_reports dr
-      LEFT JOIN mobile_users mu ON mu.id = dr.mobile_user_id
+      INNER JOIN mobile_users mu ON mu.id = dr.mobile_user_id
       WHERE dr.detailing_job_id = @job_id AND ${effectiveReportPredicate('dr')} AND dr.failed_at IS NULL
-        AND (@seq IS NULL OR dr.visit_seq IS NULL OR dr.visit_seq = @seq)
-      ORDER BY dr.submitted_at DESC
+        AND LOWER(mu.email) = @email
+        AND (dr.visit_seq = @seq OR (@single = 1 AND dr.visit_seq IS NULL))
+      ORDER BY CASE WHEN dr.visit_seq = @seq THEN 0 ELSE 1 END, dr.submitted_at DESC
     `);
   const hit = r.recordset[0];
   if (!hit) return null;
@@ -47,22 +51,40 @@ export async function findEarlyReport(
 
 const NO_PAY_STATUS = new Set(['CANCELLED', 'FAILED']);
 
+/** Another filed (effective, non-failed) report by this CCR on the job already carries the 25. */
+async function callerHas25Report(executor: ClaimExecutor, jobId: string, mobileUserId: string): Promise<boolean> {
+  const r = await executor.request()
+    .input('job_id', sql.NVarChar(100), jobId)
+    .input('mu', sql.NVarChar(100), mobileUserId)
+    .query(`
+      SELECT TOP 1 dr.id FROM detailing_reports dr
+      WHERE dr.detailing_job_id = @job_id AND dr.mobile_user_id = @mu
+        AND ${effectiveReportPredicate('dr')} AND dr.failed_at IS NULL
+        AND (',' + REPLACE(ISNULL(dr.major_job_claim, ''), ' ', '') + ',') LIKE '%,25,%'
+    `);
+  return r.recordset.length > 0;
+}
+
 /**
- * Does the Early Job $25 ride on this report? Only while ON_TIME / RESTORED
- * (read from the decision log, never a client field), on the job's early visit
- * (Q1), for the CCR the Depart row names, on a job that is not cancelled or
- * failed (R6).
+ * Does the Early Job $25 ride on this report? The SERVER decides which visit
+ * pays: the early pair from the job's workshop_scopes, and only for the CCR on
+ * that pair (e-mail). The state is read from the decision log under the job
+ * lock, so a concurrent Traffic decision serialises against the submit.
+ * A client visitSeq must equal the early seq; a legacy submit (none) pays only
+ * when the caller holds exactly one pair and has no other filed 25 on the job.
  */
 export async function earlyJobPaysForReport(
   executor: ClaimExecutor,
   jobId: string,
-  who: { visitSeq: number | null; mobileUserId: string },
+  who: { visitSeq: number | null; mobileUserId: string; email: string },
 ): Promise<boolean> {
   if (!(await hasEarlyJobSchema(executor))) return false;
-  const row = await readEarlyJob(executor, jobId);
+  const row = await readEarlyJob(executor, jobId, { lock: true });
   if (!row || NO_PAY_STATUS.has((row.status ?? '').trim().toUpperCase())) return false;
   if (!earlyJobPays(earlyJobState(row.earlyJob, row.latest?.decision ?? null))) return false;
-  if (row.latest?.mobileUserId && row.latest.mobileUserId !== who.mobileUserId) return false;
-  const seq = earlyVisitSeq(withPairSeqs(normalizeWorkshopScopes(row.pairsRaw)), row.jobRef, row.timeSlot);
-  return who.visitSeq === null || who.visitSeq === seq;
+  const early = earlyVisitOf(row);
+  if (!early || !early.ccrEmail || early.ccrEmail !== normEmail(who.email)) return false;
+  if (who.visitSeq !== null) return who.visitSeq === early.seq;
+  if (early.ownPairs !== 1) return false;
+  return !(await callerHas25Report(executor, jobId, who.mobileUserId));
 }

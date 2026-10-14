@@ -66,7 +66,7 @@ describe('decideEarlyJob', () => {
   it('untags a scheduled job without a reason and remembers it was Traffic', async () => {
     m.readEarlyJob.mockResolvedValue(row());
     const r = await decide('UNTAG');
-    expect(r).toMatchObject({ changed: true, item: { state: 'UNTAGGED', decidedBy: 'Lee K' } });
+    expect(r).toMatchObject({ changed: true, item: { state: 'UNTAGGED', decidedBy: 'Lee K', source: 'TRAFFIC' } });
     expect(m.setEarlyJobTag).toHaveBeenCalledWith(expect.anything(), 'job-1', false, 'TRAFFIC');
     expect(m.insertEarlyJobLog).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ decision: 'UNTAGGED', note: null }));
     expect(m.runAmendment).not.toHaveBeenCalled();
@@ -97,6 +97,39 @@ describe('decideEarlyJob', () => {
     await decide('RESTORE', 'Traffic jam on PIE');
     expect(m.runAmendment).not.toHaveBeenCalled();
     expect(m.insertEarlyJobLog).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ decision: 'RESTORED', reportId: 'rep-1' }));
+  });
+
+  it('looks for the report of the early pair CCR, not any report on the job', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('LATE') }, { departedAt: sgIso('08:41') }));
+    await decide('RESTORE', 'Traffic jam on PIE');
+    expect(m.findEarlyReport).toHaveBeenCalledWith(expect.anything(), 'job-1', { seq: 1, ccrEmail: 'ahmad@x.com', ownPairs: 1 });
+  });
+
+  it('untag hands back the tier the rule still owes ($25 -> $12)', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('ON_TIME') }, { departedAt: sgIso('08:10') }));
+    m.findEarlyReport.mockResolvedValue({ ...REPORT, tier: '25' });
+    m.resolveVisitEligibility.mockResolvedValue({ allowed: 'claim12' });
+    await decide('UNTAG', 'Departed from home, not the office');
+    expect(m.runAmendment.mock.calls[0][1].patch).toEqual({ numberOfDetail: 1, majorJobClaim: '12' });
+  });
+
+  it('asks the rule about the report CCR, falling back to the early pair when the report has no e-mail', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('ON_TIME') }, { departedAt: sgIso('08:10') }));
+    m.findEarlyReport.mockResolvedValue({ ...REPORT, tier: '25', ccrEmail: null, ccrName: null });
+    await decide('UNTAG', 'Departed from home, not the office');
+    expect(m.resolveVisitEligibility).toHaveBeenCalledWith(expect.anything(), 'job-1', { email: 'ahmad@x.com', name: 'Ahmad' });
+  });
+
+  it('rolls back when the amendment fails: no log row, tag unchanged', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('LATE') }, { departedAt: sgIso('08:41') }));
+    m.findEarlyReport.mockResolvedValue(REPORT);
+    m.runAmendment.mockRejectedValue(new Error('Claim already approved and paid'));
+    await expect(decide('RESTORE', 'Traffic jam on PIE')).rejects.toThrow('Claim already approved');
+    expect(m.rollback).toHaveBeenCalledTimes(1);
+    expect(m.commit).not.toHaveBeenCalled();
+    expect(m.insertEarlyJobLog).not.toHaveBeenCalled();
+    expect(m.setEarlyJobTag).not.toHaveBeenCalled();
+    expect(m.logEarlyJobHistory).not.toHaveBeenCalled();
   });
 
   it('untags an on-time job with a reason and amends the $25 out', async () => {

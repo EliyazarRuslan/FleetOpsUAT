@@ -71,6 +71,11 @@ describe('loadEarlyJobs', () => {
     expect(sql()).toContain("j.status <> 'CANCELLED'");
   });
 
+  it('breaks Job Time ties by job id', async () => {
+    const { exec } = executor([raw('z', '08:00'), raw('b', '08:00'), raw('m', '07:00')]);
+    expect((await loadEarlyJobs(exec, { date: '2026-10-14' })).map((i) => i.jobId)).toEqual(['m', 'b', 'z']);
+  });
+
   it('returns one job whatever its tag (drawer toggle)', async () => {
     const { exec, inputs, sql } = executor([raw('job-1', '10:00')]);
     const [item] = await loadEarlyJobs(exec, { jobId: 'job-1' });

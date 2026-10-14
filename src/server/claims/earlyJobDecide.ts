@@ -19,6 +19,7 @@ import { resolveVisitEligibility } from './visitEligibility';
 import { hasEarlyJobSchema, insertEarlyJobLog, mobileUserIdByEmail, readEarlyJob, setEarlyJobTag } from './earlyJobStore';
 import { capConflict, EarlyJobError, lockCcrDay } from './earlyJobCap';
 import { findEarlyReport, type EarlyReport } from './earlyJobReport';
+import { earlyVisitOf } from './earlyJobVisit';
 import { toEarlyJobItem, type EarlyJobItem } from './earlyJobList';
 import { logEarlyJobHistory } from './earlyJobHistory';
 
@@ -78,7 +79,9 @@ async function amendIfFiled(
 ): Promise<Amended> {
   const pays = earlyJobPays(to);
   if (!report || earlyJobPays(item.state) === pays) return null;
-  const rule = await resolveVisitEligibility(executor, item.jobId, { email: report.ccrEmail ?? '', name: report.ccrName });
+  const rule = await resolveVisitEligibility(executor, item.jobId, {
+    email: report.ccrEmail ?? item.ccrEmail ?? '', name: report.ccrName ?? item.ccrName,
+  });
   const tier = tierAfterEarlyChange(report.tier, pays, rule.allowed);
   if (tier === report.tier) return null;
   const amendment: AmendInput = {
@@ -103,7 +106,8 @@ async function applyDecision(executor: ClaimExecutor, input: DecideEarlyJobInput
   if (!step.ok) throw new EarlyJobError(step.error, 409);
   const ccrId = await ccrIdOf(executor, item, input.action);
   if (earlyJobPays(step.to)) await assertCap(executor, item, ccrId);
-  const report = await findEarlyReport(executor, item.jobId, item.visitSeq);
+  const early = earlyVisitOf(row);
+  const report = early ? await findEarlyReport(executor, item.jobId, early) : null;
   const amended = await amendIfFiled(executor, item, step.to, report, input);
   if (input.action !== 'RESTORE') await setEarlyJobTag(executor, item.jobId, input.action === 'RETAG', 'TRAFFIC');
   await insertEarlyJobLog(executor, {
@@ -112,7 +116,7 @@ async function applyDecision(executor: ClaimExecutor, input: DecideEarlyJobInput
     eventAt: null, email: input.actor.email, name: input.actor.fullName,
   });
   const next: EarlyJobItem = {
-    ...item, state: step.to, mobileUserId: ccrId, decidedBy: input.actor.fullName,
+    ...item, state: step.to, source: input.action === 'RESTORE' ? item.source : 'TRAFFIC', mobileUserId: ccrId, decidedBy: input.actor.fullName,
     decidedAt: new Date().toISOString(), note: input.note,
   };
   return { item: next, log: step.log, amended };

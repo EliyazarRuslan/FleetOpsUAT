@@ -792,7 +792,7 @@ describe('Early Job $25 on submit', () => {
     expect((await POST(reportReq(EARLY))).status).toBe(200);
     expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 27 });
     expect(m.recordJobAction).not.toHaveBeenCalled();
-    expect(m.earlyJobPaysForReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ visitSeq: null }));
+    expect(m.earlyJobPaysForReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ visitSeq: null, mobileUserId: 'mu-1', email: 'ravi@goldbellcorp.com' }));
   });
 
   it('keeps a $40 the rule allows even while the Early Job pays (higher amount wins)', async () => {
@@ -810,5 +810,19 @@ describe('Early Job $25 on submit', () => {
     const data = m.create.mock.calls[0][0].data;
     expect(data.majorJobClaim).toBeUndefined();
     expect(data.totalTripAllowance).toBe(2);
+  });
+
+  it('strips the $25, logs with context and notes it in History when the Early Job check errors', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue(NOT_ELIGIBLE);
+    m.earlyJobPaysForReport.mockRejectedValue(new Error('db down'));
+    expect((await POST(reportReq(EARLY))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data.majorJobClaim).toBeUndefined();
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('job job-1'), expect.any(Error));
+    expect(m.recordJobAction).toHaveBeenCalledWith(expect.objectContaining({
+      jobId: 'job-1', reason: 'Early Job check failed — $25 held for Traffic',
+    }));
+    err.mockRestore();
   });
 });

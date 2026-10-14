@@ -431,6 +431,21 @@ async function recordOutcomeAfterCommit(
 
 const TIER_LABEL = { claim12: '$12', claim25: '$25', claim40: '$40' } as const;
 
+/** Best-effort History line: the $25 was stripped because the Early Job check errored, not because it was late. */
+function recordEarlyCheckFailure(
+  jobId: string,
+  mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
+): void {
+  recordJobAction({
+    jobId,
+    action: 'CLAIM_TIER_ADJUSTED',
+    reason: 'Early Job check failed — $25 held for Traffic',
+    detail: null,
+    actorEmail: mobileUser.email,
+    actorName: mobileUser.fullName || mobileUser.email,
+  }).catch((err) => console.error('[detailing-reports] early job check history failed:', err));
+}
+
 /** Re-check the report's major-claim tier against the caller's visit. A report
  *  without a job cannot be placed in the day's visits, so its tier is dropped. */
 async function applyClaimEligibility(
@@ -444,9 +459,16 @@ async function applyClaimEligibility(
     : null;
   // Early Job $25 (spec 2026-10-14): a paying Early Job keeps the locked 25
   // the phone sent; a held one is stripped like any ineligible tier.
+  // The server picks the paying visit and CCR (Q1); the state is read under the
+  // job row lock this transaction already holds (see submitReport).
   const earlyPays = data.detailingJobId
-    ? await earlyJobPaysForReport(pool, data.detailingJobId, { visitSeq: data.visitSeq ?? null, mobileUserId: String(mobileUser.id) })
-        .catch((err) => { console.error('[detailing-reports] early job check failed:', err); return false; })
+    ? await earlyJobPaysForReport(pool, data.detailingJobId, {
+        visitSeq: data.visitSeq ?? null, mobileUserId: String(mobileUser.id), email: mobileUser.email,
+      }).catch((err) => {
+        console.error(`[detailing-reports] early job check failed (job ${data.detailingJobId}, ccr ${mobileUser.id}):`, err);
+        recordEarlyCheckFailure(data.detailingJobId as string, mobileUser);
+        return false;
+      })
     : false;
   const result = enforceReportClaim(
     { majorJobClaim: data.majorJobClaim, totalTripAllowance: data.totalTripAllowance },

@@ -93,5 +93,5 @@ export async function loadEarlyJobs(executor: ClaimExecutor, filter: EarlyJobFil
   const r = await req.query(`${earlyJobFrom()} WHERE ${where}`);
   return (r.recordset as Record<string, unknown>[])
     .map((raw) => toEarlyJobItem(toEarlyJobRow(raw)))
-    .sort((a, b) => jobTimeOrder(a) - jobTimeOrder(b));
+    .sort((a, b) => jobTimeOrder(a) - jobTimeOrder(b) || a.jobId.localeCompare(b.jobId));
 }
