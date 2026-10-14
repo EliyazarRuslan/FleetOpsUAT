@@ -1,13 +1,14 @@
 // Early Job $25 — time rules on the Singapore wall clock.
 // Spec: docs/superpowers/specs/2026-10-14-early-job-depart-design.md (D2, D4, D5, R2)
 import { sgDateString, sgMinutesOfDay } from '@/lib/sgTime';
-import { EARLY_JOB_CUTOFF, EARLY_JOB_DEPART_OPENS, EARLY_JOB_TAG_LIMIT } from './earlyStart';
+import { EARLY_JOB_CUTOFF, EARLY_JOB_DEPART_OPENS, EARLY_JOB_MIN_TIME, EARLY_JOB_TAG_LIMIT } from './earlyStart';
 
 const toMinutes = (hhmm: string): number => {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 };
 
+const MIN_TIME_MIN = toMinutes(EARLY_JOB_MIN_TIME);
 const TAG_LIMIT_MIN = toMinutes(EARLY_JOB_TAG_LIMIT);
 const OPENS_MIN = toMinutes(EARLY_JOB_DEPART_OPENS);
 const CUTOFF_MIN = toMinutes(EARLY_JOB_CUTOFF);
@@ -16,26 +17,38 @@ const MAX_OFFLINE_AGE_MS = 12 * 60 * 60 * 1000;
 /** Phone/server clock skew tolerated; within it a tap counts as live. */
 const SKEW_MS = 2 * 60 * 1000;
 
+// hh:mm | hh.mm | hhmm / hmm | hh, then an optional am/pm/hrs suffix.
+const TIME_RE = /^(?:(\d{1,2})[:.](\d{2})|(\d{1,2})(\d{2})|(\d{1,2}))\s*(am|pm|hrs?|h)?/i;
+const RANGE_RE = /\d\s*[-–]\s*\d/;
+/** What may follow a time: nothing, or the start of a range ("0930hrs - 1000hrs"). */
+const TRAILING_OK_RE = /^\s*(?:[-–]|to\b)/i;
+
 /**
  * Minutes since midnight for a Job Time. Same loose rules as the planner's
- * TimeCell: "09:15", "0930hrs", "9.30am", "1:30pm"; a range reads its start.
+ * TimeCell: "09:15", "0930hrs", "930hrs", "830am", "9.30am", "1:30pm". A range
+ * reads its start only when the first side carries its own suffix; "2-3pm" and
+ * text such as "3 pax" are unparseable.
  */
 export function parseJobTimeMinutes(raw: string | null | undefined): number | null {
-  const m = (raw ?? '').trim().match(/^(\d{1,2})[:.]?(\d{2})?\s*(am|pm|hrs?)?/i);
+  const text = (raw ?? '').trim();
+  if (RANGE_RE.test(text)) return null;
+  const m = text.match(TIME_RE);
   if (!m) return null;
-  const suffix = (m[3] ?? '').toLowerCase();
-  let h = Number(m[1]);
-  const min = m[2] ? Number(m[2]) : 0;
+  const rest = text.slice(m[0].length);
+  if (rest && !TRAILING_OK_RE.test(rest)) return null;
+  const suffix = (m[6] ?? '').toLowerCase();
+  let h = Number(m[1] ?? m[3] ?? m[5]);
+  const min = Number(m[2] ?? m[4] ?? 0);
   if (suffix === 'pm' && h < 12) h += 12;
   if (suffix === 'am' && h === 12) h = 0;
   if (h > 23 || min > 59) return null;
   return h * 60 + min;
 }
 
-/** Job Time up to 09:15 — the only jobs that can carry the Early Job tag. */
+/** Job Time from 06:00 to 09:15 — the only jobs that can carry the Early Job tag. */
 export function isTaggableJobTime(raw: string | null | undefined): boolean {
   const mins = parseJobTimeMinutes(raw);
-  return mins !== null && mins <= TAG_LIMIT_MIN;
+  return mins !== null && mins >= MIN_TIME_MIN && mins <= TAG_LIMIT_MIN;
 }
 
 /** Depart is open from 07:00 SGT on the job's day, and on any later day. */
@@ -65,16 +78,22 @@ export function cutoffLabel(departedAt: string | null | undefined): string | nul
   return diff === 0 ? `at ${EARLY_JOB_CUTOFF} — late` : `${diff} min late`;
 }
 
+export interface DepartInstant {
+  /** The server receive time — the only instant that settles ON_TIME vs LATE. */
+  at: Date;
+  /** A queued offline tap's phone time (past, <= 12 h old), for Traffic to see; never pays. */
+  reportedAt: Date | null;
+}
+
 /**
- * The instant a Depart counts at. A live tap uses the server clock (R2). A
- * queued offline tap replays later, so its recorded tap time is used when it
- * is in the past and less than 12 h old; anything else falls back to now.
+ * The instant a Depart counts at (R2): always the server clock. A queued
+ * offline tap replays later, so its recorded tap time is returned separately
+ * as `reportedAt` when it is in the past and at most 12 h old; a live tap
+ * (within clock skew), a future time or an unparsable one reports nothing.
  */
-export function resolveDepartInstant(now: Date, tappedAt: string | null | undefined): Date {
-  if (!tappedAt) return now;
-  const tapped = new Date(tappedAt);
-  if (Number.isNaN(tapped.getTime())) return now;
+export function resolveDepartInstant(now: Date, tappedAt: string | null | undefined): DepartInstant {
+  const tapped = tappedAt ? new Date(tappedAt) : null;
+  if (!tapped || Number.isNaN(tapped.getTime())) return { at: now, reportedAt: null };
   const age = now.getTime() - tapped.getTime();
-  if (age <= SKEW_MS || age > MAX_OFFLINE_AGE_MS) return now;
-  return tapped;
+  return { at: now, reportedAt: age > SKEW_MS && age <= MAX_OFFLINE_AGE_MS ? tapped : null };
 }

@@ -2,7 +2,8 @@
 // before 08:30 SGT. Separate from the automatic $12/$25/$40 rule
 // (src/lib/claimEligibility.ts), which is unchanged: nothing here pays
 // automatically; Traffic authorizes each visit in the Command Center.
-// Spec: docs/superpowers/specs/2026-10-13-early-start-authorization-design.md
+// v1 spec: docs/superpowers/specs/2026-10-13-early-start-authorization-design.md
+// SUPERSEDED by Early Job $25 (below): docs/superpowers/specs/2026-10-14-early-job-depart-design.md
 import { sgMinutesOfDay } from '@/lib/sgTime';
 
 export const EARLY_START_CUTOFF = '08:30';
@@ -101,6 +102,8 @@ export function classifyEarlyStart(v: EarlyStartVisit): EarlyStartClass {
 // fc_detailing_jobs.early_job; the state is the latest fc_early_start_decisions
 // row. Spec: docs/superpowers/specs/2026-10-14-early-job-depart-design.md
 
+/** Earliest Job Time that is auto-tagged; earlier values (01:30, 03:00) are placeholders. */
+export const EARLY_JOB_MIN_TIME = '06:00';
 /** Latest Job Time a job can carry and still be tagged (D2). */
 export const EARLY_JOB_TAG_LIMIT = '09:15';
 /** Depart opens at this SGT time on the job's day (D4). */
