@@ -8,6 +8,7 @@ import {
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
+import { autoTagAfterSave } from '@/server/claims/earlyJobTagging';
 import { recordFailedVisit } from '@/server/claims/failedVisitClaim';
 
 const bodySchema = z.object({
@@ -155,6 +156,8 @@ export async function POST(
           SET status = 'FAILED', updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status NOT IN ('COMPLETED', 'CANCELLED'))
         `);
+      // A failed job earns no Early Job $25 (R6) — auto-untag (best-effort).
+      await autoTagAfterSave(id, { userId: null, email: mobileUser.email, name: failedBy });
     }
 
     // Failed-visit pay: the $2 (paid unless the CCE deducts it) plus the $12

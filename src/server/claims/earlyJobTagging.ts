@@ -40,10 +40,18 @@ export async function applyAutoTag(
 }
 
 /** Route hook after a job save. Best-effort: never fails the save. */
-export async function autoTagAfterSave(jobId: string, actor: { userId: number; email: string }): Promise<void> {
+export interface AutoTagActor {
+  /** Web user id; null for a mobile caller (pass `name` instead). */
+  userId: number | null;
+  email: string;
+  name?: string | null;
+}
+
+export async function autoTagAfterSave(jobId: string, actor: AutoTagActor): Promise<void> {
   try {
     const pool = await getPool();
-    const name = await resolveActorName(actor.userId, actor.email).catch(() => actor.email);
+    const name = actor.name
+      ?? (actor.userId === null ? actor.email : await resolveActorName(actor.userId, actor.email).catch(() => actor.email));
     const result = await applyAutoTag(pool, jobId, { email: actor.email, name });
     if (!result) return;
     logEarlyJobHistory({
