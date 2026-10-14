@@ -18,6 +18,8 @@ export interface EarlyJobDepart {
   queued: boolean;
   error: string;
   depart: () => void;
+  /** Still waiting (≤ 3 s) for the server's first answer — auto-start must not decide yet. */
+  startPending: boolean;
   /** An undeparted scheduled Early Job — the form must not auto-open Start. */
   holdsStart: boolean;
   /** Start has been held on this page — it stays a manual tap after Depart. */
@@ -28,11 +30,16 @@ interface Args {
   assignmentId: string;
   visitKey?: string;
   view: EarlyJobView | null;
+  /** The server's first eligibility answer is still loading (online). The
+   *  cached card may be stale, so auto-start waits for it — capped at 3 s. */
+  awaitingServer?: boolean;
   /** Injectable clock (tests). */
   now?: () => Date;
 }
 
 const TICK_MS = 30_000;
+/** Longest auto-start waits for the server's first answer before trusting the cached card. */
+export const SERVER_WAIT_MS = 3_000;
 const systemNow = (): Date => new Date();
 
 function minutesOf(hhmm: string): number {
@@ -50,9 +57,20 @@ function useTick(active: boolean): void {
   }, [active]);
 }
 
+/** True while `pending` and fewer than SERVER_WAIT_MS have passed since it began. */
+function useCappedWait(pending: boolean): boolean {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!pending) return undefined;
+    const id = setTimeout(() => setExpired(true), SERVER_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [pending]);
+  return pending && !expired;
+}
+
 /** Depart button state for the detailing form (D4, R2). The server clock
  *  decides ON_TIME / LATE; this only shows the tap until the server answers. */
-export function useEarlyJobDepart({ assignmentId, visitKey, view, now = systemNow }: Args): EarlyJobDepart {
+export function useEarlyJobDepart({ assignmentId, visitKey, view, awaitingServer = false, now = systemNow }: Args): EarlyJobDepart {
   const qc = useQueryClient();
   const [local, setLocal] = useState<Partial<EarlyJobView> | null>(null);
   const [departing, setDeparting] = useState(false);
@@ -66,6 +84,7 @@ export function useEarlyJobDepart({ assignmentId, visitKey, view, now = systemNo
   // Sticky for this page load (derived state, set during render).
   if (holdsStart && !held) setHeld(true);
   useTick(Boolean(merged) && !merged?.departedAt && !departOpen);
+  const startPending = useCappedWait(awaitingServer);
 
   async function run(): Promise<void> {
     if (departing || !merged || merged.departedAt || !departOpen) return;
@@ -95,6 +114,7 @@ export function useEarlyJobDepart({ assignmentId, visitKey, view, now = systemNo
     queued: queuedTap && !view?.departedAt,
     error,
     depart: () => void run(),
+    startPending,
     holdsStart,
     manualStart: holdsStart || held,
   };

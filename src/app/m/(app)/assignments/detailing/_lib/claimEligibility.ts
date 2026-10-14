@@ -145,6 +145,10 @@ interface UseClaimEligibilityArgs {
   /** Read-only form (finished job / not this CCR's / not started) — nothing to check. */
   locked: boolean;
   reviewMode: boolean;
+  /** The visit is not started yet: ask the server even on the read-only form,
+   *  so a stale card (pre-feature, Traffic re-tag, feed attach failure) never
+   *  hides an Early Job. */
+  unstarted?: boolean;
   /** The cached job card's Early Job view: shown until the server answers,
    *  and keeps the query live on a not-yet-started form (Traffic changes). */
   fallbackEarlyJob?: EarlyJobView | null;
@@ -155,9 +159,10 @@ interface UseClaimEligibilityArgs {
  *  Early Job lock taken from the cached card. While the visit has an Early
  *  Job it refetches on focus and every 60 s. */
 export function useClaimEligibility({
-  assignmentId, loading, locked, reviewMode, fallbackEarlyJob = null,
+  assignmentId, loading, locked, reviewMode, unstarted = false, fallbackEarlyJob = null,
 }: UseClaimEligibilityArgs): ClaimEligibilityState {
-  const active = !loading && !reviewMode && Boolean(assignmentId) && (!locked || isEarlyJob(fallbackEarlyJob));
+  const wanted = !locked || unstarted || isEarlyJob(fallbackEarlyJob);
+  const active = !loading && !reviewMode && Boolean(assignmentId) && wanted;
   const q = useQuery<EligibilityDto>({
     queryKey: ['mobile-claim-eligibility', assignmentId],
     queryFn: ({ signal }) =>

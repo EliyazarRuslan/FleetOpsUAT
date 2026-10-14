@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
-const m = vi.hoisted(() => ({ departOrQueue: vi.fn() }));
+const m = vi.hoisted(() => ({ departOrQueue: vi.fn(), get: vi.fn() }));
 vi.mock('@/lib/offline/jobDepart', () => ({ departOrQueue: m.departOrQueue }));
+vi.mock('@/lib/mobile/client', async (orig) => ({
+  ...(await orig<typeof import('@/lib/mobile/client')>()),
+  mobileApi: { get: m.get },
+}));
 
 import { useEarlyJobDepart } from './useEarlyJobDepart';
+import { useClaimEligibility } from './claimEligibility';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
@@ -70,5 +75,42 @@ describe('useEarlyJobDepart', () => {
   it('is inert without a view', () => {
     const { result } = renderHook(() => useEarlyJobDepart({ assignmentId: 'job-1', view: null }), { wrapper });
     expect(result.current).toMatchObject({ view: null, holdsStart: false, manualStart: false });
+  });
+
+  it('stale untagged card: waits for the server, then shows SCHEDULED and holds auto-start', async () => {
+    const stale: EarlyJobView = { ...VIEW, state: 'UNTAGGED' };
+    m.get.mockResolvedValue({ allowedTier: null, ordinal: 1, startedAt: null, reason: null, earlyJob: VIEW });
+    const { result } = renderHook(() => {
+      const e = useClaimEligibility({ assignmentId: 'job-1', loading: false, locked: true, unstarted: true, reviewMode: false, fallbackEarlyJob: stale });
+      return useEarlyJobDepart({ assignmentId: 'job-1', view: e.earlyJob ?? null, awaitingServer: e.status === 'loading', now: sgt('08:00') });
+    }, { wrapper });
+    expect(result.current.startPending).toBe(true);
+    expect(result.current.holdsStart).toBe(false);
+    await waitFor(() => expect(result.current.view?.state).toBe('SCHEDULED'));
+    expect(result.current.startPending).toBe(false);
+    expect(result.current.holdsStart).toBe(true);
+  });
+
+  it('offline: no wait — the cached card decides at once', () => {
+    const { result } = renderHook(
+      () => useEarlyJobDepart({ assignmentId: 'job-1', view: { ...VIEW, state: 'UNTAGGED' }, awaitingServer: false }),
+      { wrapper },
+    );
+    expect(result.current).toMatchObject({ startPending: false, holdsStart: false });
+  });
+
+  it('caps the wait for the server at about 3 s', () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(
+        () => useEarlyJobDepart({ assignmentId: 'job-1', view: { ...VIEW, state: 'UNTAGGED' }, awaitingServer: true }),
+        { wrapper },
+      );
+      expect(result.current.startPending).toBe(true);
+      act(() => { vi.advanceTimersByTime(3_000); });
+      expect(result.current.startPending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

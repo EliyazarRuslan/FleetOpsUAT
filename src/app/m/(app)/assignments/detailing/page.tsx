@@ -444,13 +444,15 @@ export default function DetailingFormPage() {
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
-    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode, fallbackEarlyJob: cardEarlyJob,
+    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode, unstarted: notStarted, fallbackEarlyJob: cardEarlyJob,
   });
+  const departLane = !isRecoveryLane && !reviewMode;
   // Depart (Early Job $25) — never on the recovery lane (SRT) or in review.
   const early = useEarlyJobDepart({
     assignmentId,
     visitKey: currentVisitPair ? String(currentVisitPair.seq) : undefined,
-    view: isRecoveryLane || reviewMode ? null : claimEligibility.earlyJob ?? null,
+    view: departLane ? claimEligibility.earlyJob ?? null : null,
+    awaitingServer: departLane && notStarted && claimEligibility.status === 'loading',
   });
 
   // ── Job type rows ─────────────────────────────────────────────────────────
@@ -755,7 +757,7 @@ export default function DetailingFormPage() {
   // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- handleStart's post-await setState calls are shared with the manual Start button; the once-per-load ref guard plus handleStart's own `starting` guard make the effect fire exactly once, and a post-unmount setState is a React no-op here
   useEffect(() => {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
-    if (leadCheckPending || suppressAutoStart) return;
+    if (leadCheckPending || suppressAutoStart || early.startPending) return;
     autoStartAttempted.current = true;
     // An undeparted scheduled Early Job: the CCR sees Depart first, then Starts by hand.
     if (early.holdsStart) return;
@@ -763,7 +765,7 @@ export default function DetailingFormPage() {
     openStart();
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- handleStart is stable in behavior (guards on `starting`); the effect must fire exactly once when an unstarted visit finishes prefill
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired, early.holdsStart]);
+  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired, early.holdsStart, early.startPending]);
 
   // Delivered: the CCR arrived at the customer's place and handed the
   // vehicle over — records the milestone (photos optional; they attach when
