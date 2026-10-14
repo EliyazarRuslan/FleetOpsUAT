@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { autoTagAfterSave } from '@/server/claims/earlyJobTagging';
 import { flattenChecklistPhotoUrls } from '@/lib/detailingChecklist';
 import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
@@ -189,6 +190,12 @@ export async function POST(
         { success: false, error: 'Job not found' },
         { status: 404 },
       );
+    }
+
+    // Job Time / slot can move a job in or out of Early Job range - same
+    // auto-tag rules as the planner (a no-op once a visit has started).
+    if (typeof parsed.data.startTime === 'string' || typeof parsed.data.timeSlot === 'string') {
+      await autoTagAfterSave(id, { userId: null, email: mobileUser.email, name: mobileUser.fullName });
     }
 
     // Auto-geocode the keyed-in detail address into fc_location_pings (fire-and-forget).
