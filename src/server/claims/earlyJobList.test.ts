@@ -111,4 +111,10 @@ describe('a cancelled or failed job whose early 25 is filed', () => {
     const { exec } = executor([closed('x', 'FAILED')]);
     expect((await loadEarlyJobs(exec, { jobId: 'x' }))[0]).toMatchObject({ jobClosed: true, jobStatus: 'FAILED' });
   });
+
+  it('does not flag a closed job that no longer pays (auto-untagged or never tagged)', async () => {
+    const untagged = { ...raw('u', '08:00'), status: 'CANCELLED', decision: 'UNTAGGED', early_job: 0 };
+    const { exec } = executor([untagged]);
+    expect((await loadEarlyJobs(exec, { jobId: 'u' }))[0]).toMatchObject({ jobClosed: false, jobStatus: 'CANCELLED' });
+  });
 });

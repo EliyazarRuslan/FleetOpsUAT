@@ -3,7 +3,7 @@
 // or one job whatever its tag (drawer toggle, Claim / Allowance card).
 import { sql } from '@/lib/db';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { earlyJobState, type EarlyJobSource, type EarlyJobState } from '@/lib/claims/earlyStart';
+import { earlyJobPays, earlyJobState, type EarlyJobSource, type EarlyJobState } from '@/lib/claims/earlyStart';
 import { cutoffLabel, isTaggableJobTime, parseJobTimeMinutes } from '@/lib/claims/earlyJobTime';
 import { earlyJobIneligibleReason, earlyVisitSeq } from '@/lib/claims/earlyJobMachine';
 import type { ClaimExecutor } from './projectRunnerClaim';
@@ -54,6 +54,7 @@ export function toEarlyJobItem(row: EarlyJobRow): EarlyJobItem {
   const visitSeq = earlyVisitSeq(pairs, row.jobRef, row.timeSlot);
   const pair = pairs.find((p) => p.seq === visitSeq);
   const departedAt = pair?.departedAt ?? null;
+  const state = earlyJobState(row.earlyJob, row.latest?.decision ?? null);
   return {
     jobId: row.jobId,
     jobRef: row.jobRef,
@@ -61,10 +62,11 @@ export function toEarlyJobItem(row: EarlyJobRow): EarlyJobItem {
     company: row.company,
     jobTime: row.jobTime,
     jobDate: row.jobDate,
-    state: earlyJobState(row.earlyJob, row.latest?.decision ?? null),
+    state,
     source: row.source,
     jobStatus: row.status ? row.status.trim().toUpperCase() : null,
-    jobClosed: CLOSED.has((row.status ?? '').trim().toUpperCase()),
+    // Only a closed job that still pays waits on Traffic; the rest are just closed.
+    jobClosed: CLOSED.has((row.status ?? '').trim().toUpperCase()) && earlyJobPays(state),
     taggable: isTaggableJobTime(row.jobTime),
     retagBlockedReason: earlyJobIneligibleReason(row),
     visitSeq,
