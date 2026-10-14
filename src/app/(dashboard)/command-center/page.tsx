@@ -301,7 +301,7 @@ function CommandCenterPageInner() {
         />
       )}
 
-      {/* Traffic: CCR visits started before 08:30 awaiting the $25 decision. */}
+      {/* Traffic: today's Early Jobs (Job Time up to 09:15) — Depart verdicts, restore / untag / re-tag the $25. */}
       <EarlyJobsSection date={date} canDecide={canDo('authorize-early-start')} />
 
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />

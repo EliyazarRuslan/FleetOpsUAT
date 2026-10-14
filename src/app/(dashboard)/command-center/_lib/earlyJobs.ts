@@ -1,6 +1,7 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import { EARLY_JOB_AMOUNT, EARLY_JOB_CUTOFF, EARLY_JOB_TAG_LIMIT, type EarlyJobAction } from '@/lib/claims/earlyStart';
 import type { EarlyJobItem } from '@/server/claims/earlyJobList';
@@ -68,10 +69,14 @@ const DONE: Record<EarlyJobAction, string> = {
   RETAG: 'Tagged Early Job',
 };
 
+/** Every Early Job change shares this key, so any component can see which jobs are saving. */
+const EARLY_JOB_ACTION_KEY = ['early-job-action'] as const;
+
 /** Untag / restore / re-tag. Not optimistic — the server re-checks state, cap and reason. */
 export function useEarlyJobAction() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: EARLY_JOB_ACTION_KEY,
     mutationFn: postAction,
     onSuccess: (_d, { item, action }) => toast.success(`${DONE[action]} — ${item.vehicleNumber ?? item.jobRef ?? 'job'}`),
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Early Job change not saved', 6000),
@@ -80,6 +85,19 @@ export function useEarlyJobAction() {
       void qc.invalidateQueries({ queryKey: ['job-claims', item.jobId] });
     },
   });
+}
+
+/**
+ * Jobs with an Early Job change in flight, read from the mutation cache — the
+ * board section, drawer toggle and claim note all lock the same job together.
+ */
+export function usePendingEarlyJobs(): ReadonlySet<string> {
+  const ids = useMutationState({
+    filters: { mutationKey: EARLY_JOB_ACTION_KEY, status: 'pending' },
+    select: (m) => (m.state.variables as EarlyJobVars | undefined)?.item.jobId ?? '',
+  });
+  const joined = ids.filter(Boolean).sort().join('\n');
+  return useMemo(() => new Set(joined ? joined.split('\n') : []), [joined]);
 }
 
 export function stateCounts(items: readonly EarlyJobItem[]) {

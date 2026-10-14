@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import Button from '@/components/ui/Button';
 import type { EarlyJobAction, EarlyJobState } from '@/lib/claims/earlyStart';
 import type { EarlyJobItem } from '../../_lib/earlyJobs';
@@ -18,8 +19,13 @@ const CHIP: Record<EarlyJobState, { label: (amount: number) => string; className
 
 export function EarlyJobStateChip({ item, amount }: { item: EarlyJobItem; amount: number }) {
   const chip = CHIP[item.state];
-  const by = item.decidedBy && item.state !== 'SCHEDULED' ? ` · ${item.decidedBy}` : '';
-  return <span className={chip.className} title={item.note ?? undefined}>{chip.label(amount)}{by}</span>;
+  const by = item.state !== 'SCHEDULED' ? item.decidedBy : null;
+  return (
+    <span className={`${chip.className} inline-flex max-w-[16rem] items-center`} title={item.note ?? undefined}>
+      <span className="shrink-0">{chip.label(amount)}</span>
+      {by && <span className="min-w-0 truncate" title={by}>&nbsp;· {by}</span>}
+    </span>
+  );
 }
 
 interface EarlyJobActionsProps {
@@ -33,15 +39,17 @@ interface EarlyJobActionsProps {
 
 function RetagButton({ item, plate, busy, onAction }: { item: EarlyJobItem; plate: string; busy: boolean; onAction: (a: EarlyJobAction) => void }) {
   const blocked = item.retagBlockedReason;
+  const reasonId = useId();
   return (
     <>
-      {blocked && <span className="text-2xs text-neutral-500">{blocked}</span>}
+      {blocked && <span id={reasonId} className="text-2xs text-neutral-500">{blocked}</span>}
       <Button
         size="sm"
         variant="command"
         loading={busy}
         disabled={Boolean(blocked)}
         title={blocked ?? undefined}
+        aria-describedby={blocked ? reasonId : undefined}
         onClick={() => onAction('RETAG')}
         aria-label={`Re-tag Early Job ${plate}`}
       >

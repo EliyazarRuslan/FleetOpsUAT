@@ -42,6 +42,10 @@ const decisionBody = () => {
 };
 const expand = () => fireEvent.click(screen.getByRole('button', { name: /Early jobs/ }));
 
+/** The state chip's words (label + decider), whitespace-normalised. */
+const chipText = (decider: string) =>
+  screen.getByTitle(decider).parentElement?.textContent?.replace(/\s+/g, ' ');
+
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -50,7 +54,7 @@ describe('EarlyJobsSection', () => {
     mount([item()]);
     expect(await screen.findByText('08:45')).toBeTruthy();
     expect(screen.getByText('Depart 08:47 · 17 min late')).toBeTruthy();
-    expect(screen.getByText('Late — $25 held · Ahmad Rizal')).toBeTruthy();
+    expect(chipText('Ahmad Rizal')).toBe('Late — $25 held · Ahmad Rizal');
     expect(screen.getByText('1 late')).toBeTruthy();
     expect(screen.getByText('DTL0000412')).toBeTruthy();
   });
@@ -143,5 +147,58 @@ describe('EarlyJobsSection', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText('Early jobs')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('EarlyJobsSection — per-job pending and a11y', () => {
+  const two = [
+    item({ state: 'LATE' }),
+    item({ jobId: 'job-2', vehicleNumber: 'SGX1234A', state: 'LATE' }),
+  ];
+  const hang = (items: EarlyJobItem[]) => {
+    fetchMock = vi.fn((url: string) => (String(url).includes('/decision')
+      ? new Promise(() => {})
+      : Promise.resolve({ ok: true, json: async () => ({ success: true, data: { cutoff: '08:30', tagLimit: '09:15', amount: 25, items } }) })));
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <EarlyJobsSection date="2026-10-14" canDecide />
+      </QueryClientProvider>,
+    );
+  };
+  const btn = (name: RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
+  const restore = async (plate: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`Restore Early Job \\$25 for ${plate}`) }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Jam on PIE' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore $25' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  };
+
+  it('locks every control of each saving job, and only those jobs', async () => {
+    hang([...two, item({ jobId: 'job-3', vehicleNumber: 'SBA9Z', state: 'LATE' })]);
+    await restore('GBF7285T');
+    await restore('SGX1234A');
+    await waitFor(() => expect(btn(/Restore Early Job \$25 for GBF7285T/).disabled).toBe(true));
+    expect(btn(/Untag Early Job GBF7285T/).disabled).toBe(true);
+    expect(btn(/Restore Early Job \$25 for SGX1234A/).disabled).toBe(true);
+    expect(btn(/Untag Early Job SGX1234A/).disabled).toBe(true);
+    expect(btn(/Restore Early Job \$25 for SBA9Z/).disabled).toBe(false);
+    expect(btn(/Restore Early Job \$25 for GBF7285T/).getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('links the blocked reason to Re-tag', async () => {
+    mount([item({ state: 'UNTAGGED', retagBlockedReason: 'Job Time after 09:15' })]);
+    await screen.findByText('None today');
+    expand();
+    const retag = await screen.findByRole('button', { name: /Re-tag Early Job GBF7285T/ });
+    const id = retag.getAttribute('aria-describedby');
+    expect(id && document.getElementById(id)?.textContent).toBe('Job Time after 09:15');
+  });
+
+  it('truncates a long decider name with the full name on hover', async () => {
+    mount([item({ decidedBy: 'Muhammad Abdul Rahman bin Ismail' })]);
+    const by = await screen.findByTitle('Muhammad Abdul Rahman bin Ismail');
+    expect(by.className).toContain('truncate');
   });
 });

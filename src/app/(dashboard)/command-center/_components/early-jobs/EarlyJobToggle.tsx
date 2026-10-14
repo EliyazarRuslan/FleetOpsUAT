@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { cn } from '@/lib/utils';
 import { useEarlyJobs, type EarlyJobItem } from '../../_lib/earlyJobs';
@@ -16,6 +17,30 @@ function switchTitle(canDecide: boolean, tagged: boolean, blocked: string | null
 const blockedReason = (item: EarlyJobItem): string | null =>
   item.state === 'UNTAGGED' ? item.retagBlockedReason : null;
 
+/** Same footprint as the switch, so the Job Time row does not shift when it loads. */
+const Placeholder = () => (
+  <span
+    data-testid="early-job-toggle-placeholder"
+    aria-hidden
+    className="inline-block h-[1.625rem] w-[6.5rem] shrink-0 animate-pulse rounded-full bg-neutral-100"
+  />
+);
+
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <span role="alert" className="inline-flex items-center gap-1.5 text-2xs text-[var(--status-danger-fg)]">
+      Couldn&apos;t load Early Job
+      <button
+        type="button"
+        onClick={onRetry}
+        className="interactive rounded font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+      >
+        Retry
+      </button>
+    </span>
+  );
+}
+
 /**
  * "Early Job" switch beside Job Time in the job drawer. On = tagged (any
  * state but UNTAGGED). Traffic flips it (untag / re-tag); it is disabled with
@@ -24,10 +49,14 @@ const blockedReason = (item: EarlyJobItem): string | null =>
  */
 export default function EarlyJobToggle({ jobId }: { jobId: string }) {
   const canDecide = useModulePermissions('detailing').canDo('authorize-early-start');
-  const { data } = useEarlyJobs({ jobId });
+  const query = useEarlyJobs({ jobId });
   const rows = useEarlyJobRows();
-  const item = data?.items[0];
-  if (!data || !item) return null;
+  const reasonId = useId();
+  if (query.isPending) return <Placeholder />;
+  if (query.isError) return canDecide ? <LoadFailed onRetry={() => void query.refetch()} /> : null;
+  const data = query.data;
+  const item = data.items[0];
+  if (!item) return null;
   const tagged = item.state !== 'UNTAGGED';
   const blocked = blockedReason(item);
   const disabled = !canDecide || Boolean(blocked) || rows.isBusy(item);
@@ -40,6 +69,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
         aria-label="Early Job"
         disabled={disabled}
         title={switchTitle(canDecide, tagged, blocked)}
+        aria-describedby={blocked ? reasonId : undefined}
         onClick={() => rows.act(item, tagged ? 'UNTAG' : 'RETAG')}
         className={cn(
           'interactive inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-2xs font-semibold',
@@ -54,7 +84,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
         Early Job
         <span aria-hidden className="font-medium opacity-80">{tagged ? 'On' : 'Off'}</span>
       </button>
-      {blocked && <span className="text-2xs text-neutral-500">{blocked}</span>}
+      {blocked && <span id={reasonId} className="text-2xs text-neutral-500">{blocked}</span>}
       {rows.pending && (
         <EarlyJobReasonDialog pending={rows.pending} amount={data.amount} onConfirm={rows.confirm} onCancel={rows.cancel} />
       )}

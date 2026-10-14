@@ -39,6 +39,10 @@ const body = () => {
   return call ? JSON.parse((call[1] as RequestInit).body as string) : null;
 };
 
+/** The state chip's words (label + decider), whitespace-normalised. */
+const chipText = (decider: string) =>
+  screen.getByTitle(decider).parentElement?.textContent?.replace(/\s+/g, ' ');
+
 beforeEach(() => { vi.clearAllMocks(); m.canDecide = true; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -87,7 +91,7 @@ describe('EarlyJobClaimNote', () => {
       <EarlyJobClaimNote jobId="job-1" canDecide={false} />,
     );
     expect(await screen.findByText('Depart 08:12 · 18 min before 08:30')).toBeTruthy();
-    expect(screen.getByText('On time · Ahmad')).toBeTruthy();
+    expect(chipText('Ahmad')).toBe('On time · Ahmad');
     expect(screen.queryByRole('button', { name: /Untag/ })).toBeNull();
   });
 
@@ -102,5 +106,59 @@ describe('EarlyJobClaimNote', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(/Early Job ·/)).toBeNull();
+  });
+});
+
+function mountWith(fetchImpl: (url: string) => Promise<unknown>, ui: React.ReactElement) {
+  fetchMock = vi.fn(fetchImpl);
+  vi.stubGlobal('fetch', fetchMock);
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      {ui}
+    </QueryClientProvider>,
+  );
+}
+const listOf = (items: EarlyJobItem[]) => ({
+  ok: true, json: async () => ({ success: true, data: { cutoff: '08:30', tagLimit: '09:15', amount: 25, items } }),
+});
+
+describe('EarlyJobToggle — loading, error, description', () => {
+  it('holds a fixed-size placeholder while loading', () => {
+    mountWith(() => new Promise(() => {}), <EarlyJobToggle jobId="job-1" />);
+    expect(screen.getByTestId('early-job-toggle-placeholder')).toBeTruthy();
+  });
+
+  it('offers Traffic a Retry when the tag cannot be loaded', async () => {
+    mountWith(async () => ({ ok: false, json: async () => ({ success: false, error: 'boom' }) }), <EarlyJobToggle jobId="job-1" />);
+    expect(await screen.findByText("Couldn't load Early Job")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows nothing to others when the tag cannot be loaded', async () => {
+    m.canDecide = false;
+    mountWith(async () => ({ ok: false, json: async () => ({ success: false, error: 'boom' }) }), <EarlyJobToggle jobId="job-1" />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByTestId('early-job-toggle-placeholder')).toBeNull());
+    expect(screen.queryByText("Couldn't load Early Job")).toBeNull();
+  });
+
+  it('links the blocked reason to the switch', async () => {
+    mount(item({ state: 'UNTAGGED', retagBlockedReason: 'Job Time after 09:15' }));
+    const sw = await screen.findByRole('switch', { name: 'Early Job' });
+    const id = sw.getAttribute('aria-describedby');
+    expect(id && document.getElementById(id)?.textContent).toBe('Job Time after 09:15');
+  });
+});
+
+describe('shared pending state', () => {
+  it('locks the drawer switch while the claim note saves the same job', async () => {
+    mountWith(
+      (url) => (String(url).includes('/decision') ? new Promise(() => {}) : Promise.resolve(listOf([item()]))),
+      <><EarlyJobToggle jobId="job-1" /><EarlyJobClaimNote jobId="job-1" canDecide /></>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Untag Early Job GBF7285T/ }));
+    await waitFor(() => expect((screen.getByRole('switch', { name: 'Early Job' }) as HTMLButtonElement).disabled).toBe(true));
+    expect((screen.getByRole('button', { name: /Untag Early Job GBF7285T/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
