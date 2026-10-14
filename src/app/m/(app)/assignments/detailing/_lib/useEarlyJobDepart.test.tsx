@@ -5,8 +5,12 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
-const m = vi.hoisted(() => ({ departOrQueue: vi.fn(), get: vi.fn() }));
-vi.mock('@/lib/offline/jobDepart', () => ({ departOrQueue: m.departOrQueue }));
+const m = vi.hoisted(() => ({ departOrQueue: vi.fn(), get: vi.fn(), items: [] as Array<{ id: string; failed?: boolean }> }));
+vi.mock('@/lib/offline/jobDepart', () => ({
+  departOrQueue: m.departOrQueue,
+  departQueueId: (id: string, visit?: string) => `unowned:${id}:depart${visit ? `:${visit}` : ''}`,
+}));
+vi.mock('@/lib/offline/useOfflineQueue', () => ({ useOfflineQueue: () => ({ items: m.items }) }));
 vi.mock('@/lib/mobile/client', async (orig) => ({
   ...(await orig<typeof import('@/lib/mobile/client')>()),
   mobileApi: { get: m.get },
@@ -21,7 +25,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const VIEW: EarlyJobView = { state: 'SCHEDULED', departedAt: null, cutoff: '08:30', opensAt: '07:00', amount: 25, capReached: false };
 const sgt = (hhmm: string) => () => new Date(`2026-10-14T${hhmm}:00+08:00`);
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.items = [];
+});
 
 describe('useEarlyJobDepart', () => {
   it('holds auto-start until the CCR departs, then shows the server verdict', async () => {
@@ -112,5 +119,38 @@ describe('useEarlyJobDepart', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('clears the queued line once the Depart drains, and refreshes the view', async () => {
+    m.departOrQueue.mockResolvedValue({ status: 'queued', tappedAt: 'Q' });
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    const w = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const untagged = { ...VIEW, state: 'UNTAGGED' as const };
+    const { result, rerender } = renderHook(
+      () => useEarlyJobDepart({ assignmentId: 'job-1', visitKey: '1', view: untagged, now: sgt('08:10') }),
+      { wrapper: w },
+    );
+    await act(async () => { result.current.depart(); });
+    m.items = [{ id: 'unowned:job-1:depart:1' }];
+    rerender();
+    expect(result.current.queued).toBe(true);
+    m.items = [];
+    rerender();
+    expect(result.current.queued).toBe(false);
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['mobile-claim-eligibility', 'job-1'] }));
+  });
+
+  it('says "Depart not recorded — tell Traffic" when the queued Depart is set aside', async () => {
+    m.departOrQueue.mockResolvedValue({ status: 'queued', tappedAt: 'Q' });
+    const { result, rerender } = renderHook(
+      () => useEarlyJobDepart({ assignmentId: 'job-1', visitKey: '1', view: VIEW, now: sgt('08:10') }),
+      { wrapper },
+    );
+    await act(async () => { result.current.depart(); });
+    m.items = [{ id: 'unowned:job-1:depart:1', failed: true }];
+    rerender();
+    expect(result.current).toMatchObject({ queued: false, error: 'Depart not recorded — tell Traffic' });
+    expect(result.current.view?.departedAt).toBeNull();
   });
 });

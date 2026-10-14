@@ -367,6 +367,13 @@ async function replay() {
     for (const snapshot of batch) {
       if (snapshot.failed) continue;
       if (snapshot.claimedUntil && snapshot.claimedUntil > Date.now()) continue; // held by the page or a concurrent sync.
+      // Mirrors queue.ts: wait while the predecessor (e.g. a Depart before this Start) is still queued and not set aside.
+      if (snapshot.waitsFor) {
+        const pending = await listItems(queueDb)
+          .then((all) => all.some((item) => item.id === snapshot.waitsFor && item.ownerId === ownerId && !item.failed))
+          .catch(() => true);
+        if (pending) continue;
+      }
 
       // Held for SYNC_TIMEOUT_MS + CLAIM_GRACE_MS — margin so the write-back
       // below always has time to land before the stamp could naturally

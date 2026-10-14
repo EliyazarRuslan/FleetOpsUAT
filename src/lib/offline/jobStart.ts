@@ -48,7 +48,7 @@ import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import type { ReadingInput, ReadingRole } from '@/lib/vehicleReadings';
 import { MobileApiError } from '@/lib/mobile/client';
 import { submitOrQueue } from './submitOrQueue';
-import { departIsQueued } from './jobDepart';
+import { departIsQueued, departQueueId } from './jobDepart';
 
 export const CHECK_IN_KIND = 'job-check-in';
 export const START_KIND = 'job-start';
@@ -124,6 +124,8 @@ export async function startJobOrQueue(
     kind: START_KIND,
     conflictOn409: true,
     ...(checkIn === 'queued' || departQueued ? { forceQueue: true } : {}),
+    // …and never overtakes it, even while the Depart sits in 5xx backoff.
+    ...(departQueued ? { waitsFor: departQueueId(assignmentId, opts.visitKey) } : {}),
   });
   if (outcome.status === 'queued') return { status: 'queued' };
   if (outcome.status === 'conflict') {

@@ -172,6 +172,14 @@ export interface QueuedItem {
    * the caller intended. Absent (or `false`), a 409 keeps today's meaning.
    */
   conflictOn409?: boolean;
+  /**
+   * Id of a queued predecessor this item must replay after (e.g. Start
+   * behind an Early Job Depart). While that predecessor is still queued and
+   * not set aside — including inside its transient backoff — this item is
+   * skipped, so a 5xx on the predecessor cannot let this one overtake it.
+   * Mirrored in `public/sw-replay.js`.
+   */
+  waitsFor?: string;
 }
 
 /** Max replay attempts for a permanent client-error response before an item is set aside as `failed`. */
@@ -918,6 +926,15 @@ function withAttempt(item: QueuedItem, status: number, error: string): QueuedIte
  * @param getToken supplies the current bearer token (or null if logged out).
  * @returns counts of `sent` (removed) and `failed` (kept) items this pass.
  */
+/** The item `id` is still queued and not set aside. A read failure counts as pending (keep order). */
+async function predecessorPending(id: string, ownerId: string): Promise<boolean> {
+  try {
+    return (await listQueued(ownerId)).some((item) => item.id === id && !item.failed);
+  } catch {
+    return true;
+  }
+}
+
 export async function flushQueue(
   getToken: () => string | null,
 ): Promise<{ sent: number; failed: number }> {
@@ -943,6 +960,8 @@ export async function flushQueue(
     if (inFlight.has(snapshot.id)) continue;
     // A transient failure is still inside its exponential backoff window.
     if (shouldWaitBeforeRetry(snapshot.id, Date.now())) continue;
+    // Its predecessor (e.g. a Depart before this Start) has not drained yet.
+    if (snapshot.waitsFor && (await predecessorPending(snapshot.waitsFor, ownerId))) continue;
 
     // Claim the item so a concurrent replayer (the worker's Background Sync,
     // or a live `submitOrQueue` send racing a reconnect) cannot send it at

@@ -7,6 +7,7 @@ vi.mock('./submitOrQueue', () => ({
 }));
 const departIsQueuedMock = vi.fn<(assignmentId: string, visitKey?: string) => Promise<boolean>>(async () => false);
 vi.mock('./jobDepart', () => ({
+  departQueueId: (assignmentId: string, visitKey?: string) => `unowned:${assignmentId}:depart${visitKey ? `:${visitKey}` : ''}`,
   departIsQueued: (assignmentId: string, visitKey?: string) => departIsQueuedMock(assignmentId, visitKey),
 }));
 
@@ -52,7 +53,9 @@ describe('startJobOrQueue', () => {
       .mockResolvedValueOnce({ status: 'queued' });
     await expect(startJobOrQueue('J9', { visitKey: '1' })).resolves.toEqual({ status: 'queued' });
     expect(departIsQueuedMock).toHaveBeenCalledWith('J9', '1');
-    expect(submitOrQueueMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ kind: 'job-start', forceQueue: true }));
+    expect(submitOrQueueMock).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      kind: 'job-start', forceQueue: true, waitsFor: 'unowned:J9:depart:1',
+    }));
   });
 
   it('sends check-in then start live, returning the start data', async () => {

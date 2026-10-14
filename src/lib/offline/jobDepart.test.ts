@@ -44,6 +44,7 @@ describe('departOrQueue', () => {
       body: { tappedAt: NOW.toISOString() },
       kind: 'job-depart',
       forceQueue: true,
+      conflictOn409: true,
     });
   });
 
@@ -58,6 +59,7 @@ describe('departOrQueue', () => {
       body: { tappedAt: NOW.toISOString() },
       kind: 'job-depart',
       forceQueue: true,
+      conflictOn409: true,
     });
   });
 

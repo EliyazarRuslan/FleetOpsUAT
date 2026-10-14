@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileApiError } from '@/lib/mobile/client';
-import { departOrQueue } from '@/lib/offline/jobDepart';
+import { departOrQueue, departQueueId } from '@/lib/offline/jobDepart';
 import { sgMinutesOfDay } from '@/lib/sgTime';
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
 import { ACTIVE_KEY } from './loadDetailingCard';
+import { useQueuedDepart } from './useQueuedDepart';
 
 export interface EarlyJobDepart {
   /** Server view, overlaid with this tap until the server has a Depart. */
@@ -77,6 +78,23 @@ export function useEarlyJobDepart({ assignmentId, visitKey, view, awaitingServer
   const [queuedTap, setQueuedTap] = useState(false);
   const [error, setError] = useState('');
   const [held, setHeld] = useState(false);
+  const [refreshes, setRefreshes] = useState(0);
+  const queueState = useQueuedDepart(departQueueId(assignmentId, visitKey), queuedTap);
+  // Derived state, settled during render: the parked tap left the queue.
+  if (queueState === 'drained') {
+    setQueuedTap(false);
+    setRefreshes((n) => n + 1);
+  } else if (queueState === 'set-aside') {
+    setQueuedTap(false);
+    setLocal(null);
+    setError('Depart not recorded — tell Traffic');
+  }
+  // After a replay, re-read the server view once so the verdict replaces "will sync".
+  useEffect(() => {
+    if (refreshes === 0) return;
+    void qc.invalidateQueries({ queryKey: ['mobile-claim-eligibility', assignmentId] });
+    void qc.invalidateQueries({ queryKey: ACTIVE_KEY });
+  }, [refreshes, qc, assignmentId]);
   // The server wins once it has a Depart; until then this tap shows.
   const merged = view && local && !view.departedAt ? { ...view, ...local } : view;
   const departOpen = Boolean(merged) && sgMinutesOfDay(now()) >= minutesOf(merged?.opensAt ?? '00:00');

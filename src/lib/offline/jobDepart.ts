@@ -13,10 +13,11 @@
  *
  * The route is replay-idempotent (a second Depart on the same visit returns
  * the first stamp), so a LOST response that re-queues is harmless. Its 409s
- * (already started / window not open) are final, so no `conflictOn409`: a
- * queued 409 is dropped like any dedupe, a live one throws with the server's
- * message. Start checks `departIsQueued` and force-queues behind it so
- * replay order holds (jobStart.ts).
+ * (already started / window not open) mean the Depart was NOT recorded: the
+ * queued copy sets `conflictOn409` so a replayed 409 is set aside on /m/sync
+ * ("Depart not recorded — tell Traffic"); a live 409 throws with the
+ * server's message. Start checks `departIsQueued`, force-queues behind it
+ * and sets `waitsFor` so a Depart in 5xx backoff still replays first.
  */
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { MobileApiError } from '@/lib/mobile/client';
@@ -52,7 +53,10 @@ export async function departOrQueue(
     kind: DEPART_KIND,
   };
   const queueWithTapTime = async (): Promise<DepartOutcome> => {
-    await submitOrQueue<DepartResponse>({ ...base, body: { tappedAt }, forceQueue: true });
+    // conflictOn409 on the QUEUED copy only: a replayed 409 (already
+    // started / window not open) is set aside on /m/sync instead of being
+    // dropped as a dedupe. A live 409 still throws with the server's message.
+    await submitOrQueue<DepartResponse>({ ...base, body: { tappedAt }, forceQueue: true, conflictOn409: true });
     return { status: 'queued', tappedAt };
   };
   if (isBrowserOffline()) return queueWithTapTime();

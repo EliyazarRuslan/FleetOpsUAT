@@ -7,6 +7,7 @@ import { fmtSgDateTime } from '@/lib/sgTime';
 import type { QueuedItem } from '@/lib/offline/queue';
 import { describeQueuedItem, queuedItemState } from '@/lib/offline/queueDescribe';
 import { CHECK_IN_KIND, START_KIND } from '@/lib/offline/jobStart';
+import { DEPART_KIND } from '@/lib/offline/jobDepart';
 
 const STATE_LABEL = { waiting: 'Waiting', retrying: 'Retrying', failed: 'Needs attention' } as const;
 const STATE_TONE = { waiting: 'info', retrying: 'warning', failed: 'danger' } as const;
@@ -38,6 +39,8 @@ function isJobStartKind(item: QueuedItem): boolean {
 function describeFailure(item: QueuedItem): string {
   const status = item.lastStatus;
   const raw = item.lastError ?? '';
+  // A replayed Depart refused (already started / window closed): not recorded.
+  if (item.kind === DEPART_KIND && status === 409) return 'Depart not recorded — tell Traffic';
   if (isJobStartKind(item)) {
     if (status === 403) return 'Not the assigned SRT for this job';
     if (status === 409 && item.kind === START_KIND) {
@@ -255,7 +258,9 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
         </>
       )}
       {deadEndConflict && (
-        <p className="mt-2 text-2xs text-neutral-500">Changed elsewhere — delete this copy.</p>
+        <p className="mt-2 text-2xs text-neutral-500">
+          {item.kind === DEPART_KIND ? 'Tell Traffic, then delete this copy.' : 'Changed elsewhere — delete this copy.'}
+        </p>
       )}
       <div className="mt-3 flex gap-2">
         {!deadEndConflict && (
