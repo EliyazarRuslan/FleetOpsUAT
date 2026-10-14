@@ -18,8 +18,8 @@ import type { ClaimExecutor } from './projectRunnerClaim';
 import { resolveVisitEligibility } from './visitEligibility';
 import { hasEarlyJobSchema, insertEarlyJobLog, mobileUserIdByEmail, readEarlyJob, setEarlyJobTag } from './earlyJobStore';
 import { capConflict, EarlyJobError, lockCcrDay } from './earlyJobCap';
-import { findEarlyReport, type EarlyReport, type EarlyReportTarget } from './earlyJobReport';
-import { earlyVisitOf, type EarlyVisit } from './earlyJobVisit';
+import { findEarlyReport, type EarlyReport } from './earlyJobReport';
+import { earlyVisitOf, reportTarget, type EarlyVisit } from './earlyJobVisit';
 import { sgDateString } from '@/lib/sgTime';
 import { toEarlyJobItem, type EarlyJobItem } from './earlyJobList';
 import { logEarlyJobHistory } from './earlyJobHistory';
@@ -68,13 +68,6 @@ async function ccrIdOf(executor: ClaimExecutor, item: EarlyJobItem, action: Earl
   const byEmail = async () => (item.ccrEmail ? (await mobileUserIdByEmail(executor, item.ccrEmail)) ?? null : null);
   if (action === 'RETAG') return (await byEmail()) ?? item.mobileUserId;
   return item.mobileUserId ?? byEmail();
-}
-
-/** The report to amend is the departed CCR's, even if the visit was reassigned; a legacy NULL-seq report is attributable only while that CCR still holds the pair. */
-async function reportTarget(executor: ClaimExecutor, early: EarlyVisit, ccrId: string | null): Promise<EarlyReportTarget> {
-  const holder = early.ccrEmail ? (await mobileUserIdByEmail(executor, early.ccrEmail)) ?? null : null;
-  const sameCcr = !ccrId || holder === ccrId;
-  return { ...early, mobileUserId: ccrId ?? holder, ownPairs: sameCcr ? early.ownPairs : 0 };
 }
 
 async function assertCap(executor: ClaimExecutor, item: EarlyJobItem, ccrId: string | null): Promise<void> {

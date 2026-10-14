@@ -2,6 +2,8 @@
 // workshop_scopes (Q1) - never from anything the phone sends.
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { earlyVisitSeq } from '@/lib/claims/earlyJobMachine';
+import type { ClaimExecutor } from './projectRunnerClaim';
+import { mobileUserIdByEmail } from './earlyJobStore';
 
 export interface EarlyVisit {
   seq: number;
@@ -30,4 +32,21 @@ export function earlyVisitOf(
     completedAt: pair.completedAt ?? null,
     ownPairs: email ? pairs.filter((p) => normEmail(p.ccrEmail) === email).length : 0,
   };
+}
+
+/** The early visit plus the CCR the $25 belongs to (the one who departed; null if unknown). */
+export type EarlyReportTarget = EarlyVisit & { mobileUserId: string | null };
+
+/**
+ * The report to look at is the departed CCR's, even if the visit was reassigned
+ * since; a legacy NULL-seq report is attributable only while that CCR still holds the pair.
+ */
+export async function reportTarget(
+  executor: ClaimExecutor,
+  early: EarlyVisit,
+  ccrId: string | null,
+): Promise<EarlyReportTarget> {
+  const holder = early.ccrEmail ? (await mobileUserIdByEmail(executor, early.ccrEmail)) ?? null : null;
+  const sameCcr = !ccrId || holder === ccrId;
+  return { ...early, mobileUserId: ccrId ?? holder, ownPairs: sameCcr ? early.ownPairs : 0 };
 }

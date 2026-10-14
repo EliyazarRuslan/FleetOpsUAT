@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   readEarlyJob: vi.fn(),
   setEarlyJobTag: vi.fn(),
   insertEarlyJobLog: vi.fn(),
+  filedEarlyJob25: vi.fn(),
 }));
 
 vi.mock('./earlyJobStore', () => ({
@@ -16,6 +17,7 @@ vi.mock('./earlyJobStore', () => ({
 vi.mock('@/lib/db', () => ({ getPool: vi.fn() }));
 vi.mock('@/server/events', () => ({ pushJobUpdated: vi.fn() }));
 vi.mock('@/server/detailing/jobActions', () => ({ resolveActorName: vi.fn() }));
+vi.mock('./earlyJobReport', () => ({ filedEarlyJob25: m.filedEarlyJob25 }));
 vi.mock('./earlyJobHistory', () => ({ logEarlyJobHistory: vi.fn() }));
 
 import { applyAutoTag } from './earlyJobTagging';
@@ -31,6 +33,7 @@ const actor = { email: 'cce@x.com', name: 'Mei Ling' };
 beforeEach(() => {
   vi.clearAllMocks();
   m.hasEarlyJobSchema.mockResolvedValue(true);
+  m.filedEarlyJob25.mockResolvedValue(false);
 });
 
 describe('applyAutoTag', () => {
@@ -96,5 +99,39 @@ describe('applyAutoTag', () => {
     m.hasEarlyJobSchema.mockResolvedValue(false);
     expect(await applyAutoTag(exec, 'job-1', actor)).toBeNull();
     expect(m.readEarlyJob).not.toHaveBeenCalled();
+  });
+
+  describe('a job cancelled or failed after its early visit was filed with the 25', () => {
+    const LATEST = { decision: 'ON_TIME', mobileUserId: 'mu-1', note: null, decidedBy: null, decidedAt: null, eventAt: null };
+    const paying = (over: Record<string, unknown> = {}) => row({
+      status: 'CANCELLED', earlyJob: true, source: 'AUTO',
+      latest: LATEST, ...over,
+    });
+
+    it('keeps the tag and state, amends nothing, and says Traffic decides', async () => {
+      m.readEarlyJob.mockResolvedValue(paying());
+      m.filedEarlyJob25.mockResolvedValue(true);
+      expect(await applyAutoTag(exec, 'job-1', actor)).toEqual({ log: 'KEPT', jobTime: '08:45', status: 'CANCELLED' });
+      expect(m.setEarlyJobTag).not.toHaveBeenCalled();
+      expect(m.insertEarlyJobLog).not.toHaveBeenCalled();
+    });
+
+    it('also holds for RESTORED and a FAILED job', async () => {
+      m.readEarlyJob.mockResolvedValue(paying({ status: 'FAILED', latest: { ...LATEST, decision: 'RESTORED' } }));
+      m.filedEarlyJob25.mockResolvedValue(true);
+      expect(await applyAutoTag(exec, 'job-1', actor)).toMatchObject({ log: 'KEPT', status: 'FAILED' });
+    });
+
+    it('auto-untags when nothing carrying 25 was filed', async () => {
+      m.readEarlyJob.mockResolvedValue(paying());
+      expect(await applyAutoTag(exec, 'job-1', actor)).toEqual({ log: 'UNTAGGED', jobTime: '08:45' });
+      expect(m.setEarlyJobTag).toHaveBeenCalledWith(exec, 'job-1', false, 'AUTO');
+    });
+
+    it('auto-untags a held (LATE) job without looking for a report', async () => {
+      m.readEarlyJob.mockResolvedValue(paying({ latest: { ...LATEST, decision: 'LATE' } }));
+      expect(await applyAutoTag(exec, 'job-1', actor)).toEqual({ log: 'UNTAGGED', jobTime: '08:45' });
+      expect(m.filedEarlyJob25).not.toHaveBeenCalled();
+    });
   });
 });

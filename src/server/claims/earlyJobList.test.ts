@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ sql: { NVarChar: () => 'NVarChar', Date: 'Date' } }));
 
+const r = vi.hoisted(() => ({ filedEarlyJob25: vi.fn() }));
+vi.mock('./earlyJobReport', () => ({ filedEarlyJob25: r.filedEarlyJob25 }));
+
 import { loadEarlyJobs, toEarlyJobItem } from './earlyJobList';
 import type { EarlyJobRow } from './earlyJobStore';
 
@@ -20,7 +23,7 @@ describe('toEarlyJobItem', () => {
   it('builds the Command Center row from the early visit', () => {
     expect(toEarlyJobItem(row())).toEqual({
       jobId: 'job-1', jobRef: 'DTL0000412', vehicleNumber: 'GBF7285T', company: 'Acme', jobTime: '08:45',
-      jobDate: '2026-10-14', state: 'ON_TIME', source: 'AUTO', taggable: true, retagBlockedReason: null, visitSeq: 1,
+      jobDate: '2026-10-14', state: 'ON_TIME', source: 'AUTO', jobClosed: false, jobStatus: 'IN_PROGRESS', taggable: true, retagBlockedReason: null, visitSeq: 1,
       ccrName: 'Ahmad Rizal', ccrEmail: 'ahmad@x.com', mobileUserId: 'mu-1',
       departedAt: sgIso('08:18'), departReportedAt: null, startedAt: sgIso('09:02'), departLabel: '12 min before 08:30',
       decidedBy: 'Ahmad Rizal', decidedAt: sgIso('08:18'), note: null,
@@ -68,7 +71,7 @@ describe('loadEarlyJobs', () => {
     expect(items.map((i) => i.jobId)).toEqual(['a', 'b']);
     expect(inputs.date).toBe('2026-10-14');
     expect(sql()).toContain("(j.early_job = 1 OR (j.early_job = 0 AND j.early_job_source = 'TRAFFIC'))");
-    expect(sql()).toContain("j.status <> 'CANCELLED'");
+    expect(sql()).toContain("j.status NOT IN ('CANCELLED', 'FAILED')");
   });
 
   it('breaks Job Time ties by job id', async () => {
@@ -87,5 +90,25 @@ describe('loadEarlyJobs', () => {
   it('rejects a malformed date', async () => {
     const { exec } = executor([]);
     await expect(loadEarlyJobs(exec, { date: '14/10/2026' })).rejects.toThrow('Invalid Early Job date');
+  });
+});
+
+describe('a cancelled or failed job whose early 25 is filed', () => {
+  const closed = (id: string, status: string) => ({ ...raw(id, '08:00'), status, decision: 'ON_TIME', early_job: 1 });
+
+  it('stays on the list with jobClosed, the rest of the closed jobs are dropped', async () => {
+    r.filedEarlyJob25.mockImplementation(async (_e: unknown, row: { jobId: string }) => row.jobId === 'keep');
+    const { exec, sql } = executor([closed('keep', 'CANCELLED'), closed('drop', 'FAILED'), raw('open', '09:00')]);
+    const items = await loadEarlyJobs(exec, { date: '2026-10-14' });
+    expect(items.map((i) => i.jobId)).toEqual(['keep', 'open']);
+    expect(items[0]).toMatchObject({ jobClosed: true, jobStatus: 'CANCELLED', state: 'ON_TIME' });
+    expect(items[1]).toMatchObject({ jobClosed: false });
+    expect(sql()).toContain("lg.decision IN ('ON_TIME', 'RESTORED')");
+    expect(sql()).toContain("'FAILED'");
+  });
+
+  it('flags a closed job fetched by id', async () => {
+    const { exec } = executor([closed('x', 'FAILED')]);
+    expect((await loadEarlyJobs(exec, { jobId: 'x' }))[0]).toMatchObject({ jobClosed: true, jobStatus: 'FAILED' });
   });
 });

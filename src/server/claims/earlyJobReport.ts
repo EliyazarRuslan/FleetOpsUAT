@@ -3,9 +3,9 @@
 import { sql } from '@/lib/db';
 import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
 import { earlyJobPays, earlyJobState } from '@/lib/claims/earlyStart';
-import { earlyVisitOf, normEmail, type EarlyVisit } from './earlyJobVisit';
+import { earlyVisitOf, normEmail, reportTarget, type EarlyReportTarget } from './earlyJobVisit';
 import type { ClaimExecutor } from './projectRunnerClaim';
-import { hasEarlyJobSchema, readEarlyJob } from './earlyJobStore';
+import { hasEarlyJobSchema, readEarlyJob, type EarlyJobRow } from './earlyJobStore';
 
 export interface EarlyReport {
   reportId: string;
@@ -15,9 +15,6 @@ export interface EarlyReport {
   ccrEmail: string | null;
   ccrName: string | null;
 }
-
-/** The early visit plus the CCR the $25 belongs to (the one who departed; null if unknown). */
-export type EarlyReportTarget = EarlyVisit & { mobileUserId: string | null };
 
 export async function findEarlyReport(
   executor: ClaimExecutor,
@@ -105,4 +102,14 @@ export async function earlyJobPaysForReport(
   if (who.visitSeq === null && !(early.ccrEmail === normEmail(who.email) && early.ownPairs === 1)) return false;
   // One $25 per CCR per job: another filed 25 (a different visit) means this is not the early one.
   return !(await callerHas25Report(executor, jobId, who.mobileUserId, who.visitSeq));
+}
+
+/** Is the Early Job paying and does the departed CCR's filed report for the early visit carry the 25? */
+export async function filedEarlyJob25(executor: ClaimExecutor, row: EarlyJobRow): Promise<boolean> {
+  if (!earlyJobPays(earlyJobState(row.earlyJob, row.latest?.decision ?? null))) return false;
+  const early = earlyVisitOf(row);
+  if (!early) return false;
+  const target = await reportTarget(executor, early, row.latest?.mobileUserId ?? null);
+  const report = await findEarlyReport(executor, row.jobId, target);
+  return Boolean(report?.tier?.split(',').some((t) => t.trim() === '25'));
 }

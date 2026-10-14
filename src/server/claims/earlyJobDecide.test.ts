@@ -162,6 +162,20 @@ describe('decideEarlyJob', () => {
     expect(m.logEarlyJobHistory).not.toHaveBeenCalled();
   });
 
+  it('lets Traffic untag a cancelled job that was filed with the 25: the amendment removes it', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ status: 'CANCELLED', latest: latest('ON_TIME') }, { departedAt: sgIso('08:10') }));
+    m.findEarlyReport.mockResolvedValue({ ...REPORT, tier: '25' });
+    const r = await decide('UNTAG', 'Job cancelled, paying the $25 no longer');
+    expect(r.item.state).toBe('UNTAGGED');
+    expect(m.runAmendment.mock.calls[0][1].patch).toEqual({ numberOfDetail: 1, majorJobClaim: null });
+  });
+
+  it('blocks a re-tag on a cancelled job', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ status: 'CANCELLED', earlyJob: false, source: 'TRAFFIC', latest: latest('UNTAGGED', null) }));
+    await expect(decide('RETAG')).rejects.toMatchObject({ status: 409, message: 'Job is cancelled or closed' });
+    expect(m.setEarlyJobTag).not.toHaveBeenCalled();
+  });
+
   it('untags an on-time job with a reason and amends the $25 out', async () => {
     m.readEarlyJob.mockResolvedValue(row({ latest: latest('ON_TIME') }, { departedAt: sgIso('08:10') }));
     m.findEarlyReport.mockResolvedValue({ ...REPORT, tier: '25' });

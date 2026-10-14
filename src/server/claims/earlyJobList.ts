@@ -8,6 +8,7 @@ import { cutoffLabel, isTaggableJobTime, parseJobTimeMinutes } from '@/lib/claim
 import { earlyJobIneligibleReason, earlyVisitSeq } from '@/lib/claims/earlyJobMachine';
 import type { ClaimExecutor } from './projectRunnerClaim';
 import { earlyJobFrom, toEarlyJobRow, type EarlyJobRow } from './earlyJobStore';
+import { filedEarlyJob25 } from './earlyJobReport';
 
 export interface EarlyJobItem {
   jobId: string;
@@ -18,6 +19,10 @@ export interface EarlyJobItem {
   jobDate: string;
   state: EarlyJobState;
   source: EarlyJobSource | null;
+  /** Cancelled / failed with the 25 still filed - Traffic decides ("Job cancelled — Traffic decides"). */
+  jobClosed: boolean;
+  /** The job's status as stored (upper-cased), for the closed label. */
+  jobStatus: string | null;
   /** Job Time 06:00-09:15 — Re-tag allowed. */
   taggable: boolean;
   /** Why Re-tag / the drawer toggle is disabled (Job Time, closed job, recovery lane), or null. */
@@ -41,6 +46,7 @@ export interface EarlyJobItem {
 
 export type EarlyJobFilter = { date: string } | { jobId: string };
 
+const CLOSED = new Set(['CANCELLED', 'FAILED']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function toEarlyJobItem(row: EarlyJobRow): EarlyJobItem {
@@ -57,6 +63,8 @@ export function toEarlyJobItem(row: EarlyJobRow): EarlyJobItem {
     jobDate: row.jobDate,
     state: earlyJobState(row.earlyJob, row.latest?.decision ?? null),
     source: row.source,
+    jobStatus: row.status ? row.status.trim().toUpperCase() : null,
+    jobClosed: CLOSED.has((row.status ?? '').trim().toUpperCase()),
     taggable: isTaggableJobTime(row.jobTime),
     retagBlockedReason: earlyJobIneligibleReason(row),
     visitSeq,
@@ -82,7 +90,8 @@ function whereFor(req: sql.Request, filter: EarlyJobFilter): string {
   req.input('date', sql.Date, filter.date);
   return `j.job_date = @date
     AND (j.early_job = 1 OR (j.early_job = 0 AND j.early_job_source = 'TRAFFIC'))
-    AND (j.status IS NULL OR j.status <> 'CANCELLED')`;
+    AND (j.status IS NULL OR j.status NOT IN ('CANCELLED', 'FAILED')
+         OR (j.early_job = 1 AND lg.decision IN ('ON_TIME', 'RESTORED')))`;
 }
 
 const jobTimeOrder = (i: EarlyJobItem): number => parseJobTimeMinutes(i.jobTime) ?? 24 * 60;
@@ -91,7 +100,16 @@ export async function loadEarlyJobs(executor: ClaimExecutor, filter: EarlyJobFil
   const req = executor.request();
   const where = whereFor(req, filter);
   const r = await req.query(`${earlyJobFrom()} WHERE ${where}`);
-  return (r.recordset as Record<string, unknown>[])
-    .map((raw) => toEarlyJobItem(toEarlyJobRow(raw)))
+  const rows = (r.recordset as Record<string, unknown>[]).map(toEarlyJobRow);
+  const kept = await Promise.all(rows.map((row) => keepRow(executor, row, filter)));
+  return rows
+    .filter((_, i) => kept[i])
+    .map(toEarlyJobItem)
     .sort((a, b) => jobTimeOrder(a) - jobTimeOrder(b) || a.jobId.localeCompare(b.jobId));
+}
+
+/** A closed job stays on the day list only while its early 25 is still filed (a job asked for by id always shows). */
+async function keepRow(executor: ClaimExecutor, row: EarlyJobRow, filter: EarlyJobFilter): Promise<boolean> {
+  if ('jobId' in filter || !CLOSED.has((row.status ?? '').trim().toUpperCase())) return true;
+  return filedEarlyJob25(executor, row);
 }
