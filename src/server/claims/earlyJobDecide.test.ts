@@ -102,7 +102,7 @@ describe('decideEarlyJob', () => {
   it('looks for the report of the early pair CCR, not any report on the job', async () => {
     m.readEarlyJob.mockResolvedValue(row({ latest: latest('LATE') }, { departedAt: sgIso('08:41') }));
     await decide('RESTORE', 'Traffic jam on PIE');
-    expect(m.findEarlyReport).toHaveBeenCalledWith(expect.anything(), 'job-1', { seq: 1, ccrEmail: 'ahmad@x.com', ownPairs: 1 });
+    expect(m.findEarlyReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ seq: 1, ccrEmail: 'ahmad@x.com', ownPairs: 1 }));
   });
 
   it('untag hands back the tier the rule still owes ($25 -> $12)', async () => {
@@ -113,11 +113,32 @@ describe('decideEarlyJob', () => {
     expect(m.runAmendment.mock.calls[0][1].patch).toEqual({ numberOfDetail: 1, majorJobClaim: '12' });
   });
 
+  it("evaluates the rule for the early pair on ITS day (completedAt in SGT), not the CCR's latest visit", async () => {
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('ON_TIME') }, {
+      departedAt: sgIso('08:10'), startedAt: sgIso('08:40'), completedAt: '2026-10-12T17:30:00Z',
+    }));
+    m.findEarlyReport.mockResolvedValue({ ...REPORT, tier: '25' });
+    await decide('UNTAG', 'Departed from home, not the office');
+    expect(m.resolveVisitEligibility).toHaveBeenCalledWith(
+      expect.anything(), 'job-1', { email: 'ahmad@x.com', name: 'Ahmad' }, 'COMPLETED',
+      { seq: 1, startedAt: sgIso('08:40'), dayIso: '2026-10-13' },
+    );
+  });
+
+  it('falls back to the job date when the early pair has not completed', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('LATE') }, { departedAt: sgIso('08:41') }));
+    m.findEarlyReport.mockResolvedValue(REPORT);
+    await decide('RESTORE', 'Traffic jam on PIE');
+    expect(m.resolveVisitEligibility).toHaveBeenCalledWith(
+      expect.anything(), 'job-1', expect.anything(), 'COMPLETED', { seq: 1, startedAt: null, dayIso: '2026-10-14' },
+    );
+  });
+
   it('asks the rule about the report CCR, falling back to the early pair when the report has no e-mail', async () => {
     m.readEarlyJob.mockResolvedValue(row({ latest: latest('ON_TIME') }, { departedAt: sgIso('08:10') }));
     m.findEarlyReport.mockResolvedValue({ ...REPORT, tier: '25', ccrEmail: null, ccrName: null });
     await decide('UNTAG', 'Departed from home, not the office');
-    expect(m.resolveVisitEligibility).toHaveBeenCalledWith(expect.anything(), 'job-1', { email: 'ahmad@x.com', name: 'Ahmad' });
+    expect(m.resolveVisitEligibility).toHaveBeenCalledWith(expect.anything(), 'job-1', { email: 'ahmad@x.com', name: 'Ahmad' }, 'COMPLETED', expect.anything());
   });
 
   it('rolls back when the amendment fails: no log row, tag unchanged', async () => {

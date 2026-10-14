@@ -52,14 +52,21 @@ export async function findEarlyReport(
 const NO_PAY_STATUS = new Set(['CANCELLED', 'FAILED']);
 
 /** Another filed (effective, non-failed) report by this CCR on the job already carries the 25. */
-async function callerHas25Report(executor: ClaimExecutor, jobId: string, mobileUserId: string): Promise<boolean> {
+async function callerHas25Report(
+  executor: ClaimExecutor,
+  jobId: string,
+  mobileUserId: string,
+  exceptSeq: number | null,
+): Promise<boolean> {
   const r = await executor.request()
     .input('job_id', sql.NVarChar(100), jobId)
     .input('mu', sql.NVarChar(100), mobileUserId)
+    .input('seq', sql.Int, exceptSeq)
     .query(`
       SELECT TOP 1 dr.id FROM detailing_reports dr
       WHERE dr.detailing_job_id = @job_id AND dr.mobile_user_id = @mu
         AND ${effectiveReportPredicate('dr')} AND dr.failed_at IS NULL
+        AND (@seq IS NULL OR dr.visit_seq IS NULL OR dr.visit_seq <> @seq)
         AND (',' + REPLACE(ISNULL(dr.major_job_claim, ''), ' ', '') + ',') LIKE '%,25,%'
     `);
   return r.recordset.length > 0;
@@ -71,7 +78,8 @@ async function callerHas25Report(executor: ClaimExecutor, jobId: string, mobileU
  * that pair (e-mail). The state is read from the decision log under the job
  * lock, so a concurrent Traffic decision serialises against the submit.
  * A client visitSeq must equal the early seq; a legacy submit (none) pays only
- * when the caller holds exactly one pair and has no other filed 25 on the job.
+ * when the caller holds exactly one pair. Either way a pay is refused when the
+ * caller already has another filed 25 on the job (for a different visit).
  */
 export async function earlyJobPaysForReport(
   executor: ClaimExecutor,
@@ -84,7 +92,8 @@ export async function earlyJobPaysForReport(
   if (!earlyJobPays(earlyJobState(row.earlyJob, row.latest?.decision ?? null))) return false;
   const early = earlyVisitOf(row);
   if (!early || !early.ccrEmail || early.ccrEmail !== normEmail(who.email)) return false;
-  if (who.visitSeq !== null) return who.visitSeq === early.seq;
-  if (early.ownPairs !== 1) return false;
-  return !(await callerHas25Report(executor, jobId, who.mobileUserId));
+  if (who.visitSeq !== null && who.visitSeq !== early.seq) return false;
+  if (who.visitSeq === null && early.ownPairs !== 1) return false;
+  // One $25 per CCR per job: another filed 25 (a different visit) means this is not the early one.
+  return !(await callerHas25Report(executor, jobId, who.mobileUserId, who.visitSeq));
 }

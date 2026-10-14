@@ -9,6 +9,8 @@ export interface EarlyVisit {
   ccrEmail: string | null;
   /** How many pairs on the job that CCR holds (a legacy NULL-seq report is only attributable when 1). */
   ownPairs: number;
+  startedAt: string | null;
+  completedAt: string | null;
 }
 
 export const normEmail = (v: string | null | undefined): string => (v ?? '').trim().toLowerCase();
@@ -24,6 +26,8 @@ export function earlyVisitOf(
   return {
     seq,
     ccrEmail: email || null,
+    startedAt: pair.startedAt ?? null,
+    completedAt: pair.completedAt ?? null,
     ownPairs: email ? pairs.filter((p) => normEmail(p.ccrEmail) === email).length : 0,
   };
 }

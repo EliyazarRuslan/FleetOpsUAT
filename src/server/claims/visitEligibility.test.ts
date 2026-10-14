@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ sql: { VarChar: () => 'VarChar', NVarChar: () => 'NVarChar' } }));
 
-import { currentVisitOf } from './visitEligibility';
+import { currentVisitOf, resolveVisitEligibility } from './visitEligibility';
 
 const WHO = { email: 'ravi@goldbellcorp.com', name: 'Ravi Kumar' };
 
@@ -26,5 +26,55 @@ describe('currentVisitOf', () => {
 
   it('is null when no visit is the CCR\'s', () => {
     expect(currentVisitOf([{ seq: 1, workshop: 'W', scope: 'S', ccrEmail: 'other@x.com' }], WHO)).toBeNull();
+  });
+});
+
+describe('resolveVisitEligibility with an explicit visit', () => {
+  const DAY = '2026-10-10';
+  const early = { seq: 1, workshop: 'W', scope: 'S', ccrEmail: WHO.email, startedAt: '2026-10-10T00:20:00Z', completed: true, completedAt: '2026-10-10T01:00:00Z' };
+  const todayPair = (n: number) => ({ id: `t${n}`, workshop_scopes: JSON.stringify([{ seq: 1, workshop: 'W', scope: 'S', ccrEmail: WHO.email, completed: true, completedAt: new Date().toISOString(), startedAt: new Date().toISOString() }]) });
+
+  function pool(jobScopes: unknown[], dayJobs: { id: string; workshop_scopes: string }[]) {
+    const inputs: Record<string, unknown>[] = [];
+    const queries: string[] = [];
+    const p = {
+      request: () => {
+        const bound: Record<string, unknown> = {};
+        inputs.push(bound);
+        return {
+          input(n: string, _t: unknown, v: unknown) { bound[n] = v; return this; },
+          query: async (q: string) => {
+            queries.push(q);
+            return /attended_at/.test(q)
+              ? { recordset: [{ workshop_scopes: JSON.stringify(jobScopes), attended_at: null }] }
+              : { recordset: dayJobs };
+          },
+        };
+      },
+    };
+    return { p: p as never, inputs, queries };
+  }
+
+  it('counts the early visit among ITS day, not today (a later-day untag never lands a $40 on it)', async () => {
+    const day = [{ id: 'job-1', workshop_scopes: JSON.stringify([early]) }, ...[1, 2, 3, 4, 5, 6].map(todayPair)];
+    const { p, inputs } = pool([early], day);
+    const r = await resolveVisitEligibility(p, 'job-1', WHO, 'COMPLETED', { seq: 1, startedAt: early.startedAt, dayIso: DAY });
+    expect(r.facts.ordinal).toBe(1);
+    expect(r.allowed).toBeNull();
+    expect(inputs.some((i) => i.day === DAY)).toBe(true);
+  });
+
+  it('evaluates the given pair when the CCR holds two on the job, not their latest', async () => {
+    const later = { ...early, seq: 2, completedAt: '2026-10-10T05:00:00Z', startedAt: '2026-10-10T04:00:00Z' };
+    const day = [{ id: 'job-1', workshop_scopes: JSON.stringify([early, later]) }];
+    const { p } = pool([early, later], day);
+    const given = await resolveVisitEligibility(p, 'job-1', WHO, 'COMPLETED', { seq: 1, startedAt: early.startedAt, dayIso: DAY });
+    expect(given.facts.ordinal).toBe(1);
+  });
+
+  it('existing callers still read the job pairs and evaluate today', async () => {
+    const { p, queries } = pool([early], []);
+    await resolveVisitEligibility(p, 'job-1', WHO);
+    expect(queries.some((q) => /attended_at/.test(q))).toBe(true);
   });
 });

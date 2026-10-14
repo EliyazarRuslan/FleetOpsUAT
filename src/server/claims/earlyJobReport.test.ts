@@ -80,6 +80,15 @@ describe('earlyJobPaysForReport', () => {
     expect(await earlyJobPaysForReport(executor().exec, 'job-1', { ...who, visitSeq: null })).toBe(false);
   });
 
+  it('strips the $25 on the early visit when the caller already has a 25 filed for a different visit', async () => {
+    m.readEarlyJob.mockResolvedValue(row());
+    const taken = executor([{ id: 'r9' }]);
+    expect(await earlyJobPaysForReport(taken.exec, 'job-1', { ...who, visitSeq: 1 })).toBe(false);
+    expect(taken.inputs).toMatchObject({ job_id: 'job-1', mu: 'mu-1', seq: 1 });
+    expect(taken.sql()).toMatch(/dr\.visit_seq <> @seq/);
+    expect(await earlyJobPaysForReport(executor([]).exec, 'job-1', { ...who, visitSeq: 1 })).toBe(true);
+  });
+
   it('a legacy submit with one pair pays only if no other filed report of the caller carries 25', async () => {
     m.readEarlyJob.mockResolvedValue(row());
     const free = executor([]);
@@ -97,7 +106,7 @@ describe('earlyJobPaysForReport', () => {
 });
 
 describe('findEarlyReport', () => {
-  const early = { seq: 1, ccrEmail: 'Ahmad@x.com', ownPairs: 1 };
+  const early = { seq: 1, ccrEmail: 'Ahmad@x.com', ownPairs: 1, startedAt: null, completedAt: null };
   const hit = { id: 'rep-1', number_of_detail: 2, major_job_claim: '25', mobile_user_id: 'mu-1', email: 'ahmad@x.com', full_name: 'Ahmad' };
 
   it("only looks at the early CCR's report: joined to mobile_users by e-mail, early seq first, NULL seq only for a single-pair CCR", async () => {
@@ -122,7 +131,7 @@ describe('findEarlyReport', () => {
 
   it('returns null without querying when the early pair has no CCR', async () => {
     const { exec, sql } = executor([hit]);
-    expect(await findEarlyReport(exec, 'job-1', { seq: 1, ccrEmail: null, ownPairs: 0 })).toBeNull();
+    expect(await findEarlyReport(exec, 'job-1', { ...early, ccrEmail: null, ownPairs: 0 })).toBeNull();
     expect(sql()).toBe('');
   });
 });

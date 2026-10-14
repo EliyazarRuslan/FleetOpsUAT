@@ -19,7 +19,8 @@ import { resolveVisitEligibility } from './visitEligibility';
 import { hasEarlyJobSchema, insertEarlyJobLog, mobileUserIdByEmail, readEarlyJob, setEarlyJobTag } from './earlyJobStore';
 import { capConflict, EarlyJobError, lockCcrDay } from './earlyJobCap';
 import { findEarlyReport, type EarlyReport } from './earlyJobReport';
-import { earlyVisitOf } from './earlyJobVisit';
+import { earlyVisitOf, type EarlyVisit } from './earlyJobVisit';
+import { sgDateString } from '@/lib/sgTime';
 import { toEarlyJobItem, type EarlyJobItem } from './earlyJobList';
 import { logEarlyJobHistory } from './earlyJobHistory';
 
@@ -46,6 +47,12 @@ type Applied = { item: EarlyJobItem; log: EarlyJobLog; amended: Amended };
 
 const MIN_REASON = 3;
 const sameEmail = (a: string | null, b: string) => Boolean(a && a.trim().toLowerCase() === b.trim().toLowerCase());
+
+/** The SGT day the early visit counts in: its completion day, else the job day. */
+function visitDay(completedAt: string | null, jobDate: string): string {
+  const d = completedAt ? new Date(completedAt) : null;
+  return d && !Number.isNaN(d.getTime()) ? sgDateString(d) : jobDate;
+}
 
 function guard(item: EarlyJobItem, input: DecideEarlyJobInput): void {
   if (sameEmail(item.ccrEmail, input.actor.email)) {
@@ -75,13 +82,17 @@ async function amendIfFiled(
   item: EarlyJobItem,
   to: EarlyJobState,
   report: EarlyReport | null,
+  early: EarlyVisit | null,
   input: DecideEarlyJobInput,
 ): Promise<Amended> {
   const pays = earlyJobPays(to);
-  if (!report || earlyJobPays(item.state) === pays) return null;
-  const rule = await resolveVisitEligibility(executor, item.jobId, {
-    email: report.ccrEmail ?? item.ccrEmail ?? '', name: report.ccrName ?? item.ccrName,
-  });
+  if (!report || !early || earlyJobPays(item.state) === pays) return null;
+  const rule = await resolveVisitEligibility(
+    executor, item.jobId,
+    { email: report.ccrEmail ?? item.ccrEmail ?? '', name: report.ccrName ?? item.ccrName },
+    'COMPLETED',
+    { seq: early.seq, startedAt: early.startedAt, dayIso: visitDay(early.completedAt, item.jobDate) },
+  );
   const tier = tierAfterEarlyChange(report.tier, pays, rule.allowed);
   if (tier === report.tier) return null;
   const amendment: AmendInput = {
@@ -108,7 +119,7 @@ async function applyDecision(executor: ClaimExecutor, input: DecideEarlyJobInput
   if (earlyJobPays(step.to)) await assertCap(executor, item, ccrId);
   const early = earlyVisitOf(row);
   const report = early ? await findEarlyReport(executor, item.jobId, early) : null;
-  const amended = await amendIfFiled(executor, item, step.to, report, input);
+  const amended = await amendIfFiled(executor, item, step.to, report, early, input);
   if (input.action !== 'RESTORE') await setEarlyJobTag(executor, item.jobId, input.action === 'RETAG', 'TRAFFIC');
   await insertEarlyJobLog(executor, {
     jobId: item.jobId, visitSeq: item.visitSeq, mobileUserId: ccrId,

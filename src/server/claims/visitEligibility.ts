@@ -49,16 +49,31 @@ function toIso(v: unknown): string | null {
   return null;
 }
 
+export interface ExplicitVisit {
+  seq: number;
+  startedAt: string | null;
+  /** The SGT day (yyyy-MM-dd) the visit counts in. */
+  dayIso: string;
+}
+
 /**
  * Evaluate the CCR's current visit on `jobId`. Legacy jobs without pairs use
- * the job-level Start stamp (attended_at) as the visit start.
+ * the job-level Start stamp (attended_at) as the visit start. With `visit`, that
+ * exact pair is evaluated among ITS day's visits instead (a Traffic amendment
+ * on a later day, or a CCR holding several pairs on the job).
  */
 export async function resolveVisitEligibility(
   pool: Pool,
   jobId: string,
   who: CcrIdentity,
   outcome: VisitOutcome = 'COMPLETED',
+  visit?: ExplicitVisit,
 ): Promise<VisitEligibility> {
+  if (visit) {
+    const visits = await loadDayVisits(pool, who, visit.dayIso);
+    const facts = evaluateVisit(visits, { jobId, seq: visit.seq, startedAt: visit.startedAt }, outcome);
+    return { facts, allowed: allowedTier(facts), reason: ineligibleReason(facts) };
+  }
   const job = await pool
     .request()
     .input('id', sql.NVarChar(100), jobId)
@@ -66,9 +81,9 @@ export async function resolveVisitEligibility(
       'SELECT workshop_scopes, attended_at FROM fc_detailing_jobs WHERE id = @id',
     );
   const row = job.recordset[0];
-  const visit = currentVisitOf(normalizeWorkshopScopes(row?.workshop_scopes ?? null), who)
+  const current = currentVisitOf(normalizeWorkshopScopes(row?.workshop_scopes ?? null), who)
     ?? { seq: null, startedAt: toIso(row?.attended_at) };
   const visits = await loadDayVisits(pool, who);
-  const facts = evaluateVisit(visits, { jobId, ...visit }, outcome);
+  const facts = evaluateVisit(visits, { jobId, ...current }, outcome);
   return { facts, allowed: allowedTier(facts), reason: ineligibleReason(facts) };
 }
