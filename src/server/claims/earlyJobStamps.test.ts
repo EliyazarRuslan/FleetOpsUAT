@@ -32,6 +32,14 @@ describe('keepServerDepartStamps (Depart is server-owned)', () => {
     expect(keepServerDepartStamps(incoming, stored)[0]).not.toHaveProperty('departedAt');
   });
 
+  it('keeps the stamp when either side has no ccrEmail', () => {
+    const noEmail = [{ workshop: 'GBS', scope: 'S', seq: 1, ccr: 'Someone Else' }];
+    expect(keepServerDepartStamps(noEmail, stored)[0]).toMatchObject(STAMP);
+    const legacyStored = [{ ...stored[0], ccrEmail: undefined }];
+    const withEmail = [{ workshop: 'GBS', scope: 'S', seq: 1, ccr: 'Ravi Kumar', ccrEmail: 'ravi@x.com' }];
+    expect(keepServerDepartStamps(withEmail, legacyStored)[0]).toMatchObject(STAMP);
+  });
+
   it('does not mutate its inputs', () => {
     const incoming = [{ workshop: 'GBS', scope: 'S', seq: 1, ccrEmail: 'ravi@x.com', departedAt: 'forged' }];
     const snapshot = JSON.stringify(incoming);

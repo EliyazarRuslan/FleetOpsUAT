@@ -13,16 +13,17 @@ interface StampedPair {
 
 const norm = (v: string | undefined): string => (v ?? '').trim().toLowerCase();
 
-function sameCcr(a: StampedPair, b: StampedPair): boolean {
+/** A CCR change is proven only when BOTH pairs carry an e-mail and they differ. */
+function movedToOtherCcr(a: StampedPair, b: StampedPair): boolean {
   const ea = norm(a.ccrEmail);
   const eb = norm(b.ccrEmail);
-  return ea || eb ? ea === eb : norm(a.ccr) === norm(b.ccr);
+  return ea !== '' && eb !== '' && ea !== eb;
 }
 
 export function keepServerDepartStamps<T extends StampedPair>(incoming: readonly T[], stored: readonly StampedPair[]): T[] {
   return incoming.map((pair) => {
     const { departedAt: _a, departedBy: _b, departReportedAt: _c, ...rest } = pair;
-    const kept = stored.find((s) => s.seq !== undefined && s.seq === pair.seq && sameCcr(s, pair));
+    const kept = stored.find((s) => s.seq !== undefined && s.seq === pair.seq && !movedToOtherCcr(s, pair));
     if (!kept?.departedAt) return rest as unknown as T;
     return {
       ...rest,
