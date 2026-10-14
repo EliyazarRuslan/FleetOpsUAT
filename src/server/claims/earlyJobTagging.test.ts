@@ -62,6 +62,17 @@ describe('applyAutoTag', () => {
     expect(m.setEarlyJobTag).not.toHaveBeenCalled();
   });
 
+  it('re-tags a reopened job that the cancel untagged (AUTO) while Job Time is still in range', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ status: 'PENDING', earlyJob: false, source: 'AUTO', jobTime: '08:45' }));
+    expect(await applyAutoTag(exec, 'job-1', actor)).toEqual({ log: 'TAGGED', jobTime: '08:45' });
+  });
+
+  it('keeps a Traffic untag untagged after a reopen', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ status: 'PENDING', earlyJob: false, source: 'TRAFFIC' }));
+    expect(await applyAutoTag(exec, 'job-1', actor)).toBeNull();
+    expect(m.setEarlyJobTag).not.toHaveBeenCalled();
+  });
+
   it('is a no-op before the migration ran', async () => {
     m.hasEarlyJobSchema.mockResolvedValue(false);
     expect(await applyAutoTag(exec, 'job-1', actor)).toBeNull();

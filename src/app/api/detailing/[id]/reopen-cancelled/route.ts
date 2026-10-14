@@ -25,6 +25,7 @@ import { getPool, sql } from '@/lib/db';
 import { todaySg } from '@/lib/sgTime';
 import { logActionAudit } from '@/server/audit';
 import { recordJobMove } from '@/server/detailing/carryForward';
+import { autoTagAfterSave } from '@/server/claims/earlyJobTagging';
 import { recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 
 /** Where a reopened job lands. The Wait List lane reads time_slot only, but
@@ -135,6 +136,10 @@ export async function POST(
     } catch (histErr) {
       console.error('[reopen-cancelled] history row failed:', histErr);
     }
+
+    // Early Job $25: a cancel-untagged (AUTO) job in range gets its tag back;
+    // a Traffic untag stays untagged (best-effort).
+    await autoTagAfterSave(id, { userId: user.userId, email: user.email });
 
     logActionAudit(user, {
       action: 'UPDATE',
