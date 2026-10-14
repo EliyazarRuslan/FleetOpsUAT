@@ -16,11 +16,12 @@ interface EarlyJobsSectionProps {
   canDecide: boolean;
 }
 
-function HeaderBadges({ late, failed }: { late: number; failed: boolean }) {
+function HeaderBadges({ late, closed, failed }: { late: number; closed: number; failed: boolean }) {
   return (
     <>
       {failed && <span className="chip-danger rounded-full px-2 py-0.5 text-2xs font-semibold">Couldn&apos;t load</span>}
       {late > 0 && <span className="chip-warning rounded-full px-2 py-0.5 text-2xs font-semibold">{late} late</span>}
+      {closed > 0 && <span className="chip-danger rounded-full px-2 py-0.5 text-2xs font-semibold">{closed} closed — Traffic decides</span>}
     </>
   );
 }
@@ -72,8 +73,10 @@ function JobList({ items, amount, rows }: { items: EarlyJobItem[]; amount: numbe
 export default function EarlyJobsSection({ date, canDecide }: EarlyJobsSectionProps) {
   const query = useEarlyJobs({ date }, canDecide);
   const items = query.data?.items ?? [];
-  const { late, tagged } = stateCounts(items);
-  const { collapsed, toggle } = useCollapsible(late === 0, late);
+  const { late, closed, tagged } = stateCounts(items);
+  // Opens by itself while anything needs Traffic: a LATE row or a closed job still holding its $25.
+  const needsTraffic = late + closed;
+  const { collapsed, toggle } = useCollapsible(needsTraffic === 0, needsTraffic);
   const rows = useEarlyJobRows();
   if (!canDecide) return null;
   const amount = query.data?.amount ?? EARLY_JOB_AMOUNT;
@@ -86,7 +89,7 @@ export default function EarlyJobsSection({ date, canDecide }: EarlyJobsSectionPr
         id="early-jobs"
         title="Early jobs"
         subtitle={`Job Time up to ${tagLimit} · $${amount} when the CCR departs before ${query.data?.cutoff ?? EARLY_JOB_CUTOFF}`}
-        badges={<HeaderBadges late={late} failed={failed} />}
+        badges={<HeaderBadges late={late} closed={closed} failed={failed} />}
         count={countLabel(query.isLoading, failed, tagged)}
         collapsed={collapsed}
         onToggle={toggle}

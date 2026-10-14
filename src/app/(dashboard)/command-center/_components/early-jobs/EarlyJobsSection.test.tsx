@@ -12,7 +12,7 @@ import EarlyJobsSection from './EarlyJobsSection';
 
 const item = (over: Partial<EarlyJobItem> = {}): EarlyJobItem => ({
   jobId: 'job-1', jobRef: 'DTL0000412', vehicleNumber: 'GBF7285T', company: 'Acme', jobTime: '08:45',
-  jobDate: '2026-10-14', state: 'LATE', source: 'AUTO', taggable: true, retagBlockedReason: null, visitSeq: 1,
+  jobDate: '2026-10-14', state: 'LATE', source: 'AUTO', jobClosed: false, jobStatus: null, taggable: true, retagBlockedReason: null, visitSeq: 1,
   ccrName: 'Ahmad Rizal', ccrEmail: 'ahmad@x.com', mobileUserId: 'mu-1',
   departedAt: '2026-10-14T00:47:00.000Z', departReportedAt: null, startedAt: null, departLabel: '17 min late',
   decidedBy: 'Ahmad Rizal', decidedAt: null, note: null, ...over,
@@ -200,5 +200,35 @@ describe('EarlyJobsSection — per-job pending and a11y', () => {
     mount([item({ decidedBy: 'Muhammad Abdul Rahman bin Ismail' })]);
     const by = await screen.findByTitle('Muhammad Abdul Rahman bin Ismail');
     expect(by.className).toContain('truncate');
+  });
+});
+
+describe('EarlyJobsSection — job closed after the $25 was filed', () => {
+  const closed = (over: Partial<EarlyJobItem> = {}) => item({
+    state: 'ON_TIME', departLabel: '12 min before 08:30', jobClosed: true, jobStatus: 'CANCELLED', ...over,
+  });
+
+  it('opens by itself and shows the closed chip with Take back $25 and no Re-tag', async () => {
+    mount([closed()]);
+    expect(await screen.findByText('Job cancelled — Traffic decides')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Take back Early Job \$25 for GBF7285T/ }).textContent).toContain('Take back $25');
+    expect(screen.getByText('Leave as is to keep the $25')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Re-tag/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Untag Early Job/ })).toBeNull();
+  });
+
+  it('names a failed job', async () => {
+    mount([closed({ jobStatus: 'FAILED', state: 'RESTORED' })]);
+    expect(await screen.findByText('Job failed — Traffic decides')).toBeTruthy();
+  });
+
+  it('takes the $25 back only with a reason', async () => {
+    mount([closed()]);
+    fireEvent.click(await screen.findByRole('button', { name: /Take back Early Job \$25 for GBF7285T/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(decisionBody()).toBeNull();
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Customer cancelled' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Take back $25' }));
+    await waitFor(() => expect(decisionBody()).toEqual({ jobId: 'job-1', decision: 'UNTAG', note: 'Customer cancelled' }));
   });
 });

@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { cn } from '@/lib/utils';
 import { useEarlyJobs, type EarlyJobItem } from '../../_lib/earlyJobs';
+import { EarlyJobClosedChip } from './EarlyJobActions';
 import EarlyJobReasonDialog from './EarlyJobReasonDialog';
 import { useEarlyJobRows } from './useEarlyJobRows';
 
@@ -13,9 +14,11 @@ function switchTitle(canDecide: boolean, tagged: boolean, blocked: string | null
   return tagged ? 'Untag Early Job' : 'Tag Early Job';
 }
 
-/** Re-tag is blocked (Job Time, closed job, recovery lane) — only matters while untagged. */
-const blockedReason = (item: EarlyJobItem): string | null =>
-  item.state === 'UNTAGGED' ? item.retagBlockedReason : null;
+/** Why the switch is locked: a closed job (Untag lives in the claim note), or Re-tag blocked while untagged. */
+function blockedReason(item: EarlyJobItem): string | null {
+  if (item.jobClosed) return item.retagBlockedReason ?? 'Job is cancelled or closed';
+  return item.state === 'UNTAGGED' ? item.retagBlockedReason : null;
+}
 
 /** Same footprint as the switch, so the Job Time row does not shift when it loads. */
 const Placeholder = () => (
@@ -84,6 +87,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
         Early Job
         <span aria-hidden className="font-medium opacity-80">{tagged ? 'On' : 'Off'}</span>
       </button>
+      <EarlyJobClosedChip item={item} />
       {blocked && <span id={reasonId} className="text-2xs text-neutral-500">{blocked}</span>}
       {rows.pending && (
         <EarlyJobReasonDialog pending={rows.pending} amount={data.amount} onConfirm={rows.confirm} onCancel={rows.cancel} />

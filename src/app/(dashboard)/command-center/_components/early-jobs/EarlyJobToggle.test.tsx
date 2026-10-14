@@ -14,7 +14,7 @@ import EarlyJobClaimNote from './EarlyJobClaimNote';
 
 const item = (over: Partial<EarlyJobItem> = {}): EarlyJobItem => ({
   jobId: 'job-1', jobRef: 'DTL1', vehicleNumber: 'GBF7285T', company: null, jobTime: '08:45', jobDate: '2026-10-14',
-  state: 'SCHEDULED', source: 'AUTO', taggable: true, retagBlockedReason: null, visitSeq: 1, ccrName: 'Ahmad',
+  state: 'SCHEDULED', source: 'AUTO', jobClosed: false, jobStatus: null, taggable: true, retagBlockedReason: null, visitSeq: 1, ccrName: 'Ahmad',
   ccrEmail: 'ahmad@x.com', mobileUserId: null, departedAt: null, departReportedAt: null, startedAt: null,
   departLabel: null, decidedBy: null, decidedAt: null, note: null, ...over,
 });
@@ -160,5 +160,23 @@ describe('shared pending state', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Untag Early Job GBF7285T/ }));
     await waitFor(() => expect((screen.getByRole('switch', { name: 'Early Job' }) as HTMLButtonElement).disabled).toBe(true));
     expect((screen.getByRole('button', { name: /Untag Early Job GBF7285T/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('closed job (cancelled after the $25 was filed)', () => {
+  const closed = item({ state: 'ON_TIME', jobClosed: true, jobStatus: 'CANCELLED', departedAt: '2026-10-14T00:12:00.000Z' });
+
+  it('disables the drawer switch with the reason and shows the chip', async () => {
+    mount(closed);
+    const sw = (await screen.findByRole('switch', { name: 'Early Job' })) as HTMLButtonElement;
+    expect(sw.disabled).toBe(true);
+    expect(screen.getByText('Job is cancelled or closed')).toBeTruthy();
+    expect(screen.getByText('Job cancelled — Traffic decides')).toBeTruthy();
+  });
+
+  it('keeps Take back $25 in the claim note for Traffic', async () => {
+    mount(closed, <EarlyJobClaimNote jobId="job-1" canDecide />);
+    expect(await screen.findByText('Job cancelled — Traffic decides')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Take back Early Job \$25/ })).toBeTruthy();
   });
 });

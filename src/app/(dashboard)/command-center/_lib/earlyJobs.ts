@@ -103,6 +103,8 @@ export function usePendingEarlyJobs(): ReadonlySet<string> {
 export function stateCounts(items: readonly EarlyJobItem[]) {
   return {
     late: items.filter((i) => i.state === 'LATE').length,
+    /** Cancelled / failed with the $25 still filed — Traffic decides. */
+    closed: items.filter((i) => i.jobClosed).length,
     tagged: items.filter((i) => i.state !== 'UNTAGGED').length,
   };
 }
