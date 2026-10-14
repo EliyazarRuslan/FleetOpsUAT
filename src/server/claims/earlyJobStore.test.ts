@@ -8,7 +8,10 @@ vi.mock('@/lib/db', () => ({
   },
 }));
 
-import { EARLY_JOB_DDL, hasEarlyJobSchema, resetEarlyJobSchemaCache } from './earlyJobStore';
+import {
+  EARLY_JOB_DDL, hasEarlyJobSchema, insertEarlyJobLog, payingJobForCcrDay, readEarlyJob, readEarlyJobs,
+  resetEarlyJobSchemaCache, setEarlyJobTag, toEarlyJobRow,
+} from './earlyJobStore';
 
 function probe(ready: number) {
   const query = vi.fn(async () => ({ recordset: [{ ready }] }));
@@ -52,5 +55,108 @@ describe('hasEarlyJobSchema', () => {
     expect(await hasEarlyJobSchema(exec)).toBe(false);
     expect(query).toHaveBeenCalledTimes(2);
     vi.mocked(console.error).mockRestore();
+  });
+});
+
+function recorder(rows: Record<string, unknown>[] = []) {
+  const calls: { sql: string; inputs: Record<string, unknown> }[] = [];
+  const exec = {
+    request: () => {
+      const inputs: Record<string, unknown> = {};
+      const req = {
+        input(name: string, _t: unknown, v: unknown) { inputs[name] = v; return req; },
+        async query(q: string) { calls.push({ sql: q, inputs }); return { recordset: rows }; },
+      };
+      return req;
+    },
+  };
+  return { exec: exec as never, calls };
+}
+
+const RAW = {
+  job_id: 'job-1', detail_id: 'DTL0000412', vehicle_number: 'GBF7285T', company: 'Acme', job_time: '08:45',
+  job_date: '2026-10-14', time_slot: '0930', status: 'IN_PROGRESS', workshop_scopes: '[]',
+  early_job: true, early_job_source: 'AUTO',
+  decision: 'LATE', mobile_user_id: 'mu-1', note: null, decided_by_name: 'Ahmad',
+  decided_at: new Date('2026-10-14T00:45:00Z'), event_at: new Date('2026-10-14T00:41:00Z'),
+};
+
+describe('toEarlyJobRow', () => {
+  it('maps the job and its latest Early Job row', () => {
+    expect(toEarlyJobRow(RAW)).toEqual({
+      jobId: 'job-1', jobRef: 'DTL0000412', vehicleNumber: 'GBF7285T', company: 'Acme', jobTime: '08:45',
+      jobDate: '2026-10-14', timeSlot: '0930', status: 'IN_PROGRESS', pairsRaw: '[]',
+      earlyJob: true, source: 'AUTO',
+      latest: {
+        decision: 'LATE', mobileUserId: 'mu-1', note: null, decidedBy: 'Ahmad',
+        decidedAt: '2026-10-14T00:45:00.000Z', eventAt: '2026-10-14T00:41:00.000Z',
+      },
+    });
+  });
+
+  it('reads a never-evaluated job and ignores v1 decision values', () => {
+    const row = toEarlyJobRow({ ...RAW, early_job: null, early_job_source: null, decision: 'AUTHORIZED' });
+    expect(row.earlyJob).toBeNull();
+    expect(row.source).toBeNull();
+    expect(row.latest).toBeNull();
+  });
+
+  it('reads an mssql bit returned as 0/1', () => {
+    expect(toEarlyJobRow({ ...RAW, early_job: 0 }).earlyJob).toBe(false);
+  });
+});
+
+describe('readEarlyJob / readEarlyJobs', () => {
+  it('locks the job row when asked', async () => {
+    const { exec, calls } = recorder([RAW]);
+    const row = await readEarlyJob(exec, 'job-1', { lock: true });
+    expect(row?.jobId).toBe('job-1');
+    expect(calls[0].sql).toContain('fc_detailing_jobs j WITH (UPDLOCK, HOLDLOCK)');
+    expect(calls[0].sql).toContain("d.decision IN ('TAGGED', 'UNTAGGED', 'ON_TIME', 'LATE', 'RESTORED')");
+    expect(calls[0].inputs.job_id).toBe('job-1');
+  });
+
+  it('returns null for a missing job', async () => {
+    const { exec } = recorder([]);
+    expect(await readEarlyJob(exec, 'nope')).toBeNull();
+  });
+
+  it('binds every id and skips the query for an empty list', async () => {
+    const { exec, calls } = recorder([RAW]);
+    expect(await readEarlyJobs(exec, [])).toEqual([]);
+    expect(calls).toHaveLength(0);
+    await readEarlyJobs(exec, ['a', 'b']);
+    expect(calls[0].sql).toContain('j.id IN (@j0, @j1)');
+    expect(calls[0].inputs).toMatchObject({ j0: 'a', j1: 'b' });
+  });
+});
+
+describe('writes', () => {
+  it('appends a log row with every column bound', async () => {
+    const { exec, calls } = recorder();
+    const eventAt = new Date('2026-10-14T00:12:00Z');
+    await insertEarlyJobLog(exec, {
+      jobId: 'job-1', visitSeq: 1, mobileUserId: 'mu-1', reportId: null, decision: 'ON_TIME',
+      note: null, eventAt, email: 'ahmad@x.com', name: 'Ahmad',
+    });
+    expect(calls[0].sql).toContain('INSERT INTO fc_early_start_decisions');
+    expect(calls[0].inputs).toMatchObject({ job_id: 'job-1', visit_seq: 1, mobile_user_id: 'mu-1', decision: 'ON_TIME', event_at: eventAt, email: 'ahmad@x.com' });
+  });
+
+  it('sets the tag bit and its source', async () => {
+    const { exec, calls } = recorder();
+    await setEarlyJobTag(exec, 'job-1', false, 'TRAFFIC');
+    expect(calls[0].sql).toContain('SET early_job = @tagged, early_job_source = @source');
+    expect(calls[0].inputs).toMatchObject({ job_id: 'job-1', tagged: false, source: 'TRAFFIC' });
+  });
+});
+
+describe('payingJobForCcrDay', () => {
+  it("finds the CCR's other paying Early Job that day", async () => {
+    const { exec, calls } = recorder([{ id: 'job-9', vehicle_number: 'SBA1234X' }]);
+    expect(await payingJobForCcrDay(exec, { mobileUserId: 'mu-1', day: '2026-10-14', excludeJobId: 'job-1' }))
+      .toEqual({ jobId: 'job-9', vehicleNumber: 'SBA1234X' });
+    expect(calls[0].sql).toContain("lg.decision IN ('ON_TIME', 'RESTORED')");
+    expect(calls[0].inputs).toMatchObject({ mu: 'mu-1', day: '2026-10-14', job_id: 'job-1' });
   });
 });
