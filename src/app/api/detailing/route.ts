@@ -19,6 +19,7 @@ import { recordJobMove } from '@/server/detailing/carryForward';
 import { SLOT_ORDER_BY, slotOrderOnMoveClause } from '@/server/detailing/slotOrder';
 import { READY_RETURN_SECTION_WHERE, laneRankOnMoveClause } from '@/server/detailing/laneOrder';
 import { ensureLaneRankColumn } from '@/server/detailing/laneRankColumn';
+import { autoTagAfterSave } from '@/server/claims/earlyJobTagging';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/lib/rentalState';
 import { DUPLICATE_COPY_COLUMNS, duplicateDate, isDuplicateTarget, loadDuplicateSource } from '@/server/detailing/duplicateJob';
@@ -311,6 +312,9 @@ export async function GET(request: NextRequest) {
 }
 
 // PATCH — update any field on a detailing job
+/** Edits that can change whether a job is an Early Job (Job Time <= 09:15, R1, R6). */
+const EARLY_JOB_FIELDS = ['jobTime', 'jobDate', 'timeSlot', 'status'] as const;
+
 const EDITABLE_FIELDS: Record<string, string> = {
   jobType: 'job_type', pitstopOrderId: 'pitstop_order_id', jobPic: 'job_pic',
   username: 'username', contactNumber: 'contact_number', vehicleNumber: 'vehicle_number',
@@ -1068,6 +1072,10 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    if (EARLY_JOB_FIELDS.some((k) => k in fields)) {
+      await autoTagAfterSave(id, { userId: user.userId, email: user.email });
+    }
+
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
@@ -1111,6 +1119,9 @@ export async function DELETE(request: NextRequest) {
       { status: 'CANCELLED' },
       EDITABLE_FIELDS,
     ).catch((e) => console.error('[detailing DELETE] audit failed:', e));
+
+    // A cancelled job earns no $25 (R6) — drop the tag.
+    await autoTagAfterSave(id, { userId: user.userId, email: user.email });
 
     return NextResponse.json({ success: true });
   } catch (err) {
@@ -1328,6 +1339,9 @@ export async function POST(request: NextRequest) {
     } catch (histErr) {
       console.error('[detailing POST] job-created history row failed:', histErr);
     }
+
+    // Early Job $25: Job Time up to 09:15 tags the job (best-effort).
+    await autoTagAfterSave(id, { userId: user.userId, email: user.email });
 
     // Breakdown lane: the board renders breakdowns from breakdown_cases (the
     // red panel + Recoveries page), not from the detailing lane — replicate

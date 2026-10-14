@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   sgMinutesOfDay: vi.fn(),
   recordFailedVisit: vi.fn(),
   ensureLaneRankColumn: vi.fn(async () => true),
+  autoTagAfterSave: vi.fn(async () => {}),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -49,6 +50,7 @@ vi.mock('@/server/detailing/laneRankColumn', () => ({
   ensureLaneRankColumn: m.ensureLaneRankColumn,
   laneRankColumnKnown: () => true,
 }));
+vi.mock('@/server/claims/earlyJobTagging', () => ({ autoTagAfterSave: m.autoTagAfterSave }));
 vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: m.syncDetailingToWorkshop }));
 vi.mock('@/server/events', () => ({
   pushDetailingAdded: m.pushDetailingAdded,
@@ -1037,5 +1039,42 @@ describe('PATCH /api/detailing — Depart stamp survives a planner edit', () => 
     expect(json).toContain('"departedAt":"2026-10-14T00:12:00.000Z"');
     expect(json).toContain('"departedBy":"Ahmad"');
     expect(json).toContain('"departReportedAt":"2026-10-14T00:05:00.000Z"');
+  });
+});
+
+describe('Early Job auto-tag hooks', () => {
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('runs after a job is created', async () => {
+    m.getPool.mockResolvedValue(makePool([[], [{ cnt: 0 }], [{ next_order: 1 }], []]));
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: '0930', vehicleNumber: 'SBA1234X', jobTime: '08:45' }));
+    expect(res.status).toBe(201);
+    const { data } = await res.json();
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith(data.id, { userId: 1, email: 'u@x.com' });
+  });
+
+  it('runs when Job Time, date, slot or status changes', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    expect((await PATCH(patchReq({ id: 'job-1', jobTime: '08:45' }))).status).toBe(200);
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith('job-1', { userId: 1, email: 'u@x.com' });
+  });
+
+  it('skips unrelated edits', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    await PATCH(patchReq({ id: 'job-1', remarks: 'call first' }));
+    expect(m.autoTagAfterSave).not.toHaveBeenCalled();
+  });
+
+  it('runs after a cancel so the job loses its tag (R6)', async () => {
+    m.getPool.mockResolvedValue(makePool([[{ rows: 1 }]]));
+    const res = await DELETE(new NextRequest('http://localhost/api/detailing', {
+      method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'job-1' }),
+    }));
+    expect(res.status).toBe(200);
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith('job-1', { userId: 1, email: 'u@x.com' });
   });
 });

@@ -1,0 +1,70 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const m = vi.hoisted(() => ({
+  hasEarlyJobSchema: vi.fn(),
+  readEarlyJob: vi.fn(),
+  setEarlyJobTag: vi.fn(),
+  insertEarlyJobLog: vi.fn(),
+}));
+
+vi.mock('./earlyJobStore', () => ({
+  hasEarlyJobSchema: m.hasEarlyJobSchema,
+  readEarlyJob: m.readEarlyJob,
+  setEarlyJobTag: m.setEarlyJobTag,
+  insertEarlyJobLog: m.insertEarlyJobLog,
+}));
+vi.mock('@/lib/db', () => ({ getPool: vi.fn() }));
+vi.mock('@/server/events', () => ({ pushJobUpdated: vi.fn() }));
+vi.mock('@/server/detailing/jobActions', () => ({ resolveActorName: vi.fn() }));
+vi.mock('./earlyJobHistory', () => ({ logEarlyJobHistory: vi.fn() }));
+
+import { applyAutoTag } from './earlyJobTagging';
+
+const row = (over: Record<string, unknown> = {}) => ({
+  jobId: 'job-1', jobRef: 'DTL1', vehicleNumber: 'GBF7285T', company: null, jobTime: '08:45',
+  jobDate: '2026-10-14', timeSlot: '0930', status: 'PENDING', pairsRaw: null,
+  earlyJob: null, source: null, latest: null, ...over,
+});
+const exec = {} as never;
+const actor = { email: 'cce@x.com', name: 'Mei Ling' };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.hasEarlyJobSchema.mockResolvedValue(true);
+});
+
+describe('applyAutoTag', () => {
+  it('tags a job saved with Job Time up to 09:15 and logs TAGGED with no reason', async () => {
+    m.readEarlyJob.mockResolvedValue(row());
+    expect(await applyAutoTag(exec, 'job-1', actor)).toEqual({ log: 'TAGGED', jobTime: '08:45' });
+    expect(m.setEarlyJobTag).toHaveBeenCalledWith(exec, 'job-1', true, 'AUTO');
+    expect(m.insertEarlyJobLog).toHaveBeenCalledWith(exec, expect.objectContaining({
+      jobId: 'job-1', decision: 'TAGGED', note: null, mobileUserId: null, email: 'cce@x.com', name: 'Mei Ling',
+    }));
+  });
+
+  it('untags when Job Time moves past 09:15', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ jobTime: '10:00', earlyJob: true, source: 'AUTO' }));
+    expect(await applyAutoTag(exec, 'job-1', actor)).toEqual({ log: 'UNTAGGED', jobTime: '10:00' });
+    expect(m.setEarlyJobTag).toHaveBeenCalledWith(exec, 'job-1', false, 'AUTO');
+  });
+
+  it('untags a cancelled job even after a visit started (R6)', async () => {
+    const pairsRaw = JSON.stringify([{ workshop: 'GBS', scope: 'S', seq: 1, startedAt: '2026-10-14T00:10:00Z' }]);
+    m.readEarlyJob.mockResolvedValue(row({ status: 'CANCELLED', earlyJob: true, source: 'AUTO', pairsRaw }));
+    expect(await applyAutoTag(exec, 'job-1', actor)).toEqual({ log: 'UNTAGGED', jobTime: '08:45' });
+  });
+
+  it('leaves the job alone once a visit started', async () => {
+    const pairsRaw = JSON.stringify([{ workshop: 'GBS', scope: 'S', seq: 1, startedAt: '2026-10-14T00:10:00Z' }]);
+    m.readEarlyJob.mockResolvedValue(row({ jobTime: '10:00', earlyJob: true, pairsRaw }));
+    expect(await applyAutoTag(exec, 'job-1', actor)).toBeNull();
+    expect(m.setEarlyJobTag).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op before the migration ran', async () => {
+    m.hasEarlyJobSchema.mockResolvedValue(false);
+    expect(await applyAutoTag(exec, 'job-1', actor)).toBeNull();
+    expect(m.readEarlyJob).not.toHaveBeenCalled();
+  });
+});
