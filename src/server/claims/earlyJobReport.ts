@@ -2,7 +2,11 @@
 // non-failed) report of the job's early visit.
 import { sql } from '@/lib/db';
 import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
+import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { earlyJobPays, earlyJobState } from '@/lib/claims/earlyStart';
+import { earlyVisitSeq } from '@/lib/claims/earlyJobMachine';
 import type { ClaimExecutor } from './projectRunnerClaim';
+import { hasEarlyJobSchema, readEarlyJob } from './earlyJobStore';
 
 export interface EarlyReport {
   reportId: string;
@@ -39,4 +43,26 @@ export async function findEarlyReport(
     ccrEmail: hit.email == null ? null : String(hit.email),
     ccrName: hit.full_name == null ? null : String(hit.full_name),
   };
+}
+
+const NO_PAY_STATUS = new Set(['CANCELLED', 'FAILED']);
+
+/**
+ * Does the Early Job $25 ride on this report? Only while ON_TIME / RESTORED
+ * (read from the decision log, never a client field), on the job's early visit
+ * (Q1), for the CCR the Depart row names, on a job that is not cancelled or
+ * failed (R6).
+ */
+export async function earlyJobPaysForReport(
+  executor: ClaimExecutor,
+  jobId: string,
+  who: { visitSeq: number | null; mobileUserId: string },
+): Promise<boolean> {
+  if (!(await hasEarlyJobSchema(executor))) return false;
+  const row = await readEarlyJob(executor, jobId);
+  if (!row || NO_PAY_STATUS.has((row.status ?? '').trim().toUpperCase())) return false;
+  if (!earlyJobPays(earlyJobState(row.earlyJob, row.latest?.decision ?? null))) return false;
+  if (row.latest?.mobileUserId && row.latest.mobileUserId !== who.mobileUserId) return false;
+  const seq = earlyVisitSeq(withPairSeqs(normalizeWorkshopScopes(row.pairsRaw)), row.jobRef, row.timeSlot);
+  return who.visitSeq === null || who.visitSeq === seq;
 }

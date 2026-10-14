@@ -14,9 +14,11 @@ const m = vi.hoisted(() => ({
   rollback: vi.fn(),
   resolveVisitEligibility: vi.fn(),
   recordJobAction: vi.fn(),
+  earlyJobPaysForReport: vi.fn(),
 }));
 
 vi.mock('@/server/claims/visitEligibility', () => ({ resolveVisitEligibility: m.resolveVisitEligibility }));
+vi.mock('@/server/claims/earlyJobReport', () => ({ earlyJobPaysForReport: m.earlyJobPaysForReport }));
 vi.mock('@/server/detailing/jobActions', () => ({ recordJobAction: m.recordJobAction }));
 
 vi.mock('@/lib/mobile-auth', () => ({
@@ -102,6 +104,7 @@ beforeEach(() => {
   // Default: the visit is eligible for the $25 most claim tests send.
   m.resolveVisitEligibility.mockResolvedValue({ facts: { ordinal: 5, startedAt: null, outcome: 'COMPLETED' }, allowed: 'claim25', reason: null });
   m.recordJobAction.mockResolvedValue(undefined);
+  m.earlyJobPaysForReport.mockResolvedValue(false);
   m.findFirst.mockResolvedValue(null);
   m.create.mockResolvedValue({ id: 'rep-1' });
   m.updateMany.mockResolvedValue({ count: 1 });
@@ -772,5 +775,40 @@ describe('major job claim eligibility on submit', () => {
     expect((await POST(reportReq(CLAIM))).status).toBe(200);
     expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 42 });
     expect(m.recordJobAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('Early Job $25 on submit', () => {
+  const EARLY = { ...PAYLOAD, numberOfDetail: 1, majorJobClaim: '25', totalTripAllowance: 27 };
+  const NOT_ELIGIBLE = {
+    facts: { ordinal: 1, startedAt: '2026-10-14T00:20:00Z', outcome: 'COMPLETED' }, allowed: null,
+    reason: 'Unlocks from your 5th visit of the day — this is visit 1.',
+  };
+
+  it('keeps the locked $25 when the Early Job pays, although the 5th-visit rule allows nothing', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue(NOT_ELIGIBLE);
+    m.earlyJobPaysForReport.mockResolvedValue(true);
+    expect((await POST(reportReq(EARLY))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 27 });
+    expect(m.recordJobAction).not.toHaveBeenCalled();
+    expect(m.earlyJobPaysForReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ visitSeq: null }));
+  });
+
+  it('keeps a $40 the rule allows even while the Early Job pays (higher amount wins)', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue({ ...NOT_ELIGIBLE, allowed: 'claim40' });
+    m.earlyJobPaysForReport.mockResolvedValue(true);
+    expect((await POST(reportReq({ ...EARLY, majorJobClaim: '40', totalTripAllowance: 42 }))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 42 });
+  });
+
+  it('strips the $25 when the Early Job is held (LATE / untagged)', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue(NOT_ELIGIBLE);
+    expect((await POST(reportReq(EARLY))).status).toBe(200);
+    const data = m.create.mock.calls[0][0].data;
+    expect(data.majorJobClaim).toBeUndefined();
+    expect(data.totalTripAllowance).toBe(2);
   });
 });

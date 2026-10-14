@@ -21,6 +21,8 @@ import { splitExpenseClaims, type FiledExpenseRow } from '@/server/mobile/expens
 import { hasVepColumns } from '@/server/mobile/reportVepColumns';
 import { hasAmendmentColumns } from '@/server/mobile/reportAmendmentColumns';
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
+import { earlyJobPaysForReport } from '@/server/claims/earlyJobReport';
+import { allowedTierWithEarlyJob } from '@/lib/claims/earlyJobTier';
 import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
 import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
 import { computeClaimTotals } from '@/server/claims/projectRunnerClaim';
@@ -440,9 +442,15 @@ async function applyClaimEligibility(
   const eligibility = data.detailingJobId
     ? await resolveVisitEligibility(pool, data.detailingJobId, { email: mobileUser.email, name: mobileUser.fullName ?? null })
     : null;
+  // Early Job $25 (spec 2026-10-14): a paying Early Job keeps the locked 25
+  // the phone sent; a held one is stripped like any ineligible tier.
+  const earlyPays = data.detailingJobId
+    ? await earlyJobPaysForReport(pool, data.detailingJobId, { visitSeq: data.visitSeq ?? null, mobileUserId: String(mobileUser.id) })
+        .catch((err) => { console.error('[detailing-reports] early job check failed:', err); return false; })
+    : false;
   const result = enforceReportClaim(
     { majorJobClaim: data.majorJobClaim, totalTripAllowance: data.totalTripAllowance },
-    eligibility?.allowed ?? null,
+    allowedTierWithEarlyJob(eligibility?.allowed ?? null, earlyPays),
   );
   if (!result.adjustment) return data;
   const { from, to } = result.adjustment;
