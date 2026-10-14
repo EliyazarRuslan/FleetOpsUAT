@@ -59,3 +59,12 @@ export function AssignmentStatusLine({ pickUpBy }: { pickUpBy: string | null }) 
     </p>
   );
 }
+
+/** "$25 Early Job — depart before 08:30" — shown while the Early Job is scheduled. */
+export function EarlyJobBadge({ amount, cutoff }: { amount: number; cutoff: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-md bg-[var(--color-primary-50)] px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-[0.06em] text-[var(--color-primary-dark)]">
+      ${amount} Early Job — depart before {cutoff}
+    </span>
+  );
+}

@@ -8,6 +8,7 @@ import { deriveAssignmentView, routeFor } from './assignment-card/assignmentCard
 import {
   AssignmentStatusLine,
   CompletedBadges,
+  EarlyJobBadge,
   SeverityBadge,
   TypeBadge,
 } from './assignment-card/AssignmentBadges';
@@ -74,6 +75,12 @@ export default function AssignmentCard({ assignment, className, pendingSync }: A
       <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-neutral-700">
         {view.summary}
       </p>
+
+      {assignment.type === 'DETAILING' && assignment.earlyJob?.state === 'SCHEDULED' && !assignment.earlyJob.departedAt && (
+        <div className="mt-1.5">
+          <EarlyJobBadge amount={assignment.earlyJob.amount} cutoff={assignment.earlyJob.cutoff} />
+        </div>
+      )}
 
       {view.detailNo && (
         <p className="mt-1 text-xs font-semibold text-neutral-600">

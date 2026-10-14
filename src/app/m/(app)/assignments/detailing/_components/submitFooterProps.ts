@@ -1,6 +1,8 @@
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 
 export interface SubmitFooterProps {
+  /** Early Job Depart bar — sits above Start while the visit is not started. */
+  departBar?: ReactNode;
   submitError: string;
   offlineFlash: boolean;
   isCompleted: boolean;

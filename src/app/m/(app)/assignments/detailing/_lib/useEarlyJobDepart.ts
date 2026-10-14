@@ -1,0 +1,101 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { MobileApiError } from '@/lib/mobile/client';
+import { departOrQueue } from '@/lib/offline/jobDepart';
+import { sgMinutesOfDay } from '@/lib/sgTime';
+import type { EarlyJobView } from '@/lib/claims/earlyStart';
+import { ACTIVE_KEY } from './loadDetailingCard';
+
+export interface EarlyJobDepart {
+  /** Server view, overlaid with this tap until the server has a Depart. */
+  view: EarlyJobView | null;
+  /** SGT clock is past the Depart opening time (07:00). The server re-checks the day. */
+  departOpen: boolean;
+  departing: boolean;
+  /** The tap is parked offline and the server has not confirmed it yet. */
+  queued: boolean;
+  error: string;
+  depart: () => void;
+  /** An undeparted scheduled Early Job — the form must not auto-open Start. */
+  holdsStart: boolean;
+  /** Start has been held on this page — it stays a manual tap after Depart. */
+  manualStart: boolean;
+}
+
+interface Args {
+  assignmentId: string;
+  visitKey?: string;
+  view: EarlyJobView | null;
+  /** Injectable clock (tests). */
+  now?: () => Date;
+}
+
+const TICK_MS = 30_000;
+const systemNow = (): Date => new Date();
+
+function minutesOf(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+/** Re-render on a slow tick while `active`, so Depart opens at 07:00 without a reload. */
+function useTick(active: boolean): void {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!active) return undefined;
+    const id = setInterval(() => setTick((t) => t + 1), TICK_MS);
+    return () => clearInterval(id);
+  }, [active]);
+}
+
+/** Depart button state for the detailing form (D4, R2). The server clock
+ *  decides ON_TIME / LATE; this only shows the tap until the server answers. */
+export function useEarlyJobDepart({ assignmentId, visitKey, view, now = systemNow }: Args): EarlyJobDepart {
+  const qc = useQueryClient();
+  const [local, setLocal] = useState<Partial<EarlyJobView> | null>(null);
+  const [departing, setDeparting] = useState(false);
+  const [queuedTap, setQueuedTap] = useState(false);
+  const [error, setError] = useState('');
+  const [held, setHeld] = useState(false);
+  // The server wins once it has a Depart; until then this tap shows.
+  const merged = view && local && !view.departedAt ? { ...view, ...local } : view;
+  const departOpen = Boolean(merged) && sgMinutesOfDay(now()) >= minutesOf(merged?.opensAt ?? '00:00');
+  const holdsStart = merged?.state === 'SCHEDULED' && !merged.departedAt;
+  // Sticky for this page load (derived state, set during render).
+  if (holdsStart && !held) setHeld(true);
+  useTick(Boolean(merged) && !merged?.departedAt && !departOpen);
+
+  async function run(): Promise<void> {
+    if (departing || !merged || merged.departedAt || !departOpen) return;
+    setDeparting(true);
+    setError('');
+    try {
+      const outcome = await departOrQueue(assignmentId, visitKey ? { visitKey } : {});
+      if (outcome.status === 'queued') {
+        setLocal({ departedAt: outcome.tappedAt });
+        setQueuedTap(true);
+        return;
+      }
+      setLocal({ departedAt: outcome.data.departedAt, state: outcome.data.state, capReached: outcome.data.capReached });
+      void qc.invalidateQueries({ queryKey: ['mobile-claim-eligibility', assignmentId] });
+      void qc.invalidateQueries({ queryKey: ACTIVE_KEY });
+    } catch (err) {
+      setError(err instanceof MobileApiError ? err.message : 'Depart not saved — try again');
+    } finally {
+      setDeparting(false);
+    }
+  }
+
+  return {
+    view: merged,
+    departOpen,
+    departing,
+    queued: queuedTap && !view?.departedAt,
+    error,
+    depart: () => void run(),
+    holdsStart,
+    manualStart: holdsStart || held,
+  };
+}

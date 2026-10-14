@@ -71,6 +71,9 @@ import {
   type ChecklistPhotos,
 } from '@/lib/detailingChecklist';
 import SubmitFooter from './_components/SubmitFooter';
+import { EarlyJobDepartBar } from './_components/EarlyJobBar';
+import { useEarlyJobDepart } from './_lib/useEarlyJobDepart';
+import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
 /** Request-body flag for Return / Completed Job: the replacement stays with
  *  the customer on this visit (card said so, or the CCR just declared it on
@@ -162,6 +165,8 @@ export default function DetailingFormPage() {
   const [workshopPairs, setWorkshopPairs] = useState<MobileWorkshopPair[]>([]);
   // Planner replacement decision — 'NONE' hides the replacement fields.
   const [replacementDecision, setReplacementDecision] = useState<string | null>(null);
+  // Early Job $25 view from the cached card — the claim query refreshes it.
+  const [cardEarlyJob, setCardEarlyJob] = useState<EarlyJobView | null>(null);
   // Per-visit Start state — null when the caller has no outstanding pair
   // (legacy jobs fall back to the job-level attendedBy gate).
   const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
@@ -350,6 +355,7 @@ export default function DetailingFormPage() {
       setScopeCompleted(card.assignedScopeCompleted ?? false);
       setWorkshopPairs(card.workshopPairs ?? []);
       setReplacementDecision(card.replacementDecision ?? null);
+      setCardEarlyJob(card.earlyJob ?? null);
       setVisitStarted(card.visitStarted ?? null);
       hydrateMileage(card);
       setReplacementCard(pickReplacementCard(card));
@@ -438,7 +444,13 @@ export default function DetailingFormPage() {
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
-    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode,
+    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode, fallbackEarlyJob: cardEarlyJob,
+  });
+  // Depart (Early Job $25) — never on the recovery lane (SRT) or in review.
+  const early = useEarlyJobDepart({
+    assignmentId,
+    visitKey: currentVisitPair ? String(currentVisitPair.seq) : undefined,
+    view: isRecoveryLane || reviewMode ? null : claimEligibility.earlyJob ?? null,
   });
 
   // ── Job type rows ─────────────────────────────────────────────────────────
@@ -745,11 +757,13 @@ export default function DetailingFormPage() {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
     if (leadCheckPending || suppressAutoStart) return;
     autoStartAttempted.current = true;
+    // An undeparted scheduled Early Job: the CCR sees Depart first, then Starts by hand.
+    if (early.holdsStart) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- handleStart's synchronous `starting` flag is the manual Start button's own guard; this effect is the auto-start trigger (or Start-sheet opener), fired once per load
     openStart();
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- handleStart is stable in behavior (guards on `starting`); the effect must fire exactly once when an unstarted visit finishes prefill
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired]);
+  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired, early.holdsStart]);
 
   // Delivered: the CCR arrived at the customer's place and handed the
   // vehicle over — records the milestone (photos optional; they attach when
@@ -1387,6 +1401,8 @@ export default function DetailingFormPage() {
 
           <FormNotices prefillError={prefillError} scopeSubmitted={scopeSubmitted} />
 
+          {!notStarted && <EarlyJobDepartBar early={early} started />}
+
           <JobSection
             form={form}
             set={set}
@@ -1531,7 +1547,8 @@ export default function DetailingFormPage() {
         onReturn={guardReplacement((o) => void handleReturn(o))}
         startBlockedReason={startBlockedReason}
         // A required reading means Start is a tap (it opens the sheet), never an auto-fire.
-        manualStart={manualStart || mileageRequired}
+        manualStart={manualStart || mileageRequired || early.manualStart}
+        departBar={notStarted ? <EarlyJobDepartBar early={early} started={false} /> : null}
       />
       )}
 

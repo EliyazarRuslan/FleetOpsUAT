@@ -55,6 +55,7 @@ export default function SubmitFooter(props: SubmitFooterProps) {
           Saved offline — will sync when back online.
         </p>
       )}
+      {props.departBar}
       <Body {...props} busy={busy} />
     </div>
   );
