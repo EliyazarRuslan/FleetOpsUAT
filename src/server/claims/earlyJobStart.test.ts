@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const m = vi.hoisted(() => ({
   hasEarlyJobSchema: vi.fn(),
   readEarlyJob: vi.fn(),
-  insertEarlyJobLog: vi.fn(),
+  insertLateIfScheduled: vi.fn(),
   logEarlyJobHistory: vi.fn(),
   pushJobUpdated: vi.fn(),
 }));
@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
 vi.mock('@/lib/db', () => ({ getPool: async () => ({}) }));
 vi.mock('@/server/events', () => ({ pushJobUpdated: m.pushJobUpdated }));
 vi.mock('./earlyJobStore', () => ({
-  hasEarlyJobSchema: m.hasEarlyJobSchema, readEarlyJob: m.readEarlyJob, insertEarlyJobLog: m.insertEarlyJobLog,
+  hasEarlyJobSchema: m.hasEarlyJobSchema, readEarlyJob: m.readEarlyJob, insertLateIfScheduled: m.insertLateIfScheduled,
 }));
 vi.mock('./earlyJobHistory', () => ({ logEarlyJobHistory: m.logEarlyJobHistory }));
 
@@ -29,13 +29,14 @@ const caller = { id: 'mu-1', email: 'ravi@x.com', fullName: 'Ravi Kumar' };
 beforeEach(() => {
   vi.clearAllMocks();
   m.hasEarlyJobSchema.mockResolvedValue(true);
+  m.insertLateIfScheduled.mockResolvedValue(true);
 });
 
 describe('markLateOnStart', () => {
   it('holds the $25 when the early visit started with no Depart', async () => {
     m.readEarlyJob.mockResolvedValue(row());
     await markLateOnStart('job-1', caller);
-    expect(m.insertEarlyJobLog).toHaveBeenCalledWith({}, expect.objectContaining({
+    expect(m.insertLateIfScheduled).toHaveBeenCalledWith({}, expect.objectContaining({
       decision: 'LATE', visitSeq: 1, mobileUserId: 'mu-1', note: 'Started without Depart', eventAt: new Date(STARTED),
     }));
     expect(m.logEarlyJobHistory).toHaveBeenCalledWith(expect.objectContaining({ log: 'LATE', detail: 'Started without Depart' }));
@@ -47,7 +48,7 @@ describe('markLateOnStart', () => {
       latest: { decision: 'TAGGED', mobileUserId: null, note: null, decidedBy: null, decidedAt: null, eventAt: null },
     }));
     await markLateOnStart('job-1', caller);
-    expect(m.insertEarlyJobLog).toHaveBeenCalledTimes(1);
+    expect(m.insertLateIfScheduled).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing after a Depart, on untagged jobs, once settled, or for another CCR', async () => {
@@ -60,7 +61,17 @@ describe('markLateOnStart', () => {
       m.readEarlyJob.mockResolvedValue(r);
       await markLateOnStart('job-1', caller);
     }
-    expect(m.insertEarlyJobLog).not.toHaveBeenCalled();
+    expect(m.insertLateIfScheduled).not.toHaveBeenCalled();
+  });
+
+  it('a concurrent second Start inserts nothing and logs no second history line', async () => {
+    m.readEarlyJob.mockResolvedValue(row());
+    m.insertLateIfScheduled.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await markLateOnStart('job-1', caller);
+    await markLateOnStart('job-1', caller);
+    expect(m.insertLateIfScheduled).toHaveBeenCalledTimes(2);
+    expect(m.logEarlyJobHistory).toHaveBeenCalledTimes(1);
+    expect(m.pushJobUpdated).toHaveBeenCalledTimes(1);
   });
 
   it('never throws (Start must not fail over the $25)', async () => {

@@ -9,7 +9,7 @@ vi.mock('@/lib/db', () => ({
 }));
 
 import {
-  EARLY_JOB_DDL, earlyJobFrom, hasEarlyJobSchema, insertEarlyJobLog, payingJobForCcrDay, readEarlyJob, readEarlyJobs,
+  EARLY_JOB_DDL, earlyJobFrom, hasEarlyJobSchema, insertEarlyJobLog, insertLateIfScheduled, payingJobForCcrDay, readEarlyJob, readEarlyJobs,
   resetEarlyJobSchemaCache, setEarlyJobTag, toEarlyJobRow,
 } from './earlyJobStore';
 
@@ -160,6 +160,27 @@ describe('writes', () => {
     await setEarlyJobTag(exec, 'job-1', false, 'TRAFFIC');
     expect(calls[0].sql).toContain('SET early_job = @tagged, early_job_source = @source');
     expect(calls[0].inputs).toMatchObject({ job_id: 'job-1', tagged: false, source: 'TRAFFIC' });
+  });
+});
+
+describe('insertLateIfScheduled', () => {
+  const row = {
+    jobId: 'job-1', visitSeq: 1, mobileUserId: 'mu-1', reportId: null, decision: 'LATE' as const,
+    note: 'Started without Depart', eventAt: new Date('2026-10-14T00:05:00Z'), email: 'r@x.com', name: 'Ravi',
+  };
+
+  it('inserts in one statement guarded by the latest decision, and reports the row', async () => {
+    const { exec, calls } = recorder([{ n: 1 }]);
+    expect(await insertLateIfScheduled(exec, row)).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].sql).toMatch(/INSERT INTO fc_early_start_decisions[\s\S]*SELECT[\s\S]*WHERE/);
+    expect(calls[0].sql).toContain('UPDLOCK, HOLDLOCK');
+    expect(calls[0].sql).toContain("= 'TAGGED'");
+    expect(calls[0].inputs).toMatchObject({ job_id: 'job-1', decision: 'LATE', note: 'Started without Depart' });
+  });
+
+  it('reports false when the job was already settled', async () => {
+    expect(await insertLateIfScheduled(recorder([{ n: 0 }]).exec, row)).toBe(false);
   });
 });
 

@@ -201,8 +201,10 @@ export interface EarlyJobLogInsert {
   name: string | null;
 }
 
-export async function insertEarlyJobLog(executor: ClaimExecutor, row: EarlyJobLogInsert): Promise<void> {
-  await executor.request()
+type LogRequest = ReturnType<ClaimExecutor['request']>;
+
+function bindLogRow(req: LogRequest, row: EarlyJobLogInsert): LogRequest {
+  return req
     .input('job_id', sql.NVarChar(100), row.jobId)
     .input('visit_seq', sql.Int, row.visitSeq)
     .input('mobile_user_id', sql.NVarChar(100), row.mobileUserId)
@@ -211,12 +213,35 @@ export async function insertEarlyJobLog(executor: ClaimExecutor, row: EarlyJobLo
     .input('note', sql.NVarChar(500), row.note)
     .input('event_at', sql.DateTime2, row.eventAt)
     .input('email', sql.NVarChar(255), row.email)
-    .input('name', sql.NVarChar(255), row.name)
-    .query(`
+    .input('name', sql.NVarChar(255), row.name);
+}
+
+export async function insertEarlyJobLog(executor: ClaimExecutor, row: EarlyJobLogInsert): Promise<void> {
+  await bindLogRow(executor.request(), row).query(`
       INSERT INTO fc_early_start_decisions
         (job_id, visit_seq, mobile_user_id, report_id, decision, note, event_at, decided_by_email, decided_by_name)
       VALUES (@job_id, @visit_seq, @mobile_user_id, @report_id, @decision, @note, @event_at, @email, @name)
     `);
+}
+
+/**
+ * Insert a log row only while the job is still SCHEDULED (latest Early Job
+ * decision is TAGGED, or none) - one statement, so concurrent callers cannot
+ * both write. Returns whether a row was inserted.
+ */
+export async function insertLateIfScheduled(executor: ClaimExecutor, row: EarlyJobLogInsert): Promise<boolean> {
+  const r = await bindLogRow(executor.request(), row).query<{ n: number }>(`
+      INSERT INTO fc_early_start_decisions
+        (job_id, visit_seq, mobile_user_id, report_id, decision, note, event_at, decided_by_email, decided_by_name)
+      SELECT @job_id, @visit_seq, @mobile_user_id, @report_id, @decision, @note, @event_at, @email, @name
+      WHERE ISNULL((
+        SELECT TOP 1 d.decision FROM fc_early_start_decisions d WITH (UPDLOCK, HOLDLOCK)
+        WHERE d.job_id = @job_id AND d.decision IN (${LOG_LIST})
+        ORDER BY d.id DESC
+      ), 'TAGGED') = 'TAGGED';
+      SELECT @@ROWCOUNT AS n;
+    `);
+  return Number(r.recordset[0]?.n ?? 0) > 0;
 }
 
 export async function setEarlyJobTag(
