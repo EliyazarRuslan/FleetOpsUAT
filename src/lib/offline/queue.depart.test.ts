@@ -1,12 +1,16 @@
 // Early Job Depart + Start replay order against a real (fake) IndexedDB queue.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearQueue, enqueue, flushQueue, listQueued, resetBackoff } from './queue';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  clearQueue, enqueue, flushQueue, listQueued, resetBackoff, PREDECESSOR_MAX_TRIES, PREDECESSOR_MAX_WAIT_MS,
+} from './queue';
 
 vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner', ownerFromToken: () => 'test-owner' }));
 
 const getToken = () => 'tok';
-const T0 = 1_000_000;
+const T0 = Date.now();
 
 const depart = {
   id: 'J9:depart:1', url: '/api/mobile/assignments/J9/depart', method: 'POST',
@@ -55,3 +59,55 @@ describe('Depart then Start replay', () => {
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([depart.url, start.url]);
   });
 });
+
+describe('a Depart stuck on 5xx does not hold Start forever', () => {
+  const urls = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map((c) => c[0]);
+
+  it('releases Start after the Depart has failed 3 times (the Depart stays queued)', async () => {
+    const now = Date.now();
+    await enqueue({ ...depart, createdAt: now });
+    await enqueue({ ...start, createdAt: now + 1 });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      (url === depart.url ? res(503) : res(200)));
+
+    await flushQueue(getToken);
+    resetBackoff();
+    await flushQueue(getToken);
+    expect(urls(fetchMock)).toEqual([depart.url, depart.url]);
+    resetBackoff();
+    await flushQueue(getToken);
+    expect(urls(fetchMock)).toEqual([depart.url, depart.url, depart.url, start.url]);
+    const left = await listQueued();
+    expect(left.map((i) => i.id)).toEqual([depart.id]);
+    expect(left[0].failed).toBeFalsy();
+  });
+
+  it('releases a Start queued more than 10 minutes ago', async () => {
+    const now = Date.now();
+    await enqueue({ ...depart, createdAt: now - 11 * 60_000 });
+    await enqueue({ ...start, createdAt: now - 11 * 60_000 + 1 });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      (url === depart.url ? res(503) : res(200)));
+    await flushQueue(getToken);
+    expect(urls(fetchMock)).toEqual([depart.url, start.url]);
+  });
+
+  it('still holds a fresh Start after a single Depart failure', async () => {
+    const now = Date.now();
+    await enqueue({ ...depart, createdAt: now });
+    await enqueue({ ...start, createdAt: now + 1 });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(res(503));
+    await flushQueue(getToken);
+    expect(urls(fetchMock)).toEqual([depart.url]);
+  });
+
+  it('the worker uses the same limits', () => {
+    const src = fs.readFileSync(path.resolve(process.cwd(), 'public/sw-replay.js'), 'utf8');
+    const num = (name: string) => Number((new RegExp(`const ${name}\\s*=\\s*([\\d_]+)`).exec(src)?.[1] ?? 'NaN').replace(/_/g, ''));
+    expect(num('PREDECESSOR_MAX_TRIES')).toBe(PREDECESSOR_MAX_TRIES);
+    expect(num('PREDECESSOR_MAX_WAIT_MS')).toBe(PREDECESSOR_MAX_WAIT_MS);
+    expect(PREDECESSOR_MAX_TRIES).toBe(3);
+    expect(PREDECESSOR_MAX_WAIT_MS).toBe(10 * 60_000);
+  });
+});
+

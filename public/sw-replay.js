@@ -73,6 +73,8 @@ const MAX_RETRIES = 3; // Must match src/lib/offline/queue.ts's MAX_RETRIES.
 const MAX_ITEMS_PER_SYNC = 8;
 const SYNC_TIMEOUT_MS = 30000;
 const CLAIM_GRACE_MS = 10000; // Must match src/lib/offline/queue.ts's CLAIM_GRACE_MS.
+const PREDECESSOR_MAX_TRIES = 3; // Must match src/lib/offline/queue.ts's PREDECESSOR_MAX_TRIES.
+const PREDECESSOR_MAX_WAIT_MS = 600000; // Must match src/lib/offline/queue.ts's PREDECESSOR_MAX_WAIT_MS.
 
 /** Opens `name` at `version` WITHOUT ever creating or upgrading it — aborts and rejects instead, meaning "not ready, skip this sync". */
 function openDb(name, version) {
@@ -290,6 +292,14 @@ function recordAttempt(item, status, error) {
   });
 }
 
+/** Mirrors queue.ts's predecessorBlocks: does `pred` still hold `waiter` back? */
+function predecessorBlocks(pred, waiter, now) {
+  if (!pred || pred.failed) return false;
+  const tries = Math.max(pred.attempts || 0, pred.transientTries || 0);
+  if (tries >= PREDECESSOR_MAX_TRIES) return false;
+  return now - waiter.createdAt <= PREDECESSOR_MAX_WAIT_MS;
+}
+
 function isPermanentRejection(status) {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
@@ -370,7 +380,9 @@ async function replay() {
       // Mirrors queue.ts: wait while the predecessor (e.g. a Depart before this Start) is still queued and not set aside.
       if (snapshot.waitsFor) {
         const pending = await listItems(queueDb)
-          .then((all) => all.some((item) => item.id === snapshot.waitsFor && item.ownerId === ownerId && !item.failed))
+          .then((all) => predecessorBlocks(
+            all.find((item) => item.id === snapshot.waitsFor && item.ownerId === ownerId), snapshot, Date.now(),
+          ))
           .catch(() => true);
         if (pending) continue;
       }
@@ -453,10 +465,11 @@ async function replay() {
           queueDb,
           claimed.id,
           guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
+            const tried = Object.assign({}, current, { transientTries: (current.transientTries || 0) + 1 });
             if (current.lastStatus === res.status && current.lastError === text.slice(0, 200)) {
-              return withoutClaim(current); // byte-identical to the last recorded outcome — nothing new to log.
+              return withoutClaim(tried); // byte-identical to the last recorded outcome — only the try count moves.
             }
-            return withoutClaim(recordAttempt(current, res.status, text));
+            return withoutClaim(recordAttempt(tried, res.status, text));
           }),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
       }

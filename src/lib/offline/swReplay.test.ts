@@ -336,5 +336,36 @@ describe('sw-replay: an item waiting for its predecessor', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/mobile/assignments/J9/depart');
     expect(await listQueued()).toHaveLength(2);
   });
+
+  it('releases Start after 3 Depart 5xx replays; the Depart stays queued', async () => {
+    const now = Date.now();
+    await enqueue(makeItem('d1', { url: '/api/mobile/assignments/J9/depart', kind: 'job-depart', createdAt: now }));
+    await enqueue(makeItem('s2', { url: '/api/mobile/assignments/J9/start', kind: 'job-start', waitsFor: 'd1', createdAt: now + 1 }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      (String(url).endsWith('/depart') ? new Response('down', { status: 503 }) : new Response('{}', { status: 200 })));
+
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    await swReplay.replay();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await swReplay.replay();
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      '/api/mobile/assignments/J9/depart', '/api/mobile/assignments/J9/depart',
+      '/api/mobile/assignments/J9/depart', '/api/mobile/assignments/J9/start',
+    ]);
+    expect((await listQueued()).map((i) => i.id)).toEqual(['d1']);
+  });
+
+  it('releases a Start queued more than 10 minutes ago', async () => {
+    const old = Date.now() - 11 * 60_000;
+    await enqueue(makeItem('d1', { url: '/api/mobile/assignments/J9/depart', kind: 'job-depart', createdAt: old }));
+    await enqueue(makeItem('s2', { url: '/api/mobile/assignments/J9/start', kind: 'job-start', waitsFor: 'd1', createdAt: old + 1 }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      (String(url).endsWith('/depart') ? new Response('down', { status: 503 }) : new Response('{}', { status: 200 })));
+
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/mobile/assignments/J9/depart', '/api/mobile/assignments/J9/start']);
+  });
 });
 
