@@ -90,18 +90,18 @@ function SectionHead({ section, index, progress, stage, open, onToggle }: Sectio
       <ProgressRing progress={progress} index={index} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <h3 id={titleId} className="truncate font-display text-base font-semibold tracking-tight text-[var(--color-charcoal)]">
+          <h3 id={titleId} className="break-words font-display text-base font-semibold tracking-tight text-[var(--color-charcoal)]">
             {section.title}
           </h3>
           {tag && (
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${tag.cls}`}>{tag.text}</span>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-mobile-label font-bold uppercase tracking-label ${tag.cls}`}>{tag.text}</span>
           )}
         </span>
-        <span className="block font-mono text-3xs tabular-nums text-neutral-500">{subline(section, progress)}</span>
+        <span className="block font-mono text-mobile-label tabular-nums text-neutral-500">{subline(section, progress)}</span>
       </span>
       <svg
         aria-hidden
-        className={`size-4 shrink-0 text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`}
+        className={`size-4 shrink-0 text-neutral-600 transition-transform ${open ? 'rotate-180' : ''}`}
         fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
       >
         <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
@@ -122,7 +122,7 @@ function AllOkBar({ patch, onApply }: { patch: Record<string, string>; onApply: 
       <button
         type="button"
         onClick={() => onApply(patch)}
-        className="interactive rounded-full border border-[var(--color-primary)] bg-white px-3 py-1 text-2xs font-bold uppercase tracking-label text-[var(--color-primary-accessible)] hover:bg-[var(--color-primary)] hover:text-[var(--color-charcoal)]"
+        className="interactive rounded-full border border-[var(--color-primary)] bg-white px-3 py-1 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-accessible)] hover:bg-[var(--color-primary)] hover:text-[var(--color-charcoal)]"
       >
         All OK
       </button>

@@ -1,4 +1,5 @@
 import { MobileApiError } from '@/lib/mobile/client';
+import { OVERTIME_PAIR_MESSAGE } from '@/lib/overtime';
 import type { ReplacementDecision, ScopePair } from './types';
 
 /** Matches the server's 404 VEHICLE_NOT_FOUND message exactly, so the
@@ -78,6 +79,25 @@ export function canSubmitRecovery(gate: SubmitGate): boolean {
     !gate.plateBlocked &&
     !gate.isPending
   );
+}
+
+export const CREATE_NEEDS_PLATE = 'Enter the vehicle plate first.';
+export const CREATE_NEEDS_SCOPE = 'Add at least one job scope in Situation.';
+export const CREATE_NEEDS_REPLACEMENT = 'Answer "Replacement vehicle needed?" in Situation.';
+
+/**
+ * Why Create is unavailable right now — the first unmet rule of
+ * {@link canSubmitRecovery}, in form order, as a sentence. Null when Create
+ * is allowed (or only waiting on an in-flight create). `plateMessage` is the
+ * offline plate check's own message.
+ */
+export function createBlockedReason(gate: SubmitGate, plateMessage: string): string | null {
+  if (!gate.vehicleNumber.trim()) return CREATE_NEEDS_PLATE;
+  if (gate.plateBlocked) return plateMessage;
+  if (!gate.joinedScope) return CREATE_NEEDS_SCOPE;
+  if (gate.replacement === null) return CREATE_NEEDS_REPLACEMENT;
+  if (gate.otIncomplete) return OVERTIME_PAIR_MESSAGE;
+  return null;
 }
 
 /** Yes/No radio value for the tri-state replacement decision. */

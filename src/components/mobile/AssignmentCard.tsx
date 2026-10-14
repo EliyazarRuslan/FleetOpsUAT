@@ -2,94 +2,76 @@
 
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import StatusBadge from '@/components/ui/StatusBadge';
+import Button from '@/components/ui/Button';
+import type { WorkState } from '@/lib/mobile/statusLanguage';
+import { detailingCardWorkflow } from '@/lib/mobile/workflows';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
-import { deriveAssignmentView, routeFor } from './assignment-card/assignmentCard.helpers';
-import {
-  AssignmentStatusLine,
-  CompletedBadges,
-  SeverityBadge,
-  TypeBadge,
-} from './assignment-card/AssignmentBadges';
+import { deriveAssignmentIdentity, routeFor } from './assignment-card/assignmentCard.helpers';
+import VehicleIdentity from './kit/VehicleIdentity';
+import VehicleRefs from './kit/VehicleRefs';
+import VisitProgress from './kit/VisitProgress';
+
+export type AssignmentCardVariant = 'default' | 'continue';
 
 interface AssignmentCardProps {
   assignment: AssignmentCardType;
   className?: string;
-  /** A queued offline write (report / save) targets this job and has not
-   *  reached the server yet — renders a "Pending sync" pill in the header. */
-  pendingSync?: boolean;
+  /** Local offline-queue state for this job (Saved on this phone / Sending / Needs retry). */
+  queueState?: WorkState | null;
+  /** Card comes from the Completed history feed. */
+  completedView?: boolean;
+  /** `continue` = the visit already started: larger plate, progress, Continue button. */
+  variant?: AssignmentCardVariant;
 }
 
 /**
- * Mobile-web assignment row card. Mirrors the native Android AssignmentCard
- * composable — vehicle number (title), type badge, severity pill (breakdowns
- * only), 2-line summary, location + relative timestamp footer.
+ * Mobile job card built on VehicleIdentity: plate first, job type + model,
+ * short task, full address, assignee and one status signal. Job numbers sit
+ * behind "Job details". The plate is a stretched button, so the whole card
+ * opens the job without nesting controls.
  */
-export default function AssignmentCard({ assignment, className, pendingSync }: AssignmentCardProps) {
+export default function AssignmentCard({
+  assignment,
+  className,
+  queueState = null,
+  completedView = false,
+  variant = 'default',
+}: AssignmentCardProps) {
   const router = useRouter();
-  const view = deriveAssignmentView(assignment);
-
-  function handleClick() {
-    router.push(routeFor(assignment));
-  }
+  const view = deriveAssignmentIdentity(assignment, { queueState, completedView });
+  const isContinue = variant === 'continue';
+  const workflow = isContinue && assignment.type === 'DETAILING' ? detailingCardWorkflow(assignment) : null;
+  const open = () => router.push(routeFor(assignment));
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
+    <article
       className={cn(
-        'card w-full p-4 text-left',
-        'active:scale-[0.985] transition-transform duration-100',
-        'min-h-[44px] touch-manipulation',
+        'card relative flex flex-col gap-2 p-4',
+        isContinue && 'border-[var(--color-primary)] shadow-[var(--shadow-raised)]',
         className,
       )}
     >
-      {/* ── Header row: vehicle number + type badge + severity pill ── */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-semibold text-[var(--color-charcoal)]">
-            {view.vehicleNumber}
-          </span>
-          <TypeBadge type={assignment.type} openRental={view.isOpenRental} />
-          {pendingSync && (
-            <StatusBadge tone="warning" size="sm">Pending sync</StatusBadge>
-          )}
-          {view.headerRef && (
-            <span className="font-mono text-3xs text-neutral-500">
-              {view.headerRef}
-            </span>
-          )}
-        </div>
-
-        {view.severity && (
-          <SeverityBadge severity={view.severity} />
-        )}
-
-        {view.isCompletedJob && (
-          <CompletedBadges reopenPending={view.isReopenPending} />
-        )}
-      </div>
-
-      {/* ── Summary — 2 lines max ── */}
-      <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-neutral-700">
-        {view.summary}
-      </p>
-
-      {view.detailNo && (
-        <p className="mt-1 text-xs font-semibold text-neutral-600">
-          Detail No. <span className="font-mono">{view.detailNo}</span>
-        </p>
+      <VehicleIdentity
+        plate={view.plate}
+        model={view.model}
+        jobType={view.jobType}
+        task={view.task}
+        location={view.location}
+        ownership={view.ownership}
+        signal={view.signal}
+        meta={view.meta}
+        size={isContinue ? 'lg' : 'md'}
+        onOpen={open}
+        openHint={isContinue ? 'continue visit' : 'open job'}
+      >
+        {workflow && <VisitProgress workflow={workflow} className="mt-1" />}
+      </VehicleIdentity>
+      <VehicleRefs refs={view.refs} />
+      {isContinue && (
+        <Button size="lg" className="relative z-10 w-full text-mobile-body font-semibold" onClick={open}>
+          Continue visit
+        </Button>
       )}
-
-      {/* ── Assignment status: Pick Up By (active detailing jobs only) ── */}
-      {view.showAssignmentStatus && (
-        <AssignmentStatusLine pickUpBy={view.pickUpBy} />
-      )}
-
-      {/* ── Footer: location • relative time ── */}
-      {view.meta && (
-        <p className="mt-1.5 text-xs text-neutral-500">{view.meta}</p>
-      )}
-    </button>
+    </article>
   );
 }

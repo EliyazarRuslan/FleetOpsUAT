@@ -41,7 +41,7 @@ export default function ServiceGauge({ currentKm, lastServiceKm, nextServiceKm, 
     <div className="flex flex-col gap-2" role="group" aria-label="Service interval">
       <div className="flex items-baseline justify-between gap-2">
         <output className={cn('text-sm font-semibold', tone.text)} aria-live="polite">{label}</output>
-        <span className="font-mono text-2xs text-neutral-500">+{formatKm(p.sinceService)} km</span>
+        <span className="font-mono text-mobile-label text-neutral-500">+{formatKm(p.sinceService)} km</span>
       </div>
 
       {p.ratio != null && (
@@ -69,7 +69,7 @@ export default function ServiceGauge({ currentKm, lastServiceKm, nextServiceKm, 
       )}
 
       {!compact && p.interval != null && nextServiceKm != null && (
-        <div className="flex justify-between font-mono text-2xs uppercase tracking-label text-neutral-500">
+        <div className="flex justify-between font-mono text-mobile-label uppercase tracking-label text-neutral-500">
           <span>Last {formatKm(lastServiceKm)}</span>
           <span>Next {formatKm(nextServiceKm)}</span>
         </div>

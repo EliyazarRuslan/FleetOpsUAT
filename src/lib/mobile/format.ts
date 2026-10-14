@@ -48,3 +48,46 @@ export function formatSgd(amount: number | null | undefined): string {
   if (amount == null) return '—';
   return SGD_FORMAT.format(amount);
 }
+
+/**
+ * "Last checked 10:42" (today, Singapore time) or "Last checked 12 Oct, 10:42".
+ * Empty string when the time is unknown — callers then say nothing rather
+ * than imply a fresh check.
+ */
+export function formatCheckedAt(ms: number | null | undefined, now: number = Date.now()): string {
+  if (!ms || !Number.isFinite(ms)) return '';
+  const tz = 'Asia/Singapore';
+  const day = (t: number) => new Date(t).toLocaleDateString('en-SG', { timeZone: tz });
+  const time = new Date(ms).toLocaleTimeString('en-SG', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: tz,
+  });
+  if (day(ms) === day(now)) return `Last checked ${time}`;
+  const date = new Date(ms).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: tz });
+  return `Last checked ${date}, ${time}`;
+}
+
+/** "9:30", "0930", "09.30", "2:15 pm" → "HH:MM" (24h); null when unreadable. */
+export function normaliseClockTime(raw: string | null | undefined): string | null {
+  const m = /^\s*(\d{1,2})[:.]?(\d{2})(?::\d{2})?\s*(am|pm)?\s*$/i.exec(raw ?? '');
+  if (!m) return null;
+  const minute = Number(m[2]);
+  const half = m[3]?.toLowerCase();
+  const raw12 = Number(m[1]);
+  const hour = half === 'pm' && raw12 < 12 ? raw12 + 12 : half === 'am' && raw12 === 12 ? 0 : raw12;
+  if (hour > 23 || minute > 59) return null;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/**
+ * Display-only clock time: "HH:MM" when readable, otherwise the trimmed
+ * original (a slot word such as "AM" stays as typed); null when empty.
+ * Never used for values sent to the server.
+ */
+export function displayClockTime(raw: string | null | undefined): string | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return null;
+  return normaliseClockTime(trimmed) ?? trimmed;
+}

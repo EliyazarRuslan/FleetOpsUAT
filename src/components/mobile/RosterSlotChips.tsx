@@ -29,7 +29,7 @@ export default function RosterSlotChips({ slots, mySlot }: RosterSlotChipsProps)
       className="flex flex-wrap items-center gap-1.5 border-b border-[var(--color-warm-border)] bg-white px-4 py-2"
     >
       {rostered.length === 0 && (
-        <li className="rounded-full border border-dashed border-[var(--color-warm-border)] px-2.5 py-0.5 text-2xs font-semibold text-neutral-400">
+        <li className="rounded-full border border-dashed border-[var(--color-warm-border)] px-2.5 py-1 text-mobile-label font-semibold text-neutral-500">
           No roster today
         </li>
       )}
@@ -53,11 +53,11 @@ function SlotChip({ slot, name, mine }: { slot: RosterSlot; name: string; mine: 
   return (
     <li
       aria-current={mine ? 'true' : undefined}
-      className={`flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-2xs font-semibold ${shell}`}
+      className={`flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-mobile-label font-semibold ${shell}`}
     >
       {slot === 1 && <span aria-hidden>👑</span>}
       <span className={`font-mono uppercase tracking-label ${tag}`}>{SLOT_SHORT[slot]}</span>
-      <span className="max-w-[7rem] truncate">{name}</span>
+      <span className="min-w-0 break-words">{name}</span>
       {mine && <span className="sr-only">(you)</span>}
     </li>
   );

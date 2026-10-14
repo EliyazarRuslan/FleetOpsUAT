@@ -118,21 +118,24 @@ export function queuedItemState(item: QueuedItem): QueuedItemState {
   return 'waiting';
 }
 
-/** Every assignment-ish id a queued write targets — drives the "Pending sync" pill on job cards. */
-export function queuedAssignmentKeys(items: QueuedItem[]): Set<string> {
-  const keys = new Set<string>();
-  for (const item of items) {
-    const body = (item.body ?? {}) as Record<string, unknown>;
-    for (const k of ['assignmentId', 'dispatchId', 'detailingJobId'] as const) {
-      const v = str(body[k]);
-      if (v) keys.add(v);
-    }
-    // Queued photos (uploadDetailingPhotos.ts) stash the job id in fields.jobId.
-    const fields = (body.fields ?? {}) as Record<string, unknown>;
-    const fieldsJobId = str(fields.jobId);
-    if (fieldsJobId) keys.add(fieldsJobId);
-    const fromUrl = jobFromUrl(item.url);
-    if (fromUrl) keys.add(fromUrl);
+/** The assignment-ish ids ONE queued write targets (body ids, photo fields.jobId, url job). */
+export function queuedItemJobKeys(item: QueuedItem): string[] {
+  const body = (item.body ?? {}) as Record<string, unknown>;
+  const keys: string[] = [];
+  for (const k of ['assignmentId', 'dispatchId', 'detailingJobId'] as const) {
+    const v = str(body[k]);
+    if (v) keys.push(v);
   }
+  // Queued photos (uploadDetailingPhotos.ts) stash the job id in fields.jobId.
+  const fields = (body.fields ?? {}) as Record<string, unknown>;
+  const fieldsJobId = str(fields.jobId);
+  if (fieldsJobId) keys.push(fieldsJobId);
+  const fromUrl = jobFromUrl(item.url);
+  if (fromUrl) keys.push(fromUrl);
   return keys;
+}
+
+/** Every assignment-ish id a queued write targets — drives the per-job queue state on job cards. */
+export function queuedAssignmentKeys(items: QueuedItem[]): Set<string> {
+  return new Set(items.flatMap(queuedItemJobKeys));
 }

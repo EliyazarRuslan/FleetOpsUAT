@@ -1,28 +1,4 @@
-// ── Icon helpers for the mobile RecoveryRow ───────────────────────────────────
-
-export function TruckIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      aria-hidden
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"
-      />
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10l1 1h1m8-1V9.5l4 4.5v3M13 16h6M9 17h6"
-      />
-    </svg>
-  );
-}
+// ── Icon helpers for the mobile cards (VehicleIdentity) ───────────────────────────────────
 
 export function PinIcon({ className }: { className?: string }) {
   return (

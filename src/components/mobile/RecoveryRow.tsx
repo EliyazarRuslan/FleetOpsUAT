@@ -1,14 +1,21 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import StatusBadge from '@/components/ui/StatusBadge';
+import Button from '@/components/ui/Button';
+import { recoveryWorkflow } from '@/lib/mobile/workflows';
 import type { RecoveryDto } from '@/lib/mobile/types';
-import { isUnclaimed } from './recovery-row/recoveryRow.helpers';
-import UrgencyChip from './recovery-row/UrgencyChip';
+import {
+  recoveryFacts,
+  recoveryJobType,
+  recoveryMeta,
+  recoveryOwnership,
+  recoveryRefs,
+  recoverySignal,
+} from './recovery-row/recoveryRow.helpers';
 import HoldBanner from './recovery-row/HoldBanner';
-import OwnershipStrip from './recovery-row/OwnershipStrip';
-import RecoveryFooter from './recovery-row/RecoveryFooter';
-import { TruckIcon } from './recovery-row/icons';
+import VehicleIdentity from './kit/VehicleIdentity';
+import VehicleRefs from './kit/VehicleRefs';
+import VisitProgress from './kit/VisitProgress';
 
 /**
  * List item shape for the recoveries screen. `detailId` is the human-readable
@@ -30,107 +37,51 @@ interface RecoveryRowProps {
   className?: string;
 }
 
+/** Field progress for a job the caller holds and is still working. */
+function myProgress(r: RecoveryDto) {
+  if (!r.mine || r.atWorkshop || r.status?.toUpperCase() === 'RESOLVED') return null;
+  return recoveryWorkflow(r.recoveryStatus);
+}
+
 /**
- * One row on the mobile-web Recoveries list screen.
- *
- * Mirrors the native Android `RecoveryRow` composable:
- *  - Leading truck avatar (gold-tinted circle)
- *  - Title: vehiclePlate || vehicleNumber (semibold)
- *  - Job ref caption (detailId, monospace) when present
- *  - Subtitle: vehicleModel
- *  - customerName badge (info tone)
- *  - Urgency chip: URGENT → danger, OPEN → warning, else → neutral
- *  - Severity chip via StatusBadge auto-tone
- *  - summary (2-line clamp)
- *  - location with pin icon
- *  - relative reportedAt timestamp (monospace)
+ * One recovery card: plate-led identity, one urgency signal, neutral needs
+ * (tow / replacement), ownership in words and the next action — Accept for
+ * the open pool, progress for your own job. References and customer sit
+ * behind "Job details". The plate is a stretched button (whole card opens);
+ * Accept and the disclosure sit above it, so no controls are nested.
  */
 export default function RecoveryRow({ recovery, onClick, onAccept, accepting, className }: RecoveryRowProps) {
-  const title = recovery.vehiclePlate || recovery.vehicleNumber;
-  const unclaimed = isUnclaimed(recovery);
-
+  const progress = myProgress(recovery);
   return (
-    <div
-      className={cn(
-        'card w-full text-left transition-shadow hover:shadow-md',
-        'flex flex-col gap-2 p-4',
-        className,
-      )}
-    >
-      {/* Clickable body — a real button cannot wrap the Accept button below
-          (nested interactive controls), so the tap target is this region. */}
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={onClick}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onClick();
-          }
-        }}
-        className="interactive -mx-4 -mt-4 mb-0 flex cursor-pointer flex-col gap-2 px-4 pb-0 pt-4 active:scale-[0.99]"
-      >
-      {/* Top row: avatar + identifiers + urgency chip */}
-      <div className="flex items-start gap-3">
-        {/* Leading avatar */}
-        <span
-          aria-hidden
-          className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)]/15"
-        >
-          <TruckIcon className="size-[18px] text-[var(--color-primary-accessible)]" />
-        </span>
-
-        {/* Vehicle + customer */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate text-sm font-semibold text-charcoal">{title}</span>
-            {recovery.incidentType && (
-              <StatusBadge
-                status={recovery.incidentType}
-                size="sm"
-              />
-            )}
-          </div>
-          {recovery.detailId && (
-            <p className="truncate font-mono text-2xs tracking-[0.04em] text-neutral-400">
-              {recovery.detailId}
-            </p>
-          )}
-          {recovery.vehicleModel && (
-            <p className="truncate text-xs text-neutral-500">{recovery.vehicleModel}</p>
-          )}
-          {recovery.customerName && (
-            <p className="truncate text-xs font-medium text-charcoal/80">{recovery.customerName}</p>
-          )}
-        </div>
-
-        {/* Urgency + severity chips */}
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <UrgencyChip recovery={recovery} />
-          <StatusBadge status={recovery.severity} size="sm" />
-        </div>
-      </div>
-
-      {/* Summary */}
-      {recovery.summary && (
-        <p className="line-clamp-2 text-xs text-neutral-600">{recovery.summary}</p>
-      )}
-
-      {/* Footer: location + time */}
-      <RecoveryFooter recovery={recovery} />
-      </div>
-
-      {/* Week-lead hold banner — PENDED / PEND_REPLACEMENT with the reason. */}
-      <HoldBanner recovery={recovery} />
-
-      {/* Ownership strip: unclaimed pool / mine + lifecycle / taken by other */}
-      <OwnershipStrip
-        recovery={recovery}
-        unclaimed={unclaimed}
-        onAccept={onAccept}
-        accepting={accepting}
+    <article className={cn('card relative flex flex-col gap-2 p-4', className)}>
+      <VehicleIdentity
+        plate={recovery.vehiclePlate || recovery.vehicleNumber || '—'}
+        model={recovery.vehicleModel}
+        jobType={recoveryJobType(recovery)}
+        task={recovery.summary}
+        location={recovery.location}
+        ownership={recoveryOwnership(recovery)}
+        signal={recoverySignal(recovery)}
+        meta={recoveryMeta(recovery)}
+        facts={recoveryFacts(recovery)}
+        onOpen={onClick}
+        openHint="open recovery"
       />
-    </div>
+      {/* Week-lead hold — PENDED / PEND_REPLACEMENT with the reason. */}
+      <HoldBanner recovery={recovery} />
+      {progress && <VisitProgress workflow={progress} compact />}
+      <VehicleRefs refs={recoveryRefs(recovery)} />
+      {onAccept && (
+        <Button
+          size="lg"
+          className="relative z-10 w-full text-mobile-body font-semibold"
+          loading={accepting}
+          disabled={accepting}
+          onClick={onAccept}
+        >
+          {accepting ? 'Accepting…' : 'Accept job'}
+        </Button>
+      )}
+    </article>
   );
 }

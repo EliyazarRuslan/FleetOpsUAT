@@ -28,6 +28,8 @@ import {
 } from '../_components/formHelpers';
 import { uploadSignature } from '../_components/signatureUpload';
 import { openVoucherPdf } from '../_components/openPdf';
+import VoucherGuide from '../_components/VoucherGuide';
+import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
 
 type SlotEntry = ReturnType<typeof visibleSignatureSlots>[number];
 
@@ -55,7 +57,7 @@ function signatureGate(template: VoucherTemplate, signatures: VoucherSignature[]
   const requiredSlots = templateSignatureSlots(template).filter((entry) => entry.slot.required);
   const missingRequired = requiredSlots.some((entry) => !signatureBySlot.has(entry.slot.key));
   const canGenerate = requiredSlots.length > 0 ? !missingRequired : signatures.length > 0;
-  return { slots, signatureBySlot, hasRequiredSlots: requiredSlots.length > 0, canGenerate };
+  return { slots, signatureBySlot, canGenerate };
 }
 
 /**
@@ -133,7 +135,7 @@ export default function VoucherFormEditorPage() {
     return (
       <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
         <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.back()} />} />
-        <p role="alert" className="p-6 text-center text-sm text-[var(--color-danger)]">
+        <p role="alert" className="p-6 text-center text-mobile-support text-[var(--color-danger)]">
           {loadErrorMessage(error, form, template)}
         </p>
       </div>
@@ -151,6 +153,7 @@ export default function VoucherFormEditorPage() {
   }
 
   const gate = signatureGate(template, form.signatures);
+  const missing = missingSignatures(template, form.signatures);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
@@ -168,8 +171,16 @@ export default function VoucherFormEditorPage() {
       <div className="flex-1 space-y-3 p-4 pb-8">
         <VoucherMasthead template={template} form={form} formData={draft.formData} />
 
+        {draft.isDraft && (
+          <VoucherGuide
+            workflow={voucherWorkflow(template, form.signatures, draft.formData, Boolean(form.pdfUrl))}
+            missing={missing}
+            blank={blankRequiredFields(template, draft.formData)}
+          />
+        )}
+
         {draft.saveError && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">
             {draft.saveError}
           </p>
         )}
@@ -203,7 +214,7 @@ export default function VoucherFormEditorPage() {
         readOnly={readOnly}
         hasPdf={Boolean(form.pdfUrl)}
         canGenerate={gate.canGenerate}
-        hasRequiredSlots={gate.hasRequiredSlots}
+        missing={missing}
         generating={generating}
         saving={draft.saving}
         savedOffline={draft.savedOffline}
@@ -234,11 +245,11 @@ function SignaturesSection({
   return (
     <section className="animate-voucher-rise space-y-3 pt-2" style={{ animationDelay: '320ms' }}>
       <div className="flex items-center gap-3">
-        <span className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+        <h2 className="m-0 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-accessible)]">
           Signatures
-        </span>
+        </h2>
         <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
-        <span className="font-mono text-3xs text-neutral-500">
+        <span className="text-mobile-label tabular-nums text-neutral-600">
           {[...signatureBySlot.keys()].filter((k) => slots.some((s) => s.slot.key === k)).length}/{slots.length} signed
         </span>
       </div>
@@ -263,7 +274,7 @@ function Footnotes({ notes }: { notes: string[] }) {
   return (
     <ul className="space-y-1 px-1 pt-2">
       {notes.map((note) => (
-        <li key={note} className="text-2xs leading-relaxed text-neutral-500">
+        <li key={note} className="text-mobile-label leading-relaxed text-neutral-600">
           {note}
         </li>
       ))}
@@ -291,11 +302,11 @@ function GeneratedScreen({
       </span>
       <div>
         <h1 className="text-lg font-semibold text-[var(--color-charcoal)]">Voucher generated</h1>
-        <p className="mt-1 text-sm text-neutral-500">{voucherNo} is signed and issued.</p>
+        <p className="mt-1 text-mobile-support text-neutral-600">{voucherNo} is signed and issued.</p>
       </div>
       <div className="flex w-full max-w-xs flex-col gap-2">
         {pdfError && (
-          <p role="alert" className="text-xs text-[var(--color-danger)]">
+          <p role="alert" className="text-mobile-support text-[var(--color-danger)]">
             {pdfError}
           </p>
         )}
@@ -307,7 +318,7 @@ function GeneratedScreen({
               setPdfError(err instanceof MobileApiError ? err.message : 'Could not open the PDF.');
             });
           }}
-          className="interactive flex h-12 w-full items-center justify-center rounded-lg border border-[var(--color-primary)] bg-[var(--color-primary)] text-sm font-medium text-[var(--color-charcoal)]"
+          className="interactive flex min-h-12 w-full items-center justify-center rounded-lg border border-[var(--color-primary)] bg-[var(--color-primary)] text-mobile-body font-semibold text-[var(--color-charcoal)]"
         >
           View PDF
         </button>

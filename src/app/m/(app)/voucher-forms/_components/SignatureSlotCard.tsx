@@ -60,7 +60,7 @@ export default function SignatureSlotCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[var(--color-charcoal)]">{slot.label}</p>
-          <p className="text-3xs font-semibold uppercase tracking-label text-neutral-400">
+          <p className="text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
             {isCustomer ? 'Customer' : `${TENANT.name} staff`}
             {slot.required ? ' · Required' : ''}
           </p>
@@ -69,7 +69,7 @@ export default function SignatureSlotCard({
       </div>
 
       {acknowledgement && !signature && (
-        <p className="rounded-lg bg-[var(--color-muted-bg)] p-3 text-2xs leading-relaxed text-neutral-600">
+        <p className="rounded-lg bg-[var(--color-muted-bg)] p-3 text-mobile-support leading-relaxed text-neutral-700">
           {acknowledgement}
         </p>
       )}
@@ -157,7 +157,7 @@ function SignatureCapture({
           onChange={(e) => onNameChange(e.target.value)}
           disabled={locked}
           placeholder={isCustomer ? 'Customer name' : 'Your name'}
-          className="interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:outline-none"
+          className="interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:outline-none"
         />
       </div>
 

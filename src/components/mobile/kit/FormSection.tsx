@@ -1,0 +1,119 @@
+'use client';
+
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+import {
+  SECTION_STATUS_TEXT,
+  isSectionOpen,
+  type SectionChoice,
+  type SectionStatus,
+} from './sectionState';
+import { SECTION_OPEN_EVENT, sectionIdFromHash, type SectionOpenDetail } from './sectionNav';
+
+interface FormSectionProps {
+  /** Anchor id — lets `SectionJumpList` jump straight here. */
+  id: string;
+  title: string;
+  status: SectionStatus;
+  /** One-line summary shown while the section is closed (e.g. "SGL1234A · Hilux"). */
+  summary?: string | null;
+  /** Replaces the status word (e.g. "3 photos") — the status still drives opening. */
+  statusText?: string | null;
+  defaultOpen?: boolean;
+  /** Always-reachable content under the closed header (e.g. tap-to-call) — outside the toggle button. */
+  peek?: ReactNode;
+  children: ReactNode;
+}
+
+const STATUS_CLASS: Record<SectionStatus, string> = {
+  complete: 'text-[var(--color-success)]',
+  'needs-input': 'text-[var(--color-warning)]',
+  error: 'text-[var(--color-danger)]',
+  optional: 'text-neutral-500',
+  locked: 'text-neutral-500',
+};
+
+/**
+ * Opens the section when a jump link / Edit button asks for it (custom
+ * event) or the URL hash points at it. Subscribes once per id + status.
+ */
+function useOpenRequests(id: string, status: SectionStatus, open: (choice: SectionChoice) => void) {
+  useEffect(() => {
+    const openMe = () => open({ open: true, status });
+    const onRequest = (e: Event) => {
+      if ((e as CustomEvent<SectionOpenDetail>).detail?.id === id) openMe();
+    };
+    const onHash = () => {
+      if (sectionIdFromHash(window.location.hash) === id) openMe();
+    };
+    window.addEventListener(SECTION_OPEN_EVENT, onRequest);
+    window.addEventListener('hashchange', onHash);
+    return () => {
+      window.removeEventListener(SECTION_OPEN_EVENT, onRequest);
+      window.removeEventListener('hashchange', onHash);
+    };
+  }, [id, status, open]);
+}
+
+/**
+ * Collapsible form section: opens itself when it needs input or has an
+ * error, shows a wrapping summary + status word (and any `peek`) when
+ * closed, and keeps its fields
+ * mounted (hidden) so collapsing never loses typed input. A jump link or
+ * Edit button opens it through `requestSectionOpen`.
+ */
+export default function FormSection({
+  id,
+  title,
+  status,
+  summary,
+  statusText,
+  defaultOpen = false,
+  peek,
+  children,
+}: FormSectionProps) {
+  const [choice, setChoice] = useState<SectionChoice | null>(null);
+  const open = isSectionOpen(status, choice, defaultOpen);
+  const panelId = useId();
+  useOpenRequests(id, status, setChoice);
+  return (
+    <section id={id} className="card scroll-mt-20">
+      <h3 className="m-0">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setChoice({ open: !open, status })}
+          className="interactive flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-mobile-body font-semibold text-charcoal">{title}</span>
+            {!open && summary && (
+              <span className="break-words text-mobile-support text-neutral-600">{summary}</span>
+            )}
+          </span>
+          <span className={cn('shrink-0 text-mobile-label font-semibold', STATUS_CLASS[status])}>
+            {statusText || SECTION_STATUS_TEXT[status]}
+          </span>
+          <svg
+            aria-hidden
+            className={cn(
+              'size-4 shrink-0 text-neutral-500 transition-transform motion-reduce:transition-none',
+              open && 'rotate-180',
+            )}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </button>
+      </h3>
+      {!open && peek && <div className="px-4 pb-3">{peek}</div>}
+      <div id={panelId} hidden={!open} className="px-4 pb-4">
+        {children}
+      </div>
+    </section>
+  );
+}

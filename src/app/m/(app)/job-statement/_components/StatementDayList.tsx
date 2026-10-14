@@ -17,7 +17,7 @@ interface StatementDayListProps {
 export default function StatementDayList({ rows, today, grouped }: StatementDayListProps) {
   if (!grouped) {
     return (
-      <ul className="space-y-2.5">
+      <ul className="space-y-3">
         {rows.map((row) => <StatementRowCard key={rowKey(row)} row={row} />)}
       </ul>
     );
@@ -30,13 +30,13 @@ export default function StatementDayList({ rows, today, grouped }: StatementDayL
         const heading = group.day ? dayHeading(group.day, today) : 'Undated';
         return (
           <section key={group.day || 'undated'} aria-label={heading} className="space-y-2">
-            <h2 className="sticky top-0 z-10 -mx-4 flex items-baseline justify-between bg-[var(--color-surface)]/95 px-4 py-1.5 backdrop-blur">
-              <span className="text-xs font-bold uppercase tracking-label text-[var(--color-charcoal)]">{heading}</span>
-              <span className="text-xs tabular-nums text-neutral-500">
-                {jobs} job{jobs === 1 ? '' : 's'} · <span className="font-semibold text-[var(--color-charcoal)]">{sgd(total)}</span>
+            <h2 className="sticky top-0 z-10 -mx-4 flex flex-wrap items-baseline justify-between gap-x-3 bg-[var(--color-surface)]/95 px-4 py-2 backdrop-blur">
+              <span className="text-mobile-support font-bold text-charcoal">{heading}</span>
+              <span className="text-mobile-support tabular-nums text-neutral-600">
+                {jobs} job{jobs === 1 ? '' : 's'} · <span className="font-semibold text-charcoal">{sgd(total)}</span> allowance
               </span>
             </h2>
-            <ul className="space-y-2.5">
+            <ul className="space-y-3">
               {group.rows.map((row) => <StatementRowCard key={rowKey(row)} row={row} />)}
             </ul>
           </section>

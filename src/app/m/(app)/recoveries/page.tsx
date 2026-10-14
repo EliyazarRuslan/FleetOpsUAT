@@ -3,17 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { recoveryDetailRoute, recoveryJobFormRoute } from '@/lib/mobile/routes';
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import RecoveryRow, { type RecoveryListItem } from '@/components/mobile/RecoveryRow';
-import { isUnclaimed } from '@/components/mobile/recovery-row/recoveryRow.helpers';
+import type { RecoveryListItem } from '@/components/mobile/RecoveryRow';
 import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
 import LeadActionsSheet from '@/components/mobile/LeadActionsSheet';
 import MemberActionsSheet from '@/components/mobile/MemberActionsSheet';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
-import Spinner from '@/components/ui/spinner';
-import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
@@ -22,8 +19,15 @@ import type { SrtLeadDto } from '@/lib/mobile/types';
 import RosterSlotChips from '@/components/mobile/RosterSlotChips';
 import { prefetchRecoveryPoolJobDetails } from '@/lib/mobile/prefetchJobs';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
-
-type RecoveryTab = 'active' | 'completed';
+import {
+  LEAD_ACTION_TOAST,
+  leadSheetSubtitle,
+  recoveryTapAction,
+  sortPool,
+  type RecoveryTab,
+} from './_lib/recoveryList';
+import RecoveriesToolbar from './_components/RecoveriesToolbar';
+import RecoveryListSection from './_components/RecoveryListSection';
 
 /** Query options for the pool (active) or archive (completed) list. */
 const listQuery = (completed: boolean) => ({
@@ -38,47 +42,9 @@ const listQuery = (completed: boolean) => ({
     !(err instanceof MobileApiError && err.status === 401) && count < 2,
 });
 
-const fmtCount = (n: number | null | undefined): string => (n == null ? '—' : String(n));
-
-const TABS: { value: RecoveryTab; label: string }[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'completed', label: 'Completed' },
-];
-
-const leadSheetSubtitle = (isLead: boolean): string =>
-  isLead ? 'No. 1 SRT — decide what happens with this job' : 'Decide what happens with this job';
-
-/** Toast after a decision-sheet action; anything unlisted = pending replacement. */
-const LEAD_ACTION_TOAST: Partial<Record<string, string>> = {
-  CANCEL: 'Job cancelled',
-  PEND: 'Job pended',
-  RETURN_POOL: 'Job returned to the pool',
-};
-
-/** Pool ordering: mine → unclaimed → taken; urgent first inside each band; newest first. */
-function sortPool(list: readonly RecoveryListItem[]): RecoveryListItem[] {
-  const band = (r: RecoveryListItem) => (r.mine ? 0 : !r.assigneeName ? 1 : 2);
-  const urgent = (r: RecoveryListItem) => (r.urgency?.toUpperCase() === 'URGENT' ? 0 : 1);
-  return [...list].sort(
-    (a, b) => band(a) - band(b) || urgent(a) - urgent(b) || b.reportedAt.localeCompare(a.reportedAt),
-  );
-}
-
 /**
- * What a tap on a pool row does: rostered SRTs (No. 1–3) get the decision
- * sheet for active breakdowns; the holder gets their member sheet; anyone
- * else reviews read-only. Accidents and completed cases open directly.
- */
-function recoveryTapAction(r: RecoveryListItem, tab: RecoveryTab, canDecide: boolean): 'decide' | 'member' | 'review' | 'open' {
-  const isBreakdown = (r.incidentType ?? 'BREAKDOWN').toUpperCase() !== 'ACCIDENT';
-  if (tab !== 'active' || !isBreakdown) return 'open';
-  if (canDecide) return 'decide';
-  return r.mine ? 'member' : 'review';
-}
-
-/**
- * Recoveries — mirrors the Jobs (Detailing) screen: stat tiles, an
- * Active/Completed segmented control and a flat card list.
+ * Recoveries — compact roster + role line, one summary line, Active /
+ * Completed tabs, and the pool grouped as Yours / Open pool / Taken.
  *
  * Active = every open recovery (shared pool: mine first, then unclaimed —
  * first Accept wins — then jobs other SRTs hold). Completed = RESOLVED cases
@@ -91,7 +57,7 @@ export default function RecoveriesPage() {
   const { logout } = useMobileAuth();
   const [tab, setTab] = useState<RecoveryTab>('active');
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
-  const { pending, online } = useOfflineQueue();
+  const { online } = useOfflineQueue();
 
   const activeQuery = useQuery<RecoveryListItem[], Error>(listQuery(false));
   const completedQuery = useQuery<RecoveryListItem[], Error>({
@@ -222,13 +188,28 @@ export default function RecoveriesPage() {
       <MobileHeader
         title="Recoveries"
         actions={
-          <MobileHeaderAction
-            onClick={() => void current.refetch()}
-            disabled={current.isFetching}
-            label="Refresh recoveries"
-          >
-            <RefreshIcon spinning={current.isFetching && !current.isLoading} />
-          </MobileHeaderAction>
+          <>
+            <Button
+              size="md"
+              className="text-mobile-support font-semibold"
+              aria-label="Report a recovery or breakdown"
+              onClick={() => router.push('/m/recoveries/new')}
+              icon={
+                <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+              }
+            >
+              Report
+            </Button>
+            <MobileHeaderAction
+              onClick={() => void current.refetch()}
+              disabled={current.isFetching}
+              label="Refresh recoveries"
+            >
+              <RefreshIcon spinning={current.isFetching && !current.isLoading} />
+            </MobileHeaderAction>
+          </>
         }
       />
 
@@ -236,7 +217,7 @@ export default function RecoveriesPage() {
 
       {current.isFetching && !current.isLoading && (
         <div aria-hidden className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]">
-          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
+          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)] motion-reduce:animate-none" />
         </div>
       )}
 
@@ -245,17 +226,15 @@ export default function RecoveriesPage() {
         mySlot={mySlot}
         canDecide={canDecide}
         activeCount={activeQuery.data?.length}
-        completedCount={completedQuery.data?.length}
-        pending={pending}
         tab={tab}
         onTab={setTab}
-        onReport={() => router.push('/m/recoveries/new')}
       />
 
       <RecoveryListSection
         current={current}
         displayed={displayed}
         tab={tab}
+        online={online}
         acceptingId={acceptingId}
         onOpen={openRecovery}
         onAccept={handleAccept}
@@ -311,167 +290,3 @@ export default function RecoveriesPage() {
     </div>
   );
 }
-
-function RecoveriesToolbar({
-  isLead,
-  mySlot,
-  canDecide,
-  activeCount,
-  completedCount,
-  pending,
-  tab,
-  onTab,
-  onReport,
-}: {
-  isLead: boolean;
-  mySlot: 1 | 2 | 3 | null;
-  canDecide: boolean;
-  activeCount: number | undefined;
-  completedCount: number | undefined;
-  pending: number;
-  tab: RecoveryTab;
-  onTab: (tab: RecoveryTab) => void;
-  onReport: () => void;
-}) {
-  const slotLabel = isLead ? 1 : mySlot;
-  return (
-    <>
-      {canDecide && slotLabel != null && (
-        <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
-          {isLead && <span aria-hidden className="text-sm">👑</span>}
-          <p className="text-xs font-semibold text-[var(--color-primary-dark,#b47500)]">
-            You are No. {slotLabel} SRT today — tap a breakdown job to review, assign, or proceed.
-          </p>
-        </div>
-      )}
-
-      {/* Stats strip — same recipe as the Jobs screen */}
-      <div className="flex gap-2 px-4 pt-3">
-        <Stat label="Active" value={fmtCount(activeCount)} tone="text-[var(--color-primary-dark)]" />
-        <Stat label="Completed" value={fmtCount(completedCount)} tone="text-emerald-600" />
-        <Stat label="Queued" value={String(pending)} tone={pending > 0 ? 'text-amber-600' : 'text-neutral-500'} />
-      </div>
-
-      {/* Segmented control */}
-      <div className="px-4 pt-3">
-        <div role="tablist" aria-label="Recovery tabs" className="flex rounded-lg border border-[var(--color-warm-border)] bg-white p-1">
-          {TABS.map(({ value, label }) => (
-            <button
-              key={value}
-              role="tab"
-              type="button"
-              aria-selected={tab === value}
-              onClick={() => onTab(value)}
-              className={`interactive min-h-[44px] flex-1 rounded-lg text-sm font-semibold transition-colors ${
-                tab === value
-                  ? 'bg-[var(--color-primary-50,#fdf3e0)] text-[var(--color-primary-dark)] shadow-sm'
-                  : 'text-neutral-500'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Report Recovery / Breakdown CTA */}
-      <div className="px-4 pt-3 pb-1">
-        <Button
-          size="lg"
-          className="w-full font-semibold"
-          onClick={onReport}
-          icon={
-            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-          }
-        >
-          Report Recovery / Breakdown
-        </Button>
-      </div>
-    </>
-  );
-}
-
-function RecoveryListSection({
-  current,
-  displayed,
-  tab,
-  acceptingId,
-  onOpen,
-  onAccept,
-}: {
-  current: UseQueryResult<RecoveryListItem[], Error>;
-  displayed: RecoveryListItem[];
-  tab: RecoveryTab;
-  acceptingId: string | null;
-  onOpen: (r: RecoveryListItem) => void;
-  onAccept: (id: string) => void;
-}) {
-  return (
-    <div className="flex flex-1 flex-col overflow-y-auto">
-      {current.isLoading ? (
-        <div className="flex flex-1 items-center justify-center py-20">
-          <Spinner size="lg" />
-        </div>
-      ) : current.isError ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-          <EmptyState
-            tone="error"
-            title="Could not load recoveries"
-            description={current.error.message}
-            action={
-              <Button variant="command" size="sm" onClick={() => void current.refetch()}>
-                Try again
-              </Button>
-            }
-          />
-        </div>
-      ) : displayed.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-          <EmptyState
-            title={tab === 'completed' ? 'No completed recoveries' : 'No open recoveries'}
-            description={
-              tab === 'completed'
-                ? 'Recoveries you finished (at workshop or resolved) from the last 60 days appear here.'
-                : 'No open recoveries right now. Tap refresh to check again.'
-            }
-            action={
-              <Button variant="command" size="sm" onClick={() => void current.refetch()}>
-                Refresh
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-3 px-4 py-3">
-          {displayed.map((r) => (
-            <li key={r.id}>
-              <RecoveryRow
-                recovery={r}
-                onClick={() => onOpen(r)}
-                onAccept={
-                  // Any SRT (1/2/3) may claim an unclaimed pool job — first Accept wins.
-                  tab === 'active' && isUnclaimed(r) && !r.mine
-                    ? () => onAccept(r.id)
-                    : undefined
-                }
-                accepting={acceptingId === r.id}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: string; tone: string }) {
-  return (
-    <div className="card flex flex-1 flex-col items-center justify-center p-3">
-      <span className={`text-lg font-bold tabular-nums ${tone}`}>{value}</span>
-      <span className="crm-caption">{label}</span>
-    </div>
-  );
-}
-

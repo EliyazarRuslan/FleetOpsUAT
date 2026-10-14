@@ -1,21 +1,27 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { setMobileToken } from '@/lib/mobile/client';
+import { MOBILE_HOME, mobileSsoStartUrl, safeMobileNext } from '@/lib/mobile/ssoStart';
 import type { MobileUser } from '@/lib/mobile/types';
-import Spinner from '@/components/ui/spinner';
+import SsoStatus from '../_components/SsoStatus';
+import { useSlowAfter } from '../_components/useSlowAfter';
 
 /**
  * Landing target for the SSO redirect callback. Reads `token` + `u` (base64url
  * user) from the URL fragment, applies the session, and routes into the app.
+ * On failure it offers to restart Microsoft sign-in towards the same return
+ * destination, or the password fallback.
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function SsoCompletePage() {
   const { setSession } = useMobileAuth();
   const router = useRouter();
   const [error, setError] = useState('');
+  const nextRef = useRef(MOBILE_HOME);
+  const slow = useSlowAfter(0, !error);
 
   useEffect(() => {
     const hash = window.location.hash.replace(/^#/, '');
@@ -23,6 +29,7 @@ export default function SsoCompletePage() {
     const token = params.get('token');
     const u = params.get('u');
     const next = params.get('next') || '/m/assignments';
+    nextRef.current = safeMobileNext(next);
 
     if (!token || !u) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -43,24 +50,14 @@ export default function SsoCompletePage() {
     }
   }, [setSession, router]);
 
-  if (error) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-sm font-medium text-red-600">{error}</p>
-        <button
-          type="button"
-          onClick={() => router.replace('/m/login')}
-          className="text-sm font-semibold text-[var(--color-primary-dark)] underline"
-        >
-          Back to sign in
-        </button>
-      </div>
-    );
-  }
+  const restartSso = () => window.location.assign(mobileSsoStartUrl(nextRef.current));
 
   return (
-    <div className="flex flex-1 items-center justify-center py-20">
-      <Spinner size="lg" />
-    </div>
+    <SsoStatus
+      phase={error ? 'error' : slow ? 'slow' : 'working'}
+      error={error}
+      onRetry={restartSso}
+      retryLabel="Sign in with Microsoft again"
+    />
   );
 }

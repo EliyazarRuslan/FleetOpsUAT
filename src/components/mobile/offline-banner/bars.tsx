@@ -9,7 +9,7 @@ export const BANNER_CLS =
 
 /** Inline action inside the banner — sized to stay tappable in the thin bar. */
 export const BANNER_ACTION_CLS =
-  'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-2xs font-semibold disabled:opacity-40';
+  'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-mobile-label font-semibold disabled:opacity-40';
 
 interface AmberBarProps {
   label: string;

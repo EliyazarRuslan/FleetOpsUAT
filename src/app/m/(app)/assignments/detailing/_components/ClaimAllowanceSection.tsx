@@ -2,7 +2,8 @@ import { useState } from 'react';
 import Input from '@/components/ui/Input';
 import OvertimeFields, { type OvertimeField } from '@/components/mobile/OvertimeFields';
 import { cn } from '@/lib/utils';
-import CollapsibleSection from './CollapsibleSection';
+import DetailingFormSection from './DetailingFormSection';
+import type { SectionView } from '../_lib/sectionStatus';
 import DetailReasonSheet from './DetailReasonSheet';
 import { NUM_DETAIL_OPTIONS } from './constants';
 import type { FormState, SetField } from './types';
@@ -20,6 +21,8 @@ interface ClaimAllowanceSectionProps {
   overtimeError?: string;
   /** Server verdict on which $12/$25/$40 tier this visit may claim. */
   eligibility: ClaimEligibilityState;
+  /** Open state / status / summary from the page (absent = standalone, open). */
+  view?: SectionView;
 }
 
 /** Overtime field key → the FormState key it writes. */
@@ -47,6 +50,7 @@ export default function ClaimAllowanceSection({
   showSrtTier = false,
   overtimeError,
   eligibility,
+  view,
 }: ClaimAllowanceSectionProps) {
   const tiers = MAJOR_CLAIM_TIERS.filter((t) => showSrtTier || !t.srtOnly);
   // What will be filed: a drafted tier the visit no longer qualifies for
@@ -89,7 +93,7 @@ export default function ClaimAllowanceSection({
 
   return (
     <>
-      <CollapsibleSection title="Claim / Allowance">
+      <DetailingFormSection id="claim" view={view}>
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
@@ -111,7 +115,7 @@ export default function ClaimAllowanceSection({
               ))}
             </select>
             {hasReason && (
-              <p className="text-2xs text-neutral-600">
+              <p className="text-mobile-label text-neutral-600">
                 Reason: &ldquo;{form.detailReason}&rdquo;
                 {!locked && (
                   <>
@@ -180,7 +184,7 @@ export default function ClaimAllowanceSection({
                 />
                 <span className="text-sm font-medium text-neutral-700">{label}</span>
                 {eligible && (
-                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
+                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
                     Eligible
                   </span>
                 )}
@@ -189,7 +193,7 @@ export default function ClaimAllowanceSection({
             })}
           </div>
           {!locked && (
-            <p className="mt-1.5 text-2xs text-neutral-500" aria-live="polite">
+            <p className="mt-1.5 text-mobile-label text-neutral-500" aria-live="polite">
               {eligibilityHint(eligibility)}
             </p>
           )}
@@ -204,7 +208,7 @@ export default function ClaimAllowanceSection({
           error={overtimeError}
         />
       </div>
-    </CollapsibleSection>
+    </DetailingFormSection>
       {pendingCount !== null && (
         <DetailReasonSheet
           open

@@ -3,7 +3,8 @@ import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import { MediaThumb } from '@/components/ui/MediaThumb';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import { cn } from '@/lib/utils';
-import CollapsibleSection from './CollapsibleSection';
+import DetailingFormSection from './DetailingFormSection';
+import type { SectionView } from '../_lib/sectionStatus';
 import { EXPENSE_TYPE_OPTIONS } from './constants';
 import type { VehicleExpenseRow } from './types';
 
@@ -24,6 +25,8 @@ interface VehicleExpensesSectionProps {
   replacementVehicle: string;
   /** Planner marked replacement not needed — no replacement option. */
   hideReplacement: boolean;
+  /** Open state / status / summary from the page (absent = standalone, open). */
+  view?: SectionView;
 }
 
 const SELECT_CLASS = cn(
@@ -92,9 +95,10 @@ export default function VehicleExpensesSection({
   userVehicle,
   replacementVehicle,
   hideReplacement,
+  view,
 }: VehicleExpensesSectionProps) {
   return (
-    <CollapsibleSection title="Vehicle Expenses">
+    <DetailingFormSection id="expenses" view={view}>
       <div className="flex flex-col gap-3">
         {rows.length === 0 && locked && (
           <p className="text-sm text-neutral-500">No expenses declared.</p>
@@ -196,6 +200,7 @@ export default function VehicleExpensesSection({
                     value={pickedPhotos[i] ?? []}
                     onChange={(photos) => onRowPhotosChange(i, photos)}
                     disabled={busy}
+                    pendingHint="Sent when you save or submit."
                   />
                 )}
               </div>
@@ -238,6 +243,6 @@ export default function VehicleExpensesSection({
           </button>
         )}
       </div>
-    </CollapsibleSection>
+    </DetailingFormSection>
   );
 }

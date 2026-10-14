@@ -11,6 +11,7 @@ import Button from '@/components/ui/Button';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import { CHECK_IN_KIND, START_KIND } from '@/lib/offline/jobStart';
+import { syncSubtitle } from '@/lib/mobile/syncRecovery';
 import QueuedItemRow from './_components/QueuedItemRow';
 import { QueueRecoveryNotice, SyncedEmptyState } from './_components/QueueRecoveryNotice';
 
@@ -61,14 +62,7 @@ export default function SyncPage() {
     }
   };
 
-  const subtitle =
-    pending === 0
-      ? undefined
-      : online
-        ? failed > 0
-          ? `${pending - failed} waiting · ${failed} need attention`
-          : `${pending} waiting`
-        : `Offline — ${pending} queued, will sync when back online`;
+  const subtitle = syncSubtitle({ online, pending, failed });
 
   return (
     <div className="flex flex-1 flex-col">
@@ -91,15 +85,15 @@ export default function SyncPage() {
         }
       />
       <QueueRecoveryNotice count={legacyCount} />
-      {pageError && <p className="px-4 pt-2 text-2xs text-[var(--color-danger)]">{pageError}</p>}
+      {pageError && <p role="alert" className="px-4 pt-2 text-mobile-support text-[var(--color-danger)]">{pageError}</p>}
       {sessionExpired && (
-        <div className="mx-4 mt-3 rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] p-3 text-sm">
+        <div className="mx-4 mt-3 rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] p-3 text-mobile-support">
           <p className="font-semibold text-[var(--color-danger)]">Session expired</p>
           <p className="mt-0.5 text-neutral-700">
             Sign in again — queued items stay on this phone and send after you log in.
           </p>
           <Button
-            size="sm"
+            size="md"
             variant="danger"
             className="mt-2"
             onClick={() => {

@@ -2,26 +2,21 @@
 
 import { useMemo } from 'react';
 import AssignmentCard from '@/components/mobile/AssignmentCard';
+import MobileEmptyState, { type EmptySecondary } from '@/components/mobile/kit/MobileEmptyState';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { dayLabel, type CompletedDayGroup } from '@/lib/mobile/completedFilter';
 import { showsOnAssignmentsTab } from '@/lib/mobile/assignmentVisibility';
+import { formatCheckedAt } from '@/lib/mobile/format';
+import { groupQueueByJob, type QueueByJob } from '@/lib/mobile/jobQueueState';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
-import { queuedAssignmentKeys } from '@/lib/offline/queueDescribe';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 import type { AssignmentTab } from '../useAssignmentsList';
-
-/** True when a queued offline write targets this card's job. Checks the
- *  primary `id` plus, for detailing cards, `dispatchId` — a queued write's
- *  body/url may reference the job by either id. */
-function isPendingSync(a: AssignmentCardType, keys: Set<string>): boolean {
-  if (keys.has(a.id)) return true;
-  if ('dispatchId' in a && typeof a.dispatchId === 'string' && keys.has(a.dispatchId)) {
-    return true;
-  }
-  return false;
-}
+import { cardQueueState } from '../_lib/cardQueue';
+import { listState, staleNotice, type ListFacts } from '@/lib/mobile/listState';
+import { JOBS_COPY } from '../_lib/jobsView';
+import ActiveJobs from './ActiveJobs';
 
 interface AssignmentsBodyProps {
   tab: AssignmentTab;
@@ -32,103 +27,100 @@ interface AssignmentsBodyProps {
   completedGroups: CompletedDayGroup[];
   shownCount: number;
   filtersActive: boolean;
+  /** When the server last answered for this tab (ms; 0 = never). */
+  checkedAt: number;
+  online: boolean;
   onRefresh: () => void;
   onClearFilters: () => void;
+  onShowTab: (tab: AssignmentTab) => void;
 }
 
-/** Scrollable body of the assignments screen: spinner / error / empty / list. */
-export default function AssignmentsBody({
-  tab,
-  isLoading,
-  isError,
-  errorMessage,
-  assignments,
-  completedGroups,
-  shownCount,
-  filtersActive,
-  onRefresh,
-  onClearFilters,
-}: AssignmentsBodyProps) {
-  const { items } = useOfflineQueue();
-  const pendingKeys = useMemo(() => queuedAssignmentKeys(items), [items]);
+function visibleCount(tab: AssignmentTab, cards: AssignmentCardType[] | undefined): number {
+  if (!cards) return 0;
+  return tab === 'active' ? cards.filter(showsOnAssignmentsTab).length : cards.length;
+}
 
-  if (isLoading) {
+/** Scrollable body of the Jobs screen: loading / error / offline / empty / list. */
+export default function AssignmentsBody(props: AssignmentsBodyProps) {
+  const { tab, isLoading, isError, online, assignments } = props;
+  const { items } = useOfflineQueue();
+  const byJob = useMemo(() => groupQueueByJob(items), [items]);
+  const facts: ListFacts = { isLoading, isError, online, count: visibleCount(tab, assignments) };
+  const state = listState(facts);
+
+  if (state === 'loading') {
     return (
       <div className="flex flex-1 items-center justify-center py-20">
         <Spinner size="lg" />
       </div>
     );
   }
-  if (isError) {
-    return <LoadErrorState message={errorMessage} onRetry={onRefresh} />;
-  }
-  if (!assignments || assignments.length === 0) {
-    return <NoAssignmentsState tab={tab} onRefresh={onRefresh} />;
-  }
-  if (tab === 'completed') {
-    return (
-      <CompletedList
-        groups={completedGroups}
-        shownCount={shownCount}
-        filtersActive={filtersActive}
-        onClearFilters={onClearFilters}
-        pendingKeys={pendingKeys}
-      />
-    );
-  }
-  return <ActiveList assignments={assignments} pendingKeys={pendingKeys} />;
-}
+  if (state !== 'list') return <NoListState {...props} state={state} />;
 
-function LoadErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const stale = staleNotice(facts, 'jobs');
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-      <EmptyState
-        tone="error"
-        title="Could not load assignments"
-        description={message}
-        action={
-          <Button variant="command" size="sm" onClick={onRetry}>
-            Try again
-          </Button>
-        }
-      />
-    </div>
+    <>
+      {stale && (
+        <p role="status" className="chip-warning mx-4 mt-3 rounded-md px-3 py-2 text-mobile-support">
+          {stale} {formatCheckedAt(props.checkedAt)}
+        </p>
+      )}
+      {tab === 'completed' ? (
+        <CompletedList {...props} byJob={byJob} />
+      ) : (
+        <ActiveJobs assignments={assignments ?? []} byJob={byJob} />
+      )}
+    </>
   );
 }
 
-function NoAssignmentsState({ tab, onRefresh }: { tab: AssignmentTab; onRefresh: () => void }) {
+type NoListKind = 'error' | 'offline-empty' | 'empty';
+
+function noListCopy(state: NoListKind, tab: AssignmentTab) {
+  if (state === 'error') return JOBS_COPY.error;
+  if (state === 'offline-empty') return JOBS_COPY.offlineEmpty;
+  return tab === 'completed' ? JOBS_COPY.completedEmpty : JOBS_COPY.activeEmpty;
+}
+
+function noListSecondary(state: NoListKind, tab: AssignmentTab, onShowTab: (t: AssignmentTab) => void): EmptySecondary {
+  if (state !== 'empty') return { label: 'Open Sync', href: '/m/sync' };
+  return tab === 'completed'
+    ? { label: 'Back to active jobs', onClick: () => onShowTab('active') }
+    : { label: 'See finished visits', onClick: () => onShowTab('completed') };
+}
+
+function NoListState({
+  state,
+  tab,
+  errorMessage,
+  checkedAt,
+  onRefresh,
+  onShowTab,
+}: AssignmentsBodyProps & { state: NoListKind }) {
+  const copy = noListCopy(state, tab);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-      <EmptyState
-        title={tab === 'completed' ? 'No completed jobs' : 'No assignments'}
-        description={
-          tab === 'completed'
-            ? 'You have no completed jobs yet. Tap refresh to check again.'
-            : 'You have no assignments right now. Tap refresh to check again.'
-        }
-        action={
-          <Button variant="command" size="sm" onClick={onRefresh}>
-            Refresh
-          </Button>
-        }
-      />
-    </div>
+    <MobileEmptyState
+      tone={state === 'error' ? 'error' : 'neutral'}
+      title={copy.title}
+      description={state === 'error' && errorMessage ? `${errorMessage}. ${copy.description}` : copy.description}
+      checkedAt={checkedAt || null}
+      secondary={noListSecondary(state, tab, onShowTab)}
+      action={
+        <Button variant="command" size="lg" className="text-mobile-body" onClick={onRefresh}>
+          {state === 'error' ? 'Try again' : 'Refresh'}
+        </Button>
+      }
+    />
   );
 }
 
 function CompletedList({
-  groups,
+  completedGroups,
   shownCount,
   filtersActive,
   onClearFilters,
-  pendingKeys,
-}: {
-  groups: CompletedDayGroup[];
-  shownCount: number;
-  filtersActive: boolean;
-  onClearFilters: () => void;
-  pendingKeys: Set<string>;
-}) {
+  byJob,
+}: AssignmentsBodyProps & { byJob: QueueByJob }) {
   if (shownCount === 0 && filtersActive) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
@@ -136,7 +128,7 @@ function CompletedList({
           title="No jobs match"
           description="No completed jobs match your search or date filter."
           action={
-            <Button variant="command" size="sm" onClick={onClearFilters}>
+            <Button variant="command" size="lg" className="text-mobile-body" onClick={onClearFilters}>
               Clear filters
             </Button>
           }
@@ -146,48 +138,27 @@ function CompletedList({
   }
   return (
     <div className="flex flex-col gap-4 px-4 py-3">
-      {groups.map((g) => (
+      {completedGroups.map((g) => (
         <section key={g.day || 'undated'} aria-label={dayLabel(g.day)}>
           <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
+            <h2 className="m-0 text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
               {dayLabel(g.day)}
             </h2>
-            <span className="rounded-full bg-[var(--color-warm-border)]/60 px-2 py-0.5 text-2xs font-semibold tabular-nums text-neutral-600">
+            <span className="rounded-full bg-[var(--color-warm-border)]/60 px-2 py-0.5 text-mobile-label font-semibold tabular-nums text-neutral-600">
               {g.cards.length}
             </span>
           </div>
-          <ul className="flex flex-col gap-3">
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {g.cards.map((a) => (
               // One card PER VISIT of the same job — suffix the visit
               // number so clone keys stay unique.
               <li key={a.type === 'DETAILING' ? `${a.id}-${a.assignedPairSeq ?? 0}` : a.id}>
-                <AssignmentCard assignment={a} pendingSync={isPendingSync(a, pendingKeys)} />
+                <AssignmentCard assignment={a} completedView queueState={cardQueueState(a, byJob)} />
               </li>
             ))}
           </ul>
         </section>
       ))}
     </div>
-  );
-}
-
-function ActiveList({
-  assignments,
-  pendingKeys,
-}: {
-  assignments: AssignmentCardType[];
-  pendingKeys: Set<string>;
-}) {
-  return (
-    <ul className="flex flex-col gap-3 px-4 py-3">
-      {assignments.flatMap((a) =>
-        // Shared with the "Active" stat above — see assignmentVisibility.
-        showsOnAssignmentsTab(a) ? (
-          <li key={a.id}>
-            <AssignmentCard assignment={a} pendingSync={isPendingSync(a, pendingKeys)} />
-          </li>
-        ) : [],
-      )}
-    </ul>
   );
 }

@@ -1,58 +1,22 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import MobileFilterChip from '@/components/mobile/MobileFilterChip';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
+import MobileEmptyState from '@/components/mobile/kit/MobileEmptyState';
+import SegmentedTabs from '@/components/mobile/kit/SegmentedTabs';
 import Spinner from '@/components/ui/spinner';
-import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
-import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import { cn } from '@/lib/utils';
-import {
-  daysLeftTone,
-  daysLeftLabel,
-  type LtaInspection,
-  type LtaListResponse,
-} from '@/app/(dashboard)/lta-inspections/_components/types';
-
-/** LTA statuses the keyword lookup can't infer (PASSED / RENEWED). */
-const LTA_STATUS_TONE: Record<string, StatusTone> = {
-  PENDING: 'warning',
-  BOOKED: 'info',
-  PASSED: 'success',
-  FAILED: 'danger',
-  RENEWED: 'info',
-};
-
-// ── Filter buckets ────────────────────────────────────────────────────────────
-
-type DueFilter = 'OVERDUE' | 'SOON' | 'ALL';
-
-const FILTER_TABS: { value: DueFilter; label: string }[] = [
-  { value: 'OVERDUE', label: 'Overdue' },
-  { value: 'SOON', label: 'Due Soon' },
-  { value: 'ALL', label: 'All' },
-];
-
-const DUE_WINDOW_DAYS = 14;
-
-const EMPTY_COPY: Record<DueFilter, string> = {
-  OVERDUE: 'No overdue inspections.',
-  SOON: `No inspections due within ${DUE_WINDOW_DAYS} days.`,
-  ALL: 'No LTA inspections to show.',
-};
-
-function fmtDate(value: string | null): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-SG', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
-}
+import { formatDueDate, relativeDue } from '@/lib/mobile/dueDate';
+import { listState, type ListState } from '@/lib/mobile/listState';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import type { LtaInspection, LtaListResponse } from '@/app/(dashboard)/lta-inspections/_components/types';
+import { LTA_EMPTY, dueFilterOptions, filterInspections, nextDue, type DueFilter } from './_lib/ltaList';
+import InspectionCard from './_components/InspectionCard';
 
 /**
  * Mobile LTA inspections — read-only list so field staff can see which vehicles
@@ -66,7 +30,8 @@ function fmtDate(value: string | null): string {
 export default function MobileLtaPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
-  const [filter, setFilter] = useState<DueFilter>('OVERDUE');
+  const [filter, setFilter] = useState<DueFilter>('overdue');
+  const { online } = useOfflineQueue();
 
   const {
     data,
@@ -75,6 +40,7 @@ export default function MobileLtaPage() {
     isError,
     error,
     refetch,
+    dataUpdatedAt,
   } = useQuery<LtaInspection[], Error>({
     queryKey: ['mobile-lta'],
     queryFn: async ({ signal }) => {
@@ -112,30 +78,9 @@ export default function MobileLtaPage() {
     router.replace('/m/login');
   }, [logout, router]);
 
-  const rows = useMemo(() => data ?? [], [data]);
-
-  const counts = useMemo<Record<DueFilter, number>>(() => {
-    let overdue = 0;
-    let soon = 0;
-    for (const r of rows) {
-      if (r.daysLeft != null) {
-        if (r.daysLeft < 0) overdue += 1;
-        else if (r.daysLeft < DUE_WINDOW_DAYS) soon += 1;
-      }
-    }
-    return { OVERDUE: overdue, SOON: soon, ALL: rows.length };
-  }, [rows]);
-
-  const visible = useMemo(() => {
-    const sorted = [...rows].sort((a, b) => {
-      const da = a.daysLeft ?? Number.POSITIVE_INFINITY;
-      const db = b.daysLeft ?? Number.POSITIVE_INFINITY;
-      return da - db;
-    });
-    if (filter === 'ALL') return sorted;
-    if (filter === 'OVERDUE') return sorted.filter((r) => r.daysLeft != null && r.daysLeft < 0);
-    return sorted.filter((r) => r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft < DUE_WINDOW_DAYS);
-  }, [rows, filter]);
+  const rows = data ?? [];
+  const visible = filterInspections(rows, filter);
+  const overdueCount = filterInspections(rows, 'overdue').length;
 
   // 401 → bounce to login (after hooks so hook order stays stable)
   if (isError && (error as { status?: number }).status === 401) {
@@ -148,8 +93,8 @@ export default function MobileLtaPage() {
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader
-        title="LTA Inspections"
-        subtitle={counts.OVERDUE > 0 ? `${counts.OVERDUE} overdue` : undefined}
+        title="LTA inspections"
+        subtitle={overdueCount > 0 ? `${overdueCount} overdue` : undefined}
         actions={
           <>
             <MobileHeaderAction
@@ -168,121 +113,93 @@ export default function MobileLtaPage() {
 
       {revalidating && (
         <div aria-hidden className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]">
-          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
+          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)] motion-reduce:animate-none" />
         </div>
       )}
 
-      <div className="flex flex-1 flex-col overflow-y-auto">
-        {isLoading ? (
-          <div className="flex flex-1 items-center justify-center py-20">
-            <Spinner size="lg" />
-          </div>
-        ) : isError ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-            <EmptyState
-              tone="error"
-              title="Could not load inspections"
-              description={error.message}
-              action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
-                  Try again
-                </Button>
-              }
-            />
-          </div>
-        ) : (
-          <InspectionList
-            visible={visible}
-            filter={filter}
-            counts={counts}
-            onFilter={setFilter}
-            onRefresh={handleRefresh}
-          />
-        )}
+      <div className="flex flex-col gap-3 px-4 pb-3 pt-3">
+        <NextDueCard row={nextDue(rows)} />
+        <SegmentedTabs options={dueFilterOptions(data)} value={filter} onChange={setFilter} label="Inspection due" />
       </div>
+
+      <InspectionList
+        state={listState({ isLoading, isError, online, count: visible.length })}
+        visible={visible}
+        filter={filter}
+        errorMessage={error?.message}
+        checkedAt={dataUpdatedAt}
+        onFilter={setFilter}
+        onRefresh={handleRefresh}
+      />
     </div>
   );
 }
 
 // ── Sub-components ──────────────────────────────────────────────────────────────
 
-/** Filter chips + the filtered list (or its empty state). */
-function InspectionList({
-  visible,
-  filter,
-  counts,
-  onFilter,
-  onRefresh,
-}: {
-  visible: LtaInspection[];
-  filter: DueFilter;
-  counts: Record<DueFilter, number>;
-  onFilter: (filter: DueFilter) => void;
-  onRefresh: () => void;
-}) {
+/** The next inspection due (today or later) — the next piece of work. */
+function NextDueCard({ row }: { row: LtaInspection | null }) {
+  if (!row) return null;
   return (
-    <>
-      <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
-        {FILTER_TABS.map(({ value, label }) => (
-          <MobileFilterChip
-            key={value}
-            label={label}
-            count={counts[value]}
-            selected={filter === value}
-            onClick={() => onFilter(value)}
-          />
-        ))}
-      </div>
-
-      {visible.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-          <EmptyState
-            title="Nothing here"
-            description={EMPTY_COPY[filter]}
-            action={
-              <Button variant="command" size="sm" onClick={onRefresh}>
-                Refresh
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-3 px-4 pb-4 pt-1">
-          {visible.map((row) => (
-            <li key={row.id}>
-              <InspectionCard row={row} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <section aria-label="Next inspection due" className="rounded-lg border border-[var(--color-warm-border)] bg-white px-4 py-3">
+      <p className="text-mobile-label font-semibold uppercase tracking-label text-neutral-600">Next due</p>
+      <p className="text-mobile-body text-charcoal">
+        <span className="font-bold tracking-label">{row.vehicleNumber}</span> · {relativeDue(row.daysLeft).label}
+      </p>
+      <p className="text-mobile-support text-neutral-600">{formatDueDate(row.inspectionDueDate)}</p>
+    </section>
   );
 }
 
-function InspectionCard({ row }: { row: LtaInspection }) {
+interface InspectionListProps {
+  state: ListState;
+  visible: LtaInspection[];
+  filter: DueFilter;
+  errorMessage?: string;
+  checkedAt: number;
+  onFilter: (filter: DueFilter) => void;
+  onRefresh: () => void;
+}
+
+/** The filtered list, or an honest loading / error / offline / empty (success) state. */
+function InspectionList({ state, visible, filter, errorMessage, checkedAt, onFilter, onRefresh }: InspectionListProps) {
+  if (state === 'loading') {
+    return (
+      <div className="flex flex-1 items-center justify-center py-20">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+  if (state === 'list') {
+    return (
+      <ul className="m-0 flex list-none flex-col gap-3 px-4 pb-6 pt-1">
+        {visible.map((row) => (
+          <li key={row.id}>
+            <InspectionCard row={row} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const copy =
+    state === 'error'
+      ? { title: "Couldn't load inspections", description: errorMessage ?? 'Check your signal and try again.', tone: 'error' as const }
+      : state === 'offline-empty'
+        ? { title: "You're offline", description: 'Inspections can be checked once you are back online.', tone: 'neutral' as const }
+        : LTA_EMPTY[filter];
   return (
-    <div className="card flex flex-col gap-2 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate font-semibold text-[var(--color-charcoal)]">{row.vehicleNumber}</p>
-          {row.model && <p className="truncate text-xs text-neutral-400">{row.model}</p>}
-        </div>
-        <StatusBadge
-          status={row.status || '—'}
-          tone={LTA_STATUS_TONE[row.status]}
-          className="shrink-0"
-        />
-      </div>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-neutral-500">Due {fmtDate(row.inspectionDueDate)}</span>
-        <span className={cn('tabular-nums', daysLeftTone(row.daysLeft))}>
-          {daysLeftLabel(row.daysLeft)}
-        </span>
-      </div>
-      {row.remarks && (
-        <p className="line-clamp-2 text-xs text-neutral-500">{row.remarks}</p>
-      )}
-    </div>
+    <MobileEmptyState
+      tone={copy.tone}
+      title={copy.title}
+      description={copy.description}
+      checkedAt={checkedAt || null}
+      secondary={state === 'empty' && filter !== 'all' ? { label: 'Show all inspections', onClick: () => onFilter('all') } : null}
+      action={
+        <Button variant="command" size="lg" className="text-mobile-body" onClick={onRefresh}>
+          {state === 'error' ? 'Try again' : 'Refresh'}
+        </Button>
+      }
+    />
   );
 }
 

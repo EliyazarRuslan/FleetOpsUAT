@@ -5,80 +5,42 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import ChargeRow from '@/components/mobile/ChargeRow';
-import MobileFilterChip from '@/components/mobile/MobileFilterChip';
+import SegmentedTabs from '@/components/mobile/kit/SegmentedTabs';
+import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
+import MobileEmptyState from '@/components/mobile/kit/MobileEmptyState';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
 import Spinner from '@/components/ui/spinner';
-import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
+import { listState } from '@/lib/mobile/listState';
 import type { CustomerChargeDto } from '@/lib/mobile/types';
-
-// ── Filter tabs (match native Android CustomerChargesScreen exactly) ──────────
-
-type StatusFilter = 'ALL' | 'DRAFT' | 'SENT' | 'PAID' | 'WAIVED';
-
-const FILTER_TABS: { value: StatusFilter; label: string }[] = [
-  { value: 'ALL', label: 'All' },
-  { value: 'DRAFT', label: 'Draft' },
-  { value: 'SENT', label: 'Sent' },
-  { value: 'PAID', label: 'Paid' },
-  { value: 'WAIVED', label: 'Waived' },
-];
-
-// ── Query key factory ─────────────────────────────────────────────────────────
-
-function chargesQueryKey(status: StatusFilter) {
-  return ['mobile-charges', status] as const;
-}
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import { CHARGE_EMPTY, chargeFilterOptions, filterCharges, type ChargeFilter } from './_lib/chargeFilters';
 
 // The query key used by ChargeRow mutations to invalidate the correct cache
-// entry after an action succeeds.
-const ROW_QUERY_KEY: unknown[] = [...chargesQueryKey('ALL')];
-
-// ── Derived list state ────────────────────────────────────────────────────────
-
-interface ChargeBuckets {
-  sentCount: number;
-  visibleCharges: CustomerChargeDto[];
-  /** Count per filter tab for the chip label. */
-  countFor: (f: StatusFilter) => number;
-}
-
-/** Client-side filtering over the full list (same as the Android ViewModel). */
-function bucketCharges(
-  allCharges: CustomerChargeDto[] | undefined,
-  statusFilter: StatusFilter,
-): ChargeBuckets {
-  const charges = allCharges ?? [];
-  const sentCount = charges.filter((c) => c.status === 'SENT').length;
-  const visibleCharges =
-    statusFilter === 'ALL' ? charges : charges.filter((c) => c.status === statusFilter);
-  const countFor = (f: StatusFilter) => {
-    if (!allCharges) return 0;
-    if (f === 'ALL') return allCharges.length;
-    return allCharges.filter((c) => c.status === f).length;
-  };
-  return { sentCount, visibleCharges, countFor };
-}
+// entry after an action succeeds (the list is fetched once, filtered here).
+const CHARGES_QUERY_KEY = ['mobile-charges', 'ALL'] as const;
+const ROW_QUERY_KEY: unknown[] = [...CHARGES_QUERY_KEY];
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 /**
  * Customer Charges list screen — mobile-web console.
  *
- * Mirrors the native Android CustomerChargesScreen:
  *  - "Customer Charges" header with refresh action
- *  - Status filter chips carrying the per-bucket counts:
- *    ALL, DRAFT, SENT, PAID, WAIVED
- *  - Scrollable list of ChargeRow cards (loading / error / empty states)
+ *  - One segmented control: To action (draft / sent / disputed) · Settled
+ *    (paid / waived) · All — filtered client-side over the one fetch
+ *  - ChargeRow cards: amount and status first; Send / Mark paid / Waive /
+ *    Dispute stay explicit buttons, server-gated as before
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function CustomerChargesPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [filter, setFilter] = useState<ChargeFilter>('open');
+  const { online } = useOfflineQueue();
 
   // Fetch all charges once; filter client-side (same as the Android ViewModel).
   // We always fetch without a status param so counts across all buckets are
@@ -90,8 +52,9 @@ export default function CustomerChargesPage() {
     isError,
     error,
     refetch,
+    dataUpdatedAt,
   } = useQuery<CustomerChargeDto[], Error>({
-    queryKey: chargesQueryKey('ALL'),
+    queryKey: CHARGES_QUERY_KEY,
     queryFn: ({ signal }) =>
       mobileApi.get<CustomerChargeDto[]>(
         '/api/mobile/customer-charges?limit=50',
@@ -119,7 +82,8 @@ export default function CustomerChargesPage() {
     return null;
   }
 
-  const { sentCount, visibleCharges, countFor } = bucketCharges(allCharges, statusFilter);
+  const sentCount = (allCharges ?? []).filter((c) => c.status === 'SENT').length;
+  const visibleCharges = filterCharges(allCharges ?? [], filter);
   const revalidating = isFetching && !isLoading;
 
   return (
@@ -150,105 +114,78 @@ export default function CustomerChargesPage() {
           aria-hidden
           className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]"
         >
-          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
+          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)] motion-reduce:animate-none" />
         </div>
       )}
 
-      {/* ── Body ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-1 flex-col overflow-y-auto">
-        {isLoading ? (
-          <div className="flex flex-1 items-center justify-center py-20">
-            <Spinner size="lg" />
-          </div>
-        ) : isError ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-            <EmptyState
-              tone="error"
-              title="Could not load charges"
-              description={error.message}
-              action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
-                  Try again
-                </Button>
-              }
-            />
-          </div>
-        ) : (
-          <ChargesList
-            visibleCharges={visibleCharges}
-            statusFilter={statusFilter}
-            countFor={countFor}
-            onFilter={setStatusFilter}
-            onRefresh={handleRefresh}
-          />
-        )}
+      <div className="flex flex-col gap-3 px-4 pb-3 pt-3">
+        <div className="flex items-center justify-end">
+          <SyncIndicator />
+        </div>
+        <SegmentedTabs options={chargeFilterOptions(allCharges)} value={filter} onChange={setFilter} label="Charge status" />
       </div>
+
+      <ChargesBody
+        state={listState({ isLoading, isError, online, count: visibleCharges.length })}
+        charges={visibleCharges}
+        filter={filter}
+        errorMessage={error?.message}
+        checkedAt={dataUpdatedAt}
+        onRefresh={handleRefresh}
+      />
     </div>
   );
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-/** Filter chips (carrying per-bucket counts) + the filtered list or its empty state. */
-function ChargesList({
-  visibleCharges,
-  statusFilter,
-  countFor,
-  onFilter,
-  onRefresh,
-}: {
-  visibleCharges: CustomerChargeDto[];
-  statusFilter: StatusFilter;
-  countFor: (f: StatusFilter) => number;
-  onFilter: (f: StatusFilter) => void;
+interface ChargesBodyProps {
+  state: ReturnType<typeof listState>;
+  charges: CustomerChargeDto[];
+  filter: ChargeFilter;
+  errorMessage?: string;
+  checkedAt: number;
   onRefresh: () => void;
-}) {
-  return (
-    <>
-      {/* ── Filter chips — they already carry the per-bucket counts,
-             so no separate stat grid above them. ─────────────────── */}
-      <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
-        {FILTER_TABS.map(({ value, label }) => (
-          <MobileFilterChip
-            key={value}
-            label={label}
-            count={countFor(value)}
-            selected={statusFilter === value}
-            onClick={() => onFilter(value)}
-          />
-        ))}
-      </div>
+}
 
-      {/* ── List ─────────────────────────────────────────────────── */}
-      {visibleCharges.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-          <EmptyState
-            title="No charges"
-            description={
-              statusFilter === 'ALL'
-                ? 'No customer charges yet.'
-                : `No ${statusFilter.toLowerCase()} charges.`
-            }
-            action={
-              <Button variant="command" size="sm" onClick={onRefresh}>
-                Refresh
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-3 px-4 pb-4 pt-1">
-          {visibleCharges.map((charge) => (
-            <li key={charge.id}>
-              <ChargeRow
-                charge={charge}
-                queryKey={ROW_QUERY_KEY}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+/** The filtered list, or an honest loading / error / offline / empty state. */
+function ChargesBody({ state, charges, filter, errorMessage, checkedAt, onRefresh }: ChargesBodyProps) {
+  if (state === 'loading') {
+    return (
+      <div className="flex flex-1 items-center justify-center py-20">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+  if (state === 'list') {
+    return (
+      <ul className="m-0 flex list-none flex-col gap-3 px-4 pb-6 pt-1">
+        {charges.map((charge) => (
+          <li key={charge.id}>
+            <ChargeRow charge={charge} queryKey={ROW_QUERY_KEY} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const copy =
+    state === 'error'
+      ? { title: "Couldn't load charges", description: errorMessage ?? 'Check your signal and try again.' }
+      : state === 'offline-empty'
+        ? { title: "You're offline", description: 'Charges can be checked once you are back online.' }
+        : CHARGE_EMPTY[filter];
+  return (
+    <MobileEmptyState
+      tone={state === 'error' ? 'error' : 'neutral'}
+      title={copy.title}
+      description={copy.description}
+      checkedAt={checkedAt || null}
+      action={
+        <Button variant="command" size="lg" className="text-mobile-body" onClick={onRefresh}>
+          {state === 'error' ? 'Try again' : 'Refresh'}
+        </Button>
+      }
+    />
   );
 }
 

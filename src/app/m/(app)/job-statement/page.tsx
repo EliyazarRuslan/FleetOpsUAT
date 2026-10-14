@@ -3,41 +3,39 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import StatTile from '@/components/mobile/StatTile';
+import MobileEmptyState from '@/components/mobile/kit/MobileEmptyState';
+import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
-import EmptyState from '@/components/ui/EmptyState';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { listState } from '@/lib/mobile/listState';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import { statementSummary } from './_lib/summary';
 import { periodContains, periodFor, periodLabel, shiftPeriod, todaySg, type Scope } from './_lib/period';
-import { sgd, type Statement } from './_lib/types';
+import type { Statement } from './_lib/types';
 import { PeriodNav, ScopeTabs } from './_components/StatementControls';
 import AllowanceChart from './_components/AllowanceChart';
+import StatementSummaryCard from './_components/StatementSummaryCard';
 import StatementDayList from './_components/StatementDayList';
 
 const EMPTY_COPY: Record<Scope, { title: string; description: string }> = {
   month: {
-    title: 'No claims this month',
+    title: 'No claimed jobs this month',
     description: 'When you submit a job with a trip allowance or major job claim, it appears here automatically.',
   },
   week: {
-    title: 'No claims this week',
+    title: 'No claimed jobs this week',
     description: 'Jobs you complete this week appear here, under the day you did them.',
   },
   day: {
-    title: 'No claims on this day',
+    title: 'No claimed jobs on this day',
     description: 'Jobs you complete on this day appear here as soon as they are submitted.',
   },
 };
 
-function StatementBody({ data, scope, period, today }: { data: Statement; scope: Scope; period: ReturnType<typeof periodFor>; today: string }) {
+function StatementBody({ data, scope, period, today, label }: { data: Statement; scope: Scope; period: ReturnType<typeof periodFor>; today: string; label: string }) {
   return (
     <>
-      {/* Period totals (rejected claims excluded) */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <StatTile label="Jobs" value={data.totals.jobs} />
-        <StatTile label="Total Allowance" value={sgd(data.totals.tripAllowance)} />
-        <StatTile label="Major Job Claims" value={sgd(data.totals.majorClaims)} />
-        <StatTile label="Expenses Declared" value={sgd(data.totals.expenses)} />
-      </div>
+      <StatementSummaryCard summary={statementSummary(data)} periodLabel={label} />
 
       {/* Incentive performance — one bar per day; a single-day view has
           nothing to compare, so the chart only rides month/week. */}
@@ -45,6 +43,50 @@ function StatementBody({ data, scope, period, today }: { data: Statement; scope:
 
       <StatementDayList rows={data.rows} today={today} grouped={scope !== 'day'} />
     </>
+  );
+}
+
+interface ResultProps {
+  query: { data?: Statement; isLoading: boolean; isError: boolean; error: unknown; dataUpdatedAt: number; refetch: () => unknown };
+  online: boolean;
+  scope: Scope;
+  period: ReturnType<typeof periodFor>;
+  today: string;
+  label: string;
+}
+
+/** Loading / honest error-offline-empty states / the statement itself. */
+function StatementResult({ query, online, scope, period, today, label }: ResultProps) {
+  const rows = query.data?.rows.length ?? 0;
+  const state = listState({ isLoading: query.isLoading, isError: query.isError, online, count: rows });
+  if (state === 'loading') {
+    return (
+      <div className="flex justify-center py-16">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+  if (state === 'list' && query.data) {
+    return <StatementBody data={query.data} scope={scope} period={period} today={today} label={label} />;
+  }
+  const copy =
+    state === 'error'
+      ? { title: "Couldn't load your statement", description: query.error instanceof MobileApiError ? query.error.message : 'Check your signal and try again.' }
+      : state === 'offline-empty'
+        ? { title: "You're offline", description: 'Your statement can be checked once you are back online.' }
+        : EMPTY_COPY[scope];
+  return (
+    <MobileEmptyState
+      tone={state === 'error' ? 'error' : 'neutral'}
+      title={copy.title}
+      description={copy.description}
+      checkedAt={query.dataUpdatedAt || null}
+      action={
+        <Button variant="command" size="lg" className="text-mobile-body" onClick={() => void query.refetch()}>
+          {state === 'error' ? 'Try again' : 'Refresh'}
+        </Button>
+      }
+    />
   );
 }
 
@@ -63,7 +105,8 @@ export default function JobStatementPage() {
   const today = todaySg();
   const period = periodFor(scope, anchor);
 
-  const { data, isLoading, error } = useQuery<Statement>({
+  const { online } = useOfflineQueue();
+  const query = useQuery<Statement>({
     queryKey: ['mobile-job-statement', period.from, period.to],
     queryFn: () => mobileApi.get<Statement>(`/api/mobile/job-statement?from=${period.from}&to=${period.to}`),
     // A crew member opens this right after finishing a job — always re-read
@@ -71,6 +114,7 @@ export default function JobStatementPage() {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+  const label = periodLabel(scope, period);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
@@ -88,26 +132,14 @@ export default function JobStatementPage() {
         />
 
         <PeriodNav
-          label={periodLabel(scope, period)}
+          label={label}
           atLatest={period.to >= today}
           showsToday={periodContains(period, today)}
           onShift={(delta) => setAnchor((a) => shiftPeriod(scope, a, delta))}
           onToday={() => setAnchor(todaySg())}
         />
 
-        {isLoading ? (
-          <div className="flex justify-center py-16">
-            <Spinner size="lg" />
-          </div>
-        ) : error ? (
-          <p className="py-10 text-center text-sm text-red-600">
-            {error instanceof MobileApiError ? error.message : 'Failed to load statement.'}
-          </p>
-        ) : !data || data.rows.length === 0 ? (
-          <EmptyState title={EMPTY_COPY[scope].title} description={EMPTY_COPY[scope].description} />
-        ) : (
-          <StatementBody data={data} scope={scope} period={period} today={today} />
-        )}
+        <StatementResult query={query} online={online} scope={scope} period={period} today={today} label={label} />
       </div>
     </div>
   );

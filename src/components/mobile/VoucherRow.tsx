@@ -4,13 +4,17 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import type { VoucherDto } from '@/lib/mobile/types';
-import { formatRelative, formatSgd } from '@/lib/mobile/format';
+import { formatSgd } from '@/lib/mobile/format';
+import { shortDate, voucherHistory } from '@/lib/mobile/voucherHistory';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import ReasonDialog from '@/components/mobile/ReasonDialog';
 import type { StatusTone } from '@/components/ui/StatusBadge';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
+
+/** Type in words — recovery and exchange vouchers are customer entitlements. */
+const TYPE_LABEL: Record<string, string> = { RECOVERY: 'Recovery voucher', EXCHANGE: 'Exchange voucher' };
 
 function typeTone(type: string): StatusTone {
   switch (type.toUpperCase()) {
@@ -90,47 +94,35 @@ export default function VoucherRow({ voucher, queryKey, onError }: VoucherRowPro
 
   return (
     <>
-      <div className="card flex flex-col gap-2 p-4">
-        {/* Row 1: ref + badges */}
+      <div className="card flex flex-col gap-2 px-4 py-3">
+        {/* Row 1: type + status */}
         <div className="flex items-start justify-between gap-2">
-          <span className="font-mono text-2xs tracking-wider text-neutral-500">
-            {voucher.ref}
-          </span>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <StatusBadge tone={typeTone(voucher.type)} size="sm">
-              {voucher.type}
-            </StatusBadge>
-            <StatusBadge status={voucher.status} size="sm" />
-          </div>
+          <StatusBadge tone={typeTone(voucher.type)} size="sm">
+            {TYPE_LABEL[voucher.type.toUpperCase()] ?? voucher.type}
+          </StatusBadge>
+          <StatusBadge status={voucher.status} size="sm" />
         </div>
 
-        {/* Customer */}
-        <p className="text-sm font-semibold text-charcoal leading-snug">
-          {voucher.customerName ?? voucher.customerCode ?? '—'}
-        </p>
-
-        {/* Amount + dates */}
-        <div className="flex items-end justify-between gap-2">
-          <div className="text-xs text-neutral-500">
-            {voucher.validUntil && (
-              <span>
-                Valid until{' '}
-                {new Date(voucher.validUntil).toLocaleDateString('en-SG', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric',
-                  timeZone: 'Asia/Singapore',
-                })}
-              </span>
-            )}
-            {!voucher.validUntil && (
-              <span>Issued {formatRelative(voucher.issuedAt)}</span>
-            )}
-          </div>
-          <span className="text-base font-semibold text-charcoal tabular-nums">
-            {formatSgd(voucher.amount)}
-          </span>
+        {/* Customer + vehicle */}
+        <div>
+          <p className="break-words text-mobile-body font-semibold leading-snug text-charcoal">
+            {voucher.customerName ?? voucher.customerCode ?? 'Customer not recorded'}
+          </p>
+          <p className="text-mobile-label tabular-nums text-neutral-600">
+            {[voucher.ref, voucher.vehicleNumber].filter(Boolean).join(' · ')}
+          </p>
         </div>
+
+        {/* Amount + validity */}
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <span className="text-xl font-semibold tabular-nums text-charcoal">{formatSgd(voucher.amount)}</span>
+          {voucher.validUntil && (
+            <span className="text-mobile-support text-neutral-600">Valid until {shortDate(voucher.validUntil)}</span>
+          )}
+        </div>
+
+        {/* History */}
+        <p className="text-mobile-support text-neutral-700">{voucherHistory(voucher).join(' → ')}</p>
 
         {/* Action row */}
         <ActionRow
@@ -141,8 +133,6 @@ export default function VoucherRow({ voucher, queryKey, onError }: VoucherRowPro
           sendLoading={sendMutation.isPending}
           redeemLoading={redeemMutation.isPending}
           voidLoading={voidMutation.isPending}
-          issuedAt={voucher.issuedAt}
-          redeemedAt={voucher.redeemedAt}
           onSend={() => sendMutation.mutate()}
           onRedeem={() => redeemMutation.mutate()}
           onVoidClick={() => setVoidOpen(true)}
@@ -173,8 +163,6 @@ interface ActionRowProps {
   sendLoading: boolean;
   redeemLoading: boolean;
   voidLoading: boolean;
-  issuedAt: string;
-  redeemedAt: string | null | undefined;
   onSend: () => void;
   onRedeem: () => void;
   onVoidClick: () => void;
@@ -187,28 +175,19 @@ function ActionRow({
   sendLoading,
   redeemLoading,
   voidLoading,
-  issuedAt,
-  redeemedAt,
   onSend,
   onRedeem,
   onVoidClick,
 }: ActionRowProps) {
-  if (isTerminal) {
-    // Show a terminal timestamp caption — mirrors native ActionRow terminal branch
-    const ts = status === 'REDEEMED' ? redeemedAt : null;
-    return (
-      <p className="text-2xs text-neutral-400">
-        {ts ? `Redeemed ${formatRelative(ts)}` : `Issued ${formatRelative(issuedAt)}`}
-      </p>
-    );
-  }
+  // Redeemed / void: the history line above is the record — no actions.
+  if (isTerminal) return null;
 
   return (
-    <div className="flex items-center gap-2 pt-1">
+    <div className="flex flex-wrap items-center gap-2 pt-1">
       {status === 'ISSUED' && (
         <Button
           variant="command"
-          size="compact"
+          size="md"
           loading={sendLoading}
           disabled={anyInFlight}
           onClick={onSend}
@@ -219,7 +198,7 @@ function ActionRow({
       {status === 'SENT' && (
         <Button
           variant="command"
-          size="compact"
+          size="md"
           loading={redeemLoading}
           disabled={anyInFlight}
           onClick={onRedeem}
@@ -230,7 +209,7 @@ function ActionRow({
       {/* Void available on both ISSUED and SENT */}
       <Button
         variant="danger"
-        size="compact"
+        size="md"
         loading={voidLoading}
         disabled={anyInFlight}
         onClick={onVoidClick}

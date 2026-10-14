@@ -88,7 +88,7 @@ function ActionRow({
     >
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{label}</span>
-        <span className={cn('block text-2xs', tone === 'danger' ? 'text-red-500' : 'text-neutral-400')}>
+        <span className={cn('block text-mobile-label', tone === 'danger' ? 'text-red-500' : 'text-neutral-600')}>
           {hint}
         </span>
       </span>

@@ -2,14 +2,14 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import Button from '@/components/ui/Button';
-import StatusBadge from '@/components/ui/StatusBadge';
 import { fmtSgDateTime } from '@/lib/sgTime';
 import type { QueuedItem } from '@/lib/offline/queue';
-import { describeQueuedItem, queuedItemState } from '@/lib/offline/queueDescribe';
+import { describeQueuedItem } from '@/lib/offline/queueDescribe';
 import { CHECK_IN_KIND, START_KIND } from '@/lib/offline/jobStart';
-
-const STATE_LABEL = { waiting: 'Waiting', retrying: 'Retrying', failed: 'Needs attention' } as const;
-const STATE_TONE = { waiting: 'info', retrying: 'warning', failed: 'danger' } as const;
+import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
+import StatusWordBadge from '@/components/mobile/kit/StatusWordBadge';
+import { EVIDENCE_STATUS, WORK_STATUS, photoRecoveryHint, type EvidenceState } from '@/lib/mobile/statusLanguage';
+import { queuedWorkState, workRecoveryHint } from '@/lib/mobile/syncRecovery';
 
 interface Props {
   item: QueuedItem;
@@ -206,12 +206,51 @@ function actionAriaLabel(prefix: string, label: string, target: string): string 
   return `${prefix} ${label}${target ? ` — ${target}` : ''}`;
 }
 
+/** Photos speak the evidence vocabulary: set aside = Needs retry, live claim = Uploading, else On this phone. */
+function photoEvidenceState(item: QueuedItem, liveClaim: boolean): EvidenceState {
+  if (item.failed) return 'needs-retry';
+  return liveClaim ? 'uploading' : 'on-phone';
+}
+
+/** Photos show their evidence state; every other write shows its work state — same words as the rest of the app. */
+function RowStateBadge({ item, liveClaim }: { item: QueuedItem; liveClaim: boolean }) {
+  if (item.kind === 'mobile-photo') return <EvidenceWord word={EVIDENCE_STATUS[photoEvidenceState(item, liveClaim)]} />;
+  return <StatusWordBadge word={WORK_STATUS[queuedWorkState(item.failed, liveClaim)]} className="shrink-0" />;
+}
+
+/** The plain-language next step for this item. */
+function recoveryHint(item: QueuedItem, online: boolean, liveClaim: boolean): string {
+  if (item.kind === 'mobile-photo') return photoRecoveryHint(photoEvidenceState(item, liveClaim), item.lastStatus, online);
+  return workRecoveryHint(queuedWorkState(item.failed, liveClaim), item.kind, item.lastStatus, online);
+}
+
+/** Recovery step, what went wrong last time, and the dead-end hint. */
+function RowNotes({ item, online, liveClaim, deadEndConflict }: { item: QueuedItem; online: boolean; liveClaim: boolean; deadEndConflict: boolean }) {
+  return (
+    <>
+      {!deadEndConflict && <p className="mt-2 text-mobile-support text-neutral-700">{recoveryHint(item, online, liveClaim)}</p>}
+      {item.lastError && (
+        <>
+          <p className="mt-2 rounded-md bg-[var(--color-surface)] px-2 py-1 text-mobile-label text-neutral-700">
+            {describeFailure(item)}
+          </p>
+          {hasMeaningfulDetail(item) && (
+            <p className="mt-1 text-mobile-label text-neutral-600 break-words">{item.lastError}</p>
+          )}
+        </>
+      )}
+      {deadEndConflict && (
+        <p className="mt-2 text-mobile-support text-neutral-700">Changed elsewhere — delete this copy.</p>
+      )}
+    </>
+  );
+}
+
 /** One queued write: what it is, where it goes, what happened last time, and two actions. */
 export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { label, target } = describeQueuedItem(item);
-  const state = queuedItemState(item);
   const isPhoto = item.kind === 'mobile-photo';
   const discardLabel = isPhoto ? 'Delete' : 'Discard';
   const deadEndConflict = isDeadEndConflict(item);
@@ -233,34 +272,20 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
     <li className="card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[var(--color-charcoal)]">{label}</p>
-          {target && <p className="truncate text-xs text-neutral-600">{target}</p>}
-          <p className="mt-1 text-2xs text-neutral-500">
+          <p className="text-mobile-body font-semibold text-[var(--color-charcoal)]">{label}</p>
+          {target && <p className="break-words text-mobile-support text-neutral-600">{target}</p>}
+          <p className="mt-1 text-mobile-label text-neutral-600">
             Queued {formatQueuedAt(item.createdAt)}
             {item.attempts ? ` · ${item.attempts} ${item.attempts === 1 ? 'attempt' : 'attempts'}` : ''}
           </p>
         </div>
-        <StatusBadge tone={STATE_TONE[state]} size="sm">
-          {STATE_LABEL[state]}
-        </StatusBadge>
+        <RowStateBadge item={item} liveClaim={liveClaim} />
       </div>
-      {item.lastError && (
-        <>
-          <p className="mt-2 rounded-md bg-[var(--color-surface)] px-2 py-1 text-2xs text-neutral-700">
-            {describeFailure(item)}
-          </p>
-          {hasMeaningfulDetail(item) && (
-            <p className="mt-1 text-2xs text-neutral-500 break-words">{item.lastError}</p>
-          )}
-        </>
-      )}
-      {deadEndConflict && (
-        <p className="mt-2 text-2xs text-neutral-500">Changed elsewhere — delete this copy.</p>
-      )}
-      <div className="mt-3 flex gap-2">
+      <RowNotes item={item} online={online} liveClaim={liveClaim} deadEndConflict={deadEndConflict} />
+      <div className="mt-3 flex flex-wrap gap-2">
         {!deadEndConflict && (
           <Button
-            size="sm"
+            size="md"
             variant="command"
             disabled={busy || !online || liveClaim}
             loading={busy}
@@ -271,7 +296,7 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
           </Button>
         )}
         <Button
-          size="sm"
+          size="md"
           variant="ghost"
           disabled={busy}
           loading={busy}
@@ -281,7 +306,7 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
           {discardLabel}
         </Button>
       </div>
-      {error && <p className="mt-2 text-2xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="mt-2 text-mobile-support text-[var(--color-danger)]">{error}</p>}
     </li>
   );
 }

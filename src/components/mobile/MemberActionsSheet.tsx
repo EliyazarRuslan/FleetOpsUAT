@@ -88,7 +88,7 @@ export default function MemberActionsSheet({
           {recovery.location && <DetailLine label="Location" value={recovery.location} />}
           {recovery.customerName && (
             <p className="flex gap-2 py-0.5">
-              <span className="w-20 shrink-0 font-semibold uppercase tracking-[0.08em] text-neutral-400">
+              <span className="w-20 shrink-0 font-semibold uppercase tracking-[0.08em] text-neutral-600">
                 Customer
               </span>
               <span className="min-w-0 text-neutral-700">
@@ -183,7 +183,7 @@ export default function MemberActionsSheet({
 function DetailLine({ label, value }: { label: string; value: string }) {
   return (
     <p className="flex gap-2 py-0.5">
-      <span className="w-20 shrink-0 font-semibold uppercase tracking-[0.08em] text-neutral-400">
+      <span className="w-20 shrink-0 font-semibold uppercase tracking-[0.08em] text-neutral-600">
         {label}
       </span>
       <span className="min-w-0 text-neutral-700">{value}</span>
@@ -218,7 +218,7 @@ function ActionRow({
     >
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{label}</span>
-        <span className={cn('block text-2xs', tone === 'danger' ? 'text-red-500' : 'text-neutral-400')}>
+        <span className={cn('block text-mobile-label', tone === 'danger' ? 'text-red-500' : 'text-neutral-600')}>
           {hint}
         </span>
       </span>

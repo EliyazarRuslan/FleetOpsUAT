@@ -77,7 +77,7 @@ export default function OdometerReadout({ km, tone = 'default', size = 'lg', cla
         aria-hidden="true"
         className={cn(
           'font-mono font-bold uppercase tracking-label text-[var(--color-primary)]',
-          size === 'lg' ? 'pb-1 text-sm' : 'text-2xs',
+          size === 'lg' ? 'pb-1 text-sm' : 'text-mobile-label',
         )}
       >
         km
