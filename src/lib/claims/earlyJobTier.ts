@@ -25,7 +25,9 @@ export function tierAfterEarlyChange(
   }
   const ruleToken = ruleAllowed ? ruleAllowed.slice('claim'.length) : null;
   if (ruleToken && governed.includes(ruleToken)) return joinOrNull(list);
-  return joinOrNull(list.filter((t) => t !== EARLY_JOB_TIER));
+  // The $25 goes; whatever the rule still owes this visit takes its place.
+  const rest = list.filter((t) => t !== EARLY_JOB_TIER);
+  return joinOrNull(ruleToken ? [...rest, ruleToken] : rest);
 }
 
 /**

@@ -23,6 +23,13 @@ describe('tierAfterEarlyChange', () => {
     expect(tierAfterEarlyChange('32,25', false, null)).toBe('32');
   });
 
+  it('hands back the tier the rule still owes when the $25 stops paying', () => {
+    expect(tierAfterEarlyChange('25', false, 'claim12')).toBe('12');
+    expect(tierAfterEarlyChange('25', false, 'claim40')).toBe('40');
+    expect(tierAfterEarlyChange('32,25', false, 'claim12')).toBe('32,12');
+    expect(tierAfterEarlyChange('12', false, 'claim12')).toBe('12');
+  });
+
   it('keeps a tier the 5th-visit rule pays on its own (R8)', () => {
     expect(tierAfterEarlyChange('25', false, 'claim25')).toBe('25');
   });
