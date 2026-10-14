@@ -1,11 +1,12 @@
 /**
- * Idempotent migration for Early-start $25 (Command Center → Early starts):
- *  1. fc_early_start_decisions — Traffic's decisions (the app also creates it
- *     lazily; run this so the first request does not need DDL rights).
+ * Idempotent migration for Early Job $25 (spec 2026-10-14):
+ *  1. fc_detailing_jobs.early_job (BIT NULL) + early_job_source (VARCHAR(10));
+ *     fc_early_start_decisions created or upgraded (nullable mobile_user_id,
+ *     event_at, index on job_id). Backfills nothing — only jobs saved after
+ *     deploy get tagged.
  *  2. Grants the sensitive action detailing::authorize-early-start to
- *     traffic_controller only (user decision 2026-10-13; super_admin always
- *     passes). Removes a branch_manager grant an earlier version of this
- *     script may have written.
+ *     traffic_controller only (super_admin always passes). Removes a
+ *     branch_manager grant an earlier version of this script may have written.
  *
  * Run: npx tsx scripts/add-early-start-decisions.ts
  */
@@ -13,7 +14,7 @@ import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 dotenv.config({ path: '.env' });
 import { getPool, sql } from '../src/lib/db';
-import { EARLY_START_TABLE_DDL } from '../src/server/claims/earlyStartStore';
+import { EARLY_JOB_DDL } from '../src/server/claims/earlyJobStore';
 
 const GRANT_ROLES = ['traffic_controller'];
 const REVOKE_ROLES = ['branch_manager'];
@@ -21,8 +22,8 @@ const FIELD = '__action__:authorize-early-start';
 
 async function main() {
   const pool = await getPool();
-  await pool.request().query(EARLY_START_TABLE_DDL);
-  console.log('[migrate] fc_early_start_decisions ensured');
+  for (const statement of EARLY_JOB_DDL) await pool.request().query(statement);
+  console.log('[migrate] Early Job columns + fc_early_start_decisions ensured');
 
   for (const role of GRANT_ROLES) {
     await pool.request()
