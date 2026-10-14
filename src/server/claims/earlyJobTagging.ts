@@ -11,6 +11,8 @@ import type { ClaimExecutor } from './projectRunnerClaim';
 import { hasEarlyJobSchema, insertEarlyJobLog, readEarlyJob, setEarlyJobTag } from './earlyJobStore';
 import { logEarlyJobHistory } from './earlyJobHistory';
 
+const SETTLED = new Set<string>(['ON_TIME', 'LATE', 'RESTORED']);
+
 export async function applyAutoTag(
   executor: ClaimExecutor,
   jobId: string,
@@ -26,7 +28,11 @@ export async function applyAutoTag(
     status: row.status,
     earlyJob: row.earlyJob,
     source: row.source,
-    anyVisitStarted: pairs.some((p) => Boolean(p.startedAt || p.departedAt)),
+    // Started = a pair is stamped, or the log already settled the $25 (a planner
+    // clearing the stamps must not let a Job Time edit untag a settled job).
+    anyVisitStarted:
+      pairs.some((p) => Boolean(p.startedAt || p.departedAt)) ||
+      SETTLED.has(row.latest?.decision ?? ''),
   });
   if (!decision) return null;
   const tagged = decision === 'TAG';

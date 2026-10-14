@@ -73,6 +73,25 @@ describe('applyAutoTag', () => {
     expect(m.setEarlyJobTag).not.toHaveBeenCalled();
   });
 
+  it('leaves a settled job alone even when the planner cleared the visit stamps', async () => {
+    for (const decision of ['ON_TIME', 'LATE', 'RESTORED']) {
+      m.readEarlyJob.mockResolvedValue(row({
+        jobTime: '10:00', earlyJob: true, source: 'AUTO',
+        latest: { decision, mobileUserId: 'mu-1', note: null, decidedBy: null, decidedAt: null, eventAt: null },
+      }));
+      expect(await applyAutoTag(exec, 'job-1', actor)).toBeNull();
+    }
+    expect(m.setEarlyJobTag).not.toHaveBeenCalled();
+  });
+
+  it('still untags a settled job once it is cancelled (R6)', async () => {
+    m.readEarlyJob.mockResolvedValue(row({
+      status: 'CANCELLED', earlyJob: true, source: 'AUTO',
+      latest: { decision: 'ON_TIME', mobileUserId: 'mu-1', note: null, decidedBy: null, decidedAt: null, eventAt: null },
+    }));
+    expect(await applyAutoTag(exec, 'job-1', actor)).toMatchObject({ log: 'UNTAGGED' });
+  });
+
   it('is a no-op before the migration ran', async () => {
     m.hasEarlyJobSchema.mockResolvedValue(false);
     expect(await applyAutoTag(exec, 'job-1', actor)).toBeNull();
