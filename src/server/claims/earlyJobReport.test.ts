@@ -49,10 +49,24 @@ describe('earlyJobPaysForReport', () => {
     expect(m.readEarlyJob).toHaveBeenCalledWith(expect.anything(), 'job-1', { lock: true });
   });
 
-  it('binds to the pair CCR even when the log row has no mobile user', async () => {
-    m.readEarlyJob.mockResolvedValue(row({ latest: latest('ON_TIME', null) }));
+  it('follows the CCR who departed: reassigned after ON_TIME, the new holder is stripped and the departed CCR keeps it', async () => {
+    const reassigned = [{ ...AHMAD, ccr: 'Siti', ccrEmail: 'siti@x.com' }];
+    m.readEarlyJob.mockResolvedValue(row({}, reassigned));
+    expect(await earlyJobPaysForReport(executor().exec, 'job-1', { visitSeq: 1, mobileUserId: 'mu-2', email: 'siti@x.com' })).toBe(false);
     expect(await earlyJobPaysForReport(executor().exec, 'job-1', who)).toBe(true);
-    expect(await earlyJobPaysForReport(executor().exec, 'job-1', { ...who, email: 'siti@x.com' })).toBe(false);
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('RESTORED') }, reassigned));
+    expect(await earlyJobPaysForReport(executor().exec, 'job-1', { visitSeq: 1, mobileUserId: 'mu-2', email: 'siti@x.com' })).toBe(false);
+    expect(await earlyJobPaysForReport(executor().exec, 'job-1', who)).toBe(true);
+  });
+
+  it('a legacy submit (no visitSeq) by a CCR who no longer holds the pair is stripped', async () => {
+    m.readEarlyJob.mockResolvedValue(row({}, [{ ...AHMAD, ccr: 'Siti', ccrEmail: 'siti@x.com' }]));
+    expect(await earlyJobPaysForReport(executor().exec, 'job-1', { ...who, visitSeq: null })).toBe(false);
+  });
+
+  it('strips when a paying log row names no CCR (cannot prove who departed)', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('ON_TIME', null) }));
+    expect(await earlyJobPaysForReport(executor().exec, 'job-1', who)).toBe(false);
   });
 
   it('does not pay SCHEDULED, LATE or a cancelled job', async () => {
@@ -106,16 +120,17 @@ describe('earlyJobPaysForReport', () => {
 });
 
 describe('findEarlyReport', () => {
-  const early = { seq: 1, ccrEmail: 'Ahmad@x.com', ownPairs: 1, startedAt: null, completedAt: null };
+  const early = { seq: 1, ccrEmail: 'Ahmad@x.com', mobileUserId: 'mu-1', ownPairs: 1, startedAt: null, completedAt: null };
   const hit = { id: 'rep-1', number_of_detail: 2, major_job_claim: '25', mobile_user_id: 'mu-1', email: 'ahmad@x.com', full_name: 'Ahmad' };
 
   it("only looks at the early CCR's report: joined to mobile_users by e-mail, early seq first, NULL seq only for a single-pair CCR", async () => {
     const { exec, inputs, sql } = executor([hit]);
     const found = await findEarlyReport(exec, 'job-1', early);
     expect(found).toMatchObject({ reportId: 'rep-1', numberOfDetail: 2, tier: '25', mobileUserId: 'mu-1' });
-    expect(inputs).toMatchObject({ job_id: 'job-1', seq: 1, email: 'ahmad@x.com', single: 1 });
+    expect(inputs).toMatchObject({ job_id: 'job-1', seq: 1, mu: 'mu-1', email: 'ahmad@x.com', single: 1 });
     const q = sql();
     expect(q).toMatch(/INNER JOIN mobile_users mu/);
+    expect(q).toMatch(/dr\.mobile_user_id = @mu/);
     expect(q).toMatch(/LOWER\(mu\.email\) = @email/);
     expect(q).toMatch(/dr\.visit_seq = @seq/);
     expect(q).toMatch(/@single = 1 AND dr\.visit_seq IS NULL/);
@@ -129,9 +144,16 @@ describe('findEarlyReport', () => {
     expect(inputs.single).toBe(0);
   });
 
+  it('falls back to the e-mail only when the departed CCR id is unknown', async () => {
+    const { exec, inputs } = executor([hit]);
+    await findEarlyReport(exec, 'job-1', { ...early, mobileUserId: null });
+    expect(inputs.mu).toBeNull();
+    expect(inputs.email).toBe('ahmad@x.com');
+  });
+
   it('returns null without querying when the early pair has no CCR', async () => {
     const { exec, sql } = executor([hit]);
-    expect(await findEarlyReport(exec, 'job-1', { ...early, ccrEmail: null, ownPairs: 0 })).toBeNull();
+    expect(await findEarlyReport(exec, 'job-1', { ...early, ccrEmail: null, mobileUserId: null, ownPairs: 0 })).toBeNull();
     expect(sql()).toBe('');
   });
 });

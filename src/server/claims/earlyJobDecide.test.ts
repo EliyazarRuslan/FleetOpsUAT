@@ -56,6 +56,7 @@ beforeEach(() => {
   m.hasEarlyJobSchema.mockResolvedValue(true);
   m.capConflict.mockResolvedValue(null);
   m.findEarlyReport.mockResolvedValue(null);
+  m.mobileUserIdByEmail.mockResolvedValue('mu-1');
   m.resolveVisitEligibility.mockResolvedValue({ allowed: null });
   m.runAmendment.mockResolvedValue({ newId: 'rep-2', target: { id: 'rep-1' } });
   m.commit.mockResolvedValue(undefined);
@@ -102,7 +103,15 @@ describe('decideEarlyJob', () => {
   it('looks for the report of the early pair CCR, not any report on the job', async () => {
     m.readEarlyJob.mockResolvedValue(row({ latest: latest('LATE') }, { departedAt: sgIso('08:41') }));
     await decide('RESTORE', 'Traffic jam on PIE');
-    expect(m.findEarlyReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ seq: 1, ccrEmail: 'ahmad@x.com', ownPairs: 1 }));
+    expect(m.findEarlyReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ seq: 1, ccrEmail: 'ahmad@x.com', mobileUserId: 'mu-1', ownPairs: 1 }));
+  });
+
+  it('RESTORE after a reassignment looks for the departed CCR\'s report, not the new holder\'s', async () => {
+    m.readEarlyJob.mockResolvedValue(row({ latest: latest('LATE', 'mu-1') }, { ccr: 'Siti', ccrEmail: 'siti@x.com', departedAt: sgIso('08:41') }));
+    m.mobileUserIdByEmail.mockResolvedValue('mu-2');
+    await decide('RESTORE', 'Traffic jam on PIE');
+    expect(m.findEarlyReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ mobileUserId: 'mu-1', ownPairs: 0 }));
+    expect(m.lockCcrDay).toHaveBeenCalledWith(expect.anything(), 'mu-1', '2026-10-14');
   });
 
   it('untag hands back the tier the rule still owes ($25 -> $12)', async () => {

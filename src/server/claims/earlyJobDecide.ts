@@ -18,7 +18,7 @@ import type { ClaimExecutor } from './projectRunnerClaim';
 import { resolveVisitEligibility } from './visitEligibility';
 import { hasEarlyJobSchema, insertEarlyJobLog, mobileUserIdByEmail, readEarlyJob, setEarlyJobTag } from './earlyJobStore';
 import { capConflict, EarlyJobError, lockCcrDay } from './earlyJobCap';
-import { findEarlyReport, type EarlyReport } from './earlyJobReport';
+import { findEarlyReport, type EarlyReport, type EarlyReportTarget } from './earlyJobReport';
 import { earlyVisitOf, type EarlyVisit } from './earlyJobVisit';
 import { sgDateString } from '@/lib/sgTime';
 import { toEarlyJobItem, type EarlyJobItem } from './earlyJobList';
@@ -70,6 +70,13 @@ async function ccrIdOf(executor: ClaimExecutor, item: EarlyJobItem, action: Earl
   return item.mobileUserId ?? byEmail();
 }
 
+/** The report to amend is the departed CCR's, even if the visit was reassigned; a legacy NULL-seq report is attributable only while that CCR still holds the pair. */
+async function reportTarget(executor: ClaimExecutor, early: EarlyVisit, ccrId: string | null): Promise<EarlyReportTarget> {
+  const holder = early.ccrEmail ? (await mobileUserIdByEmail(executor, early.ccrEmail)) ?? null : null;
+  const sameCcr = !ccrId || holder === ccrId;
+  return { ...early, mobileUserId: ccrId ?? holder, ownPairs: sameCcr ? early.ownPairs : 0 };
+}
+
 async function assertCap(executor: ClaimExecutor, item: EarlyJobItem, ccrId: string | null): Promise<void> {
   if (!ccrId) return;
   await lockCcrDay(executor, ccrId, item.jobDate);
@@ -118,7 +125,7 @@ async function applyDecision(executor: ClaimExecutor, input: DecideEarlyJobInput
   const ccrId = await ccrIdOf(executor, item, input.action);
   if (earlyJobPays(step.to)) await assertCap(executor, item, ccrId);
   const early = earlyVisitOf(row);
-  const report = early ? await findEarlyReport(executor, item.jobId, early) : null;
+  const report = early ? await findEarlyReport(executor, item.jobId, await reportTarget(executor, early, ccrId)) : null;
   const amended = await amendIfFiled(executor, item, step.to, report, early, input);
   if (input.action !== 'RESTORE') await setEarlyJobTag(executor, item.jobId, input.action === 'RETAG', 'TRAFFIC');
   await insertEarlyJobLog(executor, {
