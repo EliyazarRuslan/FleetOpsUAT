@@ -28,7 +28,7 @@ import { useJobDeepLink } from './_lib/useJobDeepLink';
 import { findBoardJob } from './_lib/findBoardJob';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
-import EarlyStartsSection from './_components/early-starts/EarlyStartsSection';
+import EarlyJobsSection from './_components/early-jobs/EarlyJobsSection';
 import { isBoardResponse } from './_lib/laneReorderCache';
 import SlotTablePanel from './_components/SlotTablePanel';
 import RosterTodayButton from '@/components/command-center/RosterTodayButton';
@@ -302,7 +302,7 @@ function CommandCenterPageInner() {
       )}
 
       {/* Traffic: CCR visits started before 08:30 awaiting the $25 decision. */}
-      <EarlyStartsSection date={date} canDecide={canDo('authorize-early-start')} />
+      <EarlyJobsSection date={date} canDecide={canDo('authorize-early-start')} />
 
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />

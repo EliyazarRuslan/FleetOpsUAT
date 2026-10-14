@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
-import type { EarlyJobAction } from '@/lib/claims/earlyStart';
+import { EARLY_JOB_AMOUNT, EARLY_JOB_CUTOFF, EARLY_JOB_TAG_LIMIT, type EarlyJobAction } from '@/lib/claims/earlyStart';
 import type { EarlyJobItem } from '@/server/claims/earlyJobList';
 
 export type { EarlyJobItem };
@@ -32,8 +32,15 @@ async function fetchList(f: Filter): Promise<EarlyJobList> {
   const qs = 'date' in f ? `date=${encodeURIComponent(f.date)}` : `jobId=${encodeURIComponent(f.jobId)}`;
   const res = await fetch(`/api/detailing/early-starts?${qs}`);
   if (!res.ok) throw await errorOf(res, 'Failed to load early jobs');
-  const json = (await res.json()) as { data: EarlyJobList };
-  return json.data;
+  const json = (await res.json()) as { data?: Partial<EarlyJobList> | null };
+  const data = json.data ?? {};
+  // Never trust the shape: a missing list renders as "no early jobs", not a crash.
+  return {
+    cutoff: data.cutoff ?? EARLY_JOB_CUTOFF,
+    tagLimit: data.tagLimit ?? EARLY_JOB_TAG_LIMIT,
+    amount: data.amount ?? EARLY_JOB_AMOUNT,
+    items: Array.isArray(data.items) ? data.items : [],
+  };
 }
 
 export function useEarlyJobs(filter: Filter, enabled = true) {

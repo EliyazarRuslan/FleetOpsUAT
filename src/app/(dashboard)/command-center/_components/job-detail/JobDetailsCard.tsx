@@ -7,6 +7,7 @@ import { s } from '../../_lib/constants';
 import { workshopScopesKey } from '../../_lib/workshopScopes';
 import WorkshopScopeEditor from '../WorkshopScopeEditor';
 import FieldRow from '../FieldRow';
+import EarlyJobToggle from '../early-jobs/EarlyJobToggle';
 import FailedHistory from './FailedHistory';
 import LookupEditCell from './LookupEditCell';
 import CurrentMileageCell from './CurrentMileageCell';
@@ -62,7 +63,14 @@ export default function JobDetailsCard({
         <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" variant="box" disabled={!canEdit('username')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" variant="box" disabled={!canEdit('contactNumber')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" variant="box" disabled={!canEdit('vehicleModel')} onSave={handleSave} /></FieldRow>
-        <FieldRow label="Job Time"><TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" variant="box" disabled={!canEdit('jobTime')} onSave={handleSave} /></FieldRow>
+        <FieldRow label="Job Time">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" variant="box" disabled={!canEdit('jobTime')} onSave={handleSave} />
+            </div>
+            <EarlyJobToggle jobId={j.id} />
+          </div>
+        </FieldRow>
         <FieldRow label="Attended By">
           <span className="text-xs text-neutral-700">
             {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
