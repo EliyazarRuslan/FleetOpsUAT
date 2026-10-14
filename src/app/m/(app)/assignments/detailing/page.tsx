@@ -55,6 +55,9 @@ import { sendDetailingReport } from './_lib/sendDetailingReport';
 import { deriveDetailingView } from './_lib/detailingView';
 import VisitActionArea from './_components/DetailingActionBar';
 import DetailingFormBody from './_components/DetailingFormBody';
+import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
+import { useVisitDepart } from './_lib/useEarlyJobDepart';
+import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
 // ── Page component ────────────────────────────────────────────────────────────
 
@@ -127,6 +130,8 @@ export default function DetailingFormPage() {
   const [workshopPairs, setWorkshopPairs] = useState<MobileWorkshopPair[]>([]);
   // Planner replacement decision — 'NONE' hides the replacement fields.
   const [replacementDecision, setReplacementDecision] = useState<string | null>(null);
+  // Early Job $25 view from the cached card — the claim query refreshes it.
+  const [cardEarlyJob, setCardEarlyJob] = useState<EarlyJobView | null>(null);
   // Per-visit Start state — null when the caller has no outstanding pair
   // (legacy jobs fall back to the job-level attendedBy gate).
   const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
@@ -257,6 +262,7 @@ export default function DetailingFormPage() {
     setScopeCompleted(card.assignedScopeCompleted ?? false);
     setWorkshopPairs(card.workshopPairs ?? []);
     setReplacementDecision(card.replacementDecision ?? null);
+    setCardEarlyJob(card.earlyJob ?? null);
     setVisitStarted(card.visitStarted ?? null);
     hydrateMileage(card);
     setReplacementCard(pickReplacementCard(card));
@@ -365,7 +371,11 @@ export default function DetailingFormPage() {
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
-    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode,
+    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode, unstarted: notStarted, fallbackEarlyJob: cardEarlyJob,
+  });
+  // Depart (Early Job $25) — never on the recovery lane (SRT) or in review.
+  const early = useVisitDepart({
+    assignmentId, visitSeq: currentVisitPair?.seq, isRecoveryLane, reviewMode, notStarted, eligibility: claimEligibility,
   });
 
   /** Detach a saved photo/video from this job (wrong file). Server strips it
@@ -510,13 +520,15 @@ export default function DetailingFormPage() {
   // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- handleStart's post-await setState calls are shared with the manual Start button; the once-per-load ref guard plus handleStart's own `starting` guard make the effect fire exactly once, and a post-unmount setState is a React no-op here
   useEffect(() => {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
-    if (leadCheckPending || suppressAutoStart) return;
+    if (leadCheckPending || suppressAutoStart || early.startPending) return;
     autoStartAttempted.current = true;
+    // An undeparted scheduled Early Job: the CCR sees Depart first, then Starts by hand.
+    if (early.holdsStart) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- handleStart's synchronous `starting` flag is the manual Start button's own guard; this effect is the auto-start trigger (or Start-sheet opener), fired once per load
     openStart();
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- handleStart is stable in behavior (guards on `starting`); the effect must fire exactly once when an unstarted visit finishes prefill
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired]);
+  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired, early.holdsStart, early.startPending]);
 
   // Selected Additional Major Job Claim, sent with Completed Job / Return so
   // the auto-claim (which only stores the $2 detail allowance) also records
@@ -833,6 +845,8 @@ export default function DetailingFormPage() {
     outcome: vehicleOutcome,
     photos,
     checklistPicks: checklist.checklist,
+    early,
+    claimEligibility,
   });
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
@@ -857,6 +871,7 @@ export default function DetailingFormPage() {
       <form onSubmit={submitGuarded} className="flex-1 overflow-y-auto pb-32" noValidate>
         <DetailingFormBody
           notices={{ prefillError, scopeSubmitted, reviewMode }}
+          departResult={<DepartResult early={early} started={!notStarted} />}
           header={{ identity: view.identity, sharing: { attended: Boolean(attendedBy), active: locationActive, denied: locationDenied } }}
           sections={view.sections}
           amendPrompt={<AmendClaimPrompt amend={amend} />}
@@ -888,10 +903,11 @@ export default function DetailingFormPage() {
         reviewMode={reviewMode}
         plan={view.plan}
         openRental={openRentalVisit}
-        busy={{ saving, submitting, scopeCompleting, starting, ...milestones.busy }}
+        busy={{ saving, submitting, scopeCompleting, starting, departing: early.departing, ...milestones.busy }}
         feedback={{ submitError, offlineFlash, savedFlash, requiredHint: view.requiredHint }}
         handlers={{
           onReopen: milestones.handleReopen,
+          onDepart: early.depart,
           onStart: openStart,
           onCollected: guardCustomer(() => void milestones.handleCollected()),
           onDelivered: guardReplacementDelivery(() => void milestones.handleDelivered()),
@@ -901,6 +917,7 @@ export default function DetailingFormPage() {
           onSave: handleSave,
           onFailed: milestones.handleFailedJob,
         }}
+        departStatus={<DepartStatus early={early} started={!notStarted} />}
       />
 
       <StartVehiclePicker

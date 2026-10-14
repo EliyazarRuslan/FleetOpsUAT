@@ -19,6 +19,7 @@ const KIND_LABELS: Record<string, string> = {
   'recovery-create': 'New recovery job',
   'job-check-in': 'Check-in',
   'job-start': 'Start job',
+  'job-depart': 'Depart',
   'vehicle-reading': 'Dashboard check',
 };
 
@@ -97,7 +98,8 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
       return { label, target: join([point ? `replacement ${point}` : null, job ? `job ${job}` : null]) };
     }
     case 'job-check-in':
-    case 'job-start': {
+    case 'job-start':
+    case 'job-depart': {
       // The job id lives in the url (start may also carry a dashboard check).
       const job = jobFromUrl(item.url);
       return { label, target: job ? `job ${job}` : '' };

@@ -37,6 +37,8 @@ type PhotosProps = Omit<ComponentProps<typeof PhotosSection>, 'locked' | 'hasRep
 
 interface DetailingFormBodyProps {
   notices: ComponentProps<typeof FormNotices>;
+  /** Early Job Depart verdict once the visit is started (null before Start). */
+  departResult?: ReactNode;
   header: ComponentProps<typeof DetailingVisitHeader>;
   sections: Record<DetailingSectionId, SectionView>;
   amendPrompt: ReactNode;
@@ -69,6 +71,7 @@ export default function DetailingFormBody(p: DetailingFormBodyProps) {
     <div className="mx-auto flex max-w-lg flex-col gap-3 px-4 py-4">
       <DetailingVisitHeader {...p.header} />
       <FormNotices {...p.notices} />
+      {p.departResult}
       <SectionJumpList sections={jumpTargets} />
       <JobSection
         form={form}

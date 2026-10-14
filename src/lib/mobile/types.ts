@@ -6,6 +6,8 @@
  * the route handlers under `src/app/api/mobile/`.
  */
 
+import type { EarlyJobView } from '@/lib/claims/earlyStart';
+
 export interface ApiEnvelope<T> {
   success: boolean;
   data?: T;
@@ -163,6 +165,8 @@ export interface DetailingCard {
   visitReturned?: boolean | null;
   /** Delivered pressed on the caller's current visit (null = no outstanding pair). */
   visitDelivered?: boolean | null;
+  /** Early Job $25 for this CCR's visit — badge, Depart button, locked $25. */
+  earlyJob?: EarlyJobView | null;
 }
 
 /** One workshop & job scope pair, trimmed for the mobile form display. */

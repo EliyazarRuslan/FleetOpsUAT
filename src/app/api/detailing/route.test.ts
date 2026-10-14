@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   sgMinutesOfDay: vi.fn(),
   recordFailedVisit: vi.fn(),
   ensureLaneRankColumn: vi.fn(async () => true),
+  autoTagAfterSave: vi.fn(async () => {}),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -49,6 +50,7 @@ vi.mock('@/server/detailing/laneRankColumn', () => ({
   ensureLaneRankColumn: m.ensureLaneRankColumn,
   laneRankColumnKnown: () => true,
 }));
+vi.mock('@/server/claims/earlyJobTagging', () => ({ autoTagAfterSave: m.autoTagAfterSave }));
 vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: m.syncDetailingToWorkshop }));
 vi.mock('@/server/events', () => ({
   pushDetailingAdded: m.pushDetailingAdded,
@@ -1004,5 +1006,125 @@ describe('PATCH /api/detailing — slot run order on move', () => {
     m.getReadPool.mockResolvedValue(pool);
     await GET(new NextRequest(`http://localhost/api/detailing?date=${FUTURE_DATE}`));
     expect(pool.sent[0].q).toMatch(/j\.slot_order, j\.created_at, j\.id\s*$/);
+  });
+});
+
+describe('PATCH /api/detailing — Depart stamp survives a planner edit', () => {
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('keeps the stored departedAt / departedBy / departReportedAt back with the pairs', async () => {
+    const written: unknown[] = [];
+    const pairs = [{
+      seq: 1, workshop: 'GBS', scope: 'Servicing', ccr: 'Ahmad', ccrEmail: 'ahmad@x.com',
+      departedAt: '2026-10-14T00:12:00.000Z', departedBy: 'Ahmad',
+      departReportedAt: '2026-10-14T00:05:00.000Z',
+    }];
+    const gateRow = { workshop_scopes: JSON.stringify(pairs), replacement_decision: 'NONE', replacement_vehicle: null, status: 'IN_PROGRESS' };
+    m.getPool.mockResolvedValue({
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((_n: string, _t: unknown, v: unknown) => { written.push(v); return c; }),
+          query: vi.fn(async () => ({ recordset: [gateRow] })),
+        };
+        return c;
+      }),
+    });
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify(pairs) }));
+    expect(res.status).toBe(200);
+    const json = String(written.find((v) => typeof v === 'string' && v.includes('"departedAt"')));
+    expect(json).toContain('"departedAt":"2026-10-14T00:12:00.000Z"');
+    expect(json).toContain('"departedBy":"Ahmad"');
+    expect(json).toContain('"departReportedAt":"2026-10-14T00:05:00.000Z"');
+  });
+});
+
+describe('Early Job auto-tag hooks', () => {
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('runs after a job is created', async () => {
+    m.getPool.mockResolvedValue(makePool([[], [{ cnt: 0 }], [{ next_order: 1 }], []]));
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: '0930', vehicleNumber: 'SBA1234X', jobTime: '08:45' }));
+    expect(res.status).toBe(201);
+    const { data } = await res.json();
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith(data.id, { userId: 1, email: 'u@x.com' });
+  });
+
+  it('runs when Job Time, date, slot or status changes', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    expect((await PATCH(patchReq({ id: 'job-1', jobTime: '08:45' }))).status).toBe(200);
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith('job-1', { userId: 1, email: 'u@x.com' });
+  });
+
+  it('skips unrelated edits', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    await PATCH(patchReq({ id: 'job-1', remarks: 'call first' }));
+    expect(m.autoTagAfterSave).not.toHaveBeenCalled();
+  });
+
+  it('runs after a cancel so the job loses its tag (R6)', async () => {
+    m.getPool.mockResolvedValue(makePool([[{ rows: 1 }]]));
+    const res = await DELETE(new NextRequest('http://localhost/api/detailing', {
+      method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'job-1' }),
+    }));
+    expect(res.status).toBe(200);
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith('job-1', { userId: 1, email: 'u@x.com' });
+  });
+});
+
+describe('PATCH /api/detailing — the Depart stamp is server-owned', () => {
+  const STAMP = { departedAt: '2026-10-14T00:10:00.000Z', departedBy: 'Ravi Kumar', departReportedAt: '2026-10-14T00:05:00.000Z' };
+  const PAIR = { seq: 1, workshop: 'Ubi', scope: 'Polish', ccr: 'Ravi Kumar', ccrEmail: 'ravi@x.com' };
+
+  /** Pool: first query answers the gate SELECT; every bound value is recorded. */
+  function recordingPool(storedScopes: string) {
+    const values: unknown[] = [];
+    let first = true;
+    const pool = {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((_n: string, _t: unknown, v: unknown) => { values.push(v); return c; }),
+          query: vi.fn(async () => {
+            if (first) { first = false; return { recordset: [{ workshop_scopes: storedScopes, replacement_decision: 'NONE', replacement_vehicle: null, status: 'IN_PROGRESS' }] }; }
+            return { recordset: [] };
+          }),
+        };
+        return c;
+      }),
+    };
+    return { pool, values };
+  }
+  const savedScopes = (values: unknown[]) =>
+    JSON.parse(String(values.find((v) => typeof v === 'string' && v.startsWith('[{')))) as Record<string, unknown>[];
+
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('keeps the stored stamp and ignores a client-forged one', async () => {
+    const { pool, values } = recordingPool(JSON.stringify([{ ...PAIR, ...STAMP }]));
+    m.getPool.mockResolvedValue(pool);
+    const forged = { ...PAIR, scope: 'Polish+Wax', departedAt: '2026-10-14T00:01:00.000Z', departedBy: 'me', departReportedAt: '2026-10-14T00:00:00.000Z' };
+    expect((await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify([forged]) }))).status).toBe(200);
+    expect(savedScopes(values)[0]).toMatchObject({ scope: 'Polish+Wax', ...STAMP });
+  });
+
+  it('restores a stamp the client dropped, and adds none to a new pair', async () => {
+    const { pool, values } = recordingPool(JSON.stringify([{ ...PAIR, ...STAMP }]));
+    m.getPool.mockResolvedValue(pool);
+    const edit = [{ ...PAIR }, { seq: 2, workshop: 'Ubi', scope: 'New', departedAt: '2026-10-14T00:01:00.000Z' }];
+    await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify(edit) }));
+    const saved = savedScopes(values);
+    expect(saved[0]).toMatchObject(STAMP);
+    expect(saved[1]).not.toHaveProperty('departedAt');
   });
 });

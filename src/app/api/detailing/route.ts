@@ -19,6 +19,8 @@ import { recordJobMove } from '@/server/detailing/carryForward';
 import { SLOT_ORDER_BY, slotOrderOnMoveClause } from '@/server/detailing/slotOrder';
 import { READY_RETURN_SECTION_WHERE, laneRankOnMoveClause } from '@/server/detailing/laneOrder';
 import { ensureLaneRankColumn } from '@/server/detailing/laneRankColumn';
+import { keepServerDepartStamps } from '@/server/claims/earlyJobStamps';
+import { autoTagAfterSave } from '@/server/claims/earlyJobTagging';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/lib/rentalState';
 import { DUPLICATE_COPY_COLUMNS, duplicateDate, isDuplicateTarget, loadDuplicateSource } from '@/server/detailing/duplicateJob';
@@ -311,6 +313,9 @@ export async function GET(request: NextRequest) {
 }
 
 // PATCH — update any field on a detailing job
+/** Edits that can change whether a job is an Early Job (Job Time <= 09:15, R1, R6). */
+const EARLY_JOB_FIELDS = ['jobTime', 'jobDate', 'timeSlot', 'status'] as const;
+
 const EDITABLE_FIELDS: Record<string, string> = {
   jobType: 'job_type', pitstopOrderId: 'pitstop_order_id', jobPic: 'job_pic',
   username: 'username', contactNumber: 'contact_number', vehicleNumber: 'vehicle_number',
@@ -459,6 +464,11 @@ interface WorkshopScopePairJson {
    *  edits; written by /api/mobile/assignments/[id]/start. */
   startedAt?: string;
   startedBy?: string;
+  /** Mobile Depart stamp (Early Job) — preserved through planner edits;
+   *  written by /api/mobile/assignments/[id]/depart. */
+  departedAt?: string;
+  departedBy?: string;
+  departReportedAt?: string;
   /** Dispatch + collection + completion stamps for the visit (ISO) —
    *  preserved through planner edits. */
   dispatchedAt?: string;
@@ -546,6 +556,9 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     };
     const startedAt = isoOrEmpty(rec.startedAt);
     const startedBy = String(rec.startedBy ?? '').trim().slice(0, 100);
+    const departedAt = isoOrEmpty(rec.departedAt);
+    const departedBy = String(rec.departedBy ?? '').trim().slice(0, 100);
+    const departReportedAt = isoOrEmpty(rec.departReportedAt);
     const dispatchedAt = isoOrEmpty(rec.dispatchedAt);
     const collectedAt = isoOrEmpty(rec.collectedAt);
     const collectedBy = String(rec.collectedBy ?? '').trim().slice(0, 100);
@@ -591,6 +604,9 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         ...(failures.length ? { failures } : {}),
         ...(startedAt ? { startedAt } : {}),
         ...(startedBy ? { startedBy } : {}),
+        ...(departedAt ? { departedAt } : {}),
+        ...(departedBy ? { departedBy } : {}),
+        ...(departReportedAt ? { departReportedAt } : {}),
         ...(dispatchedAt ? { dispatchedAt } : {}),
         ...(collectedAt ? { collectedAt } : {}),
         ...(collectedBy ? { collectedBy } : {}),
@@ -733,8 +749,8 @@ export async function PATCH(request: NextRequest) {
     // major job claim once the write lands (spec 2026-09-29).
     let addedFailures: ReturnType<typeof newFailureEntries> = [];
     if ('workshopScopes' in fields) {
-      const pairs = parseWorkshopScopes(fields.workshopScopes);
-      if (pairs === null) {
+      const parsedPairs = parseWorkshopScopes(fields.workshopScopes);
+      if (parsedPairs === null) {
         return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
       }
       // A job whose replacement decision is YES holds every CCR handoff until
@@ -747,6 +763,11 @@ export async function PATCH(request: NextRequest) {
           FROM fc_detailing_jobs WHERE id = @gid
         `);
       const gateRow = gateRes.recordset[0];
+      // The Depart stamp is server-owned: keep what is stored, ignore the client's.
+      const pairs = keepServerDepartStamps(
+        parsedPairs,
+        parseWorkshopScopes(gateRow?.workshop_scopes ?? null) ?? [],
+      );
       addedFailures = newFailureEntries(
         normalizeWorkshopScopes(gateRow?.workshop_scopes ?? null),
         normalizeWorkshopScopes(JSON.stringify(pairs)),
@@ -1057,6 +1078,10 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    if (EARLY_JOB_FIELDS.some((k) => k in fields)) {
+      await autoTagAfterSave(id, { userId: user.userId, email: user.email });
+    }
+
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
@@ -1100,6 +1125,9 @@ export async function DELETE(request: NextRequest) {
       { status: 'CANCELLED' },
       EDITABLE_FIELDS,
     ).catch((e) => console.error('[detailing DELETE] audit failed:', e));
+
+    // A cancelled job earns no $25 (R6) — drop the tag.
+    await autoTagAfterSave(id, { userId: user.userId, email: user.email });
 
     return NextResponse.json({ success: true });
   } catch (err) {
@@ -1159,10 +1187,12 @@ export async function POST(request: NextRequest) {
     // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
     // single-value columns — same contract as PATCH.
     if ('workshopScopes' in fields) {
-      const pairs = parseWorkshopScopes(fields.workshopScopes);
-      if (pairs === null) {
+      const parsedPairs = parseWorkshopScopes(fields.workshopScopes);
+      if (parsedPairs === null) {
         return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
       }
+      // A new job has no Depart yet — only the Depart endpoint writes the stamp.
+      const pairs = keepServerDepartStamps(parsedPairs, []);
       fields.workshopScopes = pairs.length ? JSON.stringify(pairs) : '';
       if (!('sendToWorkshop' in fields) || !fields.sendToWorkshop) {
         fields.sendToWorkshop = pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ');
@@ -1317,6 +1347,9 @@ export async function POST(request: NextRequest) {
     } catch (histErr) {
       console.error('[detailing POST] job-created history row failed:', histErr);
     }
+
+    // Early Job $25: Job Time up to 09:15 tags the job (best-effort).
+    await autoTagAfterSave(id, { userId: user.userId, email: user.email });
 
     // Breakdown lane: the board renders breakdowns from breakdown_cases (the
     // red panel + Recoveries page), not from the detailing lane — replicate

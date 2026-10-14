@@ -16,11 +16,11 @@ const input: NextActionInput = {
   readingRequired: false, submitToWorkshop: false,
 };
 const idle: ActionBusy = {
-  saving: false, submitting: false, scopeCompleting: false, starting: false, collecting: false,
+  saving: false, submitting: false, scopeCompleting: false, starting: false, departing: false, collecting: false,
   returning: false, delivering: false, failing: false, reopening: false,
 };
 const handlers = (): ActionHandlers => ({
-  onReopen: vi.fn(), onStart: vi.fn(), onCollected: vi.fn(), onDelivered: vi.fn(), onReturn: vi.fn(),
+  onReopen: vi.fn(), onDepart: vi.fn(), onStart: vi.fn(), onCollected: vi.fn(), onDelivered: vi.fn(), onReturn: vi.fn(),
   onScopeCompleted: vi.fn(), onSubmit: vi.fn(), onSave: vi.fn(), onFailed: vi.fn(),
 });
 const feedback = { submitError: '', offlineFlash: false, savedFlash: false, requiredHint: null };
@@ -88,5 +88,18 @@ describe('VisitActionArea', () => {
     renderBar({ openRental: true });
     expect(screen.getByRole('button', { name: 'Delivered' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Failed Job' })).toBeInTheDocument();
+  });
+
+  it('an undeparted Early Job leads with Depart; Start stays reachable as a chip', () => {
+    const h = renderBar({
+      notStarted: true, manualStart: true, readingRequired: true,
+      depart: { available: true, leads: true, open: true, opensAt: '07:00' },
+    });
+    expect(screen.getByRole('button', { name: 'Depart' })).toBeEnabled();
+    expect(screen.getByText(ACTION_EFFECT.depart)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Depart' }));
+    expect(h.onDepart).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Start Job' }));
+    expect(h.onStart).toHaveBeenCalledOnce();
   });
 });

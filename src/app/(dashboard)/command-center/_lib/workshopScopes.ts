@@ -51,6 +51,13 @@ export interface WorkshopScopePair {
   startedAt?: string;
   /** Who pressed Start on this visit. */
   startedBy?: string;
+  /** CCR tapped Depart for this visit (ISO) — the Early Job on-time check.
+   *  Always the server clock. Reset with the other live flags on reassignment. */
+  departedAt?: string;
+  /** Who tapped Depart. */
+  departedBy?: string;
+  /** Phone's own tap time (ISO) when Depart was queued offline and replayed. */
+  departReportedAt?: string;
   /** When the visit was dispatched to its CCR (ISO) — stamped on assignment. */
   dispatchedAt?: string;
   /** CCR collected the vehicle on this visit (ISO) — mobile Collected button. */
@@ -131,6 +138,9 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
   if (p?.completed) out.completed = true;
   if (p?.startedAt) out.startedAt = String(p.startedAt);
   if (p?.startedBy) out.startedBy = String(p.startedBy);
+  if (p?.departedAt) out.departedAt = String(p.departedAt);
+  if (p?.departedBy) out.departedBy = String(p.departedBy);
+  if (p?.departReportedAt) out.departReportedAt = String(p.departReportedAt);
   if (p?.dispatchedAt) out.dispatchedAt = String(p.dispatchedAt);
   if (p?.collectedAt) out.collectedAt = String(p.collectedAt);
   if (p?.collectedBy) out.collectedBy = String(p.collectedBy);

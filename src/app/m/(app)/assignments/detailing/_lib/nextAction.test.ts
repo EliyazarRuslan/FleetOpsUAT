@@ -5,6 +5,7 @@ import {
   REOPEN_PENDING_NOTICE,
   RETURN_NEEDS_COLLECTED_REASON,
   SCOPE_LOCKED_NOTICE,
+  START_WAITS_FOR_DEPART_REASON,
   SUBMIT_LOCKED_REASON,
   deriveNextAction,
   type NextActionInput,
@@ -156,3 +157,52 @@ describe('deriveNextAction — rental and return legs', () => {
     expect(p.primary).toMatchObject({ kind: 'return', disabledReason: RETURN_NEEDS_COLLECTED_REASON });
   });
 });
+
+describe('deriveNextAction — Early Job Depart', () => {
+  const unstarted: Partial<NextActionInput> = { notStarted: true, manualStart: true, readingRequired: true };
+  const depart = (over: Partial<NonNullable<NextActionInput['depart']>> = {}) => ({
+    available: true, leads: true, open: true, opensAt: '07:00', ...over,
+  });
+
+  it('an undeparted scheduled Early Job makes Depart the next action; Start waits as a chip', () => {
+    const p = at({ ...unstarted, depart: depart() });
+    expect(p.mode).toBe('not-started');
+    expect(p.primary).toMatchObject({ kind: 'depart', label: 'Depart', disabledReason: null, effect: ACTION_EFFECT.depart });
+    expect(p.others).toEqual([{ kind: 'start', done: false, blocked: false, reason: null }]);
+    expect(p.save).toBe(true);
+  });
+
+  it('Depart before it opens is disabled with the opening time; Start stays tappable', () => {
+    const p = at({ ...unstarted, depart: depart({ open: false }) });
+    expect(p.primary).toMatchObject({ kind: 'depart', disabledReason: 'Depart opens at 07:00.' });
+    expect(p.others[0]).toMatchObject({ kind: 'start', blocked: false });
+  });
+
+  it('Start waits behind a live Depart', () => {
+    const p = at({ ...unstarted, startBlockedReason: START_WAITS_FOR_DEPART_REASON, depart: depart() });
+    expect(p.others[0]).toMatchObject({ kind: 'start', blocked: true, reason: START_WAITS_FOR_DEPART_REASON });
+    const optional = at({ ...unstarted, startBlockedReason: START_WAITS_FOR_DEPART_REASON, depart: depart({ leads: false }) });
+    expect(optional.primary).toMatchObject({ kind: 'start', disabledReason: START_WAITS_FOR_DEPART_REASON });
+  });
+
+  it('an optional Depart (not a scheduled Early Job) is a chip beside Start', () => {
+    const p = at({ ...unstarted, depart: depart({ leads: false }) });
+    expect(p.primary).toMatchObject({ kind: 'start' });
+    expect(p.others).toEqual([{ kind: 'depart', done: false, blocked: false, reason: null }]);
+    const closed = at({ ...unstarted, depart: depart({ leads: false, open: false }) });
+    expect(closed.others[0]).toMatchObject({ kind: 'depart', blocked: true, reason: 'Depart opens at 07:00.' });
+  });
+
+  it('after Depart (or with no Depart) Start is the next action again', () => {
+    expect(at({ ...unstarted, depart: depart({ available: false, leads: false }) }).primary).toMatchObject({ kind: 'start' });
+    expect(at({ ...unstarted, depart: depart({ available: false, leads: false }) }).others).toEqual([]);
+    expect(at({ ...unstarted, depart: null }).others).toEqual([]);
+  });
+
+  it('an auto-starting visit keeps an optional Depart reachable', () => {
+    const p = at({ notStarted: true, depart: depart({ leads: false }) });
+    expect(p.mode).toBe('auto-starting');
+    expect(p.others.map((o) => o.kind)).toEqual(['depart']);
+  });
+});
+

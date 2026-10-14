@@ -33,9 +33,13 @@ export type JobActionKind =
   | 'CLAIM_TIER_ADJUSTED'
   /** A failed visit earned the automatic $12 major-job claim. */
   | 'CLAIM_AUTO_FAILED'
-  /** Traffic authorized / declined a CCR's early-start $25 (before 08:30). */
-  | 'CLAIM_EARLY_START_AUTHORIZED'
-  | 'CLAIM_EARLY_START_DECLINED';
+  /** Early Job $25 (spec 2026-10-14): tagged / untagged (office or Traffic),
+   *  departed on time, held late, restored by Traffic. */
+  | 'EARLY_JOB_TAGGED'
+  | 'EARLY_JOB_UNTAGGED'
+  | 'EARLY_JOB_DEPARTED'
+  | 'EARLY_JOB_LATE'
+  | 'EARLY_JOB_RESTORED';
 
 export interface JobActionEntry {
   jobId: string;

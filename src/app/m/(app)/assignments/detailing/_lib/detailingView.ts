@@ -3,7 +3,9 @@ import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import type { FieldErrors, FormState } from '../_components/types';
 import type { JobFlags, VisitFlags } from './detailingFormFlags';
-import { deriveNextAction, type NextActionPlan } from './nextAction';
+import { START_WAITS_FOR_DEPART_REASON, deriveNextAction, type DepartInput, type NextActionPlan } from './nextAction';
+import { earlyJobLock, effectiveClaims, type ClaimEligibilityState } from './claimEligibility';
+import type { EarlyJobDepart } from './useEarlyJobDepart';
 import { deriveDetailingSections, requiredGaps, requiredHint, type DetailingSectionId, type SectionView } from './sectionStatus';
 import { submitLockedByOutstandingPairs } from './submitFooterMode';
 import type { VehicleOutcomeState } from './vehicleOutcome';
@@ -50,6 +52,17 @@ export interface DetailingViewInput {
   outcome: VehicleOutcomeState;
   photos: readonly PickedPhoto[];
   checklistPicks: PickedChecklist;
+  /** Early Job Depart (useEarlyJobDepart); absent = no Depart lane. */
+  early?: Pick<EarlyJobDepart, 'view' | 'departOpen' | 'blocksStart' | 'holdsStart' | 'manualStart'>;
+  /** Claim eligibility — an Early Job lock shows the $25 in the claim summary. */
+  claimEligibility?: ClaimEligibilityState;
+}
+
+/** The Depart action's inputs while it can still be tapped on an unstarted visit. */
+export function departInput(early: DetailingViewInput['early']): DepartInput | null {
+  const v = early?.view;
+  if (!early || !v) return null;
+  return { available: !v.departedAt, leads: early.holdsStart, open: early.departOpen, opensAt: v.opensAt };
 }
 
 export interface DetailingView {
@@ -70,9 +83,12 @@ function planFor(i: DetailingViewInput): NextActionPlan {
     scopeLocked: i.job.scopeLocked,
     notStarted: i.job.notStarted,
     submitError: i.submitError,
-    startBlockedReason: i.job.startBlockedReason,
-    // A required reading means Start is a tap (it opens the sheet), never an auto-fire.
-    manualStart: i.job.manualStart || i.mileageRequired,
+    // A live Depart in flight holds Start (uat: Start never overtakes Depart).
+    startBlockedReason: i.early?.blocksStart ? START_WAITS_FOR_DEPART_REASON : i.job.startBlockedReason,
+    // A required reading means Start is a tap (it opens the sheet), never an
+    // auto-fire; an undeparted Early Job keeps Start manual for this page load.
+    manualStart: i.job.manualStart || i.mileageRequired || Boolean(i.early?.manualStart),
+    depart: i.job.notStarted ? departInput(i.early) : null,
     isReadyReturn: i.isReadyReturn,
     openRental: i.visit.openRentalVisit,
     closeRental: i.visit.closeRentalVisit,
@@ -116,8 +132,10 @@ function identityFor(i: DetailingViewInput): VisitIdentity {
 export function deriveDetailingView(i: DetailingViewInput): DetailingView {
   const readingNeeded = i.mileageRequired && !i.reviewMode;
   const onPhone = i.photos.length + Object.values(i.checklistPicks).reduce((n, picks) => n + picks.length, 0);
+  // An Early Job lock files exactly the $25 — the claim summary says so.
+  const e = i.claimEligibility;
   const sectionInput = {
-    form: i.form,
+    form: e && earlyJobLock(e) ? effectiveClaims(i.form, e) : i.form,
     fieldErrors: i.fieldErrors,
     rules: i.rules,
     fieldsLocked: i.job.fieldsLocked,

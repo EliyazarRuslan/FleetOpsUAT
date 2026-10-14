@@ -29,6 +29,8 @@ export interface AssignmentIdentity {
   signal: StatusWord | null;
   meta: string | null;
   refs: VehicleRef[];
+  /** Secondary Early Job tag ($25, depart cutoff) — scheduled and not yet departed. */
+  earlyJob: { amount: number; cutoff: string } | null;
 }
 
 export interface IdentityOptions {
@@ -77,6 +79,7 @@ function breakdownIdentity(a: BreakdownCard): AssignmentIdentity {
     ownership: null,
     signal: severityWord(a.severity),
     meta: a.reportedAt ? `Reported ${formatRelative(a.reportedAt)}` : null,
+    earlyJob: null,
     refs: [
       { label: 'Job no.', value: a.jobRef, code: true },
       { label: 'Severity', value: a.severity },
@@ -140,12 +143,19 @@ function detailingIdentity(a: DetailingCard, completedView: boolean): Assignment
     ownership: completedView ? null : detailingOwnership(a),
     signal: completedView ? completedSignal(a) : a.visitStarted === true ? VISIT_STATUS['in-progress'] : null,
     meta: completedView ? historyMeta(a) : scheduleLabel(a),
+    earlyJob: scheduledEarlyJob(a),
     refs: [
       { label: 'Job no.', value: ownNo ?? a.jobRef, code: true },
       { label: 'Job ref', value: ownNo && a.jobRef !== ownNo ? a.jobRef : null, code: true },
       { label: 'Replacement', value: a.replacementVehicle },
     ],
   };
+}
+
+/** The Early Job tag shows only while the $25 is scheduled and this CCR has not departed. */
+export function scheduledEarlyJob(a: Pick<DetailingCard, 'earlyJob'>): AssignmentIdentity['earlyJob'] {
+  const e = a.earlyJob;
+  return e?.state === 'SCHEDULED' && !e.departedAt ? { amount: e.amount, cutoff: e.cutoff } : null;
 }
 
 function openRentalSummary(a: DetailingCard): string {

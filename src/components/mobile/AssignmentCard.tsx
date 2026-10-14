@@ -7,6 +7,7 @@ import type { WorkState } from '@/lib/mobile/statusLanguage';
 import { detailingCardWorkflow } from '@/lib/mobile/workflows';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 import { deriveAssignmentIdentity, routeFor } from './assignment-card/assignmentCard.helpers';
+import EarlyJobTag from './kit/EarlyJobTag';
 import VehicleIdentity from './kit/VehicleIdentity';
 import VehicleRefs from './kit/VehicleRefs';
 import VisitProgress from './kit/VisitProgress';
@@ -64,6 +65,7 @@ export default function AssignmentCard({
         onOpen={open}
         openHint={isContinue ? 'continue visit' : 'open job'}
       >
+        {view.earlyJob && <EarlyJobTag amount={view.earlyJob.amount} cutoff={view.earlyJob.cutoff} />}
         {workflow && <VisitProgress workflow={workflow} className="mt-1" />}
       </VehicleIdentity>
       <VehicleRefs refs={view.refs} />

@@ -109,3 +109,36 @@ export function SubmitChip({ busy, pending, onClick }: Omit<MilestoneChipProps, 
     </Button>
   );
 }
+
+/** Start Job as a chip — an undeparted Early Job leads with Depart, but
+ *  Start without Depart stays allowed (the server holds the $25). */
+export function StartChip({ busy, pending, blocked, onClick }: Omit<MilestoneChipProps, 'done'> & { blocked: boolean }) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      loading={pending}
+      disabled={busy || blocked}
+      className={`chip-info ${CHIP_CLASS}`}
+      onClick={onClick}
+    >
+      {pending ? 'Starting…' : 'Start Job'}
+    </Button>
+  );
+}
+
+/** Depart as a chip — optional on a job that is not a scheduled Early Job. */
+export function DepartChip({ busy, pending, blocked, onClick }: Omit<MilestoneChipProps, 'done'> & { blocked: boolean }) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      loading={pending}
+      disabled={busy || blocked}
+      className={`chip-info ${CHIP_CLASS}`}
+      onClick={onClick}
+    >
+      {pending ? 'Saving Depart…' : 'Depart'}
+    </Button>
+  );
+}

@@ -11,6 +11,7 @@ import { resolveFooterMode, type FooterMode, type FooterModeInput } from './subm
 
 export type VisitActionKind =
   | 'reopen'
+  | 'depart'
   | 'start'
   | 'collected'
   | 'delivered'
@@ -18,7 +19,21 @@ export type VisitActionKind =
   | 'scope-completed'
   | 'submit';
 
+/** Early Job Depart (uat `useEarlyJobDepart`) — absent off the Depart lane. */
+export interface DepartInput {
+  /** Depart can still be tapped: a Depart view, no Depart on this visit yet. */
+  available: boolean;
+  /** Start waits for Depart: an undeparted scheduled Early Job (no auto-Start). */
+  leads: boolean;
+  /** Past the Depart opening time on the SGT clock (the server re-checks). */
+  open: boolean;
+  /** Opening time, e.g. "07:00". */
+  opensAt: string;
+}
+
 export interface NextActionInput extends FooterModeInput {
+  /** Early Job Depart state; null / absent = no Depart on this visit. */
+  depart?: DepartInput | null;
   /** Submit Job locked by other open pairs (already through submitLockedByOutstandingPairs). */
   submitLocked: boolean;
   showCollected: boolean;
@@ -52,8 +67,10 @@ export interface OtherAction {
   kind: VisitActionKind;
   /** Already pressed on this visit — shown with ✓, disabled. */
   done: boolean;
-  /** Return before Collected — shown disabled (the server enforces the order). */
+  /** Return before Collected / Depart before it opens — shown disabled. */
   blocked: boolean;
+  /** Why a blocked action is disabled, shown inline (null = self-evident). */
+  reason?: string | null;
 }
 
 export interface NextActionPlan {
@@ -74,6 +91,9 @@ export const SUBMIT_LOCKED_REASON =
 export const RETURN_NEEDS_COLLECTED_REASON = 'Mark the vehicle Collected first.';
 export const REOPEN_PENDING_NOTICE = 'Reopen requested — waiting for the CCE to approve.';
 export const JOB_COMPLETED_NOTICE = 'Job completed — this form is read-only.';
+/** Start waits while a live Depart is being saved (uat: never overtakes it). */
+export const START_WAITS_FOR_DEPART_REASON = 'Saving Depart…';
+export const departOpensReason = (opensAt: string): string => `Depart opens at ${opensAt}.`;
 export const SCOPE_LOCKED_NOTICE =
   'Your visit is done — this form is read-only. The job stays open for the other assigned staff.';
 
@@ -82,6 +102,8 @@ export function actionLabel(kind: VisitActionKind, i: Pick<NextActionInput, 'ope
   switch (kind) {
     case 'reopen':
       return 'Reopen Job';
+    case 'depart':
+      return 'Depart';
     case 'start':
       return 'Start Job';
     case 'collected':
@@ -117,6 +139,8 @@ function effectFor(kind: VisitActionKind, i: NextActionInput): string | null {
   switch (kind) {
     case 'reopen':
       return ACTION_EFFECT.reopen;
+    case 'depart':
+      return ACTION_EFFECT.depart;
     case 'start':
       return i.readingRequired ? ACTION_EFFECT['start-with-reading'] : ACTION_EFFECT.start;
     case 'collected':
@@ -194,6 +218,44 @@ function workingPlan(i: NextActionInput): NextActionPlan {
   };
 }
 
+/** Depart as a chip beside the primary (optional Depart, no money effect). */
+function departChip(d: DepartInput | null | undefined): OtherAction[] {
+  if (!d?.available) return [];
+  return [{ kind: 'depart', done: false, blocked: !d.open, reason: d.open ? null : departOpensReason(d.opensAt) }];
+}
+
+/** Auto-start in flight; an optional Depart stays reachable. */
+function autoStartingPlan(i: NextActionInput): NextActionPlan {
+  return {
+    mode: 'auto-starting',
+    primary: { ...plan('start', i), autoStarting: true },
+    others: departChip(i.depart),
+    save: false,
+    failed: false,
+    notice: null,
+  };
+}
+
+/**
+ * Not started. An undeparted scheduled Early Job leads with Depart (the
+ * form never auto-Starts it); Start stays reachable as a chip — Start
+ * without Depart is allowed, the server holds the $25 for Traffic. Any
+ * other Depart is optional: Start leads, Depart is a chip.
+ */
+function notStartedPlan(i: NextActionInput): NextActionPlan {
+  const d = i.depart;
+  const startReason = i.startBlockedReason ?? null;
+  const base = { mode: 'not-started' as const, save: true, failed: false, notice: null };
+  if (d?.available && d.leads) {
+    return {
+      ...base,
+      primary: plan('depart', i, d.open ? null : departOpensReason(d.opensAt)),
+      others: [{ kind: 'start', done: false, blocked: Boolean(startReason), reason: startReason }],
+    };
+  }
+  return { ...base, primary: plan('start', i, startReason), others: departChip(d) };
+}
+
 export function deriveNextAction(i: NextActionInput): NextActionPlan {
   const mode = resolveFooterMode(i);
   switch (mode) {
@@ -204,16 +266,9 @@ export function deriveNextAction(i: NextActionInput): NextActionPlan {
     case 'scope-locked':
       return { mode, primary: null, ...NO_ACTION, notice: SCOPE_LOCKED_NOTICE };
     case 'auto-starting':
-      return { mode, primary: { ...plan('start', i), autoStarting: true }, ...NO_ACTION, notice: null };
+      return autoStartingPlan(i);
     case 'not-started':
-      return {
-        mode,
-        primary: plan('start', i, i.startBlockedReason ?? null),
-        others: [],
-        save: true,
-        failed: false,
-        notice: null,
-      };
+      return notStartedPlan(i);
     case 'ready-return':
       return readyReturnPlan(i);
     case 'open-rental':

@@ -66,3 +66,11 @@ describe('pageHistory', () => {
     expect(pageHistory([], 3, 5)).toMatchObject({ page: 0, pageCount: 0, visible: [] });
   });
 });
+
+describe('Early Job history tones', () => {
+  it('tones each Early Job line', () => {
+    const tones = ['EARLY_JOB_TAGGED', 'EARLY_JOB_UNTAGGED', 'EARLY_JOB_DEPARTED', 'EARLY_JOB_LATE', 'EARLY_JOB_RESTORED']
+      .map((kind) => fromAuditHistory([{ at: '2026-10-14T00:00:00Z', kind, label: kind, detail: null, actor: null }])[0].tone);
+    expect(tones).toEqual(['info', 'neutral', 'success', 'warning', 'success']);
+  });
+});

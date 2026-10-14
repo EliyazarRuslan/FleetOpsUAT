@@ -88,6 +88,21 @@ describe('QueuedItemRow — queued job check-in / start refusals', () => {
   });
 });
 
+describe('QueuedItemRow — a set-aside Early Job Depart', () => {
+  it('says the Depart was not recorded, and to tell Traffic', () => {
+    const item = makeItem({
+      kind: 'job-depart', url: '/api/mobile/assignments/J9/depart', failed: true,
+      lastStatus: 409, lastError: 'Conflict — changed elsewhere', conflictOn409: true,
+    });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByText('Depart not recorded — tell Traffic')).toBeInTheDocument();
+    expect(screen.getByText('Tell Traffic, then delete this copy.')).toBeInTheDocument();
+    expect(screen.queryByText('Changed elsewhere — delete this copy.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+  });
+});
+
 describe('QueuedItemRow — a live claim (another replayer is sending this item right now)', () => {
   it('disables Retry and labels it "Sending…" while claimedUntil is in the future', () => {
     const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() + 60_000 });

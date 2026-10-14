@@ -311,6 +311,7 @@ export function queueSummary(q: QueueSummaryInput): StatusWord {
 // ── Visit actions: what one press changes ────────────────────────────────────
 
 export type ActionEffect =
+  | 'depart'
   | 'start'
   | 'start-with-reading'
   | 'collected'
@@ -332,6 +333,7 @@ export type ActionEffect =
  * claims the office has it.
  */
 export const ACTION_EFFECT: Readonly<Record<ActionEffect, string>> = {
+  depart: 'Tap when you leave for the job — the office clock records the time.',
   start: 'Starts your visit and unlocks the form. Photos can be added before you start.',
   'start-with-reading': 'Asks for the dashboard reading, then starts your visit.',
   collected: 'Records that you have collected the vehicle.',

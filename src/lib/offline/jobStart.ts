@@ -48,6 +48,7 @@ import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import type { ReadingInput, ReadingRole } from '@/lib/vehicleReadings';
 import { MobileApiError } from '@/lib/mobile/client';
 import { submitOrQueue } from './submitOrQueue';
+import { departIsQueued, departQueueId } from './jobDepart';
 
 export const CHECK_IN_KIND = 'job-check-in';
 export const START_KIND = 'job-start';
@@ -107,6 +108,8 @@ export async function startJobOrQueue(
   opts: { visitKey?: string; currentMileage?: number; reading?: ReadingInput; readingRole?: ReadingRole } = {},
 ): Promise<StartJobOutcome> {
   const checkIn = await checkInOrQueue(assignmentId);
+  // A Depart parked offline must replay before this Start (Early Job R3).
+  const departQueued = await departIsQueued(assignmentId, opts.visitKey);
   const outcome = await submitOrQueue<StartJobResponse>({
     id: startQueueId(assignmentId, opts.visitKey),
     url: `/api/mobile/assignments/${encodeURIComponent(assignmentId)}/start`,
@@ -120,7 +123,9 @@ export async function startJobOrQueue(
     },
     kind: START_KIND,
     conflictOn409: true,
-    ...(checkIn === 'queued' ? { forceQueue: true } : {}),
+    ...(checkIn === 'queued' || departQueued ? { forceQueue: true } : {}),
+    // …and never overtakes it, even while the Depart sits in 5xx backoff.
+    ...(departQueued ? { waitsFor: departQueueId(assignmentId, opts.visitKey) } : {}),
   });
   if (outcome.status === 'queued') return { status: 'queued' };
   if (outcome.status === 'conflict') {

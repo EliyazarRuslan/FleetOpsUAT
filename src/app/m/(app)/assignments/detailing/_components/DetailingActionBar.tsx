@@ -5,7 +5,7 @@ import StickyActionBar, { type StickyPrimaryAction } from '@/components/mobile/k
 import { WORK_STATUS } from '@/lib/mobile/statusLanguage';
 import type { NextActionPlan, OtherAction, PrimaryPlan, VisitActionKind } from '../_lib/nextAction';
 import FailedJobControl from './FailedJobControl';
-import { CollectedChip, CompletedChip, DeliveredChip, ReturnChip, SubmitChip } from './FooterActionButtons';
+import { CollectedChip, CompletedChip, DeliveredChip, DepartChip, ReturnChip, StartChip, SubmitChip } from './FooterActionButtons';
 
 /** Per-action in-flight flags (any one set disables every control). */
 export interface ActionBusy {
@@ -13,6 +13,8 @@ export interface ActionBusy {
   submitting: boolean;
   scopeCompleting: boolean;
   starting: boolean;
+  /** Early Job Depart in flight (Start waits for it). */
+  departing: boolean;
   collecting: boolean;
   returning: boolean;
   delivering: boolean;
@@ -22,6 +24,8 @@ export interface ActionBusy {
 
 export interface ActionHandlers {
   onReopen: () => void;
+  /** Early Job Depart — offline it queues with the tap time. */
+  onDepart: () => void;
   onStart: () => void;
   onCollected: () => void;
   onDelivered: () => void;
@@ -48,10 +52,13 @@ interface DetailingActionBarProps {
   feedback: ActionFeedback;
   /** Open Rental leg — "Submit Job" is the visit's scope completion. */
   openRental: boolean;
+  /** Early Job tag, Depart verdict (one steady live region) and Depart error. */
+  departStatus?: ReactNode;
 }
 
 const PENDING_FLAG: Record<VisitActionKind, keyof ActionBusy> = {
   reopen: 'reopening',
+  depart: 'departing',
   start: 'starting',
   collected: 'collecting',
   delivered: 'delivering',
@@ -62,6 +69,7 @@ const PENDING_FLAG: Record<VisitActionKind, keyof ActionBusy> = {
 
 const BUSY_LABEL: Record<VisitActionKind, string> = {
   reopen: 'Requesting…',
+  depart: 'Saving Depart…',
   start: 'Starting…',
   collected: 'Marking…',
   delivered: 'Marking…',
@@ -82,6 +90,8 @@ function handlerFor(kind: VisitActionKind, h: ActionHandlers): StickyPrimaryActi
   switch (kind) {
     case 'reopen':
       return h.onReopen;
+    case 'depart':
+      return h.onDepart;
     case 'start':
       return h.onStart;
     case 'collected':
@@ -99,6 +109,10 @@ function handlerFor(kind: VisitActionKind, h: ActionHandlers): StickyPrimaryActi
 
 function chipFor(o: OtherAction, busy: ActionBusy, anyBusy: boolean, h: ActionHandlers): ReactNode {
   switch (o.kind) {
+    case 'depart':
+      return <DepartChip key={o.kind} busy={anyBusy} pending={busy.departing} blocked={o.blocked} onClick={h.onDepart} />;
+    case 'start':
+      return <StartChip key={o.kind} busy={anyBusy} pending={busy.starting} blocked={o.blocked} onClick={h.onStart} />;
     case 'delivered':
       return <DeliveredChip key={o.kind} busy={anyBusy} pending={busy.delivering} done={o.done} onClick={h.onDelivered} />;
     case 'collected':
@@ -121,6 +135,11 @@ function OtherActions({ plan, busy, anyBusy, handlers }: { plan: NextActionPlan;
     <div className="flex flex-col gap-1">
       <p className="text-mobile-label font-semibold text-neutral-500">Also on this visit</p>
       <div className="flex gap-2">{plan.others.map((o) => chipFor(o, busy, anyBusy, handlers))}</div>
+      {plan.others.map((o) =>
+        o.blocked && o.reason ? (
+          <p key={o.kind} className="text-mobile-support font-medium text-[var(--color-warning)]">{o.reason}</p>
+        ) : null,
+      )}
     </div>
   );
 }
@@ -166,7 +185,7 @@ const hasStatus = (plan: NextActionPlan, f: ActionFeedback) =>
  * rest of the state's actions as small chips. Action sets per state come
  * from `deriveNextAction` (which keeps `resolveFooterMode`'s states).
  */
-function DetailingActionBar({ plan, busy, handlers, feedback, openRental }: DetailingActionBarProps) {
+function DetailingActionBar({ plan, busy, handlers, feedback, openRental, departStatus }: DetailingActionBarProps) {
   const anyBusy = Object.values(busy).some(Boolean);
   const p = plan.primary;
   const pending = p ? busy[PENDING_FLAG[p.kind]] : false;
@@ -195,6 +214,7 @@ function DetailingActionBar({ plan, busy, handlers, feedback, openRental }: Deta
       }
       status={hasStatus(plan, feedback) ? <StatusLines plan={plan} feedback={feedback} /> : null}
     >
+      {departStatus}
       <OtherActions plan={plan} busy={busy} anyBusy={anyBusy} handlers={handlers} />
       {plan.failed && <FailedJobControl busy={anyBusy} failing={busy.failing} onFailed={handlers.onFailed} />}
     </StickyActionBar>
