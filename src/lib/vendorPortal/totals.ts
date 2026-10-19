@@ -1,0 +1,54 @@
+// Server-side quotation maths (spec §15 "price tampering"): every figure is
+// recomputed from quantity × unit price; client totals are ignored.
+import { z } from 'zod';
+// GST_RATE is shared with the pure money helpers. Rounding is local: money.ts
+// rounds without noise-stripping, which mis-rounds half-cent values.
+import { GST_RATE } from '@/server/money';
+
+export { GST_RATE };
+export const LINE_TYPES = ['PART', 'LABOUR', 'OTHER'] as const;
+export const MAX_LINES = 50;
+
+const twoDp = (n: number): boolean => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+
+const money = z
+  .number()
+  .finite()
+  .min(0)
+  .max(9_999_999.99)
+  .refine(twoDp, 'At most 2 decimal places');
+
+export const vendorLineSchema = z.object({
+  itemType: z.enum(LINE_TYPES),
+  description: z.string().trim().min(1).max(500),
+  quantity: z.number().finite().positive().max(99_999).refine(twoDp, 'At most 2 decimal places'),
+  unitPrice: money,
+});
+export const vendorLinesSchema = z.array(vendorLineSchema).min(1).max(MAX_LINES);
+export type VendorLine = z.infer<typeof vendorLineSchema>;
+
+// toPrecision(12) strips binary float noise (3 × 1.005 = 3.0149999999999997)
+// before half-up rounding; Number.EPSILON alone is not enough.
+const round2 = (n: number): number => Math.round(Number((n * 100).toPrecision(12))) / 100;
+
+export interface PricedLine extends VendorLine {
+  totalPrice: number;
+  sortOrder: number;
+}
+export interface QuoteTotals {
+  lines: PricedLine[];
+  subtotal: number;
+  taxAmount: number;
+  totalAmount: number;
+}
+
+export function priceLines(lines: readonly VendorLine[]): QuoteTotals {
+  const priced = lines.map((l, i) => ({
+    ...l,
+    totalPrice: round2(l.quantity * l.unitPrice),
+    sortOrder: i + 1,
+  }));
+  const subtotal = round2(priced.reduce((s, l) => s + l.totalPrice, 0));
+  const taxAmount = round2(subtotal * GST_RATE);
+  return { lines: priced, subtotal, taxAmount, totalAmount: round2(subtotal + taxAmount) };
+}
