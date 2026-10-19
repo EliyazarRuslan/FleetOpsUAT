@@ -2,6 +2,7 @@
 // export resolves (never rejects) and logs failures. No prices in e-mails.
 import { getReadPool, sql } from '@/lib/db';
 import { getMailerStatus, sendMail } from '@/lib/mailer';
+import { redactContactInfo } from '@/lib/vendorPortal/redact';
 import { resolveBaseUrl } from '@/server/quotationPortal';
 
 export interface VendorReleasedNotice {
@@ -119,4 +120,136 @@ export async function notifyVendorReleased(notice: VendorReleasedNotice): Promis
   } catch (error) {
     console.error('[vendor-portal] release notify failed:', error);
   }
+}
+
+export type VendorDecision = 'APPROVED' | 'REJECTED';
+
+export interface VendorDecisionNotice {
+  quotationId: number;
+  decision: VendorDecision;
+  reason?: string | null;
+}
+
+interface DecisionContext {
+  vendorId: string;
+  workshopJobId: string;
+  kind: string;
+  status: string;
+  vehicleNumber: string | null;
+  rejectionReason: string | null;
+}
+
+/** The vendor quote a decision is about; null for legacy (no vendor) quotes. */
+async function loadDecisionContext(quotationId: number): Promise<DecisionContext | null> {
+  const pool = await getReadPool();
+  const r = await pool.request()
+    .input('id', sql.Int, quotationId)
+    .query<Record<string, unknown>>(`
+      SELECT q.vendor_id, q.workshop_job_id, q.kind, q.status, q.rejection_reason,
+             COALESCE(NULLIF(LTRIM(RTRIM(q.vehicle_regno)), ''), v.vehicle_number) AS vehicle_number
+      FROM quotations q
+      LEFT JOIN workshop_jobs wj ON wj.id = q.workshop_job_id
+      LEFT JOIN vehicles v ON v.id = wj.vehicle_id
+      WHERE q.id = @id
+    `);
+  const row = r.recordset?.[0];
+  const s = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(v).trim());
+  const vendorId = s(row?.vendor_id);
+  const workshopJobId = s(row?.workshop_job_id);
+  if (!row || !vendorId || !workshopJobId) return null;
+  return {
+    vendorId,
+    workshopJobId,
+    kind: String(row.kind ?? 'ORIGINAL').toUpperCase(),
+    status: String(row.status ?? '').toUpperCase(),
+    vehicleNumber: s(row.vehicle_number),
+    rejectionReason: s(row.rejection_reason),
+  };
+}
+
+export function decisionMessage(
+  args: { decision: VendorDecision; vehicleNumber: string | null; kind: string; workshopJobId: string; reason: string | null },
+  baseUrl: string,
+): { subject: string; text: string; html: string } {
+  const plate = args.vehicleNumber?.trim() || 'Vehicle';
+  const approved = args.decision === 'APPROVED';
+  const link = `${baseUrl}/v/jobs/${encodeURIComponent(args.workshopJobId)}`;
+  const which = args.kind === 'SUPPLEMENTARY' ? 'supplementary quote' : 'quote';
+  const subject = headerSafe(`FleetOps: ${plate} — quote ${approved ? 'approved' : 'needs changes'}`);
+  const reason = args.reason ? redactContactInfo(args.reason).trim() : '';
+  const lead = approved
+    ? `Your ${which} for ${plate} has been approved. You are authorised to proceed.`
+    : `Your ${which} for ${plate} needs changes before it can be approved.`;
+  const text = [
+    lead,
+    ...(!approved && reason ? [`Reason: ${reason}`] : []),
+    approved ? 'Job details:' : 'Please sign in to revise and resubmit:',
+    link,
+  ].join('\n\n');
+  const html = [
+    `<p>${escapeHtml(lead)}</p>`,
+    ...(!approved && reason ? [`<p><strong>Reason:</strong> ${escapeHtml(reason)}</p>`] : []),
+    `<p>${approved ? 'Job details:' : 'Please sign in to revise and resubmit:'}</p>`,
+    `<p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
+  ].join('\n');
+  return { subject, text, html };
+}
+
+/**
+ * E-mail the vendor's users that their quote was approved / needs changes.
+ * No-op for legacy quotes (no vendor) and when the stored status does not
+ * match the decision (e.g. a mid-chain approval that moved to the next step).
+ * No prices. Never throws.
+ */
+export async function notifyVendorDecision(notice: VendorDecisionNotice): Promise<void> {
+  try {
+    const ctx = await loadDecisionContext(notice.quotationId);
+    if (!ctx || ctx.status !== notice.decision) return;
+    if (!mailerReady()) return;
+    const baseUrl = portalBaseUrl();
+    if (!baseUrl) return;
+    const to = (await vendorRecipients(ctx.vendorId)).filter((e) => e !== '' && !/[\s,;]/.test(e));
+    if (to.length === 0) {
+      console.error(`[vendor-portal] no e-mail recipients for vendor ${ctx.vendorId}; decision notice skipped`);
+      return;
+    }
+    const reason = notice.reason?.trim() || ctx.rejectionReason;
+    await sendMail({
+      to,
+      ...decisionMessage({
+        decision: notice.decision, vehicleNumber: ctx.vehicleNumber, kind: ctx.kind,
+        workshopJobId: ctx.workshopJobId, reason,
+      }, baseUrl),
+    });
+  } catch (error) {
+    console.error('[vendor-portal] decision notify failed:', error);
+  }
+}
+
+/**
+ * Post-decision hook for every route that approves/rejects a QUOTATION
+ * (called after the engine — or the legacy inline path — returned success).
+ * Resolves, never rejects.
+ */
+export async function afterQuotationDecided(
+  quotationId: number,
+  decision: VendorDecision,
+  reason?: string | null,
+): Promise<void> {
+  if (!Number.isInteger(quotationId) || quotationId <= 0) return;
+  await notifyVendorDecision({ quotationId, decision, reason });
+}
+
+/**
+ * Generic workflow decide routes: forward only a QUOTATION instance that has
+ * reached a terminal approved/rejected state. Resolves, never rejects.
+ */
+export async function afterWorkflowDecided(
+  instance: { objectType?: string; objectId?: string; status?: string } | null | undefined,
+  reason?: string | null,
+): Promise<void> {
+  if (!instance || instance.objectType !== 'QUOTATION') return;
+  const status = String(instance.status ?? '').toLowerCase();
+  if (status !== 'approved' && status !== 'rejected') return;
+  await afterQuotationDecided(Number(instance.objectId), status === 'approved' ? 'APPROVED' : 'REJECTED', reason);
 }

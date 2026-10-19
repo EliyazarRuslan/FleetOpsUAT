@@ -7,6 +7,7 @@ import { canDecideQuotationByPolicy } from '../../access';
 import { rolesOf } from '@/types/auth';
 import * as engine from '@/server/workflow';
 import { logActionAudit } from '@/server/audit';
+import { afterQuotationDecided } from '@/server/vendorPortal/notify';
 import { z } from 'zod';
 
 /** Map a workflow-engine error message to the HTTP status the clients expect. */
@@ -69,6 +70,8 @@ export async function POST(
         fieldName: 'status', oldValue: existing.status, newValue: 'REJECTED',
         summary: `Rejected quotation ${existing.quotationRef} for ${existing.vehicleRegno ?? 'vehicle'} — ${parsed.data.reason}`,
       }).catch((e) => console.error('[workshop quotation reject POST] audit failed:', e));
+      afterQuotationDecided(quotationId, 'REJECTED', parsed.data.reason)
+        .catch((e) => console.error('[workshop quotation reject POST] vendor notify failed:', e));
       const data = await getQuotationById(quotationId);
       return NextResponse.json({ success: true, data });
     }
@@ -124,6 +127,8 @@ export async function POST(
       fieldName: 'status', oldValue: existing.status, newValue: 'REJECTED',
       summary: `Rejected quotation ${existing.quotationRef} for ${existing.vehicleRegno ?? 'vehicle'} — ${parsed.data.reason}`,
     }).catch((e) => console.error('[workshop quotation reject POST] audit failed:', e));
+    afterQuotationDecided(quotationId, 'REJECTED', parsed.data.reason)
+      .catch((e) => console.error('[workshop quotation reject POST] vendor notify failed:', e));
 
     const data = await getQuotationById(quotationId);
     return NextResponse.json({ success: true, data });
