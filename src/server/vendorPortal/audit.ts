@@ -5,7 +5,8 @@
 import { logAudit } from '@/server/audit';
 
 export type VendorAuditEvent = 'VENDOR_LOGIN' | 'VENDOR_LOGIN_FAIL' | 'VENDOR_LOGOUT' | 'VENDOR_PASSWORD_CHANGE'
-  | 'VENDOR_PASSWORD_CHANGE_FAIL';
+  | 'VENDOR_PASSWORD_CHANGE_FAIL' | 'VENDOR_QUOTE_SUBMIT' | 'VENDOR_QUOTE_AMEND' | 'VENDOR_QUOTE_WITHDRAW'
+  | 'VENDOR_QUOTE_SUPPLEMENTARY';
 
 export function auditVendor(
   event: VendorAuditEvent,

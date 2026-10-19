@@ -1,0 +1,342 @@
+// SQL steps of the vendor quotation lifecycle (Task 2.9). Every statement is
+// scoped by vendor_id and every value is a bound parameter. Write helpers run
+// on the caller's transaction; `Exec` lets the DTO read run either in-tx
+// (read-your-writes) or on the read pool (replays).
+import { getReadPool, sql } from '@/lib/db';
+import { toVendorQuotationDto, type VendorQuotationDto } from '@/lib/vendorPortal/dto';
+import { generateQuotationRef } from '@/lib/vendorPortal/ref';
+import type { QuoteTotals } from '@/lib/vendorPortal/totals';
+
+type Row = Record<string, unknown>;
+export type Exec = () => sql.Request;
+export type RevisionAction = 'SUBMIT' | 'AMEND' | 'WITHDRAW' | 'SUPPLEMENTARY';
+
+/** Raised when the idempotency index rejects a revision row: a concurrent retry won. */
+export class IdempotentReplay extends Error {
+  constructor() {
+    super('idempotent replay');
+    this.name = 'IdempotentReplay';
+  }
+}
+
+const rows = (r: { recordset?: unknown }): Row[] => (r.recordset as Row[] | undefined) ?? [];
+const intOrNull = (v: unknown): number | null => {
+  const n = Number(v);
+  return v == null || !Number.isInteger(n) ? null : n;
+};
+
+export const txExec = (tx: sql.Transaction): Exec => () => new sql.Request(tx);
+export async function readExec(): Promise<Exec> {
+  const pool = await getReadPool();
+  return () => pool.request();
+}
+
+/** SQL Server unique-key violation (2627 constraint / 2601 index). */
+export function isUniqueViolation(error: unknown): boolean {
+  const e = error as { number?: unknown; originalError?: { info?: { number?: unknown } }; message?: unknown };
+  const n = Number(e?.number ?? e?.originalError?.info?.number);
+  if (n === 2627 || n === 2601) return true;
+  return /duplicate key|UNIQUE KEY/i.test(String(e?.message ?? ''));
+}
+
+/** This vendor's quotation as the vendor sees it; null when not theirs. */
+export async function readVendorQuotation(
+  exec: Exec,
+  vendorId: string,
+  quotationId: number,
+): Promise<VendorQuotationDto | null> {
+  const q = rows(
+    await exec()
+      .input('id', sql.Int, quotationId)
+      .input('vendorId', sql.NVarChar(100), vendorId)
+      .query(`
+        SELECT q.id, q.quotation_ref, q.kind, q.status, q.revision, q.subtotal, q.tax_amount,
+               q.total_amount, q.rejection_reason, q.submitted_at, q.authorised_at, q.estimated_ready_at
+        FROM quotations q
+        WHERE q.id = @id AND q.vendor_id = @vendorId
+      `),
+  )[0];
+  if (!q) return null;
+  const items = rows(
+    await exec()
+      .input('id', sql.Int, quotationId)
+      .input('vendorId', sql.NVarChar(100), vendorId)
+      .query(`
+        SELECT qi.item_type, qi.description, qi.quantity, qi.unit_price, qi.total_price, qi.sort_order
+        FROM quotation_items qi
+        INNER JOIN quotations q ON q.id = qi.quotation_id
+        WHERE qi.quotation_id = @id AND q.vendor_id = @vendorId
+        ORDER BY qi.sort_order ASC, qi.id ASC
+      `),
+  );
+  return toVendorQuotationDto(q, items);
+}
+
+/** Quotation id an idempotency key was already used on (this vendor's quotation only). */
+export async function findReplayForQuotation(
+  exec: Exec,
+  vendorId: string,
+  quotationId: number,
+  key: string,
+): Promise<boolean> {
+  const r = await exec()
+    .input('id', sql.Int, quotationId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .input('key', sql.VarChar(64), key)
+    .query(`
+      SELECT TOP 1 r.quotation_id
+      FROM quotation_revisions r
+      INNER JOIN quotations q ON q.id = r.quotation_id
+      WHERE r.quotation_id = @id AND r.idempotency_key = @key AND q.vendor_id = @vendorId
+    `);
+  return rows(r).length > 0;
+}
+
+/** Quotation on this vendor's job that an idempotency key was already used on, or null. */
+export async function findReplayForJob(
+  exec: Exec,
+  vendorId: string,
+  workshopJobId: string,
+  key: string,
+): Promise<number | null> {
+  const r = await exec()
+    .input('jobId', sql.NVarChar(100), workshopJobId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .input('key', sql.VarChar(64), key)
+    .query(`
+      SELECT TOP 1 r.quotation_id
+      FROM quotation_revisions r
+      INNER JOIN quotations q ON q.id = r.quotation_id
+      WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId AND r.idempotency_key = @key
+    `);
+  return intOrNull(rows(r)[0]?.quotation_id);
+}
+
+/** Status of this vendor's quotation (no lock) — tells "decided" from "never started". */
+export async function readQuotationStatus(exec: Exec, vendorId: string, quotationId: number): Promise<string | null> {
+  const r = await exec()
+    .input('id', sql.Int, quotationId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .query('SELECT q.status FROM quotations q WHERE q.id = @id AND q.vendor_id = @vendorId');
+  const s = rows(r)[0]?.status;
+  return s == null ? null : String(s).toUpperCase();
+}
+
+export async function replaceItems(tx: sql.Transaction, quotationId: number, priced: QuoteTotals): Promise<void> {
+  await new sql.Request(tx)
+    .input('quotationId', sql.Int, quotationId)
+    .query('DELETE FROM quotation_items WHERE quotation_id = @quotationId');
+  await insertItems(tx, quotationId, priced);
+}
+
+async function insertItems(tx: sql.Transaction, quotationId: number, priced: QuoteTotals): Promise<void> {
+  for (const line of priced.lines) {
+    await new sql.Request(tx)
+      .input('quotationId', sql.Int, quotationId)
+      .input('itemType', sql.VarChar(20), line.itemType)
+      .input('description', sql.NVarChar(500), line.description)
+      .input('quantity', sql.Decimal(10, 2), line.quantity)
+      .input('unitPrice', sql.Decimal(12, 2), line.unitPrice)
+      .input('totalPrice', sql.Decimal(12, 2), line.totalPrice)
+      .input('sortOrder', sql.Int, line.sortOrder)
+      .query(`
+        INSERT INTO quotation_items (
+          quotation_id, item_type, description, quantity, unit_price, total_price, sort_order, created_at
+        )
+        VALUES (@quotationId, @itemType, @description, @quantity, @unitPrice, @totalPrice, @sortOrder, GETDATE())
+      `);
+  }
+}
+
+/** PENDING with the new totals, guarded by vendor + revision. Returns rows affected. */
+export async function markSubmitted(
+  tx: sql.Transaction,
+  args: { quotationId: number; vendorId: string; revision: number; priced: QuoteTotals; notes: string | null },
+): Promise<number> {
+  const r = await new sql.Request(tx)
+    .input('id', sql.Int, args.quotationId)
+    .input('vendorId', sql.NVarChar(100), args.vendorId)
+    .input('rev', sql.Int, args.revision)
+    .input('subtotal', sql.Decimal(12, 2), args.priced.subtotal)
+    .input('tax', sql.Decimal(12, 2), args.priced.taxAmount)
+    .input('total', sql.Decimal(12, 2), args.priced.totalAmount)
+    .input('notes', sql.NVarChar(sql.MAX), args.notes)
+    .query(`
+      UPDATE quotations
+      SET status = 'PENDING', subtotal = @subtotal, tax_amount = @tax, total_amount = @total,
+          revision = revision + 1, submitted_at = GETDATE(), draft_json = NULL,
+          notes = COALESCE(@notes, notes), updated_at = GETDATE()
+      WHERE id = @id AND vendor_id = @vendorId AND revision = @rev
+    `);
+  return r.rowsAffected?.[0] ?? 0;
+}
+
+export async function markWithdrawn(
+  tx: sql.Transaction,
+  args: { quotationId: number; vendorId: string; revision: number },
+): Promise<number> {
+  const r = await new sql.Request(tx)
+    .input('id', sql.Int, args.quotationId)
+    .input('vendorId', sql.NVarChar(100), args.vendorId)
+    .input('rev', sql.Int, args.revision)
+    .query(`
+      UPDATE quotations
+      SET status = 'WITHDRAWN', withdrawn_at = GETDATE(), revision = revision + 1, updated_at = GETDATE()
+      WHERE id = @id AND vendor_id = @vendorId AND revision = @rev AND status = 'PENDING'
+    `);
+  return r.rowsAffected?.[0] ?? 0;
+}
+
+export async function saveDraftJson(
+  tx: sql.Transaction,
+  args: { quotationId: number; vendorId: string; revision: number; json: string },
+): Promise<number> {
+  const r = await new sql.Request(tx)
+    .input('id', sql.Int, args.quotationId)
+    .input('vendorId', sql.NVarChar(100), args.vendorId)
+    .input('rev', sql.Int, args.revision)
+    .input('json', sql.NVarChar(sql.MAX), args.json)
+    .query(`
+      UPDATE quotations SET draft_json = @json, updated_at = GETDATE()
+      WHERE id = @id AND vendor_id = @vendorId AND revision = @rev
+    `);
+  return r.rowsAffected?.[0] ?? 0;
+}
+
+/** Revision row; a unique-key violation (idempotency index) becomes IdempotentReplay. */
+export async function insertRevision(
+  tx: sql.Transaction,
+  args: { quotationId: number; revision: number; action: RevisionAction; snapshot: unknown; vendorUserId: string; key: string },
+): Promise<void> {
+  try {
+    await new sql.Request(tx)
+      .input('quotationId', sql.Int, args.quotationId)
+      .input('revision', sql.Int, args.revision)
+      .input('action', sql.VarChar(16), args.action)
+      .input('snapshot', sql.NVarChar(sql.MAX), JSON.stringify(args.snapshot))
+      .input('vendorUserId', sql.NVarChar(100), args.vendorUserId)
+      .input('key', sql.VarChar(64), args.key)
+      .query(`
+        INSERT INTO quotation_revisions (quotation_id, revision, action, snapshot_json, vendor_user_id, idempotency_key, created_at)
+        VALUES (@quotationId, @revision, @action, @snapshot, @vendorUserId, @key, GETDATE())
+      `);
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new IdempotentReplay();
+    throw error;
+  }
+}
+
+/** Staff user who started the work: the job's creator (initiator fallback). */
+export async function jobCreator(exec: Exec, vendorId: string, workshopJobId: string): Promise<number | null> {
+  const r = await exec()
+    .input('jobId', sql.NVarChar(100), workshopJobId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .query('SELECT created_by_user_id FROM workshop_jobs WHERE id = @jobId AND vendor_id = @vendorId');
+  return intOrNull(rows(r)[0]?.created_by_user_id);
+}
+
+/** Supplementary withdrawn → the job goes back to ONGOING (only from ADDITIONAL_QUOTE). */
+export async function resetJobFromAdditionalQuote(tx: sql.Transaction, vendorId: string, workshopJobId: string): Promise<void> {
+  await new sql.Request(tx)
+    .input('jobId', sql.NVarChar(100), workshopJobId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .query(`
+      UPDATE workshop_jobs SET status = 'ONGOING', updated_at = GETDATE()
+      WHERE id = @jobId AND vendor_id = @vendorId AND status = 'ADDITIONAL_QUOTE'
+    `);
+}
+
+export interface LockedVendorJob {
+  id: string;
+  status: string;
+  createdBy: number | null;
+  workOrderNumber: string | null;
+  vehicleNumber: string | null;
+  customerName: string | null;
+  quotations: { id: number; kind: string; status: string; releasedBy: number | null }[];
+}
+
+/** Lock this vendor's job and its quotations for the rest of the transaction; null when not theirs. */
+export async function lockVendorJob(tx: sql.Transaction, vendorId: string, workshopJobId: string): Promise<LockedVendorJob | null> {
+  const job = rows(
+    await new sql.Request(tx)
+      .input('jobId', sql.NVarChar(100), workshopJobId)
+      .input('vendorId', sql.NVarChar(100), vendorId)
+      .query(`
+        SELECT wj.id, wj.status, wj.created_by_user_id, wj.work_order_number, v.vehicle_number, v.customer_name
+        FROM workshop_jobs wj WITH (UPDLOCK, HOLDLOCK)
+        LEFT JOIN vehicles v ON v.id = wj.vehicle_id
+        WHERE wj.id = @jobId AND wj.vendor_id = @vendorId
+      `),
+  )[0];
+  if (!job) return null;
+  const quotes = rows(
+    await new sql.Request(tx)
+      .input('jobId', sql.NVarChar(100), workshopJobId)
+      .input('vendorId', sql.NVarChar(100), vendorId)
+      .query(`
+        SELECT q.id, q.kind, q.status, q.released_by
+        FROM quotations q WITH (UPDLOCK, HOLDLOCK)
+        WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId
+      `),
+  );
+  const s = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(v));
+  return {
+    id: String(job.id),
+    status: String(job.status ?? '').toUpperCase(),
+    createdBy: intOrNull(job.created_by_user_id),
+    workOrderNumber: s(job.work_order_number),
+    vehicleNumber: s(job.vehicle_number),
+    customerName: s(job.customer_name),
+    quotations: quotes.map((q) => ({
+      id: Number(q.id),
+      kind: String(q.kind ?? '').toUpperCase(),
+      status: String(q.status ?? '').toUpperCase(),
+      releasedBy: intOrNull(q.released_by),
+    })),
+  };
+}
+
+/** New PENDING SUPPLEMENTARY quotation (column set mirrors insertAwaitingQuotation) + its items; job → ADDITIONAL_QUOTE. */
+export async function insertSupplementary(
+  tx: sql.Transaction,
+  args: { job: LockedVendorJob; vendorId: string; releasedBy: number | null; priced: QuoteTotals; notes: string | null },
+): Promise<number> {
+  const { job } = args;
+  const r = await new sql.Request(tx)
+    .input('ref', sql.VarChar(30), generateQuotationRef())
+    .input('jobId', sql.NVarChar(100), job.id)
+    .input('woNum', sql.VarChar(30), job.workOrderNumber ? job.workOrderNumber.slice(0, 30) : null)
+    .input('regno', sql.VarChar(20), job.vehicleNumber ? job.vehicleNumber.slice(0, 20) : null)
+    .input('customer', sql.NVarChar(200), job.customerName ? job.customerName.slice(0, 200) : null)
+    .input('subtotal', sql.Decimal(12, 2), args.priced.subtotal)
+    .input('tax', sql.Decimal(12, 2), args.priced.taxAmount)
+    .input('total', sql.Decimal(12, 2), args.priced.totalAmount)
+    .input('notes', sql.NVarChar(sql.MAX), args.notes)
+    .input('vendorId', sql.NVarChar(100), args.vendorId)
+    .input('releasedBy', sql.Int, args.releasedBy)
+    .query(`
+      INSERT INTO quotations (
+        quotation_ref, workshop_job_id, wo_num, vehicle_regno, customer_name,
+        subtotal, tax_amount, total_amount, status, notes, created_by, created_at, updated_at,
+        vendor_id, kind, revision, released_by, submitted_at
+      )
+      OUTPUT INSERTED.id
+      VALUES (
+        @ref, @jobId, @woNum, @regno, @customer,
+        @subtotal, @tax, @total, 'PENDING', @notes, @releasedBy, GETDATE(), GETDATE(),
+        @vendorId, 'SUPPLEMENTARY', 1, @releasedBy, GETDATE()
+      )
+    `);
+  const id = Number(rows(r)[0]?.id);
+  if (!Number.isInteger(id) || id <= 0) throw new Error('Supplementary quotation insert returned no id');
+  await insertItems(tx, id, args.priced);
+  await new sql.Request(tx)
+    .input('jobId', sql.NVarChar(100), job.id)
+    .input('vendorId', sql.NVarChar(100), args.vendorId)
+    .query(`
+      UPDATE workshop_jobs SET status = 'ADDITIONAL_QUOTE', updated_at = GETDATE()
+      WHERE id = @jobId AND vendor_id = @vendorId
+    `);
+  return id;
+}
