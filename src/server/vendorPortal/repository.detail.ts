@@ -116,7 +116,9 @@ const REVISIONS_SQL = `
   WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId
 `;
 
-// Only APPROVE / REJECT rows; START/CANCEL/ESCALATE/REASSIGN/DELEGATE are
+// Only the decision per instance: its REJECT, or the APPROVE that completed it
+// (the instance is 'approved' and this is its last APPROVE) — intermediate
+// approval steps are collapsed. START/CANCEL/ESCALATE/REASSIGN/DELEGATE are
 // internal. Staff actor is users.full_name only — the email is never selected.
 const WORKFLOW_SQL = `
   SELECT a.action, a.comment, a.created_at, u.full_name AS actor_name
@@ -126,7 +128,12 @@ const WORKFLOW_SQL = `
     ON i.object_type = 'QUOTATION' AND i.object_id = CAST(q.id AS NVARCHAR(100))
   LEFT JOIN users u ON u.id = a.actor_user_id
   WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId
-    AND a.action IN ('APPROVE', 'REJECT')
+    AND (
+      a.action = 'REJECT'
+      OR (a.action = 'APPROVE' AND i.status = 'approved' AND a.id = (
+        SELECT MAX(f.id) FROM fc_workflow_actions f WHERE f.instance_id = i.id AND f.action = 'APPROVE'
+      ))
+    )
 `;
 
 /** The CCR's scope for the workshop: the visit pairs' scopes (minus the

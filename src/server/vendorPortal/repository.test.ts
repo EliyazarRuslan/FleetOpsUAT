@@ -160,6 +160,15 @@ describe('getVendorJob', () => {
     expect([...at].sort()).toEqual(at);
   });
 
+  it('shows per instance only its REJECT or the final APPROVE that completed it (intermediate steps collapsed)', async () => {
+    seedDetailFixtures();
+    await getVendorJob(VENDOR, JOB);
+    const wf = state.calls.find((c) => c.sql.includes('FROM fc_workflow_actions a'))!.sql;
+    expect(wf).not.toContain("a.action IN ('APPROVE', 'REJECT')");
+    expect(wf).toContain("a.action = 'REJECT'");
+    expect(wf).toMatch(/a\.action = 'APPROVE' AND i\.status = 'approved' AND a\.id = \(\s*SELECT MAX\(f\.id\) FROM fc_workflow_actions f WHERE f\.instance_id = i\.id AND f\.action = 'APPROVE'/);
+  });
+
   it('keeps only safe, non-PDF upload photos and the CCR scope/remarks', async () => {
     seedDetailFixtures();
     const detail = (await getVendorJob(VENDOR, JOB))!;
