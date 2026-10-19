@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  editModeFor, editorTotals, initialLines, lineErrors, moveLine, parseDecimal, toDraftLines, toSubmitLines, type EditorLine,
+  editModeFor, editorTotals, initialLines, lineErrors, moveLine, parseDecimal, sendBlocker, toDraftLines, toSubmitLines, type EditorLine,
 } from './editorModel';
 
 const line = (over: Partial<EditorLine> = {}): EditorLine => ({
@@ -30,11 +30,24 @@ describe('quote editor model', () => {
     expect(lineErrors(line({ description: 'x'.repeat(501) })).description).toBe('At most 500 characters');
   });
 
-  it('totals with 9% GST, skipping lines without both figures', () => {
-    const t = editorTotals([line({ quantity: '3', unitPrice: '1.005' }), line({ unitPrice: '' }), line({ quantity: '2', unitPrice: '450' })]);
-    expect(t.subtotal).toBe(903.02);
+  it('totals with 9% GST over valid lines only', () => {
+    const t = editorTotals([
+      line({ quantity: '3', unitPrice: '1.01' }),
+      line({ unitPrice: '' }),
+      line({ quantity: '1.234', unitPrice: '50' }),
+      line({ description: '', quantity: '1', unitPrice: '999' }),
+      line({ quantity: '2', unitPrice: '450' }),
+    ]);
+    expect(t.subtotal).toBe(903.03);
     expect(t.taxAmount).toBe(81.27);
-    expect(t.totalAmount).toBe(984.29);
+    expect(t.totalAmount).toBe(984.3);
+  });
+
+  it('explains why sending is blocked', () => {
+    expect(sendBlocker([line()])).toBeNull();
+    expect(sendBlocker([])).toBe('Add a line to send');
+    expect(sendBlocker([line(), line({ unitPrice: '' })])).toBe('1 line needs fixing');
+    expect(sendBlocker([line({ description: '' }), line({ quantity: '0' })])).toBe('2 lines need fixing');
   });
 
   it('builds submit and always-valid draft payloads', () => {

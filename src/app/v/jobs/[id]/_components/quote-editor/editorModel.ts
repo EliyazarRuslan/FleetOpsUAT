@@ -55,7 +55,7 @@ export function initialLines(q: Pick<VendorQuotationDto, 'lines' | 'draft'>): Ed
   return fromLines.length > 0 ? fromLines : [blankLine()];
 }
 
-/** "12.50" → 12.5; "", "1e3", "abc", "1,000" → null. */
+/** "12.50" → 12.5; "", "1e3", "abc", "1,234" → null. */
 export function parseDecimal(raw: string): number | null {
   const s = raw.trim();
   if (!DECIMAL.test(s)) return null;
@@ -104,14 +104,27 @@ export function lineAmount(line: EditorLine): number {
   return q === null || p === null ? 0 : priceLines([{ itemType: line.itemType, description: 'x', quantity: q, unitPrice: p }]).subtotal;
 }
 
-/** Display totals over every line that has both figures (server recomputes). */
+/** Display totals over VALID lines only (server recomputes on send). */
 export function editorTotals(lines: readonly EditorLine[]): QuoteTotals {
-  const priced: VendorLine[] = lines.flatMap((l) => {
-    const q = parseDecimal(l.quantity);
-    const p = parseDecimal(l.unitPrice);
-    return q === null || p === null ? [] : [{ itemType: l.itemType, description: l.description || '-', quantity: q, unitPrice: p }];
-  });
-  return priceLines(priced);
+  return priceLines(toSubmitLines(lines.filter((l) => !hasErrors(lineErrors(l)))));
+}
+
+/** DOM id of the first invalid field, for focusing it. */
+export function firstErrorFieldId(lines: readonly EditorLine[]): string | null {
+  for (const line of lines) {
+    const e = lineErrors(line);
+    const field = (['description', 'quantity', 'unitPrice'] as const).find((f) => e[f]);
+    if (field) return `${line.id}-${field}`;
+  }
+  return null;
+}
+
+/** Why sending is blocked, or null when the quote can go to review. */
+export function sendBlocker(lines: readonly EditorLine[]): string | null {
+  if (lines.length === 0) return 'Add a line to send';
+  const invalid = lines.filter((l) => hasErrors(lineErrors(l))).length;
+  if (invalid === 0) return null;
+  return invalid === 1 ? '1 line needs fixing' : `${invalid} lines need fixing`;
 }
 
 /** Submit payload; only call when no line has errors. */
@@ -155,5 +168,3 @@ export function editModeFor(status: string): EditMode | null {
   if (canVendor('AMEND', status)) return 'amend';
   return null;
 }
-
-export const MANAGER_THRESHOLD = 1000;

@@ -132,6 +132,7 @@ CCE sets job status WORKSHOP (web)                              ─┤
 
 - Routes: `/v/login`, `/v` (my jobs: Awaiting quote · Pending approval · Authorised · Ready to Return · History), `/v/jobs/[id]` (vehicle, CCR scope/remarks/photos the vendor needs, quotation editor, status, Ready to Return).
 - Mobile-first layout reusing the /m design language (phone and desktop).
+- No approval threshold or routing is shown to vendors: no threshold hint is shown to vendors (avoids quote splitting). The CCE/Manager split (D2, §6.1) stays internal.
 - Auth: username + password → JWT `type: 'vendor'` (own claim type; never accepted by web or /m routes, and vice versa) in an httpOnly cookie (details §15), `credential_version` checked on every request. Login rate-limited with the existing limiter. Forced password change on first login.
 - API: `/api/vendor/*` — every query filters by the token's `vendor_id` (no cross-vendor reads; tested).
 - Hosting: served on the same public route as /m (whatever edge /m uses). `isPublicPath` gains `/v/login` + `/api/vendor/auth/*` only.

@@ -5,8 +5,7 @@ import Dialog from '@/components/ui/Dialog';
 import { fmtMoney } from '@/lib/format/number';
 import { LINE_TYPE_LABELS, priceLines, type VendorLine } from '@/lib/vendorPortal/totals';
 import { FormAlert, SubmitButton } from '../../../../_components/FormControls';
-import { MANAGER_THRESHOLD, MAX_NOTES, type EditMode } from './editorModel';
-import { MANAGER_HINT } from './TotalsBar';
+import { MAX_NOTES, type EditMode } from './editorModel';
 
 interface ReviewSheetProps {
   open: boolean;
@@ -58,11 +57,6 @@ export default function ReviewSheet({ open, mode, lines, pending, error, onClose
             <Row label="GST" value={totals.taxAmount} />
             <Row label="Total" value={totals.totalAmount} strong />
           </dl>
-          {totals.subtotal > MANAGER_THRESHOLD && (
-            <p className="mt-3 rounded-md bg-[var(--status-warning-bg)] px-3 py-2 text-mobile-support text-[var(--status-warning-fg)]">
-              {MANAGER_HINT}
-            </p>
-          )}
           <label htmlFor={notesId} className="mt-4 block text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
             Note to Goldbell <span className="font-normal normal-case tracking-normal text-neutral-500">(optional)</span>
           </label>

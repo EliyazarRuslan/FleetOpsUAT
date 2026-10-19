@@ -5,16 +5,16 @@ import { VendorApiError } from '@/lib/vendorPortal/client';
 import { MAX_LINES } from '@/lib/vendorPortal/totals';
 import type { VendorQuotationDto } from '../../../../_lib/types';
 import {
-  blankLine, editorTotals, hasErrors, initialLines, lineErrors, moveLine, toSubmitLines, updateLine,
+  blankLine, editorTotals, firstErrorFieldId, hasErrors, initialLines, lineErrors, moveLine, sendBlocker, toSubmitLines, updateLine,
   type EditMode, type EditorLine,
 } from './editorModel';
-import LineRow from './LineRow';
+import LineRow, { LineHeader } from './LineRow';
 import ReviewSheet from './ReviewSheet';
 import SaveStatus, { ConflictBanner } from './SaveStatus';
 import TotalsBar from './TotalsBar';
 import UndoBar from './UndoBar';
 import { useQuoteActions } from './useQuoteActions';
-import { useQuoteDraft } from './useQuoteDraft';
+import { useQuoteDraft, type DraftStatus } from './useQuoteDraft';
 
 interface QuoteEditorProps {
   jobId: string;
@@ -58,6 +58,8 @@ export default function QuoteEditor({ jobId, quotation, mode, templates, onReloa
   const errors = lines.map(lineErrors);
   const errorCount = errors.filter(hasErrors).length;
   const totals = editorTotals(lines);
+  const blocker = sendBlocker(lines);
+  const blocked = blocker !== null || conflict !== null;
 
   function addLine() {
     const line = blankLine(lines[lines.length - 1]?.itemType);
@@ -81,10 +83,10 @@ export default function QuoteEditor({ jobId, quotation, mode, templates, onReloa
 
   function openReview() {
     setAttempted(true);
-    if (errorCount > 0) {
-      const first = errors.findIndex(hasErrors);
-      const field = (['description', 'quantity', 'unitPrice'] as const).find((f) => errors[first][f]);
-      document.getElementById(`${lines[first].id}-${field}`)?.focus();
+    // Blocked: activating only reveals and focuses the first problem.
+    if (blocked) {
+      const id = firstErrorFieldId(lines);
+      if (id) document.getElementById(id)?.focus();
       return;
     }
     send.reset();
@@ -112,25 +114,19 @@ export default function QuoteEditor({ jobId, quotation, mode, templates, onReloa
   return (
     <section aria-labelledby="editor-heading" className="@container flex flex-col gap-4">
       {conflict && <ConflictBanner message={conflict} onReload={onReload} />}
-      <div className="grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_18rem] @4xl:items-start">
+      <div className="flex flex-col gap-4">
         <div className="rounded-lg border border-warm-border bg-surface-raised px-4 pb-2 pt-5 shadow-[var(--shadow-card)] sm:px-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 id="editor-heading" className="font-display text-xl font-medium text-charcoal">
-                {mode === 'amend' ? 'Amend your quote' : 'Write your quote'}
-              </h2>
-              <p className="font-mono text-mobile-label tabular-nums text-neutral-600">
-                {quotation.ref} · r{quotation.revision} · {lines.length}/{MAX_LINES} lines
-              </p>
-            </div>
-            {mode === 'submit' ? <SaveStatus status={draft} /> : <p className="text-mobile-label text-neutral-500">Not sent until you confirm</p>}
+          <EditorHeading
+            mode={mode}
+            quotation={quotation}
+            lineCount={lines.length}
+            draft={draft}
+            problem={attempted && errorCount > 0 ? errorCount : 0}
+          />
+          <div className="mt-4">
+            <LineHeader />
           </div>
-          {attempted && errorCount > 0 && (
-            <p role="alert" className="mt-3 text-mobile-support font-semibold text-[var(--status-danger-fg)]">
-              {errorCount === 1 ? '1 line needs attention' : `${errorCount} lines need attention`} before sending.
-            </p>
-          )}
-          <ol className="mt-1">
+          <ol>
             {lines.map((line, i) => (
               <LineRow
                 key={line.id}
@@ -158,16 +154,9 @@ export default function QuoteEditor({ jobId, quotation, mode, templates, onReloa
         </div>
         <TotalsBar
           totals={totals}
-          action={
-            <button
-              type="button"
-              onClick={openReview}
-              disabled={conflict !== null}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-mobile-body font-semibold text-charcoal transition-[background-color,transform] duration-150 hover:bg-primary-dark active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {sendLabel} <span aria-hidden>→</span>
-            </button>
-          }
+          blocker={blocker}
+          blockerId="quote-send-blocker"
+          action={<ReviewButton label={sendLabel} blocked={blocked} describedBy={blocker ? 'quote-send-blocker' : undefined} onClick={openReview} />}
         />
       </div>
       <UndoBar removed={removed?.line.description ?? null} key={removed?.line.id} onUndo={undoRemove} onExpire={() => setRemoved(null)} />
@@ -191,4 +180,58 @@ function visibleErrors(line: EditorLine, e: ReturnType<typeof lineErrors>) {
     quantity: line.quantity.trim() === '' ? undefined : e.quantity,
     unitPrice: line.unitPrice.trim() === '' ? undefined : e.unitPrice,
   };
+}
+
+interface EditorHeadingProps {
+  mode: EditMode;
+  quotation: VendorQuotationDto;
+  lineCount: number;
+  draft: DraftStatus;
+  /** Lines with problems after a send attempt (0 = none shown). */
+  problem: number;
+}
+
+function EditorHeading({ mode, quotation, lineCount, draft, problem }: EditorHeadingProps) {
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="editor-heading" className="font-display text-xl font-medium text-charcoal">
+            {mode === 'amend' ? 'Amend your quote' : 'Write your quote'}
+          </h2>
+          <p className="font-mono text-mobile-label tabular-nums text-neutral-600">
+            {quotation.ref} · r{quotation.revision} · {lineCount}/{MAX_LINES} lines
+          </p>
+        </div>
+        {mode === 'submit' ? <SaveStatus status={draft} /> : <p className="text-mobile-label text-neutral-500">Not sent until you confirm</p>}
+      </div>
+      {problem > 0 && (
+        <p role="alert" className="mt-3 text-mobile-support font-semibold text-[var(--status-danger-fg)]">
+          {problem === 1 ? '1 line needs attention' : `${problem} lines need attention`} before sending.
+        </p>
+      )}
+    </>
+  );
+}
+
+interface ReviewButtonProps {
+  label: string;
+  blocked: boolean;
+  describedBy?: string;
+  onClick: () => void;
+}
+
+/** aria-disabled (not disabled) keeps it focusable so the blocking reason is announced. */
+function ReviewButton({ label, blocked, describedBy, onClick }: ReviewButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-disabled={blocked}
+      aria-describedby={describedBy}
+      className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-mobile-body font-semibold text-charcoal transition-[background-color,transform] duration-150 hover:bg-primary-dark active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-primary aria-disabled:active:translate-y-0"
+    >
+      {label} <span aria-hidden>→</span>
+    </button>
+  );
 }

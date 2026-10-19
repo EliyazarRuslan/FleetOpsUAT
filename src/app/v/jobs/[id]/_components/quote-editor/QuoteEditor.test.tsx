@@ -57,24 +57,59 @@ describe('quote editor', () => {
     expect(screen.queryByRole('button', { name: /Amend quote/ })).not.toBeInTheDocument();
   });
 
-  it('shows the rejection reason and live totals with the manager hint over $1,000', () => {
+  it('shows the rejection reason and live totals, never an approval threshold', async () => {
     stubApi();
     render(filled({ status: 'REJECTED', rejectionReason: 'Labour too high' }));
     expect(screen.getByText('Goldbell asked for changes')).toBeInTheDocument();
     expect(screen.getByText('Labour too high')).toBeInTheDocument();
     const totals = screen.getByRole('complementary', { name: 'Quote totals' });
     expect(within(totals).getByText('$1,308.00')).toBeInTheDocument();
-    expect(within(totals).getByText(/Over \$1,000/)).toBeInTheDocument();
-    type('Unit $ for line 1', '900');
+    type('Line 1 unit price', '900');
     expect(within(totals).getByText('$981.00')).toBeInTheDocument();
-    expect(within(totals).queryByText(/Over \$1,000/)).not.toBeInTheDocument();
+    type('Line 1 unit price', '5000');
+    fireEvent.click(screen.getByRole('button', { name: /Review & send/ }));
+    await screen.findByRole('dialog');
+    expect(document.body).not.toHaveTextContent(/manager|1,000\b|threshold/i);
+  });
+
+  it('shows desktop column headings and names every input per line', () => {
+    stubApi();
+    render(filled());
+    for (const h of ['Type', 'Description', 'Qty', 'Unit price (SGD)', 'Line total']) {
+      expect(screen.getAllByText(h).some((el) => el.closest('[aria-hidden="true"]'))).toBe(true);
+    }
+    expect(screen.getByRole('combobox', { name: 'Line 1 description' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Line 1 quantity' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Line 1 unit price' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Line 1 type' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Line 1 total' })).toHaveTextContent('$1,200.00');
+  });
+
+  it('leaves invalid lines out of the totals and gates review until fixed', () => {
+    stubApi();
+    render(filled());
+    fireEvent.click(screen.getByRole('button', { name: /Add line/ }));
+    type('Line 2 description', 'Clips');
+    type('Line 2 unit price', '9.999');
+    const totals = screen.getByRole('complementary', { name: 'Quote totals' });
+    expect(within(totals).getByText('$1,308.00')).toBeInTheDocument();
+    expect(within(totals).getByText('1 line needs fixing')).toBeInTheDocument();
+    const review = screen.getByRole('button', { name: /Review & send/ });
+    expect(review).toHaveAttribute('aria-disabled', 'true');
+    expect(review).toHaveAccessibleDescription(/1 line needs fixing/);
+    fireEvent.click(review);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Line 2 unit price')).toHaveFocus();
+    type('Line 2 unit price', '10');
+    expect(review).toHaveAttribute('aria-disabled', 'false');
+    expect(within(totals).queryByText(/needs fixing/)).not.toBeInTheDocument();
   });
 
   it('ties validation messages to their field and blocks review until fixed', () => {
     stubApi();
     render(quote());
-    type('Qty for line 1', '1.234');
-    const qty = screen.getByLabelText('Qty for line 1');
+    type('Line 1 quantity', '1.234');
+    const qty = screen.getByLabelText('Line 1 quantity');
     expect(qty).toHaveAttribute('aria-invalid', 'true');
     expect(document.getElementById(qty.getAttribute('aria-describedby') ?? '')).toHaveTextContent('At most 2 decimal places');
     fireEvent.click(screen.getByRole('button', { name: /Review & send/ }));
@@ -131,7 +166,6 @@ describe('quote editor', () => {
     render(filled());
     fireEvent.click(screen.getByRole('button', { name: /Review & send/ }));
     const sheet = await screen.findByRole('dialog', { name: /Send quote to Goldbell/ });
-    expect(within(sheet).getByText(/Over \$1,000/)).toBeInTheDocument();
     fireEvent.change(within(sheet).getByLabelText(/Note to Goldbell/), { target: { value: 'Parts in stock' } });
     fireEvent.click(within(sheet).getByRole('button', { name: /Send quote/ }));
     expect(await within(sheet).findByText('Busy — please try again')).toBeInTheDocument();
@@ -148,7 +182,7 @@ describe('quote editor', () => {
     render(filled({ status: 'PENDING', statusLabel: 'Waiting for approval', revision: 2 }));
     fireEvent.click(screen.getByRole('button', { name: /Amend quote/ }));
     expect(screen.getByRole('heading', { name: 'Amend your quote' })).toBeInTheDocument();
-    type('Unit $ for line 1', '950');
+    type('Line 1 unit price', '950');
     fireEvent.click(screen.getByRole('button', { name: /Review amendment/ }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Send amended quote/ }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Amended quote sent to Goldbell'));
