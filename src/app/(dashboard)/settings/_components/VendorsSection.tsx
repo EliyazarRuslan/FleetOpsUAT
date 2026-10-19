@@ -13,6 +13,7 @@ import { toast } from '@/components/ui/Toast';
 import { tablistKeyDown } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { ErrorBanner } from './skeletons';
+import VendorUsersPanel from './VendorUsersPanel';
 
 type VendorType = 'WORKSHOP' | 'TOW' | 'WASH' | 'ONSITE';
 
@@ -75,6 +76,7 @@ export default function VendorsSection() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<VendorForm>(EMPTY_FORM);
   const [confirmRemove, setConfirmRemove] = useState<Vendor | null>(null);
+  const [usersFor, setUsersFor] = useState<Vendor | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: Vendor[]; error?: string }>({
     queryKey: ['vendors', 'all'],
@@ -229,6 +231,9 @@ export default function VendorsSection() {
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         <div className="flex justify-end gap-1">
+                          {v.vendorType === 'WORKSHOP' && v.active && (
+                            <Button variant="ghost" size="compact" onClick={() => setUsersFor(v)} aria-label={`Portal users for ${v.name}`}>Users</Button>
+                          )}
                           <Button variant="ghost" size="compact" onClick={() => openEdit(v)}>Edit</Button>
                           <Button variant="danger" size="compact" onClick={() => setConfirmRemove(v)}>Remove</Button>
                         </div>
@@ -288,6 +293,9 @@ export default function VendorsSection() {
           </label>
         </div>
       </Modal>
+
+      {/* Vendor portal logins (WORKSHOP only); unmounts on close so temp passwords vanish */}
+      {usersFor && <VendorUsersPanel vendor={usersFor} onClose={() => setUsersFor(null)} />}
 
       {/* Delete confirm */}
       <ConfirmDialog
