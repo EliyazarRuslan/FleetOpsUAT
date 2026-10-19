@@ -160,7 +160,7 @@
 .ledgerSheet::before {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0 1.25rem auto;
   height: 5px;
   border-top: 2px solid var(--color-charcoal);
   border-bottom: 1px solid var(--color-charcoal);
