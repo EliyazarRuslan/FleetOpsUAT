@@ -17,11 +17,7 @@ function keyedLines(lines: VendorLineDto[]): { key: string; line: VendorLineDto 
 
 const TYPE_LABEL: Readonly<Record<string, string>> = { material: 'Part', labor: 'Labour', service: 'Service', other: 'Other' };
 
-/**
- * Read-only view of the latest quotation.
- * M3.5 PLACEHOLDER: the quote editor (QuoteEditor) mounts in place of this
- * component on the job page — see the `data-slot="quote-editor"` region.
- */
+/** Read-only view of a quotation (decided quotes, and PENDING outside amend mode). */
 export default function QuotationSummary({ quotation }: { quotation: VendorQuotationDto | null }) {
   if (!quotation) {
     return (
