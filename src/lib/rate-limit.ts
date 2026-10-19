@@ -43,8 +43,8 @@ interface RateLimitResult {
   justTripped: boolean;
 }
 
-const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const MAX_ATTEMPTS = 5;
+const DEFAULT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const DEFAULT_MAX_ATTEMPTS = 5;
 const KEY_PREFIX = 'rl:';
 const MAX_REDIS_CONNECT_RETRIES = 5;
 
@@ -116,35 +116,44 @@ function markRedisUnavailable(): void {
   }
 }
 
-function checkInMemory(key: string): RateLimitResult {
+/** Optional per-caller limits; defaults are the login-grade 5 per 15 minutes. */
+export interface RateLimitOptions {
+  max?: number;
+  windowMs?: number;
+}
+
+function checkInMemoryWith(key: string, max: number, windowMs: number): RateLimitResult {
   const now = Date.now();
   const entry = memoryStore.get(key);
 
   if (!entry || now > entry.resetAt) {
-    memoryStore.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return { allowed: true, remaining: MAX_ATTEMPTS - 1, resetIn: WINDOW_MS, justTripped: false };
+    memoryStore.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: max - 1, resetIn: windowMs, justTripped: false };
   }
 
   entry.count++;
 
-  if (entry.count > MAX_ATTEMPTS) {
+  if (entry.count > max) {
     return {
       allowed: false,
       remaining: 0,
       resetIn: entry.resetAt - now,
-      justTripped: entry.count === MAX_ATTEMPTS + 1,
+      justTripped: entry.count === max + 1,
     };
   }
 
   return {
     allowed: true,
-    remaining: MAX_ATTEMPTS - entry.count,
+    remaining: max - entry.count,
     resetIn: entry.resetAt - now,
     justTripped: false,
   };
 }
 
-export async function checkRateLimit(key: string): Promise<RateLimitResult> {
+export async function checkRateLimit(key: string, opts: RateLimitOptions = {}): Promise<RateLimitResult> {
+  const max = opts.max ?? DEFAULT_MAX_ATTEMPTS;
+  const windowMs = opts.windowMs ?? DEFAULT_WINDOW_MS;
+  const checkInMemory = (k: string) => checkInMemoryWith(k, max, windowMs);
   // Test environments use the in-memory path — no live Redis required.
   if (process.env.NODE_ENV === 'test') {
     return checkInMemory(key);
@@ -162,7 +171,7 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
     // Atomic: INCR then conditionally set expiry only on the first hit of the window.
     const pipeline = redis.multi();
     pipeline.incr(redisKey);
-    pipeline.pexpire(redisKey, WINDOW_MS, 'NX');
+    pipeline.pexpire(redisKey, windowMs, 'NX');
     pipeline.pttl(redisKey);
     const results = await pipeline.exec();
 
@@ -179,16 +188,16 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
     }
 
     const count = Number(results[0]?.[1] ?? 0);
-    const ttlMs = Number(results[2]?.[1] ?? WINDOW_MS);
-    const resetIn = ttlMs > 0 ? ttlMs : WINDOW_MS;
+    const ttlMs = Number(results[2]?.[1] ?? windowMs);
+    const resetIn = ttlMs > 0 ? ttlMs : windowMs;
 
-    if (count > MAX_ATTEMPTS) {
-      return { allowed: false, remaining: 0, resetIn, justTripped: count === MAX_ATTEMPTS + 1 };
+    if (count > max) {
+      return { allowed: false, remaining: 0, resetIn, justTripped: count === max + 1 };
     }
 
     return {
       allowed: true,
-      remaining: Math.max(0, MAX_ATTEMPTS - count),
+      remaining: Math.max(0, max - count),
       resetIn,
       justTripped: false,
     };

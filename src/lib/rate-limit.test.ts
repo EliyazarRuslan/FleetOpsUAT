@@ -23,3 +23,11 @@ describe('checkRateLimit — justTripped', () => {
     expect(seventh.justTripped).toBe(false);
   });
 });
+
+describe('checkRateLimit — custom limits', () => {
+  it('honours a caller-supplied max per window', async () => {
+    const key = `test:custom:${Date.now()}:${Math.random()}`;
+    for (let i = 0; i < 8; i++) expect((await checkRateLimit(key, { max: 8 })).allowed).toBe(true);
+    expect((await checkRateLimit(key, { max: 8 })).allowed).toBe(false);
+  });
+});
