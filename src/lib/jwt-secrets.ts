@@ -30,6 +30,15 @@ export function getMobileJwtSecret(env: Env = process.env): Uint8Array {
   return new TextEncoder().encode(raw);
 }
 
+/** Vendor portal cookie secret — no fallback: it must never equal a staff/mobile secret. */
+export function getVendorJwtSecret(env: Env = process.env): Uint8Array {
+  const raw = env.VENDOR_JWT_SECRET ?? '';
+  if (raw.length < MIN_SECRET_LENGTH) {
+    throw new Error(`VENDOR_JWT_SECRET must be set and at least ${MIN_SECRET_LENGTH} characters`);
+  }
+  return new TextEncoder().encode(raw);
+}
+
 /** Problems with the secret configuration; empty when production-safe. */
 export function jwtSecretProblems(env: Env = process.env): string[] {
   const problems: string[] = [];
@@ -38,6 +47,11 @@ export function jwtSecretProblems(env: Env = process.env): string[] {
   if (web.length < MIN_SECRET_LENGTH) problems.push(`JWT_SECRET missing or shorter than ${MIN_SECRET_LENGTH} characters`);
   if (mobile.length < MIN_SECRET_LENGTH) problems.push(`MOBILE_JWT_SECRET missing or shorter than ${MIN_SECRET_LENGTH} characters`);
   if (web && mobile && web === mobile) problems.push('MOBILE_JWT_SECRET must differ from JWT_SECRET');
+  if (env.VENDOR_PORTAL_ENABLED === '1') {
+    const vendor = env.VENDOR_JWT_SECRET ?? '';
+    if (vendor.length < MIN_SECRET_LENGTH) problems.push(`VENDOR_JWT_SECRET missing or shorter than ${MIN_SECRET_LENGTH} characters`);
+    else if (vendor === web || vendor === mobile) problems.push('VENDOR_JWT_SECRET must differ from JWT_SECRET and MOBILE_JWT_SECRET');
+  }
   return problems;
 }
 
