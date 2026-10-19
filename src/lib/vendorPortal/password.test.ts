@@ -10,8 +10,8 @@ describe('passwordProblems', () => {
     expect(passwordProblems('ahmad@abc.sg-123', 'ahmad@abc.sg')).toContain('Must not contain your username');
     expect(passwordProblems('password1234', 'x@y.sg')).toContain('Too common — choose another');
   });
-  it('counts length after trimming trailing spaces', () => {
-    expect(passwordProblems('elevenchars   ', 'x@y.sg')).toContain(`At least ${MIN_PASSWORD_LENGTH} characters`);
+  it('rejects leading/trailing spaces', () => {
+    expect(passwordProblems('Tyre-Shop-Ubi-2026! ', 'x@y.sg')).toContain('Must not start or end with a space');
   });
   it('ignores short local-parts to avoid false positives', () => {
     expect(passwordProblems('abacus-garage-2026', 'ab@x.sg')).toEqual([]);

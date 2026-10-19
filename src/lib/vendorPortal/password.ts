@@ -8,14 +8,14 @@ const COMMON = new Set([
 
 export function passwordProblems(password: string, username: string): string[] {
   const problems: string[] = [];
-  const pw = password.trim();
-  if (pw.length < MIN_PASSWORD_LENGTH) problems.push(`At least ${MIN_PASSWORD_LENGTH} characters`);
+  if (password.length < MIN_PASSWORD_LENGTH) problems.push(`At least ${MIN_PASSWORD_LENGTH} characters`);
   const user = username.trim().toLowerCase();
   const local = user.split('@')[0] ?? '';
-  const lower = pw.toLowerCase();
+  const lower = password.toLowerCase();
   if (user && (lower.includes(user) || (local.length >= 4 && lower.includes(local)))) {
     problems.push('Must not contain your username');
   }
+  if (password !== password.trim()) problems.push('Must not start or end with a space');
   if (COMMON.has(lower)) problems.push('Too common — choose another');
   return problems;
 }

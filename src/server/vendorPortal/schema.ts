@@ -6,6 +6,10 @@ import type { sql } from '@/lib/db';
 type Executor = { request: () => sql.Request };
 
 export const VENDOR_PORTAL_DDL: readonly string[] = [
+  `IF OBJECT_ID('fc_vendors') IS NULL THROW 50000, 'fc_vendors missing - run scripts/create-vendors-table.ts first', 1;
+   IF OBJECT_ID('quotations') IS NULL THROW 50000, 'quotations table missing', 1;
+   IF OBJECT_ID('quotation_items') IS NULL THROW 50000, 'quotation_items table missing', 1;
+   IF OBJECT_ID('workshop_jobs') IS NULL THROW 50000, 'workshop_jobs table missing', 1;`,
   `IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'fc_vendor_users')
    CREATE TABLE fc_vendor_users (
      id NVARCHAR(100) NOT NULL PRIMARY KEY,
@@ -63,6 +67,14 @@ export const VENDOR_PORTAL_DDL: readonly string[] = [
    WHERE idempotency_key IS NOT NULL`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_quotation_revisions_q')
    CREATE INDEX IX_quotation_revisions_q ON quotation_revisions (quotation_id, revision)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotations_kind')
+   ALTER TABLE quotations ADD CONSTRAINT CK_quotations_kind CHECK (kind IN ('ORIGINAL','SUPPLEMENTARY'))`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotation_items_markup')
+   ALTER TABLE quotation_items ADD CONSTRAINT CK_quotation_items_markup CHECK (markup_factor IS NULL OR markup_factor IN (1.30, 1.50))`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotation_revisions_action')
+   ALTER TABLE quotation_revisions ADD CONSTRAINT CK_quotation_revisions_action CHECK (action IN ('DRAFT','SUBMIT','AMEND','WITHDRAW','READY_RETURN','SUPPLEMENTARY'))`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_quotation_revisions_quotation')
+   ALTER TABLE quotation_revisions ADD CONSTRAINT FK_quotation_revisions_quotation FOREIGN KEY (quotation_id) REFERENCES quotations(id)`,
 ];
 
 let schemaReady = false;

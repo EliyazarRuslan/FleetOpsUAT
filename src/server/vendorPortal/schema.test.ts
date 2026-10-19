@@ -9,7 +9,14 @@ const exec = (ready: number) => {
 
 describe('VENDOR_PORTAL_DDL', () => {
   it('is idempotent: every statement is guarded', () => {
-    for (const stmt of VENDOR_PORTAL_DDL) expect(stmt).toMatch(/IF (NOT )?EXISTS|COL_LENGTH|IS NULL/);
+    for (const stmt of VENDOR_PORTAL_DDL) expect(stmt).toMatch(/^\s*IF /);
+  });
+  it('starts with a precheck for required tables', () => {
+    expect(VENDOR_PORTAL_DDL[0]).toContain('THROW');
+    expect(VENDOR_PORTAL_DDL[0]).toContain('fc_vendors');
+  });
+  it('constrains markup to the allowed factors', () => {
+    expect(VENDOR_PORTAL_DDL.join('\n')).toContain('CK_quotation_items_markup');
   });
   it('creates the vendor user table with lockout + credential version', () => {
     const all = VENDOR_PORTAL_DDL.join('\n');

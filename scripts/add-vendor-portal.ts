@@ -20,10 +20,13 @@ async function main() {
   }
   const { getPool } = await import('../src/lib/db');
   const pool = await getPool();
-  for (const statement of VENDOR_PORTAL_DDL) {
-    await pool.request().query(statement);
-    console.log(`✓ ${label(statement)}`);
+  try {
+    for (const statement of VENDOR_PORTAL_DDL) {
+      await pool.request().query(statement);
+      console.log(`✓ ${label(statement)}`);
+    }
+  } finally {
+    await pool.close();
   }
-  await pool.close();
 }
 main().then(() => process.exit(0)).catch((e) => { console.error('[migrate] failed:', e); process.exit(1); });

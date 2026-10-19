@@ -85,7 +85,7 @@ CCE sets job status WORKSHOP (web)                              ─┤
 - CCE can change the vendor while the quotation is AWAITING_VENDOR (re-notify the new vendor).
 
 ### 5.3 Quotation additions
-- `quotations.vendor_id`, `quotations.kind` (`ORIGINAL` | `SUPPLEMENTARY`), `quotations.revision` INT, `quotations.submitted_at`, `quotations.withdrawn_at`, `quotations.authorised_at`, `quotations.ready_return_at`.
+- `quotations.vendor_id`, `quotations.kind` (`ORIGINAL` | `SUPPLEMENTARY`), `quotations.revision` INT, `quotations.submitted_at`, `quotations.withdrawn_at`, `quotations.authorised_at`, `quotations.released_by`, `quotations.released_at`, `quotations.estimated_ready_at`, `quotations.draft_json`.
 - Status values: new `AWAITING_VENDOR`, `WITHDRAWN`; "submitted, awaiting approval" reuses the existing **`PENDING`** (the projector only moves `PENDING` → `APPROVED`/`REJECTED`, so its guard keeps protecting against a withdrawn/amended row being approved).
 - `quotation_items`: `markup_factor DECIMAL(4,2) NULL` (only 1.30 / 1.50 accepted), `customer_unit_price DECIMAL(12,2) NULL`, `customer_total DECIMAL(12,2) NULL`.
 - New `quotation_revisions` (quotation_id, revision, snapshot JSON of lines + totals, action SUBMIT/AMEND/WITHDRAW, by vendor user, at) — audit of every vendor change.
