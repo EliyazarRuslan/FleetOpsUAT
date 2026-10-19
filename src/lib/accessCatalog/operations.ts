@@ -60,6 +60,8 @@ export const OPERATIONS_MODULES: AccessModule[] = [
     { key: 'export', label: 'Export' },
     // Workshop → Vendors: create / reset / deactivate vendor portal logins.
     { key: 'vendors:manage-users', label: 'Manage vendor portal users', sensitive: true },
+    // Quotation review: per-line customer markup (×1.3 / ×1.5) on vendor quotes.
+    { key: 'quotation:set-markup', label: 'Set customer markup', sensitive: true },
   ]},
   { module: 'recovery-completed', label: 'Recovery Completed', group: 'operations', navHref: '/recovery-completed', fields: [], actions: [
     { key: 'export', label: 'Export' },
