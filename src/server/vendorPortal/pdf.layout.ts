@@ -1,9 +1,10 @@
 // Layout model for the three quotation PDFs (spec §7): every string that will
 // be printed, decided here — pure and testable — before pdf.ts draws it.
-//   VENDOR_COST  internal: vendor unit / total prices, vendor named
-//   CUSTOMER     marked-up prices; Goldbell is the issuer, the vendor is not
-//                named unless `showVendor` (needs every line priced)
+//   VENDOR_COST  internal: vendor unit / total prices
+//   CUSTOMER     marked-up prices (needs every line priced)
 //   NO_PRICES    scope of work only: no money columns, no totals
+// Every variant is issued by Goldbell and names the workshop doing the repair
+// ("Repair by <vendor>") — user decision 2026-10-19.
 import { LINE_TYPE_LABELS, type LineType } from '@/lib/vendorPortal/totals';
 import { formatStamp } from '@/server/pdf/houseStyle';
 import type { StaffQuotation } from './staffQuotation';
@@ -49,8 +50,10 @@ export interface QuotationLayout {
   subline: string;
   /** Cream identity band: vehicle, model, customer, job. */
   identity: string[];
-  /** "Issued by …" line; names the vendor only when allowed. */
+  /** Always "Issued by Goldbell Car Rental". */
   issuer: string;
+  /** "Repair by <vendor>", or null when the vendor name is unknown. */
+  repairBy: string | null;
   /** Extra caution line under the issuer (internal copy), or null. */
   notice: string | null;
   columns: LayoutColumn[];
@@ -113,12 +116,9 @@ function totalsFor(q: StaffQuotation, variant: QuotationPdfVariant): LayoutTotal
 export function buildQuotationLayout(
   q: StaffQuotation,
   variant: QuotationPdfVariant,
-  opts: { showVendor?: boolean } = {},
 ): QuotationLayout {
   if (variant === 'CUSTOMER' && !q.pricing.customerTotals) throw new CustomerPricesIncomplete();
-  const showVendor = variant === 'VENDOR_COST' || opts.showVendor === true;
   const stamp = formatStamp(q.issuedAt);
-  const vendor = showVendor && q.vendorName ? q.vendorName : null;
   return {
     variant,
     title: TITLES[variant],
@@ -130,7 +130,8 @@ export function buildQuotationLayout(
       q.customerName ?? '',
       q.jobRef ? `JOB ${q.jobRef}` : '',
     ].filter((s) => s !== ''),
-    issuer: vendor ? `Workshop: ${vendor}` : 'Issued by Goldbell Car Rental',
+    issuer: 'Issued by Goldbell Car Rental',
+    repairBy: q.vendorName ? `Repair by ${q.vendorName}` : null,
     notice: variant === 'VENDOR_COST' ? 'Internal document — vendor cost prices. Not for the customer.' : null,
     columns: variant === 'NO_PRICES' ? BASE_COLUMNS : [...BASE_COLUMNS, ...PRICE_COLUMNS],
     rows: rowsFor(q, variant),

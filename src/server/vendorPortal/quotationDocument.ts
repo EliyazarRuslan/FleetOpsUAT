@@ -26,14 +26,13 @@ export interface QuotationDocument {
 export async function loadQuotationDocument(
   quotationId: number,
   variant: QuotationPdfVariant,
-  opts: { showVendor?: boolean } = {},
 ): Promise<QuotationDocument> {
   const quotation = await getStaffQuotation(quotationId);
   if (!quotation) throw new QuotationDocumentError(DOCUMENT_MSG.notFound, 404);
   if (!quotation.vendorId) throw new QuotationDocumentError(DOCUMENT_MSG.notVendor, 409);
   if (quotation.pricing.items.length === 0) throw new QuotationDocumentError(DOCUMENT_MSG.noLines, 409);
   try {
-    const bytes = await renderQuotationPdf(quotation, variant, opts);
+    const bytes = await renderQuotationPdf(quotation, variant);
     return { quotation, bytes, filename: `${fileStemOf(quotation.ref, variant)}.pdf` };
   } catch (error) {
     if (error instanceof CustomerPricesIncomplete) throw new QuotationDocumentError(error.message, 409);

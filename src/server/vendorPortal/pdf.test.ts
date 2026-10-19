@@ -27,10 +27,11 @@ function quote(o: { priced?: boolean; lines?: number } = {}): StaffQuotation {
 }
 
 describe('buildQuotationLayout', () => {
-  it('VENDOR_COST: vendor prices, vendor named, internal notice', () => {
+  it('VENDOR_COST: vendor prices, workshop named, internal notice', () => {
     const l = buildQuotationLayout(quote(), 'VENDOR_COST');
     expect(l.title).toBe('Repair quotation — vendor cost (internal)');
-    expect(l.issuer).toBe('Workshop: Ace Motors');
+    expect(l.issuer).toBe('Issued by Goldbell Car Rental');
+    expect(l.repairBy).toBe('Repair by Ace Motors');
     expect(l.notice).toMatch(/Internal/);
     expect(l.rows[0]).toMatchObject({ no: '1', type: 'Part', qty: '1.25', unit: '120.50', total: '150.63' });
     expect(l.rows[1]).toMatchObject({ type: 'Labour', unit: '80.00', total: '160.00' });
@@ -38,19 +39,19 @@ describe('buildQuotationLayout', () => {
     expect(l.footerNote).toBe('Prices in SGD');
   });
 
-  it('CUSTOMER: marked-up prices + customer totals, Goldbell as issuer', () => {
+  it('CUSTOMER: marked-up prices + customer totals, Goldbell issues, workshop named', () => {
     const l = buildQuotationLayout(quote(), 'CUSTOMER');
     expect(l.title).toBe('Repair quotation');
     expect(l.rows.map((r) => [r.unit, r.total])).toEqual([['180.75', '225.94'], ['104.00', '208.00']]);
     // 433.94 + 9% GST 39.05 = 472.99
     expect(l.totals?.map((t) => t.value)).toEqual(['433.94', '39.05', '472.99']);
     expect(l.issuer).toBe('Issued by Goldbell Car Rental');
-    expect(JSON.stringify(l)).not.toContain('Ace Motors');
+    expect(l.repairBy).toBe('Repair by Ace Motors');
     expect(l.notice).toBeNull();
   });
 
-  it('CUSTOMER can name the workshop when asked', () => {
-    expect(buildQuotationLayout(quote(), 'CUSTOMER', { showVendor: true }).issuer).toBe('Workshop: Ace Motors');
+  it('no "Repair by" line when the vendor name is unknown', () => {
+    expect(buildQuotationLayout({ ...quote(), vendorName: null }, 'CUSTOMER').repairBy).toBeNull();
   });
 
   it('CUSTOMER refuses while a line has no markup', () => {
@@ -58,7 +59,7 @@ describe('buildQuotationLayout', () => {
     expect(() => buildQuotationLayout(quote({ priced: false }), 'NO_PRICES')).not.toThrow();
   });
 
-  it('NO_PRICES: no money anywhere — no price columns, no totals, no vendor', () => {
+  it('NO_PRICES: no money anywhere — no price columns, no totals; workshop named', () => {
     const l = buildQuotationLayout(quote(), 'NO_PRICES');
     expect(l.title).toBe('Scope of repair work');
     expect(l.columns.map((c) => c.key)).toEqual(['no', 'description', 'type', 'qty']);
@@ -68,7 +69,8 @@ describe('buildQuotationLayout', () => {
       expect(Object.keys(row).sort()).toEqual(['description', 'no', 'qty', 'type']);
       expect(`${row.description} ${row.type}`).not.toMatch(MONEY);
     }
-    expect(JSON.stringify(l)).not.toMatch(/120\.50|180\.75|Ace Motors/);
+    expect(JSON.stringify(l)).not.toMatch(/120\.50|180\.75/);
+    expect([l.issuer, l.repairBy]).toEqual(['Issued by Goldbell Car Rental', 'Repair by Ace Motors']);
   });
 
   it('identity band and SGT subline', () => {

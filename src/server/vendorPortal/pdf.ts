@@ -183,6 +183,10 @@ function drawTotals(ctx: Ctx): void {
 function drawIssuer(ctx: Ctx): void {
   ctx.page.drawText(safeLine(ctx.layout.issuer), { x: MARGIN, y: ctx.y - 9, size: 9, font: ctx.fonts.bold, color: CHARCOAL });
   ctx.y -= 14;
+  if (ctx.layout.repairBy) {
+    ctx.page.drawText(safeLine(ctx.layout.repairBy), { x: MARGIN, y: ctx.y - 8.5, size: 8.5, font: ctx.fonts.regular, color: INK });
+    ctx.y -= 13;
+  }
   if (ctx.layout.notice) {
     ctx.page.drawText(safeLine(ctx.layout.notice), { x: MARGIN, y: ctx.y - 8, size: 7.5, font: ctx.fonts.regular, color: GOLD_DEEP });
     ctx.y -= 12;
@@ -194,9 +198,8 @@ function drawIssuer(ctx: Ctx): void {
 export async function renderQuotationPdf(
   q: StaffQuotation,
   variant: QuotationPdfVariant,
-  opts: { showVendor?: boolean } = {},
 ): Promise<Uint8Array> {
-  const layout = buildQuotationLayout(q, variant, opts);
+  const layout = buildQuotationLayout(q, variant);
   const doc = await PDFDocument.create();
   doc.setTitle(safeLine(`${layout.ref} ${layout.title}`));
   doc.setProducer('FleetOps');
