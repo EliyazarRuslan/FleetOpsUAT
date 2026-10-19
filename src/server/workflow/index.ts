@@ -12,6 +12,7 @@ export {
   approve,
   reject,
   cancel,
+  cancelForObject,
   reassign,
   setDelegate,
   clearDelegate,

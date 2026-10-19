@@ -431,6 +431,61 @@ export async function cancel(input: DecideInput): Promise<ApiResponse<WorkflowIn
   }
 }
 
+/** Max stored length of a system-cancel reason (column is NVARCHAR(1000)). */
+const SYSTEM_CANCEL_REASON_MAX = 500;
+
+/**
+ * System cancel of the open instance on an object (vendor withdraw/amend,
+ * spec 2026-10-19 §6.2). No actor permission check — callers are trusted
+ * server code that has already authorised the requester. Records a CANCEL
+ * action with a NULL actor and the reason. Returns ok(null) when nothing is
+ * open (already decided or never started); the caller re-reads the object to
+ * tell those apart.
+ *
+ * Like cancel(), this runs no projector and emits no notification.
+ */
+export async function cancelForObject(input: {
+  objectType: WorkflowObjectType;
+  objectId: string;
+  reason: string;
+}): Promise<ApiResponse<WorkflowInstance | null>> {
+  let tx: sql.Transaction | null = null;
+  try {
+    const pool = await getPool();
+    tx = new sql.Transaction(pool);
+    await tx.begin();
+    const instance = await repo.getOpenInstanceForObject(
+      input.objectType,
+      input.objectId,
+      new sql.Request(tx),
+      true,
+    );
+    if (!instance) {
+      await tx.commit();
+      return ok(null);
+    }
+
+    await repo.updateInstanceStatus(instance.id, 'cancelled', new sql.Request(tx));
+    await repo.insertAction(
+      {
+        instanceId: instance.id,
+        fromStepKey: instance.currentStepKey,
+        toStepKey: null,
+        action: 'CANCEL',
+        actorUserId: null,
+        comment: input.reason.slice(0, SYSTEM_CANCEL_REASON_MAX),
+      },
+      new sql.Request(tx),
+    );
+    await tx.commit();
+    return ok({ ...instance, status: 'cancelled', currentStepKey: null });
+  } catch (error) {
+    await tx?.rollback().catch(() => {});
+    console.error('cancelForObject failed:', error);
+    return fail('Could not cancel the approval');
+  }
+}
+
 export interface ReassignInput {
   instanceId: number;
   toUserId: number;
