@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import Dialog from './Dialog';
 import Button, { type Variant as ButtonVariant } from './Button';
 import { cn } from '@/lib/utils';
@@ -71,14 +71,14 @@ const variantIcons: Record<ConfirmVariant, React.ReactNode> = {
 const FIELD_CLASS =
   'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal';
 
-type BodyProps = Omit<ConfirmDialogProps, 'open'>;
+type BodyProps = Omit<ConfirmDialogProps, 'open'> & { titleId: string };
 
 /**
  * Dialog body. Rendered only while the dialog is open, so the reason and typed
  * phrase start empty on every open without any reset effect.
  */
 function ConfirmBody({
-  onClose, onConfirm, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
+  titleId, onClose, onConfirm, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
   variant = 'info', loading = false, reason, typedConfirmation, children,
 }: BodyProps) {
   const [reasonText, setReasonText] = useState('');
@@ -91,7 +91,7 @@ function ConfirmBody({
       <div className="flex gap-4">
         <div className={cn('shrink-0 mt-0.5', iconClasses[variant])}>{variantIcons[variant]}</div>
         <div className="min-w-0">
-          <h3 className="text-base font-semibold text-neutral-900">{title}</h3>
+          <h3 id={titleId} className="text-base font-semibold text-neutral-900">{title}</h3>
           {description && <p className="mt-1.5 text-sm text-neutral-500 leading-relaxed">{description}</p>}
         </div>
       </div>
@@ -130,9 +130,11 @@ function ConfirmBody({
 }
 
 export default function ConfirmDialog({ open, ...body }: ConfirmDialogProps) {
+  // The title names the dialog, so screen readers announce what is being confirmed.
+  const titleId = useId();
   return (
-    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm">
-      <ConfirmBody {...body} />
+    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm" ariaLabelledBy={titleId}>
+      <ConfirmBody {...body} titleId={titleId} />
     </Dialog>
   );
 }
