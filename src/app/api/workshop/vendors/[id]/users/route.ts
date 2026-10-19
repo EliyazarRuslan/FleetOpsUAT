@@ -5,12 +5,12 @@ import { generateTempPassword } from '@/server/vendorPortal/adminUsers';
 import { auditVendorUser, errorResponse, fail, guardVendorAdmin, json } from './shared';
 
 /**
- * Vendor portal users of one WORKSHOP vendor (Settings → Vendors → Users).
+ * Vendor portal users of one WORKSHOP vendor (Workshop → Vendors).
  *
- *   GET  /api/settings/vendors/:id/users  — list
- *   POST /api/settings/vendors/:id/users  — create; the temp password is returned ONCE
+ *   GET  /api/workshop/vendors/:id/users  — list
+ *   POST /api/workshop/vendors/:id/users  — create; the temp password is returned ONCE
  *
- * Gated by settings::__action__:vendors:manage-users (super_admin bypasses).
+ * Gated by workshop::__action__:vendors:manage-users (super_admin bypasses).
  */
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest, { params }: Ctx) {
     const users = await listVendorUsers(ctx.vendor.id);
     return json({ success: true, data: users });
   } catch (error) {
-    return errorResponse(error, 'settings/vendors/users GET', 'Failed to load vendor users');
+    return errorResponse(error, 'workshop/vendors/users GET', 'Failed to load vendor users');
   }
 }
 
@@ -56,6 +56,6 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     };
     return json({ success: true, data: { user, tempPassword } }, 201);
   } catch (error) {
-    return errorResponse(error, 'settings/vendors/users POST', 'Failed to create vendor user');
+    return errorResponse(error, 'workshop/vendors/users POST', 'Failed to create vendor user');
   }
 }

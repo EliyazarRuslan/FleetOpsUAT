@@ -1,4 +1,4 @@
-// Pure helpers for the vendor portal users panel (Settings → Vendors → Users).
+// Pure helpers for the vendor portal users panel (Workshop → Vendors).
 import { fmtSgTime } from '@/lib/sgTime';
 import type { SemanticTone } from '@/components/ui/StatusBadge';
 

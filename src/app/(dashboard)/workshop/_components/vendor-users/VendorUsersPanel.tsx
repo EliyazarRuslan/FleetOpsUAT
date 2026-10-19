@@ -6,7 +6,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import Modal from '@/components/ui/modal';
 import { toast } from '@/components/ui/Toast';
-import { ErrorBanner } from './skeletons';
+import ErrorState from '@/components/ui/ErrorState';
 import AddVendorUserForm from './AddVendorUserForm';
 import TempPasswordBox from './TempPasswordBox';
 import VendorUserRow from './VendorUserRow';
@@ -26,12 +26,12 @@ type IssuedPassword = { username: string; password: string };
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 /**
- * Vendor portal logins for one WORKSHOP vendor (drawer from Settings → Vendors).
+ * Vendor portal logins for one WORKSHOP vendor (drawer from Workshop → Vendors).
  * Mounted only while open, so an issued temp password never outlives the drawer.
  */
 export default function VendorUsersPanel({ vendor, onClose }: VendorUsersPanelProps) {
   const queryClient = useQueryClient();
-  const base = `/api/settings/vendors/${encodeURIComponent(vendor.id)}/users`;
+  const base = `/api/workshop/vendors/${encodeURIComponent(vendor.id)}/users`;
   const queryKey = ['vendor-users', vendor.id];
   const [pending, setPending] = useState<Pending | null>(null);
   const [issued, setIssued] = useState<IssuedPassword | null>(null);
@@ -103,7 +103,7 @@ export default function VendorUsersPanel({ vendor, onClose }: VendorUsersPanelPr
         )}
 
         {isError ? (
-          <ErrorBanner message={(error as Error)?.message ?? 'Failed to load users'} onRetry={refetch} />
+          <ErrorState what="portal users" error={error} onRetry={refetch} compact />
         ) : (
           <div className="card overflow-hidden p-0">
             <div className="crm-list-table overflow-x-auto">

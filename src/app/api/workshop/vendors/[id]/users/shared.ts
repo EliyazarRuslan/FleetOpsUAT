@@ -1,4 +1,4 @@
-// Shared guard + response helpers for the Settings vendor-portal-user routes.
+// Shared guard + response helpers for the Workshop → Vendors portal-login routes.
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { getReadPool } from '@/lib/db';
@@ -35,7 +35,7 @@ export async function guardVendorAdmin(
 ): Promise<VendorAdminContext | NextResponse> {
   const crossOrigin = assertSameOrigin(request);
   if (crossOrigin) return crossOrigin;
-  const user = await requireModuleAction(request, 'settings', MANAGE_USERS_ACTION, {
+  const user = await requireModuleAction(request, 'workshop', MANAGE_USERS_ACTION, {
     legacyRoles: MANAGE_USERS_LEGACY_ROLES,
   });
   if (!(await hasVendorPortalSchema(await getReadPool()))) {

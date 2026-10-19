@@ -86,7 +86,7 @@ describe('VendorUsersPanel', () => {
     expect(within(box).getByTestId('temp-password').textContent).toBe('Xy7_temp-Pass99');
     await waitFor(() => expect(document.activeElement).toBe(box));
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!;
-    expect(post[0]).toBe('/api/settings/vendors/vnd_1/users');
+    expect(post[0]).toBe('/api/workshop/vendors/vnd_1/users');
     expect(JSON.parse(String(post[1]!.body))).toEqual({ username: 'eve@ace.sg', displayName: 'Eve', email: null });
 
     fireEvent.click(within(box).getByRole('button', { name: 'Copy' }));
@@ -110,7 +110,7 @@ describe('VendorUsersPanel', () => {
     const box = await screen.findByRole('region', { name: 'Temporary password' });
     expect(within(box).getByTestId('temp-password').textContent).toBe('New-Temp_Pass42');
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
-    expect(patch[0]).toBe('/api/settings/vendors/vnd_1/users/u1');
+    expect(patch[0]).toBe('/api/workshop/vendors/vnd_1/users/u1');
     expect(JSON.parse(String(patch[1]!.body))).toEqual({ action: 'reset' });
   });
 });

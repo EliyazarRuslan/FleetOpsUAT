@@ -16,6 +16,8 @@ import { useWorkshopQueue, WORKSHOP_PAGE_SIZE } from './useWorkshopQueue';
 import { useCheckIn } from './useCheckIn';
 import { useWorkshopJobCount } from './workshopSummaryQuery';
 import QuotationPanel from './QuotationPanel';
+import WorkshopVendorsSection from './vendor-users/WorkshopVendorsSection';
+import { useCanManageVendorLogins } from './vendor-users/vendorLoginAccess';
 import WorkshopSummary from './WorkshopSummary';
 import WorkshopToolbar from './WorkshopToolbar';
 import CheckInForm from './CheckInForm';
@@ -59,6 +61,7 @@ export default function WorkshopWorkspace() {
   const { data, isLoading, isError, error, refetch } = query;
   const checkIn = useCheckIn(() => list.setPage(1));
   const exportCount = useWorkshopJobCount();
+  const canManageVendorLogins = useCanManageVendorLogins();
 
   const jobs = useMemo(() => data?.jobs ?? [], [data]);
   const view = useMemo(
@@ -105,6 +108,8 @@ export default function WorkshopWorkspace() {
         <summary className="interactive cursor-pointer rounded-lg text-sm font-semibold">Workshop overview <span className="font-normal text-neutral-500">· All workshops, not affected by list filters</span></summary>
         <div className="mt-4"><WorkshopSummary /></div>
       </details>
+
+      {canManageVendorLogins && <WorkshopVendorsSection />}
 
       <WorkshopToolbar
         search={list.search.input}

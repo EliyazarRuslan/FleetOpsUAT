@@ -60,7 +60,7 @@ const params = Promise.resolve({ id: 'vnd_1' });
 const userParams = Promise.resolve({ id: 'vnd_1', userId: 'vu_1' });
 
 function req(method: string, body?: unknown, headers: Record<string, string> = {}) {
-  return new NextRequest('http://localhost/api/settings/vendors/vnd_1/users', {
+  return new NextRequest('http://localhost/api/workshop/vendors/vnd_1/users', {
     method,
     headers: { 'content-type': 'application/json', origin: 'http://localhost', host: 'localhost', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -82,7 +82,7 @@ describe('vendor portal users API — guards', () => {
     m.requireModuleAction.mockRejectedValue(new m.AuthError('Insufficient permissions', 403));
     const res = await GET(req('GET'), { params });
     expect(res.status).toBe(403);
-    expect(m.requireModuleAction).toHaveBeenCalledWith(expect.anything(), 'settings', 'vendors:manage-users', {
+    expect(m.requireModuleAction).toHaveBeenCalledWith(expect.anything(), 'workshop', 'vendors:manage-users', {
       legacyRoles: ['super_admin', 'admin_team'],
     });
     expect(m.listVendorUsers).not.toHaveBeenCalled();

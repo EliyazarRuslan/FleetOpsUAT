@@ -5,10 +5,10 @@ import { findVendorUserOfVendor, generateTempPassword } from '@/server/vendorPor
 import { auditVendorUser, errorResponse, fail, guardVendorAdmin, json } from '../shared';
 
 /**
- * PATCH /api/settings/vendors/:id/users/:userId  { action: 'reset' | 'deactivate' | 'activate' }
+ * PATCH /api/workshop/vendors/:id/users/:userId  { action: 'reset' | 'deactivate' | 'activate' }
  *
  * reset returns the new temp password ONCE. Gated by
- * settings::__action__:vendors:manage-users (super_admin bypasses).
+ * workshop::__action__:vendors:manage-users (super_admin bypasses).
  */
 
 type Ctx = { params: Promise<{ id: string; userId: string }> };
@@ -44,6 +44,6 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     );
     return json({ success: true, data: { active } });
   } catch (error) {
-    return errorResponse(error, 'settings/vendors/users PATCH', 'Failed to update vendor user');
+    return errorResponse(error, 'workshop/vendors/users PATCH', 'Failed to update vendor user');
   }
 }

@@ -58,6 +58,8 @@ export const OPERATIONS_MODULES: AccessModule[] = [
     { key: 'submit-quotation', label: 'Submit Quotation', sensitive: true },
     { key: 'decide-quotation', label: 'Approve/Reject Quotation', sensitive: true },
     { key: 'export', label: 'Export' },
+    // Workshop → Vendors: create / reset / deactivate vendor portal logins.
+    { key: 'vendors:manage-users', label: 'Manage vendor portal users', sensitive: true },
   ]},
   { module: 'recovery-completed', label: 'Recovery Completed', group: 'operations', navHref: '/recovery-completed', fields: [], actions: [
     { key: 'export', label: 'Export' },

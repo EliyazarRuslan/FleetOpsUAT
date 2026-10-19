@@ -26,10 +26,10 @@ vi.mock('@/server/audit', () => ({ logActionAudit: vi.fn() }));
 import { guardVendorAdmin } from './shared';
 
 const V2_MARKER = '__system__::__policy__::v2';
-const GRANT = 'admin_team::settings::__action__:vendors:manage-users';
+const GRANT = 'admin_team::workshop::__action__:vendors:manage-users';
 
 function req() {
-  return new NextRequest('http://localhost/api/settings/vendors/vnd_1/users/vu_1', {
+  return new NextRequest('http://localhost/api/workshop/vendors/vnd_1/users/vu_1', {
     method: 'PATCH',
     headers: { 'content-type': 'application/json', origin: 'http://localhost', host: 'localhost' },
     body: JSON.stringify({ action: 'reset' }),
