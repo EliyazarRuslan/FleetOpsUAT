@@ -31,7 +31,7 @@
 
 ### Task 5.6: Rollout runbook
 **Files:** `docs/ops/vendor-portal-rollout.md`
-1. Env per server: `VENDOR_PORTAL_ENABLED=1`, `VENDOR_JWT_SECRET` (≥ 32 chars, distinct from web/mobile; `openssl rand -base64 48`), `PORTAL_PUBLIC_URL`.
+1. Env per server: `TZ=Asia/Singapore` (the app reads SGT wall-time DATETIMEs with `useUTC:false`; vendor timestamps shift 8 h if the process runs UTC — verify with `node -e "console.log(new Date().getTimezoneOffset())"` = -480), `VENDOR_PORTAL_ENABLED=1`, `VENDOR_JWT_SECRET` (≥ 32 chars, distinct from web/mobile; `openssl rand -base64 48`), `PORTAL_PUBLIC_URL`.
 2. DB: `npx tsx scripts/add-vendor-portal.ts` (dev/UAT); PROD via SSMS using the printed T-SQL; verify with the `hasVendorPortalSchema` query.
 3. Seeds (with sign-off): `scripts/seed-quotation-manager-workflow.ts --apply`, `scripts/seed-vendor-portal-permissions.ts --apply`; confirm Ben's login holds `manager`.
 4. Edge: expose `/v` and `/api/vendor/*` on the same public route as `/m` (IT); confirm TLS, that the proxy **overwrites** `X-Forwarded-Host` and **appends** the client IP to `X-Forwarded-For` (CSRF Origin check and the per-IP login limiter depend on both — if every request resolves to IP `unknown`, all vendors share one rate-limit bucket).
