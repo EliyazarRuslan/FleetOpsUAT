@@ -19,6 +19,7 @@ import { runFleetListingImport } from './src/server/imports/fleetListingImport';
 import { runEscalationSweep } from './src/server/workflow/escalation';
 import { writeUtilizationSnapshot } from './src/server/utilization';
 import { runCarryForwardSweep } from './src/server/detailing/carryForward';
+import { reconcileVendorApprovals } from './src/server/vendorPortal/reconcile';
 
 initSocketServer();
 console.log('[server] Socket.io server started');
@@ -105,6 +106,19 @@ startCronScheduler({
       } else {
         console.error('[carry-forward-cron] failed:', e);
       }
+    }
+  },
+
+  // Vendor portal: re-route PENDING vendor quotes left without an open
+  // approval (crash between commit and routing). Never throws; no-op until
+  // scripts/add-vendor-portal.ts has run.
+  vendor_approval_reconcile: async () => {
+    const t0 = Date.now();
+    const res = await reconcileVendorApprovals();
+    if (res.scanned > 0 || res.failed > 0) {
+      console.log(
+        `[vendor-reconcile-cron] scanned ${res.scanned} • routed ${res.routed} • skipped ${res.skipped}${res.failed ? ` • failed ${res.failed}` : ''} in ${Date.now() - t0}ms`,
+      );
     }
   },
 });
