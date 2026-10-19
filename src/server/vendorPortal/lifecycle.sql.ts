@@ -13,7 +13,7 @@ export {
   DEFAULT_LOCK_TIMEOUT_MS, QuoteLockBusy, isLockContention, withAppLocks, withLockGuard, withQuoteJobLock, withQuoteLock,
 } from './lifecycle.lock';
 export type Exec = () => sql.Request;
-export type RevisionAction = 'SUBMIT' | 'AMEND' | 'WITHDRAW' | 'SUPPLEMENTARY';
+export type RevisionAction = 'SUBMIT' | 'AMEND' | 'WITHDRAW' | 'SUPPLEMENTARY' | 'READY_RETURN';
 
 /** Raised when the idempotency index rejects a revision row: a concurrent retry won. */
 export class IdempotentReplay extends Error {
