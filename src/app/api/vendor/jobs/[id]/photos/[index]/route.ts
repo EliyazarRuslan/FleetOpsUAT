@@ -31,6 +31,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         'Content-Type': photo.contentType,
         'Content-Length': String(photo.buffer.length),
         'Cache-Control': 'private, max-age=300',
+        // The bytes depend on the vendor session cookie: never reuse them across sessions.
+        Vary: 'Cookie',
         'X-Content-Type-Options': 'nosniff',
         'Content-Disposition': 'inline',
       },

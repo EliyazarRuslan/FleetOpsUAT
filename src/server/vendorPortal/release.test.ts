@@ -329,6 +329,7 @@ describe('assignVendor', () => {
     expect(repoint.inputs).toEqual({ id: 9, vendorId: 'v-xyz' });
     expect(repoint.sql).toMatch(/status = 'AWAITING_VENDOR', revision = revision \+ 1, draft_json = NULL/);
     expect(repoint.sql).toContain("status = 'WITHDRAWN'");
+    expect(repoint.sql).toContain('pdf_url = NULL');
     expect(m.calls.some((c) => c.sql.includes('quotation_revisions'))).toBe(false);
     expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-xyz', quotationId: 9 }));
   });

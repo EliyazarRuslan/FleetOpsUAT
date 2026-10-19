@@ -150,9 +150,19 @@ function checkInMemoryWith(key: string, max: number, windowMs: number): RateLimi
   };
 }
 
-export async function checkRateLimit(key: string, opts: RateLimitOptions = {}): Promise<RateLimitResult> {
+/**
+ * Store key for a limit policy. Default calls keep the bare key (unchanged);
+ * a custom {max, windowMs} is part of the key so two policies can never share
+ * (and corrupt) one counter.
+ */
+function storeKeyFor(key: string, opts: RateLimitOptions, max: number, windowMs: number): string {
+  return opts.max === undefined && opts.windowMs === undefined ? key : `${key}|${max}|${windowMs}`;
+}
+
+export async function checkRateLimit(rawKey: string, opts: RateLimitOptions = {}): Promise<RateLimitResult> {
   const max = opts.max ?? DEFAULT_MAX_ATTEMPTS;
   const windowMs = opts.windowMs ?? DEFAULT_WINDOW_MS;
+  const key = storeKeyFor(rawKey, opts, max, windowMs);
   const checkInMemory = (k: string) => checkInMemoryWith(k, max, windowMs);
   // Test environments use the in-memory path — no live Redis required.
   if (process.env.NODE_ENV === 'test') {

@@ -1,17 +1,22 @@
 // POST /api/vendor/uploads — one vendor file (quote PDF or photo), multipart
 // field `file` + optional `quotationId` (spec §15 "Malicious uploads"). The
 // only multipart vendor route: Origin is still checked (requireVendor), the
-// JSON content-type rule is not. Rate limited per vendor user; 15 MB cap
-// checked on Content-Length first, then on the real size; type by magic bytes.
+// JSON content-type rule is not. Rate limited per vendor user. Content-Length
+// is required (411) and capped (413); the body is then read through a
+// byte-counting stream that aborts past the cap (a lying length cannot make us
+// buffer more) and parsed as multipart from those bytes; the file's real size
+// is checked again; type by magic bytes.
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { requireVendor, vendorJson } from '@/server/vendorPortal/guard';
 import { vendorErrorResponse } from '@/server/vendorPortal/apiError';
 import { MAX_UPLOAD_BYTES, storeVendorUpload } from '@/server/vendorPortal/uploads';
+import { readBodyCapped } from '@/server/vendorPortal/cappedBody';
 
 /** Multipart framing on top of the file itself. */
 const FORM_OVERHEAD_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES;
 const UPLOADS_PER_WINDOW = 60;
 const quotationIdSchema = z.string().regex(/^[1-9]\d{0,9}$/u).transform(Number);
 
@@ -25,8 +30,9 @@ export async function POST(req: NextRequest) {
   try {
     const type = req.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
     if (type !== 'multipart/form-data') return fail('Unsupported media type', 415);
-    const declaredLength = Number(req.headers.get('content-length'));
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES) return tooLarge();
+    const lengthHeader = req.headers.get('content-length')?.trim() ?? '';
+    if (!/^\d{1,15}$/u.test(lengthHeader)) return fail('Length required', 411);
+    if (Number(lengthHeader) > MAX_BODY_BYTES) return tooLarge();
 
     const rl = await checkRateLimit(`vendor-upload:${principal.vendorUserId}`, { max: UPLOADS_PER_WINDOW });
     if (!rl.allowed) {
@@ -36,7 +42,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const form = await req.formData().catch(() => null);
+    const body = await readBodyCapped(req.body, MAX_BODY_BYTES);
+    if (!body) return tooLarge();
+    const form = await new Response(body, { headers: { 'content-type': req.headers.get('content-type') ?? '' } })
+      .formData()
+      .catch(() => null);
     const file = form?.get('file');
     if (!form || !(file instanceof File)) return fail('Attach one file');
     if (form.getAll('file').length !== 1) return fail('Attach one file');

@@ -111,7 +111,7 @@ export async function setQuotationVendor(tx: sql.Transaction, quotationId: numbe
 
 /**
  * Hand a WITHDRAWN ORIGINAL to another vendor: back to AWAITING_VENDOR as an
- * empty quote (lines, totals, notes and draft of the previous vendor are
+ * empty quote (lines, totals, notes, PDF and draft of the previous vendor are
  * cleared — they never reach the new vendor), revision bumped so any stale
  * vendor tab is refused. No revision row: those record vendor actions only.
  * Returns rows affected.
@@ -126,7 +126,7 @@ export async function repointWithdrawnOriginal(tx: sql.Transaction, quotationId:
     .query(`
       UPDATE quotations
       SET vendor_id = @vendorId, status = 'AWAITING_VENDOR', revision = revision + 1, draft_json = NULL,
-          subtotal = 0, tax_amount = 0, total_amount = 0, notes = NULL, rejection_reason = NULL,
+          subtotal = 0, tax_amount = 0, total_amount = 0, notes = NULL, rejection_reason = NULL, pdf_url = NULL,
           submitted_at = NULL, withdrawn_at = NULL, updated_at = GETDATE()
       WHERE id = @id AND kind = 'ORIGINAL' AND status = 'WITHDRAWN'
     `);

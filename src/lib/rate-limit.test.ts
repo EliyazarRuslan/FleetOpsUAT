@@ -31,3 +31,27 @@ describe('checkRateLimit — custom limits', () => {
     expect((await checkRateLimit(key, { max: 8 })).allowed).toBe(false);
   });
 });
+
+describe('checkRateLimit — policy isolation', () => {
+  it('a custom policy never shares a counter with the default policy on the same key', async () => {
+    const key = `test:isolation:${Date.now()}:${Math.random()}`;
+    for (let i = 0; i < 5; i++) expect((await checkRateLimit(key)).allowed).toBe(true);
+    expect((await checkRateLimit(key)).allowed).toBe(false);
+    // Same caller key, custom policy: its own fresh window.
+    expect((await checkRateLimit(key, { max: 60 })).remaining).toBe(59);
+  });
+
+  it('two custom policies on the same key are isolated too', async () => {
+    const key = `test:isolation2:${Date.now()}:${Math.random()}`;
+    for (let i = 0; i < 2; i++) expect((await checkRateLimit(key, { max: 2 })).allowed).toBe(true);
+    expect((await checkRateLimit(key, { max: 2 })).allowed).toBe(false);
+    expect((await checkRateLimit(key, { max: 2, windowMs: 1000 })).allowed).toBe(true);
+    expect((await checkRateLimit(key, { max: 3 })).allowed).toBe(true);
+  });
+
+  it('default calls keep their exact key (explicit defaults are a different policy key, same limits)', async () => {
+    const key = `test:defaultkey:${Date.now()}:${Math.random()}`;
+    for (let i = 0; i < 5; i++) await checkRateLimit(key, {});
+    expect((await checkRateLimit(key)).allowed).toBe(false);
+  });
+});
