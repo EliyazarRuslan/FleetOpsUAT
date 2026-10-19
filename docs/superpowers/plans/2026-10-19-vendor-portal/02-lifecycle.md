@@ -312,6 +312,7 @@ Tests: ready-return guards, both rows updated in one tx, events emitted after co
 - `jobs/[id]/supplementary/route.ts` POST
 - `quotations/[qid]/route.ts` PATCH `{ action: 'draft'|'submit'|'amend'|'withdraw', … }`
 - `templates/route.ts` GET → recent descriptions
+- `jobs/[id]/photos/[index]/route.ts` GET → vendor-scoped photo proxy: `getVendorJob(vendorId, id)` must succeed, `index` picks from its `photoUrls` (never a client-supplied URL), then stream the file through the existing storage reader (same code path `/api/uploads/*` uses, incl. SharePoint fallback) with `Cache-Control: private, max-age=300` and `X-Content-Type-Options: nosniff`. CCR photos are stored as `/api/uploads/...` (staff-auth), so vendors can only see them through this route. The vendor DTO returns photo **indexes/URLs of this route**, never the raw storage URL.
 - `uploads/route.ts` POST (vendor PDF/photos: magic-byte sniff via the first bytes — `%PDF`, `FF D8 FF`, `89 50 4E 47`, `RIFF....WEBP`, `ftypheic|ftypheif`; 15 MB; stored `/uploads/vendor/<vendorId>/<uuid>.<ext>` through the existing storage helper; returns URL matching `^/uploads/`)
 - Create `src/server/vendorPortal/reconcile.ts` + register a cron in `src/server/cron/registry.ts` (every 10 min): PENDING vendor quotations with no open workflow instance → `startInstance` with routing; logs count.
 
