@@ -15,15 +15,20 @@ describe('VENDOR_PORTAL_DDL', () => {
     expect(VENDOR_PORTAL_DDL[0]).toContain('THROW');
     expect(VENDOR_PORTAL_DDL[0]).toContain('fc_vendors');
   });
-  it('widens CK_quotations_status (drop only when awaiting_vendor is missing, then re-add) right after the precheck', () => {
-    const [, drop, add] = VENDOR_PORTAL_DDL;
-    expect(drop).toContain("name = 'CK_quotations_status'");
-    expect(drop).toContain("CHARINDEX('awaiting_vendor', definition) = 0");
-    expect(drop).toContain('DROP CONSTRAINT CK_quotations_status');
-    expect(add).toMatch(/^\s*IF NOT EXISTS \(SELECT 1 FROM sys\.check_constraints WHERE name = 'CK_quotations_status'\)/);
-    expect(add).toContain('WITH CHECK ADD CONSTRAINT CK_quotations_status');
+  it('widens the quotations.status CHECK by column in one guarded, transactional batch right after the precheck', () => {
+    const stmt = VENDOR_PORTAL_DDL[1];
+    expect(stmt).toMatch(/^\s*IF EXISTS/);
+    expect(stmt).toContain('JOIN sys.columns c ON c.object_id = cc.parent_object_id AND c.column_id = cc.parent_column_id');
+    expect(stmt).toContain("c.name = 'status'");
+    expect(stmt).not.toContain("name = 'CK_quotations_status'");
+    expect(stmt).toContain("CHARINDEX('awaiting_vendor', cc.definition) = 0");
+    expect(stmt).toContain('QUOTENAME(cc.name)');
+    expect(stmt).toContain('EXEC sp_executesql @drop');
+    expect(stmt).toMatch(/BEGIN TRY\s+BEGIN TRAN;[\s\S]*COMMIT;\s+END TRY\s+BEGIN CATCH\s+IF @@TRANCOUNT > 0 ROLLBACK;\s+THROW;\s+END CATCH/);
+    expect(stmt).toContain('WITH CHECK ADD CONSTRAINT CK_quotations_status');
+    expect(stmt.indexOf('DROP CONSTRAINT')).toBeLessThan(stmt.indexOf('ADD CONSTRAINT'));
     for (const v of ['draft', 'sent', 'pending', 'approved', 'rejected', 'expired', 'awaiting_vendor', 'withdrawn'])
-      expect(add).toContain(`'${v}'`);
+      expect(stmt).toContain(`'${v}'`);
     expect(QUOTATION_STATUS_VALUES).toHaveLength(8);
   });
   it('adds no item_type constraint (DB already has one)', () => {
@@ -50,8 +55,9 @@ describe('hasVendorPortalSchema', () => {
     const on = exec(1);
     await hasVendorPortalSchema(on.exec as never);
     const q = String(on.query.mock.calls[0][0]);
-    expect(q).toContain("name = 'CK_quotations_status'");
-    expect(q).toContain("CHARINDEX('awaiting_vendor', definition) > 0");
+    expect(q).toContain("c.name = 'status'");
+    expect(q).toMatch(/NOT EXISTS \(SELECT 1 FROM sys\.check_constraints cc[\s\S]*?CHARINDEX\('awaiting_vendor', cc\.definition\) = 0\)/);
+    expect(q).toMatch(/AND EXISTS \(SELECT 1 FROM sys\.check_constraints cc[\s\S]*?CHARINDEX\('awaiting_vendor', cc\.definition\) > 0\)/);
   });
   it('caches only true', async () => {
     const off = exec(0);

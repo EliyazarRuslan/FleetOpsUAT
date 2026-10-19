@@ -12,11 +12,16 @@ export interface VendorReleasedNotice {
 }
 
 let mailerWarned = false;
+let urlWarned = false;
 
-/** Test hook: re-arm the one-time "mailer not configured" log. */
+/** Test hook: re-arm the one-time configuration logs. */
 export function resetNotifyWarnings(): void {
   mailerWarned = false;
+  urlWarned = false;
 }
+
+/** Header values must never carry CR/LF (header injection). */
+export const headerSafe = (value: string): string => value.replace(/[\r\n]+/g, ' ').trim();
 
 export function escapeHtml(value: string): string {
   return value
@@ -27,9 +32,26 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function portalBaseUrl(): string {
+/**
+ * Public portal origin for e-mail links. Production refuses to guess (an
+ * internal URL in a vendor's inbox is useless) → null = do not send; dev
+ * falls back to the app URL with a warning.
+ */
+export function portalBaseUrl(): string | null {
   const configured = process.env.PORTAL_PUBLIC_URL?.trim();
-  return configured ? configured.replace(/\/+$/u, '') : resolveBaseUrl();
+  if (configured) return configured.replace(/\/+$/u, '');
+  if (process.env.NODE_ENV === 'production') {
+    if (!urlWarned) {
+      urlWarned = true;
+      console.error('[vendor-portal] PORTAL_PUBLIC_URL not set — vendor emails disabled');
+    }
+    return null;
+  }
+  if (!urlWarned) {
+    urlWarned = true;
+    console.warn('[vendor-portal] PORTAL_PUBLIC_URL not set — vendor email links use the app URL (dev only)');
+  }
+  return resolveBaseUrl();
 }
 
 /** Active vendor users with an e-mail; falls back to fc_vendors.email. */
@@ -61,10 +83,13 @@ function mailerReady(): boolean {
   return false;
 }
 
-export function releasedMessage(notice: VendorReleasedNotice): { subject: string; text: string; html: string } {
+export function releasedMessage(
+  notice: VendorReleasedNotice,
+  baseUrl: string,
+): { subject: string; text: string; html: string } {
   const plate = notice.vehicleNumber?.trim() || 'Vehicle';
-  const link = `${portalBaseUrl()}/v/jobs/${encodeURIComponent(notice.workshopJobId)}`;
-  const subject = `FleetOps: ${plate} — new workshop job`;
+  const link = `${baseUrl}/v/jobs/${encodeURIComponent(notice.workshopJobId)}`;
+  const subject = headerSafe(`FleetOps: ${plate} — new workshop job`);
   const text = [
     `A new workshop job for ${plate} has been released to you on the FleetOps vendor portal.`,
     'Please sign in to review the job and submit your quotation:',
@@ -82,12 +107,15 @@ export function releasedMessage(notice: VendorReleasedNotice): { subject: string
 export async function notifyVendorReleased(notice: VendorReleasedNotice): Promise<void> {
   try {
     if (!mailerReady()) return;
-    const to = await vendorRecipients(notice.vendorId);
+    const baseUrl = portalBaseUrl();
+    if (!baseUrl) return;
+    // A stored address with whitespace/CR/LF/list separators is dropped, not repaired.
+    const to = (await vendorRecipients(notice.vendorId)).filter((e) => e !== '' && !/[\s,;]/.test(e));
     if (to.length === 0) {
       console.error(`[vendor-portal] no e-mail recipients for vendor ${notice.vendorId}; release notice skipped`);
       return;
     }
-    await sendMail({ to, ...releasedMessage(notice) });
+    await sendMail({ to, ...releasedMessage(notice, baseUrl) });
   } catch (error) {
     console.error('[vendor-portal] release notify failed:', error);
   }

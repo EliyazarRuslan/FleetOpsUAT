@@ -51,6 +51,30 @@ function notifyAfterCommit(notice: VendorReleasedNotice | null): void {
   notifyVendorReleased(notice).catch((err) => console.error('[vendor-portal] release notify failed:', err));
 }
 
+export const RELEASE_LOCK_TIMEOUT_MS = 10_000;
+
+/**
+ * Serialise releases per vehicle. The applock is owned by the release
+ * transaction, so it covers syncDetailingToWorkshop (which runs on its own
+ * connections in between) and is released by commit/rollback — no
+ * session-lock bookkeeping on a pooled connection. Keyed by plate (unique in
+ * the vehicle master), falling back to the detailing job id. False on timeout.
+ */
+async function lockVehicleRelease(tx: sql.Transaction, detailingJobId: string): Promise<boolean> {
+  const plate = await new sql.Request(tx)
+    .input('id', sql.NVarChar(100), detailingJobId)
+    .query('SELECT vehicle_number FROM fc_detailing_jobs WHERE id = @id');
+  const vehicle = String((plate.recordset as Record<string, unknown>[] | undefined)?.[0]?.vehicle_number ?? '').trim().toUpperCase();
+  const lock = await new sql.Request(tx)
+    .input('resource', sql.NVarChar(255), `vendor-release:${vehicle || detailingJobId}`)
+    .input('timeout', sql.Int, RELEASE_LOCK_TIMEOUT_MS)
+    .query(`DECLARE @result int;
+      EXEC @result = sys.sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @timeout;
+      SELECT @result AS result;`);
+  const result = Number((lock.recordset as Record<string, unknown>[] | undefined)?.[0]?.result);
+  return Number.isFinite(result) && result >= 0;
+}
+
 /** Idempotent. Ensures the workshop job, resolves the vendor, creates an AWAITING_VENDOR quotation, notifies vendor users after commit. */
 export async function releaseToVendor(args: {
   detailingJobId: string;
@@ -60,13 +84,16 @@ export async function releaseToVendor(args: {
   const pool = await getPool();
   if (!(await hasVendorPortalSchema(pool))) return { kind: 'SKIPPED', reason: 'schema' };
 
-  // Uses its own connection — must run before our transaction takes locks.
-  const synced = await syncDetailingToWorkshop(args.detailingJobId);
-  const workshopJobId = synced.workshopJobId;
-  if (!workshopJobId) return { kind: 'SKIPPED', reason: synced.reason ?? 'no workshop job' };
-
   const { result, notice } = await inTransaction(pool, async (tx) => {
-    const job = await lockWorkshopJob(tx, workshopJobId);
+    if (!(await lockVehicleRelease(tx, args.detailingJobId))) {
+      console.error(`[vendor-portal] release busy for detailing job ${args.detailingJobId}; skipped`);
+      return { result: { kind: 'SKIPPED', reason: 'busy' }, notice: null };
+    }
+    // Uses its own connection; runs under our applock but before we lock rows.
+    const synced = await syncDetailingToWorkshop(args.detailingJobId);
+    if (!synced.workshopJobId) return { result: { kind: 'SKIPPED', reason: synced.reason ?? 'no workshop job' }, notice: null };
+
+    const job = await lockWorkshopJob(tx, synced.workshopJobId);
     if (!job) return { result: { kind: 'SKIPPED', reason: 'workshop job not found' }, notice: null };
 
     const existing = await findOpenOriginal(tx, job.id);
@@ -74,7 +101,9 @@ export async function releaseToVendor(args: {
 
     const vendors = await activeWorkshopVendors(tx);
     const kept = job.vendorId && vendors.some((v) => v.id === job.vendorId) ? job.vendorId : null;
-    const vendorId = kept ?? resolveVendorByName(args.workshopName ?? job.workshopName, vendors);
+    // A reused active job keeps its own workshop (the sync never renames it).
+    const name = synced.action === 'create' ? (args.workshopName ?? job.workshopName) : (job.workshopName ?? args.workshopName);
+    const vendorId = kept ?? resolveVendorByName(name, vendors);
     if (!vendorId) return { result: { kind: 'VENDOR_NOT_SET', workshopJobId: job.id }, notice: null };
 
     if (vendorId !== job.vendorId) await setJobVendor(tx, job.id, vendorId);

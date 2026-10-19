@@ -53,6 +53,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.calls.length = 0;
   m.replies = {
+    'FROM fc_detailing_jobs': [{ vehicle_number: ' sgp1234a ' }],
+    'sp_getapplock': [{ result: 0 }],
     'FROM workshop_jobs wj': [JOB],
     'FROM fc_vendors': VENDORS,
     'INSERT INTO quotations': [{ id: 55 }],
@@ -104,7 +106,45 @@ describe('releaseToVendor', () => {
   it('skips when the sync yields no workshop job', async () => {
     m.sync.mockResolvedValue({ action: 'skip', reason: 'vehicle_number or send_to_workshop empty' });
     expect(await releaseToVendor(ARGS)).toEqual({ kind: 'SKIPPED', reason: 'vehicle_number or send_to_workshop empty' });
-    expect(m.commit).not.toHaveBeenCalled();
+    expect(inserts()).toHaveLength(0);
+    expect(m.commit).toHaveBeenCalledOnce();
+  });
+
+  it('takes a transaction-owned per-vehicle applock before the sync; commit releases it', async () => {
+    await releaseToVendor(ARGS);
+    const lock = m.calls.find((c) => c.sql.includes('sp_getapplock'));
+    expect(lock?.sql).toContain("@LockOwner = 'Transaction'");
+    expect(lock?.inputs).toMatchObject({ resource: 'vendor-release:SGP1234A', timeout: 10_000 });
+    const lockAt = m.calls.indexOf(lock!);
+    expect(m.calls.slice(0, lockAt).some((c) => c.sql.includes('workshop_jobs'))).toBe(false);
+    expect(m.sync).toHaveBeenCalledOnce();
+    expect(m.commit).toHaveBeenCalledOnce();
+    expect(m.sync.mock.invocationCallOrder[0]).toBeLessThan(m.commit.mock.invocationCallOrder[0]);
+  });
+
+  it('locks on the detailing job id when the job has no plate', async () => {
+    m.replies['FROM fc_detailing_jobs'] = [];
+    await releaseToVendor(ARGS);
+    expect(m.calls.find((c) => c.sql.includes('sp_getapplock'))?.inputs.resource).toBe('vendor-release:dj-1');
+  });
+
+  it('lock timeout → SKIPPED busy, logged, no sync and no writes', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.replies['sp_getapplock'] = [{ result: -1 }];
+    expect(await releaseToVendor(ARGS)).toEqual({ kind: 'SKIPPED', reason: 'busy' });
+    expect(m.sync).not.toHaveBeenCalled();
+    expect(inserts()).toHaveLength(0);
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('release busy'));
+    spy.mockRestore();
+  });
+
+  it('a reused active job resolves the vendor by its own workshop name', async () => {
+    m.sync.mockResolvedValue({ action: 'update', workshopJobId: 'wj-1' });
+    expect(await releaseToVendor({ ...ARGS, workshopName: 'XYZ Auto' })).toMatchObject({ kind: 'RELEASED', vendorId: 'v-abc' });
+  });
+
+  it('a newly created job resolves the vendor by the name the CCR gave', async () => {
+    expect(await releaseToVendor({ ...ARGS, workshopName: 'XYZ Auto' })).toMatchObject({ kind: 'RELEASED', vendorId: 'v-xyz' });
   });
 
   it('releases: locks the job, sets the vendor, inserts an empty AWAITING_VENDOR original, notifies after commit', async () => {

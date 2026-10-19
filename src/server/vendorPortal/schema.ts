@@ -5,6 +5,11 @@ import type { sql } from '@/lib/db';
 
 type Executor = { request: () => sql.Request };
 
+/** CHECK constraints whose parent column is quotations.status (alias cc). */
+const STATUS_CHECKS = `sys.check_constraints cc
+  JOIN sys.columns c ON c.object_id = cc.parent_object_id AND c.column_id = cc.parent_column_id
+  WHERE cc.parent_object_id = OBJECT_ID('quotations') AND c.name = 'status'`;
+
 /** Every quotations.status the DB accepts once migrated (legacy values kept). */
 export const QUOTATION_STATUS_VALUES: readonly string[] = [
   'draft', 'sent', 'pending', 'approved', 'rejected', 'expired', 'awaiting_vendor', 'withdrawn',
@@ -17,14 +22,29 @@ export const VENDOR_PORTAL_DDL: readonly string[] = [
    IF OBJECT_ID('workshop_jobs') IS NULL THROW 50000, 'workshop_jobs table missing', 1;`,
   // Widen the legacy status rule (draft/sent/pending/approved/rejected/expired)
   // with the portal's AWAITING_VENDOR + WITHDRAWN before any portal write.
-  // Collation is case-insensitive, so the codebase's uppercase values pass.
-  `IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotations_status'
-               AND parent_object_id = OBJECT_ID('quotations')
-               AND CHARINDEX('awaiting_vendor', definition) = 0)
-   ALTER TABLE quotations DROP CONSTRAINT CK_quotations_status`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotations_status')
-   ALTER TABLE quotations WITH CHECK ADD CONSTRAINT CK_quotations_status
-   CHECK ([status] IN (${QUOTATION_STATUS_VALUES.map((v) => `'${v}'`).join(',')}))`,
+  // Matched by parent COLUMN, not name: environments may carry a system-named
+  // CHECK. Collation is case-insensitive, so the codebase's uppercase values pass.
+  `IF EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) = 0)
+      OR NOT EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) > 0)
+   BEGIN
+     BEGIN TRY
+       BEGIN TRAN;
+       -- Constraint names come from the sys catalog (never user input) and are
+       -- QUOTENAME-escaped before going into the dynamic DROP.
+       DECLARE @drop NVARCHAR(MAX) = N'';
+       SELECT @drop = @drop + N'ALTER TABLE quotations DROP CONSTRAINT ' + QUOTENAME(cc.name) + N';'
+       FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) = 0;
+       IF @drop <> N'' EXEC sp_executesql @drop;
+       IF NOT EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) > 0)
+         ALTER TABLE quotations WITH CHECK ADD CONSTRAINT CK_quotations_status
+         CHECK ([status] IN (${QUOTATION_STATUS_VALUES.map((v) => `'${v}'`).join(',')}));
+       COMMIT;
+     END TRY
+     BEGIN CATCH
+       IF @@TRANCOUNT > 0 ROLLBACK;
+       THROW;
+     END CATCH
+   END`,
   `IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'fc_vendor_users')
    CREATE TABLE fc_vendor_users (
      id NVARCHAR(100) NOT NULL PRIMARY KEY,
@@ -108,9 +128,8 @@ export async function hasVendorPortalSchema(executor: Executor): Promise<boolean
        AND OBJECT_ID('quotation_revisions') IS NOT NULL
        AND COL_LENGTH('workshop_jobs', 'vendor_id') IS NOT NULL
        AND COL_LENGTH('quotation_items', 'markup_factor') IS NOT NULL
-       AND EXISTS (SELECT 1 FROM sys.check_constraints
-                   WHERE name = 'CK_quotations_status' AND parent_object_id = OBJECT_ID('quotations')
-                     AND CHARINDEX('awaiting_vendor', definition) > 0)
+       AND NOT EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) = 0)
+       AND EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) > 0)
       THEN 1 ELSE 0 END AS ready`);
   schemaReady = Number(r.recordset[0]?.ready ?? 0) === 1;
   if (!schemaReady && !warned) {
