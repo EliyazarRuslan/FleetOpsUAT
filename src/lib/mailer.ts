@@ -31,6 +31,35 @@ export interface SendMailInput {
   replyTo?: string;
   cc?: string | string[];
   bcc?: string | string[];
+  attachments?: MailAttachment[];
+}
+
+export interface MailAttachment {
+  filename: string;
+  content: Buffer | Uint8Array;
+  contentType: string;
+}
+
+/** Combined attachment ceiling — well under typical relay limits (base64 adds ~33%). */
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+export class MailAttachmentTooLarge extends Error {
+  constructor() {
+    super('Attachments exceed 10 MB');
+    this.name = 'MailAttachmentTooLarge';
+  }
+}
+
+/** Validate size and normalise for nodemailer (no CR/LF or quotes in names). */
+export function toNodemailerAttachments(attachments: readonly MailAttachment[] | undefined) {
+  if (!attachments || attachments.length === 0) return undefined;
+  const total = attachments.reduce((sum, a) => sum + a.content.byteLength, 0);
+  if (total > MAX_ATTACHMENT_BYTES) throw new MailAttachmentTooLarge();
+  return attachments.map((a) => ({
+    filename: a.filename.replace(/[\r\n"\\/]+/g, '_').slice(0, 150) || 'attachment',
+    content: Buffer.isBuffer(a.content) ? a.content : Buffer.from(a.content),
+    contentType: /^[\w.+-]+\/[\w.+-]+$/.test(a.contentType) ? a.contentType : 'application/octet-stream',
+  }));
 }
 
 function present(value: string | undefined | null): boolean {
@@ -100,6 +129,7 @@ export interface SendMailResult {
 
 export async function sendMail(input: SendMailInput): Promise<SendMailResult> {
   const c = readConfig();
+  const attachments = toNodemailerAttachments(input.attachments);
   if (!present(c.fromAddress)) {
     throw new Error('MAIL_FROM (or SMTP_USER) is not configured');
   }
@@ -112,6 +142,7 @@ export async function sendMail(input: SendMailInput): Promise<SendMailResult> {
     subject: input.subject,
     text: input.text,
     html: input.html,
+    attachments,
   });
   return {
     messageId: info.messageId,

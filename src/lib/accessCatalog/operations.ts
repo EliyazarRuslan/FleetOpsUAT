@@ -62,6 +62,7 @@ export const OPERATIONS_MODULES: AccessModule[] = [
     { key: 'vendors:manage-users', label: 'Manage vendor portal users', sensitive: true },
     // Quotation review: per-line customer markup (×1.3 / ×1.5) on vendor quotes.
     { key: 'quotation:set-markup', label: 'Set customer markup', sensitive: true },
+    { key: 'quotation:send-customer', label: 'Email quotation to customer', sensitive: true },
   ]},
   { module: 'recovery-completed', label: 'Recovery Completed', group: 'operations', navHref: '/recovery-completed', fields: [], actions: [
     { key: 'export', label: 'Export' },
