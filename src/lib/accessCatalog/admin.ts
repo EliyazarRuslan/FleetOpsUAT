@@ -19,5 +19,9 @@ export const ADMIN_MODULES: AccessModule[] = [
   // /data-load and /settings stay hard super_admin (requireRole) — listed for
   // nav completeness only; grants here do NOT open them.
   { module: 'data-load', label: 'Data Load', group: 'admin', navHref: '/data-load', fields: [], actions: []},
-  { module: 'settings', label: 'Settings', group: 'admin', navHref: '/settings', fields: [], actions: []},
+  // vendors:manage-users gates the vendor portal user API (create / reset /
+  // deactivate). The Settings page itself is still super_admin-only.
+  { module: 'settings', label: 'Settings', group: 'admin', navHref: '/settings', fields: [], actions: [
+    { key: 'vendors:manage-users', label: 'Manage vendor portal users', sensitive: true },
+  ]},
 ];
