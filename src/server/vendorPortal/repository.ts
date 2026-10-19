@@ -35,8 +35,10 @@ export interface LockedQuotation {
 
 /**
  * Lock one of this vendor's quotations for the rest of the caller's
- * transaction. Null when the id does not exist or belongs to another vendor
- * (callers answer 404, never 403).
+ * transaction. Null when the id does not exist or belongs to another vendor —
+ * on the quotation OR on its workshop job, so a vendor replaced on the job can
+ * no longer act on it (callers answer 404, never 403). Only the quotation row
+ * takes the UPDLOCK (lock order: lifecycle.lock.ts).
  */
 export async function lockQuotationForVendor(
   tx: sql.Transaction,
@@ -50,7 +52,8 @@ export async function lockQuotationForVendor(
     .query(`
       SELECT q.id, q.workshop_job_id, q.vendor_id, q.kind, q.status, q.revision, q.subtotal, q.released_by
       FROM quotations q WITH (UPDLOCK, HOLDLOCK)
-      WHERE q.id = @id AND q.vendor_id = @vendorId
+      INNER JOIN workshop_jobs wj ON wj.id = q.workshop_job_id
+      WHERE q.id = @id AND q.vendor_id = @vendorId AND wj.vendor_id = @vendorId
     `);
   const r = (result.recordset as Record<string, unknown>[] | undefined)?.[0];
   if (!r || String(r.vendor_id) !== vendorId) return null;

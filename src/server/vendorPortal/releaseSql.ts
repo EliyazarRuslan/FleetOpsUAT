@@ -17,7 +17,7 @@ export interface WorkshopJobRow {
   customerName: string | null;
 }
 
-export interface OpenOriginalQuotation {
+export interface JobOriginalQuotation {
   id: number;
   status: string;
   vendorId: string | null;
@@ -53,18 +53,19 @@ export async function readWorkshopJob(tx: sql.Transaction, workshopJobId: string
 }
 
 /**
- * The job's live (non-WITHDRAWN) ORIGINAL quotation with its row UPDLOCKed;
+ * The job's ORIGINAL quotation (latest, any status — a WITHDRAWN one is still
+ * the job's original and is reused, never duplicated) with its row UPDLOCKed;
  * null when none. Found by a plain read (no range lock — the job app lock
  * prevents a concurrent ORIGINAL insert), then that one row is locked and
  * re-checked.
  */
-export async function findOpenOriginal(tx: sql.Transaction, workshopJobId: string): Promise<OpenOriginalQuotation | null> {
+export async function findJobOriginal(tx: sql.Transaction, workshopJobId: string): Promise<JobOriginalQuotation | null> {
   const found = await new sql.Request(tx)
     .input('jobId', sql.NVarChar(100), workshopJobId)
     .query(`
       SELECT TOP 1 q.id
       FROM quotations q
-      WHERE q.workshop_job_id = @jobId AND q.kind = 'ORIGINAL' AND q.status <> 'WITHDRAWN'
+      WHERE q.workshop_job_id = @jobId AND q.kind = 'ORIGINAL'
       ORDER BY q.id DESC
     `);
   const id = Number((found.recordset as Row[] | undefined)?.[0]?.id);
@@ -74,7 +75,7 @@ export async function findOpenOriginal(tx: sql.Transaction, workshopJobId: strin
     .query(`
       SELECT q.id, q.status, q.vendor_id
       FROM quotations q WITH (UPDLOCK, ROWLOCK)
-      WHERE q.id = @id AND q.kind = 'ORIGINAL' AND q.status <> 'WITHDRAWN'
+      WHERE q.id = @id AND q.kind = 'ORIGINAL'
     `);
   const row = (r.recordset as Row[] | undefined)?.[0];
   if (!row) return null;
@@ -106,6 +107,30 @@ export async function setQuotationVendor(tx: sql.Transaction, quotationId: numbe
           vendor_id = @vendorId, updated_at = GETDATE()
       WHERE id = @id AND status = 'AWAITING_VENDOR'
     `);
+}
+
+/**
+ * Hand a WITHDRAWN ORIGINAL to another vendor: back to AWAITING_VENDOR as an
+ * empty quote (lines, totals, notes and draft of the previous vendor are
+ * cleared — they never reach the new vendor), revision bumped so any stale
+ * vendor tab is refused. No revision row: those record vendor actions only.
+ * Returns rows affected.
+ */
+export async function repointWithdrawnOriginal(tx: sql.Transaction, quotationId: number, vendorId: string): Promise<number> {
+  await new sql.Request(tx)
+    .input('id', sql.Int, quotationId)
+    .query('DELETE FROM quotation_items WHERE quotation_id = @id');
+  const r = await new sql.Request(tx)
+    .input('id', sql.Int, quotationId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .query(`
+      UPDATE quotations
+      SET vendor_id = @vendorId, status = 'AWAITING_VENDOR', revision = revision + 1, draft_json = NULL,
+          subtotal = 0, tax_amount = 0, total_amount = 0, notes = NULL, rejection_reason = NULL,
+          submitted_at = NULL, withdrawn_at = NULL, updated_at = GETDATE()
+      WHERE id = @id AND kind = 'ORIGINAL' AND status = 'WITHDRAWN'
+    `);
+  return r.rowsAffected?.[0] ?? 0;
 }
 
 /**

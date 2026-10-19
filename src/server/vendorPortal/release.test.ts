@@ -213,6 +213,14 @@ describe('releaseToVendor', () => {
     expect(m.notify).not.toHaveBeenCalled();
   });
 
+  it('a WITHDRAWN original is still the job original: ALREADY_RELEASED, never a second ORIGINAL', async () => {
+    m.replies['FROM quotations q'] = [{ id: 9, status: 'WITHDRAWN', vendor_id: 'v-abc' }];
+    expect(await releaseToVendor(ARGS)).toEqual({ kind: 'ALREADY_RELEASED', quotationId: 9 });
+    expect(inserts()).toHaveLength(0);
+    const find = m.calls.find((c) => c.sql.includes("q.kind = 'ORIGINAL'"));
+    expect(find?.sql).not.toContain('WITHDRAWN');
+  });
+
   it('VENDOR_NOT_SET creates no quotation and touches no vendor link', async () => {
     const res = await releaseToVendor({ ...ARGS, workshopName: 'Unknown Garage' });
     expect(res).toEqual({ kind: 'VENDOR_NOT_SET', workshopJobId: 'wj-1' });
@@ -307,6 +315,36 @@ describe('assignVendor', () => {
     expect(moved?.sql).toContain("status = 'AWAITING_VENDOR'");
     expect(inserts()).toHaveLength(0);
     expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-xyz', quotationId: 9 }));
+  });
+
+  it('re-points a WITHDRAWN original to the new vendor as an empty AWAITING_VENDOR quote (no second ORIGINAL)', async () => {
+    m.replies['FROM quotations q'] = [{ id: 9, status: 'WITHDRAWN', vendor_id: 'v-abc' }];
+    expect(await assignVendor(A)).toEqual({ kind: 'RELEASED', quotationId: 9, vendorId: 'v-xyz' });
+    expect(inserts()).toHaveLength(0);
+    const writes = m.calls.filter((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql));
+    expect(writes.map((c) => c.sql.trim().split(/\s+/).slice(0, 3).join(' '))).toEqual([
+      'DELETE FROM quotation_items', 'UPDATE quotations SET', 'UPDATE workshop_jobs SET',
+    ]);
+    const repoint = writes[1];
+    expect(repoint.inputs).toEqual({ id: 9, vendorId: 'v-xyz' });
+    expect(repoint.sql).toMatch(/status = 'AWAITING_VENDOR', revision = revision \+ 1, draft_json = NULL/);
+    expect(repoint.sql).toContain("status = 'WITHDRAWN'");
+    expect(m.calls.some((c) => c.sql.includes('quotation_revisions'))).toBe(false);
+    expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-xyz', quotationId: 9 }));
+  });
+
+  it('a WITHDRAWN original kept on the same vendor changes nothing', async () => {
+    m.replies['FROM workshop_jobs wj'] = [{ ...JOB, vendor_id: 'v-xyz' }];
+    m.replies['FROM quotations q'] = [{ id: 9, status: 'WITHDRAWN', vendor_id: 'v-xyz' }];
+    expect(await assignVendor(A)).toMatchObject({ quotationId: 9 });
+    expect(m.calls.some((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql))).toBe(false);
+    expect(m.notify).not.toHaveBeenCalled();
+  });
+
+  it.each(['APPROVED', 'REJECTED'])('409 for a %s original', async (status) => {
+    m.replies['FROM quotations q'] = [{ id: 9, status, vendor_id: 'v-abc' }];
+    await expect(assignVendor(A)).rejects.toMatchObject({ status: 409 });
+    expect(inserts()).toHaveLength(0);
   });
 
   it('creates the quotation when none exists, released by the actor', async () => {

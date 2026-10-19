@@ -57,7 +57,8 @@ export async function readVendorQuotation(
         SELECT q.id, q.quotation_ref, q.kind, q.status, q.revision, q.subtotal, q.tax_amount,
                q.total_amount, q.rejection_reason, q.submitted_at, q.authorised_at, q.estimated_ready_at
         FROM quotations q
-        WHERE q.id = @id AND q.vendor_id = @vendorId
+        INNER JOIN workshop_jobs wj ON wj.id = q.workshop_job_id
+        WHERE q.id = @id AND q.vendor_id = @vendorId AND wj.vendor_id = @vendorId
       `),
   )[0];
   if (!q) return null;
@@ -91,7 +92,8 @@ export async function findReplayForQuotation(
       SELECT TOP 1 r.action
       FROM quotation_revisions r
       INNER JOIN quotations q ON q.id = r.quotation_id
-      WHERE r.quotation_id = @id AND r.idempotency_key = @key AND q.vendor_id = @vendorId
+      INNER JOIN workshop_jobs wj ON wj.id = q.workshop_job_id
+      WHERE r.quotation_id = @id AND r.idempotency_key = @key AND q.vendor_id = @vendorId AND wj.vendor_id = @vendorId
     `);
   const a = rows(r)[0]?.action;
   return a == null ? null : String(a).toUpperCase();
@@ -112,7 +114,8 @@ export async function findReplayForJob(
       SELECT TOP 1 r.quotation_id, r.action
       FROM quotation_revisions r
       INNER JOIN quotations q ON q.id = r.quotation_id
-      WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId AND r.idempotency_key = @key
+      INNER JOIN workshop_jobs wj ON wj.id = q.workshop_job_id
+      WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId AND wj.vendor_id = @vendorId AND r.idempotency_key = @key
     `);
   const row = rows(r)[0];
   const quotationId = intOrNull(row?.quotation_id);
@@ -128,7 +131,7 @@ export interface QuoteState {
   initiator: number | null;
 }
 
-/** Unlocked snapshot of this vendor's quotation (pre-checks, routing restarts); null when not theirs. */
+/** Unlocked snapshot of this vendor's quotation (pre-checks, routing restarts); null when the quotation or its job is not theirs. */
 export async function readQuoteState(exec: Exec, vendorId: string, quotationId: number): Promise<QuoteState | null> {
   const r = await exec()
     .input('id', sql.Int, quotationId)
@@ -137,8 +140,8 @@ export async function readQuoteState(exec: Exec, vendorId: string, quotationId: 
       SELECT q.status, q.revision, q.kind, q.workshop_job_id, q.subtotal,
              COALESCE(q.released_by, wj.created_by_user_id) AS initiator
       FROM quotations q
-      LEFT JOIN workshop_jobs wj ON wj.id = q.workshop_job_id AND wj.vendor_id = @vendorId
-      WHERE q.id = @id AND q.vendor_id = @vendorId
+      INNER JOIN workshop_jobs wj ON wj.id = q.workshop_job_id
+      WHERE q.id = @id AND q.vendor_id = @vendorId AND wj.vendor_id = @vendorId
     `);
   const row = rows(r)[0];
   if (!row) return null;

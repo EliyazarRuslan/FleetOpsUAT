@@ -305,6 +305,24 @@ describe('submitQuote', () => {
     expect(m.order.slice(-2)).toEqual(['rollback', 'commit']);
   });
 
+  it('every vendor-scoped quotation read used for the mutation also requires the job to be this vendor\'s', async () => {
+    await submitQuote(ACTOR, 5, input);
+    for (const frag of [STATE_Q, REPLAY_Q, 'SELECT q.id, q.quotation_ref']) {
+      const reads = callsWith(frag);
+      expect(reads.length).toBeGreaterThan(0);
+      for (const c of reads) {
+        expect(c.sql).toContain('INNER JOIN workshop_jobs wj ON wj.id = q.workshop_job_id');
+        expect(c.sql).toContain('q.vendor_id = @vendorId AND wj.vendor_id = @vendorId');
+      }
+    }
+  });
+
+  it('404 once the vendor was replaced on the job (scoped reads find nothing)', async () => {
+    m.replies[STATE_Q] = [];
+    await rejects(submitQuote(ACTOR, 5, input), 404);
+    expect(itemWrites()).toHaveLength(0);
+  });
+
   it('never returns forbidden vendor keys', async () => {
     const dto = await submitQuote(ACTOR, 5, input);
     expect(JSON.stringify(dto)).not.toMatch(FORBIDDEN_VENDOR_KEYS);

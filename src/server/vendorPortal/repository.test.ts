@@ -248,7 +248,8 @@ describe('lockQuotationForVendor', () => {
     }]]);
     const locked = await lockQuotationForVendor(makeExecutor() as never, VENDOR, 7);
     expect(state.calls[0].sql).toMatch(/WITH \(UPDLOCK, HOLDLOCK\)/);
-    expect(state.calls[0].sql).toContain('q.id = @id AND q.vendor_id = @vendorId');
+    expect(state.calls[0].sql).toContain('q.id = @id AND q.vendor_id = @vendorId AND wj.vendor_id = @vendorId');
+    expect(state.calls[0].sql).toContain('INNER JOIN workshop_jobs wj ON wj.id = q.workshop_job_id');
     expect(state.calls[0].inputs).toEqual({ vendorId: VENDOR, id: 7 });
     expect(locked).toEqual({
       id: 7, workshopJobId: JOB, vendorId: VENDOR, kind: 'SUPPLEMENTARY', status: 'PENDING',

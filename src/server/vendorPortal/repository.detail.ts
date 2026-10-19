@@ -106,11 +106,13 @@ const ITEMS_SQL = `
   ORDER BY qi.sort_order ASC, qi.id ASC
 `;
 
+// Only this vendor's own users' actions: a quote re-pointed to a new vendor
+// never shows the previous vendor's history.
 const REVISIONS_SQL = `
   SELECT r.quotation_id, r.revision, r.action, r.created_at, vu.display_name
   FROM quotation_revisions r
   INNER JOIN quotations q ON q.id = r.quotation_id
-  LEFT JOIN fc_vendor_users vu ON vu.id = r.vendor_user_id AND vu.vendor_id = @vendorId
+  INNER JOIN fc_vendor_users vu ON vu.id = r.vendor_user_id AND vu.vendor_id = @vendorId
   WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId
 `;
 

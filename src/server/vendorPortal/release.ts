@@ -14,8 +14,8 @@ import { hasVendorPortalSchema } from './schema';
 import { vendorPortalEnabled } from './session';
 import { notifyVendorReleased, type VendorReleasedNotice } from './notify';
 import {
-  activeWorkshopVendors, findOpenOriginal, insertAwaitingQuotation, readWorkshopJob,
-  setJobVendor, setQuotationVendor,
+  activeWorkshopVendors, findJobOriginal, insertAwaitingQuotation, readWorkshopJob,
+  repointWithdrawnOriginal, setJobVendor, setQuotationVendor,
 } from './releaseSql';
 import { QuoteLockBusy, isLockContention, jobLockName, withLockGuard, withQuoteJobLock } from './lifecycle.lock';
 
@@ -81,7 +81,8 @@ async function releaseInTx(
   const job = await readWorkshopJob(tx, synced.workshopJobId);
   if (!job) return { result: { kind: 'SKIPPED', reason: 'workshop job not found' }, notice: null };
 
-  const existing = await findOpenOriginal(tx, job.id);
+  // Any ORIGINAL (even WITHDRAWN) is the job's original: never a second one.
+  const existing = await findJobOriginal(tx, job.id);
   if (existing) return { result: { kind: 'ALREADY_RELEASED', quotationId: existing.id }, notice: null };
 
   const vendors = await activeWorkshopVendors(tx);
@@ -140,8 +141,9 @@ async function assignInTx(
   const vendors = await activeWorkshopVendors(tx);
   if (!vendors.some((v) => v.id === args.vendorId)) throw new ReleaseError('Workshop vendor not found', 404);
 
-  const existing = await findOpenOriginal(tx, job.id);
-  if (existing && existing.status !== 'AWAITING_VENDOR') {
+  const existing = await findJobOriginal(tx, job.id);
+  const status = existing?.status.toUpperCase();
+  if (existing && status !== 'AWAITING_VENDOR' && status !== 'WITHDRAWN') {
     throw new ReleaseError('Quote already submitted — cannot change the vendor', 409);
   }
 
@@ -150,7 +152,14 @@ async function assignInTx(
   if (existing) {
     quotationId = existing.id;
     changed = existing.vendorId !== args.vendorId;
-    if (changed) await setQuotationVendor(tx, existing.id, args.vendorId);
+    if (changed && status === 'WITHDRAWN') {
+      // Reuse the withdrawn original for the new vendor (never a second ORIGINAL).
+      if ((await repointWithdrawnOriginal(tx, existing.id, args.vendorId)) !== 1) {
+        throw new ReleaseError('Quote changed meanwhile — try again', 409);
+      }
+    } else if (changed) {
+      await setQuotationVendor(tx, existing.id, args.vendorId);
+    }
   } else {
     quotationId = await insertAwaitingQuotation(tx, job, args.vendorId, args.actorUserId);
     changed = true;
@@ -164,7 +173,7 @@ async function assignInTx(
   };
 }
 
-/** CCE picks/changes the vendor while the ORIGINAL quotation is AWAITING_VENDOR (or none exists yet). */
+/** CCE picks/changes the vendor while the ORIGINAL quotation is AWAITING_VENDOR or WITHDRAWN (or none exists yet). */
 export async function assignVendor(args: {
   workshopJobId: string;
   vendorId: string;
