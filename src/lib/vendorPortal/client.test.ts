@@ -97,3 +97,15 @@ it('newIdempotencyKey returns distinct UUIDs', () => {
   expect(a).toMatch(/^[0-9a-f-]{36}$/);
   expect(newIdempotencyKey()).not.toBe(a);
 });
+
+describe('vendorApi.list', () => {
+  it('returns rows with meta.total', async () => {
+    stubFetch(jsonResponse({ success: true, data: [{ id: 1 }, { id: 2 }], meta: { total: 72, page: 1, limit: 50 } }));
+    await expect(vendorApi.list<{ id: number }>('/api/vendor/jobs')).resolves.toEqual({ rows: [{ id: 1 }, { id: 2 }], total: 72 });
+  });
+
+  it('falls back to the row count without meta', async () => {
+    stubFetch(jsonResponse({ success: true, data: [{ id: 1 }] }));
+    await expect(vendorApi.list('/x')).resolves.toEqual({ rows: [{ id: 1 }], total: 1 });
+  });
+});

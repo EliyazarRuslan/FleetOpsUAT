@@ -71,7 +71,12 @@ function unwrap<T>(body: unknown): T {
   return body as T;
 }
 
-async function request<T>(method: 'GET' | VendorMethod, path: string, init: RequestInit): Promise<T> {
+async function request<T>(
+  method: 'GET' | VendorMethod,
+  path: string,
+  init: RequestInit,
+  read: (body: unknown) => T = unwrap,
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, { ...init, method, credentials: 'same-origin', cache: 'no-store' });
@@ -82,12 +87,30 @@ async function request<T>(method: 'GET' | VendorMethod, path: string, init: Requ
   if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;
   const body: unknown = await res.json().catch(() => null);
-  return unwrap<T>(body);
+  return read(body);
+}
+
+export interface VendorPage<T> {
+  rows: T[];
+  total: number;
+}
+
+/** Reads a paged envelope `{ data: T[], meta: { total } }`. */
+function readPage<T>(body: unknown): VendorPage<T> {
+  const rows = isRecord(body) && Array.isArray(body.data) ? (body.data as T[]) : [];
+  const meta = isRecord(body) && isRecord(body.meta) ? body.meta : null;
+  const total = meta && typeof meta.total === 'number' ? meta.total : rows.length;
+  return { rows, total };
 }
 
 export const vendorApi = {
   get<T>(path: string, signal?: AbortSignal): Promise<T> {
     return request<T>('GET', path, { headers: { Accept: 'application/json' }, signal });
+  },
+
+  /** A paged list endpoint (`data` rows + `meta.total`). */
+  list<T>(path: string, signal?: AbortSignal): Promise<VendorPage<T>> {
+    return request('GET', path, { headers: { Accept: 'application/json' }, signal }, readPage<T>);
   },
 
   send<T>(method: VendorMethod, path: string, body: unknown, opts: SendOptions = {}): Promise<T> {
