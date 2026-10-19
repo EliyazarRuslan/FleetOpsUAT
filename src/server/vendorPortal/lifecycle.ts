@@ -26,7 +26,7 @@ import { lockQuotationForVendor, type LockedQuotation } from './repository';
 import {
   IdempotentReplay, findReplayForQuotation, insertRevision, markSubmitted, markWithdrawn, readExec,
   readQuoteState, readVendorJob, readVendorQuotation, replaceItems, resetJobFromAdditionalQuote, saveDraftJson,
-  setJobAdditionalQuote, txExec, withQuoteLock, type QuoteState,
+  setJobAdditionalQuote, setJobQuotationPending, txExec, withQuoteLock, type QuoteState,
 } from './lifecycle.sql';
 import {
   assertSameAction, audit, cancelOpenApproval, currentDto, ensureSchema, restartIfPending, routeForApproval,
@@ -110,7 +110,9 @@ async function writeSubmission(
     quotationId, revision: expected + 1, action, snapshot: snapshotOf(priced, notes),
     vendorUserId: actor.vendorUserId, key,
   });
-  if (supplementary) await setJobAdditionalQuote(tx, actor.vendorId, quote.workshopJobId); // job row last
+  // Job row last (lifecycle.lock.ts). A supplementary leaves quotation_status alone.
+  if (supplementary) await setJobAdditionalQuote(tx, actor.vendorId, quote.workshopJobId);
+  else await setJobQuotationPending(tx, actor.vendorId, quote.workshopJobId);
   const dto = await readVendorQuotation(txExec(tx), actor.vendorId, quotationId);
   if (!dto) throw new Error(`quotation ${quotationId} unreadable after ${action}`);
   return { dto, quote };

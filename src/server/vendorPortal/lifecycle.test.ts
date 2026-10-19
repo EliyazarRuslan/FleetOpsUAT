@@ -159,6 +159,17 @@ describe('submitQuote', () => {
     );
   });
 
+  it.each(['submit', 'amend'] as const)('ORIGINAL %s sets workshop_jobs.quotation_status = PENDING as the last write', async (action) => {
+    if (action === 'amend') {
+      m.replies[STATE_Q] = state({ status: 'PENDING', revision: 1 });
+      m.lock.mockResolvedValue(locked({ status: 'PENDING', revision: 1 }));
+    }
+    await (action === 'submit' ? submitQuote : amendQuote)(ACTOR, 5, input);
+    const writes = m.calls.filter((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql));
+    expect(writes.at(-1)?.sql).toContain("UPDATE workshop_jobs SET quotation_status = 'PENDING'");
+    expect(writes.at(-1)?.inputs).toEqual({ jobId: 'wj-1', vendorId: 'v-1' });
+  });
+
   it('routes to GB_QUOTA_MGR above S$1000 before GST', async () => {
     m.replies['SELECT q.id, q.quotation_ref'] = [{ ...QUOTE_ROW, subtotal: 1500 }];
     await submitQuote(ACTOR, 5, { ...input, lines: BIG_LINES });
@@ -355,6 +366,7 @@ describe('submit / amend of a SUPPLEMENTARY quote', () => {
     const dataWrites = m.calls.filter((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql));
     expect(dataWrites.at(-1)?.sql).toContain("SET status = 'ADDITIONAL_QUOTE'");
     expect(callsWith("SET status = 'ADDITIONAL_QUOTE'")[0].inputs).toMatchObject({ jobId: 'wj-1', vendorId: 'v-1' });
+    expect(callsWith('quotation_status')).toHaveLength(0);
     expect(m.start).toHaveBeenCalledWith(expect.objectContaining({ processKey: 'GB_QUOTA_MGR' }));
   });
 
