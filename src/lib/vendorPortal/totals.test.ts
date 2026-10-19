@@ -73,3 +73,16 @@ describe('line types', () => {
     expect(vendorLineSchema.safeParse({ ...line(), itemType: 'PART' }).success).toBe(false);
   });
 });
+
+describe('vendorLineSchema — control characters', () => {
+  it('turns C0 / DEL / C1 controls into spaces and trims', () => {
+    const parsed = vendorLineSchema.parse({ itemType: 'material', description: '\u0085Brake\u007fpad\u009b\n', quantity: 1, unitPrice: 1 });
+    expect(parsed.description).toBe('Brake pad');
+  });
+  it('a description of only control characters is rejected', () => {
+    expect(vendorLineSchema.safeParse({ itemType: 'material', description: '\u0085\u0000', quantity: 1, unitPrice: 1 }).success).toBe(false);
+  });
+  it('keeps emoji and CJK (the PDF layer transliterates them)', () => {
+    expect(vendorLineSchema.parse({ itemType: 'other', description: '刹车片 🔧', quantity: 1, unitPrice: 1 }).description).toBe('刹车片 🔧');
+  });
+});

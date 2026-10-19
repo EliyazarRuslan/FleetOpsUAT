@@ -24,9 +24,12 @@ const money = z
   .max(9_999_999.99)
   .refine(twoDp, 'At most 2 decimal places');
 
+/** C0 / DEL / C1 control characters (incl. newlines) → spaces. */
+export const stripControlChars = (s: string): string => s.replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ');
+
 export const vendorLineSchema = z.object({
   itemType: z.enum(LINE_TYPES),
-  description: z.string().trim().min(1).max(500),
+  description: z.string().max(500).transform((s) => stripControlChars(s).trim()).pipe(z.string().min(1).max(500)),
   quantity: z.number().finite().positive().max(99_999).refine(twoDp, 'At most 2 decimal places'),
   unitPrice: money,
 });
@@ -36,7 +39,7 @@ export type VendorLine = z.infer<typeof vendorLineSchema>;
 /** Drafts may be incomplete: every field optional, but bounded. */
 export const vendorDraftLineSchema = z.object({
   itemType: z.enum(LINE_TYPES).optional(),
-  description: z.string().max(500).optional(),
+  description: z.string().max(500).transform(stripControlChars).optional(),
   quantity: z.number().finite().min(0).max(99_999).nullable().optional(),
   unitPrice: z.number().finite().min(0).max(9_999_999.99).nullable().optional(),
 });

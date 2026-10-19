@@ -56,7 +56,15 @@ const REPLACEMENTS: Record<string, string> = {
   '•': '*', '…': '...', ' ': ' ',
 };
 
-/** Make one line safe to draw: strip control chars, transliterate the rest. */
+/** C0 / DEL / C1 controls: Helvetica's WinAnsi cannot encode most of them. */
+const isControl = (code: number): boolean => code < 0x20 || (code >= 0x7f && code <= 0x9f);
+
+/**
+ * Make one line safe to draw with the standard (WinAnsi) fonts: control chars
+ * become spaces, known look-alikes are transliterated, and anything outside
+ * printable Latin-1 (emoji, CJK, …) becomes '?'. The output is always
+ * encodable, so drawing / measuring it never throws.
+ */
 export function safeLine(text: string): string {
   let out = '';
   for (const ch of text.replace(/[\r\n\t]+/g, ' ')) {
@@ -66,7 +74,8 @@ export function safeLine(text: string): string {
       continue;
     }
     const code = ch.codePointAt(0) ?? 0;
-    out += code >= 0x20 && code <= 0xff ? ch : '?';
+    if (isControl(code)) out += ' ';
+    else out += code <= 0xff ? ch : '?';
   }
   return out;
 }

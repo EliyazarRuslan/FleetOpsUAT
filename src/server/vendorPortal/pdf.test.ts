@@ -114,3 +114,15 @@ describe('renderQuotationPdf', () => {
     await expect(renderQuotationPdf(quote({ priced: false }), 'CUSTOMER')).rejects.toBeInstanceOf(CustomerPricesIncomplete);
   });
 });
+
+describe('renderQuotationPdf — hostile text', () => {
+  it('control chars, emoji and CJK in descriptions never break rendering', async () => {
+    const q = quote();
+    const items = q.pricing.items.map((it, i) => (i === 0 ? { ...it, description: 'Pad\u0085\u007f\u009b 🔧 中文 刹车片' } : it));
+    const hostile = { ...q, ref: 'QT-\u0085-5', plate: 'SGP\u007f1', customerName: '客户 🚗', pricing: { ...q.pricing, items } };
+    for (const v of ['VENDOR_COST', 'CUSTOMER', 'NO_PRICES'] as const) {
+      const doc = await PDFDocument.load(await renderQuotationPdf(hostile, v));
+      expect(doc.getPageCount()).toBe(1);
+    }
+  });
+});
