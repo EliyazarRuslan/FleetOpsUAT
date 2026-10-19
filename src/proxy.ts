@@ -54,6 +54,13 @@ function isPublicPath(pathname: string): boolean {
   // Runner public page (token-gated at client level via PIN) + short-URL redirect
   if (pathname.startsWith('/r/')) return true;
   if (pathname.startsWith('/j/')) return true;
+  // Vendor portal (spec 2026-10-19): pages guard client-side via /api/vendor/auth/me;
+  // /api/vendor/* enforces requireVendor() (vendor cookie, never fleetops_token).
+  if (pathname === '/v' || pathname.startsWith('/v/')) return true;
+  if (pathname.startsWith('/api/vendor/')) return true;
+  // Legacy login-less quotation link (bug fix: previously bounced to /login).
+  if (pathname.startsWith('/q/')) return true;
+  if (/^\/api\/quotations\/portal\/[^/]+(\/submit)?$/.test(pathname)) return true;
   // Runner API routes that are cookie-gated (rt_<token>) or PIN-gated, not JWT-gated.
   //   /api/runner/link                → JWT-gated (CCE+ auth)
   //   /api/runner/tokens              → JWT-gated (CCE+ auth)
@@ -117,6 +124,7 @@ function addSecurityHeaders(response: NextResponse): void {
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
+      "frame-ancestors 'none'",
     ].join('; '),
   );
 
@@ -125,6 +133,20 @@ function addSecurityHeaders(response: NextResponse): void {
       'Strict-Transport-Security',
       'max-age=31536000; includeSubDomains; preload',
     );
+  }
+}
+
+function isVendorSurface(pathname: string): boolean {
+  return pathname === '/v' || pathname.startsWith('/v/') || pathname.startsWith('/api/vendor/');
+}
+
+function addVendorSurfaceHeaders(response: NextResponse, pathname: string): void {
+  if (!isVendorSurface(pathname)) return;
+  response.headers.set('Referrer-Policy', 'no-referrer');
+  response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  response.headers.set('X-Frame-Options', 'DENY');
+  if (pathname.startsWith('/api/vendor/')) {
+    response.headers.set('Cache-Control', 'no-store');
   }
 }
 
@@ -169,6 +191,7 @@ export async function proxy(request: NextRequest) {
   if (isPublicPath(pathname)) {
     const response = NextResponse.next();
     addSecurityHeaders(response);
+    addVendorSurfaceHeaders(response, pathname);
     return response;
   }
 
