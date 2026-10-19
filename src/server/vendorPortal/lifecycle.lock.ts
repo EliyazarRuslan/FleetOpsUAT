@@ -93,6 +93,8 @@ export function withAppLocks<T>(
   timeoutMs = DEFAULT_LOCK_TIMEOUT_MS,
 ): Promise<T> {
   return withLockGuard(async (guard) => {
+    // Sequential on purpose: app locks must be taken in the documented global order.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- lock order matters; one guard connection
     for (const resource of resources) await guard.acquire(resource);
     return fn();
   }, timeoutMs);

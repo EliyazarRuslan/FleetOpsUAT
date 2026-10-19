@@ -7,10 +7,10 @@ import { idempotencyKeyOf, vendorErrorResponse } from '@/server/vendorPortal/api
 import { markReadyToReturn } from '@/server/vendorPortal/readyReturn';
 
 const paramsSchema = z.object({ id: z.string().trim().min(1).max(100) });
-const bodySchema = z.object({
+const bodySchema = z.strictObject({
   note: z.string().max(1000).optional(),
   estimatedReadyAt: z.string().max(10).nullable().optional(),
-}).strict();
+});
 
 const fail = (error: string, status = 400) => vendorJson({ success: false, error }, { status });
 

@@ -6,10 +6,10 @@ import { requireVendor, vendorJson } from '@/server/vendorPortal/guard';
 import { vendorErrorResponse } from '@/server/vendorPortal/apiError';
 import { listVendorJobs, MAX_PAGE, PAGE_SIZE } from '@/server/vendorPortal/repository';
 
-const querySchema = z.object({
+const querySchema = z.strictObject({
   bucket: z.enum(['ACTION', 'PENDING', 'AUTHORISED', 'HISTORY']).default('ACTION'),
   page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
-}).strict();
+});
 
 export async function GET(req: NextRequest) {
   const guard = await requireVendor(req);

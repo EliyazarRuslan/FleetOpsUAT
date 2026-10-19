@@ -73,8 +73,10 @@ export async function reconcileVendorApprovals(): Promise<ReconcileResult> {
     if (!(await hasVendorPortalSchema(await getPool()))) return result;
     const candidates = await findCandidates();
     result.scanned = candidates.length;
+    // Sequential on purpose: each candidate takes the small lock pool; parallel runs would starve it.
     for (const c of candidates) {
       try {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- bounded batch, lock-pool friendly
         result[await reconcileOne(c)] += 1;
       } catch (error) {
         result.failed += 1;

@@ -12,9 +12,9 @@ const paramsSchema = z.object({ qid: z.string().regex(/^[1-9]\d{0,9}$/u) });
 const lines = z.array(z.unknown()).max(50);
 const revision = z.number().int().min(0);
 const bodySchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('draft'), lines, expectedRevision: revision }).strict(),
-  z.object({ action: z.enum(['submit', 'amend']), lines, expectedRevision: revision, notes: z.string().max(1000).optional() }).strict(),
-  z.object({ action: z.literal('withdraw'), expectedRevision: revision, reason: z.string().max(1000).optional() }).strict(),
+  z.strictObject({ action: z.literal('draft'), lines, expectedRevision: revision }),
+  z.strictObject({ action: z.enum(['submit', 'amend']), lines, expectedRevision: revision, notes: z.string().max(1000).optional() }),
+  z.strictObject({ action: z.literal('withdraw'), expectedRevision: revision, reason: z.string().max(1000).optional() }),
 ]);
 type Body = z.infer<typeof bodySchema>;
 

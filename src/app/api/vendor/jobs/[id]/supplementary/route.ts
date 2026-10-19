@@ -7,10 +7,10 @@ import { idempotencyKeyOf, vendorErrorResponse } from '@/server/vendorPortal/api
 import { addSupplementary } from '@/server/vendorPortal/lifecycle';
 
 const paramsSchema = z.object({ id: z.string().trim().min(1).max(100) });
-const bodySchema = z.object({
+const bodySchema = z.strictObject({
   lines: z.array(z.unknown()).max(50),
   notes: z.string().max(1000).optional(),
-}).strict();
+});
 
 const fail = (error: string, status = 400) => vendorJson({ success: false, error }, { status });
 

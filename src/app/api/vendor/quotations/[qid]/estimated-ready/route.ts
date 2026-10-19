@@ -7,10 +7,10 @@ import { vendorErrorResponse } from '@/server/vendorPortal/apiError';
 import { setEstimatedReadyAt } from '@/server/vendorPortal/readyReturn';
 
 const paramsSchema = z.object({ qid: z.string().regex(/^[1-9]\d{0,9}$/u) });
-const bodySchema = z.object({
+const bodySchema = z.strictObject({
   estimatedReadyAt: z.string().max(10).nullable(),
   expectedRevision: z.number().int().min(0),
-}).strict();
+});
 
 const fail = (error: string, status = 400) => vendorJson({ success: false, error }, { status });
 

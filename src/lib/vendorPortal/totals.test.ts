@@ -34,7 +34,7 @@ describe('priceLines', () => {
 
   it('does not mutate input', () => {
     const input = [line()];
-    const snapshot = JSON.parse(JSON.stringify(input));
+    const snapshot = structuredClone(input);
     priceLines(input);
     expect(input).toEqual(snapshot);
     expect(input[0]).not.toHaveProperty('totalPrice');
