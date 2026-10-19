@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { todaySg } from '@/lib/sgTime';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { generateQuotationRef } from '@/lib/vendorPortal/ref';
 import { getPool, sql } from '@/lib/db';
 import { getDb } from '@/server/db';
 import { putStorageFile } from '@/server/sharepoint/store';
@@ -31,12 +31,6 @@ const itemsSchema = z
   )
   .min(1)
   .max(50);
-
-function generateQuotationRef(): string {
-  // yyMMdd of the Singapore day — the ref must match the date ops files it under.
-  const yymmdd = todaySg().slice(2).replace(/-/g, '');
-  return `Q-${yymmdd}-${randomBytes(2).toString('hex').toUpperCase()}`;
-}
 
 /**
  * POST /api/quotations/portal/[token]/submit — public (no login). A workshop
