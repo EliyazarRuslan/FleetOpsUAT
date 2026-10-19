@@ -4,12 +4,15 @@ import { AuthError } from '@/lib/auth';
 import { getReadPool } from '@/lib/db';
 import { requireModuleAction } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
+import { assertSameOrigin } from '@/server/vendorPortal/guard';
 import { hasVendorPortalSchema } from '@/server/vendorPortal/schema';
 import { VendorUserError } from '@/server/vendorPortal/users';
 import { findActiveWorkshopVendor, type WorkshopVendor } from '@/server/vendorPortal/adminUsers';
-import type { AuthUser } from '@/types/auth';
+import type { AuthUser, Role } from '@/types/auth';
 
 export const MANAGE_USERS_ACTION = 'vendors:manage-users';
+/** Legacy (pre-v2) allowlist: without it every logged-in staff role would pass. */
+export const MANAGE_USERS_LEGACY_ROLES: Role[] = ['super_admin', 'admin_team'];
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -26,11 +29,15 @@ export interface VendorAdminContext {
   vendor: WorkshopVendor;
 }
 
-/** Permission → schema → active WORKSHOP vendor. Returns a response on refusal. */
+/** Same-origin (mutations) → permission → schema → active WORKSHOP vendor. Returns a response on refusal. */
 export async function guardVendorAdmin(
   request: NextRequest, vendorId: string,
 ): Promise<VendorAdminContext | NextResponse> {
-  const user = await requireModuleAction(request, 'settings', MANAGE_USERS_ACTION);
+  const crossOrigin = assertSameOrigin(request);
+  if (crossOrigin) return crossOrigin;
+  const user = await requireModuleAction(request, 'settings', MANAGE_USERS_ACTION, {
+    legacyRoles: MANAGE_USERS_LEGACY_ROLES,
+  });
   if (!(await hasVendorPortalSchema(await getReadPool()))) {
     return fail('Vendor portal database not set up', 503);
   }

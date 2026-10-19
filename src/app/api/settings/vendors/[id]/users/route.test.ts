@@ -59,10 +59,10 @@ const STAFF = { userId: 7, email: 'admin@gb.com', role: 'admin_team', fullName: 
 const params = Promise.resolve({ id: 'vnd_1' });
 const userParams = Promise.resolve({ id: 'vnd_1', userId: 'vu_1' });
 
-function req(method: string, body?: unknown) {
+function req(method: string, body?: unknown, headers: Record<string, string> = {}) {
   return new NextRequest('http://localhost/api/settings/vendors/vnd_1/users', {
     method,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', origin: 'http://localhost', host: 'localhost', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -82,7 +82,9 @@ describe('vendor portal users API — guards', () => {
     m.requireModuleAction.mockRejectedValue(new m.AuthError('Insufficient permissions', 403));
     const res = await GET(req('GET'), { params });
     expect(res.status).toBe(403);
-    expect(m.requireModuleAction).toHaveBeenCalledWith(expect.anything(), 'settings', 'vendors:manage-users');
+    expect(m.requireModuleAction).toHaveBeenCalledWith(expect.anything(), 'settings', 'vendors:manage-users', {
+      legacyRoles: ['super_admin', 'admin_team'],
+    });
     expect(m.listVendorUsers).not.toHaveBeenCalled();
   });
 
@@ -104,6 +106,18 @@ describe('vendor portal users API — guards', () => {
     const res = await PATCH(req('PATCH', { action: 'reset' }), { params: userParams });
     expect(res.status).toBe(404);
     expect(m.findVendorUserOfVendor).toHaveBeenCalledWith('vu_1', 'vnd_1');
+    expect(m.resetVendorPassword).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['POST', { username: 'a@b.sg', displayName: 'Al' }],
+    ['PATCH', { action: 'reset' }],
+  ])('%s with a foreign Origin → 403 before any work', async (method, body) => {
+    const r = req(method, body, { origin: 'https://evil.example' });
+    const res = method === 'POST' ? await POST(r, { params }) : await PATCH(r, { params: userParams });
+    expect(res.status).toBe(403);
+    expect(m.requireModuleAction).not.toHaveBeenCalled();
+    expect(m.createVendorUser).not.toHaveBeenCalled();
     expect(m.resetVendorPassword).not.toHaveBeenCalled();
   });
 

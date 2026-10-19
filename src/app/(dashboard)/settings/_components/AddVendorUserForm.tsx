@@ -12,6 +12,9 @@ interface AddVendorUserFormProps {
 
 const inputCls = 'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal transition-colors hover:border-[var(--color-warm-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal aria-[invalid=true]:border-[var(--status-danger-fg)]';
 
+/** Keep browsers and password managers from offering to save or fill these fields. */
+const NO_AUTOFILL = { autoComplete: 'off', 'data-1p-ignore': true, 'data-lpignore': 'true' } as const;
+
 /** Inline "Add user" form; the server issues the temporary password. */
 export default function AddVendorUserForm({ saving, onCreate }: AddVendorUserFormProps) {
   const [values, setValues] = useState<NewVendorUser>(EMPTY_NEW_USER);
@@ -32,20 +35,20 @@ export default function AddVendorUserForm({ saving, onCreate }: AddVendorUserFor
   };
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Add vendor user" className="card space-y-3 p-4">
+    <form onSubmit={submit} noValidate autoComplete="off" aria-label="Add vendor user" className="card space-y-3 p-4">
       <p className="label-th">Add user</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField id="vu-username" label="Username (email)" error={errors.username} required>
-          <input id="vu-username" type="email" autoComplete="off" value={values.username} onChange={set('username')}
+          <input id="vu-username" type="email" {...NO_AUTOFILL} value={values.username} onChange={set('username')}
             aria-invalid={Boolean(errors.username)} aria-describedby={errors.username ? 'vu-username-err' : undefined} className={inputCls} />
         </FormField>
         <FormField id="vu-display" label="Display name" error={errors.displayName} required>
-          <input id="vu-display" value={values.displayName} onChange={set('displayName')}
+          <input id="vu-display" {...NO_AUTOFILL} value={values.displayName} onChange={set('displayName')}
             aria-invalid={Boolean(errors.displayName)} aria-describedby={errors.displayName ? 'vu-display-err' : undefined} className={inputCls} />
         </FormField>
         <div className="sm:col-span-2">
           <FormField id="vu-email" label="Contact email (defaults to username)" error={errors.email}>
-            <input id="vu-email" type="email" autoComplete="off" value={values.email} onChange={set('email')}
+            <input id="vu-email" type="email" {...NO_AUTOFILL} value={values.email} onChange={set('email')}
               aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'vu-email-err' : undefined} className={inputCls} />
           </FormField>
         </div>
