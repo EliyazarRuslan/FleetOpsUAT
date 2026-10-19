@@ -439,6 +439,21 @@ describe('amendQuote', () => {
     expect(JSON.stringify(dto)).not.toMatch(FORBIDDEN_VENDOR_KEYS);
   });
 
+  it('keeps the CCE markup on unchanged lines; changed lines start unpriced', async () => {
+    m.replies['SELECT item_type, description, quantity, unit_price, markup_factor FROM quotation_items'] = [
+      { item_type: 'material', description: ' brake  PADS ', quantity: 2, unit_price: 100, markup_factor: 1.5 },
+      { item_type: 'labor', description: 'Fit pads', quantity: 1, unit_price: 70, markup_factor: 1.3 },
+    ];
+    await amendQuote(ACTOR, 5, input);
+    const read = callsWith('markup_factor FROM quotation_items')[0];
+    const del = callsWith('DELETE FROM quotation_items')[0];
+    expect(m.calls.indexOf(read)).toBeLessThan(m.calls.indexOf(del));
+    const inserts = callsWith('INSERT INTO quotation_items').map((c) => c.inputs);
+    expect(inserts[0]).toMatchObject({ description: 'Brake pads', markupFactor: 1.5, customerUnitPrice: 150, customerTotal: 300 });
+    // Fit pads: unit price changed 70 → 80, so its markup is not carried.
+    expect(inserts[1]).toMatchObject({ description: 'Fit pads', markupFactor: null, customerUnitPrice: null, customerTotal: null });
+  });
+
   it('stale expectedRevision → 409 without cancelling the approval', async () => {
     await rejects(amendQuote(ACTOR, 5, { ...input, expectedRevision: 1 }), 409, /Quotation changed/);
     expect(m.cancel).not.toHaveBeenCalled();

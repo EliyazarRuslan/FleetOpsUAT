@@ -76,6 +76,7 @@ export default function ReviewDrawer({ quotationId, onClose, knownAssignee = fal
               dirty={review.dirty}
               saving={review.saveMarkup.isPending}
               onSave={() => review.saveMarkup.mutate(review.factors)}
+              vendorChanged={ctx.quotation.revision > 1 && ctx.markupNeedsAttention}
             />
           </>
         )}

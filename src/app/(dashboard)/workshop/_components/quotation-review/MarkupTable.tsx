@@ -15,12 +15,14 @@ interface MarkupTableProps {
   dirty: boolean;
   saving: boolean;
   onSave: () => void;
+  /** Revision > 1 and some line has no markup: the vendor changed lines since pricing. */
+  vendorChanged?: boolean;
 }
 
 const typeLabel = (t: string) => LINE_TYPE_LABELS[t as LineType] ?? t;
 
 /** Vendor price → customer price per line (×1.3 / ×1.5), customer totals and margin (staff only). */
-export default function MarkupTable({ pricing, factors, onChange, editable, dirty, saving, onSave }: MarkupTableProps) {
+export default function MarkupTable({ pricing, factors, onChange, editable, dirty, saving, onSave, vendorChanged = false }: MarkupTableProps) {
   const rows = priceRows(pricing.items, factors);
   const { customer, margin } = markupSummary(rows, pricing.vendorTotals.subtotal);
   const set = (id: number, f: MarkupFactor) => onChange({ ...factors, [id]: f });
@@ -36,6 +38,11 @@ export default function MarkupTable({ pricing, factors, onChange, editable, dirt
           </div>
         )}
       </div>
+      {vendorChanged && (
+        <p role="status" className="mx-5 mb-3 rounded-lg border-l-2 border-[var(--color-warning)] bg-[var(--status-warning-bg)] px-3 py-2 text-sm text-[var(--color-warning)]">
+          The vendor changed this quote — set markup on the new or changed lines.
+        </p>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[40rem] text-sm">
           <thead className="border-y border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">

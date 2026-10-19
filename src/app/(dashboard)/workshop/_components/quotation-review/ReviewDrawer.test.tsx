@@ -33,7 +33,15 @@ const CTX: ApproverContext = {
     removed: [{ itemType: 'labor', description: 'Polish', quantity: 1, unitPrice: 100 }],
     changed: [{ itemType: 'material', description: 'Headlamp', field: 'unitPrice', from: 720, to: 640 }],
   },
+  markupNeedsAttention: true,
 };
+
+const BANNER = 'The vendor changed this quote — set markup on the new or changed lines.';
+const ctxReply = (over: Partial<ApproverContext>, quotation: Partial<ApproverContext['quotation']> = {}): Record<string, Reply> => ({
+  'GET /api/workshop/quotations/9/context': {
+    status: 200, body: { success: true, data: { ...CTX, ...over, quotation: { ...CTX.quotation, ...quotation } } },
+  },
+});
 
 interface Call { url: string; method: string; body: unknown }
 type Reply = { status: number; body: unknown };
@@ -162,5 +170,21 @@ describe('approver review drawer', () => {
     renderDrawer();
     await screen.findByText('SNB4821K');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled());
+  });
+
+  it('asks for markup on changed lines after a vendor amend', async () => {
+    stubApi();
+    renderDrawer({ knownAssignee: true });
+    expect(await screen.findByText(BANNER)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['first revision', ctxReply({}, { revision: 1 })],
+    ['every line priced', ctxReply({ markupNeedsAttention: false })],
+  ])('no amend banner: %s', async (_label, replies) => {
+    stubApi({ replies });
+    renderDrawer({ knownAssignee: true });
+    expect(await screen.findByText('SNB4821K')).toBeInTheDocument();
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
   });
 });

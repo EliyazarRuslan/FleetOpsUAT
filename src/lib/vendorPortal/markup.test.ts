@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MARKUP_FACTORS, customerLine, customerTotals, isMarkupFactor, marginOf } from './markup';
+import { MARKUP_FACTORS, carryMarkup, customerLine, customerTotals, isMarkupFactor, marginOf } from './markup';
 
 describe('isMarkupFactor', () => {
   it('accepts exactly 1.3 and 1.5', () => {
@@ -59,5 +59,29 @@ describe('marginOf', () => {
   });
   it('rounds the amount to cents', () => {
     expect(marginOf(0.1, 0.3).amount).toBe(0.2);
+  });
+});
+
+describe('carryMarkup', () => {
+  const old = (o: Partial<{ itemType: string; description: string; quantity: number; unitPrice: number; markupFactor: number | null }>) => ({
+    itemType: 'material', description: 'Pad', quantity: 1, unitPrice: 10, markupFactor: 1.5, ...o,
+  });
+  const line = (o: Partial<{ itemType: string; description: string; quantity: number; unitPrice: number }> = {}) => ({
+    itemType: 'material', description: 'Pad', quantity: 1, unitPrice: 10, ...o,
+  });
+
+  it('carries the factor for an unchanged line (case / spacing insensitive)', () => {
+    expect(carryMarkup([old({})], [line({ description: '  pad ' })])).toEqual([1.5]);
+  });
+  it.each([
+    ['quantity', { quantity: 2 }], ['unit price', { unitPrice: 10.01 }], ['type', { itemType: 'labor' }], ['description', { description: 'Pads' }],
+  ])('a changed %s starts unpriced', (_l, change) => {
+    expect(carryMarkup([old({})], [line(change)])).toEqual([null]);
+  });
+  it('each old line is used once; duplicates pair in order', () => {
+    expect(carryMarkup([old({ markupFactor: 1.3 }), old({ markupFactor: 1.5 })], [line(), line(), line()])).toEqual([1.3, 1.5, null]);
+  });
+  it('ignores old lines without a valid factor', () => {
+    expect(carryMarkup([old({ markupFactor: null }), old({ markupFactor: 1.4 })], [line()])).toEqual([null]);
   });
 });

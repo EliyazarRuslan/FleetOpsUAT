@@ -160,3 +160,16 @@ describe('getApproverContext', () => {
     expect(CONTEXT_SQL).not.toMatch(/\$\{/);
   });
 });
+
+describe('markupNeedsAttention', () => {
+  it('true while a vendor-quote line has no markup', () => {
+    expect(buildApproverContext(sets())!.markupNeedsAttention).toBe(true);
+  });
+  it('false once every line is priced, and for non-vendor quotes', () => {
+    const priced = items.map((i) => ({ ...i, markup_factor: 1.3, customer_unit_price: 1, customer_total: 1 }));
+    const all = sets();
+    all[1] = priced;
+    expect(buildApproverContext(all)!.markupNeedsAttention).toBe(false);
+    expect(buildApproverContext(sets({ header: header({ vendor_id: null }) }))!.markupNeedsAttention).toBe(false);
+  });
+});

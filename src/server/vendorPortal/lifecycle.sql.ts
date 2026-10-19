@@ -4,6 +4,7 @@
 // (read-your-writes) or on the read pool (replays).
 import { getReadPool, sql } from '@/lib/db';
 import { toVendorQuotationDto, type VendorQuotationDto } from '@/lib/vendorPortal/dto';
+import { carryMarkup, customerLine, type MarkupFactor } from '@/lib/vendorPortal/markup';
 import type { QuoteTotals } from '@/lib/vendorPortal/totals';
 import { intOrNull, rows, strOrNull } from './sqlRows';
 import { QUOTATION_INSERT_COLUMNS, insertedId, quotationHeaderRequest } from './quotationInsert';
@@ -148,15 +149,34 @@ export async function readQuoteState(exec: Exec, vendorId: string, quotationId: 
   };
 }
 
+/**
+ * Replace the lines on submit / amend. The CCE's markup survives for lines the
+ * vendor left unchanged (carryMarkup); new or changed lines start unpriced.
+ */
 export async function replaceItems(tx: sql.Transaction, quotationId: number, priced: QuoteTotals): Promise<void> {
+  const previous = rows(
+    await new sql.Request(tx)
+      .input('quotationId', sql.Int, quotationId)
+      .query('SELECT item_type, description, quantity, unit_price, markup_factor FROM quotation_items WHERE quotation_id = @quotationId'),
+  ).map((r) => ({
+    itemType: String(r.item_type ?? ''),
+    description: String(r.description ?? ''),
+    quantity: Number(r.quantity) || 0,
+    unitPrice: Number(r.unit_price) || 0,
+    markupFactor: r.markup_factor == null ? null : Number(r.markup_factor),
+  }));
   await new sql.Request(tx)
     .input('quotationId', sql.Int, quotationId)
     .query('DELETE FROM quotation_items WHERE quotation_id = @quotationId');
-  await insertItems(tx, quotationId, priced);
+  await insertItems(tx, quotationId, priced, carryMarkup(previous, priced.lines));
 }
 
-async function insertItems(tx: sql.Transaction, quotationId: number, priced: QuoteTotals): Promise<void> {
-  for (const line of priced.lines) {
+async function insertItems(
+  tx: sql.Transaction, quotationId: number, priced: QuoteTotals, factors: readonly (MarkupFactor | null)[],
+): Promise<void> {
+  for (const [i, line] of priced.lines.entries()) {
+    const factor = factors[i] ?? null;
+    const customer = factor == null ? null : customerLine(line.unitPrice, line.quantity, factor);
     await new sql.Request(tx)
       .input('quotationId', sql.Int, quotationId)
       .input('itemType', sql.VarChar(20), line.itemType)
@@ -165,11 +185,16 @@ async function insertItems(tx: sql.Transaction, quotationId: number, priced: Quo
       .input('unitPrice', sql.Decimal(12, 2), line.unitPrice)
       .input('totalPrice', sql.Decimal(12, 2), line.totalPrice)
       .input('sortOrder', sql.Int, line.sortOrder)
+      .input('markupFactor', sql.Decimal(4, 2), factor)
+      .input('customerUnitPrice', sql.Decimal(12, 2), customer?.customerUnitPrice ?? null)
+      .input('customerTotal', sql.Decimal(12, 2), customer?.customerTotal ?? null)
       .query(`
         INSERT INTO quotation_items (
-          quotation_id, item_type, description, quantity, unit_price, total_price, sort_order, created_at
+          quotation_id, item_type, description, quantity, unit_price, total_price, sort_order,
+          markup_factor, customer_unit_price, customer_total, created_at
         )
-        VALUES (@quotationId, @itemType, @description, @quantity, @unitPrice, @totalPrice, @sortOrder, GETDATE())
+        VALUES (@quotationId, @itemType, @description, @quantity, @unitPrice, @totalPrice, @sortOrder,
+                @markupFactor, @customerUnitPrice, @customerTotal, GETDATE())
       `);
   }
 }
@@ -340,7 +365,7 @@ export async function insertSupplementary(
       )
     `);
   const id = insertedId(r, 'Supplementary quotation insert returned no id');
-  await insertItems(tx, id, args.priced);
+  await insertItems(tx, id, args.priced, []);
   return id;
 }
 

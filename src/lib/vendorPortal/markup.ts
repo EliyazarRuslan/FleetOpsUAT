@@ -51,3 +51,45 @@ export function marginOf(vendorSubtotal: number, customerSubtotal: number): Marg
     : Math.round(Number(((amount / vendorSubtotal) * 1000).toPrecision(12))) / 10;
   return { amount, percent };
 }
+
+export interface MarkedLine {
+  itemType: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  markupFactor: number | null;
+}
+
+const carryKey = (l: { itemType: string; description: string; quantity: number; unitPrice: number }): string =>
+  [
+    l.itemType.toLowerCase(),
+    l.description.trim().replace(/\s+/g, ' ').toLowerCase(),
+    Math.round(l.quantity * 100),
+    Math.round(l.unitPrice * 100),
+  ].join('\u0000');
+
+/**
+ * On a vendor amend, keep the CCE's markup for lines the vendor did not change
+ * (same type, normalised description, quantity and unit price); each old line
+ * is used once. Returns the factor per new line — null for new / changed ones.
+ */
+export function carryMarkup(
+  previous: readonly MarkedLine[],
+  next: readonly { itemType: string; description: string; quantity: number; unitPrice: number }[],
+): (MarkupFactor | null)[] {
+  const pool = new Map<string, MarkupFactor[]>();
+  for (const p of previous) {
+    if (p.markupFactor == null || !isMarkupFactor(p.markupFactor)) continue;
+    const k = carryKey(p);
+    pool.set(k, [...(pool.get(k) ?? []), p.markupFactor]);
+  }
+  const used = new Map<string, number>();
+  return next.map((l) => {
+    const k = carryKey(l);
+    const i = used.get(k) ?? 0;
+    const factor = pool.get(k)?.[i];
+    if (factor === undefined) return null;
+    used.set(k, i + 1);
+    return factor;
+  });
+}

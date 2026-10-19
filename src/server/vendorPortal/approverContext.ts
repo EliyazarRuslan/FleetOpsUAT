@@ -52,6 +52,8 @@ export interface ApproverContext {
   threshold: ThresholdMeter;
   photos: string[];
   diff: (RevisionDiff & { fromRevision: number; toRevision: number }) | null;
+  /** Vendor quote with at least one line still lacking a markup factor. */
+  markupNeedsAttention: boolean;
 }
 
 // Result sets, in order: header, items, last two priced snapshots, other
@@ -176,6 +178,7 @@ export function buildApproverContext(sets: readonly (readonly Row[])[]): Approve
   const kind = kindOf(q.kind);
   const vendorTotals = toVendorTotals(q);
   const vendorId = strOrNull(q.vendor_id);
+  const pricing = buildStaffPricing(items.map(toStaffItemDto), vendorTotals);
   return {
     quotation: {
       id: num(q.id),
@@ -184,7 +187,7 @@ export function buildApproverContext(sets: readonly (readonly Row[])[]): Approve
       status: String(q.status ?? '').toUpperCase(),
       revision: num(q.revision),
       submittedAt: iso(q.submitted_at),
-      pricing: buildStaffPricing(items.map(toStaffItemDto), vendorTotals),
+      pricing,
     },
     vehicle: { plate: strOrNull(q.vehicle_number)?.trim() ?? null, model: strOrNull(q.vehicle_model)?.trim() ?? null },
     customerName: strOrNull(q.customer_name)?.trim() ?? null,
@@ -194,6 +197,7 @@ export function buildApproverContext(sets: readonly (readonly Row[])[]): Approve
     threshold: thresholdMeter(kind, vendorTotals.subtotal, num(approvedOther[0]?.approved_other)),
     photos: photosOf(q),
     diff: latestDiff(snapshots),
+    markupNeedsAttention: vendorId != null && pricing.items.some((i) => i.markupFactor == null),
   };
 }
 
