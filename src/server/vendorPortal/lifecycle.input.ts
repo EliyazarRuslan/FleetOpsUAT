@@ -10,7 +10,8 @@ export class VendorQuoteError extends Error {
   }
 }
 
-export interface VendorActor { vendorId: string; vendorUserId: string; displayName: string }
+/** The verified vendor principal; `username` goes to the audit log's userEmail. */
+export interface VendorActor { vendorId: string; vendorUserId: string; username: string; displayName: string }
 
 const MAX_DRAFT_BYTES = 64 * 1024;
 const MAX_NOTE_CHARS = 1000;
@@ -21,6 +22,8 @@ export const MSG = {
   changed: 'Quotation changed — reload',
   decided: 'This quote was just decided — reload',
   approval: 'Could not update the approval — try again',
+  keyReused: 'This request was already used for a different action',
+  suppWaiting: 'A supplementary quote is already waiting',
 } as const;
 
 const keySchema = z.uuid();

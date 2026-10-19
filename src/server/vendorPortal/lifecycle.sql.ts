@@ -8,6 +8,10 @@ import { generateQuotationRef } from '@/lib/vendorPortal/ref';
 import type { QuoteTotals } from '@/lib/vendorPortal/totals';
 
 type Row = Record<string, unknown>;
+
+export {
+  DEFAULT_LOCK_TIMEOUT_MS, QuoteLockBusy, withAppLock, withQuoteJobLock, withQuoteLock,
+} from './lifecycle.lock';
 export type Exec = () => sql.Request;
 export type RevisionAction = 'SUBMIT' | 'AMEND' | 'WITHDRAW' | 'SUPPLEMENTARY';
 
@@ -72,54 +76,80 @@ export async function readVendorQuotation(
   return toVendorQuotationDto(q, items);
 }
 
-/** Quotation id an idempotency key was already used on (this vendor's quotation only). */
+/** Action an idempotency key was already used for on this vendor's quotation, or null. */
 export async function findReplayForQuotation(
   exec: Exec,
   vendorId: string,
   quotationId: number,
   key: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const r = await exec()
     .input('id', sql.Int, quotationId)
     .input('vendorId', sql.NVarChar(100), vendorId)
     .input('key', sql.VarChar(64), key)
     .query(`
-      SELECT TOP 1 r.quotation_id
+      SELECT TOP 1 r.action
       FROM quotation_revisions r
       INNER JOIN quotations q ON q.id = r.quotation_id
       WHERE r.quotation_id = @id AND r.idempotency_key = @key AND q.vendor_id = @vendorId
     `);
-  return rows(r).length > 0;
+  const a = rows(r)[0]?.action;
+  return a == null ? null : String(a).toUpperCase();
 }
 
-/** Quotation on this vendor's job that an idempotency key was already used on, or null. */
+/** Quotation (and action) on this vendor's job an idempotency key was already used on, or null. */
 export async function findReplayForJob(
   exec: Exec,
   vendorId: string,
   workshopJobId: string,
   key: string,
-): Promise<number | null> {
+): Promise<{ quotationId: number; action: string } | null> {
   const r = await exec()
     .input('jobId', sql.NVarChar(100), workshopJobId)
     .input('vendorId', sql.NVarChar(100), vendorId)
     .input('key', sql.VarChar(64), key)
     .query(`
-      SELECT TOP 1 r.quotation_id
+      SELECT TOP 1 r.quotation_id, r.action
       FROM quotation_revisions r
       INNER JOIN quotations q ON q.id = r.quotation_id
       WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId AND r.idempotency_key = @key
     `);
-  return intOrNull(rows(r)[0]?.quotation_id);
+  const row = rows(r)[0];
+  const quotationId = intOrNull(row?.quotation_id);
+  return quotationId == null ? null : { quotationId, action: String(row?.action ?? '').toUpperCase() };
 }
 
-/** Status of this vendor's quotation (no lock) — tells "decided" from "never started". */
-export async function readQuotationStatus(exec: Exec, vendorId: string, quotationId: number): Promise<string | null> {
+export interface QuoteState {
+  status: string;
+  revision: number;
+  kind: 'ORIGINAL' | 'SUPPLEMENTARY';
+  workshopJobId: string;
+  subtotal: number;
+  initiator: number | null;
+}
+
+/** Unlocked snapshot of this vendor's quotation (pre-checks, routing restarts); null when not theirs. */
+export async function readQuoteState(exec: Exec, vendorId: string, quotationId: number): Promise<QuoteState | null> {
   const r = await exec()
     .input('id', sql.Int, quotationId)
     .input('vendorId', sql.NVarChar(100), vendorId)
-    .query('SELECT q.status FROM quotations q WHERE q.id = @id AND q.vendor_id = @vendorId');
-  const s = rows(r)[0]?.status;
-  return s == null ? null : String(s).toUpperCase();
+    .query(`
+      SELECT q.status, q.revision, q.kind, q.workshop_job_id, q.subtotal,
+             COALESCE(q.released_by, wj.created_by_user_id) AS initiator
+      FROM quotations q
+      LEFT JOIN workshop_jobs wj ON wj.id = q.workshop_job_id AND wj.vendor_id = @vendorId
+      WHERE q.id = @id AND q.vendor_id = @vendorId
+    `);
+  const row = rows(r)[0];
+  if (!row) return null;
+  return {
+    status: String(row.status ?? '').toUpperCase(),
+    revision: Number(row.revision) || 0,
+    kind: String(row.kind ?? '').toUpperCase() === 'SUPPLEMENTARY' ? 'SUPPLEMENTARY' : 'ORIGINAL',
+    workshopJobId: String(row.workshop_job_id ?? ''),
+    subtotal: Number(row.subtotal) || 0,
+    initiator: intOrNull(row.initiator),
+  };
 }
 
 export async function replaceItems(tx: sql.Transaction, quotationId: number, priced: QuoteTotals): Promise<void> {
@@ -226,15 +256,6 @@ export async function insertRevision(
   }
 }
 
-/** Staff user who started the work: the job's creator (initiator fallback). */
-export async function jobCreator(exec: Exec, vendorId: string, workshopJobId: string): Promise<number | null> {
-  const r = await exec()
-    .input('jobId', sql.NVarChar(100), workshopJobId)
-    .input('vendorId', sql.NVarChar(100), vendorId)
-    .query('SELECT created_by_user_id FROM workshop_jobs WHERE id = @jobId AND vendor_id = @vendorId');
-  return intOrNull(rows(r)[0]?.created_by_user_id);
-}
-
 /** Supplementary withdrawn → the job goes back to ONGOING (only from ADDITIONAL_QUOTE). */
 export async function resetJobFromAdditionalQuote(tx: sql.Transaction, vendorId: string, workshopJobId: string): Promise<void> {
   await new sql.Request(tx)
@@ -331,12 +352,17 @@ export async function insertSupplementary(
   const id = Number(rows(r)[0]?.id);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Supplementary quotation insert returned no id');
   await insertItems(tx, id, args.priced);
+  await setJobAdditionalQuote(tx, args.vendorId, job.id);
+  return id;
+}
+
+/** A supplementary is waiting for approval on this job. */
+export async function setJobAdditionalQuote(tx: sql.Transaction, vendorId: string, workshopJobId: string): Promise<void> {
   await new sql.Request(tx)
-    .input('jobId', sql.NVarChar(100), job.id)
-    .input('vendorId', sql.NVarChar(100), args.vendorId)
+    .input('jobId', sql.NVarChar(100), workshopJobId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
     .query(`
       UPDATE workshop_jobs SET status = 'ADDITIONAL_QUOTE', updated_at = GETDATE()
       WHERE id = @jobId AND vendor_id = @vendorId
     `);
-  return id;
 }

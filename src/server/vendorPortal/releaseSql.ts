@@ -82,7 +82,13 @@ export async function setQuotationVendor(tx: sql.Transaction, quotationId: numbe
   await new sql.Request(tx)
     .input('id', sql.Int, quotationId)
     .input('vendorId', sql.NVarChar(100), vendorId)
-    .query(`UPDATE quotations SET vendor_id = @vendorId, updated_at = GETDATE() WHERE id = @id AND status = 'AWAITING_VENDOR'`);
+    // A draft belongs to the vendor who typed it — never hand it to another vendor.
+    .query(`
+      UPDATE quotations
+      SET draft_json = CASE WHEN vendor_id = @vendorId THEN draft_json ELSE NULL END,
+          vendor_id = @vendorId, updated_at = GETDATE()
+      WHERE id = @id AND status = 'AWAITING_VENDOR'
+    `);
 }
 
 /**

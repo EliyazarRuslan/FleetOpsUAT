@@ -235,7 +235,11 @@ describe('assignVendor', () => {
   it('moves an AWAITING_VENDOR quotation to the new vendor and notifies it', async () => {
     m.replies['FROM quotations q'] = [{ id: 9, status: 'AWAITING_VENDOR', vendor_id: 'v-abc' }];
     expect(await assignVendor(A)).toEqual({ kind: 'RELEASED', quotationId: 9, vendorId: 'v-xyz' });
-    expect(m.calls.some((c) => c.sql.includes('UPDATE quotations SET vendor_id') && c.inputs.id === 9)).toBe(true);
+    const moved = m.calls.find((c) => /UPDATE quotations\s+SET/.test(c.sql) && c.inputs.id === 9);
+    expect(moved?.inputs.vendorId).toBe('v-xyz');
+    // The previous vendor's draft never reaches the new vendor.
+    expect(moved?.sql).toMatch(/draft_json = CASE WHEN vendor_id = @vendorId THEN draft_json ELSE NULL END/);
+    expect(moved?.sql).toContain("status = 'AWAITING_VENDOR'");
     expect(inserts()).toHaveLength(0);
     expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-xyz', quotationId: 9 }));
   });
