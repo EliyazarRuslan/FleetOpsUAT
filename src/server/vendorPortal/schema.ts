@@ -1,0 +1,91 @@
+// Vendor portal storage (spec 2026-10-19 §5). The app never runs this DDL;
+// scripts/add-vendor-portal.ts does. Every vendor-portal path no-ops until
+// hasVendorPortalSchema() is true (cached true-only, like the Early Job guard).
+import type { sql } from '@/lib/db';
+
+type Executor = { request: () => sql.Request };
+
+export const VENDOR_PORTAL_DDL: readonly string[] = [
+  `IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'fc_vendor_users')
+   CREATE TABLE fc_vendor_users (
+     id NVARCHAR(100) NOT NULL PRIMARY KEY,
+     vendor_id NVARCHAR(100) NOT NULL,
+     username NVARCHAR(150) NOT NULL,
+     display_name NVARCHAR(200) NOT NULL,
+     email NVARCHAR(255) NULL,
+     password_hash NVARCHAR(200) NOT NULL,
+     credential_version INT NOT NULL CONSTRAINT DF_fc_vendor_users_cv DEFAULT 1,
+     must_change_password BIT NOT NULL CONSTRAINT DF_fc_vendor_users_mcp DEFAULT 1,
+     failed_logins INT NOT NULL CONSTRAINT DF_fc_vendor_users_fl DEFAULT 0,
+     locked_until DATETIME2 NULL,
+     active BIT NOT NULL CONSTRAINT DF_fc_vendor_users_active DEFAULT 1,
+     last_login_at DATETIME2 NULL,
+     created_by INT NULL,
+     created_at DATETIME2 NOT NULL CONSTRAINT DF_fc_vendor_users_created DEFAULT GETDATE(),
+     updated_at DATETIME2 NOT NULL CONSTRAINT DF_fc_vendor_users_updated DEFAULT GETDATE(),
+     CONSTRAINT FK_fc_vendor_users_vendor FOREIGN KEY (vendor_id) REFERENCES fc_vendors(id)
+   )`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_fc_vendor_users_username')
+   CREATE UNIQUE INDEX UX_fc_vendor_users_username ON fc_vendor_users (username)`,
+  `IF COL_LENGTH('workshop_jobs', 'vendor_id') IS NULL
+   ALTER TABLE workshop_jobs ADD vendor_id NVARCHAR(100) NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_workshop_jobs_vendor')
+   CREATE INDEX IX_workshop_jobs_vendor ON workshop_jobs (vendor_id, status)`,
+  `IF COL_LENGTH('quotations', 'vendor_id') IS NULL ALTER TABLE quotations ADD vendor_id NVARCHAR(100) NULL`,
+  `IF COL_LENGTH('quotations', 'kind') IS NULL ALTER TABLE quotations ADD kind VARCHAR(16) NOT NULL CONSTRAINT DF_quotations_kind DEFAULT 'ORIGINAL'`,
+  `IF COL_LENGTH('quotations', 'revision') IS NULL ALTER TABLE quotations ADD revision INT NOT NULL CONSTRAINT DF_quotations_revision DEFAULT 1`,
+  `IF COL_LENGTH('quotations', 'released_by') IS NULL ALTER TABLE quotations ADD released_by INT NULL`,
+  `IF COL_LENGTH('quotations', 'released_at') IS NULL ALTER TABLE quotations ADD released_at DATETIME2 NULL`,
+  `IF COL_LENGTH('quotations', 'submitted_at') IS NULL ALTER TABLE quotations ADD submitted_at DATETIME2 NULL`,
+  `IF COL_LENGTH('quotations', 'withdrawn_at') IS NULL ALTER TABLE quotations ADD withdrawn_at DATETIME2 NULL`,
+  `IF COL_LENGTH('quotations', 'authorised_at') IS NULL ALTER TABLE quotations ADD authorised_at DATETIME2 NULL`,
+  `IF COL_LENGTH('quotations', 'estimated_ready_at') IS NULL ALTER TABLE quotations ADD estimated_ready_at DATETIME2 NULL`,
+  `IF COL_LENGTH('quotations', 'draft_json') IS NULL ALTER TABLE quotations ADD draft_json NVARCHAR(MAX) NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_quotations_vendor')
+   CREATE INDEX IX_quotations_vendor ON quotations (vendor_id, status)`,
+  `IF COL_LENGTH('quotation_items', 'markup_factor') IS NULL ALTER TABLE quotation_items ADD markup_factor DECIMAL(4,2) NULL`,
+  `IF COL_LENGTH('quotation_items', 'customer_unit_price') IS NULL ALTER TABLE quotation_items ADD customer_unit_price DECIMAL(12,2) NULL`,
+  `IF COL_LENGTH('quotation_items', 'customer_total') IS NULL ALTER TABLE quotation_items ADD customer_total DECIMAL(12,2) NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'quotation_revisions')
+   CREATE TABLE quotation_revisions (
+     id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+     quotation_id INT NOT NULL,
+     revision INT NOT NULL,
+     action VARCHAR(16) NOT NULL,
+     snapshot_json NVARCHAR(MAX) NOT NULL,
+     vendor_user_id NVARCHAR(100) NULL,
+     staff_user_id INT NULL,
+     idempotency_key VARCHAR(64) NULL,
+     created_at DATETIME2 NOT NULL CONSTRAINT DF_quotation_revisions_created DEFAULT GETDATE()
+   )`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_quotation_revisions_idem')
+   CREATE UNIQUE INDEX UX_quotation_revisions_idem ON quotation_revisions (quotation_id, idempotency_key)
+   WHERE idempotency_key IS NOT NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_quotation_revisions_q')
+   CREATE INDEX IX_quotation_revisions_q ON quotation_revisions (quotation_id, revision)`,
+];
+
+let schemaReady = false;
+let warned = false;
+
+export function resetVendorPortalSchemaCache(): void {
+  schemaReady = false;
+  warned = false;
+}
+
+export async function hasVendorPortalSchema(executor: Executor): Promise<boolean> {
+  if (schemaReady) return true;
+  const r = await executor.request().query<{ ready: number }>(`
+    SELECT CASE
+      WHEN OBJECT_ID('fc_vendor_users') IS NOT NULL
+       AND OBJECT_ID('quotation_revisions') IS NOT NULL
+       AND COL_LENGTH('workshop_jobs', 'vendor_id') IS NOT NULL
+       AND COL_LENGTH('quotation_items', 'markup_factor') IS NOT NULL
+      THEN 1 ELSE 0 END AS ready`);
+  schemaReady = Number(r.recordset[0]?.ready ?? 0) === 1;
+  if (!schemaReady && !warned) {
+    warned = true;
+    console.error('[vendor-portal] schema missing — run npx tsx scripts/add-vendor-portal.ts');
+  }
+  return schemaReady;
+}
