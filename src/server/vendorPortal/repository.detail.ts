@@ -147,7 +147,7 @@ function ccrScopeOf(row: Row): string | null {
 
 /** Read-only CCR photos: our upload paths only (`isSafePhotoUrl`), and no
  *  PDFs — the attachment list also carries customer voucher PDFs. */
-function photosOf(row: Row): string[] {
+export function photosOf(row: Row): string[] {
   const pairs = normalizeWorkshopScopes(row.workshop_scopes as string | null);
   const all = [...parsePhotoUrls(row.photo_urls), ...pairs.flatMap((p) => p.photos ?? [])];
   return [...new Set(all.filter((u) => isSafePhotoUrl(u) && !/\.pdf$/i.test(u)))];

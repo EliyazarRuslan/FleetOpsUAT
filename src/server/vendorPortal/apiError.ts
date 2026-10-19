@@ -20,3 +20,10 @@ export function idempotencyKeyOf(headers: Headers): string | null {
   const key = headers.get('idempotency-key')?.trim() ?? '';
   return UUID.test(key) ? key.toLowerCase() : null;
 }
+
+/** A `[qid]` route param as a positive INT quotation id, else null. */
+export function parseQuotationIdParam(qid: string): number | null {
+  if (!/^\d{1,9}$/.test(qid)) return null;
+  const n = Number(qid);
+  return n > 0 ? n : null;
+}

@@ -11,6 +11,7 @@ import { MAX_LINES } from '@/lib/vendorPortal/totals';
 import { requireModuleAction } from '@/server/accessControl';
 import { assertSameOrigin, requireJson, vendorJson } from '@/server/vendorPortal/guard';
 import { MarkupError, setQuotationMarkup } from '@/server/vendorPortal/markup';
+import { parseQuotationIdParam } from '@/server/vendorPortal/apiError';
 import { hasVendorPortalSchema } from '@/server/vendorPortal/schema';
 import type { Role } from '@/types/auth';
 
@@ -29,12 +30,6 @@ const bodySchema = z.strictObject({
 });
 
 const fail = (error: string, status: number): NextResponse => vendorJson({ success: false, error }, { status });
-
-function parseQid(qid: string): number | null {
-  if (!/^\d{1,9}$/.test(qid)) return null;
-  const n = Number(qid);
-  return n > 0 ? n : null;
-}
 
 async function readBody(request: NextRequest): Promise<z.infer<typeof bodySchema> | null> {
   try {
@@ -55,7 +50,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const notJson = requireJson(request);
     if (notJson) return notJson;
 
-    const quotationId = parseQid((await params).qid);
+    const quotationId = parseQuotationIdParam((await params).qid);
     if (quotationId == null) return fail('Invalid quotation ID', 400);
     const body = await readBody(request);
     if (!body) return fail('Each line needs an item and a markup of ×1.3 or ×1.5', 400);
