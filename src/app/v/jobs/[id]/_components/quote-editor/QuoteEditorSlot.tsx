@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { VendorQuotationDto } from '../../../../_lib/types';
+import OfflineNotice from '../../../../_components/OfflineNotice';
 import QuotationSummary from '../QuotationSummary';
 import { editModeFor } from './editorModel';
 import QuoteEditor from './QuoteEditor';
@@ -112,7 +113,8 @@ function PendingQuote({ jobId, quotation, title, onAmend }: PendingQuoteProps) {
           )
         }
       >
-        {withdraw.isError && (
+        <OfflineNotice offline={withdraw.offline} pending={withdraw.isPending} onRetry={withdraw.retryLast} />
+        {withdraw.isError && !withdraw.offline && (
           <p role="alert" className="text-mobile-support text-[var(--status-danger-fg)]">{withdraw.error.message}</p>
         )}
       </ConfirmDialog>

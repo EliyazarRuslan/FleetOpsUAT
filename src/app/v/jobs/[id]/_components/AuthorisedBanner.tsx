@@ -1,8 +1,10 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { VendorApiError, vendorApi } from '@/lib/vendorPortal/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { vendorApi } from '@/lib/vendorPortal/client';
+import { useVendorMutation } from '@/lib/vendorPortal/useVendorMutation';
+import OfflineNotice from '../../../_components/OfflineNotice';
 import { addDaysIso, fmtIsoDate, todaySg } from '@/lib/sgTime';
 import type { VendorQuotationDto } from '../../../_lib/types';
 import { readyDateOf } from '../_lib/jobState';
@@ -58,7 +60,7 @@ function ReadyDateForm({ jobId, original, saved }: { jobId: string; original: Ve
   const value = edited ?? saved;
   const queryClient = useQueryClient();
   const today = todaySg();
-  const save = useMutation<VendorQuotationDto, VendorApiError, string | null>({
+  const save = useVendorMutation<VendorQuotationDto, string | null>({
     mutationFn: (date) =>
       vendorApi.send<VendorQuotationDto>('PATCH', `/api/vendor/quotations/${original.id}/estimated-ready`, {
         estimatedReadyAt: date, expectedRevision: original.revision,
@@ -103,7 +105,10 @@ function ReadyDateForm({ jobId, original, saved }: { jobId: string; original: Ve
           </button>
         )}
       </div>
-      {save.isError && <p role="alert" className="mt-1 text-mobile-label font-medium text-[var(--status-danger-fg)]">{save.error.message}</p>}
+      <div className="mt-2 empty:hidden">
+        <OfflineNotice offline={save.offline} pending={save.isPending} onRetry={save.retryLast} />
+      </div>
+      {save.isError && !save.offline && <p role="alert" className="mt-1 text-mobile-label font-medium text-[var(--status-danger-fg)]">{save.error.message}</p>}
     </div>
   );
 }

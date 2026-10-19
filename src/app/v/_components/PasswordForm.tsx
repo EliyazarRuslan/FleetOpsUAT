@@ -11,6 +11,7 @@ import { allRulesMet, passwordRules } from '../_lib/passwordRules';
 import { useVendorSession, vendorSessionKey } from '../_lib/useVendorSession';
 import { FormCard } from './AuthShell';
 import { FormAlert, PasswordField, SubmitButton } from './FormControls';
+import OfflineNotice from './OfflineNotice';
 import PasswordChecklist from './PasswordChecklist';
 
 interface PasswordChange {
@@ -84,8 +85,9 @@ export default function PasswordForm() {
           required
         />
         <PasswordChecklist rules={rules} />
+        <OfflineNotice offline={change.offline} pending={change.isPending} onRetry={change.retryLast} />
         <FormAlert
-          message={change.isError ? authErrorMessage(change.error) : null}
+          message={change.isError && !change.offline ? authErrorMessage(change.error) : null}
           items={change.error?.problems}
         />
         <SubmitButton pending={change.isPending} disabled={!ready} pendingLabel="Saving…">

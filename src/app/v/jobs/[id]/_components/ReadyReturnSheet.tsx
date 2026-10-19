@@ -6,6 +6,7 @@ import { toast } from '@/components/ui/Toast';
 import { vendorApi } from '@/lib/vendorPortal/client';
 import { useVendorMutation } from '@/lib/vendorPortal/useVendorMutation';
 import { FormAlert, SubmitButton } from '../../../_components/FormControls';
+import OfflineNotice from '../../../_components/OfflineNotice';
 import { MAX_NOTES } from './quote-editor/editorModel';
 import { useRefreshJob } from './quote-editor/useQuoteActions';
 
@@ -79,7 +80,8 @@ export default function ReadyReturnSheet({ jobId, open, onClose }: ReadyReturnSh
             className="mt-2 block w-full rounded-md border border-neutral-500 bg-surface-raised px-3 py-2 text-mobile-body text-charcoal hover:border-charcoal focus-visible:border-charcoal focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-primary)]"
           />
           <div className="mt-3">
-            <FormAlert message={ready.isError ? ready.error.message : null} />
+            <OfflineNotice offline={ready.offline} pending={ready.isPending} onRetry={ready.retryLast} />
+            <FormAlert message={ready.isError && !ready.offline ? ready.error.message : null} />
           </div>
         </div>
         <div className="flex flex-col-reverse gap-2 border-t border-warm-border px-5 py-4 mt-4 sm:flex-row sm:justify-end">

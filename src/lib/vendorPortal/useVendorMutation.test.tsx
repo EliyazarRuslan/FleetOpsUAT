@@ -60,3 +60,51 @@ describe('useVendorMutation', () => {
     expect(keys[0]).not.toBe(keys[1]);
   });
 });
+
+describe('useVendorMutation offline', () => {
+  function offlineSetup(outcomes: Array<'ok' | 'offline'>) {
+    const keys: string[] = [];
+    const onCallSuccess = vi.fn();
+    const mutationFn = vi.fn(async (_vars: { n: number }, ctx: { idempotencyKey: string }) => {
+      keys.push(ctx.idempotencyKey);
+      if (outcomes.shift() === 'offline') throw new VendorApiError(0, 'Could not reach the server.');
+      return 'done';
+    });
+    const hook = renderHook(() => useVendorMutation({ mutationFn }), { wrapper });
+    return { hook, keys, onCallSuccess };
+  }
+
+  it('flags offline and retryLast replays the same key and per-call callbacks', async () => {
+    const { hook, keys, onCallSuccess } = offlineSetup(['offline', 'ok']);
+    act(() => hook.result.current.mutate({ n: 1 }, { onSuccess: onCallSuccess }));
+    await waitFor(() => expect(hook.result.current.offline).toBe(true));
+    act(() => hook.result.current.retryLast());
+    await waitFor(() => expect(hook.result.current.isSuccess).toBe(true));
+    expect(keys[1]).toBe(keys[0]);
+    expect(onCallSuccess).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.offline).toBe(false);
+  });
+
+  it('retries once automatically when the browser comes back online', async () => {
+    const { hook, keys } = offlineSetup(['offline', 'offline', 'ok']);
+    act(() => hook.result.current.mutate({ n: 1 }));
+    await waitFor(() => expect(hook.result.current.offline).toBe(true));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(keys).toHaveLength(2));
+    await waitFor(() => expect(hook.result.current.offline).toBe(true));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(hook.result.current.isSuccess).toBe(true));
+    expect(new Set(keys).size).toBe(1);
+    expect(keys).toHaveLength(3);
+  });
+
+  it('does not auto-retry a failure the server answered', async () => {
+    const mutationFn = vi.fn(async () => { throw new VendorApiError(409, 'Quotation changed — reload'); });
+    const hook = renderHook(() => useVendorMutation({ mutationFn }), { wrapper });
+    act(() => hook.result.current.mutate());
+    await waitFor(() => expect(hook.result.current.isError).toBe(true));
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(hook.result.current.offline).toBe(false);
+    expect(mutationFn).toHaveBeenCalledTimes(1);
+  });
+});

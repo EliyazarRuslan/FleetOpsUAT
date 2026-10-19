@@ -23,6 +23,7 @@ export default function VendorHome() {
     queryKey: vendorKpisKey,
     queryFn: ({ signal }) => vendorApi.get<VendorKpis>('/api/vendor/kpis', signal),
     enabled: ready,
+    refetchOnWindowFocus: 'always',
   });
 
   return (

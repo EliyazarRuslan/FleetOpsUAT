@@ -5,6 +5,7 @@ import Dialog from '@/components/ui/Dialog';
 import { fmtMoney } from '@/lib/format/number';
 import { LINE_TYPE_LABELS, priceLines, type VendorLine } from '@/lib/vendorPortal/totals';
 import { FormAlert, SubmitButton } from '../../../../_components/FormControls';
+import OfflineNotice from '../../../../_components/OfflineNotice';
 import { MAX_NOTES, MODE_COPY, type EditMode } from './editorModel';
 
 interface ReviewSheetProps {
@@ -13,12 +14,14 @@ interface ReviewSheetProps {
   lines: VendorLine[];
   pending: boolean;
   error: string | null;
+  offline: boolean;
+  onRetry: () => void;
   onClose: () => void;
   onConfirm: (notes: string) => void;
 }
 
 /** Last look before sending: every line, the totals, an optional note. */
-export default function ReviewSheet({ open, mode, lines, pending, error, onClose, onConfirm }: ReviewSheetProps) {
+export default function ReviewSheet({ open, mode, lines, pending, error, offline, onRetry, onClose, onConfirm }: ReviewSheetProps) {
   const titleId = useId();
   const notesId = useId();
   const [notes, setNotes] = useState('');
@@ -70,7 +73,8 @@ export default function ReviewSheet({ open, mode, lines, pending, error, onClose
           />
           <p className="mt-1 text-right font-mono text-mobile-label tabular-nums text-neutral-500">{notes.length}/{MAX_NOTES}</p>
           <div className="mt-2">
-            <FormAlert message={error} />
+            <OfflineNotice offline={offline} pending={pending} onRetry={onRetry} />
+            <FormAlert message={offline ? null : error} />
           </div>
         </div>
         <div className="flex flex-col-reverse gap-2 border-t border-warm-border px-5 py-4 sm:flex-row sm:justify-end">

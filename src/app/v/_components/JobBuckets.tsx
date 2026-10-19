@@ -24,6 +24,7 @@ export default function JobBuckets({ bucket, page, kpis }: JobBucketsProps) {
     queryFn: ({ signal }) => vendorApi.list<VendorJobSummary>(`/api/vendor/jobs?bucket=${bucket}&page=${page}`, signal),
     // Keep the last page on screen while paging within a bucket — never across buckets.
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === bucket ? prev : undefined),
+    refetchOnWindowFocus: 'always',
   });
 
   return (

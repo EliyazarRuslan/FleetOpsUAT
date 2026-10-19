@@ -167,6 +167,8 @@ export default function QuoteEditor({ jobId, quotation, mode, templates, onReloa
         lines={reviewOpen ? toSubmitLines(lines) : []}
         pending={send.isPending}
         error={send.isError && !(send.error.status === 409) ? send.error.message : null}
+        offline={send.offline}
+        onRetry={send.retryLast}
         onClose={() => setReviewOpen(false)}
         onConfirm={confirmSend}
       />

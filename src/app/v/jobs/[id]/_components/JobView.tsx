@@ -17,12 +17,19 @@ const BACK =
   'transition-colors hover:bg-command-hover-bg hover:text-charcoal active:bg-command-active-bg ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
 
+const PENDING_POLL_MS = 30_000;
+
+const hasPendingQuote = (job: VendorJobDetail | undefined) => job?.quotations.some((q) => q.status === 'PENDING') ?? false;
+
 export default function JobView({ id }: { id: string }) {
   const session = useVendorGate();
   const job = useQuery({
     queryKey: ['vendor', 'job', id],
     queryFn: ({ signal }) => vendorApi.get<VendorJobDetail>(`/api/vendor/jobs/${encodeURIComponent(id)}`, signal),
     enabled: session.status === 'ready',
+    // Poll while Goldbell is deciding a quote; always re-check when the vendor comes back to the tab.
+    refetchInterval: (query) => (hasPendingQuote(query.state.data) ? PENDING_POLL_MS : false),
+    refetchOnWindowFocus: 'always',
   });
 
   if (job.error instanceof VendorApiError && job.error.status === 404) return <JobUnavailable />;
