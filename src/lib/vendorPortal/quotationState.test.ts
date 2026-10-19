@@ -48,7 +48,7 @@ describe('vendorStatusLabel', () => {
     expect(vendorStatusLabel('PENDING', null)).toBe('Waiting for approval');
     expect(vendorStatusLabel('APPROVED', null)).toBe('Approved');
     expect(vendorStatusLabel('APPROVED', '2026-10-01T00:00:00.000Z')).toBe('Authorised — proceed');
-    expect(vendorStatusLabel('REJECTED', null)).toBe('Rejected — please revise');
+    expect(vendorStatusLabel('REJECTED', null)).toBe('Changes requested');
     expect(vendorStatusLabel('WITHDRAWN', null)).toBe('Withdrawn');
     expect(vendorStatusLabel('WEIRD', null)).toBe('WEIRD');
   });

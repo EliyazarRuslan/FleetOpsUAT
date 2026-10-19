@@ -53,7 +53,7 @@ describe('quote editor', () => {
     stubApi();
     render(filled({ status: 'APPROVED', statusLabel: 'Approved' }));
     expect(screen.queryByRole('heading', { name: /Write your quote/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Quotation' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Quote' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Amend quote/ })).not.toBeInTheDocument();
   });
 

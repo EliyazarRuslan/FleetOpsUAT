@@ -42,7 +42,7 @@ export function vendorStatusLabel(status: string, authorisedAt: string | null): 
     case 'APPROVED':
       return authorisedAt ? 'Authorised — proceed' : 'Approved';
     case 'REJECTED':
-      return 'Rejected — please revise';
+      return 'Changes requested';
     case 'WITHDRAWN':
       return 'Withdrawn';
     default:

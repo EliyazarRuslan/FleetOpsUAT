@@ -13,7 +13,7 @@ interface Cell {
 function cellsOf(k: VendorKpis): Cell[] {
   return [
     { label: 'Quote needed', value: String(k.awaitingQuote), note: 'waiting on you', urgent: k.awaitingQuote > 0 },
-    { label: 'Waiting approval', value: String(k.pendingApproval), note: 'with Goldbell' },
+    { label: 'Waiting for approval', value: String(k.pendingApproval), note: 'with Goldbell' },
     { label: 'Authorised', value: String(k.authorised), note: 'cleared to start' },
     { label: 'Avg approval', value: fmtHours(k.avgApprovalHours), note: 'quote to decision' },
   ];

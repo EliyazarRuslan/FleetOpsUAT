@@ -36,13 +36,13 @@ export const BUCKET_CTA: Readonly<Record<VendorBucket, string>> = {
 
 export const BUCKET_LABEL: Readonly<Record<VendorBucket, string>> = {
   ACTION: 'Quote needed',
-  PENDING: 'Waiting approval',
+  PENDING: 'Waiting for approval',
   AUTHORISED: 'Authorised',
   HISTORY: 'History',
 };
 
 export const BUCKET_EMPTY: Readonly<Record<VendorBucket, string>> = {
-  ACTION: 'Nothing needs a quote right now — new jobs land here as soon as Goldbell releases them to you.',
+  ACTION: 'Nothing needs a quote right now — new jobs land here as soon as Goldbell sends them to you.',
   PENDING: 'No quotes are waiting for approval. Submitted quotes show here until Goldbell decides.',
   AUTHORISED: 'No authorised work at the moment. Approved jobs appear here, ready to start.',
   HISTORY: 'Completed jobs will be listed here once vehicles are returned.',

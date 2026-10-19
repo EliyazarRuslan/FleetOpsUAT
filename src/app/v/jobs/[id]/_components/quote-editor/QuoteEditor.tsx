@@ -203,7 +203,7 @@ function EditorHeading({ mode, quotation, lineCount, draft, problem }: EditorHea
             {MODE_COPY[mode].heading}
           </h2>
           <p className="font-mono text-mobile-label tabular-nums text-neutral-600">
-            {mode === 'supplementary' ? quotation.ref : `${quotation.ref} · r${quotation.revision}`} · {lineCount}/{MAX_LINES} lines
+            {mode === 'supplementary' ? quotation.ref : `${quotation.ref} · Revision ${quotation.revision}`} · {lineCount}/{MAX_LINES} lines
           </p>
         </div>
         {mode === 'submit' ? <SaveStatus status={draft} /> : <p className="text-mobile-label text-neutral-500">Not sent until you confirm</p>}

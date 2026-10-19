@@ -29,7 +29,7 @@ export default function VehiclePanel({ job, quotation }: VehiclePanelProps) {
           <div>
             <dt className="text-mobile-label uppercase tracking-label text-neutral-400">Status</dt>
             <dd className="mt-0.5">
-              <StatusBadge tone={tone}>{quotation?.statusLabel ?? 'Not yet released'}</StatusBadge>
+              <StatusBadge tone={tone}>{quotation?.statusLabel ?? 'Not yet sent'}</StatusBadge>
             </dd>
           </div>
         </dl>

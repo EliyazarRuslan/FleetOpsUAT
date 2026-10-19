@@ -18,10 +18,10 @@ function keyedLines(lines: VendorLineDto[]): { key: string; line: VendorLineDto 
 const TYPE_LABEL: Readonly<Record<string, string>> = { material: 'Part', labor: 'Labour', service: 'Service', other: 'Other' };
 
 /** Read-only view of a quotation (decided quotes, and PENDING outside amend mode). */
-export default function QuotationSummary({ quotation, title = 'Quotation' }: { quotation: VendorQuotationDto | null; title?: string }) {
+export default function QuotationSummary({ quotation, title = 'Quote' }: { quotation: VendorQuotationDto | null; title?: string }) {
   if (!quotation) {
     return (
-      <p className="text-mobile-support text-neutral-600">No quotation has been released for this job yet.</p>
+      <p className="text-mobile-support text-neutral-600">No quote has been requested for this job yet.</p>
     );
   }
   return (
@@ -30,7 +30,7 @@ export default function QuotationSummary({ quotation, title = 'Quotation' }: { q
         <div>
           <h2 className="font-display text-xl font-medium text-charcoal">{title}</h2>
           <p className="font-mono text-mobile-label tabular-nums text-neutral-600">
-            {quotation.ref} · r{quotation.revision}
+            {quotation.ref} · Revision {quotation.revision}
           </p>
         </div>
         <StatusBadge tone={quotationTone(quotation.status)}>{quotation.statusLabel}</StatusBadge>
@@ -44,7 +44,7 @@ export default function QuotationSummary({ quotation, title = 'Quotation' }: { q
         <p className="px-5 pb-5 text-mobile-support text-neutral-600">No lines yet.</p>
       ) : (
         <table className="w-full text-mobile-support">
-          <caption className="sr-only">Quotation lines</caption>
+          <caption className="sr-only">Quote lines</caption>
           <thead className="border-y border-warm-border bg-muted-bg text-mobile-label uppercase tracking-label text-neutral-600">
             <tr>
               <th scope="col" className="px-5 py-2 text-left font-semibold">Item</th>

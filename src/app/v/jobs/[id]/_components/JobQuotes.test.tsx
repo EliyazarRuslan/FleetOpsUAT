@@ -129,7 +129,7 @@ describe('authorised job', () => {
     renderWithVendorClient(
       <JobQuotes jobId="wj1" job={job([q({})], { jobStatus: 'COMPLETED', timeline: [{ at: '2026-10-20T01:00:00.000Z', kind: 'READY_RETURN', actor: null, note: null, revision: null }] })} />,
     );
-    expect(screen.getByRole('heading', { name: 'Ready to return' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ready to Return' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ready to Return/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add an additional quote/ })).not.toBeInTheDocument();
   });

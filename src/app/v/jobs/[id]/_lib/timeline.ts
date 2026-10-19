@@ -1,15 +1,15 @@
 import type { VendorTimelineEntry, VendorTimelineKind } from '../../../_lib/types';
 
 const LABEL: Readonly<Record<VendorTimelineKind, string>> = {
-  RELEASED: 'Released to you',
-  SUBMITTED: 'Quote submitted',
+  RELEASED: 'Sent to you',
+  SUBMITTED: 'Quote sent',
   AMENDED: 'Quote amended',
   WITHDRAWN: 'Quote withdrawn',
   APPROVED: 'Approved',
-  REJECTED: 'Needs changes',
+  REJECTED: 'Changes requested',
   AUTHORISED: 'Authorised to proceed',
-  READY_RETURN: 'Ready to return',
-  SUPPLEMENTARY: 'Additional quote submitted',
+  READY_RETURN: 'Ready to Return',
+  SUPPLEMENTARY: 'Additional quote sent',
 };
 
 /** Revision suffix only where a revision number means something to the vendor. */
@@ -17,7 +17,7 @@ const WITH_REVISION: ReadonlySet<VendorTimelineKind> = new Set(['SUBMITTED', 'AM
 
 export function timelineLabel(entry: Pick<VendorTimelineEntry, 'kind' | 'revision'>): string {
   const base = LABEL[entry.kind] ?? entry.kind;
-  return WITH_REVISION.has(entry.kind) && entry.revision != null ? `${base} (r${entry.revision})` : base;
+  return WITH_REVISION.has(entry.kind) && entry.revision != null ? `${base} (revision ${entry.revision})` : base;
 }
 
 /** Oldest first; the server already orders, this only guards against drift. */

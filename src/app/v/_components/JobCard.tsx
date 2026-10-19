@@ -30,7 +30,7 @@ export default function JobCard({ job, bucket }: { job: VendorJobSummary; bucket
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <StatusBadge tone={tone} className="self-start">{job.statusLabel}</StatusBadge>
         <p className="truncate text-mobile-label text-neutral-500">
-          {released ? <>Released <time dateTime={job.releasedAt ?? undefined} className="tabular-nums">{released}</time></> : 'Not yet released'}
+          {released ? <>Sent <time dateTime={job.releasedAt ?? undefined} className="tabular-nums">{released}</time></> : 'Not yet sent'}
           {job.jobRef && <span className="font-mono tabular-nums"> · {job.jobRef}</span>}
         </p>
       </div>

@@ -43,7 +43,7 @@ function CompletedBanner({ at }: { at: string | null }) {
     <section aria-labelledby="completed-heading" className="flex items-center gap-3 rounded-lg border-l-4 border-success bg-[var(--status-success-bg)] px-5 py-4">
       <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success text-surface-raised">✓</span>
       <div>
-        <h2 id="completed-heading" className="font-display text-xl font-medium text-charcoal">Ready to return</h2>
+        <h2 id="completed-heading" className="font-display text-xl font-medium text-charcoal">Ready to Return</h2>
         <p className="text-mobile-support text-neutral-600">
           Goldbell&apos;s traffic team has been notified{at ? <> · <time dateTime={at} className="font-mono tabular-nums">{fmtSgDateTime(at)}</time></> : null}.
         </p>

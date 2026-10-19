@@ -3,13 +3,13 @@ import { orderTimeline, timelineLabel } from './timeline';
 
 describe('timeline labels', () => {
   it('names each kind and adds the revision to quotes', () => {
-    expect(timelineLabel({ kind: 'RELEASED', revision: null })).toBe('Released to you');
-    expect(timelineLabel({ kind: 'SUBMITTED', revision: 1 })).toBe('Quote submitted (r1)');
-    expect(timelineLabel({ kind: 'AMENDED', revision: 2 })).toBe('Quote amended (r2)');
-    expect(timelineLabel({ kind: 'REJECTED', revision: 2 })).toBe('Needs changes');
+    expect(timelineLabel({ kind: 'RELEASED', revision: null })).toBe('Sent to you');
+    expect(timelineLabel({ kind: 'SUBMITTED', revision: 1 })).toBe('Quote sent (revision 1)');
+    expect(timelineLabel({ kind: 'AMENDED', revision: 2 })).toBe('Quote amended (revision 2)');
+    expect(timelineLabel({ kind: 'REJECTED', revision: 2 })).toBe('Changes requested');
     expect(timelineLabel({ kind: 'AUTHORISED', revision: null })).toBe('Authorised to proceed');
-    expect(timelineLabel({ kind: 'SUPPLEMENTARY', revision: 1 })).toBe('Additional quote submitted');
-    expect(timelineLabel({ kind: 'READY_RETURN', revision: null })).toBe('Ready to return');
+    expect(timelineLabel({ kind: 'SUPPLEMENTARY', revision: 1 })).toBe('Additional quote sent');
+    expect(timelineLabel({ kind: 'READY_RETURN', revision: null })).toBe('Ready to Return');
   });
 
   it('orders oldest first, keeping server order for equal times', () => {

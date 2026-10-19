@@ -4,7 +4,7 @@ import BrandMark from './BrandMark';
 import styles from './vendorShell.module.css';
 
 /** The four entries every job moves through — the ledger stub on the hero panel. */
-const LEDGER_STEPS = ['Quote written', 'Approved by Goldbell', 'Work authorised', 'Ready to return'] as const;
+const LEDGER_STEPS = ['Quote written', 'Approved by Goldbell', 'Work authorised', 'Ready to Return'] as const;
 
 const step = (n: number) => ({ '--reveal-step': n }) as CSSProperties;
 

@@ -22,7 +22,7 @@ const DETAIL = {
   photos: [0, 1, 2].map((index) => ({ index, url: `/api/vendor/jobs/wj1/photos/${index}` })),
   approvedSubtotal: 0,
   quotations: [{
-    id: 9, ref: 'Q-0009', kind: 'ORIGINAL', status: 'REJECTED', statusLabel: 'Rejected — please revise', revision: 1,
+    id: 9, ref: 'Q-0009', kind: 'ORIGINAL', status: 'REJECTED', statusLabel: 'Changes requested', revision: 1,
     subtotal: 450, taxAmount: 40.5, totalAmount: 490.5, rejectionReason: 'Labour too high', submittedAt: null,
     authorisedAt: null, estimatedReadyAt: null,
     lines: [{ itemType: 'labor', description: 'Respray bumper', quantity: 1, unitPrice: 450, totalPrice: 450 }],
@@ -52,7 +52,7 @@ describe('vendor job page', () => {
     const timeline = screen.getByRole('heading', { name: 'Timeline' }).closest('section') as HTMLElement;
     const items = within(timeline).getAllByRole('listitem');
     expect(items.map((li) => li.querySelector('p')?.textContent)).toEqual([
-      'Released to you', 'Quote submitted (r1)', 'Needs changes (current)',
+      'Sent to you', 'Quote sent (revision 1)', 'Changes requested (current)',
     ]);
     expect(items[2]).toHaveAttribute('aria-current', 'step');
     expect(within(items[2]).getByText(/Ben Lim/)).toBeInTheDocument();

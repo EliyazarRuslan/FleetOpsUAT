@@ -99,7 +99,7 @@ export function toSummary(r: Row): VendorJobSummary {
     jobStatus: String(r.job_status ?? ''),
     quotationId,
     quotationStatus,
-    statusLabel: quotationStatus ? vendorStatusLabel(quotationStatus, authorisedAt) : 'Not yet released',
+    statusLabel: quotationStatus ? vendorStatusLabel(quotationStatus, authorisedAt) : 'Not yet sent',
     releasedAt,
     updatedAt: iso(r.updated) ?? new Date(0).toISOString(),
   };
