@@ -54,7 +54,7 @@ Tests: a table over every (action × status) pair asserting exactly the ALLOWED 
 // recomputed from quantity × unit price; client totals are ignored.
 import { z } from 'zod';
 
-export const LINE_TYPES = ['PART', 'LABOUR', 'OTHER'] as const;
+export const LINE_TYPES = ['material', 'labor', 'service', 'other'] as const; // DB item_type vocabulary; LINE_TYPE_LABELS for display
 export const MAX_LINES = 50;
 
 const money = z.number().finite().min(0).max(9_999_999.99)

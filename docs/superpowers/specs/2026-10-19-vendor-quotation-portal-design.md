@@ -87,6 +87,8 @@ CCE sets job status WORKSHOP (web)                              ─┤
 ### 5.3 Quotation additions
 - `quotations.vendor_id`, `quotations.kind` (`ORIGINAL` | `SUPPLEMENTARY`), `quotations.revision` INT, `quotations.submitted_at`, `quotations.withdrawn_at`, `quotations.authorised_at`, `quotations.released_by`, `quotations.released_at`, `quotations.estimated_ready_at`, `quotations.draft_json`.
 - Status values: new `AWAITING_VENDOR`, `WITHDRAWN`; "submitted, awaiting approval" reuses the existing **`PENDING`** (the projector only moves `PENDING` → `APPROVED`/`REJECTED`, so its guard keeps protecting against a withdrawn/amended row being approved).
+- `quotation_items.item_type` keeps the existing DB vocabulary (CHECK): `material` / `labor` / `service` / `other` (stored lowercase; shown as Part / Labour / Service / Other via `LINE_TYPE_LABELS`). No new item_type constraint.
+- `quotations.status` CHECK (`CK_quotations_status`) is widened by the migration to add `awaiting_vendor` + `withdrawn` (legacy values kept; collation is case-insensitive).
 - `quotation_items`: `markup_factor DECIMAL(4,2) NULL` (only 1.30 / 1.50 accepted), `customer_unit_price DECIMAL(12,2) NULL`, `customer_total DECIMAL(12,2) NULL`.
 - New `quotation_revisions` (quotation_id, revision, snapshot JSON of lines + totals, action SUBMIT/AMEND/WITHDRAW, by vendor user, at) — audit of every vendor change.
 - Money: DECIMAL(12,2) SGD; GST 9% via `src/server/money.ts`.

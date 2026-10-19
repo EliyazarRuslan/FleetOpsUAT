@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_LINES, priceLines, vendorLineSchema, vendorLinesSchema, type VendorLine } from './totals';
+import { LINE_TYPES, LINE_TYPE_LABELS, MAX_LINES, priceLines, vendorLineSchema, vendorLinesSchema, type VendorLine } from './totals';
 
 const line = (o: Partial<VendorLine> = {}): VendorLine => ({
-  itemType: 'PART',
+  itemType: 'material',
   description: 'Brake pad',
   quantity: 1,
   unitPrice: 10,
@@ -22,8 +22,8 @@ describe('priceLines', () => {
   it('computes exact subtotal, GST and total', () => {
     const r = priceLines([
       line({ quantity: 2, unitPrice: 120.5 }),
-      line({ itemType: 'LABOUR', description: 'Labour', quantity: 1.5, unitPrice: 80 }),
-      line({ itemType: 'OTHER', description: 'Misc', quantity: 1, unitPrice: 35.25 }),
+      line({ itemType: 'labor', description: 'Labour', quantity: 1.5, unitPrice: 80 }),
+      line({ itemType: 'other', description: 'Misc', quantity: 1, unitPrice: 35.25 }),
     ]);
     expect(r.lines.map((l) => l.totalPrice)).toEqual([241, 120, 35.25]);
     expect(r.lines.map((l) => l.sortOrder)).toEqual([1, 2, 3]);
@@ -62,5 +62,14 @@ describe('vendorLinesSchema', () => {
     expect(vendorLinesSchema.safeParse([]).success).toBe(false);
     expect(vendorLinesSchema.safeParse(Array.from({ length: MAX_LINES + 1 }, () => line())).success).toBe(false);
     expect(vendorLinesSchema.safeParse(Array.from({ length: MAX_LINES }, () => line())).success).toBe(true);
+  });
+});
+
+describe('line types', () => {
+  it('use the quotation_items.item_type DB vocabulary, with display labels', () => {
+    expect(LINE_TYPES).toEqual(['material', 'labor', 'service', 'other']);
+    expect(LINE_TYPE_LABELS).toEqual({ material: 'Part', labor: 'Labour', service: 'Service', other: 'Other' });
+    expect(vendorLineSchema.safeParse(line({ itemType: 'service' })).success).toBe(true);
+    expect(vendorLineSchema.safeParse({ ...line(), itemType: 'PART' }).success).toBe(false);
   });
 });

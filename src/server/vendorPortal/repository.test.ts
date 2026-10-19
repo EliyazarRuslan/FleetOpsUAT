@@ -67,7 +67,7 @@ const QUOTE_ROW: Row = {
   markup_factor: 1.3, customer_total: 1170, approved_by: 99, assigned_approver: 98, customer_name: 'ACME',
 };
 const ITEM_ROW: Row = {
-  quotation_id: 7, item_type: 'PART', description: 'Bumper', quantity: 1, unit_price: 900, total_price: 900,
+  quotation_id: 7, item_type: 'material', description: 'Bumper', quantity: 1, unit_price: 900, total_price: 900,
   sort_order: 0, markup_factor: 1.5, customer_unit_price: 1350, customer_total: 1350,
 };
 const REVISION_ROWS: Row[] = [
@@ -140,7 +140,7 @@ describe('getVendorJob', () => {
     expect(json).not.toMatch(FORBIDDEN_VENDOR_KEYS);
     expect(json).not.toContain('ACME');
     expect(detail!.quotations[0].lines[0]).toEqual({
-      itemType: 'PART', description: 'Bumper', quantity: 1, unitPrice: 900, totalPrice: 900,
+      itemType: 'material', description: 'Bumper', quantity: 1, unitPrice: 900, totalPrice: 900,
     });
     expect(detail!.approvedSubtotal).toBe(900);
   });

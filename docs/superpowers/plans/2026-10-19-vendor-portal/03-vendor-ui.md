@@ -40,7 +40,7 @@ Data layer: TanStack Query via a small `vendorApi` client (`src/lib/vendorPortal
 
 ### Task 3.5: Quote editor — lines, autosave, templates
 **Files:** `src/app/v/jobs/[id]/_components/{QuoteEditor,LineRow,TotalsBar,TemplatePicker}.tsx`, `_lib/useQuoteDraft.ts` (+ tests)
-- Lines: type (Part / Labour / Other segmented control), description (combobox with the vendor's last 20 descriptions), qty, unit price (numeric keypad `inputMode="decimal"`), computed line total; add/remove/reorder (buttons, keyboard accessible — no drag-only).
+- Lines: type (Part / Labour / Service / Other segmented control, stored material/labor/service/other), description (combobox with the vendor's last 20 descriptions), qty, unit price (numeric keypad `inputMode="decimal"`), computed line total; add/remove/reorder (buttons, keyboard accessible — no drag-only).
 - TotalsBar sticky at bottom on phone: subtotal, GST 9%, total — computed client-side with `priceLines` for display only (server recomputes).
 - Autosave: debounce 1.5 s → PATCH `action:'draft'` with `expectedRevision`; status pill "Saved · 10:42"; on 409 show "This quote changed elsewhere — reload" banner and stop autosave.
 - Submit/Amend: review sheet listing lines + totals + "Over $1,000 goes to the Manager for approval" hint when subtotal > 1000 (informational; routing is server-side); confirm → PATCH submit/amend; success toast + timeline refresh.

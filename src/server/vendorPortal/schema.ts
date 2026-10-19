@@ -5,11 +5,26 @@ import type { sql } from '@/lib/db';
 
 type Executor = { request: () => sql.Request };
 
+/** Every quotations.status the DB accepts once migrated (legacy values kept). */
+export const QUOTATION_STATUS_VALUES: readonly string[] = [
+  'draft', 'sent', 'pending', 'approved', 'rejected', 'expired', 'awaiting_vendor', 'withdrawn',
+];
+
 export const VENDOR_PORTAL_DDL: readonly string[] = [
   `IF OBJECT_ID('fc_vendors') IS NULL THROW 50000, 'fc_vendors missing - run scripts/create-vendors-table.ts first', 1;
    IF OBJECT_ID('quotations') IS NULL THROW 50000, 'quotations table missing', 1;
    IF OBJECT_ID('quotation_items') IS NULL THROW 50000, 'quotation_items table missing', 1;
    IF OBJECT_ID('workshop_jobs') IS NULL THROW 50000, 'workshop_jobs table missing', 1;`,
+  // Widen the legacy status rule (draft/sent/pending/approved/rejected/expired)
+  // with the portal's AWAITING_VENDOR + WITHDRAWN before any portal write.
+  // Collation is case-insensitive, so the codebase's uppercase values pass.
+  `IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotations_status'
+               AND parent_object_id = OBJECT_ID('quotations')
+               AND CHARINDEX('awaiting_vendor', definition) = 0)
+   ALTER TABLE quotations DROP CONSTRAINT CK_quotations_status`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotations_status')
+   ALTER TABLE quotations WITH CHECK ADD CONSTRAINT CK_quotations_status
+   CHECK ([status] IN (${QUOTATION_STATUS_VALUES.map((v) => `'${v}'`).join(',')}))`,
   `IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'fc_vendor_users')
    CREATE TABLE fc_vendor_users (
      id NVARCHAR(100) NOT NULL PRIMARY KEY,
@@ -93,6 +108,9 @@ export async function hasVendorPortalSchema(executor: Executor): Promise<boolean
        AND OBJECT_ID('quotation_revisions') IS NOT NULL
        AND COL_LENGTH('workshop_jobs', 'vendor_id') IS NOT NULL
        AND COL_LENGTH('quotation_items', 'markup_factor') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM sys.check_constraints
+                   WHERE name = 'CK_quotations_status' AND parent_object_id = OBJECT_ID('quotations')
+                     AND CHARINDEX('awaiting_vendor', definition) > 0)
       THEN 1 ELSE 0 END AS ready`);
   schemaReady = Number(r.recordset[0]?.ready ?? 0) === 1;
   if (!schemaReady && !warned) {

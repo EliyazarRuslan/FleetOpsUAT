@@ -6,7 +6,13 @@ import { z } from 'zod';
 import { GST_RATE } from '@/server/money';
 
 export { GST_RATE };
-export const LINE_TYPES = ['PART', 'LABOUR', 'OTHER'] as const;
+/** DB vocabulary of quotation_items.item_type (existing CHECK), stored lowercase. */
+export const LINE_TYPES = ['material', 'labor', 'service', 'other'] as const;
+export type LineType = (typeof LINE_TYPES)[number];
+/** Display labels for the UI / PDFs. */
+export const LINE_TYPE_LABELS: Readonly<Record<LineType, string>> = {
+  material: 'Part', labor: 'Labour', service: 'Service', other: 'Other',
+};
 export const MAX_LINES = 50;
 
 const twoDp = (n: number): boolean => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;

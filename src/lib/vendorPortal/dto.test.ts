@@ -21,7 +21,7 @@ const row = {
   customer_total: 999,
 };
 const line = (n: number, extra: object = {}) => ({
-  item_type: 'PART',
+  item_type: 'material',
   description: `d${n}`,
   quantity: '2.00',
   unit_price: '120.50',
@@ -62,7 +62,7 @@ describe('vendor DTOs', () => {
   });
   it('maps a single line', () => {
     expect(toVendorLineDto(line(1))).toEqual({
-      itemType: 'PART', description: 'd1', quantity: 2, unitPrice: 120.5, totalPrice: 241,
+      itemType: 'material', description: 'd1', quantity: 2, unitPrice: 120.5, totalPrice: 241,
     });
   });
 });
