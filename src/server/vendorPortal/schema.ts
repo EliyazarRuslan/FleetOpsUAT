@@ -114,6 +114,15 @@ export const VENDOR_PORTAL_DDL: readonly string[] = [
    ALTER TABLE quotation_revisions ADD CONSTRAINT CK_quotation_revisions_action CHECK (action IN ('DRAFT','SUBMIT','AMEND','WITHDRAW','READY_RETURN','SUPPLEMENTARY'))`,
   `IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_quotation_revisions_quotation')
    ALTER TABLE quotation_revisions ADD CONSTRAINT FK_quotation_revisions_quotation FOREIGN KEY (quotation_id) REFERENCES quotations(id)`,
+  // System-wide switches (src/server/appSettings.ts), e.g. quotation.legacy_link_enabled.
+  // Readers fall back to each setting's default while this table is absent.
+  `IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'fc_app_settings')
+   CREATE TABLE fc_app_settings (
+     setting_key NVARCHAR(100) NOT NULL PRIMARY KEY,
+     value NVARCHAR(400) NOT NULL,
+     updated_by INT NULL,
+     updated_at DATETIME2 NOT NULL CONSTRAINT DF_fc_app_settings_updated DEFAULT GETDATE()
+   )`,
 ];
 
 let schemaReady = false;
