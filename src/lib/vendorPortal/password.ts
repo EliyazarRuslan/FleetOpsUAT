@@ -1,5 +1,12 @@
 // Vendor password policy (spec §15). Pure; used by admin create/reset and change-password.
 export const MIN_PASSWORD_LENGTH = 12;
+/** bcrypt silently ignores everything past 72 bytes, so longer passwords are refused. */
+export const MAX_PASSWORD_BYTES = 72;
+
+/** Cheap pre-check for the login route: reject before running bcrypt.compare. */
+export function isPasswordTooLong(password: string): boolean {
+  return new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES;
+}
 
 const COMMON = new Set([
   'password1234', '123456789012', 'qwertyuiop12', 'goldbell1234', 'welcome12345',
@@ -7,6 +14,7 @@ const COMMON = new Set([
 ]);
 
 export function passwordProblems(password: string, username: string): string[] {
+  if (isPasswordTooLong(password)) return [`At most ${MAX_PASSWORD_BYTES} bytes (about ${MAX_PASSWORD_BYTES} characters)`];
   const problems: string[] = [];
   if (password.length < MIN_PASSWORD_LENGTH) problems.push(`At least ${MIN_PASSWORD_LENGTH} characters`);
   const user = username.trim().toLowerCase();

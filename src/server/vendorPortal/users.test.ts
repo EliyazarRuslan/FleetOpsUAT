@@ -80,11 +80,13 @@ describe('session/login lookups', () => {
 });
 
 describe('lockout', () => {
-  it('recordLoginFailure increments and binds the lock limits', async () => {
+  it('recordLoginFailure increments, restarts after an expired lock, and skips locked rows', async () => {
     await recordLoginFailure(exec(), 'u1');
     const { sql, inputs } = state.calls[0];
     expect(sql).toContain('failed_logins + 1');
-    expect(sql).toContain('DATEADD(MINUTE, @mins, GETDATE())');
+    expect(sql).toContain('WHEN locked_until IS NOT NULL AND locked_until <= GETDATE() THEN 1 ELSE failed_logins + 1 END');
+    expect(sql).toContain('DATEADD(MINUTE, @mins, GETDATE()) ELSE NULL END');
+    expect(sql).toMatch(/WHERE id = @id AND \(locked_until IS NULL OR locked_until <= GETDATE\(\)\)/);
     expect(inputs).toEqual({ id: 'u1', limit: 5, mins: 15 });
     expect(LOCK_AFTER_FAILS).toBe(5);
     expect(LOCK_MINUTES).toBe(15);
@@ -99,6 +101,11 @@ describe('lockout', () => {
 
 describe('createVendorUser', () => {
   const base = { vendorId: 'v1', username: ' New.User ', displayName: 'New User', email: null, createdBy: 7 };
+
+  it('rejects a password over 72 bytes with 400', async () => {
+    await expect(createVendorUser({ ...base, tempPassword: 'Aa1!'.repeat(19) })).rejects.toMatchObject({ status: 400 });
+    expect(state.calls).toHaveLength(0);
+  });
 
   it('rejects a weak password with 400 before touching the DB', async () => {
     await expect(createVendorUser({ ...base, tempPassword: 'short' })).rejects.toMatchObject({ status: 400 });
@@ -181,6 +188,13 @@ describe('setVendorUserActive', () => {
     await setVendorUserActive('u1', false);
     expect(state.calls[0].inputs.active).toBe(0);
     expect(state.calls[0].sql).toMatch(/CASE WHEN @active = 0 THEN credential_version \+ 1/);
+  });
+
+  it('clears the lockout when reactivating', async () => {
+    await setVendorUserActive('u1', true);
+    expect(state.calls[0].inputs.active).toBe(1);
+    expect(state.calls[0].sql).toContain('failed_logins = CASE WHEN @active = 1 THEN 0 ELSE failed_logins END');
+    expect(state.calls[0].sql).toContain('locked_until = CASE WHEN @active = 1 THEN NULL ELSE locked_until END');
   });
 
   it('404s when no row was updated', async () => {

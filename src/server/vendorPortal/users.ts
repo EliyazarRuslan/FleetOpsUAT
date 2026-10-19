@@ -97,14 +97,27 @@ export async function findVendorUserForLogin(executor: Executor, username: strin
   return { ...toSessionUser(row), passwordHash: row.password_hash, lockedUntil: row.locked_until ?? null };
 }
 
+/**
+ * Counts a failed password attempt in one atomic UPDATE (every RHS reads the
+ * pre-update row):
+ *  1. Currently locked (locked_until > now): no-op — the WHERE excludes the row,
+ *     so attempts during a lock cannot extend it (no lockout-DoS ratchet).
+ *  2. A previous lock has expired: the counter restarts at 1 and the lock clears,
+ *     so one wrong guess after expiry does not immediately re-lock.
+ *  3. Otherwise: increment, and lock for LOCK_MINUTES on reaching LOCK_AFTER_FAILS.
+ */
 export async function recordLoginFailure(executor: Executor, id: string): Promise<void> {
   await executor.request()
     .input('id', sql.NVarChar(100), id)
     .input('limit', sql.Int, LOCK_AFTER_FAILS)
     .input('mins', sql.Int, LOCK_MINUTES)
-    .query(`UPDATE fc_vendor_users SET failed_logins = failed_logins + 1,
-      locked_until = CASE WHEN failed_logins + 1 >= @limit THEN DATEADD(MINUTE, @mins, GETDATE()) ELSE locked_until END,
-      updated_at = GETDATE() WHERE id = @id`);
+    .query(`UPDATE fc_vendor_users SET
+      failed_logins = CASE WHEN locked_until IS NOT NULL AND locked_until <= GETDATE() THEN 1 ELSE failed_logins + 1 END,
+      locked_until = CASE
+        WHEN (CASE WHEN locked_until IS NOT NULL AND locked_until <= GETDATE() THEN 1 ELSE failed_logins + 1 END) >= @limit
+        THEN DATEADD(MINUTE, @mins, GETDATE()) ELSE NULL END,
+      updated_at = GETDATE()
+      WHERE id = @id AND (locked_until IS NULL OR locked_until <= GETDATE())`);
 }
 
 export async function recordLoginSuccess(executor: Executor, id: string): Promise<void> {
@@ -188,7 +201,11 @@ export async function resetVendorPassword(id: string, tempPassword: string): Pro
   assertUpdated(r);
 }
 
-/** Vendor's own change: clears the forced-change flag and revokes other sessions. */
+/**
+ * Vendor's own change: clears the forced-change flag and revokes other sessions.
+ * The caller must verify the current password and re-issue its own token
+ * (credential_version changes, so the old cookie stops working).
+ */
 export async function changeOwnPassword(id: string, newPassword: string): Promise<void> {
   const pool = await getPool();
   assertPassword(newPassword, await usernameFor(pool, id));
@@ -201,7 +218,10 @@ export async function changeOwnPassword(id: string, newPassword: string): Promis
   assertUpdated(r);
 }
 
-/** Deactivation bumps credential_version so live sessions die on their next request. */
+/**
+ * Deactivation bumps credential_version so live sessions die on their next request.
+ * Reactivation clears any lockout so the vendor starts from a clean slate.
+ */
 export async function setVendorUserActive(id: string, active: boolean): Promise<void> {
   const pool = await getPool();
   const r = await pool.request()
@@ -209,6 +229,8 @@ export async function setVendorUserActive(id: string, active: boolean): Promise<
     .input('active', sql.Bit, active ? 1 : 0)
     .query(`UPDATE fc_vendor_users SET active = @active,
       credential_version = CASE WHEN @active = 0 THEN credential_version + 1 ELSE credential_version END,
+      failed_logins = CASE WHEN @active = 1 THEN 0 ELSE failed_logins END,
+      locked_until = CASE WHEN @active = 1 THEN NULL ELSE locked_until END,
       updated_at = GETDATE() WHERE id = @id`);
   assertUpdated(r);
 }

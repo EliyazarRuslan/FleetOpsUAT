@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { passwordProblems, MIN_PASSWORD_LENGTH } from './password';
+import { passwordProblems, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, isPasswordTooLong } from './password';
 
 describe('passwordProblems', () => {
   it('accepts a long passphrase', () => {
@@ -15,5 +15,22 @@ describe('passwordProblems', () => {
   });
   it('ignores short local-parts to avoid false positives', () => {
     expect(passwordProblems('abacus-garage-2026', 'ab@x.sg')).toEqual([]);
+  });
+});
+
+describe('max length (bcrypt 72-byte limit)', () => {
+  it('accepts exactly 72 bytes and rejects 73', () => {
+    expect(MAX_PASSWORD_BYTES).toBe(72);
+    expect(isPasswordTooLong('a'.repeat(72))).toBe(false);
+    expect(isPasswordTooLong('a'.repeat(73))).toBe(true);
+  });
+
+  it('counts UTF-8 bytes, not characters', () => {
+    expect(isPasswordTooLong('é'.repeat(36))).toBe(false);
+    expect(isPasswordTooLong('é'.repeat(37))).toBe(true);
+  });
+
+  it('reports only the length problem when too long', () => {
+    expect(passwordProblems('x' + 'ahmad'.repeat(20), 'ahmad')).toEqual(['At most 72 bytes (about 72 characters)']);
   });
 });
