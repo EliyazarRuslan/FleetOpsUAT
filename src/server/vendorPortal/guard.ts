@@ -1,0 +1,64 @@
+// Request guards for /api/vendor/* (spec §15): portal flag, CSRF (Origin vs Host),
+// JSON content-type, and the vendor session. Every vendor JSON response is
+// no-store so authenticated data never lands in a shared or browser cache.
+import { NextResponse, type NextRequest } from 'next/server';
+import { verifyVendorRequest, vendorPortalEnabled, type VendorPrincipal } from './session';
+
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** NextResponse.json with `Cache-Control: no-store` always set. */
+export function vendorJson(body: unknown, init: ResponseInit = {}): NextResponse {
+  const headers = new Headers(init.headers);
+  headers.set('Cache-Control', 'no-store');
+  return NextResponse.json(body, { ...init, headers });
+}
+
+const forbidden = () => vendorJson({ success: false, error: 'Forbidden' }, { status: 403 });
+
+/** First entry of a possibly comma-separated forwarded header, trimmed. */
+function firstHost(value: string | null): string | null {
+  const first = value?.split(',')[0]?.trim();
+  return first || null;
+}
+
+/** CSRF defence for cookie auth (spec §15): Origin must match Host on mutations. */
+export function assertSameOrigin(req: Pick<NextRequest, 'method' | 'headers'>): NextResponse | null {
+  if (!MUTATING.has(req.method)) return null;
+  const origin = req.headers.get('origin');
+  const host = firstHost(req.headers.get('x-forwarded-host')) ?? firstHost(req.headers.get('host'));
+  if (!origin || !host) return forbidden();
+  try {
+    if (new URL(origin).host !== host) return forbidden();
+  } catch {
+    return forbidden();
+  }
+  return null;
+}
+
+/** Mutating requests must declare a JSON body, else 415. */
+export function requireJson(req: Pick<NextRequest, 'method' | 'headers'>): NextResponse | null {
+  if (!MUTATING.has(req.method)) return null;
+  const type = req.headers.get('content-type')?.trim().toLowerCase() ?? '';
+  if (type.startsWith('application/json')) return null;
+  return vendorJson({ success: false, error: 'Unsupported media type' }, { status: 415 });
+}
+
+export const portalDisabled = () =>
+  vendorJson({ success: false, error: 'Vendor portal is not enabled' }, { status: 503 });
+
+export type VendorGuard = { principal: VendorPrincipal } | { response: NextResponse };
+
+export async function requireVendor(
+  req: NextRequest,
+  opts: { allowPasswordChange?: boolean } = {},
+): Promise<VendorGuard> {
+  if (!vendorPortalEnabled()) return { response: portalDisabled() };
+  const csrf = assertSameOrigin(req);
+  if (csrf) return { response: csrf };
+  const principal = await verifyVendorRequest(req);
+  if (!principal) return { response: vendorJson({ success: false, error: 'Not signed in' }, { status: 401 }) };
+  if (principal.mustChangePassword && !opts.allowPasswordChange) {
+    return { response: vendorJson({ success: false, error: 'Password change required' }, { status: 403 }) };
+  }
+  return { principal };
+}

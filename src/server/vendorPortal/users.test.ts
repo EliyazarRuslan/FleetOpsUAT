@@ -226,3 +226,18 @@ describe('DUMMY_HASH', () => {
     await expect(bcrypt.compare('x', DUMMY_HASH)).resolves.toBe(false);
   });
 });
+
+describe('getVendorName', () => {
+  it('binds the vendor id and returns the name', async () => {
+    const { getVendorName } = await import('./users');
+    state.replies.push({ recordset: [{ name: 'Ahmad Motors' }] });
+    await expect(getVendorName('v1')).resolves.toBe('Ahmad Motors');
+    expect(state.calls[0].sql).toContain('FROM fc_vendors WHERE id = @vendorId');
+    expect(state.calls[0].inputs.vendorId).toBe('v1');
+  });
+
+  it('returns null for an unknown vendor', async () => {
+    const { getVendorName } = await import('./users');
+    await expect(getVendorName('nope')).resolves.toBeNull();
+  });
+});

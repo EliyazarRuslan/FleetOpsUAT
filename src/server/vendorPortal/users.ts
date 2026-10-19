@@ -255,3 +255,12 @@ export async function listVendorUsers(vendorId: string): Promise<VendorUserListI
     lockedUntil: toIso(row.locked_until),
   }));
 }
+
+/** Display name of the vendor company a vendor user belongs to (read pool). */
+export async function getVendorName(vendorId: string): Promise<string | null> {
+  const pool = await getReadPool();
+  const r = await pool.request()
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .query<{ name: string }>(`SELECT name FROM fc_vendors WHERE id = @vendorId`);
+  return r.recordset[0]?.name ?? null;
+}
