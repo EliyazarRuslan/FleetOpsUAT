@@ -17,6 +17,7 @@ import { useCheckIn } from './useCheckIn';
 import { useWorkshopJobCount } from './workshopSummaryQuery';
 import QuotationPanel from './QuotationPanel';
 import WorkshopVendorsSection from './vendor-users/WorkshopVendorsSection';
+import VendorNotSetQueue from './vendor-not-set/VendorNotSetQueue';
 import { useCanManageVendorLogins } from './vendor-users/vendorLoginAccess';
 import WorkshopSummary from './WorkshopSummary';
 import WorkshopToolbar from './WorkshopToolbar';
@@ -122,6 +123,8 @@ export default function WorkshopWorkspace() {
         onGroupByChange={list.setGroupBy}
         onClear={clearFilters}
       />
+
+      <VendorNotSetQueue canAssign={canDo('status-change')} />
 
       {data?.truncated && (
         <p role="status" className="text-xs text-[var(--color-warning)]">

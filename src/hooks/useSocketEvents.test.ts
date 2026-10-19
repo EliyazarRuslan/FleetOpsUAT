@@ -16,7 +16,8 @@ const fakeSocket = {
 };
 
 vi.mock('socket.io-client', () => ({ io: vi.fn(() => fakeSocket) }));
-vi.mock('@/components/ui/Toast', () => ({ toast: { info: vi.fn() } }));
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { info: vi.fn() }));
+vi.mock('@/components/ui/Toast', () => ({ toast: toastMock }));
 vi.mock('@/hooks/useFreshJobs', () => ({ markFresh: vi.fn() }));
 
 import { useSocketEvents } from './useSocketEvents';
@@ -73,5 +74,47 @@ describe('useSocketEvents — job:updated', () => {
     const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
     expect(keys).toContain(JSON.stringify(['early-jobs']));
     expect(keys).not.toContain(JSON.stringify(['early-starts']));
+  });
+});
+
+describe('useSocketEvents — workshop:ready-return', () => {
+  const payload = { detailingJobId: 'dj-1', vehicleNumber: 'SGP1234A', vendorName: 'ABC Motor' };
+  const me = (roles: string[]) =>
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { id: 1, roles } }) })));
+
+  beforeEach(() => {
+    handlers.clear();
+    toastMock.mockClear();
+  });
+
+  it('toasts Traffic with a link to the job and refreshes the lanes', async () => {
+    me(['traffic_controller']);
+    const { spy } = renderWithClient();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    // The effect re-subscribes once roles arrive.
+    await vi.waitFor(() => {
+      handlers.get('workshop:ready-return')?.(payload);
+      expect(toastMock).toHaveBeenCalledWith(
+        'SGP1234A ready for collection at ABC Motor', 'info', 8000, { label: 'View', href: '/command-center?job=dj-1' },
+      );
+    });
+    const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+    expect(keys).toContain(JSON.stringify(['command-center']));
+  });
+
+  it('no toast for other roles', async () => {
+    me(['cce']);
+    renderWithClient();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    handlers.get('workshop:ready-return')?.(payload);
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it('unsubscribes on unmount', () => {
+    me([]);
+    const { rendered } = renderWithClient();
+    rendered.unmount();
+    expect(fakeSocket.off).toHaveBeenCalledWith('workshop:ready-return');
   });
 });

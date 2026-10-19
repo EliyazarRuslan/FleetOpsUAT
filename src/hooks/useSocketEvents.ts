@@ -6,6 +6,7 @@ import { io, Socket } from 'socket.io-client';
 import { toast } from '@/components/ui/Toast';
 import { markFresh } from '@/hooks/useFreshJobs';
 import { MY_APPROVALS_KEY } from '@/app/(dashboard)/my-approvals/_lib/query-keys';
+import { readyReturnToast } from '@/lib/vendorPortal/readyReturnToast';
 
 interface DetailingAddedPayload {
   id: string;
@@ -75,7 +76,11 @@ function getSocket(): Socket {
  */
 export function useSocketEvents() {
   const queryClient = useQueryClient();
-  const { data: meData } = useQuery<{ success: boolean; data?: { id?: number; email?: string }; user?: { id?: number; email?: string } }>({
+  const { data: meData } = useQuery<{
+    success: boolean;
+    data?: { id?: number; email?: string; roles?: string[] };
+    user?: { id?: number; email?: string };
+  }>({
     queryKey: ['auth-me'],
     queryFn: async () => {
       const res = await fetch('/api/auth/me');
@@ -85,6 +90,8 @@ export function useSocketEvents() {
     staleTime: 5 * 60_000,
   });
   const selfId = meData?.data?.id ?? meData?.user?.id;
+  // Joined to a stable string so the effect only re-subscribes when roles change.
+  const rolesKey = (meData?.data?.roles ?? []).join(',');
 
   useEffect(() => {
     const s = getSocket();
@@ -137,6 +144,16 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['workshop'] });
       queryClient.invalidateQueries({ queryKey: ['fleet'] });
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
+    });
+
+    // Vendor marked a workshop job Ready to Return: refresh the lanes and tell
+    // Traffic where to collect it (job:updated also fires for the planner row).
+    s.on('workshop:ready-return', (payload: unknown) => {
+      queryClient.invalidateQueries({ queryKey: ['command-center'] });
+      queryClient.invalidateQueries({ queryKey: ['detailing'] });
+      queryClient.invalidateQueries({ queryKey: ['workshop'] });
+      const t = readyReturnToast(payload, rolesKey ? rolesKey.split(',') : []);
+      if (t) toast(t.message, 'info', 8000, t.action);
     });
 
     s.on('fleet:updated', () => {
@@ -206,6 +223,7 @@ export function useSocketEvents() {
       s.off('job:created');
       s.off('job:updated');
       s.off('workshop:updated');
+      s.off('workshop:ready-return');
       s.off('fleet:updated');
       s.off('detailing:added');
       s.off('runner:update');
@@ -214,5 +232,5 @@ export function useSocketEvents() {
       s.off('workflow:escalated');
       s.off('timesheet:updated');
     };
-  }, [queryClient, selfId]);
+  }, [queryClient, selfId, rolesKey]);
 }
