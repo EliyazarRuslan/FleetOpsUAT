@@ -13,11 +13,7 @@ import { assertSameOrigin, requireJson, vendorJson } from '@/server/vendorPortal
 import { MarkupError, setQuotationMarkup } from '@/server/vendorPortal/markup';
 import { parseQuotationIdParam } from '@/server/vendorPortal/apiError';
 import { hasVendorPortalSchema } from '@/server/vendorPortal/schema';
-import type { Role } from '@/types/auth';
-
-const SET_MARKUP_ACTION = 'quotation:set-markup';
-/** Legacy (pre-v2) allowlist: without it every logged-in staff role would pass. */
-const SET_MARKUP_LEGACY_ROLES: Role[] = ['super_admin', 'cce', 'manager'];
+import { PRICING_LEGACY_ROLES, SET_MARKUP_ACTION } from '../../reviewAccess';
 
 const factorSchema = z.custom<MarkupFactor>(isMarkupFactor, 'Markup must be 1.3 or 1.5');
 
@@ -45,7 +41,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const crossOrigin = assertSameOrigin(request);
     if (crossOrigin) return crossOrigin;
     const user = await requireModuleAction(request, 'workshop', SET_MARKUP_ACTION, {
-      legacyRoles: SET_MARKUP_LEGACY_ROLES,
+      legacyRoles: PRICING_LEGACY_ROLES,
     });
     const notJson = requireJson(request);
     if (notJson) return notJson;

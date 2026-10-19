@@ -8,18 +8,13 @@ import { getApproverContext } from '@/server/vendorPortal/approverContext';
 import { vendorJson } from '@/server/vendorPortal/guard';
 import { parseQuotationIdParam } from '@/server/vendorPortal/apiError';
 import { hasVendorPortalSchema } from '@/server/vendorPortal/schema';
-import type { Role } from '@/types/auth';
-import { WORKSHOP_WRITE_ROLES } from '../../../access';
-
-/** Legacy (pre-v2) audience: the Workshop data API's own allowlist, plus the
- *  manager who decides quotes over the threshold (GB_QUOTA_MGR). */
-const CONTEXT_LEGACY_ROLES: Role[] = [...WORKSHOP_WRITE_ROLES, 'manager'];
+import { QUOTATION_VIEW_LEGACY_ROLES } from '../../reviewAccess';
 
 const fail = (error: string, status: number): NextResponse => vendorJson({ success: false, error }, { status });
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ qid: string }> }) {
   try {
-    await requireModuleView(request, 'workshop', { legacyRoles: CONTEXT_LEGACY_ROLES });
+    await requireModuleView(request, 'workshop', { legacyRoles: QUOTATION_VIEW_LEGACY_ROLES });
     const quotationId = parseQuotationIdParam((await params).qid);
     if (quotationId == null) return fail('Invalid quotation ID', 400);
     if (!(await hasVendorPortalSchema(await getReadPool()))) return fail('Vendor portal database not set up', 503);
