@@ -34,6 +34,7 @@ vi.mock('@/lib/db', () => ({
 }));
 
 import {
+  MAX_PAGE,
   PAGE_SIZE,
   approvedSubtotalOnJob,
   getVendorJob,
@@ -48,9 +49,9 @@ const JOB = 'wj-1';
 
 const JOB_ROW: Row = {
   id: JOB, job_status: 'ONGOING', completed_at: null, vehicle_number: 'SGP1234A', vehicle_model: 'Corolla',
-  job_ref: 'CRSVC00037', job_scope: 'Fallback scope', remarks: 'Engine knocking',
+  job_ref: 'CRSVC00037', job_scope: 'Fallback scope', remarks: 'Engine knocking, owner 9123 4567 / a@b.com',
   workshop_scopes: JSON.stringify([
-    { workshop: 'ABC Motor', scope: 'Bumper repair', photos: ['/uploads/p2.jpg', 'https://evil.example/x.jpg'] },
+    { workshop: 'ABC Motor', scope: 'Bumper repair, call +65 6123 4567', photos: ['/uploads/p2.jpg', 'https://evil.example/x.jpg'] },
     { workshop: 'ABC Motor', scope: 'Returning of Vehicle' },
   ]),
   photo_urls: JSON.stringify([
@@ -76,7 +77,7 @@ const REVISION_ROWS: Row[] = [
 const WORKFLOW_ROWS: Row[] = [
   { action: 'START', comment: 'started', created_at: '2026-10-01T02:00:01Z', actor_name: 'Carol' },
   { action: 'CANCEL', comment: 'Amended', created_at: '2026-10-01T02:30:00Z', actor_name: 'System' },
-  { action: 'REJECT', comment: 'Too pricey, ask ben@goldbell.com', created_at: '2026-10-01T03:00:00Z', actor_name: 'carol@goldbell.com', email: 'carol@goldbell.com' },
+  { action: 'REJECT', comment: 'Too pricey, ask ben@goldbell.com or 81234567', created_at: '2026-10-01T03:00:00Z', actor_name: 'carol@goldbell.com', email: 'carol@goldbell.com' },
   { action: 'APPROVE', comment: 'ok internal note', created_at: '2026-10-01T05:00:00Z', actor_name: 'Ben Tan' },
 ];
 
@@ -153,7 +154,7 @@ describe('getVendorJob', () => {
     expect(submitted).toMatchObject({ actor: 'Ahmad', revision: 2 });
     const rejected = timeline.find((e) => e.kind === 'REJECTED')!;
     expect(rejected.actor).toBeNull();
-    expect(rejected.note).toContain('Too pricey');
+    expect(rejected.note).toBe('Too pricey, ask [hidden] or [phone hidden]');
     expect(timeline.find((e) => e.kind === 'APPROVED')).toMatchObject({ actor: 'Ben Tan', note: null });
     const at = timeline.map((e) => e.at);
     expect([...at].sort()).toEqual(at);
@@ -163,8 +164,8 @@ describe('getVendorJob', () => {
     seedDetailFixtures();
     const detail = (await getVendorJob(VENDOR, JOB))!;
     expect(detail.photoUrls).toEqual(['/api/uploads/p1.jpg', '/uploads/p2.jpg']);
-    expect(detail.ccrScope).toBe('Bumper repair');
-    expect(detail.ccrRemarks).toBe('Engine knocking');
+    expect(detail.ccrScope).toBe('Bumper repair, call [phone hidden]');
+    expect(detail.ccrRemarks).toBe('Engine knocking, owner [phone hidden] / [hidden]');
     expect(detail.vehicleNumber).toBe('SGP1234A');
     expect(detail.jobRef).toBe('CRSVC00037');
   });
@@ -178,6 +179,17 @@ describe('listVendorJobs', () => {
     expect(state.calls[0].sql).toContain('COUNT(*) OVER()');
     await listVendorJobs(VENDOR, { bucket: 'HISTORY', page: -4 });
     expect(state.calls[1].inputs.off).toBe(0);
+  });
+
+  it('clamps page to at most MAX_PAGE', async () => {
+    await listVendorJobs(VENDOR, { bucket: 'HISTORY', page: 1e9 });
+    expect(state.calls[0].inputs.off).toBe((MAX_PAGE - 1) * PAGE_SIZE);
+  });
+
+  it('takes jobRef from the latest runner token, not MAX()', async () => {
+    await listVendorJobs(VENDOR, { bucket: 'ACTION', page: 1 });
+    expect(state.calls[0].sql).toContain('ORDER BY t.created_at DESC');
+    expect(state.calls[0].sql).not.toContain('MAX(t.job_ref)');
   });
 
   it.each([

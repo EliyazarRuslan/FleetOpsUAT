@@ -2,6 +2,7 @@
 // explicitly (never spread): markup and customer prices must never reach a
 // vendor.
 import { vendorStatusLabel } from './quotationState';
+import { redactNullable } from './redact';
 
 export interface VendorLineDto {
   itemType: string;
@@ -38,7 +39,6 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 const str = (v: unknown): string => (v == null ? '' : String(v));
-const strOrNull = (v: unknown): string | null => (v == null ? null : String(v));
 const iso = (v: unknown): string | null => {
   if (v == null || v === '') return null;
   const d = v instanceof Date ? v : new Date(String(v));
@@ -69,7 +69,7 @@ export function toVendorQuotationDto(row: Row, lines: Row[]): VendorQuotationDto
     subtotal: num(row.subtotal),
     taxAmount: num(row.tax_amount),
     totalAmount: num(row.total_amount),
-    rejectionReason: strOrNull(row.rejection_reason),
+    rejectionReason: redactNullable(row.rejection_reason),
     submittedAt: iso(row.submitted_at),
     authorisedAt,
     estimatedReadyAt: iso(row.estimated_ready_at),

@@ -11,6 +11,7 @@ export {
   listVendorJobs,
   getVendorKpis,
   PAGE_SIZE,
+  MAX_PAGE,
   type VendorBucket,
   type VendorJobSummary,
 } from './repository.jobs';

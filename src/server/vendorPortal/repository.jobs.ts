@@ -21,6 +21,7 @@ export interface VendorJobSummary {
 }
 
 export const PAGE_SIZE = 50;
+export const MAX_PAGE = 10_000;
 
 type Row = Record<string, unknown>;
 
@@ -37,15 +38,16 @@ export const strOrNull = (v: unknown): string | null =>
  * job, `pq` = this vendor's latest PENDING quotation (original or
  * supplementary). Vehicle comes from the Prisma `vehicles` master the
  * workshop job points at (same as syncDetailingToWorkshop), with the linked
- * detailing row's plate as fallback; jobRef is the runner job_ref.
+ * detailing row's plate as fallback; jobRef is the latest runner token's job_ref.
  */
 export const VENDOR_JOB_FROM = `
   FROM workshop_jobs wj
   LEFT JOIN vehicles v ON v.id = wj.vehicle_id
   LEFT JOIN fc_detailing_jobs dj ON dj.id = wj.job_id
   OUTER APPLY (
-    SELECT MAX(t.job_ref) AS job_ref FROM fc_runner_tokens t
+    SELECT TOP 1 t.job_ref FROM fc_runner_tokens t
     WHERE t.job_id = wj.job_id AND t.job_ref IS NOT NULL
+    ORDER BY t.created_at DESC
   ) rt
   OUTER APPLY (
     SELECT TOP 1 q.id, q.status, q.released_at, q.authorised_at, q.updated_at
@@ -109,7 +111,7 @@ export async function listVendorJobs(
 ): Promise<{ rows: VendorJobSummary[]; total: number }> {
   const where = BUCKET_WHERE[opts.bucket];
   if (!where) throw new Error(`unknown bucket ${String(opts.bucket)}`);
-  const page = Math.max(1, Math.floor(Number.isFinite(opts.page) ? opts.page : 1));
+  const page = Math.min(MAX_PAGE, Math.max(1, Math.floor(Number.isFinite(opts.page) ? opts.page : 1)));
   const pool = await getReadPool();
   const result = await pool
     .request()

@@ -66,3 +66,13 @@ describe('vendor DTOs', () => {
     });
   });
 });
+
+describe('toVendorQuotationDto rejection reason', () => {
+  it('redacts emails and Singapore phone numbers', () => {
+    const dto = toVendorQuotationDto(
+      { ...row, status: 'REJECTED', rejection_reason: 'Call Ben +65 9123 4567 or ben@goldbell.com' },
+      [],
+    );
+    expect(dto.rejectionReason).toBe('Call Ben [phone hidden] or [hidden]');
+  });
+});

@@ -9,6 +9,7 @@ import {
   isReturnVehicleScope,
   normalizeWorkshopScopes,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { redactContactInfo, redactNullable } from '@/lib/vendorPortal/redact';
 import { iso, strOrNull } from './repository.jobs';
 
 export type VendorTimelineKind =
@@ -64,16 +65,12 @@ const WORKFLOW_KIND: Readonly<Record<string, VendorTimelineKind>> = {
   REJECT: 'REJECTED',
 };
 
-const EMAIL = /[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+/g;
 /** Staff identities reach the vendor as a display name only — never an email. */
 const safeActor = (v: unknown): string | null => {
   const s = strOrNull(v);
   return s && !s.includes('@') ? s.trim() : null;
 };
-const safeNote = (v: unknown): string | null => {
-  const s = strOrNull(v);
-  return s ? s.replace(EMAIL, '[hidden]').trim() : null;
-};
+const safeNote = redactNullable;
 
 const JOB_SQL = `
   SELECT wj.id, wj.status AS job_status, wj.completed_at,
@@ -83,8 +80,9 @@ const JOB_SQL = `
   LEFT JOIN vehicles v ON v.id = wj.vehicle_id
   LEFT JOIN fc_detailing_jobs dj ON dj.id = wj.job_id
   OUTER APPLY (
-    SELECT MAX(t.job_ref) AS job_ref FROM fc_runner_tokens t
+    SELECT TOP 1 t.job_ref FROM fc_runner_tokens t
     WHERE t.job_id = wj.job_id AND t.job_ref IS NOT NULL
+    ORDER BY t.created_at DESC
   ) rt
   WHERE wj.id = @jobId AND wj.vendor_id = @vendorId
 `;
@@ -137,7 +135,7 @@ function ccrScopeOf(row: Row): string | null {
     .map((p) => (p.scope ?? '').trim())
     .filter(Boolean);
   const unique = [...new Set(scopes)];
-  return unique.length > 0 ? unique.join('\n') : strOrNull(row.job_scope);
+  return unique.length > 0 ? redactContactInfo(unique.join('\n')) : redactNullable(row.job_scope);
 }
 
 /** Read-only CCR photos: our upload paths only (`isSafePhotoUrl`), and no
@@ -220,7 +218,7 @@ export async function getVendorJob(vendorId: string, workshopJobId: string): Pro
     jobRef: strOrNull(job.job_ref),
     jobStatus: String(job.job_status ?? ''),
     ccrScope: ccrScopeOf(job),
-    ccrRemarks: strOrNull(job.remarks),
+    ccrRemarks: redactNullable(job.remarks),
     photoUrls: photosOf(job),
     quotations,
     approvedSubtotal,
