@@ -36,4 +36,11 @@ describe('POST /api/quotations/portal — legacy link switch', () => {
     expect(m.mint).not.toHaveBeenCalled();
     expect(m.findJob).not.toHaveBeenCalled();
   });
+  it('unreadable setting → treated as on (logged), link minted', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.setting.mockRejectedValue(new Error('db down'));
+    expect((await POST(req())).status).toBe(201);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
 });

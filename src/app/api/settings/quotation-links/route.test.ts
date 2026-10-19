@@ -71,4 +71,16 @@ describe('settings/quotation-links', () => {
     m.set.mockRejectedValue(new AppSettingsUnavailable());
     expect((await PATCH(patch({ legacyLinkEnabled: false }))).status).toBe(503);
   });
+  it('DB failure → 503 with a clear message (GET and PATCH)', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    as('super_admin');
+    m.get.mockRejectedValue(new Error('db down'));
+    const res = await GET(new NextRequest(URL));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ success: false, error: 'Settings are unavailable right now — try again shortly' });
+    m.get.mockResolvedValue(true);
+    m.set.mockRejectedValue(new Error('db down'));
+    expect((await PATCH(patch({ legacyLinkEnabled: false }))).status).toBe(503);
+    spy.mockRestore();
+  });
 });

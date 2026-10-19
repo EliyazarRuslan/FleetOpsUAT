@@ -16,7 +16,7 @@ function errorResponse(error: unknown, tag: string): NextResponse {
   if (error instanceof AuthError) return fail(error.message, error.status);
   if (error instanceof AppSettingsUnavailable) return fail(error.message, error.status);
   console.error(`[settings quotation-links ${tag}]`, error);
-  return fail('Failed to update the setting', 500);
+  return fail('Settings are unavailable right now — try again shortly', 503);
 }
 
 export async function GET(request: NextRequest) {

@@ -13,6 +13,16 @@ const schema = z.object({ workshopJobId: z.string().min(1).max(100) });
 
 const LEGACY_LINKS_OFF = 'New links are switched off — use the vendor portal';
 
+/** An unreadable setting falls back to the legacy default (on), logged. */
+async function legacyLinksEnabled(): Promise<boolean> {
+  try {
+    return await getBooleanSetting('quotation.legacy_link_enabled');
+  } catch (error) {
+    console.error('[quotation portal mint] legacy link setting unreadable — treating as on:', error);
+    return true;
+  }
+}
+
 /**
  * POST /api/quotations/portal — staff mint a login-less quotation link for a
  * workshop to submit against a workshop job. Returns the shareable URL.
@@ -22,7 +32,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const user = await requireModuleAction(request, 'quotations', 'portal-link', { legacyRoles: ALLOWED_ROLES });
     // Settings switch (quotation.legacy_link_enabled): stops new links only —
     // tokens already issued keep working until they expire.
-    if (!(await getBooleanSetting('quotation.legacy_link_enabled'))) {
+    if (!(await legacyLinksEnabled())) {
       return NextResponse.json({ success: false, error: LEGACY_LINKS_OFF }, { status: 410 });
     }
 

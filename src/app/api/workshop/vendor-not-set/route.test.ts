@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const m = vi.hoisted(() => ({ getUserFromRequest: vi.fn(), getPermissionMap: vi.fn(), list: vi.fn() }));
+const m = vi.hoisted(() => ({ getUserFromRequest: vi.fn(), getPermissionMap: vi.fn(), list: vi.fn(), schema: vi.fn() }));
 
 vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({})), getPool: vi.fn(), sql: {} }));
 vi.mock('@/lib/auth', async (importOriginal) => ({
@@ -13,6 +13,7 @@ vi.mock('@/server/fieldPermissions', async (importOriginal) => ({
   getPermissionMap: m.getPermissionMap,
 }));
 vi.mock('@/server/vendorPortal/vendorNotSet', () => ({ listVendorNotSet: m.list }));
+vi.mock('@/server/vendorPortal/schema', () => ({ hasVendorPortalSchema: m.schema }));
 
 import { GET } from './route';
 
@@ -26,6 +27,7 @@ function as(roles: string[], perms = new Map<string, boolean>()) {
 beforeEach(() => {
   vi.clearAllMocks();
   m.list.mockResolvedValue(ROWS);
+  m.schema.mockResolvedValue(true);
 });
 
 describe('GET /api/workshop/vendor-not-set', () => {
@@ -51,5 +53,12 @@ describe('GET /api/workshop/vendor-not-set', () => {
     m.list.mockRejectedValue(new Error('db'));
     expect((await GET(req())).status).toBe(500);
     spy.mockRestore();
+  });
+  it('[] while the vendor-portal schema is missing', async () => {
+    as(['cce']);
+    m.schema.mockResolvedValue(false);
+    const res = await GET(req());
+    expect(await res.json()).toEqual({ success: true, data: [] });
+    expect(m.list).not.toHaveBeenCalled();
   });
 });
