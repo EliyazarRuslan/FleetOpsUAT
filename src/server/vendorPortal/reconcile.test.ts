@@ -22,7 +22,7 @@ vi.mock('./lifecycle.sql', async () => {
 });
 
 import { QuoteLockBusy } from './lifecycle.lock';
-import { reconcileVendorApprovals } from './reconcile';
+import { reconcileVendorApprovals, routeStuckVendorQuote } from './reconcile';
 
 const row = (id: number, kind = 'ORIGINAL') => ({ id, vendor_id: 'v1', workshop_job_id: `wj-${id}`, kind });
 const pending = (id: number, kind: 'ORIGINAL' | 'SUPPLEMENTARY' = 'ORIGINAL') => ({
@@ -101,5 +101,30 @@ describe('reconcileVendorApprovals', () => {
     m.query.mockRejectedValue(new Error('db down'));
     await expect(reconcileVendorApprovals()).resolves.toEqual({ scanned: 0, routed: 0, skipped: 0, failed: 0 });
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe('routeStuckVendorQuote (staff legacy approve/reject fallback)', () => {
+  it('false for a legacy quote (no vendor) and before the schema exists — nothing routed', async () => {
+    m.query.mockResolvedValue({ recordset: [{ id: 12, vendor_id: null, workshop_job_id: 'wj-1', kind: 'ORIGINAL' }] });
+    expect(await routeStuckVendorQuote(12)).toBe(false);
+    m.schema.mockResolvedValue(false);
+    expect(await routeStuckVendorQuote(12)).toBe(false);
+    expect(m.route).not.toHaveBeenCalled();
+  });
+
+  it('true for a vendor quote: routed under its lock with the lifecycle rule', async () => {
+    m.query.mockResolvedValue({ recordset: [row(12)] });
+    expect(await routeStuckVendorQuote(12)).toBe(true);
+    expect(m.lock).toHaveBeenCalledWith(12, expect.any(Function), 0, null);
+    expect(m.route).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v1', quotationId: 12 }));
+  });
+
+  it('still true (best effort) when the routing itself fails or the lock is busy', async () => {
+    m.query.mockResolvedValue({ recordset: [row(12)] });
+    m.lock.mockRejectedValueOnce(new Error('boom'));
+    expect(await routeStuckVendorQuote(12)).toBe(true);
+    m.lock.mockRejectedValueOnce(new QuoteLockBusy());
+    expect(await routeStuckVendorQuote(12)).toBe(true);
   });
 });

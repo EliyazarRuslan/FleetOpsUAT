@@ -66,6 +66,34 @@ async function reconcileOne(c: Candidate): Promise<Outcome> {
   }
 }
 
+/**
+ * Staff legacy approve/reject fallback (a PENDING quotation with no workflow
+ * instance): when it is a vendor-portal quote, never decide it inline — route
+ * it for approval instead (best effort, same lock + re-checks as a reconciler
+ * pass) and return true so the caller answers 409. False for legacy quotes
+ * and until the vendor-portal schema exists.
+ */
+export async function routeStuckVendorQuote(quotationId: number): Promise<boolean> {
+  const pool = await getPool();
+  if (!(await hasVendorPortalSchema(pool))) return false;
+  const r = await pool.request()
+    .input('id', sql.Int, quotationId)
+    .query('SELECT q.id, q.vendor_id, q.workshop_job_id, q.kind FROM quotations q WHERE q.id = @id');
+  const row = (r.recordset as Record<string, unknown>[] | undefined)?.[0];
+  if (!row || row.vendor_id == null || String(row.vendor_id).trim() === '') return false;
+  try {
+    await reconcileOne({
+      id: quotationId,
+      vendorId: String(row.vendor_id),
+      workshopJobId: String(row.workshop_job_id ?? ''),
+      kind: String(row.kind ?? '').toUpperCase(),
+    });
+  } catch (error) {
+    console.error('[vendor-portal] routing a stuck vendor quote failed for quotation', quotationId, error);
+  }
+  return true;
+}
+
 /** One reconciler pass. Exposed for tests and the cron runner; never throws. */
 export async function reconcileVendorApprovals(): Promise<ReconcileResult> {
   const result: ReconcileResult = { scanned: 0, routed: 0, skipped: 0, failed: 0 };
