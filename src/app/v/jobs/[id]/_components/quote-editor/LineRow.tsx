@@ -23,7 +23,8 @@ interface LineRowProps {
  * small visible label on each field. `@5xl:contents` + `order` let the same
  * markup do both.
  */
-const LINE_GRID = '@5xl:grid-cols-[2rem_auto_minmax(0,1fr)_5.5rem_7.5rem_7rem_auto]';
+// Fixed type + action columns so the header labels sit exactly over their fields.
+const LINE_GRID = '@5xl:grid-cols-[2rem_18.5rem_minmax(0,1fr)_5.5rem_7.5rem_7rem_7.5rem]';
 
 const fieldId = (line: EditorLine, f: LineField) => `${line.id}-${f}`;
 const errorId = (line: EditorLine, f: LineField) => `${line.id}-${f}-error`;
@@ -41,10 +42,10 @@ export function LineHeader() {
       <span>#</span>
       <span>Type</span>
       <span>Description</span>
-      <span className="text-right">Qty</span>
-      <span className="text-right">Unit price (SGD)</span>
-      <span className="text-right">Line total</span>
-      <span className="w-[7.5rem]" />
+      <span className="pr-3 text-right">Qty</span>
+      <span className="whitespace-nowrap pr-3 text-right">Unit price</span>
+      <span className="pr-3 text-right">Line total</span>
+      <span />
     </div>
   );
 }
@@ -52,52 +53,54 @@ export function LineHeader() {
 export default function LineRow({ line, index, count, errors, templates, onChange, onMove, onRemove }: LineRowProps) {
   const n = index + 1;
   return (
-    <li
-      role="group"
-      aria-label={`Line ${n}`}
-      className={`grid grid-cols-2 gap-x-3 gap-y-3 border-b border-dashed border-warm-border py-4 last:border-b-0 @5xl:items-start @5xl:gap-y-0 ${LINE_GRID}`}
-    >
-      <div className="col-span-2 flex flex-wrap items-center gap-3 @5xl:contents">
-        <span aria-hidden className="w-6 font-mono text-mobile-support font-semibold tabular-nums text-primary-accessible @5xl:order-1 @5xl:pt-2.5">
-          {String(n).padStart(2, '0')}
-        </span>
-        <div className="@5xl:order-2 @5xl:pt-0.5">
-          <TypeSegmented value={line.itemType} label={`Line ${n} type`} onChange={(itemType: LineType) => onChange({ itemType })} />
+    <li className="border-b border-dashed border-warm-border last:border-b-0">
+      <div
+        role="group"
+        aria-label={`Line ${n}`}
+        className={`grid grid-cols-2 gap-x-3 gap-y-3 py-4 @5xl:items-start @5xl:gap-y-0 ${LINE_GRID}`}
+      >
+        <div className="col-span-2 flex flex-wrap items-center gap-3 @5xl:contents">
+          <span aria-hidden className="w-6 font-mono text-mobile-support font-semibold tabular-nums text-primary-accessible @5xl:order-1 @5xl:pt-2.5">
+            {String(n).padStart(2, '0')}
+          </span>
+          <div className="@5xl:order-2 @5xl:pt-0.5">
+            <TypeSegmented value={line.itemType} label={`Line ${n} type`} onChange={(itemType: LineType) => onChange({ itemType })} />
+          </div>
+          <div className="ml-auto flex gap-1.5 @5xl:order-7 @5xl:ml-0 @5xl:pt-1">
+            <button type="button" className={ICON_BUTTON} aria-label={`Move line ${n} up`} disabled={index === 0} onClick={() => onMove(-1)}>
+              <span aria-hidden>↑</span>
+            </button>
+            <button type="button" className={ICON_BUTTON} aria-label={`Move line ${n} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
+              <span aria-hidden>↓</span>
+            </button>
+            <button type="button" className={`${ICON_BUTTON} hover:border-danger hover:text-danger`} aria-label={`Remove line ${n}`} disabled={count === 1} onClick={onRemove}>
+              <span aria-hidden>✕</span>
+            </button>
+          </div>
         </div>
-        <div className="ml-auto flex gap-1.5 @5xl:order-7 @5xl:ml-0 @5xl:pt-1">
-          <button type="button" className={ICON_BUTTON} aria-label={`Move line ${n} up`} disabled={index === 0} onClick={() => onMove(-1)}>
-            <span aria-hidden>↑</span>
-          </button>
-          <button type="button" className={ICON_BUTTON} aria-label={`Move line ${n} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
-            <span aria-hidden>↓</span>
-          </button>
-          <button type="button" className={`${ICON_BUTTON} hover:border-danger hover:text-danger`} aria-label={`Remove line ${n}`} disabled={count === 1} onClick={onRemove}>
-            <span aria-hidden>✕</span>
-          </button>
-        </div>
-      </div>
 
-      <div className="col-span-2 @5xl:order-3 @5xl:col-span-1">
-        <span aria-hidden className={PHONE_LABEL}>Description</span>
-        <DescriptionCombobox
-          inputId={fieldId(line, 'description')}
-          label={`Line ${n} description`}
-          value={line.description}
-          templates={templates}
-          onChange={(description) => onChange({ description })}
-          error={errors.description}
-          errorId={errorId(line, 'description')}
-        />
-        <FieldError id={errorId(line, 'description')} message={errors.description} />
+        <div className="col-span-2 @5xl:order-3 @5xl:col-span-1">
+          <span aria-hidden className={PHONE_LABEL}>Description</span>
+          <DescriptionCombobox
+            inputId={fieldId(line, 'description')}
+            label={`Line ${n} description`}
+            value={line.description}
+            templates={templates}
+            onChange={(description) => onChange({ description })}
+            error={errors.description}
+            errorId={errorId(line, 'description')}
+          />
+          <FieldError id={errorId(line, 'description')} message={errors.description} />
+        </div>
+        <NumberCell line={line} n={n} field="quantity" visible="Quantity" name="quantity" error={errors.quantity} onChange={(quantity) => onChange({ quantity })} />
+        <NumberCell line={line} n={n} field="unitPrice" visible="Unit price (SGD)" name="unit price" error={errors.unitPrice} onChange={(unitPrice) => onChange({ unitPrice })} />
+        <p className="col-span-2 flex h-11 items-center justify-between rounded-md bg-muted-bg px-3 @5xl:order-6 @5xl:col-span-1 @5xl:justify-end">
+          <span className="text-mobile-label uppercase tracking-label text-neutral-600 @5xl:sr-only">Line total</span>
+          <output aria-label={`Line ${n} total`} className="font-mono text-mobile-body font-semibold tabular-nums text-charcoal">
+            {fmtMoney(lineAmount(line))}
+          </output>
+        </p>
       </div>
-      <NumberCell line={line} n={n} field="quantity" visible="Quantity" name="quantity" error={errors.quantity} onChange={(quantity) => onChange({ quantity })} />
-      <NumberCell line={line} n={n} field="unitPrice" visible="Unit price (SGD)" name="unit price" error={errors.unitPrice} onChange={(unitPrice) => onChange({ unitPrice })} />
-      <p className="col-span-2 flex h-11 items-center justify-between rounded-md bg-muted-bg px-3 @5xl:order-6 @5xl:col-span-1 @5xl:justify-end">
-        <span className="text-mobile-label uppercase tracking-label text-neutral-600 @5xl:sr-only">Line total</span>
-        <output aria-label={`Line ${n} total`} className="font-mono text-mobile-body font-semibold tabular-nums text-charcoal">
-          {fmtMoney(lineAmount(line))}
-        </output>
-      </p>
     </li>
   );
 }

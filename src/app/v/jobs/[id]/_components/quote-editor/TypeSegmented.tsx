@@ -28,7 +28,7 @@ export default function TypeSegmented({ value, onChange, label }: TypeSegmentedP
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-neutral-500 bg-muted-bg p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-neutral-500 bg-muted-bg p-0.5 @5xl:flex @5xl:w-full">
       {LINE_TYPES.map((t, i) => {
         const checked = t === value;
         return (
@@ -44,7 +44,7 @@ export default function TypeSegmented({ value, onChange, label }: TypeSegmentedP
             onClick={() => onChange(t)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={
-              'h-9 rounded-sm px-2.5 text-mobile-label font-semibold uppercase tracking-label transition-colors duration-150 sm:px-3 ' +
+              'h-9 rounded-sm px-2.5 text-mobile-label @5xl:flex-1 font-semibold uppercase tracking-label transition-colors duration-150 sm:px-3 ' +
               'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal ' +
               (checked
                 ? 'bg-charcoal text-cream'

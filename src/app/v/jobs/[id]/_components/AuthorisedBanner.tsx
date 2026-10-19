@@ -84,13 +84,13 @@ function ReadyDateForm({ jobId, original, saved }: { jobId: string; original: Ve
           max={addDaysIso(today, MAX_READY_DAYS)}
           value={value}
           onChange={(e) => setEdited(e.target.value)}
-          className="h-11 rounded-md border border-neutral-500 bg-surface-raised px-3 font-mono text-mobile-body tabular-nums text-charcoal hover:border-charcoal focus-visible:border-charcoal focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-primary)]"
+          className="h-11 w-full rounded-md border border-neutral-500 bg-surface-raised px-3 font-mono min-[400px]:w-auto text-mobile-body tabular-nums text-charcoal hover:border-charcoal focus:border-charcoal focus:outline-none focus:shadow-[0_0_0_3px_var(--color-primary)]"
         />
         <button
           type="button"
           disabled={!changed || save.isPending}
           onClick={() => save.mutate(value || null)}
-          className="h-11 rounded-md bg-charcoal px-4 text-mobile-support font-semibold text-cream transition-colors hover:bg-charcoal-light active:bg-charcoal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-11 shrink-0 rounded-md bg-charcoal px-4 text-mobile-support font-semibold text-cream transition-colors hover:bg-charcoal-light active:bg-charcoal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:opacity-40"
         >
           {save.isPending ? 'Saving…' : 'Save date'}
         </button>
@@ -99,7 +99,7 @@ function ReadyDateForm({ jobId, original, saved }: { jobId: string; original: Ve
             type="button"
             disabled={save.isPending}
             onClick={() => save.mutate(null)}
-            className="h-11 px-2 text-mobile-support font-semibold text-neutral-600 underline-offset-4 hover:text-charcoal hover:underline focus-visible:outline-2 focus-visible:outline-charcoal"
+            className="h-11 shrink-0 px-2 text-mobile-support font-semibold text-neutral-600 underline-offset-4 hover:text-charcoal hover:underline focus-visible:outline-2 focus-visible:outline-charcoal"
           >
             Clear
           </button>
