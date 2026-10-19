@@ -184,10 +184,26 @@ describe('submitQuote', () => {
   });
 
   it('leaves PENDING without an instance (no throw) when there is no initiator', async () => {
+    vi.stubEnv('VENDOR_PORTAL_SYSTEM_USER_ID', '');
     m.replies[STATE_Q] = state({ initiator: null });
     await expect(submitQuote(ACTOR, 5, input)).resolves.toMatchObject({ id: 5 });
     expect(m.start).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith('[vendor-portal] no initiator for quotation', 5);
+    vi.unstubAllEnvs();
+  });
+
+  it('falls back to VENDOR_PORTAL_SYSTEM_USER_ID when neither releaser nor job creator is known', async () => {
+    vi.stubEnv('VENDOR_PORTAL_SYSTEM_USER_ID', '99');
+    try {
+      m.replies[STATE_Q] = state({ initiator: null });
+      await submitQuote(ACTOR, 5, input);
+      expect(m.start).toHaveBeenCalledWith(expect.objectContaining({ initiatedBy: 99 }));
+      m.replies[STATE_Q] = state({ initiator: 9 });
+      await submitQuote(ACTOR, 5, { ...input, idempotencyKey: '4f1c1d2e-8a4b-4c5d-9e6f-0a1b2c3d4e5f' });
+      expect(m.start).toHaveBeenLastCalledWith(expect.objectContaining({ initiatedBy: 9 }));
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('does not throw when startInstance fails or rejects', async () => {

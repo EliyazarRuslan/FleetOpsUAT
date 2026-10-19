@@ -10,7 +10,7 @@
 // simply skipped until the next tick. Never throws.
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { getOpenInstanceForObject } from '@/server/workflow/repository';
-import { routeForApproval } from './lifecycle.core';
+import { resolveInitiator, routeForApproval } from './lifecycle.core';
 import { QuoteLockBusy, readExec, readQuoteState, withQuoteLock } from './lifecycle.sql';
 import { hasVendorPortalSchema } from './schema';
 
@@ -46,6 +46,24 @@ async function findCandidates(): Promise<Candidate[]> {
 
 type Outcome = 'routed' | 'skipped';
 
+/** Quotations already reported as unroutable (no initiator) by this process. */
+const noInitiatorLogged = new Set<number>();
+const NO_INITIATOR_LOG_CAP = 10_000;
+
+/** Test hook: forget which quotations were already reported. */
+export function resetReconcileWarnings(): void {
+  noInitiatorLogged.clear();
+}
+
+/** No initiator at all (not even VENDOR_PORTAL_SYSTEM_USER_ID): report once per quotation per process. */
+function reportNoInitiator(quotationId: number): void {
+  if (noInitiatorLogged.has(quotationId)) return;
+  if (noInitiatorLogged.size >= NO_INITIATOR_LOG_CAP) noInitiatorLogged.clear();
+  noInitiatorLogged.add(quotationId);
+  console.error('[vendor-reconcile] no initiator for quotation', quotationId,
+    '— set VENDOR_PORTAL_SYSTEM_USER_ID; it stays PENDING without an approval');
+}
+
 /** Under the quote's app lock: still PENDING, still no open approval → route it. */
 async function reconcileOne(c: Candidate): Promise<Outcome> {
   const jobId = c.kind === 'SUPPLEMENTARY' && c.workshopJobId ? c.workshopJobId : null;
@@ -54,6 +72,10 @@ async function reconcileOne(c: Candidate): Promise<Outcome> {
       const state = await readQuoteState(await readExec(), c.vendorId, c.id);
       if (state?.status !== 'PENDING') return 'skipped';
       if (await getOpenInstanceForObject('QUOTATION', String(c.id))) return 'skipped';
+      if (resolveInitiator(state.initiator) == null) {
+        reportNoInitiator(c.id);
+        return 'skipped';
+      }
       await routeForApproval({
         vendorId: c.vendorId, quotationId: c.id, workshopJobId: state.workshopJobId,
         kind: state.kind, subtotal: state.subtotal, initiator: state.initiator,

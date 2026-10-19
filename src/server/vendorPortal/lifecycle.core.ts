@@ -4,6 +4,7 @@
 import { getPool, sql } from '@/lib/db';
 import type { VendorQuotationDto } from '@/lib/vendorPortal/dto';
 import { approvalProcessFor } from '@/lib/vendorPortal/routing';
+import { vendorPortalSystemUserId } from '@/lib/vendorPortal/systemUser';
 import type { QuoteTotals } from '@/lib/vendorPortal/totals';
 import * as engine from '@/server/workflow/engine';
 import { auditVendor, type VendorAuditEvent } from './audit';
@@ -56,12 +57,18 @@ export async function cancelOpenApproval(actor: VendorActor, quotationId: number
   if (state?.status === 'APPROVED' || state?.status === 'REJECTED') throw new VendorQuoteError(MSG.decided, 409);
 }
 
+/** Approval initiator: released_by → job created_by_user_id (both in `known`) → VENDOR_PORTAL_SYSTEM_USER_ID. */
+export function resolveInitiator(known: number | null): number | null {
+  return known ?? vendorPortalSystemUserId();
+}
+
 /** Post-commit: start the approval. Never throws. */
 export async function routeForApproval(args: {
   vendorId: string; quotationId: number; workshopJobId: string;
   kind: 'ORIGINAL' | 'SUPPLEMENTARY'; subtotal: number; initiator: number | null;
 }): Promise<void> {
-  if (args.initiator == null) {
+  const initiatedBy = resolveInitiator(args.initiator);
+  if (initiatedBy == null) {
     console.error('[vendor-portal] no initiator for quotation', args.quotationId);
     return;
   }
@@ -69,7 +76,7 @@ export async function routeForApproval(args: {
     const approved = await approvedSubtotalOnJob(args.vendorId, args.workshopJobId);
     const processKey = approvalProcessFor({ subtotal: args.subtotal, approvedSubtotalOnJob: approved, kind: args.kind });
     const res = await engine.startInstance({
-      objectType: 'QUOTATION', objectId: String(args.quotationId), processKey, initiatedBy: args.initiator,
+      objectType: 'QUOTATION', objectId: String(args.quotationId), processKey, initiatedBy,
     });
     if (!res.success) console.error('[vendor-portal] approval start failed for quotation', args.quotationId, res.error);
   } catch (error) {

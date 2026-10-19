@@ -4,6 +4,7 @@ import {
   getMobileJwtSecret,
   getVendorJwtSecret,
   jwtSecretProblems,
+  vendorPortalConfigProblems,
   assertJwtSecretIsolation,
 } from './jwt-secrets';
 
@@ -48,7 +49,20 @@ describe('jwtSecretProblems', () => {
       .toContain('VENDOR_JWT_SECRET must differ from JWT_SECRET and MOBILE_JWT_SECRET');
     expect(jwtSecretProblems({ ...base, VENDOR_PORTAL_ENABLED: '1', VENDOR_JWT_SECRET: 'm'.repeat(32) }))
       .toContain('VENDOR_JWT_SECRET must differ from JWT_SECRET and MOBILE_JWT_SECRET');
-    expect(jwtSecretProblems({ ...base, VENDOR_PORTAL_ENABLED: '1', VENDOR_JWT_SECRET: 'v'.repeat(32) })).toEqual([]);
+    expect(jwtSecretProblems({
+      ...base, VENDOR_PORTAL_ENABLED: '1', VENDOR_JWT_SECRET: 'v'.repeat(32), VENDOR_PORTAL_SYSTEM_USER_ID: '1',
+    })).toEqual([]);
+  });
+  it('VENDOR_PORTAL_SYSTEM_USER_ID is required (a positive INT) only when the portal is enabled', () => {
+    const base = { JWT_SECRET: 'w'.repeat(32), MOBILE_JWT_SECRET: 'm'.repeat(32), VENDOR_JWT_SECRET: 'v'.repeat(32) };
+    const problem = 'VENDOR_PORTAL_SYSTEM_USER_ID missing or not a positive staff user id';
+    expect(jwtSecretProblems(base)).toEqual([]);
+    expect(jwtSecretProblems({ ...base, VENDOR_PORTAL_ENABLED: '1' })).toEqual([problem]);
+    expect(jwtSecretProblems({ ...base, VENDOR_PORTAL_ENABLED: '1', VENDOR_PORTAL_SYSTEM_USER_ID: 'admin' })).toEqual([problem]);
+    expect(vendorPortalConfigProblems({ ...base, VENDOR_PORTAL_ENABLED: '1', VENDOR_PORTAL_SYSTEM_USER_ID: '0' })).toEqual([problem]);
+    expect(vendorPortalConfigProblems({ ...base, VENDOR_PORTAL_ENABLED: '1', VENDOR_PORTAL_SYSTEM_USER_ID: '12' })).toEqual([]);
+    expect(() => assertJwtSecretIsolation({ ...base, NODE_ENV: 'production', VENDOR_PORTAL_ENABLED: '1' }))
+      .toThrow(/VENDOR_PORTAL_SYSTEM_USER_ID/);
   });
   it('flags identical secrets', () => {
     expect(jwtSecretProblems({ JWT_SECRET: WEB, MOBILE_JWT_SECRET: WEB })).toEqual(['MOBILE_JWT_SECRET must differ from JWT_SECRET']);

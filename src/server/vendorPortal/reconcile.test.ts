@@ -15,14 +15,17 @@ vi.mock('@/lib/db', () => {
 });
 vi.mock('./schema', () => ({ hasVendorPortalSchema: m.schema }));
 vi.mock('@/server/workflow/repository', () => ({ getOpenInstanceForObject: m.open }));
-vi.mock('./lifecycle.core', () => ({ routeForApproval: m.route }));
+vi.mock('./lifecycle.core', () => ({
+  routeForApproval: m.route,
+  resolveInitiator: (known: number | null) => known ?? (process.env.VENDOR_PORTAL_SYSTEM_USER_ID ? Number(process.env.VENDOR_PORTAL_SYSTEM_USER_ID) : null),
+}));
 vi.mock('./lifecycle.sql', async () => {
   const { QuoteLockBusy } = await import('./lifecycle.lock');
   return { QuoteLockBusy, readExec: vi.fn(async () => () => ({})), readQuoteState: m.state, withQuoteLock: m.lock };
 });
 
 import { QuoteLockBusy } from './lifecycle.lock';
-import { reconcileVendorApprovals, routeStuckVendorQuote } from './reconcile';
+import { reconcileVendorApprovals, resetReconcileWarnings, routeStuckVendorQuote } from './reconcile';
 
 const row = (id: number, kind = 'ORIGINAL') => ({ id, vendor_id: 'v1', workshop_job_id: `wj-${id}`, kind });
 const pending = (id: number, kind: 'ORIGINAL' | 'SUPPLEMENTARY' = 'ORIGINAL') => ({
@@ -38,6 +41,7 @@ beforeEach(() => {
   m.route.mockResolvedValue(undefined);
   m.lock.mockImplementation(async (_id: number, fn: () => Promise<unknown>) => fn());
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  resetReconcileWarnings();
 });
 
 describe('reconcileVendorApprovals', () => {
@@ -84,6 +88,33 @@ describe('reconcileVendorApprovals', () => {
     m.open.mockImplementation(async (_t: string, id: string) => (id === '3' ? { id: 55 } : null));
     expect(await reconcileVendorApprovals()).toEqual({ scanned: 3, routed: 0, skipped: 3, failed: 0 });
     expect(m.route).not.toHaveBeenCalled();
+  });
+
+  it('no initiator even after the system-user fallback: skipped, and logged once per quotation per process', async () => {
+    vi.stubEnv('VENDOR_PORTAL_SYSTEM_USER_ID', '');
+    try {
+      m.query.mockResolvedValue({ recordset: [row(1), row(2)] });
+      m.state.mockImplementation(async (_e: unknown, _v: string, id: number) => ({ ...pending(id), initiator: null }));
+      expect(await reconcileVendorApprovals()).toEqual({ scanned: 2, routed: 0, skipped: 2, failed: 0 });
+      await reconcileVendorApprovals();
+      await reconcileVendorApprovals();
+      expect(m.route).not.toHaveBeenCalled();
+      const logs = vi.mocked(console.error).mock.calls.filter((c) => String(c[0]).includes('no initiator'));
+      expect(logs.map((c) => c[1])).toEqual([1, 2]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('routes with the system user when it is configured', async () => {
+    vi.stubEnv('VENDOR_PORTAL_SYSTEM_USER_ID', '99');
+    try {
+      m.state.mockImplementation(async (_e: unknown, _v: string, id: number) => ({ ...pending(id), initiator: null }));
+      expect(await reconcileVendorApprovals()).toMatchObject({ routed: 1 });
+      expect(m.route).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('survives one failure and carries on with the rest', async () => {
