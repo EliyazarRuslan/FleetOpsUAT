@@ -10,7 +10,7 @@ import type { QuoteTotals } from '@/lib/vendorPortal/totals';
 type Row = Record<string, unknown>;
 
 export {
-  DEFAULT_LOCK_TIMEOUT_MS, QuoteLockBusy, withAppLock, withQuoteJobLock, withQuoteLock,
+  DEFAULT_LOCK_TIMEOUT_MS, QuoteLockBusy, withAppLocks, withQuoteJobLock, withQuoteLock,
 } from './lifecycle.lock';
 export type Exec = () => sql.Request;
 export type RevisionAction = 'SUBMIT' | 'AMEND' | 'WITHDRAW' | 'SUPPLEMENTARY';
@@ -33,6 +33,13 @@ export const txExec = (tx: sql.Transaction): Exec => () => new sql.Request(tx);
 export async function readExec(): Promise<Exec> {
   const pool = await getReadPool();
   return () => pool.request();
+}
+
+/** Deadlock victim (1205) or lock request timeout (1222). */
+export function isLockContention(error: unknown): boolean {
+  const e = error as { number?: unknown; originalError?: { info?: { number?: unknown } } };
+  const n = Number(e?.number ?? e?.originalError?.info?.number);
+  return n === 1205 || n === 1222;
 }
 
 /** SQL Server unique-key violation (2627 constraint / 2601 index). */
@@ -267,7 +274,7 @@ export async function resetJobFromAdditionalQuote(tx: sql.Transaction, vendorId:
     `);
 }
 
-export interface LockedVendorJob {
+export interface VendorJobView {
   id: string;
   status: string;
   createdBy: number | null;
@@ -277,15 +284,22 @@ export interface LockedVendorJob {
   quotations: { id: number; kind: string; status: string; releasedBy: number | null }[];
 }
 
-/** Lock this vendor's job and its quotations for the rest of the transaction; null when not theirs. */
-export async function lockVendorJob(tx: sql.Transaction, vendorId: string, workshopJobId: string): Promise<LockedVendorJob | null> {
+/**
+ * This vendor's job and its quotations, read WITHOUT row locks; null when not
+ * theirs. Vendor-side writers on a job are serialised by the
+ * `vendor-quote-job:<id>` app lock, and approvals only move PENDING →
+ * APPROVED/REJECTED (never create a PENDING), so a plain read is enough — and
+ * taking no job/quotation-set locks keeps the projector's lock order
+ * (quotation row → workshop_jobs row) deadlock-free. See lifecycle.lock.ts.
+ */
+export async function readVendorJob(tx: sql.Transaction, vendorId: string, workshopJobId: string): Promise<VendorJobView | null> {
   const job = rows(
     await new sql.Request(tx)
       .input('jobId', sql.NVarChar(100), workshopJobId)
       .input('vendorId', sql.NVarChar(100), vendorId)
       .query(`
         SELECT wj.id, wj.status, wj.created_by_user_id, wj.work_order_number, v.vehicle_number, v.customer_name
-        FROM workshop_jobs wj WITH (UPDLOCK, HOLDLOCK)
+        FROM workshop_jobs wj
         LEFT JOIN vehicles v ON v.id = wj.vehicle_id
         WHERE wj.id = @jobId AND wj.vendor_id = @vendorId
       `),
@@ -297,7 +311,7 @@ export async function lockVendorJob(tx: sql.Transaction, vendorId: string, works
       .input('vendorId', sql.NVarChar(100), vendorId)
       .query(`
         SELECT q.id, q.kind, q.status, q.released_by
-        FROM quotations q WITH (UPDLOCK, HOLDLOCK)
+        FROM quotations q
         WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId
       `),
   );
@@ -318,10 +332,10 @@ export async function lockVendorJob(tx: sql.Transaction, vendorId: string, works
   };
 }
 
-/** New PENDING SUPPLEMENTARY quotation (column set mirrors insertAwaitingQuotation) + its items; job → ADDITIONAL_QUOTE. */
+/** New PENDING SUPPLEMENTARY quotation (column set mirrors insertAwaitingQuotation) + its items. The caller flags the job last. */
 export async function insertSupplementary(
   tx: sql.Transaction,
-  args: { job: LockedVendorJob; vendorId: string; releasedBy: number | null; priced: QuoteTotals; notes: string | null },
+  args: { job: VendorJobView; vendorId: string; releasedBy: number | null; priced: QuoteTotals; notes: string | null },
 ): Promise<number> {
   const { job } = args;
   const r = await new sql.Request(tx)
@@ -352,7 +366,6 @@ export async function insertSupplementary(
   const id = Number(rows(r)[0]?.id);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Supplementary quotation insert returned no id');
   await insertItems(tx, id, args.priced);
-  await setJobAdditionalQuote(tx, args.vendorId, job.id);
   return id;
 }
 

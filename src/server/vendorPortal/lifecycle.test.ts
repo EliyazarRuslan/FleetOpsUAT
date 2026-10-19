@@ -6,6 +6,7 @@ type Rows = Record<string, unknown>[];
 
 const m = vi.hoisted(() => ({
   order: [] as string[],
+  txPools: [] as string[],
   calls: [] as { sql: string; inputs: Record<string, unknown> }[],
   replies: {} as Record<string, Record<string, unknown>[] | (() => Record<string, unknown>[])>,
   lockRc: 0,
@@ -36,15 +37,20 @@ vi.mock('@/lib/db', () => {
     }
   }
   class Transaction {
+    constructor(pool: { tag: string }) { m.txPools.push(pool.tag); }
     async begin() { m.order.push('begin'); }
     async commit() { m.order.push('commit'); }
     async rollback() { m.order.push('rollback'); }
     request() { return new Request(); }
   }
-  const pool = { request: () => new Request() };
+  const pool = (tag: string) => ({ tag, request: () => new Request() });
+  const write = pool('write');
+  const read = pool('read');
+  const lock = pool('lock');
   return {
-    getPool: vi.fn(async () => pool),
-    getReadPool: vi.fn(async () => pool),
+    getPool: vi.fn(async () => write),
+    getReadPool: vi.fn(async () => read),
+    getLockPool: vi.fn(async () => lock),
     sql: {
       Transaction, Request, MAX: -1, Int: 'Int',
       NVarChar: (n: number) => `NVarChar(${n})`, VarChar: (n: number) => `VarChar(${n})`,
@@ -100,6 +106,7 @@ async function rejects(p: Promise<unknown>, status: number, msg?: RegExp): Promi
 beforeEach(() => {
   vi.clearAllMocks();
   m.order.length = 0;
+  m.txPools.length = 0;
   m.calls.length = 0;
   m.rowsAffected = 1;
   m.revisionError = null;
@@ -135,7 +142,9 @@ describe('submitQuote', () => {
     expect(rev.inputs).toMatchObject({ quotationId: 5, revision: 2, action: 'SUBMIT', vendorUserId: 'vu-1', key: KEY });
     expect(JSON.parse(String(rev.inputs.snapshot))).toMatchObject({ subtotal: 280, totalAmount: 305.2 });
     expect(m.cancel).not.toHaveBeenCalled();
-    expect(callsWith('sp_getapplock')[0].inputs).toMatchObject({ resource: 'vendor-quote:5', timeout: 10_000 });
+    expect(callsWith('sp_getapplock')[0].inputs).toMatchObject({ resource: 'vendor-quote:5', timeout: 3_000 });
+    // The guard comes from the dedicated lock pool, never the write pool.
+    expect(m.txPools).toEqual(['lock', 'write']);
     expect(m.order).toEqual(['begin', 'applock', 'begin', 'lock', 'commit', 'start', 'commit']);
     expect(m.start).toHaveBeenCalledWith({ objectType: 'QUOTATION', objectId: '5', processKey: 'GB_QUOTA', initiatedBy: 7 });
     expect(m.audit).toHaveBeenCalledWith(
@@ -229,7 +238,8 @@ describe('submitQuote', () => {
     m.lockRc = -1;
     await rejects(submitQuote(ACTOR, 5, input), 409, /Another change to this quote is in progress/);
     expect(m.order).toEqual(['begin', 'applock', 'commit']);
-    expect(m.calls.filter((c) => !c.sql.includes('sp_getapplock'))).toHaveLength(0);
+    // Only the unlocked scope read (kind/job of the quote) ran before the lock.
+    expect(m.calls.filter((c) => !c.sql.includes('sp_getapplock')).map((c) => c.sql.includes(STATE_Q))).toEqual([true]);
   });
 
   it('idempotent replay returns the current DTO without any write', async () => {
@@ -260,6 +270,19 @@ describe('submitQuote', () => {
     expect(m.audit).not.toHaveBeenCalled();
   });
 
+  it.each([1205, 1222])('SQL error %i (deadlock / lock timeout) in the data tx → 409 Busy', async (number) => {
+    m.revisionError = Object.assign(new Error('Transaction was deadlocked'), { number });
+    await rejects(submitQuote(ACTOR, 5, input), 409, /Busy — please try again/);
+    expect(m.order.slice(-2)).toEqual(['rollback', 'commit']);
+  });
+
+  it('1205 surfaced via originalError.info is mapped too (withdraw)', async () => {
+    m.replies[STATE_Q] = state({ status: 'PENDING', revision: 1 });
+    m.lock.mockResolvedValue(locked({ status: 'PENDING', revision: 1 }));
+    m.revisionError = Object.assign(new Error('x'), { originalError: { info: { number: 1205 } } });
+    await rejects(withdrawQuote(ACTOR, 5, { expectedRevision: 1, idempotencyKey: KEY }), 409, /Busy/);
+  });
+
   it('rethrows other DB errors after rollback and releases the lock', async () => {
     m.revisionError = new Error('deadlock');
     await expect(submitQuote(ACTOR, 5, input)).rejects.toThrow('deadlock');
@@ -274,11 +297,12 @@ describe('submitQuote', () => {
 
 describe('submit / amend of a SUPPLEMENTARY quote', () => {
   const input = { lines: LINES, expectedRevision: 1, idempotencyKey: KEY };
-  const JOB_LOCK = 'FROM workshop_jobs wj WITH (UPDLOCK';
+  const JOB_READ = 'FROM workshop_jobs wj';
+  const Q_READ = 'SELECT q.id, q.kind, q.status, q.released_by';
   beforeEach(() => {
     m.replies[STATE_Q] = state({ kind: 'SUPPLEMENTARY', status: 'REJECTED', initiator: 7 });
-    m.replies[JOB_LOCK] = [{ id: 'wj-1', status: 'ONGOING', created_by_user_id: 9 }];
-    m.replies['FROM quotations q WITH (UPDLOCK'] = [
+    m.replies[JOB_READ] = [{ id: 'wj-1', status: 'ONGOING', created_by_user_id: 9 }];
+    m.replies[Q_READ] = [
       { id: 4, kind: 'ORIGINAL', status: 'APPROVED', released_by: 7 },
       { id: 5, kind: 'SUPPLEMENTARY', status: 'REJECTED', released_by: 7 },
     ];
@@ -287,17 +311,21 @@ describe('submit / amend of a SUPPLEMENTARY quote', () => {
     m.approved.mockResolvedValue(900);
   });
 
-  it('locks the job before the quotation, flags ADDITIONAL_QUOTE, routes cumulatively', async () => {
+  it('job app lock before quote app lock; in the tx only the quotation row is UPDLOCKed and the job is written last', async () => {
     await submitQuote(ACTOR, 5, input);
-    const jobLockAt = m.calls.indexOf(callsWith(JOB_LOCK)[0]);
-    expect(jobLockAt).toBeGreaterThanOrEqual(0);
-    expect(m.order).toEqual(['begin', 'applock', 'begin', 'lock', 'commit', 'start', 'commit']);
+    expect(callsWith('sp_getapplock').map((c) => c.inputs.resource)).toEqual(['vendor-quote-job:wj-1', 'vendor-quote:5']);
+    expect(m.order).toEqual(['begin', 'applock', 'applock', 'begin', 'lock', 'commit', 'start', 'commit']);
+    expect(m.txPools).toEqual(['lock', 'write']);
+    expect(m.calls.some((c) => /UPDLOCK|HOLDLOCK/.test(c.sql))).toBe(false);
+    expect(callsWith(JOB_READ)).toHaveLength(1);
+    const dataWrites = m.calls.filter((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql));
+    expect(dataWrites.at(-1)?.sql).toContain("SET status = 'ADDITIONAL_QUOTE'");
     expect(callsWith("SET status = 'ADDITIONAL_QUOTE'")[0].inputs).toMatchObject({ jobId: 'wj-1', vendorId: 'v-1' });
     expect(m.start).toHaveBeenCalledWith(expect.objectContaining({ processKey: 'GB_QUOTA_MGR' }));
   });
 
   it('409 when another supplementary on the job is already PENDING', async () => {
-    m.replies['FROM quotations q WITH (UPDLOCK'] = [
+    m.replies[Q_READ] = [
       { id: 4, kind: 'ORIGINAL', status: 'APPROVED', released_by: 7 },
       { id: 5, kind: 'SUPPLEMENTARY', status: 'REJECTED', released_by: 7 },
       { id: 6, kind: 'SUPPLEMENTARY', status: 'PENDING', released_by: 7 },
@@ -310,7 +338,7 @@ describe('submit / amend of a SUPPLEMENTARY quote', () => {
   it('amending itself while PENDING is not blocked by its own row', async () => {
     m.replies[STATE_Q] = state({ kind: 'SUPPLEMENTARY', status: 'PENDING', revision: 2 });
     m.lock.mockResolvedValue(locked({ kind: 'SUPPLEMENTARY', status: 'PENDING', revision: 2 }));
-    m.replies['FROM quotations q WITH (UPDLOCK'] = [
+    m.replies[Q_READ] = [
       { id: 4, kind: 'ORIGINAL', status: 'APPROVED', released_by: 7 },
       { id: 5, kind: 'SUPPLEMENTARY', status: 'PENDING', released_by: 7 },
     ];
@@ -350,7 +378,7 @@ describe('amendQuote', () => {
 
   it.each(['APPROVED', 'REJECTED'])('409 "just decided" when nothing was open and the quote is now %s', async (status) => {
     let reads = 0;
-    m.replies[STATE_Q] = () => state({ status: reads++ === 0 ? 'PENDING' : status, revision: 2 });
+    m.replies[STATE_Q] = () => state({ status: reads++ < 2 ? 'PENDING' : status, revision: 2 });
     m.cancel.mockImplementation(async () => { m.order.push('cancel'); return { success: true, data: null }; });
     await rejects(amendQuote(ACTOR, 5, input), 409, /just decided/);
     expect(m.order).toEqual(['begin', 'applock', 'cancel', 'commit']);
@@ -381,7 +409,7 @@ describe('amendQuote', () => {
 
   it('no restart when the quote is no longer PENDING after the failure', async () => {
     let reads = 0;
-    m.replies[STATE_Q] = () => state({ status: reads++ === 0 ? 'PENDING' : 'APPROVED', revision: 2 });
+    m.replies[STATE_Q] = () => state({ status: reads++ < 2 ? 'PENDING' : 'APPROVED', revision: 2 });
     m.revisionError = new Error('deadlock');
     await expect(amendQuote(ACTOR, 5, input)).rejects.toThrow('deadlock');
     expect(m.start).not.toHaveBeenCalled();
@@ -412,10 +440,12 @@ describe('withdrawQuote', () => {
 
   it('withdrawing a supplementary locks the job first and puts it back to ONGOING in the same transaction', async () => {
     m.replies[STATE_Q] = state({ kind: 'SUPPLEMENTARY', status: 'PENDING', revision: 2 });
-    m.replies['FROM workshop_jobs wj WITH (UPDLOCK'] = [{ id: 'wj-1', status: 'ADDITIONAL_QUOTE' }];
+
     m.lock.mockImplementation(async () => { m.order.push('lock'); return locked({ kind: 'SUPPLEMENTARY', status: 'PENDING', revision: 2 }); });
     await withdrawQuote(ACTOR, 5, input);
-    expect(callsWith('FROM workshop_jobs wj WITH (UPDLOCK')).toHaveLength(1);
+    expect(callsWith('sp_getapplock').map((c) => c.inputs.resource)).toEqual(['vendor-quote-job:wj-1', 'vendor-quote:5']);
+    expect(callsWith('FROM workshop_jobs wj')).toHaveLength(0);
+    expect(m.calls.filter((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql)).at(-1)?.sql).toContain("status = 'ONGOING'");
     const reset = callsWith("status = 'ONGOING'")[0];
     expect(reset.sql).toContain("status = 'ADDITIONAL_QUOTE'");
     expect(reset.inputs).toMatchObject({ jobId: 'wj-1', vendorId: 'v-1' });
@@ -424,7 +454,7 @@ describe('withdrawQuote', () => {
 
   it('409 when just decided', async () => {
     let reads = 0;
-    m.replies[STATE_Q] = () => state({ status: reads++ === 0 ? 'PENDING' : 'APPROVED', revision: 2 });
+    m.replies[STATE_Q] = () => state({ status: reads++ < 2 ? 'PENDING' : 'APPROVED', revision: 2 });
     m.cancel.mockResolvedValue({ success: true, data: null });
     await rejects(withdrawQuote(ACTOR, 5, input), 409, /just decided/);
   });
@@ -509,8 +539,8 @@ describe('saveDraft', () => {
 
 describe('addSupplementary', () => {
   const input = { lines: BIG_LINES, idempotencyKey: KEY, notes: 'Found worn disc' };
-  const JOB_LOCK = 'FROM workshop_jobs wj WITH (UPDLOCK';
-  const Q_LOCK = 'FROM quotations q WITH (UPDLOCK';
+  const JOB_LOCK = 'FROM workshop_jobs wj';
+  const Q_LOCK = 'SELECT q.id, q.kind, q.status, q.released_by';
   const JOB_REPLAY = 'AND r.idempotency_key = @key';
   const setQuotes = (rows: Rows) => { m.replies[Q_LOCK] = rows; };
 
@@ -532,7 +562,12 @@ describe('addSupplementary', () => {
     expect(callsWith("SET status = 'ADDITIONAL_QUOTE'")[0].inputs).toMatchObject({ jobId: 'wj-1', vendorId: 'v-1' });
     expect(callsWith('INSERT INTO quotation_revisions')[0].inputs).toMatchObject({ quotationId: 77, revision: 1, action: 'SUPPLEMENTARY', key: KEY });
     expect(m.order).toEqual(['begin', 'applock', 'begin', 'commit', 'start', 'commit']);
-    expect(callsWith('sp_getapplock')[0].inputs).toMatchObject({ resource: 'vendor-quote-job:wj-1' });
+    expect(callsWith('sp_getapplock').map((c) => c.inputs.resource)).toEqual(['vendor-quote-job:wj-1']);
+    expect(m.txPools).toEqual(['lock', 'write']);
+    expect(m.calls.some((c) => /UPDLOCK|HOLDLOCK/.test(c.sql))).toBe(false);
+    const writes = m.calls.filter((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql));
+    expect(writes[0].sql).toContain('INSERT INTO quotations');
+    expect(writes.at(-1)?.sql).toContain("SET status = 'ADDITIONAL_QUOTE'");
     expect(m.approved).toHaveBeenCalledWith('v-1', 'wj-1');
     expect(m.start).toHaveBeenCalledWith({ objectType: 'QUOTATION', objectId: '77', processKey: 'GB_QUOTA_MGR', initiatedBy: 7 });
     expect(m.audit).toHaveBeenCalledWith('VENDOR_QUOTE_SUPPLEMENTARY', expect.anything(), expect.any(String));

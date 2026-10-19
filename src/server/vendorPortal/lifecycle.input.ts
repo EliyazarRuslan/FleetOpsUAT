@@ -24,6 +24,7 @@ export const MSG = {
   approval: 'Could not update the approval — try again',
   keyReused: 'This request was already used for a different action',
   suppWaiting: 'A supplementary quote is already waiting',
+  busy: 'Busy — please try again',
 } as const;
 
 const keySchema = z.uuid();

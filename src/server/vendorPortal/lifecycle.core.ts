@@ -9,7 +9,7 @@ import * as engine from '@/server/workflow/engine';
 import { auditVendor, type VendorAuditEvent } from './audit';
 import { approvedSubtotalOnJob } from './repository';
 import { hasVendorPortalSchema } from './schema';
-import { readExec, readQuoteState, readVendorQuotation } from './lifecycle.sql';
+import { isLockContention, readExec, readQuoteState, readVendorQuotation } from './lifecycle.sql';
 import { MSG, VendorQuoteError, type VendorActor } from './lifecycle.input';
 
 export async function ensureSchema(): Promise<void> {
@@ -27,6 +27,10 @@ export async function withTx<T>(work: (tx: sql.Transaction) => Promise<T>): Prom
     return out;
   } catch (error) {
     await tx.rollback().catch((e) => console.error('[vendor-portal] lifecycle rollback failed:', e));
+    if (isLockContention(error)) {
+      console.error('[vendor-portal] lifecycle lock contention:', error);
+      throw new VendorQuoteError(MSG.busy, 409);
+    }
     throw error;
   }
 }

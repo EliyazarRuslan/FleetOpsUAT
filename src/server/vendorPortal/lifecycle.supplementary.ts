@@ -1,12 +1,13 @@
 // Supplementary quotation (spec §6.3): a new PENDING quote on a job whose
 // ORIGINAL is APPROVED; routed on the job's cumulative approved subtotal.
-// Serialised per job by the `vendor-quote-job:<id>` app lock; inside the
-// transaction the job row is locked before its quotations.
+// Serialised per job by the `vendor-quote-job:<id>` app lock, so the job and
+// its quotations are read without row locks; the new quotation is written
+// first and the workshop_jobs row last (lock order: lifecycle.lock.ts).
 import type { VendorQuotationDto } from '@/lib/vendorPortal/dto';
 import { canVendor } from '@/lib/vendorPortal/quotationState';
 import {
-  IdempotentReplay, findReplayForJob, insertRevision, insertSupplementary, lockVendorJob, readExec,
-  readVendorQuotation, txExec, withQuoteJobLock, type Exec,
+  IdempotentReplay, findReplayForJob, insertRevision, insertSupplementary, readExec, readVendorJob,
+  readVendorQuotation, setJobAdditionalQuote, txExec, withQuoteJobLock, type Exec,
 } from './lifecycle.sql';
 import { assertSameAction, audit, ensureSchema, routeForApproval, snapshotOf, withTx } from './lifecycle.core';
 import { MSG, VendorQuoteError, parseKey, parseLines, parseNote, type VendorActor } from './lifecycle.input';
@@ -42,7 +43,7 @@ export async function addSupplementary(
     let out: Outcome;
     try {
       out = await withTx(async (tx): Promise<Outcome> => {
-        const job = await lockVendorJob(tx, actor.vendorId, workshopJobId);
+        const job = await readVendorJob(tx, actor.vendorId, workshopJobId);
         if (!job) throw new VendorQuoteError('Job not found', 404);
         const replay = await replayOnJob(txExec(tx), actor.vendorId, workshopJobId, key);
         if (replay) return { dto: replay, replay: true, initiator: null };
@@ -60,6 +61,7 @@ export async function addSupplementary(
           quotationId, revision: 1, action: 'SUPPLEMENTARY', snapshot: snapshotOf(priced, notes),
           vendorUserId: actor.vendorUserId, key,
         });
+        await setJobAdditionalQuote(tx, actor.vendorId, job.id); // job row last
         const dto = await readVendorQuotation(txExec(tx), actor.vendorId, quotationId);
         if (!dto) throw new Error(`quotation ${quotationId} unreadable after SUPPLEMENTARY`);
         return { dto, replay: false, initiator: original.releasedBy ?? job.createdBy };

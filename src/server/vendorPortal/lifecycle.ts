@@ -4,12 +4,12 @@
 // Serialisation: every vendor mutation of a quotation runs under an exclusive
 // app lock `vendor-quote:<id>` held for the WHOLE sequence (idempotency +
 // revision pre-checks → engine cancel → data transaction → routing), so two
-// requests on the same quote can never interleave. Supplementary creation
-// locks `vendor-quote-job:<jobId>`.
+// requests on the same quote can never interleave. A SUPPLEMENTARY quote also
+// takes `vendor-quote-job:<jobId>` first (the lock supplementary creation
+// uses). Global lock order: see lifecycle.lock.ts.
 // Race defence (spec §15 "Race"): amend/withdraw cancel the open approval
-// BEFORE touching lines, then one transaction locks the rows (job first when
-// the quote is SUPPLEMENTARY, then the quotation — the same order
-// addSupplementary uses) and re-checks state + revision, so an approver can
+// BEFORE touching lines, then one transaction UPDLOCKs the quotation row,
+// re-checks state + revision, and writes workshop_jobs last, so an approver can
 // never approve lines they did not see. If the change then fails while the
 // quote is still PENDING, its approval is restarted best-effort; a crash
 // leaves PENDING without an instance for the reconciler (Task 2.12).
@@ -24,9 +24,9 @@ import { canVendor } from '@/lib/vendorPortal/quotationState';
 import type { QuoteTotals } from '@/lib/vendorPortal/totals';
 import { lockQuotationForVendor, type LockedQuotation } from './repository';
 import {
-  IdempotentReplay, findReplayForQuotation, insertRevision, lockVendorJob, markSubmitted, markWithdrawn,
-  readExec, readQuoteState, readVendorQuotation, replaceItems, resetJobFromAdditionalQuote, saveDraftJson,
-  setJobAdditionalQuote, txExec, withQuoteLock, type LockedVendorJob, type QuoteState,
+  IdempotentReplay, findReplayForQuotation, insertRevision, markSubmitted, markWithdrawn, readExec,
+  readQuoteState, readVendorJob, readVendorQuotation, replaceItems, resetJobFromAdditionalQuote, saveDraftJson,
+  setJobAdditionalQuote, txExec, withQuoteLock, type QuoteState,
 } from './lifecycle.sql';
 import {
   assertSameAction, audit, cancelOpenApproval, currentDto, ensureSchema, restartIfPending, routeForApproval,
@@ -64,32 +64,42 @@ async function preflight(
   return { state };
 }
 
-/** Row locks in a fixed order: the job (SUPPLEMENTARY only), then the quotation. */
-async function lockRows(
-  tx: sql.Transaction, actor: VendorActor, quotationId: number, state: QuoteState,
-): Promise<{ quote: LockedQuotation; job: LockedVendorJob | null }> {
-  let job: LockedVendorJob | null = null;
-  if (state.kind === 'SUPPLEMENTARY') {
-    job = await lockVendorJob(tx, actor.vendorId, state.workshopJobId);
-    if (!job) throw new VendorQuoteError(MSG.notFound, 404);
-  }
+/** UPDLOCK the target quotation row only (lock order: lifecycle.lock.ts). */
+async function lockQuote(tx: sql.Transaction, actor: VendorActor, quotationId: number): Promise<LockedQuotation> {
   const quote = await lockQuotationForVendor(tx, actor.vendorId, quotationId);
   if (!quote) throw new VendorQuoteError(MSG.notFound, 404);
-  return { quote, job };
+  return quote;
+}
+
+/**
+ * App locks for one quotation: the job lock first when it is SUPPLEMENTARY.
+ * kind and workshop_job_id never change, so the unlocked read is safe.
+ */
+async function withLocksFor<T>(actor: VendorActor, quotationId: number, fn: () => Promise<T>): Promise<T> {
+  const scope = await readQuoteState(await readExec(), actor.vendorId, quotationId);
+  if (!scope) throw new VendorQuoteError(MSG.notFound, 404);
+  const jobId = scope.kind === 'SUPPLEMENTARY' ? scope.workshopJobId : null;
+  return withQuoteLock(quotationId, fn, undefined, jobId);
 }
 
 async function writeSubmission(
   tx: sql.Transaction,
   args: {
-    actor: VendorActor; quotationId: number; action: 'SUBMIT' | 'AMEND'; state: QuoteState;
+    actor: VendorActor; quotationId: number; action: 'SUBMIT' | 'AMEND';
     expected: number; priced: QuoteTotals; notes: string | null; key: string;
   },
 ): Promise<{ dto: VendorQuotationDto; quote: LockedQuotation }> {
   const { actor, quotationId, action, expected, priced, notes, key } = args;
-  const { quote, job } = await lockRows(tx, actor, quotationId, args.state);
+  const quote = await lockQuote(tx, actor, quotationId);
   guardState(quote, action, expected);
-  if (job?.quotations.some((q) => q.kind === 'SUPPLEMENTARY' && q.status === 'PENDING' && q.id !== quotationId)) {
-    throw new VendorQuoteError(MSG.suppWaiting, 409);
+  const supplementary = quote.kind === 'SUPPLEMENTARY';
+  if (supplementary) {
+    // Plain read: the job app lock serialises vendor writers (lifecycle.lock.ts).
+    const job = await readVendorJob(tx, actor.vendorId, quote.workshopJobId);
+    if (!job) throw new VendorQuoteError(MSG.notFound, 404);
+    if (job.quotations.some((q) => q.kind === 'SUPPLEMENTARY' && q.status === 'PENDING' && q.id !== quotationId)) {
+      throw new VendorQuoteError(MSG.suppWaiting, 409);
+    }
   }
 
   await replaceItems(tx, quotationId, priced);
@@ -99,7 +109,7 @@ async function writeSubmission(
     quotationId, revision: expected + 1, action, snapshot: snapshotOf(priced, notes),
     vendorUserId: actor.vendorUserId, key,
   });
-  if (job) await setJobAdditionalQuote(tx, actor.vendorId, job.id);
+  if (supplementary) await setJobAdditionalQuote(tx, actor.vendorId, quote.workshopJobId); // job row last
   const dto = await readVendorQuotation(txExec(tx), actor.vendorId, quotationId);
   if (!dto) throw new Error(`quotation ${quotationId} unreadable after ${action}`);
   return { dto, quote };
@@ -118,7 +128,7 @@ async function submitOrAmend(
   assertQuotationId(quotationId);
   await ensureSchema();
 
-  return withQuoteLock(quotationId, async () => {
+  return withLocksFor(actor, quotationId, async () => {
     const pre = await preflight(actor, quotationId, key, action, expected);
     if ('replay' in pre) return pre.replay;
     const { state } = pre;
@@ -126,7 +136,7 @@ async function submitOrAmend(
 
     let result: { dto: VendorQuotationDto; quote: LockedQuotation };
     try {
-      result = await withTx((tx) => writeSubmission(tx, { actor, quotationId, action, state, expected, priced, notes, key }));
+      result = await withTx((tx) => writeSubmission(tx, { actor, quotationId, action, expected, priced, notes, key }));
     } catch (error) {
       if (action === 'AMEND') await restartIfPending(actor.vendorId, quotationId);
       if (error instanceof IdempotentReplay) return currentDto(actor.vendorId, quotationId);
@@ -171,7 +181,7 @@ export async function withdrawQuote(
   assertQuotationId(quotationId);
   await ensureSchema();
 
-  return withQuoteLock(quotationId, async () => {
+  return withLocksFor(actor, quotationId, async () => {
     const pre = await preflight(actor, quotationId, key, 'WITHDRAW', expected);
     if ('replay' in pre) return pre.replay;
     await cancelOpenApproval(actor, quotationId, `Withdrawn by vendor ${actor.displayName}`);
@@ -179,7 +189,7 @@ export async function withdrawQuote(
     let dto: VendorQuotationDto;
     try {
       dto = await withTx(async (tx) => {
-        const { quote, job } = await lockRows(tx, actor, quotationId, pre.state);
+        const quote = await lockQuote(tx, actor, quotationId);
         guardState(quote, 'WITHDRAW', expected);
         const updated = await markWithdrawn(tx, { quotationId, vendorId: actor.vendorId, revision: expected });
         if (updated !== 1) throw new VendorQuoteError(MSG.changed, 409);
@@ -187,7 +197,9 @@ export async function withdrawQuote(
           quotationId, revision: expected + 1, action: 'WITHDRAW', snapshot: { reason },
           vendorUserId: actor.vendorUserId, key,
         });
-        if (job) await resetJobFromAdditionalQuote(tx, actor.vendorId, job.id);
+        if (quote.kind === 'SUPPLEMENTARY') {
+          await resetJobFromAdditionalQuote(tx, actor.vendorId, quote.workshopJobId); // job row last
+        }
         const out = await readVendorQuotation(txExec(tx), actor.vendorId, quotationId);
         if (!out) throw new Error(`quotation ${quotationId} unreadable after WITHDRAW`);
         return out;
@@ -214,8 +226,7 @@ export async function saveDraft(
 
   return withQuoteLock(quotationId, () =>
     withTx(async (tx) => {
-      const quote = await lockQuotationForVendor(tx, actor.vendorId, quotationId);
-      if (!quote) throw new VendorQuoteError(MSG.notFound, 404);
+      const quote = await lockQuote(tx, actor, quotationId);
       guardState(quote, 'SAVE_DRAFT', expected);
       const updated = await saveDraftJson(tx, { quotationId, vendorId: actor.vendorId, revision: expected, json });
       if (updated !== 1) throw new VendorQuoteError(MSG.changed, 409);
