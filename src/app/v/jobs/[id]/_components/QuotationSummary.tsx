@@ -18,7 +18,7 @@ function keyedLines(lines: VendorLineDto[]): { key: string; line: VendorLineDto 
 const TYPE_LABEL: Readonly<Record<string, string>> = { material: 'Part', labor: 'Labour', service: 'Service', other: 'Other' };
 
 /** Read-only view of a quotation (decided quotes, and PENDING outside amend mode). */
-export default function QuotationSummary({ quotation }: { quotation: VendorQuotationDto | null }) {
+export default function QuotationSummary({ quotation, title = 'Quotation' }: { quotation: VendorQuotationDto | null; title?: string }) {
   if (!quotation) {
     return (
       <p className="text-mobile-support text-neutral-600">No quotation has been released for this job yet.</p>
@@ -28,7 +28,7 @@ export default function QuotationSummary({ quotation }: { quotation: VendorQuota
     <div className={`${styles.ledgerSheet} overflow-hidden`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-6">
         <div>
-          <h2 className="font-display text-xl font-medium text-charcoal">Quotation</h2>
+          <h2 className="font-display text-xl font-medium text-charcoal">{title}</h2>
           <p className="font-mono text-mobile-label tabular-nums text-neutral-600">
             {quotation.ref} · r{quotation.revision}
           </p>

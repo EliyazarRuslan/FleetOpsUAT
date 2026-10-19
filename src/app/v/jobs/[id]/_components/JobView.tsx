@@ -7,7 +7,8 @@ import type { VendorJobDetail } from '../../../_lib/types';
 import { useVendorGate } from '../../../_lib/useVendorGate';
 import CcrNotes from './CcrNotes';
 import PhotoStrip from './PhotoStrip';
-import QuoteEditorSlot from './quote-editor/QuoteEditorSlot';
+import { jobStateOf } from '../_lib/jobState';
+import JobQuotes from './JobQuotes';
 import Timeline from './Timeline';
 import VehiclePanel from './VehiclePanel';
 
@@ -45,14 +46,12 @@ export default function JobView({ id }: { id: string }) {
 }
 
 function JobBody({ id, job }: { id: string; job: VendorJobDetail }) {
-  const latest = job.quotations.length > 0 ? job.quotations[job.quotations.length - 1] : null;
+  const { original } = jobStateOf(job);
   return (
     <>
-      <VehiclePanel job={job} quotation={latest} />
+      <VehiclePanel job={job} quotation={original} />
       {/* Full width: the editor needs the room for its line grid + side totals card. */}
-      <div data-slot="quote-editor">
-        <QuoteEditorSlot jobId={id} quotation={latest} />
-      </div>
+      <JobQuotes jobId={id} job={job} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">
           <CcrNotes job={job} />

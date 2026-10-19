@@ -6,7 +6,7 @@ import { MAX_LINES } from '@/lib/vendorPortal/totals';
 import type { VendorQuotationDto } from '../../../../_lib/types';
 import {
   blankLine, editorTotals, firstErrorFieldId, hasErrors, initialLines, lineErrors, moveLine, sendBlocker, toSubmitLines, updateLine,
-  type EditMode, type EditorLine,
+  MODE_COPY, type EditMode, type EditorLine,
 } from './editorModel';
 import LineRow, { LineHeader } from './LineRow';
 import ReviewSheet from './ReviewSheet';
@@ -108,14 +108,15 @@ export default function QuoteEditor({ jobId, quotation, mode, templates, onReloa
     );
   }
 
-  const sendLabel = mode === 'amend' ? 'Review amendment' : 'Review & send';
+  const sendLabel = MODE_COPY[mode].review;
   const shown = (i: number) => (attempted ? errors[i] : visibleErrors(lines[i], errors[i]));
 
   return (
     <section aria-labelledby="editor-heading" className="@container flex flex-col gap-4">
       {conflict && <ConflictBanner message={conflict} onReload={onReload} />}
       <div className="flex flex-col gap-4">
-        <div className="rounded-lg border border-warm-border bg-surface-raised px-4 pb-2 pt-5 shadow-[var(--shadow-card)] sm:px-5">
+        {/* Focused/scrolled-to controls stop above the sticky totals bar (≈ its height). */}
+        <div className="rounded-lg border border-warm-border bg-surface-raised px-4 pb-2 pt-5 shadow-[var(--shadow-card)] sm:px-5 [&_:is(input,button)]:scroll-mb-56 @3xl:[&_:is(input,button)]:scroll-mb-32">
           <EditorHeading
             mode={mode}
             quotation={quotation}
@@ -147,7 +148,7 @@ export default function QuoteEditor({ jobId, quotation, mode, templates, onReloa
             </button>
             {onCancel && (
               <button type="button" className="h-11 px-2 text-mobile-support font-semibold text-neutral-600 underline-offset-4 hover:text-charcoal hover:underline focus-visible:outline-2 focus-visible:outline-charcoal" onClick={onCancel}>
-                Cancel amendment
+                Cancel
               </button>
             )}
           </div>
@@ -197,10 +198,10 @@ function EditorHeading({ mode, quotation, lineCount, draft, problem }: EditorHea
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="editor-heading" className="font-display text-xl font-medium text-charcoal">
-            {mode === 'amend' ? 'Amend your quote' : 'Write your quote'}
+            {MODE_COPY[mode].heading}
           </h2>
           <p className="font-mono text-mobile-label tabular-nums text-neutral-600">
-            {quotation.ref} · r{quotation.revision} · {lineCount}/{MAX_LINES} lines
+            {mode === 'supplementary' ? quotation.ref : `${quotation.ref} · r${quotation.revision}`} · {lineCount}/{MAX_LINES} lines
           </p>
         </div>
         {mode === 'submit' ? <SaveStatus status={draft} /> : <p className="text-mobile-label text-neutral-500">Not sent until you confirm</p>}

@@ -6,9 +6,10 @@ import { vendorApi } from '@/lib/vendorPortal/client';
 import type { VendorLine } from '@/lib/vendorPortal/totals';
 import { useVendorMutation } from '@/lib/vendorPortal/useVendorMutation';
 import type { VendorQuotationDto } from '../../../../_lib/types';
+import { MODE_COPY, type EditMode } from './editorModel';
 
 export interface SendVars {
-  action: 'submit' | 'amend';
+  action: EditMode;
   lines: VendorLine[];
   expectedRevision: number;
   notes?: string;
@@ -19,28 +20,41 @@ export interface WithdrawVars {
   reason?: string;
 }
 
-/** Submit / amend / withdraw — one Idempotency-Key per intent, reused on retry. */
-export function useQuoteActions(jobId: string, quotationId: number) {
+/** Everything the vendor changes on a job refreshes the job, the lists and the KPIs. */
+export function useRefreshJob(jobId: string) {
   const queryClient = useQueryClient();
-  const path = `/api/vendor/quotations/${quotationId}`;
-  const refresh = () =>
+  return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['vendor', 'job', jobId] }),
       queryClient.invalidateQueries({ queryKey: ['vendor', 'kpis'] }),
       queryClient.invalidateQueries({ queryKey: ['vendor', 'jobs'] }),
     ]);
+}
+
+function sendQuote(jobId: string, quotationId: number, vars: SendVars, idempotencyKey: string) {
+  if (vars.action === 'supplementary') {
+    return vendorApi.send<VendorQuotationDto>(
+      'POST', `/api/vendor/jobs/${encodeURIComponent(jobId)}/supplementary`, { lines: vars.lines, notes: vars.notes }, { idempotencyKey },
+    );
+  }
+  return vendorApi.send<VendorQuotationDto>('PATCH', `/api/vendor/quotations/${quotationId}`, vars, { idempotencyKey });
+}
+
+/** Submit / amend / supplementary / withdraw — one Idempotency-Key per intent, reused on retry. */
+export function useQuoteActions(jobId: string, quotationId: number) {
+  const refresh = useRefreshJob(jobId);
 
   const send = useVendorMutation<VendorQuotationDto, SendVars>({
-    mutationFn: (vars, { idempotencyKey }) => vendorApi.send<VendorQuotationDto>('PATCH', path, vars, { idempotencyKey }),
+    mutationFn: (vars, { idempotencyKey }) => sendQuote(jobId, quotationId, vars, idempotencyKey),
     onSuccess: async (_dto, vars) => {
-      toast.success(vars.action === 'amend' ? 'Amended quote sent to Goldbell' : 'Quote sent to Goldbell');
+      toast.success(MODE_COPY[vars.action].toast);
       await refresh();
     },
   });
 
   const withdraw = useVendorMutation<VendorQuotationDto, WithdrawVars>({
     mutationFn: (vars, { idempotencyKey }) =>
-      vendorApi.send<VendorQuotationDto>('PATCH', path, { action: 'withdraw', ...vars }, { idempotencyKey }),
+      vendorApi.send<VendorQuotationDto>('PATCH', `/api/vendor/quotations/${quotationId}`, { action: 'withdraw', ...vars }, { idempotencyKey }),
     onSuccess: async () => {
       toast.success('Quote withdrawn');
       await refresh();

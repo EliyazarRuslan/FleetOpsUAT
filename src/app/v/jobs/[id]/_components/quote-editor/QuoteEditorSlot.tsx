@@ -1,37 +1,39 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { vendorApi } from '@/lib/vendorPortal/client';
 import type { VendorQuotationDto } from '../../../../_lib/types';
 import QuotationSummary from '../QuotationSummary';
 import { editModeFor } from './editorModel';
 import QuoteEditor from './QuoteEditor';
 import { useQuoteActions } from './useQuoteActions';
-
-const TEMPLATES_STALE_MS = 5 * 60_000;
+import { useTemplates } from './useTemplates';
 
 /**
  * Decides what the quote region shows: the editor (submit / amend), or the
  * read-only quote with Amend + Withdraw while it waits on Goldbell, or just
  * the read-only quote once decided.
  */
-export default function QuoteEditorSlot({ jobId, quotation }: { jobId: string; quotation: VendorQuotationDto | null }) {
+interface QuoteEditorSlotProps {
+  jobId: string;
+  quotation: VendorQuotationDto | null;
+  /** "Quotation" for the original, "Additional quote" for a supplementary. */
+  title?: string;
+  /** Job is closed: never offer editing. */
+  readOnly?: boolean;
+}
+
+export default function QuoteEditorSlot({ jobId, quotation, title, readOnly = false }: QuoteEditorSlotProps) {
   const queryClient = useQueryClient();
   const [amending, setAmending] = useState(false);
   const [reloads, setReloads] = useState(0);
-  const mode = quotation ? editModeFor(quotation.status) : null;
+  const mode = quotation && !readOnly ? editModeFor(quotation.status) : null;
   const editing = mode === 'submit' || (mode === 'amend' && amending);
 
-  const templates = useQuery({
-    queryKey: ['vendor', 'templates'],
-    queryFn: ({ signal }) => vendorApi.get<string[]>('/api/vendor/templates', signal),
-    staleTime: TEMPLATES_STALE_MS,
-    enabled: editing,
-  });
+  const templates = useTemplates(editing);
 
-  if (!quotation || !mode) return <QuotationSummary quotation={quotation} />;
+  if (!quotation || !mode) return <QuotationSummary quotation={quotation} title={title} />;
 
   const reload = () => {
     setAmending(false);
@@ -54,23 +56,30 @@ export default function QuoteEditorSlot({ jobId, quotation }: { jobId: string; q
           jobId={jobId}
           quotation={quotation}
           mode={mode}
-          templates={templates.data ?? []}
+          templates={templates}
           onReload={reload}
           onCancel={mode === 'amend' ? () => setAmending(false) : undefined}
         />
       ) : (
-        <PendingQuote jobId={jobId} quotation={quotation} onAmend={() => setAmending(true)} />
+        <PendingQuote jobId={jobId} quotation={quotation} title={title} onAmend={() => setAmending(true)} />
       )}
     </div>
   );
 }
 
-function PendingQuote({ jobId, quotation, onAmend }: { jobId: string; quotation: VendorQuotationDto; onAmend: () => void }) {
+interface PendingQuoteProps {
+  jobId: string;
+  quotation: VendorQuotationDto;
+  title?: string;
+  onAmend: () => void;
+}
+
+function PendingQuote({ jobId, quotation, title, onAmend }: PendingQuoteProps) {
   const [confirming, setConfirming] = useState(false);
   const { withdraw } = useQuoteActions(jobId, quotation.id);
   return (
     <>
-      <QuotationSummary quotation={quotation} />
+      <QuotationSummary quotation={quotation} title={title} />
       <div className="flex flex-wrap gap-3">
         <button
           type="button"

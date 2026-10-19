@@ -160,10 +160,26 @@ export function moveLine(lines: readonly EditorLine[], index: number, delta: -1 
 export const updateLine = (lines: readonly EditorLine[], id: string, patch: Partial<Omit<EditorLine, 'id'>>) =>
   lines.map((l) => (l.id === id ? { ...l, ...patch } : l));
 
-export type EditMode = 'submit' | 'amend';
+export type EditMode = 'submit' | 'amend' | 'supplementary';
+
+/** Wording per edit mode (heading, review button, send verb, success toast). */
+export const MODE_COPY: Readonly<Record<EditMode, { heading: string; review: string; verb: string; toast: string }>> = {
+  submit: { heading: 'Write your quote', review: 'Review & send', verb: 'Send quote', toast: 'Quote sent to Goldbell' },
+  amend: { heading: 'Amend your quote', review: 'Review amendment', verb: 'Send amended quote', toast: 'Amended quote sent to Goldbell' },
+  supplementary: {
+    heading: 'Write an additional quote', review: 'Review additional quote', verb: 'Send additional quote', toast: 'Additional quote sent to Goldbell',
+  },
+};
+
+/** Placeholder quotation for a brand-new supplementary quote (no server row yet). */
+export const NEW_SUPPLEMENTARY: VendorQuotationDto = {
+  id: 0, ref: 'New additional quote', kind: 'SUPPLEMENTARY', status: 'AWAITING_VENDOR', statusLabel: 'Not sent', revision: 0,
+  subtotal: 0, taxAmount: 0, totalAmount: 0, rejectionReason: null, submittedAt: null, authorisedAt: null,
+  estimatedReadyAt: null, lines: [], draft: null,
+};
 
 /** Which edit the status allows: submit (fresh/rejected/withdrawn), amend (pending), or none. */
-export function editModeFor(status: string): EditMode | null {
+export function editModeFor(status: string): 'submit' | 'amend' | null {
   if (canVendor('SUBMIT', status)) return 'submit';
   if (canVendor('AMEND', status)) return 'amend';
   return null;

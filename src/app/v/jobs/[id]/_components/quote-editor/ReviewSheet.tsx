@@ -5,7 +5,7 @@ import Dialog from '@/components/ui/Dialog';
 import { fmtMoney } from '@/lib/format/number';
 import { LINE_TYPE_LABELS, priceLines, type VendorLine } from '@/lib/vendorPortal/totals';
 import { FormAlert, SubmitButton } from '../../../../_components/FormControls';
-import { MAX_NOTES, type EditMode } from './editorModel';
+import { MAX_NOTES, MODE_COPY, type EditMode } from './editorModel';
 
 interface ReviewSheetProps {
   open: boolean;
@@ -23,7 +23,7 @@ export default function ReviewSheet({ open, mode, lines, pending, error, onClose
   const notesId = useId();
   const [notes, setNotes] = useState('');
   const totals = priceLines(lines);
-  const verb = mode === 'amend' ? 'Send amended quote' : 'Send quote';
+  const verb = MODE_COPY[mode].verb;
 
   return (
     <Dialog isOpen={open} onClose={onClose} variant="sheet-bottom" size="lg" ariaLabelledBy={titleId} blockBackdropClose={pending}>
