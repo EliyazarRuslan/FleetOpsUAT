@@ -1,0 +1,123 @@
+// SQL steps of releasing a workshop job to its vendor (Task 2.8). Every
+// function runs on the caller's transaction; every value is a bound parameter.
+import { sql } from '@/lib/db';
+import { generateQuotationRef } from '@/lib/vendorPortal/ref';
+
+type Row = Record<string, unknown>;
+
+export interface LockedWorkshopJob {
+  id: string;
+  vendorId: string | null;
+  workshopName: string | null;
+  workOrderNumber: string | null;
+  vehicleNumber: string | null;
+  customerName: string | null;
+}
+
+export interface OpenOriginalQuotation {
+  id: number;
+  status: string;
+  vendorId: string | null;
+}
+
+export interface WorkshopVendorRow {
+  id: string;
+  name: string;
+}
+
+const strOrNull = (v: unknown): string | null => (v == null || String(v).trim() === '' ? null : String(v));
+
+/** Lock the workshop_jobs row for the rest of the transaction; null when missing. */
+export async function lockWorkshopJob(tx: sql.Transaction, workshopJobId: string): Promise<LockedWorkshopJob | null> {
+  const r = await new sql.Request(tx)
+    .input('id', sql.NVarChar(100), workshopJobId)
+    .query(`
+      SELECT wj.id, wj.vendor_id, wj.workshop_name, wj.work_order_number, v.vehicle_number, v.customer_name
+      FROM workshop_jobs wj WITH (UPDLOCK, HOLDLOCK)
+      LEFT JOIN vehicles v ON v.id = wj.vehicle_id
+      WHERE wj.id = @id
+    `);
+  const row = (r.recordset as Row[] | undefined)?.[0];
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    vendorId: strOrNull(row.vendor_id),
+    workshopName: strOrNull(row.workshop_name),
+    workOrderNumber: strOrNull(row.work_order_number),
+    vehicleNumber: strOrNull(row.vehicle_number),
+    customerName: strOrNull(row.customer_name),
+  };
+}
+
+/** The job's live (non-WITHDRAWN) ORIGINAL quotation, locked; null when none. */
+export async function findOpenOriginal(tx: sql.Transaction, workshopJobId: string): Promise<OpenOriginalQuotation | null> {
+  const r = await new sql.Request(tx)
+    .input('jobId', sql.NVarChar(100), workshopJobId)
+    .query(`
+      SELECT TOP 1 q.id, q.status, q.vendor_id
+      FROM quotations q WITH (UPDLOCK, HOLDLOCK)
+      WHERE q.workshop_job_id = @jobId AND q.kind = 'ORIGINAL' AND q.status <> 'WITHDRAWN'
+      ORDER BY q.id DESC
+    `);
+  const row = (r.recordset as Row[] | undefined)?.[0];
+  if (!row) return null;
+  return { id: Number(row.id), status: String(row.status), vendorId: strOrNull(row.vendor_id) };
+}
+
+export async function activeWorkshopVendors(tx: sql.Transaction): Promise<WorkshopVendorRow[]> {
+  const r = await new sql.Request(tx).query(
+    `SELECT id, name FROM fc_vendors WHERE active = 1 AND vendor_type = 'WORKSHOP'`,
+  );
+  return ((r.recordset as Row[] | undefined) ?? []).map((row) => ({ id: String(row.id), name: String(row.name ?? '') }));
+}
+
+export async function setJobVendor(tx: sql.Transaction, workshopJobId: string, vendorId: string): Promise<void> {
+  await new sql.Request(tx)
+    .input('id', sql.NVarChar(100), workshopJobId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .query('UPDATE workshop_jobs SET vendor_id = @vendorId, updated_at = GETDATE() WHERE id = @id');
+}
+
+export async function setQuotationVendor(tx: sql.Transaction, quotationId: number, vendorId: string): Promise<void> {
+  await new sql.Request(tx)
+    .input('id', sql.Int, quotationId)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .query(`UPDATE quotations SET vendor_id = @vendorId, updated_at = GETDATE() WHERE id = @id AND status = 'AWAITING_VENDOR'`);
+}
+
+/**
+ * Empty AWAITING_VENDOR ORIGINAL quotation (no lines, totals 0). Column set
+ * mirrors insertQuotation (src/server/workshopQuotations.ts): wo_num ≤30 and
+ * vehicle_regno ≤20 chars; created_by = the releaser (nullable).
+ */
+export async function insertAwaitingQuotation(
+  tx: sql.Transaction,
+  job: LockedWorkshopJob,
+  vendorId: string,
+  releasedBy: number | null,
+): Promise<number> {
+  const r = await new sql.Request(tx)
+    .input('ref', sql.VarChar(30), generateQuotationRef())
+    .input('jobId', sql.NVarChar(100), job.id)
+    .input('woNum', sql.VarChar(30), job.workOrderNumber ? job.workOrderNumber.slice(0, 30) : null)
+    .input('regno', sql.VarChar(20), job.vehicleNumber ? job.vehicleNumber.slice(0, 20) : null)
+    .input('customer', sql.NVarChar(200), job.customerName ? job.customerName.slice(0, 200) : null)
+    .input('vendorId', sql.NVarChar(100), vendorId)
+    .input('releasedBy', sql.Int, releasedBy)
+    .query(`
+      INSERT INTO quotations (
+        quotation_ref, workshop_job_id, wo_num, vehicle_regno, customer_name,
+        subtotal, tax_amount, total_amount, status, created_by, created_at, updated_at,
+        vendor_id, kind, revision, released_by, released_at
+      )
+      OUTPUT INSERTED.id
+      VALUES (
+        @ref, @jobId, @woNum, @regno, @customer,
+        0, 0, 0, 'AWAITING_VENDOR', @releasedBy, GETDATE(), GETDATE(),
+        @vendorId, 'ORIGINAL', 1, @releasedBy, GETDATE()
+      )
+    `);
+  const id = Number((r.recordset as Row[] | undefined)?.[0]?.id);
+  if (!Number.isInteger(id) || id <= 0) throw new Error('Quotation insert returned no id');
+  return id;
+}

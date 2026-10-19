@@ -15,7 +15,12 @@ const m = vi.hoisted(() => ({
   resolveVisitEligibility: vi.fn(),
   recordJobAction: vi.fn(),
   earlyJobPaysForReport: vi.fn(),
+  releaseToVendor: vi.fn(),
+  getLinkedWebAccount: vi.fn(),
 }));
+
+vi.mock('@/server/vendorPortal/release', () => ({ releaseToVendor: m.releaseToVendor }));
+vi.mock('@/server/sessionAccount', () => ({ getLinkedWebAccount: m.getLinkedWebAccount }));
 
 vi.mock('@/server/claims/visitEligibility', () => ({ resolveVisitEligibility: m.resolveVisitEligibility }));
 vi.mock('@/server/claims/earlyJobReport', () => ({ earlyJobPaysForReport: m.earlyJobPaysForReport }));
@@ -112,6 +117,8 @@ beforeEach(() => {
   m.getPool.mockResolvedValue(makePool());
   m.commit.mockResolvedValue(undefined);
   m.rollback.mockResolvedValue(undefined);
+  m.releaseToVendor.mockResolvedValue({ kind: 'RELEASED', quotationId: 1, vendorId: 'v-1' });
+  m.getLinkedWebAccount.mockResolvedValue({ id: 42 });
 });
 
 describe('POST /api/mobile/detailing-reports', () => {
@@ -233,6 +240,55 @@ describe('POST /api/mobile/detailing-reports', () => {
         }),
       ]);
       expect(m.commit.mock.invocationCallOrder[0]).toBeLessThan(m.recordJobAction.mock.invocationCallOrder.at(-1) ?? 0);
+    });
+
+    describe('vendor portal release (Task 2.8)', () => {
+      const flush = () => new Promise((r) => setTimeout(r, 0));
+
+      it('releases a "Sent to workshop" job to its vendor after commit, as the CCR\'s linked web account', async () => {
+        const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' }));
+        expect(res.status).toBe(200);
+        await flush();
+        expect(m.getLinkedWebAccount).toHaveBeenCalledWith('ravi@goldbellcorp.com');
+        expect(m.releaseToVendor).toHaveBeenCalledOnce();
+        expect(m.releaseToVendor).toHaveBeenCalledWith({ detailingJobId: 'job-1', workshopName: 'MV Changi', releasedBy: 42 });
+        expect(m.commit.mock.invocationCallOrder[0]).toBeLessThan(m.getLinkedWebAccount.mock.invocationCallOrder[0]);
+      });
+
+      it('releases with a null releaser when the CCR has no linked web account', async () => {
+        m.getLinkedWebAccount.mockResolvedValueOnce(null);
+        await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' }));
+        await flush();
+        expect(m.releaseToVendor).toHaveBeenCalledWith(expect.objectContaining({ releasedBy: null }));
+      });
+
+      it.each([['RETURNED', {}], ['OUTSOURCED', { towVendor: 'ABC Towing' }], ['none', {}]])(
+        'does not release for outcome %s', async (outcome, extra) => {
+          const body = outcome === 'none' ? PAYLOAD : { ...PAYLOAD, vehicleOutcome: outcome, ...extra };
+          expect((await POST(reportReq(body))).status).toBe(200);
+          await flush();
+          expect(m.releaseToVendor).not.toHaveBeenCalled();
+        },
+      );
+
+      it('does not release when the submit rolls back', async () => {
+        m.commit.mockRejectedValueOnce(new Error('commit failed'));
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect((await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' }))).status).toBe(500);
+        await flush();
+        expect(m.releaseToVendor).not.toHaveBeenCalled();
+        spy.mockRestore();
+      });
+
+      it('swallows and logs a release failure — the report still succeeds', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        m.releaseToVendor.mockRejectedValueOnce(new Error('vendor db down'));
+        const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' }));
+        expect(res.status).toBe(200);
+        await flush();
+        expect(spy).toHaveBeenCalledWith('[vendor-portal] release failed:', expect.any(Error));
+        spy.mockRestore();
+      });
     });
 
     it('records the vendor for Outsourced and no destination for Fixed on site', async () => {

@@ -10,6 +10,7 @@ import { recordFailedVisit, newFailureEntries } from '@/server/claims/failedVisi
 import { requirePrincipalAction } from '@/server/accessControl';
 import { filterEditableFields, canEditField, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
+import { releaseToVendor } from '@/server/vendorPortal/release';
 import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos } from '@/lib/detailingChecklist';
@@ -1076,6 +1077,16 @@ export async function PATCH(request: NextRequest) {
         // Non-critical — don't fail the PATCH if workshop sync fails
         console.error('[detailing PATCH] workshop sync failed:', syncErr);
       }
+    }
+
+    // Vendor portal (Task 2.8): a job moved to WORKSHOP is released to its
+    // workshop vendor. Fire-and-forget — never fails the save.
+    if (String(fields.status ?? '').toUpperCase() === 'WORKSHOP') {
+      releaseToVendor({
+        detailingJobId: id,
+        workshopName: typeof fields.sendToWorkshop === 'string' && fields.sendToWorkshop.trim() ? fields.sendToWorkshop : null,
+        releasedBy: user.userId,
+      }).catch((err) => console.error('[vendor-portal] release failed:', err));
     }
 
     if (EARLY_JOB_FIELDS.some((k) => k in fields)) {
