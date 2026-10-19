@@ -9,7 +9,7 @@ import { getPool } from '@/lib/db';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/client-ip';
 import { isPasswordTooLong } from '@/lib/vendorPortal/password';
-import { assertSameOrigin, portalDisabled, requireJson, vendorJson } from '@/server/vendorPortal/guard';
+import { assertSameOrigin, isLocked, lockedResponse, portalDisabled, requireJson, vendorJson } from '@/server/vendorPortal/guard';
 import { signVendorToken, setVendorCookie, vendorPortalEnabled } from '@/server/vendorPortal/session';
 import {
   DUMMY_HASH, findVendorUserForLogin, normaliseUsername, recordLoginFailure, recordLoginSuccess,
@@ -24,9 +24,6 @@ const loginSchema = z.object({
 
 const GENERIC = { success: false, error: 'Invalid username or password' } as const;
 const invalidCredentials = () => vendorJson(GENERIC, { status: 401 });
-
-const sgtTime = (d: Date) =>
-  d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore' });
 
 async function rateLimited(ip: string, username: string) {
   for (const key of [`vendor-login:ip:${ip}`, `vendor-login:user:${username}`]) {
@@ -43,13 +40,7 @@ async function rateLimited(ip: string, username: string) {
 
 async function decide(pool: Awaited<ReturnType<typeof getPool>>, user: VendorLoginUser | null, ok: boolean) {
   if (!user || !user.active) return invalidCredentials();
-  if (user.lockedUntil && new Date(user.lockedUntil).getTime() > Date.now()) {
-    if (!ok) return invalidCredentials();
-    return vendorJson(
-      { success: false, error: `Account locked — try again after ${sgtTime(new Date(user.lockedUntil))}` },
-      { status: 423 },
-    );
-  }
+  if (isLocked(user.lockedUntil)) return ok ? lockedResponse(user.lockedUntil) : invalidCredentials();
   if (!ok) {
     await recordLoginFailure(pool, user.id);
     await auditVendor('VENDOR_LOGIN_FAIL', user, 'Vendor login failed: wrong password');

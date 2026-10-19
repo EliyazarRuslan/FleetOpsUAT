@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs';
 import { getPool } from '@/lib/db';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { isPasswordTooLong, passwordProblems } from '@/lib/vendorPortal/password';
-import { requireJson, requireVendor, vendorJson } from '@/server/vendorPortal/guard';
+import { isLocked, lockedResponse, requireJson, requireVendor, vendorJson } from '@/server/vendorPortal/guard';
 import { setVendorCookie, signVendorToken, type VendorPrincipal } from '@/server/vendorPortal/session';
 import {
   VendorUserError, changeOwnPassword, findVendorUserForLogin, recordLoginFailure,
@@ -25,12 +25,14 @@ async function change(principal: VendorPrincipal, current: string, next: string)
   const pool = await getPool();
   const user = await findVendorUserForLogin(pool, principal.username);
   if (!user || !user.active || user.id !== principal.vendorUserId) return fail('Not signed in', 401);
-  if (user.lockedUntil && new Date(user.lockedUntil).getTime() > Date.now()) {
-    return fail('Account locked — try again later', 423);
-  }
-  const ok = !isPasswordTooLong(current) && (await bcrypt.compare(current, user.passwordHash));
+  // Too long can never match (bcrypt truncates at 72 bytes): incorrect, no compare, no failure count.
+  if (isPasswordTooLong(current)) return fail('Current password is incorrect');
+  const ok = await bcrypt.compare(current, user.passwordHash);
+  // As at login, the lock is only revealed to someone who proves the password.
+  if (isLocked(user.lockedUntil)) return ok ? lockedResponse(user.lockedUntil) : fail('Current password is incorrect');
   if (!ok) {
     await recordLoginFailure(pool, user.id);
+    await auditVendor('VENDOR_PASSWORD_CHANGE_FAIL', user, 'Vendor password change failed: wrong current password');
     return fail('Current password is incorrect');
   }
   if (next === current) return fail('Choose a new password');

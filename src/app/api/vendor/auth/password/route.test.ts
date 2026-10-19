@@ -61,6 +61,38 @@ describe('POST /api/vendor/auth/password', () => {
     expect(m.change).not.toHaveBeenCalled();
   });
 
+  it('wrong current password audits VENDOR_PASSWORD_CHANGE_FAIL', async () => {
+    m.compare.mockResolvedValue(false);
+    await POST(req({ current: 'wrong-one', next: STRONG }));
+    expect(m.audit).toHaveBeenCalledWith(expect.objectContaining({ fieldName: 'VENDOR_PASSWORD_CHANGE_FAIL', recordId: 'u1' }));
+  });
+
+  it('too-long current password → 400 without bcrypt or a failure count', async () => {
+    const res = await POST(req({ current: 'x'.repeat(73), next: STRONG }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Current password is incorrect');
+    expect(m.compare).not.toHaveBeenCalled();
+    expect(m.fail).not.toHaveBeenCalled();
+  });
+
+  it('locked + wrong current → 400 incorrect, lock not revealed, no failure recorded', async () => {
+    m.find.mockReset().mockResolvedValue({ ...user(1), lockedUntil: new Date(Date.now() + 600_000) });
+    m.compare.mockResolvedValue(false);
+    const res = await POST(req({ current: 'wrong-one', next: STRONG }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Current password is incorrect');
+    expect(m.compare).toHaveBeenCalledTimes(1);
+    expect(m.fail).not.toHaveBeenCalled();
+  });
+
+  it('locked + correct current → 423 with the SGT unlock time, no change', async () => {
+    m.find.mockReset().mockResolvedValue({ ...user(1), lockedUntil: new Date('2099-01-01T06:45:00Z') });
+    const res = await POST(req({ current: 'old-password-1', next: STRONG }));
+    expect(res.status).toBe(423);
+    expect((await res.json()).error).toBe('Account locked — try again after 14:45');
+    expect(m.change).not.toHaveBeenCalled();
+  });
+
   it('reusing the current password → 400', async () => {
     const res = await POST(req({ current: STRONG, next: STRONG }));
     expect(res.status).toBe(400);

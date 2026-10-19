@@ -4,7 +4,8 @@
 // to CREATE/UPDATE/DELETE.
 import { logAudit } from '@/server/audit';
 
-export type VendorAuditEvent = 'VENDOR_LOGIN' | 'VENDOR_LOGIN_FAIL' | 'VENDOR_LOGOUT' | 'VENDOR_PASSWORD_CHANGE';
+export type VendorAuditEvent = 'VENDOR_LOGIN' | 'VENDOR_LOGIN_FAIL' | 'VENDOR_LOGOUT' | 'VENDOR_PASSWORD_CHANGE'
+  | 'VENDOR_PASSWORD_CHANGE_FAIL';
 
 export function auditVendor(
   event: VendorAuditEvent,

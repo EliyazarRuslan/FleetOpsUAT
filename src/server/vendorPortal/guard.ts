@@ -39,9 +39,20 @@ export function assertSameOrigin(req: Pick<NextRequest, 'method' | 'headers'>): 
 export function requireJson(req: Pick<NextRequest, 'method' | 'headers'>): NextResponse | null {
   if (!MUTATING.has(req.method)) return null;
   const type = req.headers.get('content-type')?.trim().toLowerCase() ?? '';
-  if (type.startsWith('application/json')) return null;
+  const essence = type.split(';')[0].trim();
+  if (essence === 'application/json') return null;
   return vendorJson({ success: false, error: 'Unsupported media type' }, { status: 415 });
 }
+
+export const isLocked = (lockedUntil: Date | null): lockedUntil is Date =>
+  lockedUntil !== null && new Date(lockedUntil).getTime() > Date.now();
+
+const sgtTime = (d: Date) =>
+  d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore' });
+
+/** 423 naming the SGT unlock time — only ever sent to someone who proved the password. */
+export const lockedResponse = (lockedUntil: Date) =>
+  vendorJson({ success: false, error: `Account locked — try again after ${sgtTime(new Date(lockedUntil))}` }, { status: 423 });
 
 export const portalDisabled = () =>
   vendorJson({ success: false, error: 'Vendor portal is not enabled' }, { status: 503 });

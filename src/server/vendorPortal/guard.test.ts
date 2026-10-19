@@ -43,12 +43,26 @@ describe('assertSameOrigin', () => {
   });
 });
 
+describe('assertSameOrigin ports', () => {
+  it('requires a non-default port to match', () => {
+    const origin = 'https://fleet.example:8443';
+    expect(assertSameOrigin(req('POST', { origin, host: 'fleet.example:8443' }))).toBeNull();
+    expect(assertSameOrigin(req('POST', { origin, host: 'fleet.example' }))?.status).toBe(403);
+  });
+});
+
 describe('requireJson / vendorJson', () => {
   it('415s a mutation without a JSON content type', () => {
     expect(requireJson(req('POST', { 'content-type': 'text/plain' }))?.status).toBe(415);
     expect(requireJson(req('POST', {}))?.status).toBe(415);
     expect(requireJson(req('POST', { 'content-type': 'application/json; charset=utf-8' }))).toBeNull();
     expect(requireJson(req('GET', {}))).toBeNull();
+  });
+  it('accepts only the application/json essence, case-insensitive', () => {
+    expect(requireJson(req('POST', { 'content-type': ' Application/JSON ' }))).toBeNull();
+    expect(requireJson(req('POST', { 'content-type': 'application/json;charset=UTF-8' }))).toBeNull();
+    expect(requireJson(req('POST', { 'content-type': 'application/jsonx' }))?.status).toBe(415);
+    expect(requireJson(req('POST', { 'content-type': 'application/json-patch+json' }))?.status).toBe(415);
   });
   it('always sets no-store', () => {
     const res = vendorJson({ ok: 1 }, { status: 201, headers: { 'x-a': 'b' } });
