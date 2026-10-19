@@ -4,9 +4,8 @@
 // transaction only the ORIGINAL quotation row is UPDLOCKed, and the
 // workshop_jobs row is written last.
 import { sql } from '@/lib/db';
-import { generateQuotationRef } from '@/lib/vendorPortal/ref';
-
-type Row = Record<string, unknown>;
+import { rows, strOrNull } from './sqlRows';
+import { QUOTATION_INSERT_COLUMNS, insertedId, quotationHeaderRequest } from './quotationInsert';
 
 export interface WorkshopJobRow {
   id: string;
@@ -28,8 +27,6 @@ export interface WorkshopVendorRow {
   name: string;
 }
 
-const strOrNull = (v: unknown): string | null => (v == null || String(v).trim() === '' ? null : String(v));
-
 /** The workshop job (no row lock — the job app lock serialises writers); null when missing. */
 export async function readWorkshopJob(tx: sql.Transaction, workshopJobId: string): Promise<WorkshopJobRow | null> {
   const r = await new sql.Request(tx)
@@ -40,7 +37,7 @@ export async function readWorkshopJob(tx: sql.Transaction, workshopJobId: string
       LEFT JOIN vehicles v ON v.id = wj.vehicle_id
       WHERE wj.id = @id
     `);
-  const row = (r.recordset as Row[] | undefined)?.[0];
+  const row = rows(r)[0];
   if (!row) return null;
   return {
     id: String(row.id),
@@ -68,7 +65,7 @@ export async function findJobOriginal(tx: sql.Transaction, workshopJobId: string
       WHERE q.workshop_job_id = @jobId AND q.kind = 'ORIGINAL'
       ORDER BY q.id DESC
     `);
-  const id = Number((found.recordset as Row[] | undefined)?.[0]?.id);
+  const id = Number(rows(found)[0]?.id);
   if (!Number.isInteger(id) || id <= 0) return null;
   const r = await new sql.Request(tx)
     .input('id', sql.Int, id)
@@ -77,7 +74,7 @@ export async function findJobOriginal(tx: sql.Transaction, workshopJobId: string
       FROM quotations q WITH (UPDLOCK, ROWLOCK)
       WHERE q.id = @id AND q.kind = 'ORIGINAL'
     `);
-  const row = (r.recordset as Row[] | undefined)?.[0];
+  const row = rows(r)[0];
   if (!row) return null;
   return { id: Number(row.id), status: String(row.status), vendorId: strOrNull(row.vendor_id) };
 }
@@ -86,7 +83,7 @@ export async function activeWorkshopVendors(tx: sql.Transaction): Promise<Worksh
   const r = await new sql.Request(tx).query(
     `SELECT id, name FROM fc_vendors WHERE active = 1 AND vendor_type = 'WORKSHOP'`,
   );
-  return ((r.recordset as Row[] | undefined) ?? []).map((row) => ({ id: String(row.id), name: String(row.name ?? '') }));
+  return rows(r).map((row) => ({ id: String(row.id), name: String(row.name ?? '') }));
 }
 
 export async function setJobVendor(tx: sql.Transaction, workshopJobId: string, vendorId: string): Promise<void> {
@@ -133,39 +130,21 @@ export async function repointWithdrawnOriginal(tx: sql.Transaction, quotationId:
   return r.rowsAffected?.[0] ?? 0;
 }
 
-/**
- * Empty AWAITING_VENDOR ORIGINAL quotation (no lines, totals 0). Column set
- * mirrors insertQuotation (src/server/workshopQuotations.ts): wo_num ≤30 and
- * vehicle_regno ≤20 chars; created_by = the releaser (nullable).
- */
+/** Empty AWAITING_VENDOR ORIGINAL quotation (no lines, totals 0); shared column set: quotationInsert.ts. */
 export async function insertAwaitingQuotation(
   tx: sql.Transaction,
   job: WorkshopJobRow,
   vendorId: string,
   releasedBy: number | null,
 ): Promise<number> {
-  const r = await new sql.Request(tx)
-    .input('ref', sql.VarChar(30), generateQuotationRef())
-    .input('jobId', sql.NVarChar(100), job.id)
-    .input('woNum', sql.VarChar(30), job.workOrderNumber ? job.workOrderNumber.slice(0, 30) : null)
-    .input('regno', sql.VarChar(20), job.vehicleNumber ? job.vehicleNumber.slice(0, 20) : null)
-    .input('customer', sql.NVarChar(200), job.customerName ? job.customerName.slice(0, 200) : null)
-    .input('vendorId', sql.NVarChar(100), vendorId)
-    .input('releasedBy', sql.Int, releasedBy)
-    .query(`
-      INSERT INTO quotations (
-        quotation_ref, workshop_job_id, wo_num, vehicle_regno, customer_name,
-        subtotal, tax_amount, total_amount, status, created_by, created_at, updated_at,
-        vendor_id, kind, revision, released_by, released_at
-      )
-      OUTPUT INSERTED.id
-      VALUES (
-        @ref, @jobId, @woNum, @regno, @customer,
-        0, 0, 0, 'AWAITING_VENDOR', @releasedBy, GETDATE(), GETDATE(),
-        @vendorId, 'ORIGINAL', 1, @releasedBy, GETDATE()
-      )
-    `);
-  const id = Number((r.recordset as Row[] | undefined)?.[0]?.id);
-  if (!Number.isInteger(id) || id <= 0) throw new Error('Quotation insert returned no id');
-  return id;
+  const r = await quotationHeaderRequest(tx, job, vendorId, releasedBy).query(`
+    INSERT INTO quotations (${QUOTATION_INSERT_COLUMNS})
+    OUTPUT INSERTED.id
+    VALUES (
+      @ref, @jobId, @woNum, @regno, @customer,
+      0, 0, 0, 'AWAITING_VENDOR', NULL, @releasedBy, GETDATE(), GETDATE(),
+      @vendorId, 'ORIGINAL', 1, @releasedBy, GETDATE(), NULL
+    )
+  `);
+  return insertedId(r, 'Quotation insert returned no id');
 }

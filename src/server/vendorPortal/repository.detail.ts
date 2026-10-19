@@ -10,7 +10,7 @@ import {
   normalizeWorkshopScopes,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { redactContactInfo, redactNullable } from '@/lib/vendorPortal/redact';
-import { iso, strOrNull } from './repository.jobs';
+import { iso, rows, strOrNull, type Row } from './sqlRows';
 
 export type VendorTimelineKind =
   | 'RELEASED'
@@ -44,8 +44,6 @@ export interface VendorJobDetail {
   approvedSubtotal: number;
   timeline: VendorTimelineEntry[];
 }
-
-type Row = Record<string, unknown>;
 
 /** Tie-break for equal timestamps (the projector stamps APPROVED and
  *  AUTHORISED in the same transaction). */
@@ -199,7 +197,7 @@ export async function getVendorJob(vendorId: string, workshopJobId: string): Pro
       .input('vendorId', sql.NVarChar(100), vendorId)
       .input('jobId', sql.NVarChar(100), workshopJobId);
 
-  const job = ((await scoped().query(JOB_SQL)).recordset as Row[] | undefined)?.[0];
+  const job = rows(await scoped().query(JOB_SQL))[0];
   if (!job) return null;
 
   const [quotes, items, revisions, workflow] = await Promise.all([
@@ -208,9 +206,9 @@ export async function getVendorJob(vendorId: string, workshopJobId: string): Pro
     scoped().query(REVISIONS_SQL),
     scoped().query(WORKFLOW_SQL),
   ]);
-  const quoteRows = (quotes.recordset as Row[]) ?? [];
+  const quoteRows = rows(quotes);
   const itemsByQuote = new Map<number, Row[]>();
-  for (const it of (items.recordset as Row[]) ?? []) {
+  for (const it of rows(items)) {
     const k = Number(it.quotation_id);
     itemsByQuote.set(k, [...(itemsByQuote.get(k) ?? []), it]);
   }
@@ -233,8 +231,8 @@ export async function getVendorJob(vendorId: string, workshopJobId: string): Pro
     approvedSubtotal,
     timeline: buildTimeline({
       quotations: quoteRows,
-      revisions: (revisions.recordset as Row[]) ?? [],
-      workflow: (workflow.recordset as Row[]) ?? [],
+      revisions: rows(revisions),
+      workflow: rows(workflow),
       jobCompletedAt: job.completed_at,
     }),
   };

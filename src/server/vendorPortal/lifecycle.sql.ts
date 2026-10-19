@@ -4,10 +4,9 @@
 // (read-your-writes) or on the read pool (replays).
 import { getReadPool, sql } from '@/lib/db';
 import { toVendorQuotationDto, type VendorQuotationDto } from '@/lib/vendorPortal/dto';
-import { generateQuotationRef } from '@/lib/vendorPortal/ref';
 import type { QuoteTotals } from '@/lib/vendorPortal/totals';
-
-type Row = Record<string, unknown>;
+import { intOrNull, rows, strOrNull } from './sqlRows';
+import { QUOTATION_INSERT_COLUMNS, insertedId, quotationHeaderRequest } from './quotationInsert';
 
 export {
   DEFAULT_LOCK_TIMEOUT_MS, QuoteLockBusy, isLockContention, withAppLocks, withLockGuard, withQuoteJobLock, withQuoteLock,
@@ -22,12 +21,6 @@ export class IdempotentReplay extends Error {
     this.name = 'IdempotentReplay';
   }
 }
-
-const rows = (r: { recordset?: unknown }): Row[] => (r.recordset as Row[] | undefined) ?? [];
-const intOrNull = (v: unknown): number | null => {
-  const n = Number(v);
-  return v == null || !Number.isInteger(n) ? null : n;
-};
 
 export const txExec = (tx: sql.Transaction): Exec => () => new sql.Request(tx);
 export async function readExec(): Promise<Exec> {
@@ -311,14 +304,13 @@ export async function readVendorJob(tx: sql.Transaction, vendorId: string, works
         WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId
       `),
   );
-  const s = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(v));
   return {
     id: String(job.id),
     status: String(job.status ?? '').toUpperCase(),
     createdBy: intOrNull(job.created_by_user_id),
-    workOrderNumber: s(job.work_order_number),
-    vehicleNumber: s(job.vehicle_number),
-    customerName: s(job.customer_name),
+    workOrderNumber: strOrNull(job.work_order_number),
+    vehicleNumber: strOrNull(job.vehicle_number),
+    customerName: strOrNull(job.customer_name),
     quotations: quotes.map((q) => ({
       id: Number(q.id),
       kind: String(q.kind ?? '').toUpperCase(),
@@ -328,39 +320,26 @@ export async function readVendorJob(tx: sql.Transaction, vendorId: string, works
   };
 }
 
-/** New PENDING SUPPLEMENTARY quotation (column set mirrors insertAwaitingQuotation) + its items. The caller flags the job last. */
+/** New PENDING SUPPLEMENTARY quotation (shared column set: quotationInsert.ts) + its items. The caller flags the job last. */
 export async function insertSupplementary(
   tx: sql.Transaction,
   args: { job: VendorJobView; vendorId: string; releasedBy: number | null; priced: QuoteTotals; notes: string | null },
 ): Promise<number> {
-  const { job } = args;
-  const r = await new sql.Request(tx)
-    .input('ref', sql.VarChar(30), generateQuotationRef())
-    .input('jobId', sql.NVarChar(100), job.id)
-    .input('woNum', sql.VarChar(30), job.workOrderNumber ? job.workOrderNumber.slice(0, 30) : null)
-    .input('regno', sql.VarChar(20), job.vehicleNumber ? job.vehicleNumber.slice(0, 20) : null)
-    .input('customer', sql.NVarChar(200), job.customerName ? job.customerName.slice(0, 200) : null)
+  const r = await quotationHeaderRequest(tx, args.job, args.vendorId, args.releasedBy)
     .input('subtotal', sql.Decimal(12, 2), args.priced.subtotal)
     .input('tax', sql.Decimal(12, 2), args.priced.taxAmount)
     .input('total', sql.Decimal(12, 2), args.priced.totalAmount)
     .input('notes', sql.NVarChar(sql.MAX), args.notes)
-    .input('vendorId', sql.NVarChar(100), args.vendorId)
-    .input('releasedBy', sql.Int, args.releasedBy)
     .query(`
-      INSERT INTO quotations (
-        quotation_ref, workshop_job_id, wo_num, vehicle_regno, customer_name,
-        subtotal, tax_amount, total_amount, status, notes, created_by, created_at, updated_at,
-        vendor_id, kind, revision, released_by, submitted_at
-      )
+      INSERT INTO quotations (${QUOTATION_INSERT_COLUMNS})
       OUTPUT INSERTED.id
       VALUES (
         @ref, @jobId, @woNum, @regno, @customer,
         @subtotal, @tax, @total, 'PENDING', @notes, @releasedBy, GETDATE(), GETDATE(),
-        @vendorId, 'SUPPLEMENTARY', 1, @releasedBy, GETDATE()
+        @vendorId, 'SUPPLEMENTARY', 1, @releasedBy, NULL, GETDATE()
       )
     `);
-  const id = Number(rows(r)[0]?.id);
-  if (!Number.isInteger(id) || id <= 0) throw new Error('Supplementary quotation insert returned no id');
+  const id = insertedId(r, 'Supplementary quotation insert returned no id');
   await insertItems(tx, id, args.priced);
   return id;
 }

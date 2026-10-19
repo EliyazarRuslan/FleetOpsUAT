@@ -18,6 +18,7 @@ import {
   repointWithdrawnOriginal, setJobVendor, setQuotationVendor,
 } from './releaseSql';
 import { QuoteLockBusy, isLockContention, jobLockName, withLockGuard, withQuoteJobLock } from './lifecycle.lock';
+import { inWriteTransaction } from './txn';
 
 export { normaliseVendorName, resolveVendorByName } from '@/lib/vendorPortal/vendorName';
 
@@ -36,19 +37,6 @@ export class ReleaseError extends Error {
 }
 
 type TxOutcome = { result: ReleaseResult; notice: VendorReleasedNotice | null };
-
-async function inTransaction(pool: Awaited<ReturnType<typeof getPool>>, work: (tx: sql.Transaction) => Promise<TxOutcome>): Promise<TxOutcome> {
-  const tx = new sql.Transaction(pool);
-  await tx.begin();
-  try {
-    const outcome = await work(tx);
-    await tx.commit();
-    return outcome;
-  } catch (error) {
-    await tx.rollback().catch((rollbackError) => console.error('[vendor-portal] release rollback failed:', rollbackError));
-    throw error;
-  }
-}
 
 /** Post-commit, fire-and-forget; skipped while the portal is switched off. */
 function notifyAfterCommit(notice: VendorReleasedNotice | null): void {
@@ -119,7 +107,7 @@ export async function releaseToVendor(args: {
       if (!workshopJobId) return { result: { kind: 'SKIPPED', reason: synced.reason ?? 'no workshop job' }, notice: null };
       // Same job lock as the vendor supplementary paths: no duplicate ORIGINAL.
       await guard.acquire(jobLockName(workshopJobId));
-      return inTransaction(pool, (tx) => releaseInTx(tx, args, { ...synced, workshopJobId }));
+      return inWriteTransaction((tx) => releaseInTx(tx, args, { ...synced, workshopJobId }), 'release');
     });
   } catch (error) {
     if (!isBusy(error)) throw error;
@@ -184,7 +172,7 @@ export async function assignVendor(args: {
 
   let outcome: TxOutcome;
   try {
-    outcome = await withQuoteJobLock(args.workshopJobId, () => inTransaction(pool, (tx) => assignInTx(tx, args)));
+    outcome = await withQuoteJobLock(args.workshopJobId, () => inWriteTransaction((tx) => assignInTx(tx, args), 'release'));
   } catch (error) {
     if (!isBusy(error)) throw error;
     console.error(`[vendor-portal] assign vendor busy for workshop job ${args.workshopJobId}`, error);

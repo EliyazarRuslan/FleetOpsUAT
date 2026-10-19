@@ -61,7 +61,7 @@ export async function lockQuotationForVendor(
     id: Number(r.id),
     workshopJobId: String(r.workshop_job_id),
     vendorId: String(r.vendor_id),
-    kind: r.kind === 'SUPPLEMENTARY' ? 'SUPPLEMENTARY' : 'ORIGINAL',
+    kind: String(r.kind ?? '').toUpperCase() === 'SUPPLEMENTARY' ? 'SUPPLEMENTARY' : 'ORIGINAL',
     status: String(r.status),
     revision: Number(r.revision) || 0,
     subtotal: Number(r.subtotal) || 0,

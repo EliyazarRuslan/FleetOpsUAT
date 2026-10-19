@@ -8,14 +8,7 @@
 import { sql } from '@/lib/db';
 import { laneRankMoveSetIfKnown } from '@/server/detailing/laneOrder';
 import type { Exec } from './lifecycle.sql';
-
-type Row = Record<string, unknown>;
-const rows = (r: { recordset?: unknown }): Row[] => (r.recordset as Row[] | undefined) ?? [];
-const isoOrNull = (v: unknown): string | null => {
-  if (v == null) return null;
-  const d = v instanceof Date ? v : new Date(String(v));
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-};
+import { iso, rows, strOrNull, trimmedOrNull } from './sqlRows';
 
 export interface ReadyReturnScope {
   detailingJobId: string | null;
@@ -37,8 +30,7 @@ export async function readReadyReturnScope(exec: Exec, vendorId: string, worksho
       `),
   )[0];
   if (!row) return null;
-  const jobId = row.job_id == null || String(row.job_id).trim() === '' ? null : String(row.job_id);
-  return { detailingJobId: jobId, completedAt: isoOrNull(row.completed_at), vendorName: String(row.vendor_name ?? '').trim() };
+  return { detailingJobId: strOrNull(row.job_id), completedAt: iso(row.completed_at), vendorName: String(row.vendor_name ?? '').trim() };
 }
 
 /** Workshop job → COMPLETED (vendor-scoped, open jobs only). Returns the stamp, or null when nothing changed. */
@@ -53,7 +45,7 @@ export async function completeWorkshopJob(tx: sql.Transaction, vendorId: string,
       WHERE id = @jobId AND vendor_id = @vendorId AND status NOT IN ('COMPLETED', 'CANCELLED')
     `);
   const row = rows(r)[0];
-  return row ? (isoOrNull(row.completed_at) ?? new Date().toISOString()) : null;
+  return row ? (iso(row.completed_at) ?? new Date().toISOString()) : null;
 }
 
 /**
@@ -77,8 +69,7 @@ export async function markDetailingReadyReturn(
     `);
   const row = rows(r)[0];
   if (!row) return null;
-  const plate = row.vehicle_number == null || String(row.vehicle_number).trim() === '' ? null : String(row.vehicle_number).trim();
-  return { vehicleNumber: plate };
+  return { vehicleNumber: trimmedOrNull(row.vehicle_number) };
 }
 
 /** Estimated ready date on this vendor's APPROVED ORIGINAL (no revision bump). Returns rows affected. */

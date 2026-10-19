@@ -1,7 +1,7 @@
 // Shared steps of the vendor quotation lifecycle: schema gate, transaction
 // wrapper, engine cancel/start, audit. Routing never throws — the reconciler
 // (Task 2.12) retries anything left PENDING without an approval.
-import { getPool, sql } from '@/lib/db';
+import { getPool, type sql } from '@/lib/db';
 import type { VendorQuotationDto } from '@/lib/vendorPortal/dto';
 import { approvalProcessFor } from '@/lib/vendorPortal/routing';
 import { vendorPortalSystemUserId } from '@/lib/vendorPortal/systemUser';
@@ -10,6 +10,7 @@ import * as engine from '@/server/workflow/engine';
 import { auditVendor, type VendorAuditEvent } from './audit';
 import { approvedSubtotalOnJob } from './repository';
 import { hasVendorPortalSchema } from './schema';
+import { inWriteTransaction } from './txn';
 import { isLockContention, readExec, readQuoteState, readVendorQuotation } from './lifecycle.sql';
 import { MSG, VendorQuoteError, type VendorActor } from './lifecycle.input';
 
@@ -20,14 +21,9 @@ export async function ensureSchema(): Promise<void> {
 }
 
 export async function withTx<T>(work: (tx: sql.Transaction) => Promise<T>): Promise<T> {
-  const tx = new sql.Transaction(await getPool());
-  await tx.begin();
   try {
-    const out = await work(tx);
-    await tx.commit();
-    return out;
+    return await inWriteTransaction(work, 'lifecycle');
   } catch (error) {
-    await tx.rollback().catch((e) => console.error('[vendor-portal] lifecycle rollback failed:', e));
     if (isLockContention(error)) {
       console.error('[vendor-portal] lifecycle lock contention:', error);
       throw new VendorQuoteError(MSG.busy, 409);

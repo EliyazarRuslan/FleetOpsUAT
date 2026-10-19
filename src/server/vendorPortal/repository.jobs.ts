@@ -4,6 +4,7 @@
 // session via the mandatory first argument.
 import { getReadPool, sql } from '@/lib/db';
 import { vendorStatusLabel } from '@/lib/vendorPortal/quotationState';
+import { iso, num, rows, strOrNull, type Row } from './sqlRows';
 
 export type VendorBucket = 'ACTION' | 'PENDING' | 'AUTHORISED' | 'HISTORY';
 
@@ -22,16 +23,6 @@ export interface VendorJobSummary {
 
 export const PAGE_SIZE = 50;
 export const MAX_PAGE = 10_000;
-
-type Row = Record<string, unknown>;
-
-export const iso = (v: unknown): string | null => {
-  if (v == null || v === '') return null;
-  const d = v instanceof Date ? v : new Date(String(v));
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-};
-export const strOrNull = (v: unknown): string | null =>
-  v == null || String(v).trim() === '' ? null : String(v);
 
 /**
  * Shared FROM clause. `lo` = this vendor's latest ORIGINAL quotation on the
@@ -143,8 +134,8 @@ export async function listVendorJobs(
       ORDER BY updated DESC, wj.id DESC
       OFFSET @off ROWS FETCH NEXT ${PAGE_SIZE} ROWS ONLY
     `);
-  const rows = (result.recordset as Row[]) ?? [];
-  return { rows: rows.map(toSummary), total: rows.length > 0 ? Number(rows[0].total_count) || 0 : 0 };
+  const found = rows(result);
+  return { rows: found.map(toSummary), total: found.length > 0 ? num(found[0].total_count) : 0 };
 }
 
 export async function getVendorKpis(vendorId: string): Promise<{
@@ -177,14 +168,13 @@ export async function getVendorKpis(vendorId: string): Promise<{
           AND q.authorised_at >= DATEADD(DAY, -90, GETDATE())
       `),
   ]);
-  const c = ((counts.recordset as Row[]) ?? [])[0] ?? {};
-  const a = ((avg.recordset as Row[]) ?? [])[0]?.avg_hours;
-  const n = (v: unknown) => Number(v) || 0;
+  const c = rows(counts)[0] ?? {};
+  const a = rows(avg)[0]?.avg_hours;
   const hours = a == null ? null : Number(a);
   return {
-    awaitingQuote: n(c.awaiting_quote),
-    pendingApproval: n(c.pending_approval),
-    authorised: n(c.authorised),
+    awaitingQuote: num(c.awaiting_quote),
+    pendingApproval: num(c.pending_approval),
+    authorised: num(c.authorised),
     avgApprovalHours: hours != null && Number.isFinite(hours) ? Math.round(hours * 10) / 10 : null,
   };
 }

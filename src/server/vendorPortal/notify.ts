@@ -4,6 +4,7 @@ import { getReadPool, sql } from '@/lib/db';
 import { getMailerStatus, sendMail } from '@/lib/mailer';
 import { redactContactInfo } from '@/lib/vendorPortal/redact';
 import { resolveBaseUrl } from '@/server/quotationPortal';
+import { trimmedOrNull } from './sqlRows';
 
 export interface VendorReleasedNotice {
   quotationId: number;
@@ -153,17 +154,16 @@ async function loadDecisionContext(quotationId: number): Promise<DecisionContext
       WHERE q.id = @id
     `);
   const row = r.recordset?.[0];
-  const s = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(v).trim());
-  const vendorId = s(row?.vendor_id);
-  const workshopJobId = s(row?.workshop_job_id);
+  const vendorId = trimmedOrNull(row?.vendor_id);
+  const workshopJobId = trimmedOrNull(row?.workshop_job_id);
   if (!row || !vendorId || !workshopJobId) return null;
   return {
     vendorId,
     workshopJobId,
     kind: String(row.kind ?? 'ORIGINAL').toUpperCase(),
     status: String(row.status ?? '').toUpperCase(),
-    vehicleNumber: s(row.vehicle_number),
-    rejectionReason: s(row.rejection_reason),
+    vehicleNumber: trimmedOrNull(row.vehicle_number),
+    rejectionReason: trimmedOrNull(row.rejection_reason),
   };
 }
 
