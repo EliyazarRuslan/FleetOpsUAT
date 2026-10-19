@@ -63,7 +63,7 @@ export default function AuthShell({ eyebrow, headline, lede, showMark = true, ch
           ))}
         </ol>
         <p className="mt-10 hidden text-mobile-label uppercase tracking-label text-neutral-400 lg:block">
-          {TENANT.tradingName} · {TENANT.tagline}
+          {TENANT.tradingName}
         </p>
       </section>
 
