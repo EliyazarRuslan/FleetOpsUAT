@@ -45,7 +45,7 @@ export type VendorDraftLine = z.infer<typeof vendorDraftLineSchema>;
 
 // toPrecision(12) strips binary float noise (3 × 1.005 = 3.0149999999999997)
 // before half-up rounding; Number.EPSILON alone is not enough.
-const round2 = (n: number): number => Math.round(Number((n * 100).toPrecision(12))) / 100;
+export const round2 = (n: number): number => Math.round(Number((n * 100).toPrecision(12))) / 100;
 
 export interface PricedLine extends VendorLine {
   totalPrice: number;
