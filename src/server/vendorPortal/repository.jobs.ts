@@ -36,7 +36,7 @@ export const strOrNull = (v: unknown): string | null =>
 /**
  * Shared FROM clause. `lo` = this vendor's latest ORIGINAL quotation on the
  * job, `pq` = this vendor's latest PENDING quotation (original or
- * supplementary). Vehicle comes from the Prisma `vehicles` master the
+ * supplementary), `ls` = this vendor's latest SUPPLEMENTARY quotation. Vehicle comes from the Prisma `vehicles` master the
  * workshop job points at (same as syncDetailingToWorkshop), with the linked
  * detailing row's plate as fallback; jobRef is the latest runner token's job_ref.
  */
@@ -61,26 +61,44 @@ export const VENDOR_JOB_FROM = `
     WHERE q.workshop_job_id = wj.id AND q.vendor_id = @vendorId AND q.status = 'PENDING'
     ORDER BY q.id DESC
   ) pq
+  OUTER APPLY (
+    SELECT TOP 1 q.id, q.status, q.released_at, q.authorised_at, q.updated_at
+    FROM quotations q
+    WHERE q.workshop_job_id = wj.id AND q.vendor_id = @vendorId AND q.kind = 'SUPPLEMENTARY'
+    ORDER BY q.id DESC
+  ) ls
 `;
 
 const OPEN_JOB = `wj.status NOT IN ('COMPLETED', 'CANCELLED')`;
+/** The latest supplementary was rejected / withdrawn: the vendor must act on it. */
+const SUPP_NEEDS_VENDOR = `ls.status IN ('REJECTED', 'WITHDRAWN')`;
 
 /** Bucket predicates — constants only, never built from input. Disjoint:
- *  a job waiting on a supplementary decision shows under PENDING only. */
+ *  a job waiting on a supplementary decision shows under PENDING only; an
+ *  approved job whose latest supplementary was rejected/withdrawn is ACTION. */
 export const BUCKET_WHERE: Readonly<Record<VendorBucket, string>> = {
-  ACTION: `${OPEN_JOB} AND pq.id IS NULL AND lo.status IN ('AWAITING_VENDOR', 'REJECTED', 'WITHDRAWN')`,
+  ACTION: `${OPEN_JOB} AND pq.id IS NULL AND (lo.status IN ('AWAITING_VENDOR', 'REJECTED', 'WITHDRAWN')
+    OR (lo.status = 'APPROVED' AND ${SUPP_NEEDS_VENDOR}))`,
   PENDING: `wj.status <> 'CANCELLED' AND pq.id IS NOT NULL`,
-  AUTHORISED: `${OPEN_JOB} AND pq.id IS NULL AND lo.status = 'APPROVED'`,
+  AUTHORISED: `${OPEN_JOB} AND pq.id IS NULL AND lo.status = 'APPROVED' AND (ls.id IS NULL OR NOT (${SUPP_NEEDS_VENDOR}))`,
   HISTORY: `wj.status = 'COMPLETED'`,
 };
 
-const UPDATED_EXPR = `(SELECT MAX(x) FROM (VALUES (wj.updated_at), (lo.updated_at), (pq.updated_at)) AS u(x))`;
+const UPDATED_EXPR = `(SELECT MAX(x) FROM (VALUES (wj.updated_at), (lo.updated_at), (pq.updated_at), (ls.updated_at)) AS u(x))`;
+const SUPP_NEEDS_VENDOR_STATUSES: ReadonlySet<string> = new Set(['REJECTED', 'WITHDRAWN']);
+
+/** Which quotation the row is about: the pending one, else a supplementary needing the vendor, else the original. */
+function focusOf(r: Row): 'pq' | 'ls' | 'lo' {
+  if (r.pq_id != null) return 'pq';
+  const suppNeedsVendor = r.ls_id != null && SUPP_NEEDS_VENDOR_STATUSES.has(String(r.ls_status ?? '').toUpperCase());
+  return suppNeedsVendor && String(r.lo_status ?? '').toUpperCase() === 'APPROVED' ? 'ls' : 'lo';
+}
 
 export function toSummary(r: Row): VendorJobSummary {
-  const pending = r.pq_id != null;
-  const quotationId = pending ? Number(r.pq_id) : r.lo_id != null ? Number(r.lo_id) : null;
-  const quotationStatus = strOrNull(pending ? r.pq_status : r.lo_status);
-  const authorisedAt = iso(pending ? r.pq_authorised_at : r.lo_authorised_at);
+  const focus = focusOf(r);
+  const quotationId = r[`${focus}_id`] != null ? Number(r[`${focus}_id`]) : null;
+  const quotationStatus = strOrNull(r[`${focus}_status`]);
+  const authorisedAt = iso(r[`${focus}_authorised_at`]);
   const releasedAt = iso(r.lo_released_at) ?? iso(r.pq_released_at);
   return {
     workshopJobId: String(r.id),
@@ -102,6 +120,7 @@ export const SUMMARY_COLUMNS = `
   rt.job_ref,
   lo.id AS lo_id, lo.status AS lo_status, lo.released_at AS lo_released_at, lo.authorised_at AS lo_authorised_at,
   pq.id AS pq_id, pq.status AS pq_status, pq.released_at AS pq_released_at, pq.authorised_at AS pq_authorised_at,
+  ls.id AS ls_id, ls.status AS ls_status, ls.authorised_at AS ls_authorised_at,
   ${UPDATED_EXPR} AS updated
 `;
 

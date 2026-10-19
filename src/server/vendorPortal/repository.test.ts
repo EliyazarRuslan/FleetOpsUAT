@@ -202,6 +202,37 @@ describe('listVendorJobs', () => {
     expect(state.calls[0].sql).toContain(predicate);
   });
 
+  it('a REJECTED / WITHDRAWN latest supplementary (none PENDING) is ACTION, not AUTHORISED', async () => {
+    await listVendorJobs(VENDOR, { bucket: 'ACTION', page: 1 });
+    await listVendorJobs(VENDOR, { bucket: 'AUTHORISED', page: 1 });
+    const [action, authorised] = state.calls.map((c) => c.sql);
+    expect(action).toContain("q.kind = 'SUPPLEMENTARY'");
+    expect(action).toContain(") ls");
+    expect(action).toContain("OR (lo.status = 'APPROVED' AND ls.status IN ('REJECTED', 'WITHDRAWN'))");
+    expect(authorised).toContain("AND (ls.id IS NULL OR NOT (ls.status IN ('REJECTED', 'WITHDRAWN')))");
+  });
+
+  it('an ACTION row for a rejected supplementary points at that supplementary', async () => {
+    state.fixtures.push(['OFFSET @off', [{
+      id: JOB, job_status: 'ONGOING', vehicle_number: 'SGP1A', vehicle_model: null, job_ref: null,
+      lo_id: 7, lo_status: 'APPROVED', lo_released_at: '2026-10-01T01:00:00Z', lo_authorised_at: '2026-10-01T05:00:00Z',
+      pq_id: null, pq_status: null, pq_released_at: null, pq_authorised_at: null,
+      ls_id: 11, ls_status: 'REJECTED', ls_authorised_at: null,
+      updated: '2026-10-02T00:00:00Z', total_count: 1,
+    }]]);
+    const { rows } = await listVendorJobs(VENDOR, { bucket: 'ACTION', page: 1 });
+    expect(rows[0]).toMatchObject({ quotationId: 11, quotationStatus: 'REJECTED', releasedAt: '2026-10-01T01:00:00.000Z' });
+  });
+
+  it('an approved supplementary keeps the row on the original', async () => {
+    state.fixtures.push(['OFFSET @off', [{
+      id: JOB, job_status: 'ONGOING', vehicle_number: 'SGP1A', lo_id: 7, lo_status: 'APPROVED',
+      lo_authorised_at: '2026-10-01T05:00:00Z', pq_id: null, ls_id: 11, ls_status: 'APPROVED', updated: '2026-10-02T00:00:00Z',
+    }]]);
+    const { rows } = await listVendorJobs(VENDOR, { bucket: 'AUTHORISED', page: 1 });
+    expect(rows[0]).toMatchObject({ quotationId: 7, quotationStatus: 'APPROVED' });
+  });
+
   it('rejects an unknown bucket without querying', async () => {
     await expect(listVendorJobs(VENDOR, { bucket: 'ALL' as never, page: 1 })).rejects.toThrow();
     expect(state.calls).toHaveLength(0);
