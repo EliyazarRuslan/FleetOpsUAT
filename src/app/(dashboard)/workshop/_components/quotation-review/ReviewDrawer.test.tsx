@@ -34,6 +34,7 @@ const CTX: ApproverContext = {
     changed: [{ itemType: 'material', description: 'Headlamp', field: 'unitPrice', from: 720, to: 640 }],
   },
   markupNeedsAttention: true,
+  canSetMarkup: true,
 };
 
 const BANNER = 'The vendor changed this quote — set markup on the new or changed lines.';
@@ -186,5 +187,15 @@ describe('approver review drawer', () => {
     renderDrawer({ knownAssignee: true });
     expect(await screen.findByText('SNB4821K')).toBeInTheDocument();
     expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+  });
+
+  it('without the pricing permission: vendor prices read-only, no markup controls or margin', async () => {
+    stubApi({ replies: ctxReply({ canSetMarkup: false, markupNeedsAttention: false }) });
+    renderDrawer({ knownAssignee: true });
+    expect(await screen.findByText("You don't have access to customer pricing.")).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Vendor prices' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save markup' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Margin/)).not.toBeInTheDocument();
   });
 });

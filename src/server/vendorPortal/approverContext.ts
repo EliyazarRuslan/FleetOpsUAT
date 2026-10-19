@@ -52,8 +52,20 @@ export interface ApproverContext {
   threshold: ThresholdMeter;
   photos: string[];
   diff: (RevisionDiff & { fromRevision: number; toRevision: number }) | null;
-  /** Vendor quote with at least one line still lacking a markup factor. */
+  /** Vendor quote with at least one line still lacking a markup factor (false without pricing access). */
   markupNeedsAttention: boolean;
+  /** Caller may see and set customer pricing; when false markup, customer prices and margin are null. */
+  canSetMarkup: boolean;
+}
+
+/** Strip markup, customer prices and margin for callers without the pricing permission. */
+export function withoutCustomerPricing(pricing: StaffPricingDto): StaffPricingDto {
+  return {
+    items: pricing.items.map((i) => ({ ...i, markupFactor: null, customerUnitPrice: null, customerTotal: null })),
+    vendorTotals: pricing.vendorTotals,
+    customerTotals: null,
+    margin: null,
+  };
 }
 
 // Result sets, in order: header, items, last two priced snapshots, other
@@ -171,14 +183,18 @@ export function latestDiff(snapshots: readonly Row[]): ApproverContext['diff'] {
   return { ...diffRevisions(prev, next), fromRevision, toRevision };
 }
 
-export function buildApproverContext(sets: readonly (readonly Row[])[]): ApproverContext | null {
+export function buildApproverContext(
+  sets: readonly (readonly Row[])[],
+  opts: { canSetMarkup: boolean } = { canSetMarkup: true },
+): ApproverContext | null {
   const [header, items = [], snapshots = [], approvedOther = [], counts = [], submit = [], ready = []] = sets;
   const q = header?.[0];
   if (!q) return null;
   const kind = kindOf(q.kind);
   const vendorTotals = toVendorTotals(q);
   const vendorId = strOrNull(q.vendor_id);
-  const pricing = buildStaffPricing(items.map(toStaffItemDto), vendorTotals);
+  const fullPricing = buildStaffPricing(items.map(toStaffItemDto), vendorTotals);
+  const pricing = opts.canSetMarkup ? fullPricing : withoutCustomerPricing(fullPricing);
   return {
     quotation: {
       id: num(q.id),
@@ -197,11 +213,15 @@ export function buildApproverContext(sets: readonly (readonly Row[])[]): Approve
     threshold: thresholdMeter(kind, vendorTotals.subtotal, num(approvedOther[0]?.approved_other)),
     photos: photosOf(q),
     diff: latestDiff(snapshots),
-    markupNeedsAttention: vendorId != null && pricing.items.some((i) => i.markupFactor == null),
+    markupNeedsAttention: opts.canSetMarkup && vendorId != null && fullPricing.items.some((i) => i.markupFactor == null),
+    canSetMarkup: opts.canSetMarkup,
   };
 }
 
-export async function getApproverContext(quotationId: number): Promise<ApproverContext | null> {
+export async function getApproverContext(
+  quotationId: number,
+  opts: { canSetMarkup: boolean },
+): Promise<ApproverContext | null> {
   const pool = await getReadPool();
   const result = await pool
     .request()
@@ -209,5 +229,5 @@ export async function getApproverContext(quotationId: number): Promise<ApproverC
     .input('days', sql.Int, STATS_WINDOW_DAYS)
     .query(CONTEXT_SQL);
   const sets = (result.recordsets as unknown as Row[][] | undefined) ?? [];
-  return buildApproverContext(sets);
+  return buildApproverContext(sets, opts);
 }

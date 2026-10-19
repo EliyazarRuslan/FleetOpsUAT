@@ -17,12 +17,47 @@ interface MarkupTableProps {
   onSave: () => void;
   /** Revision > 1 and some line has no markup: the vendor changed lines since pricing. */
   vendorChanged?: boolean;
+  /** Without the pricing permission only vendor prices are shown, read-only. */
+  pricingAccess?: boolean;
 }
 
 const typeLabel = (t: string) => LINE_TYPE_LABELS[t as LineType] ?? t;
 
 /** Vendor price → customer price per line (×1.3 / ×1.5), customer totals and margin (staff only). */
-export default function MarkupTable({ pricing, factors, onChange, editable, dirty, saving, onSave, vendorChanged = false }: MarkupTableProps) {
+export default function MarkupTable(props: MarkupTableProps) {
+  if (props.pricingAccess === false) return <VendorPricesOnly pricing={props.pricing} />;
+  return <CustomerPricing {...props} />;
+}
+
+/** Read-only vendor prices for staff without the customer-pricing permission. */
+function VendorPricesOnly({ pricing }: { pricing: StaffPricingDto }) {
+  return (
+    <section aria-labelledby="markup-heading" className="card overflow-hidden">
+      <div className="px-5 pb-3 pt-4">
+        <h3 id="markup-heading" className="text-base font-semibold text-charcoal">Vendor prices</h3>
+        <p className="mt-1 text-sm text-neutral-500">You don&apos;t have access to customer pricing.</p>
+      </div>
+      <ul className="divide-y divide-dashed divide-[var(--color-warm-border)] border-t border-[var(--color-warm-border)]">
+        {pricing.items.map((i) => (
+          <li key={i.id} className="flex items-baseline justify-between gap-4 px-5 py-2.5 text-sm">
+            <span className="min-w-0">
+              <span className="block text-charcoal">{i.description}</span>
+              <span className="text-xs text-neutral-500">{typeLabel(i.itemType)} · {i.quantity} × {money(i.unitPrice)}</span>
+            </span>
+            <span className="tabular-nums text-neutral-600">{money(i.totalPrice)}</span>
+          </li>
+        ))}
+      </ul>
+      <dl className="space-y-1 border-t-2 border-charcoal bg-[var(--color-muted-bg)] px-5 py-4 text-sm tabular-nums">
+        <Row label="Vendor subtotal" value={money(pricing.vendorTotals.subtotal)} />
+        <Row label="GST" value={money(pricing.vendorTotals.taxAmount)} />
+        <Row label="Vendor total" value={money(pricing.vendorTotals.totalAmount)} strong />
+      </dl>
+    </section>
+  );
+}
+
+function CustomerPricing({ pricing, factors, onChange, editable, dirty, saving, onSave, vendorChanged = false }: MarkupTableProps) {
   const rows = priceRows(pricing.items, factors);
   const { customer, margin } = markupSummary(rows, pricing.vendorTotals.subtotal);
   const set = (id: number, f: MarkupFactor) => onChange({ ...factors, [id]: f });

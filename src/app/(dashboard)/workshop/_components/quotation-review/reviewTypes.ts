@@ -39,6 +39,8 @@ export interface ApproverContext {
   diff: (RevisionDiff & { fromRevision: number; toRevision: number }) | null;
   /** Vendor quote with at least one line still lacking a markup factor. */
   markupNeedsAttention: boolean;
+  /** Caller may see and set customer pricing; when false those fields are null. */
+  canSetMarkup: boolean;
 }
 
 export const quotationContextKey = (qid: number) => ['quotation-context', qid] as const;

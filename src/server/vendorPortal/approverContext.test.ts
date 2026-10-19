@@ -146,7 +146,7 @@ describe('revision diff', () => {
 describe('getApproverContext', () => {
   it('one read-pool round-trip, parameterised by quotation id and window', async () => {
     m.query.mockResolvedValue({ recordsets: sets() });
-    const ctx = await getApproverContext(5);
+    const ctx = await getApproverContext(5, { canSetMarkup: true });
     expect(m.query).toHaveBeenCalledTimes(1);
     expect(m.query).toHaveBeenCalledWith(CONTEXT_SQL);
     expect(m.inputs).toEqual({ id: 5, days: 90 });
@@ -171,5 +171,31 @@ describe('markupNeedsAttention', () => {
     all[1] = priced;
     expect(buildApproverContext(all)!.markupNeedsAttention).toBe(false);
     expect(buildApproverContext(sets({ header: header({ vendor_id: null }) }))!.markupNeedsAttention).toBe(false);
+  });
+});
+
+describe('customer pricing access', () => {
+  const priced = () => {
+    const all = sets();
+    all[1] = items.map((i) => ({ ...i, markup_factor: 1.5, customer_unit_price: 300, customer_total: 600 }));
+    return all;
+  };
+  it('with access: markup, customer prices and margin are present', () => {
+    const ctx = buildApproverContext(priced(), { canSetMarkup: true })!;
+    expect(ctx.canSetMarkup).toBe(true);
+    expect(ctx.quotation.pricing.customerTotals).not.toBeNull();
+    expect(ctx.quotation.pricing.margin).not.toBeNull();
+  });
+  it('without access: only vendor prices — markup, customer prices and margin are null', () => {
+    const ctx = buildApproverContext(priced(), { canSetMarkup: false })!;
+    expect(ctx.canSetMarkup).toBe(false);
+    expect(ctx.markupNeedsAttention).toBe(false);
+    expect(ctx.quotation.pricing.customerTotals).toBeNull();
+    expect(ctx.quotation.pricing.margin).toBeNull();
+    for (const i of ctx.quotation.pricing.items) {
+      expect([i.markupFactor, i.customerUnitPrice, i.customerTotal]).toEqual([null, null, null]);
+      expect(i.unitPrice).toBeGreaterThan(0);
+    }
+    expect(ctx.quotation.pricing.vendorTotals.subtotal).toBe(640);
   });
 });

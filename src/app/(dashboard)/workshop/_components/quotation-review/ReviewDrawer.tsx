@@ -72,11 +72,12 @@ export default function ReviewDrawer({ quotationId, onClose, knownAssignee = fal
               pricing={ctx.quotation.pricing}
               factors={review.factors}
               onChange={review.setFactors}
-              editable={MARKUP_EDITABLE.has(status)}
+              editable={ctx.canSetMarkup && MARKUP_EDITABLE.has(status)}
               dirty={review.dirty}
               saving={review.saveMarkup.isPending}
               onSave={() => review.saveMarkup.mutate(review.factors)}
               vendorChanged={ctx.quotation.revision > 1 && ctx.markupNeedsAttention}
+              pricingAccess={ctx.canSetMarkup}
             />
           </>
         )}
