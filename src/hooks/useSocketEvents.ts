@@ -129,6 +129,8 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['job-journey'] });
       // Command Center → Early jobs (tag, Depart, Traffic's changes).
       queryClient.invalidateQueries({ queryKey: ['early-jobs'] });
+      // Open quotation review drawers (vendor amend / ready-return lands as job:updated).
+      queryClient.invalidateQueries({ queryKey: ['quotation-context'] });
     });
 
     s.on('workshop:updated', () => {
@@ -175,14 +177,17 @@ export function useSocketEvents() {
     // server-side, so no domain data needs to ride the socket payload.
     s.on('workflow:pending', () => {
       queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
+      queryClient.invalidateQueries({ queryKey: ['quotation-context'] });
     });
 
     s.on('workflow:reassigned', () => {
       queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
+      queryClient.invalidateQueries({ queryKey: ['quotation-context'] });
     });
 
     s.on('workflow:escalated', () => {
       queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
+      queryClient.invalidateQueries({ queryKey: ['quotation-context'] });
     });
 
     // Earnings Ledger — adjustments, deductions, incentive-row saves and

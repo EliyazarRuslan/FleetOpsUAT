@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
+import ReviewDrawer from './quotation-review/ReviewDrawer';
 import { draftInputCls, fmtDate, fmtMoney, type Quotation, type QuotationItem } from './quotationPanelShared';
 
 interface QuotationCardProps {
@@ -122,6 +123,7 @@ export default function QuotationCard({
   decisionError,
 }: QuotationCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const q = quotation;
 
   return (
@@ -130,6 +132,7 @@ export default function QuotationCard({
         <p className="font-semibold text-charcoal text-sm">{q.quotationRef}</p>
         <StatusBadge status={q.status} size="sm" />
         <span className="ml-auto text-sm font-semibold text-charcoal tabular-nums">{fmtMoney(q.totalAmount)}</span>
+        <Button variant="command" size="sm" onClick={() => setReviewing(true)}>Review</Button>
       </div>
       <QuotationMeta q={q} assignedApproverName={assignedApproverName} />
 
@@ -154,6 +157,7 @@ export default function QuotationCard({
         />
       )}
       {decisionError && <p className="text-xs text-red-600">{decisionError}</p>}
+      {reviewing && <ReviewDrawer quotationId={q.id} onClose={() => setReviewing(false)} />}
     </div>
   );
 }
