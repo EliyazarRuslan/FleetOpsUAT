@@ -24,8 +24,12 @@ export const MSG = {
   approval: 'Could not update the approval — try again',
   keyReused: 'This request was already used for a different action',
   suppWaiting: 'A supplementary quote is already waiting',
+  jobClosed: 'This job is already closed',
   busy: 'Busy — please try again',
 } as const;
+
+/** Workshop job statuses on which no vendor quote may be submitted or amended. */
+export const CLOSED_JOB_STATUSES: ReadonlySet<string> = new Set(['COMPLETED', 'CANCELLED']);
 
 const keySchema = z.uuid();
 const revisionSchema = z.number().int().min(0);

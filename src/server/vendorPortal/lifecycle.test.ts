@@ -369,6 +369,19 @@ describe('submit / amend of a SUPPLEMENTARY quote', () => {
     expect(callsWith("SET status = 'ADDITIONAL_QUOTE'")).toHaveLength(0);
   });
 
+  it.each(['COMPLETED', 'CANCELLED'])('409 "already closed" on a %s job — no line writes, job untouched', async (status) => {
+    m.replies[JOB_READ] = [{ id: 'wj-1', status, created_by_user_id: 9 }];
+    await rejects(submitQuote(ACTOR, 5, input), 409, /This job is already closed/);
+    expect(itemWrites()).toHaveLength(0);
+    expect(callsWith('UPDATE workshop_jobs')).toHaveLength(0);
+    expect(m.start).not.toHaveBeenCalled();
+  });
+
+  it('the job status UPDATE never reopens a closed job', async () => {
+    await submitQuote(ACTOR, 5, input);
+    expect(callsWith("SET status = 'ADDITIONAL_QUOTE'")[0].sql).toContain("AND status NOT IN ('COMPLETED', 'CANCELLED')");
+  });
+
   it('amending itself while PENDING is not blocked by its own row', async () => {
     m.replies[STATE_Q] = state({ kind: 'SUPPLEMENTARY', status: 'PENDING', revision: 2 });
     m.lock.mockResolvedValue(locked({ kind: 'SUPPLEMENTARY', status: 'PENDING', revision: 2 }));

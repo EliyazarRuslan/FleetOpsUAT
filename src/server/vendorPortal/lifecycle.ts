@@ -33,7 +33,7 @@ import {
   snapshotOf, withTx,
 } from './lifecycle.core';
 import {
-  MSG, VendorQuoteError, assertQuotationId, draftJson, parseKey, parseLines, parseNote, parseRevision,
+  CLOSED_JOB_STATUSES, MSG, VendorQuoteError, assertQuotationId, draftJson, parseKey, parseLines, parseNote, parseRevision,
   type VendorActor,
 } from './lifecycle.input';
 
@@ -97,6 +97,7 @@ async function writeSubmission(
     // Plain read: the job app lock serialises vendor writers (lifecycle.lock.ts).
     const job = await readVendorJob(tx, actor.vendorId, quote.workshopJobId);
     if (!job) throw new VendorQuoteError(MSG.notFound, 404);
+    if (CLOSED_JOB_STATUSES.has(job.status)) throw new VendorQuoteError(MSG.jobClosed, 409);
     if (job.quotations.some((q) => q.kind === 'SUPPLEMENTARY' && q.status === 'PENDING' && q.id !== quotationId)) {
       throw new VendorQuoteError(MSG.suppWaiting, 409);
     }

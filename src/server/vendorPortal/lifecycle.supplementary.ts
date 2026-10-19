@@ -10,9 +10,9 @@ import {
   readVendorQuotation, setJobAdditionalQuote, txExec, withQuoteJobLock, type Exec,
 } from './lifecycle.sql';
 import { assertSameAction, audit, ensureSchema, routeForApproval, snapshotOf, withTx } from './lifecycle.core';
-import { MSG, VendorQuoteError, parseKey, parseLines, parseNote, type VendorActor } from './lifecycle.input';
-
-const CLOSED_JOB = new Set(['COMPLETED', 'CANCELLED']);
+import {
+  CLOSED_JOB_STATUSES, MSG, VendorQuoteError, parseKey, parseLines, parseNote, type VendorActor,
+} from './lifecycle.input';
 
 /** The quotation a key already created on this job (same action only), or null. */
 async function replayOnJob(exec: Exec, vendorId: string, workshopJobId: string, key: string): Promise<VendorQuotationDto | null> {
@@ -47,7 +47,7 @@ export async function addSupplementary(
         if (!job) throw new VendorQuoteError('Job not found', 404);
         const replay = await replayOnJob(txExec(tx), actor.vendorId, workshopJobId, key);
         if (replay) return { dto: replay, replay: true, initiator: null };
-        if (CLOSED_JOB.has(job.status)) throw new VendorQuoteError('This job is already closed', 409);
+        if (CLOSED_JOB_STATUSES.has(job.status)) throw new VendorQuoteError(MSG.jobClosed, 409);
         const original = job.quotations.find((q) => q.kind === 'ORIGINAL' && canVendor('ADD_SUPPLEMENTARY', q.status));
         if (!original) throw new VendorQuoteError('A supplementary quote needs an approved quote first', 409);
         if (job.quotations.some((q) => q.kind === 'SUPPLEMENTARY' && q.status === 'PENDING')) {

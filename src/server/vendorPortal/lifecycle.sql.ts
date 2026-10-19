@@ -365,13 +365,13 @@ export async function insertSupplementary(
   return id;
 }
 
-/** A supplementary is waiting for approval on this job. */
+/** A supplementary is waiting for approval on this job (never reopens a closed job). */
 export async function setJobAdditionalQuote(tx: sql.Transaction, vendorId: string, workshopJobId: string): Promise<void> {
   await new sql.Request(tx)
     .input('jobId', sql.NVarChar(100), workshopJobId)
     .input('vendorId', sql.NVarChar(100), vendorId)
     .query(`
       UPDATE workshop_jobs SET status = 'ADDITIONAL_QUOTE', updated_at = GETDATE()
-      WHERE id = @jobId AND vendor_id = @vendorId
+      WHERE id = @jobId AND vendor_id = @vendorId AND status NOT IN ('COMPLETED', 'CANCELLED')
     `);
 }
