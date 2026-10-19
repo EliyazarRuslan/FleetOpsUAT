@@ -70,7 +70,12 @@ export const ACTION_CONFIRM: Record<VendorUserAction, {
 /** fetch → `data`, throwing the API's error message on refusal. */
 export async function vendorUsersRequest<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
-  const body = (await res.json().catch(() => ({}))) as { success?: boolean; data?: T; error?: string };
-  if (!res.ok || !body.success) throw new Error(body.error ?? 'Request failed');
+  type Body = { success?: boolean; data?: T; error?: string };
+  if (!res.ok) {
+    const failed = (await res.json().catch(() => ({}))) as Body;
+    throw new Error(failed.error ?? 'Request failed');
+  }
+  const body = (await res.json().catch(() => ({}))) as Body;
+  if (!body.success) throw new Error(body.error ?? 'Request failed');
   return body.data as T;
 }
