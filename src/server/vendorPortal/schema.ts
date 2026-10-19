@@ -80,6 +80,10 @@ export const VENDOR_PORTAL_DDL: readonly string[] = [
   `IF COL_LENGTH('quotations', 'authorised_at') IS NULL ALTER TABLE quotations ADD authorised_at DATETIME2 NULL`,
   `IF COL_LENGTH('quotations', 'estimated_ready_at') IS NULL ALTER TABLE quotations ADD estimated_ready_at DATETIME2 NULL`,
   `IF COL_LENGTH('quotations', 'draft_json') IS NULL ALTER TABLE quotations ADD draft_json NVARCHAR(MAX) NULL`,
+  // Same columns as scripts/add-quotation-portal-columns.ts — absent on the
+  // dev/UAT DB (2026-10-19), and vendor uploads set pdf_url.
+  `IF COL_LENGTH('quotations', 'pdf_url') IS NULL ALTER TABLE quotations ADD pdf_url NVARCHAR(500) NULL`,
+  `IF COL_LENGTH('quotations', 'source') IS NULL ALTER TABLE quotations ADD source NVARCHAR(20) NULL`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_quotations_vendor')
    CREATE INDEX IX_quotations_vendor ON quotations (vendor_id, status)`,
   `IF COL_LENGTH('quotation_items', 'markup_factor') IS NULL ALTER TABLE quotation_items ADD markup_factor DECIMAL(4,2) NULL`,
@@ -128,6 +132,7 @@ export async function hasVendorPortalSchema(executor: Executor): Promise<boolean
        AND OBJECT_ID('quotation_revisions') IS NOT NULL
        AND COL_LENGTH('workshop_jobs', 'vendor_id') IS NOT NULL
        AND COL_LENGTH('quotation_items', 'markup_factor') IS NOT NULL
+       AND COL_LENGTH('quotations', 'pdf_url') IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) = 0)
        AND EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) > 0)
       THEN 1 ELSE 0 END AS ready`);
