@@ -12,6 +12,8 @@ const m = vi.hoisted(() => ({
   sync: vi.fn(),
   notify: vi.fn(),
   enabled: vi.fn(),
+  failOn: null as { frag: string; error: unknown } | null,
+  beginError: null as unknown,
 }));
 
 function reply(q: string): Record<string, unknown>[] {
@@ -25,13 +27,22 @@ vi.mock('@/lib/db', () => {
     input(name: string, _t: unknown, v: unknown) { this.inputs[name] = v; return this; }
     async query(q: string) {
       m.calls.push({ sql: q, inputs: this.inputs });
+      if (m.failOn && q.includes(m.failOn.frag)) throw m.failOn.error;
       return { recordset: reply(q), rowsAffected: [1] };
     }
   }
+  class Transaction {
+    tag: string;
+    constructor(pool: { tag: string }) { this.tag = pool.tag; }
+    begin = async () => { if (this.tag === 'lock' && m.beginError) throw m.beginError; };
+    commit = () => m.commit(this.tag);
+    rollback = () => m.rollback(this.tag);
+  }
   return {
-    getPool: vi.fn(async () => ({ request: () => new Request() })),
+    getPool: vi.fn(async () => ({ tag: 'write', request: () => new Request() })),
+    getLockPool: vi.fn(async () => ({ tag: 'lock', request: () => new Request() })),
     sql: {
-      Transaction: class { begin = vi.fn(async () => {}); commit = m.commit; rollback = m.rollback; },
+      Transaction,
       Request,
       NVarChar: (n: number) => `NVarChar(${n})`, VarChar: (n: number) => `VarChar(${n})`, Int: 'Int',
     },
@@ -54,11 +65,13 @@ beforeEach(() => {
   m.calls.length = 0;
   m.replies = {
     'FROM fc_detailing_jobs': [{ vehicle_number: ' sgp1234a ' }],
-    'sp_getapplock': [{ result: 0 }],
+    'sp_getapplock': [{ rc: 0 }],
     'FROM workshop_jobs wj': [JOB],
     'FROM fc_vendors': VENDORS,
     'INSERT INTO quotations': [{ id: 55 }],
   };
+  m.failOn = null;
+  m.beginError = null;
   m.hasSchema.mockResolvedValue(true);
   m.enabled.mockReturnValue(true);
   m.sync.mockResolvedValue({ action: 'create', workshopJobId: 'wj-1' });
@@ -107,19 +120,50 @@ describe('releaseToVendor', () => {
     m.sync.mockResolvedValue({ action: 'skip', reason: 'vehicle_number or send_to_workshop empty' });
     expect(await releaseToVendor(ARGS)).toEqual({ kind: 'SKIPPED', reason: 'vehicle_number or send_to_workshop empty' });
     expect(inserts()).toHaveLength(0);
-    expect(m.commit).toHaveBeenCalledOnce();
+    expect(m.commit.mock.calls).toEqual([['lock']]);
   });
 
-  it('takes a transaction-owned per-vehicle applock before the sync; commit releases it', async () => {
+  it('global lock order: vehicle lock → sync → job app lock (lock pool) → data tx; guard released last', async () => {
     await releaseToVendor(ARGS);
-    const lock = m.calls.find((c) => c.sql.includes('sp_getapplock'));
-    expect(lock?.sql).toContain("@LockOwner = 'Transaction'");
-    expect(lock?.inputs).toMatchObject({ resource: 'vendor-release:SGP1234A', timeout: 10_000 });
-    const lockAt = m.calls.indexOf(lock!);
-    expect(m.calls.slice(0, lockAt).some((c) => c.sql.includes('workshop_jobs'))).toBe(false);
-    expect(m.sync).toHaveBeenCalledOnce();
-    expect(m.commit).toHaveBeenCalledOnce();
-    expect(m.sync.mock.invocationCallOrder[0]).toBeLessThan(m.commit.mock.invocationCallOrder[0]);
+    const locks = m.calls.filter((c) => c.sql.includes('sp_getapplock'));
+    expect(locks[0].sql).toContain("@LockOwner = 'Transaction'");
+    expect(locks.map((c) => c.inputs)).toEqual([
+      { resource: 'vendor-release:SGP1234A', timeout: 10_000 },
+      { resource: 'vendor-quote-job:wj-1', timeout: 3_000 },
+    ]);
+    const firstLockAt = m.calls.indexOf(locks[0]);
+    expect(m.calls.slice(0, firstLockAt).some((c) => c.sql.includes('workshop_jobs'))).toBe(false);
+    const syncAt = m.sync.mock.invocationCallOrder[0];
+    expect(m.calls.indexOf(locks[1])).toBeGreaterThan(firstLockAt);
+    expect(m.commit.mock.calls).toEqual([['write'], ['lock']]);
+    expect(syncAt).toBeLessThan(m.commit.mock.invocationCallOrder[0]);
+  });
+
+  it('never range-locks: no HOLDLOCK; only the ORIGINAL quotation row is UPDLOCKed; job row written last', async () => {
+    m.replies['FROM workshop_jobs wj'] = [{ ...JOB, vendor_id: null }];
+    await releaseToVendor(ARGS);
+    expect(m.calls.some((c) => c.sql.includes('HOLDLOCK'))).toBe(false);
+    expect(m.calls.filter((c) => c.sql.includes('UPDLOCK')).every((c) => c.sql.includes('FROM quotations q WITH (UPDLOCK, ROWLOCK)'))).toBe(true);
+    const writes = m.calls.filter((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql));
+    expect(writes.at(-1)?.sql).toContain('UPDATE workshop_jobs SET vendor_id');
+  });
+
+  it.each([1205, 1222])('SQL %i in the data tx → SKIPPED busy (logged, nothing notified)', async (number) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.failOn = { frag: 'INSERT INTO quotations', error: Object.assign(new Error('deadlock'), { number }) };
+    expect(await releaseToVendor(ARGS)).toEqual({ kind: 'SKIPPED', reason: 'busy' });
+    expect(m.rollback).toHaveBeenCalledWith('write');
+    expect(m.notify).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('lock pool unavailable (begin/acquire throws) → SKIPPED busy, no sync', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.beginError = Object.assign(new Error('operation timed out for an unknown reason'), { name: 'TimeoutError' });
+    expect(await releaseToVendor(ARGS)).toEqual({ kind: 'SKIPPED', reason: 'busy' });
+    expect(m.sync).not.toHaveBeenCalled();
+    expect(m.commit).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('locks on the detailing job id when the job has no plate', async () => {
@@ -130,11 +174,11 @@ describe('releaseToVendor', () => {
 
   it('lock timeout → SKIPPED busy, logged, no sync and no writes', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    m.replies['sp_getapplock'] = [{ result: -1 }];
+    m.replies['sp_getapplock'] = [{ rc: -1 }];
     expect(await releaseToVendor(ARGS)).toEqual({ kind: 'SKIPPED', reason: 'busy' });
     expect(m.sync).not.toHaveBeenCalled();
     expect(inserts()).toHaveLength(0);
-    expect(spy).toHaveBeenCalledWith(expect.stringContaining('release busy'));
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('release busy'), expect.any(Error));
     spy.mockRestore();
   });
 
@@ -149,7 +193,6 @@ describe('releaseToVendor', () => {
 
   it('releases: locks the job, sets the vendor, inserts an empty AWAITING_VENDOR original, notifies after commit', async () => {
     expect(await releaseToVendor(ARGS)).toEqual({ kind: 'RELEASED', quotationId: 55, vendorId: 'v-abc' });
-    expect(m.calls.find((c) => c.sql.includes('FROM workshop_jobs wj'))?.sql).toContain('UPDLOCK, HOLDLOCK');
     expect(m.calls.some((c) => c.sql.includes('UPDATE workshop_jobs SET vendor_id') && c.inputs.vendorId === 'v-abc')).toBe(true);
     const [ins] = inserts();
     expect(ins.sql).toContain("'AWAITING_VENDOR'");
@@ -166,7 +209,7 @@ describe('releaseToVendor', () => {
     m.replies['FROM quotations q'] = [{ id: 9, status: 'PENDING', vendor_id: 'v-abc' }];
     expect(await releaseToVendor(ARGS)).toEqual({ kind: 'ALREADY_RELEASED', quotationId: 9 });
     expect(inserts()).toHaveLength(0);
-    expect(m.commit).toHaveBeenCalledOnce();
+    expect(m.commit.mock.calls).toEqual([['write'], ['lock']]);
     expect(m.notify).not.toHaveBeenCalled();
   });
 
@@ -206,14 +249,36 @@ describe('releaseToVendor', () => {
   it('rolls back and rethrows when a statement fails', async () => {
     m.replies['INSERT INTO quotations'] = [];
     await expect(releaseToVendor(ARGS)).rejects.toThrow('Quotation insert returned no id');
-    expect(m.rollback).toHaveBeenCalledOnce();
-    expect(m.commit).not.toHaveBeenCalled();
+    expect(m.rollback.mock.calls).toEqual([['write']]);
+    expect(m.commit.mock.calls).toEqual([['lock']]);
     expect(m.notify).not.toHaveBeenCalled();
   });
 });
 
 describe('assignVendor', () => {
   const A = { workshopJobId: 'wj-1', vendorId: 'v-xyz', actorUserId: 3 };
+
+  it('takes only the job app lock, from the lock pool, and writes the job row last', async () => {
+    await assignVendor(A);
+    expect(m.calls.filter((c) => c.sql.includes('sp_getapplock')).map((c) => c.inputs.resource)).toEqual(['vendor-quote-job:wj-1']);
+    expect(m.calls.some((c) => c.sql.includes('HOLDLOCK'))).toBe(false);
+    const writes = m.calls.filter((c) => /^\s*(INSERT|UPDATE|DELETE)/.test(c.sql));
+    expect(writes.map((c) => c.sql.includes('workshop_jobs'))).toEqual([false, true]);
+    expect(m.commit.mock.calls).toEqual([['write'], ['lock']]);
+  });
+
+  it.each([
+    ['1205 deadlock', () => { m.failOn = { frag: 'INSERT INTO quotations', error: Object.assign(new Error('x'), { number: 1205 }) }; }],
+    ['app lock timeout', () => { m.replies['sp_getapplock'] = [{ rc: -1 }]; }],
+    ['lock pool timeout', () => { m.beginError = new Error('TimeoutError'); }],
+  ])('%s → 409 Busy', async (_n, arrange) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    arrange();
+    const err = await assignVendor(A).catch((e) => e);
+    expect(err).toBeInstanceOf(ReleaseError);
+    expect(err).toMatchObject({ status: 409, message: 'Busy — please try again' });
+    spy.mockRestore();
+  });
 
   it('409 once the quote was submitted', async () => {
     m.replies['FROM quotations q'] = [{ id: 9, status: 'PENDING', vendor_id: 'v-abc' }];

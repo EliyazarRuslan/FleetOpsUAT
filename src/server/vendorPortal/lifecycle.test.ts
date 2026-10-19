@@ -7,6 +7,7 @@ type Rows = Record<string, unknown>[];
 const m = vi.hoisted(() => ({
   order: [] as string[],
   txPools: [] as string[],
+  beginError: null as unknown,
   calls: [] as { sql: string; inputs: Record<string, unknown> }[],
   replies: {} as Record<string, Record<string, unknown>[] | (() => Record<string, unknown>[])>,
   lockRc: 0,
@@ -37,8 +38,12 @@ vi.mock('@/lib/db', () => {
     }
   }
   class Transaction {
-    constructor(pool: { tag: string }) { m.txPools.push(pool.tag); }
-    async begin() { m.order.push('begin'); }
+    tag: string;
+    constructor(pool: { tag: string }) { this.tag = pool.tag; m.txPools.push(pool.tag); }
+    async begin() {
+      if (this.tag === 'lock' && m.beginError) throw m.beginError;
+      m.order.push('begin');
+    }
     async commit() { m.order.push('commit'); }
     async rollback() { m.order.push('rollback'); }
     request() { return new Request(); }
@@ -63,6 +68,7 @@ vi.mock('@/server/workflow/engine', () => ({ cancelForObject: m.cancel, startIns
 vi.mock('./audit', () => ({ auditVendor: m.audit }));
 vi.mock('./schema', () => ({ hasVendorPortalSchema: m.schema }));
 
+import { QuoteLockBusy } from './lifecycle.lock';
 import {
   addSupplementary, amendQuote, saveDraft, submitQuote, VendorQuoteError, withdrawQuote, type VendorActor,
 } from './lifecycle';
@@ -107,6 +113,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.order.length = 0;
   m.txPools.length = 0;
+  m.beginError = null;
   m.calls.length = 0;
   m.rowsAffected = 1;
   m.revisionError = null;
@@ -240,6 +247,15 @@ describe('submitQuote', () => {
     expect(m.order).toEqual(['begin', 'applock', 'commit']);
     // Only the unlocked scope read (kind/job of the quote) ran before the lock.
     expect(m.calls.filter((c) => !c.sql.includes('sp_getapplock')).map((c) => c.sql.includes(STATE_Q))).toEqual([true]);
+  });
+
+  it('lock pool acquire/begin failure (tarn TimeoutError) → 409 QuoteLockBusy "Busy", nothing runs', async () => {
+    m.beginError = Object.assign(new Error('operation timed out for an unknown reason'), { name: 'TimeoutError' });
+    const err = await submitQuote(ACTOR, 5, input).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(QuoteLockBusy);
+    expect(err).toMatchObject({ status: 409, message: 'Busy — please try again' });
+    expect(m.order).toEqual([]);
+    expect(m.calls.filter((c) => !c.sql.includes(STATE_Q))).toHaveLength(0);
   });
 
   it('idempotent replay returns the current DTO without any write', async () => {

@@ -1,11 +1,14 @@
 // SQL steps of releasing a workshop job to its vendor (Task 2.8). Every
 // function runs on the caller's transaction; every value is a bound parameter.
+// Lock order (lifecycle.lock.ts): the caller holds the job app lock; inside the
+// transaction only the ORIGINAL quotation row is UPDLOCKed, and the
+// workshop_jobs row is written last.
 import { sql } from '@/lib/db';
 import { generateQuotationRef } from '@/lib/vendorPortal/ref';
 
 type Row = Record<string, unknown>;
 
-export interface LockedWorkshopJob {
+export interface WorkshopJobRow {
   id: string;
   vendorId: string | null;
   workshopName: string | null;
@@ -27,13 +30,13 @@ export interface WorkshopVendorRow {
 
 const strOrNull = (v: unknown): string | null => (v == null || String(v).trim() === '' ? null : String(v));
 
-/** Lock the workshop_jobs row for the rest of the transaction; null when missing. */
-export async function lockWorkshopJob(tx: sql.Transaction, workshopJobId: string): Promise<LockedWorkshopJob | null> {
+/** The workshop job (no row lock — the job app lock serialises writers); null when missing. */
+export async function readWorkshopJob(tx: sql.Transaction, workshopJobId: string): Promise<WorkshopJobRow | null> {
   const r = await new sql.Request(tx)
     .input('id', sql.NVarChar(100), workshopJobId)
     .query(`
       SELECT wj.id, wj.vendor_id, wj.workshop_name, wj.work_order_number, v.vehicle_number, v.customer_name
-      FROM workshop_jobs wj WITH (UPDLOCK, HOLDLOCK)
+      FROM workshop_jobs wj
       LEFT JOIN vehicles v ON v.id = wj.vehicle_id
       WHERE wj.id = @id
     `);
@@ -49,15 +52,29 @@ export async function lockWorkshopJob(tx: sql.Transaction, workshopJobId: string
   };
 }
 
-/** The job's live (non-WITHDRAWN) ORIGINAL quotation, locked; null when none. */
+/**
+ * The job's live (non-WITHDRAWN) ORIGINAL quotation with its row UPDLOCKed;
+ * null when none. Found by a plain read (no range lock — the job app lock
+ * prevents a concurrent ORIGINAL insert), then that one row is locked and
+ * re-checked.
+ */
 export async function findOpenOriginal(tx: sql.Transaction, workshopJobId: string): Promise<OpenOriginalQuotation | null> {
-  const r = await new sql.Request(tx)
+  const found = await new sql.Request(tx)
     .input('jobId', sql.NVarChar(100), workshopJobId)
     .query(`
-      SELECT TOP 1 q.id, q.status, q.vendor_id
-      FROM quotations q WITH (UPDLOCK, HOLDLOCK)
+      SELECT TOP 1 q.id
+      FROM quotations q
       WHERE q.workshop_job_id = @jobId AND q.kind = 'ORIGINAL' AND q.status <> 'WITHDRAWN'
       ORDER BY q.id DESC
+    `);
+  const id = Number((found.recordset as Row[] | undefined)?.[0]?.id);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const r = await new sql.Request(tx)
+    .input('id', sql.Int, id)
+    .query(`
+      SELECT q.id, q.status, q.vendor_id
+      FROM quotations q WITH (UPDLOCK, ROWLOCK)
+      WHERE q.id = @id AND q.kind = 'ORIGINAL' AND q.status <> 'WITHDRAWN'
     `);
   const row = (r.recordset as Row[] | undefined)?.[0];
   if (!row) return null;
@@ -98,7 +115,7 @@ export async function setQuotationVendor(tx: sql.Transaction, quotationId: numbe
  */
 export async function insertAwaitingQuotation(
   tx: sql.Transaction,
-  job: LockedWorkshopJob,
+  job: WorkshopJobRow,
   vendorId: string,
   releasedBy: number | null,
 ): Promise<number> {

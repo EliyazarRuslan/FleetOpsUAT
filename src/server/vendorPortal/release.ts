@@ -3,6 +3,10 @@
 // ORIGINAL quotation, then e-mail the vendor's users AFTER commit.
 // Callers wrap releaseToVendor in .catch(console.error) — release never fails
 // the report/save that triggered it.
+// Lock order (global, see lifecycle.lock.ts): app locks vendor-release:<plate>
+// → vendor-quote-job:<jobId> (lock pool) → data tx: ORIGINAL quotation row →
+// workshop_jobs row last. Lock contention answers SKIPPED 'busy' (release) or
+// 409 (assignVendor).
 import { getPool, sql } from '@/lib/db';
 import { resolveVendorByName } from '@/lib/vendorPortal/vendorName';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
@@ -10,9 +14,10 @@ import { hasVendorPortalSchema } from './schema';
 import { vendorPortalEnabled } from './session';
 import { notifyVendorReleased, type VendorReleasedNotice } from './notify';
 import {
-  activeWorkshopVendors, findOpenOriginal, insertAwaitingQuotation, lockWorkshopJob,
+  activeWorkshopVendors, findOpenOriginal, insertAwaitingQuotation, readWorkshopJob,
   setJobVendor, setQuotationVendor,
 } from './releaseSql';
+import { QuoteLockBusy, isLockContention, jobLockName, withLockGuard, withQuoteJobLock } from './lifecycle.lock';
 
 export { normaliseVendorName, resolveVendorByName } from '@/lib/vendorPortal/vendorName';
 
@@ -52,27 +57,46 @@ function notifyAfterCommit(notice: VendorReleasedNotice | null): void {
 }
 
 export const RELEASE_LOCK_TIMEOUT_MS = 10_000;
+const BUSY_MESSAGE = 'Busy — please try again';
 
-/**
- * Serialise releases per vehicle. The applock is owned by the release
- * transaction, so it covers syncDetailingToWorkshop (which runs on its own
- * connections in between) and is released by commit/rollback — no
- * session-lock bookkeeping on a pooled connection. Keyed by plate (unique in
- * the vehicle master), falling back to the detailing job id. False on timeout.
- */
-async function lockVehicleRelease(tx: sql.Transaction, detailingJobId: string): Promise<boolean> {
-  const plate = await new sql.Request(tx)
+const isBusy = (error: unknown): boolean => error instanceof QuoteLockBusy || isLockContention(error);
+
+/** Per-vehicle release lock key: the plate (unique in the vehicle master), else the detailing job id. */
+async function vehicleLockName(pool: Awaited<ReturnType<typeof getPool>>, detailingJobId: string): Promise<string> {
+  const plate = await pool
+    .request()
     .input('id', sql.NVarChar(100), detailingJobId)
     .query('SELECT vehicle_number FROM fc_detailing_jobs WHERE id = @id');
   const vehicle = String((plate.recordset as Record<string, unknown>[] | undefined)?.[0]?.vehicle_number ?? '').trim().toUpperCase();
-  const lock = await new sql.Request(tx)
-    .input('resource', sql.NVarChar(255), `vendor-release:${vehicle || detailingJobId}`)
-    .input('timeout', sql.Int, RELEASE_LOCK_TIMEOUT_MS)
-    .query(`DECLARE @result int;
-      EXEC @result = sys.sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @timeout;
-      SELECT @result AS result;`);
-  const result = Number((lock.recordset as Record<string, unknown>[] | undefined)?.[0]?.result);
-  return Number.isFinite(result) && result >= 0;
+  return `vendor-release:${vehicle || detailingJobId}`;
+}
+
+type Synced = Awaited<ReturnType<typeof syncDetailingToWorkshop>>;
+
+async function releaseInTx(
+  tx: sql.Transaction,
+  args: { workshopName: string | null; releasedBy: number | null },
+  synced: Synced & { workshopJobId: string },
+): Promise<TxOutcome> {
+  const job = await readWorkshopJob(tx, synced.workshopJobId);
+  if (!job) return { result: { kind: 'SKIPPED', reason: 'workshop job not found' }, notice: null };
+
+  const existing = await findOpenOriginal(tx, job.id);
+  if (existing) return { result: { kind: 'ALREADY_RELEASED', quotationId: existing.id }, notice: null };
+
+  const vendors = await activeWorkshopVendors(tx);
+  const kept = job.vendorId && vendors.some((v) => v.id === job.vendorId) ? job.vendorId : null;
+  // A reused active job keeps its own workshop (the sync never renames it).
+  const name = synced.action === 'create' ? (args.workshopName ?? job.workshopName) : (job.workshopName ?? args.workshopName);
+  const vendorId = kept ?? resolveVendorByName(name, vendors);
+  if (!vendorId) return { result: { kind: 'VENDOR_NOT_SET', workshopJobId: job.id }, notice: null };
+
+  const quotationId = await insertAwaitingQuotation(tx, job, vendorId, args.releasedBy);
+  if (vendorId !== job.vendorId) await setJobVendor(tx, job.id, vendorId); // job row last
+  return {
+    result: { kind: 'RELEASED', quotationId, vendorId },
+    notice: { quotationId, vendorId, vehicleNumber: job.vehicleNumber, workshopJobId: job.id },
+  };
 }
 
 /** Idempotent. Ensures the workshop job, resolves the vendor, creates an AWAITING_VENDOR quotation, notifies vendor users after commit. */
@@ -84,38 +108,60 @@ export async function releaseToVendor(args: {
   const pool = await getPool();
   if (!(await hasVendorPortalSchema(pool))) return { kind: 'SKIPPED', reason: 'schema' };
 
-  const { result, notice } = await inTransaction(pool, async (tx) => {
-    if (!(await lockVehicleRelease(tx, args.detailingJobId))) {
-      console.error(`[vendor-portal] release busy for detailing job ${args.detailingJobId}; skipped`);
-      return { result: { kind: 'SKIPPED', reason: 'busy' }, notice: null };
-    }
-    // Uses its own connection; runs under our applock but before we lock rows.
-    const synced = await syncDetailingToWorkshop(args.detailingJobId);
-    if (!synced.workshopJobId) return { result: { kind: 'SKIPPED', reason: synced.reason ?? 'no workshop job' }, notice: null };
+  let outcome: TxOutcome;
+  try {
+    outcome = await withLockGuard(async (guard) => {
+      await guard.acquire(await vehicleLockName(pool, args.detailingJobId), RELEASE_LOCK_TIMEOUT_MS);
+      // Uses its own connections; runs under the vehicle lock, before any row lock.
+      const synced = await syncDetailingToWorkshop(args.detailingJobId);
+      const workshopJobId = synced.workshopJobId;
+      if (!workshopJobId) return { result: { kind: 'SKIPPED', reason: synced.reason ?? 'no workshop job' }, notice: null };
+      // Same job lock as the vendor supplementary paths: no duplicate ORIGINAL.
+      await guard.acquire(jobLockName(workshopJobId));
+      return inTransaction(pool, (tx) => releaseInTx(tx, args, { ...synced, workshopJobId }));
+    });
+  } catch (error) {
+    if (!isBusy(error)) throw error;
+    console.error(`[vendor-portal] release busy for detailing job ${args.detailingJobId}; skipped`, error);
+    return { kind: 'SKIPPED', reason: 'busy' };
+  }
 
-    const job = await lockWorkshopJob(tx, synced.workshopJobId);
-    if (!job) return { result: { kind: 'SKIPPED', reason: 'workshop job not found' }, notice: null };
+  notifyAfterCommit(outcome.notice);
+  return outcome.result;
+}
 
-    const existing = await findOpenOriginal(tx, job.id);
-    if (existing) return { result: { kind: 'ALREADY_RELEASED', quotationId: existing.id }, notice: null };
+async function assignInTx(
+  tx: sql.Transaction,
+  args: { workshopJobId: string; vendorId: string; actorUserId: number },
+): Promise<TxOutcome> {
+  const job = await readWorkshopJob(tx, args.workshopJobId);
+  if (!job) throw new ReleaseError('Workshop job not found', 404);
 
-    const vendors = await activeWorkshopVendors(tx);
-    const kept = job.vendorId && vendors.some((v) => v.id === job.vendorId) ? job.vendorId : null;
-    // A reused active job keeps its own workshop (the sync never renames it).
-    const name = synced.action === 'create' ? (args.workshopName ?? job.workshopName) : (job.workshopName ?? args.workshopName);
-    const vendorId = kept ?? resolveVendorByName(name, vendors);
-    if (!vendorId) return { result: { kind: 'VENDOR_NOT_SET', workshopJobId: job.id }, notice: null };
+  const vendors = await activeWorkshopVendors(tx);
+  if (!vendors.some((v) => v.id === args.vendorId)) throw new ReleaseError('Workshop vendor not found', 404);
 
-    if (vendorId !== job.vendorId) await setJobVendor(tx, job.id, vendorId);
-    const quotationId = await insertAwaitingQuotation(tx, job, vendorId, args.releasedBy);
-    return {
-      result: { kind: 'RELEASED', quotationId, vendorId },
-      notice: { quotationId, vendorId, vehicleNumber: job.vehicleNumber, workshopJobId: job.id },
-    };
-  });
+  const existing = await findOpenOriginal(tx, job.id);
+  if (existing && existing.status !== 'AWAITING_VENDOR') {
+    throw new ReleaseError('Quote already submitted — cannot change the vendor', 409);
+  }
 
-  notifyAfterCommit(notice);
-  return result;
+  let quotationId: number;
+  let changed: boolean;
+  if (existing) {
+    quotationId = existing.id;
+    changed = existing.vendorId !== args.vendorId;
+    if (changed) await setQuotationVendor(tx, existing.id, args.vendorId);
+  } else {
+    quotationId = await insertAwaitingQuotation(tx, job, args.vendorId, args.actorUserId);
+    changed = true;
+  }
+  if (args.vendorId !== job.vendorId) await setJobVendor(tx, job.id, args.vendorId); // job row last
+  return {
+    result: { kind: 'RELEASED', quotationId, vendorId: args.vendorId },
+    notice: changed
+      ? { quotationId, vendorId: args.vendorId, vehicleNumber: job.vehicleNumber, workshopJobId: job.id }
+      : null,
+  };
 }
 
 /** CCE picks/changes the vendor while the ORIGINAL quotation is AWAITING_VENDOR (or none exists yet). */
@@ -127,37 +173,15 @@ export async function assignVendor(args: {
   const pool = await getPool();
   if (!(await hasVendorPortalSchema(pool))) throw new ReleaseError('Vendor portal database not set up', 503);
 
-  const { result, notice } = await inTransaction(pool, async (tx) => {
-    const job = await lockWorkshopJob(tx, args.workshopJobId);
-    if (!job) throw new ReleaseError('Workshop job not found', 404);
+  let outcome: TxOutcome;
+  try {
+    outcome = await withQuoteJobLock(args.workshopJobId, () => inTransaction(pool, (tx) => assignInTx(tx, args)));
+  } catch (error) {
+    if (!isBusy(error)) throw error;
+    console.error(`[vendor-portal] assign vendor busy for workshop job ${args.workshopJobId}`, error);
+    throw new ReleaseError(BUSY_MESSAGE, 409);
+  }
 
-    const vendors = await activeWorkshopVendors(tx);
-    if (!vendors.some((v) => v.id === args.vendorId)) throw new ReleaseError('Workshop vendor not found', 404);
-
-    const existing = await findOpenOriginal(tx, job.id);
-    if (existing && existing.status !== 'AWAITING_VENDOR') {
-      throw new ReleaseError('Quote already submitted — cannot change the vendor', 409);
-    }
-
-    if (args.vendorId !== job.vendorId) await setJobVendor(tx, job.id, args.vendorId);
-    let quotationId: number;
-    let changed: boolean;
-    if (existing) {
-      quotationId = existing.id;
-      changed = existing.vendorId !== args.vendorId;
-      if (changed) await setQuotationVendor(tx, existing.id, args.vendorId);
-    } else {
-      quotationId = await insertAwaitingQuotation(tx, job, args.vendorId, args.actorUserId);
-      changed = true;
-    }
-    return {
-      result: { kind: 'RELEASED', quotationId, vendorId: args.vendorId },
-      notice: changed
-        ? { quotationId, vendorId: args.vendorId, vehicleNumber: job.vehicleNumber, workshopJobId: job.id }
-        : null,
-    };
-  });
-
-  notifyAfterCommit(notice);
-  return result;
+  notifyAfterCommit(outcome.notice);
+  return outcome.result;
 }

@@ -10,7 +10,7 @@ import type { QuoteTotals } from '@/lib/vendorPortal/totals';
 type Row = Record<string, unknown>;
 
 export {
-  DEFAULT_LOCK_TIMEOUT_MS, QuoteLockBusy, withAppLocks, withQuoteJobLock, withQuoteLock,
+  DEFAULT_LOCK_TIMEOUT_MS, QuoteLockBusy, isLockContention, withAppLocks, withLockGuard, withQuoteJobLock, withQuoteLock,
 } from './lifecycle.lock';
 export type Exec = () => sql.Request;
 export type RevisionAction = 'SUBMIT' | 'AMEND' | 'WITHDRAW' | 'SUPPLEMENTARY';
@@ -33,13 +33,6 @@ export const txExec = (tx: sql.Transaction): Exec => () => new sql.Request(tx);
 export async function readExec(): Promise<Exec> {
   const pool = await getReadPool();
   return () => pool.request();
-}
-
-/** Deadlock victim (1205) or lock request timeout (1222). */
-export function isLockContention(error: unknown): boolean {
-  const e = error as { number?: unknown; originalError?: { info?: { number?: unknown } } };
-  const n = Number(e?.number ?? e?.originalError?.info?.number);
-  return n === 1205 || n === 1222;
 }
 
 /** SQL Server unique-key violation (2627 constraint / 2601 index). */

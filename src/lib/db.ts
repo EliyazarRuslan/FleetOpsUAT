@@ -103,7 +103,12 @@ export async function getLockPool(): Promise<sql.ConnectionPool> {
   const base = buildConfig('DB');
   if (!base.password) throw new Error('DB_PASSWORD environment variable is required');
   if (!base.server) throw new Error('DB_SERVER environment variable is required');
-  const config: sql.config = { ...base, pool: { max: 4, min: 0, idleTimeoutMillis: 30000 } };
+  // acquireTimeoutMillis (tarn, passed through by mssql): a saturated lock
+  // pool fails fast instead of queueing requests behind long lock holders.
+  const config: sql.config = {
+    ...base,
+    pool: { max: 4, min: 0, idleTimeoutMillis: 30000, acquireTimeoutMillis: 3000 },
+  };
   return connectPool('lockPool', 'lockPoolPromise', config);
 }
 
