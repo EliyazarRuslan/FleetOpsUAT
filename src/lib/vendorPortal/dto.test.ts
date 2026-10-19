@@ -35,7 +35,7 @@ const line = (n: number, extra: object = {}) => ({
 
 const KEYS = [
   'id', 'ref', 'kind', 'status', 'statusLabel', 'revision', 'subtotal', 'taxAmount', 'totalAmount',
-  'rejectionReason', 'submittedAt', 'authorisedAt', 'estimatedReadyAt', 'lines',
+  'rejectionReason', 'submittedAt', 'authorisedAt', 'estimatedReadyAt', 'lines', 'draft',
 ].sort();
 
 describe('vendor DTOs', () => {
@@ -74,5 +74,17 @@ describe('toVendorQuotationDto rejection reason', () => {
       [],
     );
     expect(dto.rejectionReason).toBe('Call Ben [phone hidden] or [hidden]');
+  });
+});
+
+describe('toVendorQuotationDto draft', () => {
+  it('returns the validated draft lines', () => {
+    const draft = [{ itemType: 'labor', description: 'Respray', quantity: 1, unitPrice: null }];
+    expect(toVendorQuotationDto({ ...row, draft_json: JSON.stringify(draft) }, []).draft).toEqual(draft);
+  });
+  it('reads a missing or malformed draft as null', () => {
+    expect(toVendorQuotationDto(row, []).draft).toBeNull();
+    expect(toVendorQuotationDto({ ...row, draft_json: '{oops' }, []).draft).toBeNull();
+    expect(toVendorQuotationDto({ ...row, draft_json: '[{"itemType":"bogus"}]' }, []).draft).toBeNull();
   });
 });

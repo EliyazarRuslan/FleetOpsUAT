@@ -63,6 +63,7 @@ const QUOTE_ROW: Row = {
   id: 7, quotation_ref: 'Q-1', kind: 'ORIGINAL', status: 'APPROVED', revision: 2, subtotal: 900, tax_amount: 81,
   total_amount: 981, rejection_reason: null, submitted_at: '2026-10-01T02:00:00Z',
   authorised_at: '2026-10-01T05:00:00Z', released_at: '2026-10-01T01:00:00Z',
+  draft_json: '[{"itemType":"labor","description":"Paint","quantity":2,"unitPrice":null}]',
   // Hostile extra columns: must never reach the DTO.
   markup_factor: 1.3, customer_total: 1170, approved_by: 99, assigned_approver: 98, customer_name: 'ACME',
 };
@@ -167,6 +168,15 @@ describe('getVendorJob', () => {
     expect(wf).not.toContain("a.action IN ('APPROVE', 'REJECT')");
     expect(wf).toContain("a.action = 'REJECT'");
     expect(wf).toMatch(/a\.action = 'APPROVE' AND i\.status = 'approved' AND a\.id = \(\s*SELECT MAX\(f\.id\) FROM fc_workflow_actions f WHERE f\.instance_id = i\.id AND f\.action = 'APPROVE'/);
+  });
+
+  it("returns the vendor's own draft lines so autosave survives a device switch", async () => {
+    seedDetailFixtures();
+    const detail = (await getVendorJob(VENDOR, JOB))!;
+    expect(detail.quotations[0].draft).toEqual([{ itemType: 'labor', description: 'Paint', quantity: 2, unitPrice: null }]);
+    const q = state.calls.find((c) => c.sql.includes('q.quotation_ref'))!.sql;
+    expect(q).toContain('q.draft_json');
+    expect(q).toMatch(/q\.vendor_id = @vendorId/);
   });
 
   it('keeps only safe, non-PDF upload photos and the CCR scope/remarks', async () => {

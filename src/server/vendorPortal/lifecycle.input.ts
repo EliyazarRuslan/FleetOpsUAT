@@ -1,7 +1,7 @@
 // Input validation for the vendor quotation lifecycle (Task 2.9). Everything
 // here is pure: it runs before any database call, so a bad request writes nothing.
 import { z } from 'zod';
-import { LINE_TYPES, MAX_LINES, priceLines, vendorLinesSchema, type QuoteTotals } from '@/lib/vendorPortal/totals';
+import { MAX_LINES, priceLines, vendorDraftLinesSchema, vendorLinesSchema, type QuoteTotals } from '@/lib/vendorPortal/totals';
 
 export class VendorQuoteError extends Error {
   constructor(message: string, public readonly status: 400 | 404 | 409 | 503) {
@@ -34,13 +34,6 @@ export const CLOSED_JOB_STATUSES: ReadonlySet<string> = new Set(['COMPLETED', 'C
 const keySchema = z.uuid();
 const revisionSchema = z.number().int().min(0);
 const noteSchema = z.string().max(MAX_NOTE_CHARS).optional();
-/** Drafts may be incomplete: every field optional, but bounded. */
-const draftLinesSchema = z.array(z.object({
-  itemType: z.enum(LINE_TYPES).optional(),
-  description: z.string().max(500).optional(),
-  quantity: z.number().finite().min(0).max(99_999).nullable().optional(),
-  unitPrice: z.number().finite().min(0).max(9_999_999.99).nullable().optional(),
-})).max(MAX_LINES);
 
 export const bad = (message: string) => new VendorQuoteError(message, 400);
 
@@ -79,7 +72,7 @@ export function draftJson(lines: unknown): string {
     throw bad(MSG.lines);
   }
   if (Buffer.byteLength(raw, 'utf8') > MAX_DRAFT_BYTES) throw bad('Draft is too large');
-  const parsed = draftLinesSchema.safeParse(lines);
+  const parsed = vendorDraftLinesSchema.safeParse(lines);
   if (!parsed.success) throw bad(MSG.lines);
   return JSON.stringify(parsed.data);
 }

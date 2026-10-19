@@ -3,6 +3,7 @@
 // vendor.
 import { vendorStatusLabel } from './quotationState';
 import { redactNullable } from './redact';
+import { vendorDraftLinesSchema, type VendorDraftLine } from './totals';
 
 export interface VendorLineDto {
   itemType: string;
@@ -26,6 +27,8 @@ export interface VendorQuotationDto {
   authorisedAt: string | null;
   estimatedReadyAt: string | null;
   lines: VendorLineDto[];
+  /** The vendor's own autosaved draft lines (quotations.draft_json), or null. */
+  draft: VendorDraftLine[] | null;
 }
 
 /** Test-time tripwire: no serialised vendor payload may match this. */
@@ -55,6 +58,17 @@ export function toVendorLineDto(row: Row): VendorLineDto {
   };
 }
 
+/** draft_json → validated draft lines; anything malformed reads as "no draft". */
+export function parseDraftJson(raw: unknown): VendorDraftLine[] | null {
+  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  try {
+    const parsed = vendorDraftLinesSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 export function toVendorQuotationDto(row: Row, lines: Row[]): VendorQuotationDto {
   const status = str(row.status);
   const authorisedAt = iso(row.authorised_at);
@@ -74,5 +88,6 @@ export function toVendorQuotationDto(row: Row, lines: Row[]): VendorQuotationDto
     authorisedAt,
     estimatedReadyAt: iso(row.estimated_ready_at),
     lines: sorted.map(toVendorLineDto),
+    draft: parseDraftJson(row.draft_json),
   };
 }

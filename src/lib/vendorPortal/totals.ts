@@ -33,6 +33,16 @@ export const vendorLineSchema = z.object({
 export const vendorLinesSchema = z.array(vendorLineSchema).min(1).max(MAX_LINES);
 export type VendorLine = z.infer<typeof vendorLineSchema>;
 
+/** Drafts may be incomplete: every field optional, but bounded. */
+export const vendorDraftLineSchema = z.object({
+  itemType: z.enum(LINE_TYPES).optional(),
+  description: z.string().max(500).optional(),
+  quantity: z.number().finite().min(0).max(99_999).nullable().optional(),
+  unitPrice: z.number().finite().min(0).max(9_999_999.99).nullable().optional(),
+});
+export const vendorDraftLinesSchema = z.array(vendorDraftLineSchema).max(MAX_LINES);
+export type VendorDraftLine = z.infer<typeof vendorDraftLineSchema>;
+
 // toPrecision(12) strips binary float noise (3 × 1.005 = 3.0149999999999997)
 // before half-up rounding; Number.EPSILON alone is not enough.
 const round2 = (n: number): number => Math.round(Number((n * 100).toPrecision(12))) / 100;

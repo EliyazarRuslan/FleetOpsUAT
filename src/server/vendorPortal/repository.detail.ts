@@ -88,7 +88,7 @@ const JOB_SQL = `
 const QUOTATIONS_SQL = `
   SELECT q.id, q.quotation_ref, q.kind, q.status, q.revision, q.subtotal, q.tax_amount,
          q.total_amount, q.rejection_reason, q.submitted_at, q.authorised_at,
-         q.estimated_ready_at, q.released_at
+         q.estimated_ready_at, q.released_at, q.draft_json
   FROM quotations q
   INNER JOIN workshop_jobs wj ON wj.id = q.workshop_job_id
   WHERE q.workshop_job_id = @jobId AND q.vendor_id = @vendorId AND wj.vendor_id = @vendorId
