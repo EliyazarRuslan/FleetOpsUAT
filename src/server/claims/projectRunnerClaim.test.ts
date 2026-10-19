@@ -251,7 +251,7 @@ describe('computeClaimTotals', () => {
     }
   });
 
-  it('composes a legacy row without a stored trip total from details × per_detail + tier', async () => {
+  it('composes a legacy row without a stored trip total: the tier flat, no per-detail base', async () => {
     const { executor } = makeExecutor((q) =>
       isRates(q)
         ? RATES
@@ -260,7 +260,7 @@ describe('computeClaimTotals', () => {
           : [],
     );
     const t = await computeClaimTotals(executor, { jobId: 'J1', mobileUserId: 'U1' });
-    expect(t.tripTotal).toBe(31);
+    expect(t.tripTotal).toBe(25);
     expect(t.majorAmount).toBe(25);
   });
 });

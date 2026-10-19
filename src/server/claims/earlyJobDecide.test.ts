@@ -130,7 +130,7 @@ describe('decideEarlyJob', () => {
     await decide('UNTAG', 'Departed from home, not the office');
     expect(m.resolveVisitEligibility).toHaveBeenCalledWith(
       expect.anything(), 'job-1', { email: 'ahmad@x.com', name: 'Ahmad' }, 'COMPLETED',
-      { seq: 1, startedAt: sgIso('08:40'), dayIso: '2026-10-13' },
+      { seq: 1, startedAt: sgIso('08:40'), dayIso: '2026-10-13', early: false },
     );
   });
 
@@ -139,7 +139,7 @@ describe('decideEarlyJob', () => {
     m.findEarlyReport.mockResolvedValue(REPORT);
     await decide('RESTORE', 'Traffic jam on PIE');
     expect(m.resolveVisitEligibility).toHaveBeenCalledWith(
-      expect.anything(), 'job-1', expect.anything(), 'COMPLETED', { seq: 1, startedAt: null, dayIso: '2026-10-14' },
+      expect.anything(), 'job-1', expect.anything(), 'COMPLETED', { seq: 1, startedAt: null, dayIso: '2026-10-14', early: true },
     );
   });
 

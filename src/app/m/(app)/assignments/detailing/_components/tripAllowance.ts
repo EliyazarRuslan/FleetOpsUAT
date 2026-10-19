@@ -1,5 +1,6 @@
-/** Base trip allowance in SGD per detail (mirrors fc_runner_rates per_detail). */
-export const PER_DETAIL_ALLOWANCE = 2;
+import { PER_DETAIL_ALLOWANCE, tripAllowanceTotal } from '@/lib/claims/tripAllowance';
+
+export { PER_DETAIL_ALLOWANCE };
 
 export const MAJOR_CLAIM_AMOUNTS = { claim12: 12, claim25: 25, claim32: 32, claim40: 40 } as const;
 
@@ -12,11 +13,10 @@ interface TripAllowanceInputs {
 }
 
 /**
- * Total Trip Allowance business rule (2026-08-18): $2 per detail PLUS the
- * selected Additional Major Job Claim tier — the claim ADDS on top of the
- * per-detail base (it previously replaced it). The field is derived and
- * read-only in the UI, and the server records the sent total verbatim (see
- * insertMobileClaim).
+ * Total Trip Allowance business rule (2026-10-19): $2 per detail, OR the
+ * selected Additional Major Job Claim tier paid flat — a tier replaces the
+ * per-detail base (2026-08-18 to 2026-10-19 it was added on top). The field
+ * is derived and read-only in the UI; the server re-derives it on submit.
  *
  * The form allows only ONE tier (2026-07-31), but the sum is kept here so a
  * legacy record that stored two still totals correctly instead of silently
@@ -29,7 +29,5 @@ export function deriveTripAllowance(form: TripAllowanceInputs): string {
     (form.claim32 ? MAJOR_CLAIM_AMOUNTS.claim32 : 0) +
     (form.claim40 ? MAJOR_CLAIM_AMOUNTS.claim40 : 0);
   const details = parseInt(form.numberOfDetail, 10);
-  const detailsTotal =
-    (Number.isFinite(details) && details > 0 ? details : 1) * PER_DETAIL_ALLOWANCE;
-  return String(detailsTotal + majorTotal);
+  return String(tripAllowanceTotal(Number.isFinite(details) && details > 0 ? details : 1, majorTotal, PER_DETAIL_ALLOWANCE));
 }

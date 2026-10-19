@@ -91,7 +91,8 @@ async function amendIfFiled(
     executor, item.jobId,
     { email: report.ccrEmail ?? item.ccrEmail ?? '', name: report.ccrName ?? item.ccrName },
     'COMPLETED',
-    { seq: early.seq, startedAt: early.startedAt, dayIso: visitDay(early.completedAt, item.jobDate) },
+    // Job 0 follows the tag this decision leaves behind (untag → the visit counts again).
+    { seq: early.seq, startedAt: early.startedAt, dayIso: visitDay(early.completedAt, item.jobDate), early: to !== 'UNTAGGED' },
   );
   const tier = tierAfterEarlyChange(report.tier, pays, rule.allowed);
   if (tier === report.tier) return null;

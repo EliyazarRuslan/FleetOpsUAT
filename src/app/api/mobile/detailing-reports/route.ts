@@ -471,10 +471,11 @@ async function applyClaimEligibility(
       })
     : false;
   const result = enforceReportClaim(
-    { majorJobClaim: data.majorJobClaim, totalTripAllowance: data.totalTripAllowance },
+    { majorJobClaim: data.majorJobClaim, totalTripAllowance: data.totalTripAllowance, numberOfDetail: data.numberOfDetail },
     allowedTierWithEarlyJob(eligibility?.allowed ?? null, earlyPays),
   );
-  if (!result.adjustment) return data;
+  const checked = { ...data, majorJobClaim: result.majorJobClaim, totalTripAllowance: result.totalTripAllowance };
+  if (!result.adjustment) return checked;
   const { from, to } = result.adjustment;
   if (data.detailingJobId) {
     // Best-effort History line so the CCE sees why the claim differs.
@@ -484,12 +485,12 @@ async function applyClaimEligibility(
       reason: to
         ? `Major job claim ${TIER_LABEL[from]} lowered to ${TIER_LABEL[to]}`
         : `Major job claim ${TIER_LABEL[from]} removed`,
-      detail: eligibility?.reason ?? `Visit ${eligibility?.facts.ordinal ?? '?'} of the day`,
+      detail: eligibility?.reason ?? `Job ${eligibility?.facts.ordinal ?? '?'} of the day`,
       actorEmail: mobileUser.email,
       actorName: mobileUser.fullName || mobileUser.email,
     }).catch((err) => console.error('[detailing-reports] claim adjustment history failed:', err));
   }
-  return { ...data, majorJobClaim: result.majorJobClaim, totalTripAllowance: result.totalTripAllowance };
+  return checked;
 }
 
 async function submitReport(

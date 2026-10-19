@@ -123,7 +123,7 @@ describe('ClaimAllowanceSection — Early Job $25', () => {
     expect(radio('$25').disabled).toBe(true);
     expect(screen.getByText('Early Job (set by office)')).toBeTruthy();
     expect(screen.getByText('Depart before 08:30 to keep the $25.')).toBeTruthy();
-    expect((screen.getByLabelText(/Total trip allowance/i) as HTMLInputElement).value).toBe('27');
+    expect((screen.getByLabelText(/Total trip allowance/i) as HTMLInputElement).value).toBe('25');
   });
 
   it('keeps the $25 locked on a started form too', () => {

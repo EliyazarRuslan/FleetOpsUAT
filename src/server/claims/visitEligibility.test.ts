@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ sql: { VarChar: () => 'VarChar', NVarChar: () => 'NVarChar' } }));
 
 import { currentVisitOf, resolveVisitEligibility } from './visitEligibility';
+import { resetEarlyJobSchemaCache } from './earlyJobStore';
 
 const WHO = { email: 'ravi@goldbellcorp.com', name: 'Ravi Kumar' };
 
@@ -76,5 +77,40 @@ describe('resolveVisitEligibility with an explicit visit', () => {
     const { p, queries } = pool([early], []);
     await resolveVisitEligibility(p, 'job-1', WHO);
     expect(queries.some((q) => /attended_at/.test(q))).toBe(true);
+  });
+});
+
+describe('resolveVisitEligibility — Job 0', () => {
+  afterEach(() => resetEarlyJobSchemaCache());
+
+  const now = new Date().toISOString();
+  const pair = (seq: number, extra: Record<string, unknown> = {}) =>
+    ({ seq, workshop: 'W', scope: 'S', ccrEmail: WHO.email, startedAt: now, ...extra });
+
+  function pool(job: Record<string, unknown>, dayJobs: Record<string, unknown>[]) {
+    return {
+      request: () => ({
+        input() { return this; },
+        query: async (q: string) => {
+          if (/COL_LENGTH/.test(q)) return { recordset: [{ ready: 1 }] };
+          if (/attended_at/.test(q)) return { recordset: [job] };
+          return { recordset: dayJobs };
+        },
+      }),
+    } as never;
+  }
+
+  it('the open early visit of a tagged job is Job 0 and earns no visit tier', async () => {
+    const job = { id: 'E', workshop_scopes: JSON.stringify([pair(1)]), attended_at: null, early_job: true, detail_id: 'CD-1', time_slot: 'MORNING' };
+    const r = await resolveVisitEligibility(pool(job, [job]), 'E', WHO);
+    expect(r.facts.ordinal).toBe(0);
+    expect(r.allowed).toBeNull();
+  });
+
+  it('a visit after a done early visit counts from Job 1', async () => {
+    const early = { id: 'E', workshop_scopes: JSON.stringify([pair(1, { completed: true, completedAt: now })]), early_job: true, detail_id: 'CD-1', time_slot: 'MORNING' };
+    const job = { id: 'A', workshop_scopes: JSON.stringify([pair(1)]), attended_at: null, early_job: false, detail_id: 'CD-2', time_slot: 'MORNING' };
+    const r = await resolveVisitEligibility(pool(job, [early, job]), 'A', WHO);
+    expect(r.facts.ordinal).toBe(1);
   });
 });

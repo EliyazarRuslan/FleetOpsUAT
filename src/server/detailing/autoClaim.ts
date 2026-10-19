@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { getPool, sql } from '@/lib/db';
 import { sumTiers } from '@/lib/majorJobClaim';
+import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
 
@@ -232,9 +233,6 @@ export async function stampMajorJobClaim(args: {
   if (tier.amount <= 0 && details == null) return;
 
   const perDetail = rates['per_detail'] ?? 2;
-  // The stored trip already includes the tier when it is above $2 × details
-  // (a filed report that saved the full allowance without the tier CSV).
-  const surplus = (total: number, details: number) => total > details * perDetail + 0.009;
 
   const claim = await pool
     .request()
@@ -310,19 +308,20 @@ export async function stampMajorJobClaim(args: {
 
   if (row.major_job_claim && row.major_job_claim.trim() !== '') return;
 
-  const addToReport = surplus(Number(row.total_trip_allowance ?? 0), Number(row.number_of_detail ?? 0))
-    ? 0
-    : tier.amount;
+  // The tier pays flat and replaces the per-detail base (tripAllowanceTotal);
+  // the claim row moves by the same delta as this visit's report.
+  const reportTrip = tripAllowanceTotal(details ?? Number(row.number_of_detail ?? 1), tier.amount, perDetail);
+  const tripDelta = reportTrip - Number(row.total_trip_allowance ?? 0);
   await pool
     .request()
     .input('id', sql.NVarChar(100), row.id)
     .input('major', sql.NVarChar(50), args.majorJobClaim)
-    .input('add', sql.Decimal(12, 2), addToReport)
+    .input('trip', sql.Decimal(12, 2), reportTrip)
     .input('details', sql.Int, details)
     .query(`
       UPDATE detailing_reports
       SET major_job_claim = @major,
-          total_trip_allowance = COALESCE(total_trip_allowance, 0) + @add,
+          total_trip_allowance = @trip,
           number_of_detail = CASE
             WHEN @details IS NOT NULL AND @details > COALESCE(number_of_detail, 0) THEN @details
             ELSE number_of_detail
@@ -332,7 +331,6 @@ export async function stampMajorJobClaim(args: {
     `);
 
   const tierLabel = tier.label ? tier.label.slice(0, 20) : null;
-  const reportTrip = Number(row.total_trip_allowance ?? 0) + addToReport;
   if (!existing) {
     await pool
       .request()
@@ -357,24 +355,21 @@ export async function stampMajorJobClaim(args: {
     return;
   }
 
-  const addToClaim = surplus(
-    Number(existing.trip_allowance_total ?? 0),
-    Number(existing.num_details ?? 0),
-  )
-    ? 0
-    : tier.amount;
   await pool
     .request()
     .input('id', sql.Int, existing.id)
     .input('tier', sql.VarChar(20), tierLabel)
     .input('amount', sql.Decimal(12, 2), tier.amount)
-    .input('add', sql.Decimal(12, 2), addToClaim)
+    .input('delta', sql.Decimal(12, 2), tripDelta)
     .input('details', sql.Int, details)
     .query(`
       UPDATE fc_runner_submissions
       SET major_claim_tier = @tier,
           major_claim_amount = @amount,
-          trip_allowance_total = COALESCE(trip_allowance_total, 0) + @add,
+          trip_allowance_total = CASE
+            WHEN COALESCE(trip_allowance_total, 0) + @delta < 0 THEN 0
+            ELSE COALESCE(trip_allowance_total, 0) + @delta
+          END,
           num_details = CASE
             WHEN @details IS NOT NULL AND @details > COALESCE(num_details, 0) THEN @details
             ELSE num_details

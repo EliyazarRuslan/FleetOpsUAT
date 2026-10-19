@@ -116,7 +116,7 @@ export function eligibilityHint(e: ClaimEligibilityState): string {
       return 'Could not check claim eligibility — try again shortly.';
     default:
       return e.allowedTier
-        ? `Visit ${e.ordinal} of the day — this visit qualifies. Tap it again to clear.`
+        ? `Job ${e.ordinal} of the day — this visit qualifies. Tap it again to clear.`
         : e.reason ?? 'No major job claim applies to this visit.';
   }
 }

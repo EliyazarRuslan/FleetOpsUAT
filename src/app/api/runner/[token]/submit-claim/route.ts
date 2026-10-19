@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
+import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
 import { laneRankMoveSet } from '@/server/detailing/laneOrder';
 import { getUserFromRequest } from '@/lib/auth';
 import { verifyRunnerAttachment } from '@/server/runnerAttachments';
@@ -129,8 +130,8 @@ export async function POST(
     const perDetailRate = rates['per_detail'] ?? 0;
     const majorAmount =
       majorClaimTier ? rates[tierMap[majorClaimTier]] ?? 0 : 0;
-    const detailsTotal = (c.numDetails ?? 0) * perDetailRate;
-    const tripAllowance = Number((detailsTotal + majorAmount).toFixed(2));
+    // A tier pays flat and replaces the per-detail base.
+    const tripAllowance = tripAllowanceTotal(c.numDetails ?? 0, majorAmount, perDetailRate);
 
     // Insert submission
     const insertReq = pool.request();

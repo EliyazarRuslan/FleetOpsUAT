@@ -748,7 +748,7 @@ describe('major job claim eligibility on submit', () => {
       facts: { ordinal: 5, startedAt: '2026-09-29T00:10:00Z', outcome: 'COMPLETED' }, allowed: 'claim25', reason: null,
     });
     expect((await POST(reportReq(CLAIM))).status).toBe(200);
-    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 27 });
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 25 });
     expect(m.recordJobAction).toHaveBeenCalledWith(expect.objectContaining({
       jobId: 'job-1', action: 'CLAIM_TIER_ADJUSTED', reason: 'Major job claim $40 lowered to $25',
     }));
@@ -769,11 +769,11 @@ describe('major job claim eligibility on submit', () => {
     }));
   });
 
-  it('keeps an eligible tier untouched', async () => {
+  it('keeps an eligible tier and pays it flat (an old phone that added $2 is corrected)', async () => {
     m.getPool.mockResolvedValue(makePool([]));
     m.resolveVisitEligibility.mockResolvedValue({ facts: { ordinal: 6, startedAt: null, outcome: 'COMPLETED' }, allowed: 'claim40', reason: null });
     expect((await POST(reportReq(CLAIM))).status).toBe(200);
-    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 42 });
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 40 });
     expect(m.recordJobAction).not.toHaveBeenCalled();
   });
 });
@@ -790,7 +790,7 @@ describe('Early Job $25 on submit', () => {
     m.resolveVisitEligibility.mockResolvedValue(NOT_ELIGIBLE);
     m.earlyJobPaysForReport.mockResolvedValue(true);
     expect((await POST(reportReq(EARLY))).status).toBe(200);
-    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 27 });
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 25 });
     expect(m.recordJobAction).not.toHaveBeenCalled();
     expect(m.earlyJobPaysForReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ visitSeq: null, mobileUserId: 'mu-1', email: 'ravi@goldbellcorp.com' }));
   });
@@ -800,7 +800,7 @@ describe('Early Job $25 on submit', () => {
     m.resolveVisitEligibility.mockResolvedValue({ ...NOT_ELIGIBLE, allowed: 'claim40' });
     m.earlyJobPaysForReport.mockResolvedValue(true);
     expect((await POST(reportReq({ ...EARLY, majorJobClaim: '40', totalTripAllowance: 42 }))).status).toBe(200);
-    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 42 });
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 40 });
   });
 
   it('strips the $25 when the Early Job is held (LATE / untagged)', async () => {

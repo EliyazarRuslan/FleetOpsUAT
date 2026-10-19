@@ -2,9 +2,11 @@
 // mobile form, the report submit, the failed-visit auto claim and the runner
 // link. Spec: docs/superpowers/specs/2026-09-29-claim-tier-eligibility-design.md
 //
-// A tier needs BOTH: the visit is the CCR's 5th+ visit of the SGT day, AND its
+// A tier needs BOTH: the visit is the CCR's Job 5+ of the SGT day, AND its
 // Start was before 09:00 or from 16:30 SGT. Outcome picks the one tier:
-// failed → $12; full → $25 on the 5th visit, $40 from the 6th.
+// failed → $12; full → $25 on Job 5, $40 from Job 6. An Early Job visit is
+// Job 0 (2026-10-19): it pays the Early Job $25 and is not counted, so Job 1
+// is the first visit after it.
 import { sgMinutesOfDay } from './sgTime';
 
 export type ClaimTier = 'claim12' | 'claim25' | 'claim40';
@@ -17,7 +19,8 @@ const OFF_HOURS_FROM_MIN = 16 * 60 + 30; // ≥ 16:30
 export const TIER_AMOUNTS: Record<ClaimTier, number> = { claim12: 12, claim25: 25, claim40: 40 };
 
 export interface VisitFacts {
-  /** 1-based position among the CCR's completed/failed visits of the day. */
+  /** Job number among the CCR's completed/failed visits of the day: 1-based,
+   *  0 for an Early Job visit (not counted). */
   ordinal: number;
   /** The visit's CCR Start (ISO); null when never started. */
   startedAt: string | null;
@@ -65,8 +68,9 @@ const hhmm = (d: Date) =>
 
 /** Plain-language reason no tier is allowed; null when one is. */
 export function ineligibleReason(v: VisitFacts): string | null {
+  if (v.ordinal === 0) return 'Early Job visit (Job 0) — it pays the Early Job $25, not a visit tier.';
   if (v.ordinal < MIN_VISIT_ORDINAL) {
-    return `Unlocks from your ${MIN_VISIT_ORDINAL}th visit of the day — this is visit ${v.ordinal}.`;
+    return `Unlocks from Job ${MIN_VISIT_ORDINAL} of the day — this is Job ${v.ordinal}.`;
   }
   const d = startDate(v.startedAt);
   if (!d) return 'Unlocks only for a visit started before 09:00 or from 16:30 — this visit has no Start time.';
