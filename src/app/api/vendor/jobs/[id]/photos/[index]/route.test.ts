@@ -49,7 +49,7 @@ describe('GET /api/vendor/jobs/[id]/photos/[index]', () => {
     expect(m.get).toHaveBeenCalledWith('v1', 'wj-1');
     expect(m.resolve).toHaveBeenCalledWith({ appUrl: '/uploads/detailing/a.jpg' });
     expect(res.headers.get('content-type')).toBe('image/jpeg');
-    expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(res.headers.get('vary')).toBe('Cookie');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('content-disposition')).toBe('inline');

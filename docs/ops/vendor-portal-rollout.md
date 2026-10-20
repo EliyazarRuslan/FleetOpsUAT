@@ -140,8 +140,8 @@ Permission changes apply within 60 s; no restart needed.
 - The proxy must **append** the real client IP to `X-Forwarded-For`. Login rate limits and lockout key on it.
 - TLS only. Vendor cookies are `Secure` and `SameSite=Strict`.
 - Request body limit **≥ 16 MB** for `POST /api/vendor/uploads` (15 MB file + multipart overhead).
-- **No caching** of `/api/vendor/*`. Responses are `Cache-Control: no-store`, and photo bytes are
-  `private` with `Vary: Cookie`. Do not let the proxy override these.
+- **No caching** of `/api/vendor/*`. Responses are `Cache-Control: no-store`; photo bytes are
+  `private, no-store` with `Vary: Cookie`. Do not let the proxy override these.
 
 ## 6. Rollout order
 
