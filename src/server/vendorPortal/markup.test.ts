@@ -138,4 +138,18 @@ describe('setQuotationMarkup', () => {
     expect(m.calls.some((c) => c.sql.includes('UPDATE qi'))).toBe(false);
     expect(m.audit).not.toHaveBeenCalled();
   });
+
+  it('400 when a customer line total would overflow DECIMAL(12,2); nothing written', async () => {
+    m.items = [item({ id: 11, quantity: 99_999, unit_price: 9_999_999.99, total_price: 0 })];
+    const e = await errorOf(setQuotationMarkup(user, 5, [{ itemId: 11, factor: 1.5 }]));
+    expect([e.status, e.message]).toEqual([400, 'Line total too large']);
+    expect(m.calls.some((c) => c.sql.includes('UPDATE qi'))).toBe(false);
+  });
+
+  it('400 when the customer quote total would overflow; nothing written', async () => {
+    m.items = Array.from({ length: 3 }, (_, i) => item({ id: 11 + i, quantity: 1000, unit_price: 3_000_000, total_price: 0 }));
+    const e = await errorOf(setQuotationMarkup(user, 5, [11, 12, 13].map((itemId) => ({ itemId, factor: 1.5 as const }))));
+    expect([e.status, e.message]).toEqual([400, 'Quote total too large']);
+    expect(m.calls.some((c) => c.sql.includes('UPDATE qi'))).toBe(false);
+  });
 });

@@ -11,6 +11,7 @@
 import { sql } from '@/lib/db';
 import { customerLine, type MarkupFactor } from '@/lib/vendorPortal/markup';
 import { buildStaffPricing, toStaffItemDto, toVendorTotals, type StaffPricingDto } from '@/lib/vendorPortal/staffDto';
+import { LINE_TOTAL_TOO_LARGE, MAX_MONEY, QUOTE_TOTAL_TOO_LARGE } from '@/lib/vendorPortal/totals';
 import { logActionAudit } from '@/server/audit';
 import type { AuthUser } from '@/types/auth';
 import { inWriteTransaction } from './txn';
@@ -100,8 +101,9 @@ async function applyMarkup(tx: sql.Transaction, quotationId: number, input: read
     const item = byId.get(l.itemId)!;
     return { itemId: l.itemId, factor: l.factor, ...customerLine(item.unitPrice, item.quantity, l.factor) };
   });
-  await writeLines(tx, quotationId, updates);
-
+  if (updates.some((u) => u.customerUnitPrice > MAX_MONEY || u.customerTotal > MAX_MONEY)) {
+    throw new MarkupError(LINE_TOTAL_TOO_LARGE, 400);
+  }
   const updated = new Map(updates.map((u) => [u.itemId, u]));
   const next = items.map((it) => {
     const u = updated.get(it.id);
@@ -109,9 +111,14 @@ async function applyMarkup(tx: sql.Transaction, quotationId: number, input: read
       ? { ...it, markupFactor: u.factor, customerUnitPrice: u.customerUnitPrice, customerTotal: u.customerTotal }
       : it;
   });
+  const pricing = buildStaffPricing(next, toVendorTotals(quote));
+  // DECIMAL(12,2): checked before any write, so a refusal changes nothing.
+  if ((pricing.customerTotals?.totalAmount ?? 0) > MAX_MONEY) throw new MarkupError(QUOTE_TOTAL_TOO_LARGE, 400);
+  await writeLines(tx, quotationId, updates);
+
   return {
     quotationRef: String(quote.quotation_ref ?? quotationId),
-    pricing: buildStaffPricing(next, toVendorTotals(quote)),
+    pricing,
     changes: updates.map((u) => ({ itemId: u.itemId, from: byId.get(u.itemId)!.markupFactor, to: u.factor })),
   };
 }

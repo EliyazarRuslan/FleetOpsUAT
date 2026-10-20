@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LINE_TYPES, LINE_TYPE_LABELS, MAX_LINES, priceLines, vendorLineSchema, vendorLinesSchema, type VendorLine } from './totals';
+import { LINE_TYPES, LINE_TYPE_LABELS, MAX_LINES, MAX_MONEY, priceLines, vendorLineSchema, vendorLinesSchema, type VendorLine } from './totals';
 
 const line = (o: Partial<VendorLine> = {}): VendorLine => ({
   itemType: 'material',
@@ -84,5 +84,23 @@ describe('vendorLineSchema — control characters', () => {
   });
   it('keeps emoji and CJK (the PDF layer transliterates them)', () => {
     expect(vendorLineSchema.parse({ itemType: 'other', description: '刹车片 🔧', quantity: 1, unitPrice: 1 }).description).toBe('刹车片 🔧');
+  });
+});
+
+describe('DECIMAL(12,2) caps', () => {
+  it('rejects a line whose total overflows', () => {
+    const r = vendorLineSchema.safeParse(line({ quantity: 99_999, unitPrice: 9_999_999.99 }));
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0].message).toBe('Line total too large');
+  });
+  it('accepts a line exactly at the limit', () => {
+    expect(vendorLineSchema.safeParse(line({ quantity: 1000, unitPrice: 9_999_999.99 })).success).toBe(true);
+    expect(MAX_MONEY).toBe(9_999_999_999.99);
+  });
+  it('rejects a quote whose GST-inclusive total overflows', () => {
+    const lines = Array.from({ length: 2 }, () => line({ quantity: 1000, unitPrice: 5_000_000 }));
+    const r = vendorLinesSchema.safeParse(lines);
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0].message).toBe('Quote total too large');
   });
 });

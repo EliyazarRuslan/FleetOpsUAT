@@ -454,6 +454,13 @@ describe('amendQuote', () => {
     expect(inserts[1]).toMatchObject({ description: 'Fit pads', markupFactor: null, customerUnitPrice: null, customerTotal: null });
   });
 
+  it('an overflowing total → 400 before the approval is cancelled or anything is locked', async () => {
+    const huge = [{ itemType: 'material', description: 'Engine', quantity: 99_999, unitPrice: 9_999_999.99 }];
+    await rejects(amendQuote(ACTOR, 5, { ...input, lines: huge }), 400, /Line total too large/);
+    expect(m.cancel).not.toHaveBeenCalled();
+    expect(m.order).toEqual([]);
+  });
+
   it('stale expectedRevision → 409 without cancelling the approval', async () => {
     await rejects(amendQuote(ACTOR, 5, { ...input, expectedRevision: 1 }), 409, /Quotation changed/);
     expect(m.cancel).not.toHaveBeenCalled();

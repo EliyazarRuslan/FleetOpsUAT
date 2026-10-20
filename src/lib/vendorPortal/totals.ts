@@ -14,6 +14,10 @@ export const LINE_TYPE_LABELS: Readonly<Record<LineType, string>> = {
   material: 'Part', labor: 'Labour', service: 'Service', other: 'Other',
 };
 export const MAX_LINES = 50;
+/** Largest amount a DECIMAL(12,2) column holds. */
+export const MAX_MONEY = 9_999_999_999.99;
+export const LINE_TOTAL_TOO_LARGE = 'Line total too large';
+export const QUOTE_TOTAL_TOO_LARGE = 'Quote total too large';
 
 const twoDp = (n: number): boolean => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
 
@@ -32,8 +36,10 @@ export const vendorLineSchema = z.object({
   description: z.string().max(500).transform((s) => stripControlChars(s).trim()).pipe(z.string().min(1).max(500)),
   quantity: z.number().finite().positive().max(99_999).refine(twoDp, 'At most 2 decimal places'),
   unitPrice: money,
-});
-export const vendorLinesSchema = z.array(vendorLineSchema).min(1).max(MAX_LINES);
+}).refine((l) => round2(l.quantity * l.unitPrice) <= MAX_MONEY, { message: LINE_TOTAL_TOO_LARGE, path: ['unitPrice'] });
+// Subtotal and the GST-inclusive total must both fit DECIMAL(12,2).
+export const vendorLinesSchema = z.array(vendorLineSchema).min(1).max(MAX_LINES)
+  .refine((ls) => priceLines(ls).totalAmount <= MAX_MONEY, QUOTE_TOTAL_TOO_LARGE);
 export type VendorLine = z.infer<typeof vendorLineSchema>;
 
 /** Drafts may be incomplete: every field optional, but bounded. */
