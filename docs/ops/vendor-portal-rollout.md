@@ -140,11 +140,15 @@ Permission changes apply within 60 s; no restart needed.
 1. Push UAT: `git push uat main`, then rebuild UAT.
 2. Set the UAT env (section 2) and restart. Check the log for `refusing to start`.
 3. Run the seeds with sign-off (section 4).
-4. Run E2E against UAT:
+4. Run the vendor E2E from a dev checkout (it uses the dev/UAT DB in `.env.local` and refuses any
+   other server; it creates `e2e-vp-` fixtures, starts `next dev --webpack` on port 4019 and removes
+   both afterwards):
    ```bash
-   E2E_VENDOR=1 E2E_BASE_URL=https://<uat-host> npx playwright test
+   E2E_VENDOR=1 node_modules/.bin/playwright test -c e2e/playwright.vendor.config.ts
+   RUN_DB_TESTS=1 node_modules/.bin/vitest run -c vitest.db.config.ts   # real-DB concurrency suite
+   node_modules/.bin/tsx e2e/db/cleanup.ts                              # only after an interrupted run
    ```
-   The vendor flows are gated by `E2E_VENDOR=1` and live under `e2e/`.
+   Both are opt-in (`E2E_VENDOR=1` / `RUN_DB_TESTS=1`) and live under `e2e/`; `npm test` skips them.
 5. An admin creates the first vendor login: **Workshop → Vendors → Portal users → Add**. Hand the
    temporary password over out of band; it must be changed at first login.
 6. Pilot with **one workshop** for a few days. Watch the reconciler log and the approvals inbox.

@@ -8,6 +8,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { getPool, sql } from '../../src/lib/db';
+import { releaseToVendor } from '../../src/server/vendorPortal/release';
 
 export const ID_PREFIX = 'e2e-vp-';
 export const NAME_PREFIX = 'E2E VP ';
@@ -102,7 +103,6 @@ export async function createJob(run: string, vendor: FxVendor): Promise<FxJob> {
 /** createJob + releaseToVendor → AWAITING_VENDOR ORIGINAL quotation. */
 export async function createReleasedJob(run: string, vendor: FxVendor, staffUserId: number): Promise<FxReleased> {
   const job = await createJob(run, vendor);
-  const { releaseToVendor } = await import('../../src/server/vendorPortal/release');
   const res = await releaseToVendor({ detailingJobId: job.detailingJobId, workshopName: vendor.name, releasedBy: staffUserId });
   if (res.kind !== 'RELEASED') throw new Error(`release failed: ${JSON.stringify(res)}`);
   const pool = await getPool();
