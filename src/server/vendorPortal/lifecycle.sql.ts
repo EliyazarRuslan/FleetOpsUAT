@@ -37,7 +37,14 @@ export function isUniqueViolation(error: unknown): boolean {
   return /duplicate key|UNIQUE KEY/i.test(String(e?.message ?? ''));
 }
 
-/** This vendor's quotation as the vendor sees it; null when not theirs. */
+/**
+ * This vendor's quotation as the vendor sees it; null when not theirs.
+ * quotation_items reads here and in replaceItems are FORCESEEK: on a small
+ * table the optimiser scans the clustered index, and inside a write
+ * transaction that scan blocks on other quotations' uncommitted lines — two
+ * submits on different quotes then deadlock (1205, answered "Busy"). The seek
+ * index is ensured by the migration and required by hasVendorPortalSchema.
+ */
 export async function readVendorQuotation(
   exec: Exec,
   vendorId: string,
@@ -62,7 +69,7 @@ export async function readVendorQuotation(
       .input('vendorId', sql.NVarChar(100), vendorId)
       .query(`
         SELECT qi.item_type, qi.description, qi.quantity, qi.unit_price, qi.total_price, qi.sort_order
-        FROM quotation_items qi
+        FROM quotation_items qi WITH (FORCESEEK)
         INNER JOIN quotations q ON q.id = qi.quotation_id
         WHERE qi.quotation_id = @id AND q.vendor_id = @vendorId
         ORDER BY qi.sort_order ASC, qi.id ASC
@@ -157,7 +164,7 @@ export async function replaceItems(tx: sql.Transaction, quotationId: number, pri
   const previous = rows(
     await new sql.Request(tx)
       .input('quotationId', sql.Int, quotationId)
-      .query('SELECT item_type, description, quantity, unit_price, markup_factor FROM quotation_items WHERE quotation_id = @quotationId'),
+      .query('SELECT item_type, description, quantity, unit_price, markup_factor FROM quotation_items WITH (FORCESEEK) WHERE quotation_id = @quotationId'),
   ).map((r) => ({
     itemType: String(r.item_type ?? ''),
     description: String(r.description ?? ''),

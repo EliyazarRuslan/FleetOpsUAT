@@ -5,7 +5,9 @@
 // withdraw locks before replacing lines, so a markup can never land on lines
 // that are being swapped out — then its quotation_items in one UPDATE.
 // Customer prices are computed here from the STORED quantity × unit price;
-// the client only chooses a factor. Audit runs after commit.
+// the client only chooses a factor. Audit runs after commit. Line reads and
+// the UPDATE seek (FORCESEEK, see lifecycle.sql.ts readVendorQuotation) so they
+// never wait on other quotations' uncommitted lines.
 import { sql } from '@/lib/db';
 import { customerLine, type MarkupFactor } from '@/lib/vendorPortal/markup';
 import { buildStaffPricing, toStaffItemDto, toVendorTotals, type StaffPricingDto } from '@/lib/vendorPortal/staffDto';
@@ -44,7 +46,7 @@ const LOCK_SQL = `
 const ITEMS_SQL = `
   SELECT id, item_type, description, quantity, unit_price, total_price,
          markup_factor, customer_unit_price, customer_total, sort_order
-  FROM quotation_items
+  FROM quotation_items WITH (FORCESEEK)
   WHERE quotation_id = @id
   ORDER BY sort_order ASC, id ASC
 `;
@@ -81,7 +83,7 @@ async function writeLines(
   await req.query(`
     UPDATE qi
     SET markup_factor = v.factor, customer_unit_price = v.unit_price, customer_total = v.total
-    FROM quotation_items qi
+    FROM quotation_items qi WITH (FORCESEEK)
     INNER JOIN (VALUES ${values.join(', ')}) AS v(item_id, factor, unit_price, total) ON v.item_id = qi.id
     WHERE qi.quotation_id = @id
   `);

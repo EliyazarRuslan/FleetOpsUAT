@@ -10,6 +10,11 @@ const STATUS_CHECKS = `sys.check_constraints cc
   JOIN sys.columns c ON c.object_id = cc.parent_object_id AND c.column_id = cc.parent_column_id
   WHERE cc.parent_object_id = OBJECT_ID('quotations') AND c.name = 'status'`;
 
+/** Any index on quotation_items whose first key column is quotation_id (FORCESEEK target). */
+const ITEMS_SEEK_INDEX = `SELECT 1 FROM sys.index_columns ic
+  JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+  WHERE ic.object_id = OBJECT_ID('quotation_items') AND ic.key_ordinal = 1 AND c.name = 'quotation_id'`;
+
 /** Every quotations.status the DB accepts once migrated (legacy values kept). */
 export const QUOTATION_STATUS_VALUES: readonly string[] = [
   'draft', 'sent', 'pending', 'approved', 'rejected', 'expired', 'awaiting_vendor', 'withdrawn',
@@ -106,6 +111,10 @@ export const VENDOR_PORTAL_DDL: readonly string[] = [
    WHERE idempotency_key IS NOT NULL`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_quotation_revisions_q')
    CREATE INDEX IX_quotation_revisions_q ON quotation_revisions (quotation_id, revision)`,
+  // Seek index for the quotation_items reads in vendor write transactions
+  // (FORCESEEK, lifecycle.sql.ts): any index led by quotation_id will do.
+  `IF NOT EXISTS (${ITEMS_SEEK_INDEX})
+   CREATE INDEX IX_quotation_items_quotation ON quotation_items (quotation_id)`,
   `IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotations_kind')
    ALTER TABLE quotations ADD CONSTRAINT CK_quotations_kind CHECK (kind IN ('ORIGINAL','SUPPLEMENTARY'))`,
   `IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_quotation_items_markup')
@@ -142,6 +151,7 @@ export async function hasVendorPortalSchema(executor: Executor): Promise<boolean
        AND COL_LENGTH('workshop_jobs', 'vendor_id') IS NOT NULL
        AND COL_LENGTH('quotation_items', 'markup_factor') IS NOT NULL
        AND COL_LENGTH('quotations', 'pdf_url') IS NOT NULL
+       AND EXISTS (${ITEMS_SEEK_INDEX})
        AND NOT EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) = 0)
        AND EXISTS (SELECT 1 FROM ${STATUS_CHECKS} AND CHARINDEX('awaiting_vendor', cc.definition) > 0)
       THEN 1 ELSE 0 END AS ready`);

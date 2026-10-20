@@ -208,6 +208,16 @@ describe.skipIf(!RUN)('vendor portal — real-DB concurrency', () => {
     expect(worstProbeMs).toBeLessThan(5_000);
   });
 
+  it('regression: parallel submits on different quotes never deadlock (quotation_items reads must seek)', async () => {
+    for (let round = 0; round < 4; round += 1) {
+      const fxs: FxReleased[] = [];
+      for (let i = 0; i < 3; i += 1) fxs.push(await createReleasedJob(run, vendor, staff));
+      const outs = await Promise.all(fxs.map((fx) => settle(submitted(fx, lines(10, 20, 30, 40)))));
+      noUnexpected(...outs);
+      expect(outs.map((o) => (o.kind === 'ok' ? 'ok' : `${o.kind}:${(o as { message?: string }).message}`))).toEqual(['ok', 'ok', 'ok']);
+    }
+  });
+
   it('routing: subtotal over $1,000 → GB_QUOTA_MGR', async (ctx) => {
     if (!mgrProcess) {
       ctx.skip('GB_QUOTA_MGR is not seeded on this DB (scripts/seed-quotation-manager-workflow.ts not run) — manager routing not testable');

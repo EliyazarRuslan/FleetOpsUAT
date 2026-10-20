@@ -63,6 +63,10 @@ Migrated on 2026-10-19 on GBWH03V / `GBCR_Platform`: 30 statements, readiness ch
 Nothing more to run there. If the migration is ever re-run, it is idempotent:
 `npx tsx scripts/add-vendor-portal.ts`.
 
+The readiness check also requires an index on `quotation_items` led by `quotation_id` (the vendor write
+paths read lines with `FORCESEEK`; a clustered scan there deadlocked parallel submits). dev/UAT already
+have `IX_quotation_items_quotation`; the migration creates it wherever no such index exists.
+
 ### PROD (CRMDB01V) — via SSMS
 
 The dev Mac cannot SQL-login to PROD. Generate the T-SQL locally and run it in SSMS **in the printed order**.

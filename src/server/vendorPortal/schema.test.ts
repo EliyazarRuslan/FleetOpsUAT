@@ -34,6 +34,13 @@ describe('VENDOR_PORTAL_DDL', () => {
   it('adds no item_type constraint (DB already has one)', () => {
     expect(VENDOR_PORTAL_DDL.join('\n')).not.toMatch(/CHECK \(\[?item_type/);
   });
+  it('ensures a quotation_id-led seek index on quotation_items (FORCESEEK target; deadlock regression)', () => {
+    const stmt = VENDOR_PORTAL_DDL.find((x) => x.includes('IX_quotation_items_quotation'));
+    expect(stmt).toBeDefined();
+    expect(stmt).toMatch(/^\s*IF NOT EXISTS \(SELECT 1 FROM sys\.index_columns/);
+    expect(stmt).toContain("ic.key_ordinal = 1 AND c.name = 'quotation_id'");
+    expect(stmt).toContain('CREATE INDEX IX_quotation_items_quotation ON quotation_items (quotation_id)');
+  });
   it('constrains markup to the allowed factors', () => {
     expect(VENDOR_PORTAL_DDL.join('\n')).toContain('CK_quotation_items_markup');
   });
@@ -58,6 +65,11 @@ describe('hasVendorPortalSchema', () => {
     expect(q).toContain("c.name = 'status'");
     expect(q).toMatch(/NOT EXISTS \(SELECT 1 FROM sys\.check_constraints cc[\s\S]*?CHARINDEX\('awaiting_vendor', cc\.definition\) = 0\)/);
     expect(q).toMatch(/AND EXISTS \(SELECT 1 FROM sys\.check_constraints cc[\s\S]*?CHARINDEX\('awaiting_vendor', cc\.definition\) > 0\)/);
+  });
+  it('is not ready without the quotation_items seek index the FORCESEEK reads need', async () => {
+    const on = exec(1);
+    await hasVendorPortalSchema(on.exec as never);
+    expect(String(on.query.mock.calls[0][0])).toMatch(/AND EXISTS \(SELECT 1 FROM sys\.index_columns ic[\s\S]*?c\.name = 'quotation_id'\)/);
   });
   it('caches only true', async () => {
     const off = exec(0);
