@@ -6,6 +6,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireJson, requireVendor, vendorJson } from '@/server/vendorPortal/guard';
 import { idempotencyKeyOf, vendorErrorResponse } from '@/server/vendorPortal/apiError';
+import { limitVendorMutation } from '@/server/vendorPortal/mutationLimit';
 import { amendQuote, saveDraft, submitQuote, withdrawQuote, type VendorActor } from '@/server/vendorPortal/lifecycle';
 
 const paramsSchema = z.object({ qid: z.string().regex(/^[1-9]\d{0,9}$/u) });
@@ -43,6 +44,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ qi
     if (!body.success) return fail('Invalid request');
     const idempotencyKey = idempotencyKeyOf(req.headers);
     if (body.data.action !== 'draft' && !idempotencyKey) return fail('Missing or invalid Idempotency-Key header');
+    const limited = await limitVendorMutation(body.data.action === 'draft' ? 'draft' : 'decide', principal.vendorUserId);
+    if (limited) return limited;
     const actor = {
       vendorId: principal.vendorId, vendorUserId: principal.vendorUserId,
       username: principal.username, displayName: principal.displayName,

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requireJson, requireVendor, vendorJson } from '@/server/vendorPortal/guard';
 import { idempotencyKeyOf, vendorErrorResponse } from '@/server/vendorPortal/apiError';
 import { addSupplementary } from '@/server/vendorPortal/lifecycle';
+import { limitVendorMutation } from '@/server/vendorPortal/mutationLimit';
 
 const paramsSchema = z.object({ id: z.string().trim().min(1).max(100) });
 const bodySchema = z.strictObject({
@@ -27,6 +28,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!idempotencyKey) return fail('Missing or invalid Idempotency-Key header');
     const body = bodySchema.safeParse(await req.json().catch(() => null));
     if (!body.success) return fail('Invalid request');
+    const limited = await limitVendorMutation('supplementary', principal.vendorUserId);
+    if (limited) return limited;
     const data = await addSupplementary(
       { vendorId: principal.vendorId, vendorUserId: principal.vendorUserId, username: principal.username, displayName: principal.displayName },
       p.data.id,

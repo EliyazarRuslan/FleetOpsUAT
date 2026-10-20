@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requireJson, requireVendor, vendorJson } from '@/server/vendorPortal/guard';
 import { vendorErrorResponse } from '@/server/vendorPortal/apiError';
 import { setEstimatedReadyAt } from '@/server/vendorPortal/readyReturn';
+import { limitVendorMutation } from '@/server/vendorPortal/mutationLimit';
 
 const paramsSchema = z.object({ qid: z.string().regex(/^[1-9]\d{0,9}$/u) });
 const bodySchema = z.strictObject({
@@ -25,6 +26,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ qi
     if (!p.success) return fail('Quote not found', 404);
     const body = bodySchema.safeParse(await req.json().catch(() => null));
     if (!body.success) return fail('Invalid request');
+    const limited = await limitVendorMutation('estimated-ready', principal.vendorUserId);
+    if (limited) return limited;
     const data = await setEstimatedReadyAt(
       { vendorId: principal.vendorId, vendorUserId: principal.vendorUserId, username: principal.username, displayName: principal.displayName },
       Number(p.data.qid),
