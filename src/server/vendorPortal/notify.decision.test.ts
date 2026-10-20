@@ -37,6 +37,7 @@ const quoteRow = (over: Record<string, unknown> = {}) => ({
 let errSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+  vi.stubEnv('VENDOR_PORTAL_ENABLED', '1');
   vi.clearAllMocks();
   resetNotifyWarnings();
   m.queries.length = 0;
@@ -137,5 +138,16 @@ describe('afterQuotationDecided / afterWorkflowDecided', () => {
     await afterWorkflowDecided({ objectType: 'QUOTATION', objectId: '5', status: 'rejected' }, 'Too high');
     expect(m.sendMail).toHaveBeenCalledTimes(2);
     expect(m.sendMail.mock.calls[1][0].text).toContain('Reason: Too high');
+  });
+});
+
+describe('kill switch', () => {
+  it('portal off → decision notices and both hooks are no-ops', async () => {
+    vi.stubEnv('VENDOR_PORTAL_ENABLED', '0');
+    await notifyVendorDecision({ quotationId: 5, decision: 'APPROVED' });
+    await afterQuotationDecided(5, 'REJECTED', 'x');
+    await afterWorkflowDecided({ objectType: 'QUOTATION', objectId: '5', status: 'approved' });
+    expect(m.sendMail).not.toHaveBeenCalled();
+    expect(m.queries).toEqual([]);
   });
 });

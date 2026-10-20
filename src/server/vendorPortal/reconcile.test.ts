@@ -33,6 +33,7 @@ const pending = (id: number, kind: 'ORIGINAL' | 'SUPPLEMENTARY' = 'ORIGINAL') =>
 });
 
 beforeEach(() => {
+  vi.stubEnv('VENDOR_PORTAL_ENABLED', '1');
   vi.clearAllMocks();
   m.schema.mockResolvedValue(true);
   m.query.mockResolvedValue({ recordset: [row(1)] });
@@ -157,5 +158,15 @@ describe('routeStuckVendorQuote (staff legacy approve/reject fallback)', () => {
     expect(await routeStuckVendorQuote(12)).toBe(true);
     m.lock.mockRejectedValueOnce(new QuoteLockBusy());
     expect(await routeStuckVendorQuote(12)).toBe(true);
+  });
+});
+
+describe('kill switch', () => {
+  it('portal off → the reconciler pass is a no-op', async () => {
+    vi.stubEnv('VENDOR_PORTAL_ENABLED', '0');
+    expect(await reconcileVendorApprovals()).toEqual({ scanned: 0, routed: 0, skipped: 0, failed: 0 });
+    expect(m.query).not.toHaveBeenCalled();
+    expect(m.route).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 });

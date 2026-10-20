@@ -5,6 +5,7 @@ import { getMailerStatus, sendMail } from '@/lib/mailer';
 import { redactContactInfo } from '@/lib/vendorPortal/redact';
 import { resolveBaseUrl } from '@/server/quotationPortal';
 import { trimmedOrNull } from './sqlRows';
+import { vendorPortalEnabled } from './session';
 
 export interface VendorReleasedNotice {
   quotationId: number;
@@ -107,6 +108,7 @@ export function releasedMessage(
 
 /** E-mail the vendor's users that a job was released to them. Never throws. */
 export async function notifyVendorReleased(notice: VendorReleasedNotice): Promise<void> {
+  if (!vendorPortalEnabled()) return; // kill switch: no vendor e-mail at all
   try {
     if (!mailerReady()) return;
     const baseUrl = portalBaseUrl();
@@ -202,6 +204,7 @@ export function decisionMessage(
  * No prices. Never throws.
  */
 export async function notifyVendorDecision(notice: VendorDecisionNotice): Promise<void> {
+  if (!vendorPortalEnabled()) return; // kill switch: no vendor e-mail at all
   try {
     const ctx = await loadDecisionContext(notice.quotationId);
     if (!ctx || ctx.status !== notice.decision) return;
@@ -236,7 +239,7 @@ export async function afterQuotationDecided(
   decision: VendorDecision,
   reason?: string | null,
 ): Promise<void> {
-  if (!Number.isInteger(quotationId) || quotationId <= 0) return;
+  if (!vendorPortalEnabled() || !Number.isInteger(quotationId) || quotationId <= 0) return;
   await notifyVendorDecision({ quotationId, decision, reason });
 }
 

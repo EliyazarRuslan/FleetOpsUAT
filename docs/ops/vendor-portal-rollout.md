@@ -21,9 +21,17 @@ quote, and marks the vehicle **Ready to Return**, which notifies Traffic. Staff 
 
 | Action | Effect |
 |---|---|
-| `VENDOR_PORTAL_ENABLED=0` (or unset) + restart | Every `/api/vendor/*` route answers **503** "Vendor portal is not enabled"; vendor logout still answers 200. Release notices stop. Staff screens, approvals and the legacy `/q` flow keep working. |
+| `VENDOR_PORTAL_ENABLED=0` (or unset) + restart | **Kill switch.** Every `/api/vendor/*` route answers **503** "Vendor portal is not enabled"; vendor logout still answers 200. Every `/v` page renders only "The vendor portal is not available" (checked per request on the server, no API calls). The approval reconciler cron no-ops. All vendor e-mails stop: release, approved, rejected, including `afterQuotationDecided` / `afterWorkflowDecided`. |
+| Still available with the portal off (by design) | Staff screens and approvals, the review drawer, markup, the three PDFs and the customer e-mail (`/api/workshop/quotations/*`), the Vendor-not-set queue, and the legacy `/q` flow (subject to its own switch). A vendor quote that is already PENDING can still be approved or rejected by staff; the vendor just is not told. |
 | Roll back the code | Safe. The schema is **additive** (new tables and nullable columns, a widened status CHECK), so older builds ignore it. |
 | Vendor sessions | Refused (503) while the portal is off. They work again when it is switched back on, as long as `VENDOR_JWT_SECRET` is unchanged. To sign every vendor out, rotate `VENDOR_JWT_SECRET`. |
+
+### Accepted risks (security review, 2026-10-20)
+
+- **Approver context and PDFs for viewers.** Staff with Workshop view can open the approver context and the no-price PDF; customer prices and margin need `quotation:set-markup`.
+- **Login throttling.** It counts **failed** attempts only: 20 per IP and 5 per username per 15 minutes, plus the DB lockout after 5 failures. A slow, distributed guess against many usernames is bounded by the per-username limit and the lockout, not by the IP limit.
+- **Rate limits per process.** Without Redis, every limit (login and vendor writes) is enforced in memory per process. A multi-instance deployment without Redis multiplies the effective limits.
+- **Kill switch and existing sessions.** Sessions are not revoked by the kill switch; they are refused while it is off. Rotate `VENDOR_JWT_SECRET` to revoke them.
 
 ## 2. Environment (per server: dev / UAT / PROD)
 

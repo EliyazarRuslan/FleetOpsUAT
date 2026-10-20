@@ -13,6 +13,7 @@ import { getOpenInstanceForObject } from '@/server/workflow/repository';
 import { resolveInitiator, routeForApproval } from './lifecycle.core';
 import { QuoteLockBusy, readExec, readQuoteState, withQuoteLock } from './lifecycle.sql';
 import { hasVendorPortalSchema } from './schema';
+import { vendorPortalEnabled } from './session';
 
 export const RECONCILE_BATCH = 50;
 export const RECONCILE_MIN_AGE_MINUTES = 2;
@@ -119,6 +120,8 @@ export async function routeStuckVendorQuote(quotationId: number): Promise<boolea
 /** One reconciler pass. Exposed for tests and the cron runner; never throws. */
 export async function reconcileVendorApprovals(): Promise<ReconcileResult> {
   const result: ReconcileResult = { scanned: 0, routed: 0, skipped: 0, failed: 0 };
+  // Kill switch: the reconciler no-ops while the portal is switched off.
+  if (!vendorPortalEnabled()) return result;
   try {
     if (!(await hasVendorPortalSchema(await getPool()))) return result;
     const candidates = await findCandidates();

@@ -26,6 +26,7 @@ let errSpy: ReturnType<typeof vi.spyOn>;
 let warnSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
+  vi.stubEnv('VENDOR_PORTAL_ENABLED', '1');
   vi.clearAllMocks();
   resetNotifyWarnings();
   m.query.mockImplementation(async () => ({ recordset: m.rows }));
@@ -111,5 +112,14 @@ describe('notifyVendorReleased', () => {
     m.sendMail.mockRejectedValue(new Error('smtp down'));
     await expect(notifyVendorReleased(NOTICE)).resolves.toBeUndefined();
     expect(errSpy).toHaveBeenCalledWith('[vendor-portal] release notify failed:', expect.any(Error));
+  });
+});
+
+describe('kill switch', () => {
+  it('portal off → no release e-mail, no DB read', async () => {
+    vi.stubEnv('VENDOR_PORTAL_ENABLED', '0');
+    await notifyVendorReleased(NOTICE);
+    expect(m.sendMail).not.toHaveBeenCalled();
+    expect(m.query).not.toHaveBeenCalled();
   });
 });
