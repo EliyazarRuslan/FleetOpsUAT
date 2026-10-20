@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkRateLimit } from './rate-limit';
+import { checkRateLimit, peekRateLimit, resetRateLimit } from './rate-limit';
 
 // NODE_ENV=test (set by vitest) routes checkRateLimit through the in-memory
 // path — no live Redis required.
@@ -53,5 +53,30 @@ describe('checkRateLimit — policy isolation', () => {
     const key = `test:defaultkey:${Date.now()}:${Math.random()}`;
     for (let i = 0; i < 5; i++) await checkRateLimit(key, {});
     expect((await checkRateLimit(key)).allowed).toBe(false);
+  });
+});
+
+describe('peekRateLimit / resetRateLimit', () => {
+  it('peeking never increments', async () => {
+    const key = `peek-${Math.random()}`;
+    for (let i = 0; i < 10; i++) expect((await peekRateLimit(key, { max: 2 })).allowed).toBe(true);
+  });
+  it('refuses once max hits are recorded, for the same policy', async () => {
+    const key = `peek-${Math.random()}`;
+    await checkRateLimit(key, { max: 2 });
+    expect((await peekRateLimit(key, { max: 2 })).allowed).toBe(true);
+    await checkRateLimit(key, { max: 2 });
+    const r = await peekRateLimit(key, { max: 2 });
+    expect(r.allowed).toBe(false);
+    expect(r.resetIn).toBeGreaterThan(0);
+    // A different policy is a different counter.
+    expect((await peekRateLimit(key, { max: 3 })).allowed).toBe(true);
+  });
+  it('reset clears the counter', async () => {
+    const key = `peek-${Math.random()}`;
+    await checkRateLimit(key, { max: 1 });
+    expect((await peekRateLimit(key, { max: 1 })).allowed).toBe(false);
+    await resetRateLimit(key, { max: 1 });
+    expect((await peekRateLimit(key, { max: 1 })).allowed).toBe(true);
   });
 });

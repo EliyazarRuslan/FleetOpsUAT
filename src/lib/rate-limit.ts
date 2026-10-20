@@ -219,6 +219,56 @@ export async function checkRateLimit(rawKey: string, opts: RateLimitOptions = {}
   }
 }
 
+/**
+ * Non-incrementing look at a counter kept by {@link checkRateLimit} (same key
+ * + options). `allowed` is false once `max` hits are already recorded in the
+ * window — use it to refuse BEFORE doing work, then call checkRateLimit only
+ * when the attempt should count (e.g. failed logins only).
+ */
+export async function peekRateLimit(rawKey: string, opts: RateLimitOptions = {}): Promise<RateLimitResult> {
+  const max = opts.max ?? DEFAULT_MAX_ATTEMPTS;
+  const windowMs = opts.windowMs ?? DEFAULT_WINDOW_MS;
+  const key = storeKeyFor(rawKey, opts, max, windowMs);
+  const fromCount = (count: number, resetIn: number): RateLimitResult => ({
+    allowed: count < max, remaining: Math.max(0, max - count), resetIn, justTripped: false,
+  });
+  const peekMemory = (): RateLimitResult => {
+    const entry = memoryStore.get(key);
+    const now = Date.now();
+    return !entry || now > entry.resetAt ? fromCount(0, windowMs) : fromCount(entry.count, entry.resetAt - now);
+  };
+  if (process.env.NODE_ENV === 'test') return peekMemory();
+  const redis = getRedis();
+  if (!redis || redis.status !== 'ready') return peekMemory();
+  try {
+    const redisKey = `${KEY_PREFIX}${key}`;
+    const [count, ttl] = await Promise.all([redis.get(redisKey), redis.pttl(redisKey)]);
+    // A counter may also live in memory from a Redis outage: the stricter one wins.
+    const fromRedis = fromCount(Number(count ?? 0), Number(ttl) > 0 ? Number(ttl) : windowMs);
+    const fromMemory = peekMemory();
+    return fromMemory.allowed ? fromRedis : fromMemory;
+  } catch (err) {
+    warnThrottled(`[rate-limit] Redis peek failed; using in-memory: ${err instanceof Error ? err.message : String(err)}`);
+    return peekMemory();
+  }
+}
+
+/** Clear a counter (e.g. a username's failed logins after a success). Best-effort. */
+export async function resetRateLimit(rawKey: string, opts: RateLimitOptions = {}): Promise<void> {
+  const max = opts.max ?? DEFAULT_MAX_ATTEMPTS;
+  const windowMs = opts.windowMs ?? DEFAULT_WINDOW_MS;
+  const key = storeKeyFor(rawKey, opts, max, windowMs);
+  memoryStore.delete(key);
+  if (process.env.NODE_ENV === 'test') return;
+  const redis = getRedis();
+  if (!redis || redis.status !== 'ready') return;
+  try {
+    await redis.del(`${KEY_PREFIX}${key}`);
+  } catch (err) {
+    warnThrottled(`[rate-limit] Redis reset failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 // Cleanup stale in-memory entries. Runs whenever the in-memory path can be used
 // (tests, or production fallback when Redis is down) to keep the map bounded.
 // `unref()` so this timer never holds the process open on its own.

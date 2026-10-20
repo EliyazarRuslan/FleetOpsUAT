@@ -7,13 +7,15 @@ const m = vi.hoisted(() => ({
   fail: vi.fn(),
   success: vi.fn(),
   rate: vi.fn(),
+  peek: vi.fn(),
+  reset: vi.fn(),
   audit: vi.fn(),
   sign: vi.fn(),
 }));
 
 vi.mock('bcryptjs', () => ({ default: { compare: m.compare } }));
 vi.mock('@/lib/db', () => ({ getPool: vi.fn(async () => ({ request: () => ({}) })), getReadPool: vi.fn(), sql: {} }));
-vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.rate }));
+vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.rate, peekRateLimit: m.peek, resetRateLimit: m.reset }));
 vi.mock('@/server/audit', () => ({ logAudit: m.audit }));
 vi.mock('@/server/vendorPortal/users', async (orig) => ({
   ...(await orig<typeof import('@/server/vendorPortal/users')>()),
@@ -51,6 +53,8 @@ beforeEach(() => {
   vi.stubEnv('VENDOR_PORTAL_ENABLED', '1');
   vi.clearAllMocks();
   m.rate.mockResolvedValue({ allowed: true, remaining: 4, resetIn: 0, justTripped: false });
+  m.peek.mockResolvedValue({ allowed: true, remaining: 4, resetIn: 0, justTripped: false });
+  m.reset.mockResolvedValue(undefined);
   m.find.mockResolvedValue(user());
   m.compare.mockResolvedValue(true);
   m.sign.mockResolvedValue('signed.jwt.token');
@@ -80,14 +84,67 @@ describe('POST /api/vendor/auth/login — request gates', () => {
     expect((await POST(req('not json'))).status).toBe(400);
   });
 
-  it('429 with Retry-After when rate limited, keyed on IP and normalised username', async () => {
-    m.rate.mockResolvedValueOnce({ allowed: true }).mockResolvedValueOnce({ allowed: false, resetIn: 61_500 });
+  it('429 with Retry-After when a failure counter is full; peeking never counts the attempt', async () => {
+    m.peek.mockResolvedValueOnce({ allowed: true }).mockResolvedValueOnce({ allowed: false, resetIn: 61_500 });
     const res = await POST(req(creds, { 'x-forwarded-for': '10.0.0.9' }));
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('62');
-    expect(m.rate).toHaveBeenCalledWith('vendor-login:ip:10.0.0.9');
-    expect(m.rate).toHaveBeenCalledWith('vendor-login:user:ahmad@vendor.sg');
+    expect(m.peek).toHaveBeenCalledWith('vendor-login:fail:ip:10.0.0.9', { max: 20, windowMs: 900_000 });
+    expect(m.peek).toHaveBeenCalledWith('vendor-login:fail:user:ahmad@vendor.sg', { max: 5, windowMs: 900_000 });
     expect(m.compare).not.toHaveBeenCalled();
+    expect(m.rate).not.toHaveBeenCalled();
+  });
+
+  it('a failed compare counts against both the IP and the username', async () => {
+    m.compare.mockResolvedValue(false);
+    await POST(req(creds, { 'x-forwarded-for': '10.0.0.9' }));
+    expect(m.rate).toHaveBeenCalledWith('vendor-login:fail:ip:10.0.0.9', { max: 20, windowMs: 900_000 });
+    expect(m.rate).toHaveBeenCalledWith('vendor-login:fail:user:ahmad@vendor.sg', { max: 5, windowMs: 900_000 });
+  });
+
+  it('unknown and inactive users count as failures too', async () => {
+    m.find.mockResolvedValueOnce(null);
+    await POST(req(creds));
+    m.find.mockResolvedValueOnce(user({ active: false }));
+    await POST(req(creds));
+    expect(m.rate).toHaveBeenCalledTimes(4);
+  });
+
+  it('success never counts and clears the username failure counter', async () => {
+    await POST(req(creds));
+    expect(m.rate).not.toHaveBeenCalled();
+    expect(m.reset).toHaveBeenCalledWith('vendor-login:fail:user:ahmad@vendor.sg', { max: 5, windowMs: 900_000 });
+  });
+
+  it('correct password on a locked account neither counts nor clears', async () => {
+    m.find.mockResolvedValue(user({ lockedUntil: new Date(Date.now() + 600_000) }));
+    expect((await POST(req(creds))).status).toBe(423);
+    expect(m.rate).not.toHaveBeenCalled();
+    expect(m.reset).not.toHaveBeenCalled();
+  });
+
+  it('successful logins from one IP never throttle (real limiter)', async () => {
+    const real = await vi.importActual<typeof import('@/lib/rate-limit')>('@/lib/rate-limit');
+    m.rate.mockImplementation(real.checkRateLimit);
+    m.peek.mockImplementation(real.peekRateLimit);
+    m.reset.mockImplementation(real.resetRateLimit);
+    for (let i = 0; i < 40; i++) {
+      const res = await POST(req({ ...creds, username: `user${i}@vendor.sg` }, { 'x-forwarded-for': '10.9.9.9' }));
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it('20 failures from one IP throttle that IP (real limiter)', async () => {
+    const real = await vi.importActual<typeof import('@/lib/rate-limit')>('@/lib/rate-limit');
+    m.rate.mockImplementation(real.checkRateLimit);
+    m.peek.mockImplementation(real.peekRateLimit);
+    m.compare.mockResolvedValue(false);
+    for (let i = 0; i < 20; i++) {
+      expect((await POST(req({ ...creds, username: `guess${i}@vendor.sg` }, { 'x-forwarded-for': '10.8.8.8' }))).status).toBe(401);
+    }
+    expect((await POST(req({ ...creds, username: 'other@vendor.sg' }, { 'x-forwarded-for': '10.8.8.8' }))).status).toBe(429);
+    m.compare.mockResolvedValue(true);
+    expect((await POST(req(creds, { 'x-forwarded-for': '10.7.7.7' }))).status).toBe(200);
   });
 
   it('401 without bcrypt for a password over 72 bytes', async () => {

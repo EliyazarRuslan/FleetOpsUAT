@@ -6,7 +6,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { getPool } from '@/lib/db';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, peekRateLimit, resetRateLimit, type RateLimitOptions } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/client-ip';
 import { isPasswordTooLong } from '@/lib/vendorPortal/password';
 import { assertSameOrigin, isLocked, lockedResponse, portalDisabled, requireJson, vendorJson } from '@/server/vendorPortal/guard';
@@ -25,9 +25,21 @@ const loginSchema = z.object({
 const GENERIC = { success: false, error: 'Invalid username or password' } as const;
 const invalidCredentials = () => vendorJson(GENERIC, { status: 401 });
 
+// Only FAILED attempts count (spec §15): a shared workshop NAT signing in
+// correctly all day never throttles. Username limit matches the DB lockout.
+const WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_FAIL_LIMITS: Readonly<Record<'ip' | 'user', RateLimitOptions>> = {
+  ip: { max: 20, windowMs: WINDOW_MS },
+  user: { max: 5, windowMs: WINDOW_MS },
+};
+const userFailKey = (username: string) => `vendor-login:fail:user:${username}`;
+const failKeys = (ip: string, username: string) =>
+  [[`vendor-login:fail:ip:${ip}`, LOGIN_FAIL_LIMITS.ip], [userFailKey(username), LOGIN_FAIL_LIMITS.user]] as const;
+
+/** 429 when either failure counter is already full; never counts this attempt. */
 async function rateLimited(ip: string, username: string) {
-  for (const key of [`vendor-login:ip:${ip}`, `vendor-login:user:${username}`]) {
-    const limit = await checkRateLimit(key);
+  for (const [key, opts] of failKeys(ip, username)) {
+    const limit = await peekRateLimit(key, opts);
     if (!limit.allowed) {
       return vendorJson(
         { success: false, error: 'Too many login attempts. Try again later.' },
@@ -36,6 +48,10 @@ async function rateLimited(ip: string, username: string) {
     }
   }
   return null;
+}
+
+async function countFailure(ip: string, username: string): Promise<void> {
+  await Promise.all(failKeys(ip, username).map(([key, opts]) => checkRateLimit(key, opts)));
 }
 
 async function decide(pool: Awaited<ReturnType<typeof getPool>>, user: VendorLoginUser | null, ok: boolean) {
@@ -63,14 +79,21 @@ export async function POST(req: NextRequest) {
     const { password } = parsed.data;
     const username = normaliseUsername(parsed.data.username);
 
-    const limited = await rateLimited(getClientIp(req), username);
+    const ip = getClientIp(req);
+    const limited = await rateLimited(ip, username);
     if (limited) return limited;
-    if (isPasswordTooLong(password)) return invalidCredentials();
+    if (isPasswordTooLong(password)) {
+      await countFailure(ip, username);
+      return invalidCredentials();
+    }
 
     const pool = await getPool();
     const user = await findVendorUserForLogin(pool, username);
-    const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-    return await decide(pool, user, ok && user !== null);
+    const ok = (await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH)) && user !== null;
+    // Correct password on a locked account is not a guess; everything else that is not a success is.
+    if (!ok || !user?.active) await countFailure(ip, username);
+    else if (!isLocked(user.lockedUntil)) await resetRateLimit(userFailKey(username), LOGIN_FAIL_LIMITS.user);
+    return await decide(pool, user, ok);
   } catch (err) {
     console.error('[vendor-auth] login failed:', err instanceof Error ? err.message : String(err));
     return vendorJson({ success: false, error: 'An unexpected error occurred' }, { status: 500 });

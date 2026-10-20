@@ -23,7 +23,10 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({})), getPool: vi.fn(async () => ({})), getLockPool: vi.fn(), sql: {} }));
-vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 9, resetIn: 0, justTripped: false })) }));
+vi.mock('@/lib/rate-limit', () => {
+  const ok = async () => ({ allowed: true, remaining: 9, resetIn: 0, justTripped: false });
+  return { checkRateLimit: vi.fn(ok), peekRateLimit: vi.fn(ok), resetRateLimit: vi.fn(async () => {}) };
+});
 vi.mock('@/server/vendorPortal/audit', () => ({ auditVendor: vi.fn(async () => {}) }));
 vi.mock('@/server/vendorPortal/session', () => ({
   VENDOR_COOKIE: 'fleetops_vendor',
