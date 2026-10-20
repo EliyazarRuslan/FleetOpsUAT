@@ -52,7 +52,7 @@ interface ScopePairRowsProps {
   setScopePairs: Dispatch<SetStateAction<ScopePairDraft[]>>;
 }
 
-/** Workshop + job scope rows, both picked from their master lists. */
+/** Workshop + job scope rows: pick from the master lists or type a new value (same as the job card editor). */
 function ScopePairRows({ idPrefix, workshops, jobTypes, scopePairs, setScopePairs }: ScopePairRowsProps) {
   const workshopOptions = namesToOptions(workshops);
   const scopeOptions = namesToOptions(jobTypes);
@@ -70,6 +70,7 @@ function ScopePairRows({ idPrefix, workshops, jobTypes, scopePairs, setScopePair
                   noun="workshops"
                   placeholder="Workshop"
                   options={workshopOptions}
+                  allowFreeText
                   value={r.workshop}
                   onChange={(v) => patch(i, { workshop: v })}
                   className="min-w-36 flex-1"
@@ -80,6 +81,7 @@ function ScopePairRows({ idPrefix, workshops, jobTypes, scopePairs, setScopePair
                   noun="job scopes"
                   placeholder="Job scope"
                   options={scopeOptions}
+                  allowFreeText
                   value={r.scope}
                   onChange={(v) => patch(i, { scope: v })}
                   className="min-w-0 flex-1"
