@@ -138,6 +138,11 @@ describe('quotationProjector — vendor-portal schema present', () => {
     expect(stmts[1]).toMatch(/FROM workshop_jobs wj/);
   });
 
+  it('the job update only applies when the quotation row really became APPROVED / REJECTED', async () => {
+    expect((await approve()).stmts[1]).toMatch(/WHERE q\.id = @qid AND q\.status = 'APPROVED'$/);
+    expect((await reject()).stmts[1]).toMatch(/WHERE q\.id = @qid AND q\.status = 'REJECTED'$/);
+  });
+
   it('approve sets authorised_at only for vendor quotes', async () => {
     const { stmts } = await approve();
     expect(stmts[0]).toMatch(

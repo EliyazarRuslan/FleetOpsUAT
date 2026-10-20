@@ -64,7 +64,7 @@ const VENDOR_APPROVE_SQL = `
             THEN 'ONGOING' ELSE wj.status END
       FROM workshop_jobs wj
       INNER JOIN quotations q ON q.workshop_job_id = wj.id
-      WHERE q.id = @qid;
+      WHERE q.id = @qid AND q.status = 'APPROVED';
     `;
 
 const LEGACY_REJECT_SQL = `
@@ -94,7 +94,7 @@ const VENDOR_REJECT_SQL = `
             THEN 'ONGOING' ELSE wj.status END
       FROM workshop_jobs wj
       INNER JOIN quotations q ON q.workshop_job_id = wj.id
-      WHERE q.id = @qid;
+      WHERE q.id = @qid AND q.status = 'REJECTED';
     `;
 
 /**
