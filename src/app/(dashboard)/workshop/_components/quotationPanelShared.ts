@@ -15,6 +15,8 @@ export interface Quotation {
   id: number;
   quotationRef: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  /** Vendor-portal revision on screen; null on a DB without that schema. */
+  revision?: number | null;
   subtotal: number;
   taxAmount: number;
   totalAmount: number;

@@ -173,9 +173,13 @@ export default function JobQuotations({ jobId, onDirtyChange }: JobQuotationsPro
 
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess is invalidate(), refreshing ['workshop-quotations', jobId] and ['workshop']
   const approveMutation = useMutation({
-    mutationFn: (qid: number) => postJson(`/api/workshop/quotations/${qid}/approve`),
+    // Bound to the revision on the card when known: a quote amended since answers 409.
+    mutationFn: ({ qid, expectedRevision }: { qid: number; expectedRevision: number | null }) =>
+      postJson(`/api/workshop/quotations/${qid}/approve`, expectedRevision == null ? undefined : { expectedRevision }),
     onMutate: () => setDecisionError(null),
     onSuccess: invalidate,
+    // 409 (amended / decided meanwhile): reload so the card shows the latest lines.
+    onError: (err) => { if (err instanceof ApiError && err.status === 409) invalidate(); },
   });
 
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess is invalidate(), refreshing ['workshop-quotations', jobId] and ['workshop']
@@ -188,7 +192,7 @@ export default function JobQuotations({ jobId, onDirtyChange }: JobQuotationsPro
 
   const quotations = data?.data ?? [];
   const decisionPendingFor = (qid: number) =>
-    (approveMutation.isPending && approveMutation.variables === qid) ||
+    (approveMutation.isPending && approveMutation.variables?.qid === qid) ||
     (rejectMutation.isPending && rejectMutation.variables?.qid === qid);
   const decisionErrorFor = (qid: number) => (decisionError?.qid === qid ? decisionError.message : null);
   const decideAllowed = canDecide && canDo('decide-quotation');
@@ -214,7 +218,10 @@ export default function JobQuotations({ jobId, onDirtyChange }: JobQuotationsPro
           showForm={showForm}
           decisionPendingFor={decisionPendingFor}
           decisionErrorFor={decisionErrorFor}
-          onApprove={(qid) => approveMutation.mutate(qid, { onError: handleDecisionError(qid) })}
+          onApprove={(qid) => approveMutation.mutate(
+            { qid, expectedRevision: quotations.find((q) => q.id === qid)?.revision ?? null },
+            { onError: handleDecisionError(qid) },
+          )}
           onReject={(qid, reason) => rejectMutation.mutate({ qid, reason }, { onError: handleDecisionError(qid) })}
           create={{
             isPending: createMutation.isPending,

@@ -15,7 +15,7 @@ const VENDOR_ROUTING_MESSAGE = 'This vendor quote is still being routed for appr
 const STALE_REVISION_MESSAGE = 'The vendor changed this quote after you opened it — review the latest version before approving';
 
 // Optional: the revision the approver reviewed. When sent, approval is bound to it.
-const BodySchema = z.object({ expectedRevision: z.number().int().positive().optional() }).strict();
+const BodySchema = z.strictObject({ expectedRevision: z.number().int().positive().optional() });
 
 /** Parse the optional JSON body; an empty body means "no revision binding". */
 async function readExpectedRevision(request: NextRequest): Promise<number | undefined | 'invalid'> {
