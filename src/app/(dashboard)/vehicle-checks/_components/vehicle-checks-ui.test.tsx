@@ -103,6 +103,8 @@ describe('Vehicle checks page', () => {
     expect(within(dialog).getByText('Tan Ah Kow')).toBeTruthy();
     expect(within(dialog).getByRole('link', { name: 'Open PDF' }).getAttribute('href')).toBe(DETAIL.voucher!.pdfUrl);
     expect(fetchMock).toHaveBeenCalledWith(`/api/vehicle-checks/${CHECK_ID}`);
+    // The condition's capturedAt comes from the phone — labelled as device time (review L7).
+    expect(within(dialog).getByText(/^Device time /)).toBeTruthy();
   });
 
   it('drawer: baseline link and Escape close update the URL', async () => {
@@ -145,5 +147,14 @@ describe('PhotoGrid', () => {
     expect(originals[0].getAttribute('href')).toBe('/api/vehicle-checks/photos/p1/original');
     expect(screen.getByText('Mark 2')).toBeTruthy();
     expect(screen.getByText('Walk-around · front')).toBeTruthy();
+  });
+
+  it('shows the server-recorded takenAt as the evidence time (review L7)', () => {
+    const photos = [{ ...DETAIL.photos[0], takenAt: '2026-10-20T06:05:00.000Z' }, DETAIL.photos[1]];
+    render(<PhotoGrid photos={photos} numbers={new Map([['m2', 2]])} />);
+    const time = screen.getByText(/Taken 20 Oct/);
+    expect(time.closest('time')?.getAttribute('dateTime')).toBe('2026-10-20T06:05:00.000Z');
+    expect(time.closest('time')?.getAttribute('title')).toMatch(/server/i);
+    expect(screen.getAllByText(/^Taken /)).toHaveLength(1);
   });
 });

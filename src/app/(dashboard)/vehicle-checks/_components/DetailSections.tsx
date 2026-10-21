@@ -60,7 +60,14 @@ export function PhotoGrid({ photos, numbers }: { photos: readonly CheckPhoto[]; 
               <MediaThumb url={p.url} alt={`${caption} (stamped)`} />
             </a>
             <span className="flex items-center justify-between gap-2 text-xs text-neutral-600">
-              <span className="truncate">{caption}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{caption}</span>
+                {p.takenAt && (
+                  <time dateTime={p.takenAt} title="Server time when the photo reached FleetOps (evidence time)" className="tabular-nums text-neutral-500">
+                    Taken {fmtSgDateTime(p.takenAt)}
+                  </time>
+                )}
+              </span>
               {p.originalHref && (
                 <a href={p.originalHref} className="interactive shrink-0 rounded-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
                   Original

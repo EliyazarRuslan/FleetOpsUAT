@@ -74,7 +74,9 @@ function HeaderStatus({ detail }: { detail: VehicleCheckDetail }) {
 }
 
 function captionOf(c: VehicleCheckDetail['condition']): string {
-  return [fmtSgDateTime(c.capturedAt) || 'Time unknown', c.inspectorName, c.agreementNo ? `Agreement ${c.agreementNo}` : null]
+  // capturedAt is the phone's clock; photo evidence times (server) are on each photo.
+  const deviceTime = fmtSgDateTime(c.capturedAt);
+  return [deviceTime ? `Device time ${deviceTime}` : 'Time unknown', c.inspectorName, c.agreementNo ? `Agreement ${c.agreementNo}` : null]
     .filter(Boolean)
     .join(' · ');
 }

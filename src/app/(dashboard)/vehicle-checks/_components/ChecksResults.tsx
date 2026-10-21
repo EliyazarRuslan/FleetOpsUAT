@@ -22,7 +22,7 @@ interface ChecksResultsProps {
 /** Agreement + inspector fold away below lg so the 768 px table fits without scrolling. */
 const WIDE = 'hidden lg:table-cell';
 const COLUMNS = [
-  { label: 'Captured' }, { label: 'Plate' }, { label: 'Type' }, { label: 'Agreement', className: WIDE },
+  { label: 'Captured (device time)' }, { label: 'Plate' }, { label: 'Type' }, { label: 'Agreement', className: WIDE },
   { label: 'Inspector', className: WIDE }, { label: 'Damage' }, { label: 'Fuel · km' }, { label: 'Customer copy' },
 ] as const;
 
