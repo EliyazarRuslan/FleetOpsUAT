@@ -103,7 +103,7 @@ export default function MarkPin(props: MarkPinProps) {
       style={{ left: `${fx * 100}%`, top: `${fy * 100}%`, touchAction: 'none' }}
       className={cn(
         'group absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full',
-        'focus-visible:outline-none disabled:cursor-default',
+        'focus-visible:outline-[3px] focus-visible:outline-offset-[-1px] focus-visible:outline-[var(--color-primary-accessible)] disabled:cursor-default',
         selected ? 'z-20' : 'z-10',
         movable && !readOnly && 'cursor-grab active:cursor-grabbing',
       )}
@@ -112,10 +112,10 @@ export default function MarkPin(props: MarkPinProps) {
         className={cn(
           'relative flex size-7 items-center justify-center rounded-full border-2 font-mono text-mobile-label font-bold tabular-nums',
           'shadow-[var(--shadow-raised)] transition-transform duration-150 motion-reduce:transition-none',
-          'group-focus-visible:ring-2 group-focus-visible:ring-charcoal group-focus-visible:ring-offset-2',
           'group-active:scale-110',
           PIN_TONE_CLASS[tone],
-          selected && 'scale-110 ring-[3px] ring-[var(--color-primary)] ring-offset-2 ring-offset-white',
+          // Selected: charcoal ring on a gold gap — ≥3:1 against the white body, never colour alone (also scaled).
+          selected && 'scale-110 ring-[3px] ring-charcoal ring-offset-2 ring-offset-[var(--color-primary)]',
         )}
       >
         {number}

@@ -24,7 +24,7 @@ export function FuelGauge({ value, onChange, disabled, labelId }: { value: numbe
             disabled={disabled}
             onClick={() => onChange(on ? null : i)}
             className={cn(
-              'interactive relative min-h-12 border-l border-[var(--color-warm-border)] font-mono text-mobile-label font-bold first:border-l-0 disabled:cursor-default',
+              'interactive relative min-h-12 border-l border-[var(--color-warm-border)] font-mono text-3xs font-bold first:border-l-0 disabled:cursor-default min-[360px]:text-mobile-label',
               lit ? 'bg-[var(--color-primary)] text-charcoal' : 'bg-white text-neutral-600',
               on && 'shadow-[inset_0_-3px_0_var(--color-primary-dark)]',
             )}

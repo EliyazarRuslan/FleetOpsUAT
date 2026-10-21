@@ -49,6 +49,20 @@ export default function ConditionMarksEditor({ diagramType, editor, readOnly = f
   const selected = marks.marks.find((m) => m.id === selectedId) ?? null;
   const needsPhotoIds = useMemo(() => new Set(missingPhotoIds), [missingPhotoIds]);
 
+  // Where focus goes back to when the sheet closes (the pin, list row or Add button that opened it).
+  const opener = useRef<HTMLElement | null>(null);
+  const rememberOpener = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  };
+  /** After the sheet unmounts (and the background is no longer inert): the saved pin, else the opener. */
+  const returnFocus = (pinId?: string) => {
+    setTimeout(() => {
+      const pin = pinId ? document.querySelector<HTMLElement>(`[data-pin="${CSS.escape(pinId)}"]`) : null;
+      const target = pin ?? (opener.current?.isConnected ? opener.current : null);
+      target?.focus();
+    }, 0);
+  };
+
   const close = () => {
     const fresh = unsavedId.current;
     if (fresh && fresh === selectedId && photos.forMark(fresh).length === 0) {
@@ -57,6 +71,7 @@ export default function ConditionMarksEditor({ diagramType, editor, readOnly = f
     }
     unsavedId.current = null;
     setSelectedId(null);
+    returnFocus();
   };
   const expire = useCallback(() => setToast(''), []);
 
@@ -70,11 +85,15 @@ export default function ConditionMarksEditor({ diagramType, editor, readOnly = f
         needsPhotoIds={needsPhotoIds}
         announcement={announcement}
         onAddAt={(view, x, y) => {
+          rememberOpener();
           const id = marks.add(view, x, y);
           unsavedId.current = id;
           setSelectedId(id);
         }}
-        onSelect={setSelectedId}
+        onSelect={(id) => {
+          rememberOpener();
+          setSelectedId(id);
+        }}
         onMove={marks.move}
       />
       {!readOnly && (
@@ -89,6 +108,7 @@ export default function ConditionMarksEditor({ diagramType, editor, readOnly = f
             marks.update(id, patch);
             unsavedId.current = null;
             setSelectedId(null);
+            returnFocus(id);
           }}
           onDelete={(id) => {
             const n = marks.numbers.get(id);
@@ -96,6 +116,7 @@ export default function ConditionMarksEditor({ diagramType, editor, readOnly = f
             unsavedId.current = null;
             setSelectedId(null);
             setToast(`Mark ${n} deleted`);
+            returnFocus();
             setAnnouncement(`Mark ${n} deleted.`);
           }}
           onClose={close}

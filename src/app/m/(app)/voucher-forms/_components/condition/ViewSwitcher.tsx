@@ -56,7 +56,7 @@ export default function ViewSwitcher({ value, counts, onChange, panelId }: ViewS
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(view)}
             className={cn(
-              'interactive relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-mobile-label font-semibold transition-colors motion-reduce:transition-none',
+              'interactive relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-3xs font-semibold min-[360px]:text-mobile-label transition-colors motion-reduce:transition-none',
               active
                 ? 'border border-[var(--color-warm-border)] bg-white text-charcoal shadow-[var(--shadow-card)]'
                 : 'text-neutral-600 hover:text-charcoal',

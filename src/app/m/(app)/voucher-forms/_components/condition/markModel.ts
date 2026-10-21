@@ -52,8 +52,8 @@ export function pinTone(mark: Pick<MarkView, 'status' | 'severity'>): PinTone {
 export const PIN_TONE_CLASS: Readonly<Record<PinTone, string>> = {
   minor: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--color-warning)]',
   major: 'bg-[var(--color-danger)] text-white border-[var(--status-danger-fg)]',
-  existing: 'bg-[var(--color-neutral-200)] text-[var(--color-neutral-600)] border-[var(--color-neutral-400)]',
-  resolved: 'bg-white text-[var(--color-neutral-500)] border-dashed border-[var(--color-neutral-400)] line-through',
+  existing: 'bg-[var(--color-neutral-200)] text-[var(--color-neutral-600)] border-[var(--color-neutral-500)]',
+  resolved: 'bg-white text-[var(--color-neutral-500)] border-dashed border-[var(--color-neutral-500)] line-through',
 };
 
 /** 1-based number of each mark: creation order across every view. */

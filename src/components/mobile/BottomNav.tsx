@@ -158,7 +158,7 @@ export default function BottomNav() {
                       className={cn(
                         'flex min-h-[56px] items-center gap-3.5 px-5 text-sm font-medium transition-colors',
                         active
-                          ? 'text-[var(--color-primary-dark)]'
+                          ? 'text-[var(--color-primary-accessible)]'
                           : 'text-neutral-700 hover:bg-[var(--color-muted-bg)]',
                       )}
                     >
@@ -187,7 +187,7 @@ export default function BottomNav() {
               className={cn(
                 'flex min-h-[56px] flex-col items-center justify-center gap-1 text-mobile-label font-medium transition-colors',
                 active
-                  ? 'text-[var(--color-primary-dark)]'
+                  ? 'text-[var(--color-primary-accessible)]'
                   : 'text-neutral-500 hover:text-neutral-700',
               )}
             >
@@ -205,7 +205,7 @@ export default function BottomNav() {
           className={cn(
             'flex min-h-[56px] flex-col items-center justify-center gap-1 text-mobile-label font-medium transition-colors',
             isSheetVisible || moreActive
-              ? 'text-[var(--color-primary-dark)]'
+              ? 'text-[var(--color-primary-accessible)]'
               : 'text-neutral-500 hover:text-neutral-700',
           )}
         >

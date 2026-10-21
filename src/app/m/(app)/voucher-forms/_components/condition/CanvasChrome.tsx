@@ -71,3 +71,20 @@ export function PinLegend({ showBaseline }: { showBaseline: boolean }) {
     </ul>
   );
 }
+
+/**
+ * The no-tap way in: drops a pin in the middle of the current view (and opens
+ * its sheet); the arrow keys then move the focused pin into place.
+ */
+export function AddMarkButton({ view, onAdd }: { view: string; onAdd: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onAdd}
+      className="interactive flex min-h-11 items-center justify-center gap-2 self-start rounded-full border border-dashed border-[var(--color-neutral-400)] bg-white px-4 text-mobile-support font-semibold text-charcoal"
+    >
+      <Glyph d="M12 5v14M5 12h14" />
+      Add mark on {view} view
+    </button>
+  );
+}

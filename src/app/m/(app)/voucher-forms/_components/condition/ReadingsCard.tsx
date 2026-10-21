@@ -38,7 +38,7 @@ export default function ReadingsCard({ readings, source, confirmed, onChange, on
   };
 
   return (
-    <section aria-label="Readings" className="flex flex-col gap-4 rounded-lg border border-[var(--color-warm-border)] bg-white p-4">
+    <section aria-label="Readings" className="flex flex-col gap-4 rounded-lg border border-[var(--color-warm-border)] bg-white p-3 min-[360px]:p-4">
       <header className="flex items-baseline justify-between gap-3">
         <h4 className="label-section text-neutral-600">Readings</h4>
         <p className={cn('text-mobile-label', source.kind === 'none' ? 'font-semibold text-[var(--color-primary-accessible)]' : 'text-neutral-600')}>

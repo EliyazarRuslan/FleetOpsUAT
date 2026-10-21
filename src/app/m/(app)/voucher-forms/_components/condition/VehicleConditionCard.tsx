@@ -93,7 +93,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
 
   const word = SAVE_WORD[autosave.status];
   return (
-    <section id={`condition-${sectionKey}`} aria-labelledby={`condition-${sectionKey}-title`} className="flex scroll-mt-28 flex-col gap-4 border-t border-[var(--color-warm-border)] bg-[var(--color-cream)]/40 px-4 py-4 pl-5">
+    <section id={`condition-${sectionKey}`} aria-labelledby={`condition-${sectionKey}-title`} className="flex scroll-mt-28 flex-col gap-4 border-t border-[var(--color-warm-border)] bg-[var(--color-cream)]/40 px-3 py-4 pl-4 min-[360px]:px-4 min-[360px]:pl-5">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
           <p className="text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">

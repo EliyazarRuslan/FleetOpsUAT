@@ -102,6 +102,12 @@ describe('DiagramCanvas', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Mark 3 moved');
   });
 
+  it('"Add mark" is the no-tap way to place a pin (view centre)', () => {
+    const { props } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Add mark on Left view' }));
+    expect(props.onAddAt).toHaveBeenCalledWith('LEFT', 0.5, 0.5);
+  });
+
   it('Enter on the focused board adds a mark at the centre', () => {
     const { props } = setup();
     fireEvent.keyDown(screen.getByRole('tabpanel'), { key: 'Enter' });
@@ -131,6 +137,7 @@ describe('DiagramCanvas', () => {
     expect(props.onAddAt).not.toHaveBeenCalled();
     expect(pin(3)).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add mark on/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^3 · / })).toBeDisabled();
   });
 

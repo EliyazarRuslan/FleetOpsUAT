@@ -51,6 +51,26 @@ describe('ConditionMarksEditor', () => {
     expect(screen.getByTestId('count')).toHaveTextContent('0');
   });
 
+  it('keyboard path: Add mark → Save puts focus on the new pin; Close returns it to the opener', async () => {
+    vi.useFakeTimers();
+    render(<Harness initial={[]} />);
+    const add = screen.getByRole('button', { name: 'Add mark on Left view' });
+    add.focus();
+    fireEvent.click(add);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement).toBe(add);
+    add.focus();
+    fireEvent.click(add);
+    fireEvent.click(screen.getByRole('button', { name: 'Save mark' }));
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement).toHaveAttribute('data-pin');
+  });
+
   it('saving a MAJOR without photo keeps it and exposes it as missing a photo', () => {
     render(<Harness initial={[]} />);
     tapAt(180, 124);

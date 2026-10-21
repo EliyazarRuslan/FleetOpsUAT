@@ -31,11 +31,11 @@ export default function ComparePanel({ compare, energy }: { compare: CompareResu
         {lines.map((l) => (
           <div key={l.key} className="relative flex items-center justify-between gap-3 py-2 pl-4 pr-3">
             <span aria-hidden className={cn('absolute inset-y-2 left-0 w-1 rounded-r-full', RAIL[l.tone])} />
-            <dt className="text-mobile-support text-neutral-600">
+            <dt className="min-w-0 flex-1 text-mobile-support text-neutral-600">
               {l.label}
               {l.detail && <span className="block text-mobile-label text-neutral-500">{l.detail}</span>}
             </dt>
-            <dd className={cn('font-mono text-mobile-body font-semibold tabular-nums', TONE[l.tone])}>{l.value}</dd>
+            <dd className={cn('max-w-[55%] text-right font-mono text-mobile-support font-semibold tabular-nums min-[360px]:text-mobile-body', TONE[l.tone])}>{l.value}</dd>
           </div>
         ))}
       </dl>
