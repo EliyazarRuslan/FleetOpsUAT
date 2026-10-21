@@ -193,6 +193,22 @@ describe.skipIf(!RUN)('vehicle condition — real-DB concurrency & replay', () =
     expect((res.body.data as { compare: Record<string, unknown> }).compare).toMatchObject({ newMarks: { minor: 0, major: 0 } });
   });
 
+  it('e3) a stale check-in card saving AFTER the check-out locked (marks: []) still carries the check-out damage', async () => {
+    const id = await createVoucher(ccr.token, await freePlate());
+    const openMarks = [mark({ view: 'LEFT' }), mark({ view: 'REAR', severity: 'MAJOR', damageType: 'CRACK' })];
+    expect((await putCondition(ccr.token, id, 'open', conditionBody(randomUUID(), openMarks))).status).toBe(200);
+    expect((await signSlot(ccr.token, id, 'open-hirer', await uploadSignature(ccr.token))).status).toBe(200);
+    const closeId = randomUUID();
+    const first = await putCondition(ccr.token, id, 'close', conditionBody(closeId, []));
+    expect(first.status).toBe(200);
+    const ids = (r: typeof first) => ((r.body.data as { condition: { marks: { id: string; baselineMarkId: string | null }[] } })
+      .condition.marks.map((m) => `${m.id}<-${m.baselineMarkId}`).sort());
+    expect(ids(first)).toHaveLength(2);
+    const again = await putCondition(ccr.token, id, 'close', conditionBody(closeId, [], { odometerKm: 12_100 }));
+    expect(ids(again)).toEqual(ids(first)); // same rows, no id churn
+    expect(await markIds(closeId)).toHaveLength(2);
+  });
+
   it('f) deleting a mark that has photos (FK NO ACTION path) succeeds and drops its photo rows', async () => {
     const id = await createVoucher(ccr.token, await freePlate());
     const cid = randomUUID();

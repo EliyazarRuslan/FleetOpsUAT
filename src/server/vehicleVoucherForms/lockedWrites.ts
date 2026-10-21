@@ -197,7 +197,7 @@ async function carryIntoNextLegs(exec: Exec, form: VehicleVoucherForm, newlyLock
   for (const key of newlyLocked) {
     for (const next of templateFor(form).sections) {
       if (next.condition?.baselineFrom === key && !Object.hasOwn(locks, next.key)) {
-        await carryBaselineMarks(exec(), form.id, next.key, key);
+        await carryBaselineMarks(exec, form.id, next.key, key);
       }
     }
   }

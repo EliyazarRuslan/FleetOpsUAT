@@ -16,9 +16,9 @@ const m = vi.hoisted(() => ({
 
 function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[] } {
   const out = (recordset: R[] = [], n = 1) => ({ recordset, rowsAffected: [n] });
-  if (q.includes('DECLARE @base')) {
-    m.events.push(`carry:${i.from_section}->${i.to_section}`);
-    return out([], 0);
+  if (q.includes('baseline_condition_id FROM fc_vehicle_conditions')) {
+    m.events.push(`carry-lookup:${i.section_key}`);
+    return out([], 0); // the locked leg has no condition row here → nothing to carry
   }
   if (q.includes('IF OBJECT_ID')) {
     const c = m.conds.find((x) => x.voucher_id === i.voucher_id && x.section_key === i.section_key && x.locked_at == null);
@@ -112,18 +112,19 @@ describe('addSignature — per-leg lock', () => {
   it('audits CONDITION_LOCK and VOUCHER_SECTION_LOCKED only after commit', async () => {
     await addSignature(7, SIG('open-hirer'), ACTOR);
     // carry: the close leg inherits the open leg's damage inside the same tx (regression, see store.write carryBaselineMarks).
-    expect(m.events).toEqual(['begin', 'carry:open->close', 'commit', 'condition-audit', 'audit']);
+    expect(m.events).toEqual(['begin', 'carry-lookup:open', 'commit', 'condition-audit', 'audit']);
     expect(m.conditionAudit).toHaveBeenCalledWith('CONDITION_LOCK', ACTOR, { conditionId: 'cond-open', voucherId: 7, sectionKey: 'open' });
     expect(m.audit).toHaveBeenCalledWith(expect.objectContaining({ fieldName: 'VOUCHER_SECTION_LOCKED', recordId: '7', userEmail: 'mobile:mu-1' }));
   });
 
   it('regression: only a leg named as baselineFrom carries; the carry runs after the leg\'s own lock', async () => {
     await addSignature(7, SIG('open-hirer'), ACTOR);
-    const order = m.calls.map((c) => (c.sql.includes('DECLARE @base') ? 'carry' : c.sql.includes('IF OBJECT_ID') ? 'lock' : null)).filter(Boolean);
+    const isCarry = (q: string) => q.includes('baseline_condition_id FROM fc_vehicle_conditions');
+    const order = m.calls.map((c) => (isCarry(c.sql) ? 'carry' : c.sql.includes('IF OBJECT_ID') ? 'lock' : null)).filter(Boolean);
     expect(order).toEqual(['lock', 'carry']);
-    const carry = m.calls.find((c) => c.sql.includes('DECLARE @base'))!;
+    const carry = m.calls.find((c) => isCarry(c.sql))!;
     expect(carry.tx).not.toBe(false); // on the sign's transaction, not the bare pool
-    expect(carry.inputs).toMatchObject({ voucher_id: 7, from_section: 'open', to_section: 'close' });
+    expect(carry.inputs).toMatchObject({ voucher_id: 7, section_key: 'open' });
     m.events.length = 0;
     await addSignature(7, SIG('close-hirer'), ACTOR);
     expect(m.events.filter((e) => e.startsWith('carry'))).toEqual([]);
