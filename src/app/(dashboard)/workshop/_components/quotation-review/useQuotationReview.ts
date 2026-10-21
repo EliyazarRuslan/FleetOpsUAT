@@ -62,12 +62,15 @@ export function useQuotationReview(qid: number, opts: { knownAssignee: boolean; 
   });
 
   const approve = useMutation<unknown, ApiError, void>({
-    mutationFn: () => postJson(`/api/workshop/quotations/${qid}/approve`),
+    // Bound to the revision on screen: a quote amended since then answers 409.
+    mutationFn: () => postJson(`/api/workshop/quotations/${qid}/approve`, { expectedRevision: ctx?.quotation.revision }),
     onSuccess: async () => {
       toast.success('Quotation approved');
       await refreshAll();
       opts.onDecided();
     },
+    // A 409 (amended / decided meanwhile) reloads the drawer so the approver sees the latest lines.
+    onError: () => queryClient.invalidateQueries({ queryKey: quotationContextKey(qid) }),
   });
   const reject = useMutation<unknown, ApiError, string>({
     mutationFn: (reason) => postJson(`/api/workshop/quotations/${qid}/reject`, { reason }),
