@@ -29,7 +29,7 @@ import {
   listVoucherForms,
   parseFormData,
   parseSignatures,
-  updateVoucherFormData,
+  updateVoucherFormDataGuarded,
 } from './store';
 
 const TEMPLATE = {
@@ -161,9 +161,9 @@ describe('createVoucherForm', () => {
 });
 
 describe('status-guarded mutations', () => {
-  it('updateVoucherFormData returns null when nothing matched the DRAFT guard', async () => {
+  it('pre-migration form save: not-draft when nothing matched the DRAFT guard', async () => {
     m.query.mockResolvedValueOnce({ recordset: [] });
-    expect(await updateVoucherFormData(42, { a: 'b' })).toBeNull();
+    expect(await updateVoucherFormDataGuarded(42, { a: 'b' })).toEqual({ status: 'not-draft' });
     expect(m.query.mock.calls[0][0]).toContain("status = @status");
   });
 

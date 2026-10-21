@@ -9,6 +9,11 @@
  * the locks the sign just committed. Without the schema both functions behave
  * exactly as before the feature (plain read-modify-write / replace).
  *
+ * Leg locks follow SCHEMA PRESENCE only, independently of
+ * VEHICLE_CONDITION_ENABLED: once the migration has run, a signed leg is
+ * immutable even with condition capture switched off — that is the bug fix
+ * (a signed rental Open leg, the check-out baseline, used to stay editable).
+ *
  * Side effects (audit rows) fire only after commit and never fail the write.
  */
 import { getPool, sql } from '@/lib/db';
@@ -216,10 +221,11 @@ function auditLocks(
 }
 
 /**
- * Replace the whole form_data map. Returns null when the voucher is missing or
- * no longer DRAFT (caller answers 404/409).
+ * Replace the whole form_data map — the pre-migration path of
+ * {@link updateVoucherFormDataGuarded} only (no lock check). Returns null when
+ * the voucher is missing or no longer DRAFT.
  */
-export async function updateVoucherFormData(
+async function replaceFormDataUnguarded(
   id: number,
   formData: VoucherFormData,
   opts: { expectStatus: VoucherStatus } = { expectStatus: 'DRAFT' },
@@ -271,7 +277,7 @@ export async function updateVoucherFormDataGuarded(
   mode: FormSaveMode = 'autosave',
 ): Promise<GuardedUpdateResult> {
   if (!(await hasVehicleConditionSchema(await getPool()))) {
-    const form = await updateVoucherFormData(id, formData);
+    const form = await replaceFormDataUnguarded(id, formData);
     return form ? { status: 'ok', form, droppedSections: [] } : { status: 'not-draft' };
   }
   return inConditionTransaction(async (tx) => {

@@ -903,10 +903,10 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
   return { method: item.method, headers, body, signal };
 }
 
-/** Copy of `item` with the outcome of one replay attempt recorded (for the sync screen). */
 /** The sync-screen line for a set-aside 409 — specific for a signed (locked) voucher leg. Mirrored in sw-replay.js. */
 export const SECTION_LOCKED_QUEUE_MESSAGE = 'Not saved — that part of the voucher was signed and is locked';
 
+/** `lastError` for a conflictOn409 item set aside on a 409: reads the body's `code` (never throws). */
 async function conflictReason(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as { code?: unknown } | null;
@@ -917,6 +917,7 @@ async function conflictReason(response: Response): Promise<string> {
   return 'Conflict — changed elsewhere';
 }
 
+/** Copy of `item` with the outcome of one replay attempt recorded (for the sync screen). */
 function withAttempt(item: QueuedItem, status: number, error: string): QueuedItem {
   return {
     ...item,

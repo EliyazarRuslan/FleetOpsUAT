@@ -13,7 +13,7 @@ import { findTemplate, mapRow, RETURNING, SELECT_COLUMNS, UPLOAD_PATH, type Vouc
 
 export { findTemplate, parseFormData, parseSignatures } from './voucherRows';
 export {
-  addSignature, updateVoucherFormData, updateVoucherFormDataGuarded, SectionLockedError,
+  addSignature, updateVoucherFormDataGuarded, SectionLockedError,
   type AddSignatureInput, type FormSaveMode, type GuardedUpdateResult,
 } from './lockedWrites';
 
