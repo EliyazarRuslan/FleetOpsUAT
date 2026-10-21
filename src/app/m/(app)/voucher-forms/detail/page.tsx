@@ -29,6 +29,7 @@ import {
 import { uploadSignature } from '../_components/signatureUpload';
 import { openVoucherPdf } from '../_components/openPdf';
 import VoucherGuide from '../_components/VoucherGuide';
+import SaveNoticeToast from '../_components/SaveNoticeToast';
 import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
 
 type SlotEntry = ReturnType<typeof visibleSignatureSlots>[number];
@@ -224,6 +225,7 @@ export default function VoucherFormEditorPage() {
         onViewPdf={() => viewPdf(form.id)}
         onGenerate={generate}
       />
+      <SaveNoticeToast message={draft.saveNotice} onDismiss={draft.dismissNotice} />
     </div>
   );
 }

@@ -238,22 +238,35 @@ export async function updateVoucherFormData(
 }
 
 export type GuardedUpdateResult =
-  | { status: 'ok'; form: VehicleVoucherForm }
+  /** `droppedSections`: locked legs whose changed values an autosave sent and the server ignored. */
+  | { status: 'ok'; form: VehicleVoucherForm; droppedSections: string[] }
   | { status: 'not-draft' }
   | { status: 'section-locked'; sections: string[] };
 
 /**
- * Replace form_data while DRAFT, refusing any change to a locked leg's keys.
+ * How a form save treats changes to a locked leg:
+ *  - `autosave` (default — the editor's debounced save and every queued
+ *    `voucher-draft` replay, including items queued before this flag
+ *    existed): drop those changes, keep the stored values, save the rest and
+ *    report the dropped legs. A replay landing after a sign never loses the
+ *    unlocked edits it carries.
+ *  - `strict` (an explicit user save): refuse the whole save (SECTION_LOCKED).
+ */
+export type FormSaveMode = 'autosave' | 'strict';
+
+/**
+ * Replace form_data while DRAFT, honouring locked legs per {@link FormSaveMode}.
  * Keys of locked legs the payload omits keep their stored values; unchanged
- * locked keys in the payload are accepted.
+ * locked keys in the payload are accepted in both modes.
  */
 export async function updateVoucherFormDataGuarded(
   id: number,
   formData: VoucherFormData,
+  mode: FormSaveMode = 'autosave',
 ): Promise<GuardedUpdateResult> {
   if (!(await hasVehicleConditionSchema(await getPool()))) {
     const form = await updateVoucherFormData(id, formData);
-    return form ? { status: 'ok', form } : { status: 'not-draft' };
+    return form ? { status: 'ok', form, droppedSections: [] } : { status: 'not-draft' };
   }
   return inConditionTransaction(async (tx) => {
     const exec = txExec(tx);
@@ -263,7 +276,7 @@ export async function updateVoucherFormDataGuarded(
     if (form.status !== 'DRAFT') return { status: 'not-draft' } as const;
     const locks = form.sectionLocks ?? {};
     const changed = lockedSectionChanges(form.formData, formData, locks);
-    if (changed.length > 0) return { status: 'section-locked', sections: changed } as const;
+    if (changed.length > 0 && mode === 'strict') return { status: 'section-locked', sections: changed } as const;
 
     const result = await exec()
       .input('id', sql.Int, id)
@@ -275,6 +288,8 @@ export async function updateVoucherFormDataGuarded(
         WHERE id = @id AND status = 'DRAFT'
       `);
     const updated = result.recordset[0];
-    return updated ? ({ status: 'ok', form: mapRow(updated) } as const) : ({ status: 'not-draft' } as const);
+    return updated
+      ? ({ status: 'ok', form: mapRow(updated), droppedSections: changed } as const)
+      : ({ status: 'not-draft' } as const);
   }, 'form-data');
 }

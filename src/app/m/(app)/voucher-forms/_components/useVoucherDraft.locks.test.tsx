@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 // Per-leg locks (Task 1.7): the autosave strips signed legs' keys, locked
-// values come from the server, and a SECTION_LOCKED 409 keeps the editor open.
+// values come from the server, and dropped changes to a signed leg are surfaced.
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
@@ -17,7 +17,7 @@ import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { listQueued } from '@/lib/offline/queue';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { useVoucherDraft } from './useVoucherDraft';
-import { SECTION_LOCKED_SAVE_ERROR, draftPayload } from './voucherDraftLocks';
+import { DROPPED_SECTIONS_NOTICE, draftPayload, splitSaveResponse } from './voucherDraftLocks';
 
 const AUTOSAVE_WAIT_MS = 850;
 const submitOrQueueMock = vi.mocked(submitOrQueue);
@@ -61,8 +61,13 @@ afterEach(() => {
 
 describe('draftPayload', () => {
   it('strips every key of a locked leg (incl. .detail), keeps the rest', () => {
-    expect(draftPayload({ 'open.a': 1, 'open.b.detail': 'x', 'close.a': 2 }, { open: 't' })).toEqual({ formData: { 'close.a': 2 } });
-    expect(draftPayload({ 'open.a': 1 }, undefined)).toEqual({ formData: { 'open.a': 1 } });
+    expect(draftPayload({ 'open.a': 1, 'open.b.detail': 'x', 'close.a': 2 }, { open: 't' })).toEqual({ formData: { 'close.a': 2 }, mode: 'autosave' });
+    expect(draftPayload({ 'open.a': 1 }, undefined)).toEqual({ formData: { 'open.a': 1 }, mode: 'autosave' });
+  });
+
+  it('splitSaveResponse separates droppedSections from the voucher', () => {
+    expect(splitSaveResponse({ ...LOCKED, droppedSections: ['open', 3] } as never)).toEqual({ form: LOCKED, droppedSections: ['open'] });
+    expect(splitSaveResponse(LOCKED).droppedSections).toEqual([]);
   });
 });
 
@@ -80,38 +85,22 @@ describe('useVoucherDraft — locked legs', () => {
     expect(result.current.formData['open.mileageOut']).toBe(1200);
   });
 
-  it('SECTION_LOCKED 409: explains, keeps the editor open, refetches and retries once with the new locks stripped', async () => {
-    const unlocked = makeForm({ formData: { 'open.mileageOut': 1200 } });
-    submitOrQueueMock
-      .mockResolvedValueOnce({ status: 'conflict', code: 'SECTION_LOCKED' })
-      .mockResolvedValueOnce({ status: 'sent', data: LOCKED });
-    const { result, queryClient } = render(unlocked);
-    // The refetch the hook triggers brings back the record with Open now locked.
-    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(async () => {
-      queryClient.setQueryData(['mobile-voucher-form', '7'], LOCKED);
-    });
-
-    act(() => result.current.handleChanges({ 'open.mileageOut': 1300, 'close.mileageIn': 1500 }));
+  it('a save whose signed-leg changes the server dropped shows the notice and caches only the voucher', async () => {
+    submitOrQueueMock.mockResolvedValueOnce({ status: 'sent', data: { ...LOCKED, droppedSections: ['open'] } as VehicleVoucherForm });
+    const { result, queryClient } = render(makeForm());
+    act(() => result.current.handleChange('close.mileageIn', 1500));
     await act(async () => { await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS); });
-
-    expect(bodies()).toEqual([
-      { 'open.mileageOut': 1300, 'close.mileageIn': 1500 },
-      { 'close.mileageIn': 1500 },
-    ]);
-    expect(result.current.saveError).toBe(SECTION_LOCKED_SAVE_ERROR);
+    expect(result.current.saveNotice).toBe(DROPPED_SECTIONS_NOTICE);
     expect(result.current.locked).toBe(false);
-    expect(result.current.isDraft).toBe(true);
+    expect(queryClient.getQueryData(['mobile-voucher-form', '7'])).not.toHaveProperty('droppedSections');
+    act(() => result.current.dismissNotice());
+    expect(result.current.saveNotice).toBe('');
   });
 
-  it('a second SECTION_LOCKED does not loop', async () => {
-    submitOrQueueMock.mockResolvedValue({ status: 'conflict', code: 'SECTION_LOCKED' });
-    const { result, queryClient } = render(makeForm());
-    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(async () => {
-      queryClient.setQueryData(['mobile-voucher-form', '7'], makeForm());
-    });
-    act(() => result.current.handleChange('open.a', 1));
+  it('no notice when nothing was dropped', async () => {
+    const { result } = render(LOCKED);
+    act(() => result.current.handleChange('close.mileageIn', 1500));
     await act(async () => { await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS); });
-    expect(submitOrQueueMock).toHaveBeenCalledTimes(2);
-    expect(result.current.saveError).toBe(SECTION_LOCKED_SAVE_ERROR);
+    expect(result.current.saveNotice).toBe('');
   });
 });

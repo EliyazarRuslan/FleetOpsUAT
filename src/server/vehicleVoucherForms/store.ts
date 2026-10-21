@@ -14,7 +14,7 @@ import { findTemplate, mapRow, OUTPUT_COLUMNS, SELECT_COLUMNS, UPLOAD_PATH, type
 export { findTemplate, parseFormData, parseSignatures } from './voucherRows';
 export {
   addSignature, updateVoucherFormData, updateVoucherFormDataGuarded, SectionLockedError,
-  type AddSignatureInput, type GuardedUpdateResult,
+  type AddSignatureInput, type FormSaveMode, type GuardedUpdateResult,
 } from './lockedWrites';
 
 export interface CreateVoucherFormInput {

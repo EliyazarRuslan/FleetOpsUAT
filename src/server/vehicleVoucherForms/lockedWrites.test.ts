@@ -172,10 +172,10 @@ describe('addSignature — per-leg lock', () => {
 describe('updateVoucherFormDataGuarded', () => {
   const lockedOpen = () => voucher({ section_locks: JSON.stringify({ open: 'x' }) });
 
-  it('rejects a changed key (incl. .detail) of a locked leg', async () => {
+  it('strict: rejects a changed key (incl. .detail) of a locked leg', async () => {
     m.voucher = lockedOpen();
-    expect(await updateVoucherFormDataGuarded(7, { 'open.hirer': 'Lim' })).toEqual({ status: 'section-locked', sections: ['open'] });
-    expect(await updateVoucherFormDataGuarded(7, { 'open.tyres.detail': 'gone' })).toEqual({ status: 'section-locked', sections: ['open'] });
+    expect(await updateVoucherFormDataGuarded(7, { 'open.hirer': 'Lim' }, 'strict')).toEqual({ status: 'section-locked', sections: ['open'] });
+    expect(await updateVoucherFormDataGuarded(7, { 'open.tyres.detail': 'gone' }, 'strict')).toEqual({ status: 'section-locked', sections: ['open'] });
     expect(m.calls.some((c) => c.sql.includes('UPDATE'))).toBe(false);
   });
 
@@ -188,11 +188,24 @@ describe('updateVoucherFormDataGuarded', () => {
     expect(m.calls[0].sql).toMatch(/WITH \(UPDLOCK, HOLDLOCK\)/);
   });
 
-  it('race: sign locks the leg, then a stale PATCH that still edits it → section-locked', async () => {
+  it('race (strict): sign locks the leg, then a stale PATCH that still edits it → section-locked', async () => {
     await addSignature(7, SIG('open-hirer'));
     const stale = { 'open.hirer': 'Tan', 'open.mileageOut': 999, 'close.mileageIn': null };
-    expect(await updateVoucherFormDataGuarded(7, stale)).toEqual({ status: 'section-locked', sections: ['open'] });
+    expect(await updateVoucherFormDataGuarded(7, stale, 'strict')).toEqual({ status: 'section-locked', sections: ['open'] });
     expect(JSON.parse(String(m.voucher!.form_data))['open.mileageOut']).toBe(1200);
+  });
+
+  it('replay after sign (autosave, the default): locked changes dropped, unlocked edits saved, legs reported', async () => {
+    await addSignature(7, SIG('open-hirer'));
+    const queued = { 'open.hirer': 'Lim', 'open.mileageOut': 999, 'close.mileageIn': 1500 };
+    const r = await updateVoucherFormDataGuarded(7, queued);
+    expect(r).toMatchObject({ status: 'ok', droppedSections: ['open'] });
+    expect(JSON.parse(String(m.voucher!.form_data))).toEqual({ 'open.hirer': 'Tan', 'open.mileageOut': 1200, 'close.mileageIn': 1500 });
+  });
+
+  it('autosave with nothing locked changed → droppedSections empty', async () => {
+    m.voucher = lockedOpen();
+    expect(await updateVoucherFormDataGuarded(7, { 'close.mileageIn': 1 }, 'autosave')).toMatchObject({ status: 'ok', droppedSections: [] });
   });
 
   it('not-draft when the voucher left DRAFT', async () => {

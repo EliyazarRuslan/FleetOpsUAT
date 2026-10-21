@@ -8,8 +8,10 @@ import { MAX_FORM_DATA_JSON, parseVoucherId, updateVoucherSchema } from '@/serve
 /**
  * GET   /api/mobile/voucher-forms/[id] — fetch one of the caller's vouchers.
  * PATCH /api/mobile/voucher-forms/[id] — replace formData while still DRAFT.
- *   A signed leg (section_locks) is read-only: changing any of its keys →
- *   409 SECTION_LOCKED; omitted / unchanged locked keys are kept / accepted.
+ *   A signed leg (section_locks) is read-only. `mode: 'autosave'` (default,
+ *   incl. old queued drafts without a mode) drops changes to it and answers
+ *   200 with `droppedSections`; `mode: 'strict'` answers 409 SECTION_LOCKED.
+ *   Omitted / unchanged locked keys are kept / accepted in both modes.
  *
  * Ownership is enforced on every verb: a voucher created by another CCR reads
  * as 404 rather than 403, so ids can't be probed.
@@ -79,7 +81,7 @@ export async function PATCH(
 
     let result;
     try {
-      result = await updateVoucherFormDataGuarded(id, parsed.data.formData);
+      result = await updateVoucherFormDataGuarded(id, parsed.data.formData, parsed.data.mode ?? 'autosave');
     } catch (error) {
       if (error instanceof ConditionError && error.code === 'BUSY') {
         // Retryable (a signature is landing) — 503 so the queue retries instead of setting it aside.
@@ -99,9 +101,9 @@ export async function PATCH(
         { status: 409 },
       );
     }
-    const updated = result.form;
-
-    return NextResponse.json({ success: true, data: updated });
+    // droppedSections rides on the voucher record so the client (which
+    // unwraps `data`) can tell the CCR; it strips it before caching.
+    return NextResponse.json({ success: true, data: { ...result.form, droppedSections: result.droppedSections } });
   } catch (error) {
     console.error('[voucher-form PATCH] failed:', error);
     return NextResponse.json(

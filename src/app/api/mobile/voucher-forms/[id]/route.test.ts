@@ -31,14 +31,27 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.getMobileUserFromRequest.mockResolvedValue({ id: 'mu-1', fullName: 'CCR' });
   m.getVoucherFormWithOwner.mockResolvedValue({ form: DRAFT, createdByMobileUser: 'mu-1' });
-  m.updateVoucherFormDataGuarded.mockResolvedValue({ status: 'ok', form: DRAFT });
+  m.updateVoucherFormDataGuarded.mockResolvedValue({ status: 'ok', form: DRAFT, droppedSections: [] });
 });
 
 describe('PATCH /api/mobile/voucher-forms/[id]', () => {
-  it('200 through the lock-aware store', async () => {
+  it('an old queued draft without `mode` is saved as autosave (lenient)', async () => {
     const res = await patch({ formData: { 'close.mileageIn': 1500 } });
     expect(res.status).toBe(200);
-    expect(m.updateVoucherFormDataGuarded).toHaveBeenCalledWith(42, { 'close.mileageIn': 1500 });
+    expect(m.updateVoucherFormDataGuarded).toHaveBeenCalledWith(42, { 'close.mileageIn': 1500 }, 'autosave');
+  });
+
+  it('autosave: 200 with droppedSections on the voucher record', async () => {
+    m.updateVoucherFormDataGuarded.mockResolvedValueOnce({ status: 'ok', form: DRAFT, droppedSections: ['open'] });
+    const res = await patch({ formData: { 'open.hirer': 'Lim' }, mode: 'autosave' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({ ...DRAFT, droppedSections: ['open'] });
+  });
+
+  it('strict mode is passed through; an unknown mode is 400', async () => {
+    await patch({ formData: {}, mode: 'strict' });
+    expect(m.updateVoucherFormDataGuarded).toHaveBeenCalledWith(42, {}, 'strict');
+    expect((await patch({ formData: {}, mode: 'yolo' })).status).toBe(400);
   });
 
   it('409 SECTION_LOCKED with the locked sections', async () => {

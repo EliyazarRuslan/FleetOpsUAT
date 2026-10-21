@@ -32,6 +32,8 @@ export const createVoucherSchema = z.object({
 
 export const updateVoucherSchema = z.object({
   formData: formDataSchema,
+  /** Absent = autosave: older queued drafts on phones carry no mode and must stay lenient. */
+  mode: z.enum(['autosave', 'strict']).optional(),
 });
 
 export const signVoucherSchema = z.object({

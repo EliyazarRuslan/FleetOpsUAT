@@ -2,16 +2,28 @@
 import { isLockedKey, stripLockedKeys, type SectionLocks } from '@/lib/vehicleVouchers/sectionLocks';
 import type { VehicleVoucherForm, VoucherFormData } from '@/lib/vehicleVouchers/types';
 
-/** Shown when the server refused an edit to a leg that was signed meanwhile (409 SECTION_LOCKED). */
-export const SECTION_LOCKED_SAVE_ERROR =
-  'Part of this voucher was signed and is now locked — changes to that part were not saved.';
-
 /**
  * The autosave body: signed legs' keys are stripped (the server keeps its
  * stored values for them), so a full-form save never trips SECTION_LOCKED.
  */
-export function draftPayload(formData: VoucherFormData, locks: SectionLocks | undefined): { formData: VoucherFormData } {
-  return { formData: stripLockedKeys(formData, locks) };
+export function draftPayload(
+  formData: VoucherFormData,
+  locks: SectionLocks | undefined,
+): { formData: VoucherFormData; mode: 'autosave' } {
+  return { formData: stripLockedKeys(formData, locks), mode: 'autosave' };
+}
+
+/** Shown when an autosave reached the server after a leg was signed and its changes there were dropped. */
+export const DROPPED_SECTIONS_NOTICE = 'Some changes to signed parts were not saved';
+
+/** The PATCH answer = the voucher plus `droppedSections`; split them so only the voucher is cached. */
+export function splitSaveResponse(data: VehicleVoucherForm & { droppedSections?: unknown }): {
+  form: VehicleVoucherForm;
+  droppedSections: string[];
+} {
+  const { droppedSections, ...form } = data;
+  const dropped = Array.isArray(droppedSections) ? droppedSections.filter((s): s is string => typeof s === 'string') : [];
+  return { form, droppedSections: dropped };
 }
 
 /** Local edits with the server's values on top for every locked (signed) leg — those fields are read-only. */
