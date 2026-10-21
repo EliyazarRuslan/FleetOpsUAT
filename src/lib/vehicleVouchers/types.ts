@@ -11,6 +11,8 @@
  * Client-safe module: pure types + constants, no DB/server imports.
  */
 
+import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
+
 /* ── Template identity ─────────────────────────────────────────────────── */
 
 export type VoucherTypeId =
@@ -121,6 +123,9 @@ export interface VoucherSection {
   signatures: SignatureSlot[];
   /** Legal/acknowledgement copy printed above the signature block. */
   acknowledgement?: string;
+  /** Vehicle condition capture for this leg (spec 2026-10-21 §4). Only
+   *  surfaced when `conditionEnabled()` — see src/lib/vehicleCondition/flag.ts. */
+  condition?: SectionConditionSpec;
 }
 
 export interface VoucherTemplate {
