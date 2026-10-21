@@ -23,6 +23,17 @@ interface MobilePhotoPickerProps {
   allowVideo?: boolean;
   /** When the picks leave the phone, shown beside the "On this phone" count. */
   pendingHint?: string;
+  /**
+   * Image re-encode step. Default: the generic 1600 px downsample. Vehicle-
+   * condition marks pass `normalizeConditionPhoto` (2560 px JPEG for stamping).
+   */
+  prepareImage?: (file: File) => Promise<Blob>;
+  /**
+   * Caller-rendered tiles shown in the grid before the Add tile, instead of the
+   * picker's own thumbnails + "On this phone" line (for callers that upload at
+   * pick time and track each photo's state themselves).
+   */
+  picks?: React.ReactNode;
 }
 
 type Source = 'photo' | 'video' | 'gallery' | 'burst';
@@ -35,12 +46,12 @@ type Prepared =
   | { f: File; kind: 'video'; durationSec: number | null }
   | { f: File; kind: 'image'; blob: Blob | null };
 
-async function prepare(f: File): Promise<Prepared> {
+async function prepare(f: File, prepareImage: ((file: File) => Promise<Blob>) | undefined): Promise<Prepared> {
   if (mediaKindOf(f.type, f.name) === 'video') {
     return { f, kind: 'video', durationSec: await readVideoDuration(f) };
   }
   try {
-    return { f, kind: 'image', blob: await downsampleImage(f) };
+    return { f, kind: 'image', blob: await (prepareImage ?? downsampleImage)(f) };
   } catch {
     return { f, kind: 'image', blob: null };
   }
@@ -62,6 +73,8 @@ export default function MobilePhotoPicker({
   disabled,
   allowVideo = true,
   pendingHint = 'Sent when you submit.',
+  prepareImage,
+  picks,
 }: MobilePhotoPickerProps) {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -111,7 +124,7 @@ export default function MobilePhotoPicker({
     try {
       // Decode / downsample every file in parallel, then validate in order so
       // the per-section video count is deterministic.
-      const prepared = await Promise.all(files.map(prepare));
+      const prepared = await Promise.all(files.map((f) => prepare(f, prepareImage)));
       const added: PickedPhoto[] = [];
       const problems: string[] = [];
       let videoCount = value.filter((p) => p.kind === 'video').length;
@@ -171,9 +184,7 @@ export default function MobilePhotoPicker({
       <span className="label-section text-neutral-600">{label}</span>
 
       <div className="mt-2 grid grid-cols-3 gap-2">
-        {value.map((p, idx) => (
-          <PickedThumb key={p.previewUrl} photo={p} idx={idx} disabled={disabled} onReview={() => setReviewIdx(idx)} onRemove={() => remove(idx)} />
-        ))}
+        <PickTiles picks={picks} value={value} disabled={disabled} onReview={setReviewIdx} onRemove={remove} />
 
         <button
           type="button"
@@ -196,7 +207,7 @@ export default function MobilePhotoPicker({
         </button>
       </div>
 
-      <PendingLine count={value.length} hint={pendingHint} />
+      <PendingLine count={value.length} hint={pendingHint} hidden={picks !== undefined} />
 
       <PickedPhotoReview
         photos={value}
@@ -311,9 +322,29 @@ function PickedThumb({
   );
 }
 
-/** "N On this phone — Sent when you …" under the picks; nothing when empty. */
-function PendingLine({ count, hint }: { count: number; hint: string }) {
-  if (count === 0) return null;
+/** The caller's own tiles when given, else the picker's thumbnails. */
+function PickTiles({
+  picks,
+  value,
+  disabled,
+  onReview,
+  onRemove,
+}: {
+  picks: React.ReactNode;
+  value: PickedPhoto[];
+  disabled?: boolean;
+  onReview: (idx: number) => void;
+  onRemove: (idx: number) => void;
+}) {
+  if (picks !== undefined) return <>{picks}</>;
+  return value.map((p, idx) => (
+    <PickedThumb key={p.previewUrl} photo={p} idx={idx} disabled={disabled} onReview={() => onReview(idx)} onRemove={() => onRemove(idx)} />
+  ));
+}
+
+/** "N On this phone — Sent when you …" under the picks; nothing when empty or hidden. */
+function PendingLine({ count, hint, hidden }: { count: number; hint: string; hidden?: boolean }) {
+  if (count === 0 || hidden) return null;
   return (
     <p className="mt-2 flex flex-wrap items-center gap-2">
       <EvidenceWord word={EVIDENCE_STATUS['on-phone']} count={count} />
