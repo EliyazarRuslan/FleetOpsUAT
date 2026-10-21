@@ -158,6 +158,8 @@ export interface VoucherSignature {
   signedAt: string;
   /** Device-minted id of the signing intent — an offline replay of the same sign is a no-op. */
   clientSignatureId?: string;
+  /** SHA-256 (hex) of the PNG as stored at sign time — the PDF refuses a swapped image. */
+  sha256?: string;
 }
 
 export type VoucherStatus = 'DRAFT' | 'SIGNED' | 'VOID';

@@ -13,6 +13,7 @@ import { generateVoucherSchema, parseVoucherId } from '@/server/vehicleVoucherFo
 import { putUpload } from '@/server/sharepoint/store';
 import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
+import { SIGNATURE_MISMATCH_CODE, verifyingSignatureLoader } from '@/server/vehicleVoucherForms/signatureIntegrity';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/generate
@@ -130,7 +131,22 @@ export async function POST(
       jobPhotosFor(form.jobId),
       loadVoucherPdfConditions(form.id, mobileUser.id),
     ]);
-    const pdf = await renderVoucherPdf(form, template, loadUploadBytes, jobPhotoUrls, conditions);
+    // Signatures print only if their PNG still hashes to what was signed (M1).
+    const verified = verifyingSignatureLoader(form.signatures, loadUploadBytes);
+    const pdf = await renderVoucherPdf(form, template, verified.loader, jobPhotoUrls, conditions);
+    const tampered = verified.mismatches();
+    if (tampered.length > 0) {
+      console.error(`[voucher-form generate] voucher ${form.id}: signature image changed after signing`, { slots: tampered });
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'A signature image no longer matches what was signed. Ask the office to review this voucher.',
+          code: SIGNATURE_MISMATCH_CODE,
+          slots: tampered,
+        },
+        { status: 409 },
+      );
+    }
 
     const filename = `${randomUUID()}.pdf`;
     const relativeKey = `voucher-forms/${form.id}/${filename}`;

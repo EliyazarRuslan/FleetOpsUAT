@@ -16,6 +16,7 @@ import {
 } from '@/lib/mediaKind';
 import { handleConditionPhoto, isConditionCategory } from './conditionUpload';
 import { isSafeId, storageKeyFor } from './storageKey';
+import { SIGNATURE_IMMUTABLE_CODE, signatureOverwriteVerdict } from '@/server/vehicleVoucherForms/signatureIntegrity';
 
 /**
  * POST /api/mobile/photos  (multipart/form-data)
@@ -275,7 +276,18 @@ export async function POST(request: NextRequest) {
     // Keep that URL shape so existing clients and XSS allowlists stay valid.
     const key = storageKeyFor(`breakdown-photos/${folder}`, user.id, clientPhotoId, ext);
     const category = linkedReportId || clientReportId ? 'breakdown-photos' : 'mobile-photos';
-    const stored = await putUpload({
+    // A key a voucher signature references is never overwritten (security
+    // review M1); an identical offline replay still succeeds.
+    const verdict = clientPhotoId ? await signatureOverwriteVerdict(`/uploads/${key.relativeKey}`, buffer) : 'write';
+    if (verdict === 'refuse') {
+      console.error('[mobile-photos] refused overwrite of a signed signature image', { clientPhotoId, userId: user.id });
+      return NextResponse.json(
+        { success: false, error: 'This signature was already used to sign a voucher and cannot be replaced', code: SIGNATURE_IMMUTABLE_CODE },
+        { status: 409 },
+      );
+    }
+    if (verdict === 'unchanged') warnDeduped(clientPhotoId);
+    const stored = verdict === 'unchanged' ? { appUrl: `/uploads/${key.relativeKey}` } : await putUpload({
       buffer,
       mimeType: mime,
       category,

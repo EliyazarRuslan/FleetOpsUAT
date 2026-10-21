@@ -4,7 +4,8 @@ import { addSignature, getVoucherFormWithOwner, SectionLockedError } from '@/ser
 import { SECTION_LOCKED_CODE } from '@/lib/vehicleVouchers/sectionLocks';
 import { ConditionError } from '@/server/vehicleCondition/errors';
 import { parseVoucherId, signVoucherSchema } from '@/server/vehicleVoucherForms/schemas';
-import { isOwnSignatureUrl, signatureStored, signatureUrlFor } from '@/server/vehicleVoucherForms/signatureFile';
+import { isOwnSignatureUrl, signatureUrlFor, storedSignatureBytes } from '@/server/vehicleVoucherForms/signatureFile';
+import { sha256Hex } from '@/server/vehicleVoucherForms/signatureIntegrity';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/sign — attach one signature.
@@ -14,7 +15,9 @@ import { isOwnSignatureUrl, signatureStored, signatureUrlFor } from '@/server/ve
  * handle a sign queued offline has) the server derives the PNG's URL from the
  * caller's deterministic upload key and answers 409 SIGNATURE_PENDING —
  * retryable, the offline queue backs off and retries — until that photo has
- * landed. A bare `url` (live path) must sit under the caller's own key prefix.
+ * landed. A bare `url` (live path) must sit under the caller's own key prefix
+ * (and is likewise pending until readable). The SHA-256 of the stored PNG is
+ * recorded on the signature entry (security review M1).
  * The same `clientSignatureId` replayed returns the voucher unchanged.
  * Re-signing a slot replaces it until the slot's leg locks, after which it is
  * 409 SECTION_LOCKED.
@@ -23,20 +26,26 @@ import { isOwnSignatureUrl, signatureStored, signatureUrlFor } from '@/server/ve
 const fail = (error: string, status: number, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ success: false, error, ...extra }, { status });
 
-async function resolveSignatureUrl(
+const pending = () => fail('The signature image has not synced yet', 409, { code: 'SIGNATURE_PENDING' });
+
+/**
+ * The PNG's URL and the SHA-256 of its stored bytes (recorded on the
+ * signature so a later swap of the file is refused at PDF time). Either path
+ * answers SIGNATURE_PENDING until the bytes are readable.
+ */
+async function resolveSignature(
   mobileUserId: string,
   body: { url?: string; signatureClientPhotoId?: string },
-): Promise<{ url: string } | { error: NextResponse }> {
-  if (body.signatureClientPhotoId) {
-    const url = signatureUrlFor(mobileUserId, body.signatureClientPhotoId);
-    if (!(await signatureStored(url))) {
-      return { error: fail('The signature image has not synced yet', 409, { code: 'SIGNATURE_PENDING' }) };
-    }
-    return { url };
+): Promise<{ url: string; sha256: string } | { error: NextResponse }> {
+  const url = body.signatureClientPhotoId
+    ? signatureUrlFor(mobileUserId, body.signatureClientPhotoId)
+    : body.url ?? '';
+  if (!body.signatureClientPhotoId && !isOwnSignatureUrl(mobileUserId, url)) {
+    return { error: fail('Signature URL is not your upload', 400) };
   }
-  const url = body.url ?? '';
-  if (!isOwnSignatureUrl(mobileUserId, url)) return { error: fail('Signature URL is not your upload', 400) };
-  return { url };
+  const bytes = await storedSignatureBytes(url);
+  if (!bytes) return { error: pending() };
+  return { url, sha256: sha256Hex(bytes) };
 }
 
 export async function POST(
@@ -56,7 +65,7 @@ export async function POST(
     const found = await getVoucherFormWithOwner(id);
     if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
 
-    const resolved = await resolveSignatureUrl(mobileUser.id, parsed.data);
+    const resolved = await resolveSignature(mobileUser.id, parsed.data);
     if ('error' in resolved) return resolved.error;
 
     const { slotKey, name, clientSignatureId } = parsed.data;
@@ -64,7 +73,7 @@ export async function POST(
     try {
       updated = await addSignature(
         id,
-        { slotKey, name, url: resolved.url, ...(clientSignatureId ? { clientSignatureId } : {}) },
+        { slotKey, name, url: resolved.url, sha256: resolved.sha256, ...(clientSignatureId ? { clientSignatureId } : {}) },
         { mobileUserId: mobileUser.id, name: mobileUser.fullName },
       );
     } catch (error) {

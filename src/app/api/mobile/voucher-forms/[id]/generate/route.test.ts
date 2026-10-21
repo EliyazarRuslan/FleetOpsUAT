@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   render: vi.fn(),
   conditions: vi.fn(),
   finalize: vi.fn(),
+  bytes: vi.fn(),
 }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
@@ -15,12 +16,13 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
   findTemplate: () => ({ id: 't', title: 'T', sections: [{ key: 's', signatures: [] }], footnotes: [] }),
 }));
 vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ renderVoucherPdf: m.render }));
-vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: vi.fn() }));
+vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.bytes }));
 vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: vi.fn() }));
 vi.mock('@/server/sharepoint/store', () => ({ putUpload: vi.fn(async (a: { relativeKey: string }) => ({ appUrl: `/uploads/${a.relativeKey}` })) }));
 vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoUrls: vi.fn(async () => []) }));
 vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: m.conditions }));
 
+import { createHash } from 'node:crypto';
 import { POST } from './route';
 
 const form = { id: 7, status: 'DRAFT', voucherType: 't', jobId: null, vehicleNumber: 'SNB1', signatures: [], pdfUrl: null };
@@ -61,5 +63,40 @@ describe('POST generate — vehicle conditions', () => {
     m.found.mockResolvedValue({ form, createdByMobileUser: 'mu-2' });
     expect((await call()).status).toBe(404);
     expect(m.conditions).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST generate — signed signature integrity (M1)', () => {
+  const SIG = '/uploads/breakdown-photos/unlinked/mu-1/p1.png';
+  const signedBytes = Buffer.from('signed-png');
+  const signedForm = {
+    ...form,
+    signatures: [{ slotKey: 'open-hirer', name: 'Tan', url: SIG, signedAt: 'x', sha256: createHash('sha256').update(signedBytes).digest('hex') }],
+  };
+  beforeEach(() => {
+    m.conditions.mockResolvedValue({});
+    m.found.mockResolvedValue({ form: signedForm, createdByMobileUser: 'mu-1' });
+    // The renderer pulls each signature through the loader it is handed.
+    m.render.mockImplementation(async (_f: unknown, _t: unknown, load: (u: string) => Promise<Buffer | null>) => {
+      await load(SIG);
+      return Buffer.from('%PDF');
+    });
+  });
+
+  it('prints and finalizes when the stored PNG still matches the sign-time hash', async () => {
+    m.bytes.mockResolvedValue(signedBytes);
+    expect((await call()).status).toBe(200);
+    expect(m.finalize).toHaveBeenCalled();
+  });
+
+  it('409 SIGNATURE_MISMATCH and nothing finalized when the PNG was swapped after signing', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.bytes.mockResolvedValue(Buffer.from('swapped'));
+    const res = await call();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'SIGNATURE_MISMATCH', slots: ['open-hirer'] });
+    expect(m.finalize).not.toHaveBeenCalled();
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
   });
 });

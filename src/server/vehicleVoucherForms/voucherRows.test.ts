@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapRow, parseSentTo, type VoucherRow } from './voucherRows';
+import { mapRow, parseSentTo, parseSignatures, type VoucherRow } from './voucherRows';
 
 const row: VoucherRow = {
   id: 42, voucher_type: 'ccr-st-rental-passenger', status: 'SIGNED', job_id: null, vehicle_number: 'SNB4821K', company: null,
@@ -18,5 +18,18 @@ describe('customer copy stamp on the voucher DTO', () => {
     expect(mapRow(row)).toMatchObject({ sentAt: null, sentTo: [] });
     expect(parseSentTo(null)).toEqual([]);
     expect(parseSentTo('a@x.sg,,b@y.sg,c@z.sg,d@w.sg')).toEqual(['a@x.sg', 'b@y.sg', 'c@z.sg']);
+  });
+});
+
+describe('parseSignatures — sign-time hash (M1)', () => {
+  it('keeps a well-formed sha256 and drops a malformed one', () => {
+    const good = 'b'.repeat(64);
+    const raw = JSON.stringify([
+      { slotKey: 'a', name: 'A', url: '/uploads/a.png', signedAt: 'x', sha256: good },
+      { slotKey: 'b', name: 'B', url: '/uploads/b.png', signedAt: 'x', sha256: 'nope' },
+    ]);
+    const [a, b] = parseSignatures(raw);
+    expect(a.sha256).toBe(good);
+    expect(b).not.toHaveProperty('sha256');
   });
 });

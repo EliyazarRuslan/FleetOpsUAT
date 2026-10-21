@@ -49,6 +49,8 @@ export interface AddSignatureInput {
   signedAt?: string;
   /** Offline idempotency: a sign whose id is already on the voucher returns it unchanged. */
   clientSignatureId?: string;
+  /** SHA-256 of the stored PNG, recorded so a later swap of the file is detectable. */
+  sha256?: string;
 }
 
 export type { SignatureActor } from './lockAudit';
@@ -60,6 +62,7 @@ function mergeSignature(existing: readonly VoucherSignature[], input: AddSignatu
     url: input.url,
     signedAt: input.signedAt ?? new Date().toISOString(),
     ...(input.clientSignatureId ? { clientSignatureId: input.clientSignatureId } : {}),
+    ...(input.sha256 ? { sha256: input.sha256 } : {}),
   };
   return [...existing.filter((s) => s.slotKey !== input.slotKey), signature];
 }

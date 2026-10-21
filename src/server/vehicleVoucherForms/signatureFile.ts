@@ -28,7 +28,7 @@ export function isOwnSignatureUrl(mobileUserId: string, url: string): boolean {
   return url.startsWith(ownSignaturePrefix(mobileUserId)) && !url.includes('..');
 }
 
-/** True once the PNG's bytes are readable (disk or SharePoint mapping). */
-export async function signatureStored(url: string): Promise<boolean> {
-  return (await loadUploadBytes(url)) !== null;
+/** The PNG's bytes once readable (disk or SharePoint mapping), else null. */
+export async function storedSignatureBytes(url: string): Promise<Buffer | null> {
+  return loadUploadBytes(url);
 }

@@ -94,6 +94,8 @@ export function parseFormData(raw: unknown): VoucherFormData {
 }
 
 /** Defensive: bad JSON, non-array shapes, or entries missing required keys → dropped. */
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
 export function parseSignatures(raw: unknown): VoucherSignature[] {
   if (typeof raw !== 'string' || raw.trim() === '') return [];
   try {
@@ -109,6 +111,7 @@ export function parseSignatures(raw: unknown): VoucherSignature[] {
         url: e.url,
         signedAt: typeof e.signedAt === 'string' ? e.signedAt : '',
         ...(typeof e.clientSignatureId === 'string' ? { clientSignatureId: e.clientSignatureId } : {}),
+        ...(typeof e.sha256 === 'string' && SHA256_HEX.test(e.sha256) ? { sha256: e.sha256 } : {}),
       }];
     });
   } catch {

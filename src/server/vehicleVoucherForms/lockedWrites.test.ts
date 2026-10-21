@@ -173,6 +173,12 @@ describe('addSignature — per-leg lock', () => {
     expect(m.audit).toHaveBeenCalledTimes(1);
   });
 
+  it('records the sign-time PNG hash on the signature entry (M1)', async () => {
+    const sha256 = 'a'.repeat(64);
+    const form = await addSignature(7, { ...SIG('open-hirer'), sha256 }, ACTOR);
+    expect(form?.signatures[0].sha256).toBe(sha256);
+  });
+
   it('replay is idempotent on the pre-migration path too', async () => {
     m.schema.mockResolvedValue(false);
     const input = { ...SIG('open-hirer'), clientSignatureId: '44444444-4444-4444-8444-444444444444' };

@@ -191,6 +191,9 @@ describe('GET /api/mobile/voucher-forms', () => {
 });
 
 describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
+  // The signed PNG must be readable: its sha256 is recorded on the entry (M1).
+  beforeEach(() => m.loadUploadBytes.mockResolvedValue(Buffer.from('png')));
+
   it('400 for an /uploads/ URL outside the caller’s own signature key prefix', async () => {
     const res = await SIGN(jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/breakdown-photos/unlinked/mu-2/x.png' }), params('42'));
     expect(res.status).toBe(400);
