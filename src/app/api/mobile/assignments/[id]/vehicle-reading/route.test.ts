@@ -110,7 +110,8 @@ describe('POST vehicle-reading (customer vehicle, COLLECTED)', () => {
   });
 
   it('saves with a null visit on a legacy job without pairs', async () => {
-    m.job.mockReturnValue({ ...JOB, workshop_scopes: null });
+    // No pairs: the caller is on the job because their Start stamped attended_by.
+    m.job.mockReturnValue({ ...JOB, workshop_scopes: null, attended_by: 'Ravi Kumar' });
     const res = await POST(req({ role: 'USER', checkpoint: 'COLLECTED', reading: CUSTOMER }), { params });
     expect(res.status).toBe(200);
     expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ visitSeq: null }));
@@ -139,5 +140,58 @@ describe('POST vehicle-reading (customer vehicle, COLLECTED)', () => {
   it('400 on USER with a replacement checkpoint', async () => {
     const res = await POST(req({ role: 'USER', checkpoint: 'HANDOVER', reading: CUSTOMER }), { params });
     expect(res.status).toBe(400);
+  });
+});
+
+describe('POST vehicle-reading (job ownership)', () => {
+  const UNASSIGNED = {
+    ...JOB,
+    workshop_scopes: JSON.stringify([{ seq: 1, workshop: 'Detailing', scope: 'Polish', ccrEmail: 'tan@x.com' }]),
+    pick_up_by: 'Tan', attended_by: 'Tan', completed_by: null, caller_dispatched: 0,
+  };
+  const COLLECTED = { role: 'USER', checkpoint: 'COLLECTED', visitSeq: 1, reading: { odometer: 81204, energy: 'FUEL', fuelEighths: 5, photoTakenAt: null, clientReadingId: 'rd_c9' } };
+  const HANDOVER = { role: 'REPLACEMENT', checkpoint: 'HANDOVER', reading: READING };
+
+  it.each([['USER', COLLECTED], ['REPLACEMENT', HANDOVER]])('404 and no write for an unassigned CCR (%s)', async (_r, body) => {
+    m.job.mockReturnValue(UNASSIGNED);
+    const res = await POST(req(body), { params });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe('Job not found');
+    expect(m.saveReading).not.toHaveBeenCalled();
+    expect(m.queries.some((q) => q.sql.includes('UPDATE'))).toBe(false);
+  });
+
+  it('binds the caller for the dispatch check in the single job query', async () => {
+    await POST(req(HANDOVER), { params });
+    expect(m.queries[0].inputs.jobAccessMe).toBe('mu-1');
+    expect(m.queries[0].sql).toContain('fc_mobile_dispatches');
+  });
+
+  const assigned: [string, Record<string, unknown>][] = [
+    ['pair email', { workshop_scopes: JSON.stringify([{ seq: 1, workshop: 'D', ccrEmail: 'RAVI@x.com' }]) }],
+    ['legacy pair name', { workshop_scopes: JSON.stringify([{ seq: 1, workshop: 'D', ccr: 'ravi kumar' }]) }],
+    ['pick up by', { pick_up_by: 'Ravi Kumar' }],
+    ['attended by', { attended_by: 'Ravi Kumar' }],
+    ['dispatch, no pair attributed', { workshop_scopes: JSON.stringify([{ seq: 1, workshop: 'D' }]), caller_dispatched: 1 }],
+  ];
+  it.each(assigned.flatMap(([label, over]) => [[label, 'USER', over, COLLECTED], [label, 'REPLACEMENT', over, HANDOVER]] as const))(
+    'allows %s (%s)',
+    async (_label, _role, over, body) => {
+      m.job.mockReturnValue({ ...UNASSIGNED, workshop_scopes: null, pick_up_by: null, attended_by: null, ...over });
+      const res = await POST(req(body), { params });
+      expect(res.status).toBe(200);
+      expect(m.saveReading).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('a dispatch alone does not override a pair attributed to someone else', async () => {
+    m.job.mockReturnValue({ ...UNASSIGNED, caller_dispatched: 1, pick_up_by: null, attended_by: null });
+    expect((await POST(req(HANDOVER), { params })).status).toBe(404);
+  });
+
+  it('admins may write on any job', async () => {
+    m.getMobileUserFromRequest.mockResolvedValue({ id: 'mu-9', email: 'boss@x.com', fullName: 'Boss', role: 'super_admin' });
+    m.job.mockReturnValue(UNASSIGNED);
+    expect((await POST(req(HANDOVER), { params })).status).toBe(200);
   });
 });
