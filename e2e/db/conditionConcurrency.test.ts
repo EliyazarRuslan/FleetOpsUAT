@@ -158,9 +158,12 @@ describe.skipIf(!RUN)('vehicle condition — real-DB concurrency & replay', () =
       mark({ view: 'REAR', damageType: 'CHIP' }),
     ], { fuelEighths: 5, odometerKm: 12_250 }));
     expect(put.status, JSON.stringify(put.body)).toBe(200);
+    // Manual voucher (no job) → cross-voucher baseline is marks-only, so readings deltas stay hidden.
     expect((put.body.data as { compare: Record<string, unknown> }).compare).toMatchObject({
-      newMarks: { minor: 1, major: 0 }, fuelShortfallEighths: 3, kmDriven: 250,
+      newMarks: { minor: 1, major: 0 }, fuelShortfallEighths: null, kmDriven: null,
     });
+    expect(bClose.baseline).toMatchObject({ odometerKm: null, fuelEighths: null, batteryPct: null });
+    expect(bClose.baseline?.marks.map((m) => (m as { note?: string }).note ?? '')).toEqual(marks.map(() => ''));
 
     const c = await createVoucher(ccr.token, other);
     expect(section(await getConditions(ccr.token, c), 'close').baseline).toBeNull();
