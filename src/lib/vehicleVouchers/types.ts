@@ -182,6 +182,9 @@ export interface VehicleVoucherForm {
   /** Signed legs (sectionKey → ISO lockedAt) — their fields are read-only.
    *  Empty until the vehicle-condition migration adds the column. */
   sectionLocks?: Record<string, string>;
+  /** Customer copy last emailed (ISO) and to whom — owner/staff only. */
+  sentAt?: string | null;
+  sentTo?: string[];
 }
 
 export function voucherNoFromId(id: number): string {

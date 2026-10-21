@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import { MobileApiError } from '@/lib/mobile/client';
 import { openVoucherPdf } from './openPdf';
+import CustomerCopyStep from './customerCopy/CustomerCopyStep';
 
 /** Post-generate confirmation — the CCR's proof the voucher is issued. */
 export default function GeneratedScreen({
@@ -20,7 +21,7 @@ export default function GeneratedScreen({
 }) {
   const [pdfError, setPdfError] = useState('');
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[var(--color-surface)] p-6 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[var(--color-surface)] p-4 py-8 text-center">
       <span className="flex size-20 items-center justify-center rounded-full bg-[var(--color-primary)]">
         <svg className="size-10 text-[var(--color-charcoal)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -54,6 +55,9 @@ export default function GeneratedScreen({
           View PDF
         </button>
         )}
+      </div>
+      {!queued && <CustomerCopyStep voucherId={voucherId} voucherNo={voucherNo} className="max-w-md" />}
+      <div className="w-full max-w-xs">
         <Button type="button" size="lg" variant="secondary" className="w-full" onClick={onDone}>
           Done
         </Button>

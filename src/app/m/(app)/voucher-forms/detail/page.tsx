@@ -14,9 +14,10 @@ import type {
   VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
 import VoucherSignatures from '../_components/VoucherSignatures';
+import CustomerCopyStep from '../_components/customerCopy/CustomerCopyStep';
 import SectionCondition from '../_components/condition/SectionCondition';
 import { useVoucherConditions } from '../_components/condition/useVoucherConditions';
-import { gateKey, PENDING_GATE, runBeforeSign, useConditionGates } from '../_components/condition/conditionGate';
+import { gateKey, PENDING_GATE, runBeforeSign, useConditionGates, type ConditionGate } from '../_components/condition/conditionGate';
 import VoucherSectionCard from '../_components/VoucherSectionCard';
 import VoucherMasthead from '../_components/VoucherMasthead';
 import { sectionStage } from '../_components/voucherLegs';
@@ -220,16 +221,14 @@ export default function VoucherFormEditorPage() {
           pendingSlots={sync.pendingSlots}
           staffName={user?.fullName ?? ''}
           disabled={readOnly}
-          gateFor={(sectionKey) => {
-            const hasCondition = template.sections.some((s) => s.key === sectionKey && s.condition);
-            if (!conditions.enabled || !hasCondition || signedLegs.has(sectionKey) || readOnly) return undefined;
-            return gates.get(gateKey(voucherId, sectionKey)) ?? PENDING_GATE;
-          }}
+          gateFor={conditionGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly })}
           onConfirm={async (entry, name, blob) => {
             await runBeforeSign(gateKey(voucherId, entry.sectionKey));
             await sync.confirmSignature(entry.slot.key, name, blob);
           }}
         />
+
+        <SignedCopy form={form} />
 
         <Footnotes notes={template.footnotes} />
       </div>
@@ -250,6 +249,27 @@ export default function VoucherFormEditorPage() {
       <SaveNoticeToast message={draft.saveNotice} onDismiss={draft.dismissNotice} />
     </div>
   );
+}
+
+/** Signature gate per section: only sections with a condition, on an unsigned leg, while editing. */
+function conditionGateFor(args: {
+  template: VoucherTemplate;
+  voucherId: string;
+  gates: ReadonlyMap<string, ConditionGate>;
+  signedLegs: ReadonlySet<string>;
+  active: boolean;
+}) {
+  return (sectionKey: string): ConditionGate | undefined => {
+    const hasCondition = args.template.sections.some((s) => s.key === sectionKey && s.condition);
+    if (!args.active || !hasCondition || args.signedLegs.has(sectionKey)) return undefined;
+    return args.gates.get(gateKey(args.voucherId, sectionKey)) ?? PENDING_GATE;
+  };
+}
+
+/** Customer copy on a signed, issued voucher (reopened later). */
+function SignedCopy({ form }: { form: VehicleVoucherForm }) {
+  if (form.status !== 'SIGNED' || !form.pdfUrl) return null;
+  return <CustomerCopyStep voucherId={form.id} voucherNo={form.voucherNo} initialSent={{ sentTo: form.sentTo ?? [], sentAt: form.sentAt ?? null }} />;
 }
 
 function Footnotes({ notes }: { notes: string[] }) {

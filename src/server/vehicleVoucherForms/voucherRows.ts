@@ -52,6 +52,15 @@ export interface VoucherRow {
   signed_at: Date | string | null;
   /** Present only after the vehicle-condition migration. */
   section_locks?: string | null;
+  /** Customer copy stamp (vehicle-condition migration). */
+  sent_at?: Date | string | null;
+  sent_to?: string | null;
+}
+
+/** "a@x.sg, b@y.sg" → ["a@x.sg", "b@y.sg"]; anything else → []. */
+export function parseSentTo(raw: unknown): string[] {
+  if (typeof raw !== 'string') return [];
+  return raw.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3);
 }
 
 function toIso(value: Date | string | null): string | null {
@@ -128,6 +137,8 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
     updatedAt: toIso(row.updated_at),
     signedAt: toIso(row.signed_at),
     sectionLocks: parseSectionLocks(row.section_locks),
+    sentAt: toIso(row.sent_at ?? null),
+    sentTo: parseSentTo(row.sent_to),
   };
 }
 

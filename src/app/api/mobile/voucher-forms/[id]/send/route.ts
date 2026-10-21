@@ -64,7 +64,7 @@ export async function POST(
       form, template, pdf: file.buffer, to, note: parsed.data.note,
       actor: { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email },
     });
-    return NextResponse.json({ success: true, data: { sentTo: to, accepted: result.accepted, rejected: result.rejected } });
+    return NextResponse.json({ success: true, data: { sentTo: to, sentAt: new Date().toISOString(), accepted: result.accepted, rejected: result.rejected } });
   } catch (error) {
     if (error instanceof MailAttachmentTooLarge) return fail('The PDF is too large to email', 413);
     console.error('[voucher-form send] failed:', error);

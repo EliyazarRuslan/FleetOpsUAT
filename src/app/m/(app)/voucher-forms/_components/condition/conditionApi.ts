@@ -54,6 +54,8 @@ export interface PrefillSection {
   vehicleModel: string | null;
   diagramType: DiagramType;
   readings: PrefillReading | null;
+  /** Job → agreement customer email; null when unknown. */
+  customerEmail?: string | null;
 }
 
 export interface LocalDraft {

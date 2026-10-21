@@ -22,6 +22,18 @@ async function orEmpty<T>(load: () => Promise<T>, empty: T): Promise<T> {
   }
 }
 
+export const prefillQueryKey = (voucherId: string) => ['mobile-voucher-prefill', voucherId] as const;
+
+/** GET /prefill sections. Never fatal: a failure reads as no prefill (the CCR types it in). */
+export async function fetchPrefillSections(voucherId: string): Promise<PrefillSection[]> {
+  try {
+    return (await mobileApi.get<{ sections: PrefillSection[] }>(`/api/mobile/voucher-forms/${voucherId}/prefill`)).sections;
+  } catch (err) {
+    if (!(err instanceof MobileApiError && err.status === 404)) console.error('[vehicle-condition] prefill failed', err);
+    return [];
+  }
+}
+
 export interface VoucherConditions {
   enabled: boolean;
   loading: boolean;
@@ -51,17 +63,9 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
       ),
   });
   const prefill = useQuery({
-    queryKey: ['mobile-voucher-prefill', voucherId],
+    queryKey: prefillQueryKey(voucherId),
     enabled,
-    // Prefill failing is never fatal: the CCR types the readings in.
-    queryFn: async () => {
-      try {
-        return (await mobileApi.get<{ sections: PrefillSection[] }>(`/api/mobile/voucher-forms/${voucherId}/prefill`)).sections;
-      } catch (err) {
-        if (!(err instanceof MobileApiError && err.status === 404)) console.error('[vehicle-condition] prefill failed', err);
-        return [] as PrefillSection[];
-      }
-    },
+    queryFn: () => fetchPrefillSections(voucherId),
   });
   const drafts = useQuery({
     queryKey: ['mobile-voucher-condition-drafts', voucherId, keys.join(',')],
