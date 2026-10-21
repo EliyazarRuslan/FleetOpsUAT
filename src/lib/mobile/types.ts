@@ -72,6 +72,12 @@ export interface DetailingCard {
   fuelType: string | null;
   /** Replacement vehicle's fleet fuel type; absent on older cached cards. */
   replacementFuelType?: string | null;
+  /** Raw fleet-master vehicle_type of the job / replacement vehicle (picks the
+   *  condition diagram); absent on older cached cards. */
+  vehicleType?: string | null;
+  replacementVehicleType?: string | null;
+  /** Customer contact email on the job; absent on older cached cards. */
+  userEmail?: string | null;
   /** Primary vehicle's fleet service record (Start-gate mileage floor) and the
    *  job's latest odometer reading; absent on older cached cards. */
   lastServicingMileage?: number | null;
