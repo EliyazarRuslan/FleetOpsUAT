@@ -134,9 +134,14 @@ Permission changes apply within 60 s; no restart needed.
 
 ## 5. Edge / proxy (IT)
 
-- Publish `/v` and `/api/vendor/*` on the **same public hostname and route as `/m`** (Entra App Proxy / reverse proxy).
-- The proxy must **overwrite** `X-Forwarded-Host` with the public host. The CSRF check compares `Origin` with
-  it, and a client-supplied value must never pass through.
+- `/v` and `/api/vendor/*` ride the **same public hostname and route as `/m`** — workshops log in from the
+  internet with their vendor username/password, no VPN (`src/lib/public-host.ts` allow-list). Nothing extra to
+  publish once `/m` is live; the staff side (Workshop, approvals) stays LAN/VPN-only on that hostname.
+- `MOBILE_PUBLIC_HOSTS` must list the public hostname **and** App Proxy's internal Host alias (as for `/m`).
+- CSRF: the guard accepts `Origin` = `Host`/first `X-Forwarded-Host`, or — only for a request that arrived via
+  a `MOBILE_PUBLIC_HOSTS` host — an `https` Origin naming one of those hosts (App Proxy rewrites Host and adds no
+  `X-Forwarded-Host`). Plus `SameSite=Strict` cookies.
+- Set `PORTAL_PUBLIC_URL=https://<public hostname>` so vendor emails link to the internet-reachable `/v`.
 - The proxy must **append** the real client IP to `X-Forwarded-For`. Login rate limits and lockout key on it.
 - TLS only. Vendor cookies are `Secure` and `SameSite=Strict`.
 - Request body limit **≥ 16 MB** for `POST /api/vendor/uploads` (15 MB file + multipart overhead).

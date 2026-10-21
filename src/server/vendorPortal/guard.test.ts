@@ -51,6 +51,30 @@ describe('assertSameOrigin ports', () => {
   });
 });
 
+describe('assertSameOrigin behind the public edge (Entra App Proxy rewrites Host, adds no X-Forwarded-Host)', () => {
+  const edge = 'fleetops-m.goldbell.com.sg';
+  beforeEach(() => vi.stubEnv('MOBILE_PUBLIC_HOSTS', `${edge}, fleetops-mobile.internal`));
+
+  it('passes the public origin when Host is the internal alias', () => {
+    expect(assertSameOrigin(req('POST', { origin: `https://${edge}`, host: 'fleetops-mobile.internal' }))).toBeNull();
+  });
+  it('is case-insensitive on the origin hostname', () => {
+    expect(assertSameOrigin(req('POST', { origin: 'https://FleetOps-M.Goldbell.com.sg', host: 'fleetops-mobile.internal' }))).toBeNull();
+  });
+  it('403s a foreign or plain-http origin even on the edge', () => {
+    expect(assertSameOrigin(req('POST', { origin: 'https://evil.example', host: 'fleetops-mobile.internal' }))?.status).toBe(403);
+    expect(assertSameOrigin(req('POST', { origin: `http://${edge}`, host: 'fleetops-mobile.internal' }))?.status).toBe(403);
+    expect(assertSameOrigin(req('POST', { origin: `https://${edge}.evil.example`, host: 'fleetops-mobile.internal' }))?.status).toBe(403);
+  });
+  it('does not widen LAN requests: a public origin against a LAN host still 403s', () => {
+    expect(assertSameOrigin(req('POST', { origin: `https://${edge}`, host: 'fleetopsuat.goldbell.com.sg:4010' }))?.status).toBe(403);
+  });
+  it('without MOBILE_PUBLIC_HOSTS nothing changes', () => {
+    vi.stubEnv('MOBILE_PUBLIC_HOSTS', '');
+    expect(assertSameOrigin(req('POST', { origin: `https://${edge}`, host: 'fleetops-mobile.internal' }))?.status).toBe(403);
+  });
+});
+
 describe('requireJson / vendorJson', () => {
   it('415s a mutation without a JSON content type', () => {
     expect(requireJson(req('POST', { 'content-type': 'text/plain' }))?.status).toBe(415);

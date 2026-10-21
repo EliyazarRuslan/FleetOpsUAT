@@ -10,7 +10,7 @@ only guard. This runbook lists what must be true before the first publish.
 
 | Control | Where | Verify |
 |---|---|---|
-| Host allow-list — public hostname serves only `/m`, `/api/mobile/**` (minus legacy `/api/mobile/auth/login`), `/api/auth/{login,logout,sso,sso/callback}`, two cookie-gated lookups the console calls (`/api/fleet/vehicle-lookup`, `/api/lta-inspections/**`), uploads, statics | `src/proxy.ts` + `src/lib/public-host.ts`, env `MOBILE_PUBLIC_HOSTS` | `curl -sI https://<public-host>/settings` → 404; `/m` → 200; `/api/mobile/auth/login` → 404 |
+| Host allow-list — public hostname serves only `/m`, `/api/mobile/**` (minus legacy `/api/mobile/auth/login`), the vendor quotation portal `/v` + `/api/vendor/**` (own username/password login and cookie), `/api/auth/{login,logout,sso,sso/callback}`, two cookie-gated lookups the console calls (`/api/fleet/vehicle-lookup`, `/api/lta-inspections/**`), uploads, statics | `src/proxy.ts` + `src/lib/public-host.ts`, env `MOBILE_PUBLIC_HOSTS` | `curl -sI https://<public-host>/settings` → 404; `/m` → 200; `/api/mobile/auth/login` → 404 |
 | Web / mobile JWT isolation, `alg` pinned, cross-type tokens rejected, web sessions need a real session shape | `src/lib/jwt-secrets.ts`, `src/lib/auth.ts`, `src/lib/mobile-auth.ts` | server refuses to start when `MOBILE_JWT_SECRET` missing or equal to `JWT_SECRET` |
 | Brute-force lockout (5→1 min, 8→5 min, 10→30 min, 15→admin unlock) | `src/lib/login-lockout.ts`, `POST /api/auth/login` | 5 wrong passwords → 6th correct one still 401 for 60 s |
 | Login audit trail | `fc_login_events` | `SELECT TOP 20 * FROM fc_login_events ORDER BY occurred_at DESC` |
@@ -107,6 +107,13 @@ receive a 401 are re-queued on the next login (existing `/m` behaviour).
     curl -s  https://fleetops-m.goldbell.com.sg/api/settings/users   # {"success":false,"error":"Not found"}
     curl -sI https://fleetops-m.goldbell.com.sg/api/mobile/auth/login   # 404
     curl -sI https://fleetops-m.goldbell.com.sg/sw.js       # 200
+    # vendor quotation portal (same hostname, no VPN)
+    curl -sI https://fleetops-m.goldbell.com.sg/v/login     # 200
+    curl -sI https://fleetops-m.goldbell.com.sg/workshop    # 404 (staff side stays LAN/VPN)
+    # vendor login POST must not be refused as cross-origin behind the proxy (expect 401, NOT 403)
+    curl -s -X POST -H 'Origin: https://fleetops-m.goldbell.com.sg' -H 'Content-Type: application/json' \
+      -d '{"username":"nobody@example.com","password":"wrong-password-123"}' \
+      https://fleetops-m.goldbell.com.sg/api/vendor/auth/login
     # spoofed forwarded host must NOT loosen the gate (any candidate match = public edge)
     curl -sI -H 'X-Forwarded-Host: 10.88.0.69' https://fleetops-m.goldbell.com.sg/settings          # 404
     curl -sI -H 'X-Forwarded-Host: not-listed.example' https://fleetops-m.goldbell.com.sg/settings  # 404

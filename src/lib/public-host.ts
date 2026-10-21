@@ -3,7 +3,8 @@
  *
  * When FleetOps is published to the internet (Entra Application Proxy in
  * passthrough mode, or a DMZ reverse proxy) the public hostname must serve
- * ONLY the mobile console and the endpoints it calls. Dashboard pages, every
+ * ONLY the mobile console, the vendor quotation portal (/v, its own vendor
+ * login + cookie, spec 2026-10-19) and the endpoints they call. Dashboard pages, every
  * other /api/**, settings, runner/quotation surfaces are 404 on that hostname,
  * so the app-level surface matches what is actually meant to be exposed.
  * LAN / VPN hostnames are untouched.
@@ -39,6 +40,8 @@ const EXACT_ALLOW = new Set([
 const PREFIX_ALLOW = [
   '/m/',
   '/api/mobile/',
+  '/v/',
+  '/api/vendor/',
   '/api/lta-inspections/',
   '/uploads/',
   '/api/media/',
@@ -99,7 +102,7 @@ export function isPublicMobileHost(headers: Headers, publicHosts: Set<string>): 
 export function publicHostDecision(pathname: string): PublicHostDecision {
   if (pathname === '/') return 'redirect-to-m';
   if (DENY_UNDER_ALLOWED_PREFIX.has(pathname)) return 'deny';
-  if (pathname === '/m') return 'allow';
+  if (pathname === '/m' || pathname === '/v') return 'allow';
   if (EXACT_ALLOW.has(pathname)) return 'allow';
   if (PREFIX_ALLOW.some((prefix) => pathname.startsWith(prefix))) return 'allow';
   // Extension-based allow is for STATIC assets only — never let it reach into

@@ -2,6 +2,7 @@
 // JSON content-type, and the vendor session. Every vendor JSON response is
 // no-store so authenticated data never lands in a shared or browser cache.
 import { NextResponse, type NextRequest } from 'next/server';
+import { matchedPublicHost, parsePublicHosts } from '@/lib/public-host';
 import { verifyVendorRequest, vendorPortalEnabled, type VendorPrincipal } from './session';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -21,6 +22,18 @@ function firstHost(value: string | null): string | null {
   return first || null;
 }
 
+/**
+ * Entra App Proxy rewrites Host to the internal alias and adds no
+ * X-Forwarded-Host, so on the public edge Origin never equals Host. A request
+ * that arrived via a configured public host may instead carry an https Origin
+ * naming one of those hosts (all ours; browsers can't forge Origin).
+ */
+function isPublicEdgeOrigin(req: Pick<NextRequest, 'headers'>, origin: URL): boolean {
+  const publicHosts = parsePublicHosts(process.env.MOBILE_PUBLIC_HOSTS);
+  if (!matchedPublicHost(req.headers, publicHosts)) return false;
+  return origin.protocol === 'https:' && origin.port === '' && publicHosts.has(origin.hostname.toLowerCase());
+}
+
 /** CSRF defence for cookie auth (spec §15): Origin must match Host on mutations. */
 export function assertSameOrigin(req: Pick<NextRequest, 'method' | 'headers'>): NextResponse | null {
   if (!MUTATING.has(req.method)) return null;
@@ -28,7 +41,8 @@ export function assertSameOrigin(req: Pick<NextRequest, 'method' | 'headers'>): 
   const host = firstHost(req.headers.get('x-forwarded-host')) ?? firstHost(req.headers.get('host'));
   if (!origin || !host) return forbidden();
   try {
-    if (new URL(origin).host !== host) return forbidden();
+    const url = new URL(origin);
+    if (url.host !== host && !isPublicEdgeOrigin(req, url)) return forbidden();
   } catch {
     return forbidden();
   }
