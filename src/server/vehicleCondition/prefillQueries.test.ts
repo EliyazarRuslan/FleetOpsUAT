@@ -41,8 +41,10 @@ describe('prefill queries', () => {
     const out = await loadAgreements(pool, ['A1']);
     expect(out.get('A1')).toEqual({ agreementNo: 'AG-9', customerEmail: 'c@d.com' });
     expect(calls[0].sql).toContain("a.status = 'ACTIVE'");
-    expect(calls[0].sql).toContain('fc_customers c ON c.customer_code = a.customer_code');
-    expect(calls[0].sql).toContain('VALUES (@p0)');
+    expect(calls[0].sql).toContain('fc_customers c ON c.customer_code = h.customer_code');
+    expect(calls[0].sql).toContain('a.asset_num IN (@p0)');
+    expect(calls[0].sql).toContain('a.asset_registration_no IN (@p0)');
+    expect(calls[0].sql).not.toMatch(/asset_num = p\.plate OR/);
   });
 
   it('skips the DB when there are no plates', async () => {

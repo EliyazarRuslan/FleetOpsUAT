@@ -4,7 +4,9 @@ import { NextRequest } from 'next/server';
 const m = vi.hoisted(() => ({
   getMobileUserFromRequest: vi.fn(), getReadPool: vi.fn(), getVoucherFormWithOwner: vi.fn(),
   listLatestReadings: vi.fn(), loadPrefillJob: vi.fn(), loadFleetInfo: vi.fn(), loadAgreements: vi.fn(),
+  callerJobAccess: vi.fn(),
 }));
+vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: m.callerJobAccess }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
 vi.mock('@/lib/db', () => ({ getReadPool: m.getReadPool }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({ getVoucherFormWithOwner: m.getVoucherFormWithOwner }));
@@ -24,6 +26,7 @@ beforeEach(() => {
   vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
   m.getMobileUserFromRequest.mockResolvedValue({ id: 'mu-1', email: 'ravi@x.com', fullName: 'Ravi Kumar' });
   m.getReadPool.mockResolvedValue({ pool: true });
+  m.callerJobAccess.mockResolvedValue('OK');
   m.getVoucherFormWithOwner.mockResolvedValue({ form: FORM, createdByMobileUser: 'mu-1' });
   m.loadPrefillJob.mockResolvedValue({
     vehicleNumber: 'SNB4821K', vehicleModel: 'Hiace', replacementVehicle: 'GBL1234A', replacementVehicleModel: 'NV200', userEmail: 'bad',
@@ -78,13 +81,25 @@ describe('GET voucher prefill', () => {
     expect(m.loadAgreements).toHaveBeenCalledTimes(1);
   });
 
-  it('no job: uses the voucher plate and skips job/readings queries', async () => {
-    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: { ...FORM, jobId: null }, createdByMobileUser: 'mu-1' });
-    const { sections } = (await (await GET(req(), params())).json()).data;
-    expect(sections[0]).toMatchObject({ vehicleNumber: 'SNB4821K', customerEmail: 'ops@acme.com' });
-    expect(sections[1]).toMatchObject({ vehicleNumber: null });
+  it.each(['NOT_ASSIGNED', 'NOT_FOUND'])('job access %s: treated as a manual voucher', async (access) => {
+    m.callerJobAccess.mockResolvedValueOnce(access);
+    const res = await GET(req(), params());
+    expect(res.status).toBe(200);
+    const { sections } = (await res.json()).data;
+    expect(m.callerJobAccess).toHaveBeenCalledWith({ pool: true }, 'job-1', expect.objectContaining({ id: 'mu-1' }));
     expect(m.loadPrefillJob).not.toHaveBeenCalled();
     expect(m.listLatestReadings).not.toHaveBeenCalled();
+    expect(m.loadAgreements).not.toHaveBeenCalled();
+    expect(sections[0]).toMatchObject({ vehicleNumber: 'SNB4821K', agreementNo: null, customerEmail: null, readings: null });
+    expect(sections[1]).toMatchObject({ vehicleNumber: null, customerEmail: null, readings: null });
+  });
+
+  it('manual voucher (no job) gets no agreement or customer email', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: { ...FORM, jobId: null }, createdByMobileUser: 'mu-1' });
+    const { sections } = (await (await GET(req(), params())).json()).data;
+    expect(sections[0]).toMatchObject({ vehicleNumber: 'SNB4821K', agreementNo: null, customerEmail: null });
+    expect(m.callerJobAccess).not.toHaveBeenCalled();
+    expect(m.loadAgreements).not.toHaveBeenCalled();
   });
 
   it('no agreement → null agreement and email', async () => {

@@ -20,6 +20,9 @@ const m = vi.hoisted(() => ({
 vi.mock('@/lib/mobile-auth', () => ({
   getMobileUserFromRequest: m.getMobileUserFromRequest,
 }));
+const access = vi.hoisted(() => ({ callerJobAccess: vi.fn(), getReadPool: vi.fn() }));
+vi.mock('@/lib/db', () => ({ getReadPool: access.getReadPool }));
+vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: access.callerJobAccess }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   createVoucherForm: m.createVoucherForm,
   listVoucherForms: m.listVoucherForms,
@@ -80,6 +83,8 @@ const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  access.getReadPool.mockResolvedValue({ read: true });
+  access.callerJobAccess.mockResolvedValue('OK');
   m.getMobileUserFromRequest.mockResolvedValue({
     id: 'mu-1', email: 'ccr@gbcr.com.sg', fullName: 'CCR Tan',
   });
@@ -128,6 +133,25 @@ describe('POST /api/mobile/voucher-forms', () => {
       }),
     );
     expect(res.status).toBe(400);
+  });
+
+  it('404 and no row for a jobId the caller is not on', async () => {
+    access.callerJobAccess.mockResolvedValueOnce('NOT_ASSIGNED');
+    const res = await POST(
+      jsonReq('http://x/api/mobile/voucher-forms', {
+        voucherType: 'spare-key-undertaking', jobId: 'JOB-9', formData: {},
+      }),
+    );
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe('Job not found');
+    expect(access.callerJobAccess).toHaveBeenCalledWith({ read: true }, 'JOB-9', expect.objectContaining({ id: 'mu-1' }));
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('a manual voucher (no jobId) skips the job check', async () => {
+    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking', formData: {} }));
+    expect(res.status).toBe(201);
+    expect(access.callerJobAccess).not.toHaveBeenCalled();
   });
 
   it('201 and stamps the caller as creator', async () => {

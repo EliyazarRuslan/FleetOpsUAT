@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { createVoucherForm, findTemplate, listVoucherForms } from '@/server/vehicleVoucherForms/store';
 import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucherForms/schemas';
+import { getReadPool } from '@/lib/db';
+import { callerJobAccess } from '@/server/mobile/jobAssignment';
 
 /**
  * POST /api/mobile/voucher-forms — create a DRAFT voucher.
@@ -9,6 +11,8 @@ import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucher
  *
  * Auth: mobile bearer JWT. A CCR only ever sees vouchers they created; the web
  * Command Center reads the job-wide list through /api/voucher-forms.
+ * A voucher may only be tied to a job the caller is on (the jobs the picker
+ * offers come from their own Jobs feed); any other jobId reads as 404.
  */
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -38,9 +42,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ success: false, error: 'Form data too large' }, { status: 400 });
     }
 
+    const jobId = parsed.data.jobId ?? null;
+    if (jobId && (await callerJobAccess(await getReadPool(), jobId, mobileUser)) !== 'OK') {
+      return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
+    }
+
     const form = await createVoucherForm({
       voucherType: parsed.data.voucherType,
-      jobId: parsed.data.jobId ?? null,
+      jobId,
       vehicleNumber: parsed.data.vehicleNumber ?? null,
       company: parsed.data.company ?? null,
       formData: parsed.data.formData,

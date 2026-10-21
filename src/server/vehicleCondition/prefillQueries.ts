@@ -52,15 +52,22 @@ export async function loadAgreements(pool: Pool, plates: readonly string[]): Pro
   const out = new Map<string, AgreementInfo>();
   if (plates.length === 0) return out;
   const req = pool.request();
-  const values = plates.map((_, i) => `(@p${i})`).join(', ');
-  bindPlates(req, plates);
+  const list = bindPlates(req, plates);
+  // Two index seeks (asset_num, then registration no) instead of an OR join;
+  // UNION (not ALL) drops the row an agreement matches on both columns.
   const res = await req.query<Record<string, unknown>>(`
+    WITH hits AS (
+      SELECT a.asset_num AS plate, a.agreement, a.customer_code, a.enddate, a.startdate
+      FROM fc_agreements a WHERE a.status = 'ACTIVE' AND a.asset_num IN (${list})
+      UNION
+      SELECT a.asset_registration_no AS plate, a.agreement, a.customer_code, a.enddate, a.startdate
+      FROM fc_agreements a WHERE a.status = 'ACTIVE' AND a.asset_registration_no IN (${list})
+    )
     SELECT plate, agreement, customer_email FROM (
-      SELECT p.plate, a.agreement, c.email AS customer_email,
-             ROW_NUMBER() OVER (PARTITION BY p.plate ORDER BY a.enddate DESC, a.startdate DESC) AS rn
-      FROM (VALUES ${values}) AS p(plate)
-      JOIN fc_agreements a ON (a.asset_num = p.plate OR a.asset_registration_no = p.plate) AND a.status = 'ACTIVE'
-      LEFT JOIN fc_customers c ON c.customer_code = a.customer_code
+      SELECT h.plate, h.agreement, c.email AS customer_email,
+             ROW_NUMBER() OVER (PARTITION BY h.plate ORDER BY h.enddate DESC, h.startdate DESC, h.agreement DESC) AS rn
+      FROM hits h
+      LEFT JOIN fc_customers c ON c.customer_code = h.customer_code
     ) x WHERE x.rn = 1
   `);
   for (const r of res.recordset) {
