@@ -1,6 +1,7 @@
 // Vehicle condition store (spec 2026-10-21 §5–§7, plan Task 1.5).
 // Read side: store.read.ts · writes + lockSection: store.write.ts ·
-// photo linking: store.photos.ts · DTOs: rows.ts · errors: errors.ts.
+// photo linking: store.photos.ts · DTOs + plate rule: rows.ts · errors: errors.ts ·
+// audit: audit.ts · tx + busy mapping: txn.ts.
 import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 
@@ -12,7 +13,11 @@ export {
 export {
   lockSection, parseSectionLocks, upsertCondition, type ConditionCaller, type UpsertConditionContext,
 } from './store.write';
-export { linkConditionPhoto, linkPhoto, type LinkPhotoInput, type LinkPhotoResult } from './store.photos';
+export {
+  linkConditionPhoto, linkConditionPhotoAsStaff, linkPhoto, type LinkPhotoInput, type LinkPhotoResult, type PhotoAccess,
+} from './store.photos';
+export { auditCondition, type ConditionAuditEvent, type ConditionAuditRef } from './audit';
+export { PLATE_NORM_SQL, normalizePlate } from './rows';
 
 /**
  * The template's condition hook for a section, or null (unknown section / no

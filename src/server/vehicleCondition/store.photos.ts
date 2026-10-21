@@ -8,11 +8,10 @@ import type { PhotoKind } from '@/lib/vehicleCondition/types';
 import { rows } from '@/server/vendorPortal/sqlRows';
 import { ConditionError, MSG } from './errors';
 import { hasVehicleConditionSchema } from './schema';
-import { CONDITION_LOCK_TIMEOUT_MS, inConditionTransaction, isUniqueViolation, txExec, type Exec } from './txn';
+import { LOCK_PREFIX, inConditionTransaction, isUniqueViolation, txExec, type Exec } from './txn';
 
 /** Same stored-XSS guard as the voucher store. */
 const UPLOAD_PATH = /^\/(api\/)?uploads\//;
-const LOCK_PREFIX = `SET LOCK_TIMEOUT ${CONDITION_LOCK_TIMEOUT_MS};`;
 
 export interface LinkPhotoInput {
   photoId: string;
@@ -25,23 +24,31 @@ export interface LinkPhotoInput {
   takenAt: string | null;
   gpsLat: number | null;
   gpsLng: number | null;
-  /** When given, the condition's voucher must belong to this mobile user (else 404). */
-  mobileUserId?: string;
 }
+
+/**
+ * Who links: a mobile user (the condition's voucher must be theirs, else 404)
+ * or staff (no ownership check — the staff route's RBAC gate is the guard).
+ */
+export type PhotoAccess = { kind: 'MOBILE'; mobileUserId: string } | { kind: 'STAFF' };
 
 export interface LinkPhotoResult {
   /** false = the photo id was already linked to this condition (replay). */
   created: boolean;
 }
 
-/** Link a stored photo on the caller's transaction. */
-export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput): Promise<LinkPhotoResult> {
+/**
+ * Link a stored photo on the caller's transaction. Statements here carry a
+ * statement-scoped LOCK_PREFIX because the caller's tx may not have set one.
+ */
+export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput, access: PhotoAccess): Promise<LinkPhotoResult> {
+  if (access.kind === 'MOBILE' && !access.mobileUserId) throw new ConditionError('INVALID', MSG.owner);
   if (!UPLOAD_PATH.test(input.url) || (input.originalUrl !== null && !UPLOAD_PATH.test(input.originalUrl))) {
     throw new ConditionError('INVALID', MSG.badUrl);
   }
   const exec = txExec(tx);
   const voucherId = await conditionVoucherId(exec, input.conditionId);
-  const voucherStatus = await lockVoucher(exec, voucherId, input.mobileUserId);
+  const voucherStatus = await lockVoucher(exec, voucherId, access.kind === 'MOBILE' ? access.mobileUserId : null);
   const locked = await lockCondition(exec, input.conditionId, voucherId);
 
   const prior = rows(await exec().input('id', sql.NVarChar(100), input.photoId).query(
@@ -59,10 +66,19 @@ export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput): Pro
   return { created: true };
 }
 
-/** linkPhoto in its own write transaction (schema-guarded). */
-export async function linkConditionPhoto(input: LinkPhotoInput): Promise<LinkPhotoResult> {
+async function linkInOwnTx(input: LinkPhotoInput, access: PhotoAccess): Promise<LinkPhotoResult> {
   if (!(await hasVehicleConditionSchema(await getPool()))) throw new ConditionError('SCHEMA', MSG.schema);
-  return inConditionTransaction((tx) => linkPhoto(tx, input), 'link-photo');
+  return inConditionTransaction((tx) => linkPhoto(tx, input, access), 'link-photo');
+}
+
+/** Mobile: link in its own write tx; the condition's voucher must belong to `mobileUserId`. */
+export function linkConditionPhoto(mobileUserId: string, input: LinkPhotoInput): Promise<LinkPhotoResult> {
+  return linkInOwnTx(input, { kind: 'MOBILE', mobileUserId });
+}
+
+/** Staff: link WITHOUT an ownership check — call only behind a staff RBAC gate. */
+export function linkConditionPhotoAsStaff(input: LinkPhotoInput): Promise<LinkPhotoResult> {
+  return linkInOwnTx(input, { kind: 'STAFF' });
 }
 
 /** Unlocked PK read to learn which voucher to lock first (re-verified under the condition lock). */
@@ -74,14 +90,14 @@ async function conditionVoucherId(exec: Exec, conditionId: string): Promise<numb
   return Number(r.voucher_id);
 }
 
-async function lockVoucher(exec: Exec, voucherId: number, mobileUserId: string | undefined): Promise<string> {
+async function lockVoucher(exec: Exec, voucherId: number, mobileUserId: string | null): Promise<string> {
   const v = rows(await exec().input('voucher_id', sql.Int, voucherId).query(
     `${LOCK_PREFIX}
      SELECT status, created_by_mobile_user FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK)
      WHERE id = @voucher_id`,
   ))[0];
   if (!v) throw new ConditionError('NOT_FOUND', MSG.notFound);
-  if (mobileUserId !== undefined && String(v.created_by_mobile_user ?? '') !== mobileUserId) {
+  if (mobileUserId !== null && String(v.created_by_mobile_user ?? '') !== mobileUserId) {
     throw new ConditionError('NOT_FOUND', MSG.notFound);
   }
   return String(v.status);

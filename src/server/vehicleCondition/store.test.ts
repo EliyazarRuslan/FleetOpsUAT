@@ -12,6 +12,8 @@ const m = vi.hoisted(() => ({
   commit: vi.fn(),
   rollback: vi.fn(),
   schema: vi.fn(async () => true),
+  audit: vi.fn(async (...args: unknown[]) => void args),
+  raceRow: null as R | null,
   failOn: null as { frag: string; error: unknown } | null,
   voucher: null as R | null,
   conds: new Map<string, R>(),
@@ -27,6 +29,12 @@ const marksOf = (cid: unknown) => [...m.marks.values()].filter((x) => x.conditio
 function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[] } {
   const out = (recordset: R[] = [], n = 1) => ({ recordset, rowsAffected: [n] });
   if (q.includes('FROM fc_vehicle_voucher_forms')) return out(m.voucher && m.voucher.id === i.voucher_id || m.voucher?.id === i.id ? [m.voucher!] : []);
+  if (q.includes('SELECT id FROM fc_vehicle_conditions WHERE voucher_id')) return out(m.raceRow ? [m.raceRow] : []);
+  if (q.includes('SELECT id, vehicle_number, locked_at FROM fc_vehicle_conditions')) return out(condOf(i.id) ? [condOf(i.id)!] : []);
+  if (q.includes('SELECT id FROM fc_vehicle_condition_marks') && q.includes('id IN (')) {
+    const cited = Object.entries(i).filter(([k]) => /^b\d+$/.test(k)).map(([, v]) => String(v));
+    return out(cited.filter((id) => m.marks.get(id)?.condition_id === i.condition_id).map((id) => ({ id })));
+  }
   if (q.includes('SELECT id, locked_at FROM fc_vehicle_conditions WITH')) {
     return out([...m.conds.values()].filter((c) => c.voucher_id === i.voucher_id && c.section_key === i.section_key));
   }
@@ -104,8 +112,8 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
       .sort((a, b) => String(b.locked_at).localeCompare(String(a.locked_at)));
     return out(hits.slice(0, 1));
   }
-  if (q.includes('c.section_key = @section_key AND c.locked_at IS NOT NULL')) {
-    return out([...m.conds.values()].filter((c) => c.voucher_id === i.voucher_id && c.section_key === i.section_key && c.locked_at != null));
+  if (q.includes('c.vehicle_number = @vehicle_number AND c.locked_at IS NOT NULL')) {
+    return out([...m.conds.values()].filter((c) => c.voucher_id === i.voucher_id && c.section_key === i.section_key && c.vehicle_number === i.vehicle_number && c.locked_at != null));
   }
   if (q.includes('FROM fc_vehicle_conditions c WHERE c.voucher_id')) return out([...m.conds.values()].filter((c) => c.voucher_id === i.voucher_id));
   if (q.includes('FROM fc_vehicle_conditions c WHERE c.id')) return out(condOf(i.id) ? [condOf(i.id)!] : []);
@@ -128,6 +136,10 @@ vi.mock('@/lib/db', () => {
       if (m.failOn && q.includes(m.failOn.frag)) throw m.failOn.error;
       return respond(q, this.inputs);
     }
+    async batch(q: string) {
+      m.calls.push({ sql: q, inputs: {}, tag: this.tag });
+      return { recordset: [], rowsAffected: [] };
+    }
   }
   class Transaction {
     begin = async () => {};
@@ -145,11 +157,12 @@ vi.mock('@/lib/db', () => {
   };
 });
 vi.mock('./schema', () => ({ hasVehicleConditionSchema: m.schema }));
+vi.mock('@/server/audit', () => ({ logAudit: m.audit }));
 
 import { sql } from '@/lib/db';
 import {
   ConditionError, conditionSpecFor, findBaseline, getConditionsForVoucher, getConditionsForVoucherStaff,
-  linkConditionPhoto, lockSection, parseSectionLocks, upsertCondition, type LinkPhotoInput,
+  PLATE_NORM_SQL, linkConditionPhoto, linkConditionPhotoAsStaff, lockSection, parseSectionLocks, upsertCondition, type LinkPhotoInput,
 } from './store';
 
 const CID = '11111111-1111-4111-8111-111111111111';
@@ -178,6 +191,8 @@ beforeEach(() => {
   m.commit.mockClear();
   m.rollback.mockClear();
   m.schema.mockResolvedValue(true);
+  m.audit.mockClear();
+  m.raceRow = null;
   m.voucher = { id: 7, status: 'DRAFT', created_by_mobile_user: 'u1', section_locks: null };
   m.conds.clear();
   m.marks.clear();
@@ -249,15 +264,17 @@ describe('upsertCondition — writes', () => {
     await upsert();
     const v = callIdx('FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK) WHERE id = @voucher_id');
     const c = callIdx('FROM fc_vehicle_conditions WITH (UPDLOCK, HOLDLOCK)');
-    expect(v).toBe(0);
-    expect(c).toBe(1);
+    expect(m.calls[0].sql).toBe('SET LOCK_TIMEOUT 5000;');
+    expect(v).toBe(1);
+    expect(c).toBe(2);
     expect(m.calls[c].sql).toContain('WHERE voucher_id = @voucher_id AND section_key = @section_key');
-    for (const i of [v, c]) expect(m.calls[i].sql).toContain('SET LOCK_TIMEOUT');
+    expect(m.calls.at(-1)!.sql).toBe('SET LOCK_TIMEOUT -1;');
     expect(m.calls.every((x) => x.tag === 'tx')).toBe(true);
     expect(m.commit).toHaveBeenCalledTimes(1);
   });
 
   it('inserts the condition with server-side identity and a normalised plate, returns the DTO', async () => {
+    m.conds.set(OTHER, { id: OTHER, voucher_id: 2, section_key: 'open', vehicle_number: 'SNB4821K', locked_at: '2026-10-01T00:00:00Z' });
     const dto = await upsert(payload(), 'open', { ...CTX, baselineConditionId: OTHER, jobId: 'j1', visitSeq: 2 });
     const ins = m.calls.find((x) => x.sql.includes('INSERT INTO fc_vehicle_conditions'))!;
     expect(ins.inputs).toMatchObject({ role: 'CHECK_OUT', vehicle_number: 'SNB4821K', inspector_id: 'u1', inspector_name: 'Ahmad', baseline_condition_id: OTHER, job_id: 'j1', visit_seq: 2 });
@@ -361,39 +378,39 @@ describe('reads', () => {
 describe('linkConditionPhoto', () => {
   const photo = (extra: Partial<LinkPhotoInput> = {}): LinkPhotoInput => ({
     photoId: 'ph-1', conditionId: CID, markId: MA, kind: 'MARK', angle: null, url: '/uploads/s.jpg',
-    originalUrl: '/uploads/o.jpg', takenAt: null, gpsLat: null, gpsLng: null, mobileUserId: 'u1', ...extra,
+    originalUrl: '/uploads/o.jpg', takenAt: null, gpsLat: null, gpsLng: null, ...extra,
   });
   beforeEach(async () => { await upsert(); m.calls = []; });
 
   it('locks voucher before condition, inserts once and replays as a no-op', async () => {
-    expect(await linkConditionPhoto(photo())).toEqual({ created: true });
+    expect(await linkConditionPhoto('u1', photo())).toEqual({ created: true });
     expect(callIdx('fc_vehicle_voucher_forms WITH (UPDLOCK')).toBeLessThan(callIdx('fc_vehicle_conditions WITH (UPDLOCK'));
-    expect(await linkConditionPhoto(photo())).toEqual({ created: false });
+    expect(await linkConditionPhoto('u1', photo())).toEqual({ created: false });
     expect(count('INSERT INTO fc_vehicle_condition_photos')).toBe(1);
   });
 
   it('a replay stays a no-op after the section locked; a new photo is SECTION_LOCKED', async () => {
-    await linkConditionPhoto(photo());
+    await linkConditionPhoto('u1', photo());
     m.conds.get(CID)!.locked_at = '2026-10-21T03:00:00Z';
-    expect(await linkConditionPhoto(photo())).toEqual({ created: false });
-    expect(await err(linkConditionPhoto(photo({ photoId: 'ph-2' })))).toMatchObject({ code: 'SECTION_LOCKED' });
+    expect(await linkConditionPhoto('u1', photo())).toEqual({ created: false });
+    expect(await err(linkConditionPhoto('u1', photo({ photoId: 'ph-2' })))).toMatchObject({ code: 'SECTION_LOCKED' });
   });
 
   it('ID_CONFLICT when the photo id is linked to another condition', async () => {
     m.photos.set('ph-1', { id: 'ph-1', condition_id: OTHER });
-    expect(await err(linkConditionPhoto(photo()))).toMatchObject({ code: 'ID_CONFLICT' });
+    expect(await err(linkConditionPhoto('u1', photo()))).toMatchObject({ code: 'ID_CONFLICT' });
   });
 
   it(`enforces MAX_PHOTOS (${LIMITS.MAX_PHOTOS})`, async () => {
     for (let n = 0; n < LIMITS.MAX_PHOTOS; n++) m.photos.set(`x${n}`, { id: `x${n}`, condition_id: CID });
-    expect(await err(linkConditionPhoto(photo()))).toMatchObject({ code: 'LIMIT', status: 409 });
+    expect(await err(linkConditionPhoto('u1', photo()))).toMatchObject({ code: 'LIMIT', status: 409 });
   });
 
   it('404 for a foreign owner, unknown condition or a mark of another condition; 400 for a non-upload URL', async () => {
-    expect(await err(linkConditionPhoto(photo({ mobileUserId: 'intruder' })))).toMatchObject({ code: 'NOT_FOUND' });
-    expect(await err(linkConditionPhoto(photo({ conditionId: OTHER })))).toMatchObject({ code: 'NOT_FOUND' });
-    expect(await err(linkConditionPhoto(photo({ markId: MB })))).toMatchObject({ code: 'NOT_FOUND' });
-    expect(await err(linkConditionPhoto(photo({ url: 'javascript:alert(1)' })))).toMatchObject({ code: 'INVALID', status: 400 });
+    expect(await err(linkConditionPhoto('intruder', photo()))).toMatchObject({ code: 'NOT_FOUND' });
+    expect(await err(linkConditionPhoto('u1', photo({ conditionId: OTHER })))).toMatchObject({ code: 'NOT_FOUND' });
+    expect(await err(linkConditionPhoto('u1', photo({ markId: MB })))).toMatchObject({ code: 'NOT_FOUND' });
+    expect(await err(linkConditionPhoto('u1', photo({ url: 'javascript:alert(1)' })))).toMatchObject({ code: 'INVALID', status: 400 });
   });
 });
 
@@ -411,5 +428,82 @@ describe('helpers', () => {
     expect(parseSectionLocks(null)).toEqual({});
     expect(parseSectionLocks('{"open":"t"}')).toEqual({ open: 't' });
     spy.mockRestore();
+  });
+});
+
+describe('review hardening', () => {
+  const BASE = '33333333-3333-4333-8333-333333333333';
+  const BM = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const seedBaseline = (extra: R = {}) => {
+    m.conds.set(BASE, { id: BASE, voucher_id: 3, section_key: 'open', role: 'CHECK_OUT', vehicle_number: 'SNB4821K', locked_at: '2026-10-01T00:00:00Z', ...extra });
+    m.marks.set(BM, { id: BM, condition_id: BASE, status: 'NEW' });
+  };
+  const ctxB = { ...CTX, sectionCondition: { role: 'CHECK_IN', vehicle: 'PRIMARY' } as const, baselineConditionId: BASE };
+
+  it('accepts a locked same-plate baseline and baseline marks that belong to it', async () => {
+    seedBaseline();
+    const dto = await upsert(payload([mark(MA, { status: 'PRE_EXISTING', baselineMarkId: BM })]), 'close', ctxB);
+    expect(dto.baselineConditionId).toBe(BASE);
+    expect(dto.marks[0].baselineMarkId).toBe(BM);
+  });
+
+  it('400 INVALID for an unlocked / other-plate / missing baseline, a foreign baseline mark, or a mark citing no baseline', async () => {
+    seedBaseline({ locked_at: null });
+    expect(await err(upsert(payload(), 'close', ctxB))).toMatchObject({ code: 'INVALID', status: 400 });
+    seedBaseline({ vehicle_number: 'SGX1A' });
+    expect(await err(upsert(payload(), 'close', ctxB))).toMatchObject({ code: 'INVALID' });
+    expect(await err(upsert(payload(), 'close', { ...ctxB, baselineConditionId: OTHER }))).toMatchObject({ code: 'INVALID' });
+    seedBaseline();
+    m.marks.set(MB, { id: MB, condition_id: OTHER });
+    expect(await err(upsert(payload([mark(MA, { baselineMarkId: MB })]), 'close', ctxB))).toMatchObject({ code: 'INVALID' });
+    expect(await err(upsert(payload([mark(MA, { baselineMarkId: BM })]), 'close', CTX))).toMatchObject({ code: 'INVALID' });
+    expect(count('INSERT INTO fc_vehicle_conditions')).toBe(0);
+  });
+
+  it('a unique-key race on (voucher, section) returns the winner id as existingId', async () => {
+    m.failOn = { frag: 'INSERT INTO fc_vehicle_conditions', error: Object.assign(new Error('dup'), { number: 2601 }) };
+    m.raceRow = { id: OTHER };
+    expect(await err(upsert())).toMatchObject({ code: 'ID_CONFLICT', existingId: OTHER });
+  });
+
+  it('maps mssql ETIMEOUT and pool TimeoutError to BUSY; resets LOCK_TIMEOUT before rollback', async () => {
+    m.failOn = { frag: 'fc_vehicle_voucher_forms WITH (UPDLOCK', error: Object.assign(new Error('Timeout'), { code: 'ETIMEOUT' }) };
+    expect(await err(upsert())).toMatchObject({ code: 'BUSY', status: 409 });
+    expect(m.calls.at(-1)!.sql).toBe('SET LOCK_TIMEOUT -1;');
+    m.failOn = { frag: 'fc_vehicle_voucher_forms WITH (UPDLOCK', error: Object.assign(new Error('acquire'), { name: 'TimeoutError' }) };
+    expect(await err(upsert())).toMatchObject({ code: 'BUSY' });
+  });
+
+  it('audits CONDITION_CREATE once, after commit, on the first insert only', async () => {
+    await upsert();
+    await upsert();
+    expect(m.audit).toHaveBeenCalledTimes(1);
+    expect(m.audit.mock.calls[0][0]).toMatchObject({ fieldName: 'CONDITION_CREATE', action: 'CREATE', recordId: CID, userEmail: 'mobile:u1', module: 'vehicle-condition' });
+    m.voucher = { ...m.voucher!, status: 'SIGNED' };
+    await err(upsert(payload([], OTHER), 'close'));
+    expect(m.audit).toHaveBeenCalledTimes(1);
+  });
+
+  it('same-voucher baseline must be on the same plate (SWOP replacement section is skipped)', async () => {
+    m.conds.set('repl', { id: 'repl', voucher_id: 7, section_key: 'replacement-vehicle', role: 'CHECK_OUT', vehicle_number: 'SGX9999Z', locked_at: '2026-10-20T00:00:00Z' });
+    m.conds.set('plate', { id: 'plate', voucher_id: 2, section_key: 'open', role: 'CHECK_OUT', vehicle_number: 'SNB4821K', locked_at: '2026-10-02T00:00:00Z' });
+    const b = await findBaseline({ vehicleNumber: 'SNB4821K', sameVoucher: { voucherId: 7, sectionKey: 'replacement-vehicle' } });
+    expect(b?.id).toBe('plate');
+    const same = await findBaseline({ vehicleNumber: 'sgx 9999z', sameVoucher: { voucherId: 7, sectionKey: 'replacement-vehicle' } });
+    expect(same?.id).toBe('repl');
+  });
+
+  it('staff photo link skips ownership; mobile link needs a non-empty user id', async () => {
+    await upsert();
+    const p: LinkPhotoInput = { photoId: 'ph-s', conditionId: CID, markId: null, kind: 'WALKAROUND', angle: 'front', url: '/uploads/s.jpg', originalUrl: null, takenAt: null, gpsLat: null, gpsLng: null };
+    m.voucher = { ...m.voucher!, created_by_mobile_user: 'someone-else' };
+    expect(await linkConditionPhotoAsStaff(p)).toEqual({ created: true });
+    expect(await err(linkConditionPhoto('', { ...p, photoId: 'ph-t' }))).toMatchObject({ code: 'INVALID' });
+    expect(await err(linkConditionPhoto('u1', { ...p, photoId: 'ph-t' }))).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('PLATE_NORM_SQL wraps a column identifier and rejects anything else', () => {
+    expect(PLATE_NORM_SQL('v.vehicle_number')).toBe(`UPPER(REPLACE(v.vehicle_number, ' ', ''))`);
+    expect(() => PLATE_NORM_SQL("x'); DROP TABLE t;--")).toThrow();
   });
 });

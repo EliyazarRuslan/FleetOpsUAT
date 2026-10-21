@@ -1,10 +1,9 @@
 // Read side of the condition store (read pool). Reads no-op (empty / null)
 // until the schema exists; ownership is the voucher's created_by_mobile_user.
 import { getReadPool, sql } from '@/lib/db';
-import { normalizePlate } from '@/server/vehicleHistory/util';
 import { rows } from '@/server/vendorPortal/sqlRows';
 import { ConditionError, MSG } from './errors';
-import { CONDITION_COLUMNS, mapCondition, readMarks, readVoucherConditions, type ConditionDetailDto, type ConditionDto } from './rows';
+import { CONDITION_COLUMNS, mapCondition, normalizePlate, readMarks, readVoucherConditions, type ConditionDetailDto, type ConditionDto } from './rows';
 import { hasVehicleConditionSchema } from './schema';
 import type { Exec } from './txn';
 
@@ -54,23 +53,27 @@ export interface FindBaselineInput {
 export async function findBaseline(input: FindBaselineInput, execArg?: Exec): Promise<ConditionDto | null> {
   const exec = execArg ?? (await readExec());
   if (!exec) return null;
-  const row = (input.sameVoucher ? await sameVoucherRow(exec, input.sameVoucher) : undefined)
-    ?? (await plateRow(exec, normalizePlate(input.vehicleNumber)));
+  const plate = normalizePlate(input.vehicleNumber);
+  if (!plate) return null;
+  const row = (input.sameVoucher ? await sameVoucherRow(exec, input.sameVoucher, plate) : undefined)
+    ?? (await plateRow(exec, plate));
   if (!row) return null;
   const marks = await readMarks(exec, String(row.id), { excludeResolved: true });
   return mapCondition(row, marks);
 }
 
-async function sameVoucherRow(exec: Exec, ref: { voucherId: number; sectionKey: string }) {
+/** Same plate required: a SWOP section on the replacement vehicle is never this vehicle's baseline. */
+async function sameVoucherRow(exec: Exec, ref: { voucherId: number; sectionKey: string }, plate: string) {
   return rows(await exec()
     .input('voucher_id', sql.Int, ref.voucherId)
     .input('section_key', sql.NVarChar(60), ref.sectionKey)
+    .input('vehicle_number', sql.NVarChar(50), plate)
     .query(`SELECT ${CONDITION_COLUMNS} FROM fc_vehicle_conditions c
-            WHERE c.voucher_id = @voucher_id AND c.section_key = @section_key AND c.locked_at IS NOT NULL`))[0];
+            WHERE c.voucher_id = @voucher_id AND c.section_key = @section_key
+              AND c.vehicle_number = @vehicle_number AND c.locked_at IS NOT NULL`))[0];
 }
 
 async function plateRow(exec: Exec, plate: string) {
-  if (!plate) return undefined;
   return rows(await exec()
     .input('vehicle_number', sql.NVarChar(50), plate)
     .input('max_age_days', sql.Int, BASELINE_MAX_AGE_DAYS)

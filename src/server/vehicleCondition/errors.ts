@@ -51,4 +51,6 @@ export const MSG = {
   busy: 'The voucher is being updated elsewhere — try again',
   schema: 'Vehicle condition is not available yet',
   badUrl: 'Photo URL must be an /uploads/ path',
+  badBaseline: 'Baseline must be a locked condition of the same vehicle, and baseline marks must belong to it',
+  owner: 'A mobile user is required',
 } as const;

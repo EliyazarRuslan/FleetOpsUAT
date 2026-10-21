@@ -3,8 +3,9 @@
 //
 // Global lock order (every writer): voucher row (UPDLOCK, HOLDLOCK) →
 // condition row (UPDLOCK, HOLDLOCK) → photos → marks. Each locking statement
-// seeks an index (PK / UX_vc_voucher_section) and carries a statement-scoped
-// LOCK_TIMEOUT, so contention fails fast as 1222 → ConditionError BUSY (409).
+// seeks an index (PK / UX_vc_voucher_section); inConditionTransaction sets a
+// session LOCK_TIMEOUT for the whole tx, so contention fails fast as 1222 →
+// ConditionError BUSY (409).
 //
 // Marks are upserted by id, never delete-all + reinsert:
 // fc_vehicle_condition_photos.mark_id is a NO ACTION FK. A mark dropped from
@@ -13,12 +14,12 @@
 import { getPool, sql } from '@/lib/db';
 import type { ConditionInput, MarkInput } from '@/lib/vehicleCondition/schemas';
 import type { DiagramType, SectionConditionSpec } from '@/lib/vehicleCondition/types';
-import { normalizePlate } from '@/server/vehicleHistory/util';
 import { rows } from '@/server/vendorPortal/sqlRows';
+import { auditCondition } from './audit';
 import { ConditionError, MSG } from './errors';
-import { readConditionDetail, type ConditionDetailDto } from './rows';
+import { normalizePlate, readConditionDetail, type ConditionDetailDto } from './rows';
 import { hasVehicleConditionSchema } from './schema';
-import { CONDITION_LOCK_TIMEOUT_MS, inConditionTransaction, isUniqueViolation, txExec, type Exec } from './txn';
+import { inConditionTransaction, isUniqueViolation, txExec, type Exec } from './txn';
 
 export interface ConditionCaller {
   mobileUserId: string;
@@ -38,8 +39,6 @@ export interface UpsertConditionContext {
   /** Zone label for a mark (diagram registry); null when not resolvable. */
   zoneOf?: (mark: MarkInput) => string | null;
 }
-
-const LOCK_PREFIX = `SET LOCK_TIMEOUT ${CONDITION_LOCK_TIMEOUT_MS};`;
 
 /** section_locks JSON (sectionKey → lockedAt). Bad JSON is logged and read as no locks. */
 export function parseSectionLocks(raw: unknown): Record<string, string> {
@@ -65,8 +64,9 @@ export async function upsertCondition(
   if (!spec) throw new ConditionError('NO_CONDITION', MSG.noCondition);
   if (!(await hasVehicleConditionSchema(await getPool()))) throw new ConditionError('SCHEMA', MSG.schema);
 
-  return inConditionTransaction(async (tx) => {
+  const { dto, created } = await inConditionTransaction(async (tx) => {
     const exec = txExec(tx);
+    const w: RowWrite = { caller, voucherId, sectionKey, payload, ctx, spec };
     await lockOwnedDraftVoucher(exec, voucherId, caller.mobileUserId, sectionKey);
     const existing = await lockConditionRow(exec, voucherId, sectionKey);
     if (existing) {
@@ -74,23 +74,56 @@ export async function upsertCondition(
         throw new ConditionError('ID_CONFLICT', MSG.idConflict, { existingId: existing.id });
       }
       if (existing.locked) throw new ConditionError('SECTION_LOCKED', MSG.locked);
-      await writeConditionRow(exec, 'UPDATE', { caller, voucherId, sectionKey, payload, ctx, spec });
+    }
+    await assertBaselineRefs(exec, payload, ctx);
+    if (existing) {
+      await writeConditionRow(exec, 'UPDATE', w);
     } else {
       await assertConditionIdFree(exec, payload.id);
-      await writeConditionRow(exec, 'INSERT', { caller, voucherId, sectionKey, payload, ctx, spec });
+      await writeConditionRow(exec, 'INSERT', w);
     }
     await syncMarks(exec, payload.id, payload.marks, ctx.zoneOf);
     const out = await readConditionDetail(exec, payload.id);
     if (!out) throw new Error(`condition ${payload.id} vanished inside its own transaction`);
-    return out;
+    return { dto: out, created: !existing };
   }, 'upsert');
+  if (created) auditCondition('CONDITION_CREATE', caller, { conditionId: dto.id, voucherId, sectionKey });
+  return dto;
+}
+
+/**
+ * The baseline a client cites must be a LOCKED condition of the same
+ * (normalised) plate, and every cited baselineMarkId must be one of its marks.
+ * Locked rows are immutable, so plain PK / IX_vcm_condition reads suffice.
+ */
+async function assertBaselineRefs(exec: Exec, payload: ConditionInput, ctx: UpsertConditionContext): Promise<void> {
+  const baselineId = ctx.baselineConditionId ?? null;
+  const cited = [...new Set(payload.marks.flatMap((m) => (m.baselineMarkId ? [m.baselineMarkId] : [])))];
+  if (!baselineId) {
+    if (cited.length > 0) throw new ConditionError('INVALID', MSG.badBaseline);
+    return;
+  }
+  const b = rows(await exec().input('id', sql.NVarChar(100), baselineId).query(
+    `SELECT id, vehicle_number, locked_at FROM fc_vehicle_conditions WHERE id = @id`,
+  ))[0];
+  const samePlate = b && String(b.vehicle_number) === normalizePlate(ctx.vehicleNumber);
+  if (!b || b.locked_at == null || !samePlate || String(b.id) === payload.id) {
+    throw new ConditionError('INVALID', MSG.badBaseline);
+  }
+  if (cited.length === 0) return;
+  const req = exec().input('condition_id', sql.NVarChar(100), baselineId);
+  cited.forEach((id, i) => req.input(`b${i}`, sql.NVarChar(100), id));
+  const found = rows(await req.query(
+    `SELECT id FROM fc_vehicle_condition_marks
+     WHERE condition_id = @condition_id AND id IN (${cited.map((_, i) => `@b${i}`).join(', ')})`,
+  ));
+  if (found.length !== cited.length) throw new ConditionError('INVALID', MSG.badBaseline);
 }
 
 /** Step 1 of the lock order. Foreign / missing → 404 (no existence leak). */
 async function lockOwnedDraftVoucher(exec: Exec, voucherId: number, mobileUserId: string, sectionKey: string): Promise<void> {
   const v = rows(await exec().input('voucher_id', sql.Int, voucherId).query(
-    `${LOCK_PREFIX}
-     SELECT id, status, created_by_mobile_user, section_locks
+    `SELECT id, status, created_by_mobile_user, section_locks
      FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK) WHERE id = @voucher_id`,
   ))[0];
   if (!v || String(v.created_by_mobile_user ?? '') !== mobileUserId) throw new ConditionError('NOT_FOUND', MSG.notFound);
@@ -103,8 +136,7 @@ async function lockConditionRow(exec: Exec, voucherId: number, sectionKey: strin
   const r = rows(await exec()
     .input('voucher_id', sql.Int, voucherId)
     .input('section_key', sql.NVarChar(60), sectionKey)
-    .query(`${LOCK_PREFIX}
-      SELECT id, locked_at FROM fc_vehicle_conditions WITH (UPDLOCK, HOLDLOCK)
+    .query(`SELECT id, locked_at FROM fc_vehicle_conditions WITH (UPDLOCK, HOLDLOCK)
       WHERE voucher_id = @voucher_id AND section_key = @section_key`))[0];
   return r ? { id: String(r.id), locked: r.locked_at != null } : null;
 }
@@ -179,8 +211,14 @@ async function writeConditionRow(exec: Exec, mode: 'INSERT' | 'UPDATE', w: RowWr
   try {
     await bindCondition(exec, w).query(mode === 'INSERT' ? INSERT_CONDITION : UPDATE_CONDITION);
   } catch (error) {
-    if (isUniqueViolation(error)) throw new ConditionError('ID_CONFLICT', MSG.idConflict);
-    throw error;
+    if (!isUniqueViolation(error)) throw error;
+    // UX_vc_voucher_section lost a race (or the PK clashed): hand back the section's row id, if any.
+    const winner = rows(await exec()
+      .input('voucher_id', sql.Int, w.voucherId)
+      .input('section_key', sql.NVarChar(60), w.sectionKey)
+      .query(`SELECT id FROM fc_vehicle_conditions WHERE voucher_id = @voucher_id AND section_key = @section_key`))[0];
+    const existingId = winner && String(winner.id) !== w.payload.id ? String(winner.id) : undefined;
+    throw new ConditionError('ID_CONFLICT', MSG.idConflict, existingId ? { existingId } : {});
   }
 }
 
@@ -244,7 +282,8 @@ async function upsertMark(exec: Exec, conditionId: string, m: MarkInput, zone: s
  * Lock a section's condition (Task 1.7, inside addSignature's tx, after the
  * voucher row lock — same global order). No-op when the section has no
  * condition row or the tables do not exist yet (guarded in-batch).
- * Returns true when a row was locked by this call.
+ * Returns true when a row was locked by this call — the caller then fires
+ * auditCondition('CONDITION_LOCK', …) after its commit.
  */
 export async function lockSection(request: sql.Request, voucherId: number, sectionKey: string): Promise<boolean> {
   const r = await request

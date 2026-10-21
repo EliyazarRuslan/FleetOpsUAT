@@ -9,6 +9,23 @@ import type {
 import { intOrNull, iso, rows, strOrNull, type Row } from '@/server/vendorPortal/sqlRows';
 import type { Exec } from './txn';
 
+/*
+ * Plate rule: fc_vehicle_conditions.vehicle_number is stored NORMALISED
+ * (trimmed, upper-case, no whitespace — normalizePlate). Vouchers and the
+ * fleet masters store plates as typed, so any lookup or join against them
+ * must normalise BOTH sides: normalizePlate() on bound values, and
+ * PLATE_NORM_SQL(column) on the other table's column.
+ */
+export { normalizePlate } from '@/server/vehicleHistory/util';
+
+const SQL_COLUMN = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*|\.\[[A-Za-z_][A-Za-z0-9_]*\])?$/;
+
+/** SQL-side plate normalisation for joins. `column` must be a constant identifier (e.g. `v.vehicle_number`). */
+export function PLATE_NORM_SQL(column: string): string {
+  if (!SQL_COLUMN.test(column)) throw new Error(`PLATE_NORM_SQL: not a column identifier: ${column}`);
+  return `UPPER(REPLACE(${column}, ' ', ''))`;
+}
+
 export interface ConditionMarkDto {
   id: string;
   view: DiagramView;
