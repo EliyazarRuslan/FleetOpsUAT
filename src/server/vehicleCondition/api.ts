@@ -61,17 +61,46 @@ export function baselineView(b: ConditionDto): BaselineView {
   };
 }
 
-/** CHECK_IN only (spec §6.2): same-voucher leg named by `baselineFrom`, else the plate's latest locked CHECK_OUT. */
+/**
+ * What a cross-voucher baseline may show a CCR who is NOT on the voucher's job
+ * (spec §7): the marks' position / type / severity — enough to pin "already
+ * there" damage — and nothing typed or measured by the other inspector (no
+ * note, no readings, no inspector, agreement, GPS or remarks). Applied before
+ * the view AND the compare, so a delta (km driven, fuel shortfall) cannot leak
+ * the other voucher's readings either.
+ */
+export function limitedBaseline(b: ConditionDto): ConditionDto {
+  return {
+    ...b,
+    chassisNo: null, agreementNo: null, jobId: null, visitSeq: null,
+    odometerKm: null, fuelEighths: null, batteryPct: null, cleanliness: null, remarks: '',
+    gps: { status: b.gps.status, lat: null, lng: null, accuracyM: null },
+    inspectorMobileUserId: null, inspectorName: null, capturedAt: null,
+    marks: b.marks.map((m) => ({ ...m, note: '' })),
+  };
+}
+
+/**
+ * CHECK_IN only (spec §6.2): same-voucher leg named by `baselineFrom`, else the
+ * plate's latest locked CHECK_OUT. A baseline from ANOTHER voucher is shown in
+ * full only when the caller is on this voucher's job (`callerOnJob` —
+ * callerJobAccess OK); a manual / foreign-job voucher gets
+ * {@link limitedBaseline} — typing a plate must not reveal another vehicle's
+ * last readings or notes.
+ */
 export async function baselineFor(
   spec: SectionConditionSpec,
   voucherId: number,
   vehicleNumber: string | null,
+  access: { callerOnJob: boolean },
 ): Promise<ConditionDto | null> {
   if (spec.role !== 'CHECK_IN' || !vehicleNumber) return null;
-  return findBaseline({
+  const baseline = await findBaseline({
     vehicleNumber,
     ...(spec.baselineFrom ? { sameVoucher: { voucherId, sectionKey: spec.baselineFrom } } : {}),
   });
+  if (!baseline) return null;
+  return baseline.voucherId === voucherId || access.callerOnJob ? baseline : limitedBaseline(baseline);
 }
 
 /**

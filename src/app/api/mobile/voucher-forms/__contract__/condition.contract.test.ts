@@ -15,6 +15,7 @@ import { NextRequest } from 'next/server';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { lockedSectionChanges, sectionOfSlot } from '@/lib/vehicleVouchers/sectionLocks';
 import type { VoucherTypeId } from '@/lib/vehicleVouchers/types';
+import { findBaseline } from '@/server/vehicleCondition/store.read';
 import { W, C_OPEN, C_CLOSE, C_FOREIGN, FOREIGN_SECRETS, conditionDto, foreignBaseline } from './world';
 
 vi.mock('@/lib/db', () => ({ getPool: vi.fn(async () => ({})), getReadPool: vi.fn(async () => ({})), sql: {} }));
@@ -319,6 +320,26 @@ describe('leaks — condition GET / PUT / prefill', () => {
     const out = await text(res);
     expect(out).toContain(foreignBaseline().marks[0].id); // the pre-existing pin is there…
     for (const s of NEVER) expect(out, s).not.toContain(s); // …nothing else of the other voucher
+  });
+
+  it('cross-voucher baseline: full for a job the caller is on, marks-only for a manual voucher (spec §7)', async () => {
+    const NOTE = 'FOREIGN-NOTE-scratched-by-hirer';
+    const withNote = () => ({ ...foreignBaseline(), odometerKm: 98765, marks: foreignBaseline().marks.map((mk) => ({ ...mk, note: NOTE })) });
+    vi.mocked(findBaseline).mockImplementation(async () => withNote() as never);
+    try {
+      const r = byFile('conditions/route');
+      const onJob = await text(await call(r, { id: '42' }));
+      expect(onJob).toContain(NOTE);
+      expect(onJob).toContain('98765');
+      W.vouchers.set(46, { owner: 'mu-a', form: { ...structuredClone(W.vouchers.get(42)!.form), id: 46, jobId: null, sectionLocks: {} } });
+      const res = await call(r, { id: '46' });
+      expect(res.status).toBe(200);
+      const manual = await text(res);
+      expect(manual).toContain(foreignBaseline().marks[0].id);
+      for (const s of [...NEVER, NOTE, '98765']) expect(manual, s).not.toContain(s);
+    } finally {
+      vi.mocked(findBaseline).mockImplementation(async () => foreignBaseline() as never);
+    }
   });
 
   it('condition PUT: the saved condition comes back without original photo urls', async () => {

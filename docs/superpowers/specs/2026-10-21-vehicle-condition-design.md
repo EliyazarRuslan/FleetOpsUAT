@@ -72,6 +72,7 @@ Indexes: conditions (vehicle_number, role, locked_at DESC) for baseline lookup; 
 - All coordinates/enums/lengths zod-validated; marks ≤ 60 per condition, photos ≤ 40 per condition, notes ≤ 300 chars; control chars stripped (PDF safety lesson).
 - Locked sections immutable server-side; audit rows for create/lock/send.
 - Photo stamping never trusts client metadata for time (server clock), GPS from the condition row/photo field validated ranges.
+- Cross-voucher baseline (a CHECK_IN's baseline from another voucher — the plate's latest locked CHECK_OUT): shown in full only when the caller is on this voucher's job (callerJobAccess OK). A manual voucher, or one whose job the caller is not on, gets mark id / position / zone / type / severity / status only — no note, no readings (odometer, fuel, battery), no inspector, agreement, GPS or remarks — and the compare runs on that limited baseline so deltas cannot leak readings. Same-voucher baselines (rental close ← open) are always full.
 - Customer email: zod email, max 3 recipients, rate limit per mobile user, CR/LF stripped, no other customer data in the body; send logged.
 - Admin page: deny-by-default `vehicle-checks` module view; legacyRoles explicit (M1 lesson).
 - Real-DB concurrency tests for lock vs PATCH races and offline replay duplicates.

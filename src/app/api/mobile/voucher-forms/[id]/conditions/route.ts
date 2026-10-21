@@ -14,7 +14,9 @@ import { loadVoucherPrefill } from '@/server/vehicleCondition/sectionContext';
  * One entry per condition-bearing section of the caller's voucher:
  * `{ sectionKey, role, locked, condition | null, baseline | null, compare | null }`.
  * `baseline` (CHECK_IN only) carries just readings + marks — never another
- * voucher's agreement, inspector, GPS or photos; own photos come without
+ * voucher's agreement, inspector, GPS or photos — and, from another voucher
+ * when the caller is not on this voucher's job, marks only (no note, no
+ * readings; spec §7); own photos come without
  * their staff-only `originalUrl`. Foreign voucher → 404;
  * flag off → 404.
  */
@@ -48,7 +50,7 @@ export async function GET(
       return [(async () => {
         const condition = conditions.find((c) => c.sectionKey === section.key) ?? null;
         const plate = condition?.vehicleNumber ?? prefill.sections.find((s) => s.sectionKey === section.key)?.vehicleNumber ?? null;
-        const baseline = await baselineFor(spec, id, plate);
+        const baseline = await baselineFor(spec, id, plate, { callerOnJob: prefill.jobId !== null });
         return {
           sectionKey: section.key,
           role: spec.role,
