@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   bitmap: { width: 4032, height: 3024, close: vi.fn() },
   decode: vi.fn(),
   drawImage: vi.fn(),
+  ops: [] as string[],
   toBlobArgs: [] as Array<{ type: string; q: number; w: number; h: number }>,
   blob: null as Blob | null,
 }));
@@ -14,6 +15,7 @@ const m = vi.hoisted(() => ({
 beforeEach(() => {
   vi.clearAllMocks();
   m.toBlobArgs.length = 0;
+  m.ops.length = 0;
   m.blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
   m.decode.mockResolvedValue(m.bitmap);
   vi.stubGlobal('createImageBitmap', m.decode);
@@ -22,7 +24,14 @@ beforeEach(() => {
       const c: FakeCanvas = {
         width: 0,
         height: 0,
-        getContext: () => ({ drawImage: m.drawImage }),
+        getContext: () => {
+          const ctx = {
+            fillStyle: '',
+            fillRect: () => { m.ops.push(`fill:${ctx.fillStyle}`); },
+            drawImage: (...a: unknown[]) => { m.ops.push('draw'); m.drawImage(...a); },
+          };
+          return ctx;
+        },
         toBlob: (cb, type, q) => {
           m.toBlobArgs.push({ type, q, w: c.width, h: c.height });
           cb(m.blob);
@@ -77,10 +86,40 @@ describe('normalizeConditionPhoto', () => {
   });
 });
 
+const file = (name: string, type: string) => new File([new Uint8Array([1, 2, 3])], name, { type });
+
 describe('downsampleImage', () => {
-  it('now also converts a decodable HEIC (1600 px, q 0.8) instead of passing it through', async () => {
+  it('converts a decodable HEIC to JPEG (1600 px, q 0.8)', async () => {
     const out = await downsampleImage(heic());
     expect(out).toBe(m.blob);
     expect(m.toBlobArgs[0]).toEqual({ type: 'image/jpeg', q: 0.8, w: 1600, h: 1200 });
   });
+
+  it('re-encodes JPEG/WebP on a white-filled canvas (fill before draw)', async () => {
+    for (const f of [file('a.jpg', 'image/jpeg'), file('a.webp', 'image/webp')]) {
+      expect(await downsampleImage(f)).toBe(m.blob);
+    }
+    expect(m.ops).toEqual(['fill:#FFFFFF', 'draw', 'fill:#FFFFFF', 'draw']);
+  });
+
+  it.each([['a.png', 'image/png'], ['a.gif', 'image/gif'], ['v.mp4', 'video/mp4']])(
+    'leaves %s untouched',
+    async (name, type) => {
+      const f = file(name, type);
+      expect(await downsampleImage(f)).toBe(f);
+      expect(m.decode).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('normalizeConditionPhoto — per type', () => {
+  it.each([['a.png', 'image/png'], ['a.gif', 'image/gif'], ['a.jpg', 'image/jpeg'], ['a.webp', 'image/webp'], ['a.heif', 'image/heif']])(
+    'converts %s to a white-backed JPEG',
+    async (name, type) => {
+      const out = await normalizeConditionPhoto(file(name, type));
+      expect(out.type).toBe('image/jpeg');
+      expect(out.name).toBe('a.jpg');
+      expect(m.ops).toEqual(['fill:#FFFFFF', 'draw']);
+    },
+  );
 });

@@ -8,9 +8,17 @@
  * no HEVC decoder, so a HEIC that reached it would be refused (415). Where
  * decoding fails (HEIC on most Android browsers, a corrupt file, no canvas)
  * the original file is returned unchanged and the server decides.
+ *
+ * The generic path leaves PNG and GIF untouched (screenshots / diagrams /
+ * animations would lose transparency or frames as JPEG). The canvas is filled
+ * white before drawing so any transparency never turns black. Vehicle-
+ * condition photos convert every decodable image (PNG, GIF → first frame)
+ * because the server stamps a JPEG.
  */
 
 const MAX_EDGE_DEFAULT = 1600;
+/** Kept as-is by the generic downsample (transparency / animation). */
+const GENERIC_PASSTHROUGH = new Set(['image/png', 'image/gif']);
 const QUALITY_DEFAULT = 0.8;
 
 /** Vehicle-condition photos: the server stamps and caps at 2560 px itself. */
@@ -31,6 +39,8 @@ async function reencodeJpeg(file: File, maxEdge: number, quality: number): Promi
     canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
     ctx.drawImage(bitmap, 0, 0, w, h);
     return await new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), 'image/jpeg', quality));
   } catch {
@@ -40,12 +50,13 @@ async function reencodeJpeg(file: File, maxEdge: number, quality: number): Promi
   }
 }
 
-/** Downsample to JPEG (default 1600 px, q 0.8); the file itself when it cannot be decoded. */
+/** Downsample to JPEG (default 1600 px, q 0.8); the file itself for PNG/GIF or when it cannot be decoded. */
 export async function downsampleImage(
   file: File,
   maxEdge: number = MAX_EDGE_DEFAULT,
   quality: number = QUALITY_DEFAULT,
 ): Promise<Blob> {
+  if (GENERIC_PASSTHROUGH.has(file.type)) return file;
   return (await reencodeJpeg(file, maxEdge, quality)) ?? file;
 }
 
