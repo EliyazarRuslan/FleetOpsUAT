@@ -171,6 +171,28 @@ describe.skipIf(!RUN)('vehicle condition — real-DB concurrency & replay', () =
     expect(cite.status).toBe(400);
   });
 
+  it('e2) a check-in autosaved (empty) before the check-out locked inherits its marks at lock time; ids round-trip', async () => {
+    const id = await createVoucher(ccr.token, await freePlate());
+    const closeId = randomUUID();
+    expect((await putCondition(ccr.token, id, 'close', conditionBody(closeId, [], { odometerKm: null, energy: null, fuelEighths: null }))).status).toBe(200);
+    const openMarks = [mark({ view: 'LEFT' }), mark({ view: 'FRONT', severity: 'MAJOR', damageType: 'DENT' }), mark({ view: 'TOP', status: 'NEW' })];
+    expect((await putCondition(ccr.token, id, 'open', conditionBody(randomUUID(), openMarks))).status).toBe(200);
+    expect((await signSlot(ccr.token, id, 'open-hirer', await uploadSignature(ccr.token))).status).toBe(200);
+
+    type M = { id: string; status: string; baselineMarkId: string | null; view: string; x: number; y: number; damageType: string; severity: string; note: string };
+    const close = (await getConditions(ccr.token, id)).body.data as { sections: { sectionKey: string; condition: { marks: M[]; baselineConditionId: string | null } | null }[] };
+    const carried = close.sections.find((x) => x.sectionKey === 'close')!.condition!;
+    expect(carried.marks.map((m) => m.baselineMarkId).sort()).toEqual(openMarks.map((m) => m.id).sort());
+    expect(carried.marks.every((m) => m.status === 'PRE_EXISTING')).toBe(true);
+    // The editor sends them back as-is (uuid v4 ids, baseline links) — accepted.
+    const back = carried.marks.map(({ id: mid, view, x, y, damageType, severity, note, status, baselineMarkId }) =>
+      ({ id: mid, view, x, y, damageType, severity, note, status, baselineMarkId })) as Parameters<typeof conditionBody>[1];
+    back[0] = { ...back[0], status: 'RESOLVED' };
+    const res = await putCondition(ccr.token, id, 'close', conditionBody(closeId, back));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((res.body.data as { compare: Record<string, unknown> }).compare).toMatchObject({ newMarks: { minor: 0, major: 0 } });
+  });
+
   it('f) deleting a mark that has photos (FK NO ACTION path) succeeds and drops its photo rows', async () => {
     const id = await createVoucher(ccr.token, await freePlate());
     const cid = randomUUID();

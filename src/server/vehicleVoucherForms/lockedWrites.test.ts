@@ -16,6 +16,10 @@ const m = vi.hoisted(() => ({
 
 function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[] } {
   const out = (recordset: R[] = [], n = 1) => ({ recordset, rowsAffected: [n] });
+  if (q.includes('DECLARE @base')) {
+    m.events.push(`carry:${i.from_section}->${i.to_section}`);
+    return out([], 0);
+  }
   if (q.includes('IF OBJECT_ID')) {
     const c = m.conds.find((x) => x.voucher_id === i.voucher_id && x.section_key === i.section_key && x.locked_at == null);
     if (c) c.locked_at = 'now';
@@ -107,9 +111,22 @@ describe('addSignature — per-leg lock', () => {
 
   it('audits CONDITION_LOCK and VOUCHER_SECTION_LOCKED only after commit', async () => {
     await addSignature(7, SIG('open-hirer'), ACTOR);
-    expect(m.events).toEqual(['begin', 'commit', 'condition-audit', 'audit']);
+    // carry: the close leg inherits the open leg's damage inside the same tx (regression, see store.write carryBaselineMarks).
+    expect(m.events).toEqual(['begin', 'carry:open->close', 'commit', 'condition-audit', 'audit']);
     expect(m.conditionAudit).toHaveBeenCalledWith('CONDITION_LOCK', ACTOR, { conditionId: 'cond-open', voucherId: 7, sectionKey: 'open' });
     expect(m.audit).toHaveBeenCalledWith(expect.objectContaining({ fieldName: 'VOUCHER_SECTION_LOCKED', recordId: '7', userEmail: 'mobile:mu-1' }));
+  });
+
+  it('regression: only a leg named as baselineFrom carries; the carry runs after the leg\'s own lock', async () => {
+    await addSignature(7, SIG('open-hirer'), ACTOR);
+    const order = m.calls.map((c) => (c.sql.includes('DECLARE @base') ? 'carry' : c.sql.includes('IF OBJECT_ID') ? 'lock' : null)).filter(Boolean);
+    expect(order).toEqual(['lock', 'carry']);
+    const carry = m.calls.find((c) => c.sql.includes('DECLARE @base'))!;
+    expect(carry.tx).not.toBe(false); // on the sign's transaction, not the bare pool
+    expect(carry.inputs).toMatchObject({ voucher_id: 7, from_section: 'open', to_section: 'close' });
+    m.events.length = 0;
+    await addSignature(7, SIG('close-hirer'), ACTOR);
+    expect(m.events.filter((e) => e.startsWith('carry'))).toEqual([]);
   });
 
   it('no condition row → section still locks, no CONDITION_LOCK audit', async () => {

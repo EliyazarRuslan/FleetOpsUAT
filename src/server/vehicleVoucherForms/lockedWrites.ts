@@ -28,7 +28,7 @@ import {
 import type { VehicleVoucherForm, VoucherFormData, VoucherSignature, VoucherStatus } from '@/lib/vehicleVouchers/types';
 import { auditLocks, type LockedCondition, type SignatureActor } from './lockAudit';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
-import { lockSection, parseSectionLocks } from '@/server/vehicleCondition/store.write';
+import { carryBaselineMarks, lockSection, parseSectionLocks } from '@/server/vehicleCondition/store.write';
 import { inConditionTransaction, txExec, type Exec } from '@/server/vehicleCondition/txn';
 import { findTemplate, mapRow, RETURNING, UPLOAD_PATH, type VoucherRow } from './voucherRows';
 
@@ -173,6 +173,7 @@ async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Pro
       lockedConditions.push({ sectionKey: key, conditionId: await conditionIdOf(exec, id, key) });
     }
   }
+  await carryIntoNextLegs(exec, form, newlyLocked, nextLocks);
 
   const result = await exec()
     .input('id', sql.Int, id)
@@ -189,6 +190,17 @@ async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Pro
   const updated = result.recordset[0];
   if (!updated) throw new Error(`voucher ${id} left DRAFT under its own row lock`);
   return { form: mapRow(updated), newlyLocked, lockedConditions };
+}
+
+/** The next leg's check-in (already autosaved, still empty) inherits each newly locked leg's damage. */
+async function carryIntoNextLegs(exec: Exec, form: VehicleVoucherForm, newlyLocked: readonly string[], locks: SectionLocks) {
+  for (const key of newlyLocked) {
+    for (const next of templateFor(form).sections) {
+      if (next.condition?.baselineFrom === key && !Object.hasOwn(locks, next.key)) {
+        await carryBaselineMarks(exec(), form.id, next.key, key);
+      }
+    }
+  }
 }
 
 async function conditionIdOf(exec: Exec, voucherId: number, sectionKey: string): Promise<string> {

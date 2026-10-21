@@ -295,3 +295,49 @@ export async function lockSection(request: sql.Request, voucherId: number, secti
         WHERE voucher_id = @voucher_id AND section_key = @section_key AND locked_at IS NULL`);
   return (r.rowsAffected ?? []).some((n) => n > 0);
 }
+
+/**
+ * When a leg locks (inside addSignature's tx, after lockSection — same global
+ * order: voucher row → condition rows), carry its marks into the leg that
+ * takes it as `baselineFrom` (rental close ← open) as PRE_EXISTING marks —
+ * but only into a check-in condition that already exists, is unlocked, has
+ * no baseline yet, is for the same plate and has no marks.
+ *
+ * Why: the editor mounts the next leg's card while the first leg is still
+ * open and autosaves it (GPS capture), so the check-in condition exists —
+ * empty, with no baseline — before the check-out locks. The editor starts
+ * from a saved condition and only seeds "Already there" marks into a fresh
+ * one, so without this the check-in never showed the check-out's damage.
+ * Mark ids come from NEWID() (RFC 4122 v4). Guarded in-batch on the tables.
+ */
+export async function carryBaselineMarks(
+  request: sql.Request, voucherId: number, toSection: string, fromSection: string,
+): Promise<void> {
+  await request
+    .input('voucher_id', sql.Int, voucherId)
+    .input('to_section', sql.NVarChar(60), toSection)
+    .input('from_section', sql.NVarChar(60), fromSection)
+    .query(`
+      IF OBJECT_ID('fc_vehicle_conditions') IS NOT NULL
+      BEGIN
+        DECLARE @base NVARCHAR(100), @cur NVARCHAR(100);
+        SELECT @base = b.id FROM fc_vehicle_conditions b
+          WHERE b.voucher_id = @voucher_id AND b.section_key = @from_section AND b.locked_at IS NOT NULL;
+        SELECT @cur = c.id FROM fc_vehicle_conditions c WITH (UPDLOCK, HOLDLOCK)
+          WHERE c.voucher_id = @voucher_id AND c.section_key = @to_section
+            AND c.locked_at IS NULL AND c.baseline_condition_id IS NULL;
+        IF @base IS NOT NULL AND @cur IS NOT NULL
+          AND (SELECT vehicle_number FROM fc_vehicle_conditions WHERE id = @base)
+            = (SELECT vehicle_number FROM fc_vehicle_conditions WHERE id = @cur)
+          AND NOT EXISTS (SELECT 1 FROM fc_vehicle_condition_marks WHERE condition_id = @cur)
+        BEGIN
+          INSERT INTO fc_vehicle_condition_marks
+            (id, condition_id, [view], x, y, zone, damage_type, severity, note, status, baseline_mark_id)
+          SELECT LOWER(CONVERT(NVARCHAR(36), NEWID())), @cur, m.[view], m.x, m.y, m.zone, m.damage_type,
+                 m.severity, m.note, 'PRE_EXISTING', m.id
+          FROM fc_vehicle_condition_marks m
+          WHERE m.condition_id = @base AND m.status <> 'RESOLVED';
+          UPDATE fc_vehicle_conditions SET baseline_condition_id = @base, updated_at = GETDATE() WHERE id = @cur;
+        END
+      END`);
+}
