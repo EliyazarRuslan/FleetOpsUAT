@@ -12,6 +12,7 @@ import { baselineSide, buildPayload, type ApiBaseline, type StartState } from '.
 import { clearConditionGate, gateKey, registerBeforeSign, setConditionGate } from './conditionGate';
 import { computeGate, gpsPayload } from './gateModel';
 import type { Readings } from './readingsModel';
+import { saveReadingsConfirm } from './readingsConfirm';
 import { useConditionAutosave, type AutosaveStatus } from './useConditionAutosave';
 
 export interface VehicleConditionCardProps {
@@ -24,6 +25,8 @@ export interface VehicleConditionCardProps {
   vehicleModel: string | null;
   baseline: ApiBaseline | null;
   start: StartState;
+  /** "Confirm readings" kept on the phone for exactly these readings. */
+  startConfirmed?: boolean;
   /** Signed leg or issued voucher — nothing editable, nothing saved. */
   readOnly: boolean;
 }
@@ -38,6 +41,7 @@ const SAVE_WORD: Readonly<Record<AutosaveStatus, StatusWord | null>> = {
 };
 
 const replaceReadings = (_: Readings, next: Readings) => next;
+const replaceFlag = (_: boolean, next: boolean) => next;
 
 /**
  * "Vehicle condition" inside a voucher section: readings, then the damage
@@ -49,7 +53,11 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
   const { voucherId, sectionKey, role, conditionId, diagramType, baseline, start, readOnly } = props;
   const editor = useConditionEditor({ conditionId, initialMarks: start.marks, initialPhotos: start.photos });
   const [readings, setReadings] = useReducer(replaceReadings, start.readings);
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmed, setConfirmedFlag] = useReducer(replaceFlag, props.startConfirmed ?? false);
+  const setConfirmed = (next: boolean) => {
+    setConfirmedFlag(next);
+    void saveReadingsConfirm(voucherId, sectionKey, next ? readings : null);
+  };
   const [capturedAt] = useState(() => new Date().toISOString());
   const position = useCapturePosition();
   const { capture } = position;

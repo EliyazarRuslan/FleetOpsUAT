@@ -5,6 +5,7 @@ import { useStableClientId } from '@/lib/offline/useStableClientId';
 import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import VehicleConditionCard from './VehicleConditionCard';
 import { startState } from './conditionApi';
+import { confirmMatches } from './readingsConfirm';
 import type { VoucherConditions } from './useVoucherConditions';
 
 interface SectionConditionProps {
@@ -35,6 +36,7 @@ export default function SectionCondition({ voucherId, sectionKey, spec, data, re
   const draft = data.drafts.get(sectionKey) ?? null;
   const conditionId = section?.condition?.id ?? draft?.payload.id ?? mintedId;
   const locked = readOnly || Boolean(section?.locked);
+  const start = startState(section, prefill, draft, genId);
   return (
     <VehicleConditionCard
       key={conditionId}
@@ -46,7 +48,8 @@ export default function SectionCondition({ voucherId, sectionKey, spec, data, re
       vehicleNumber={section?.condition?.vehicleNumber ?? prefill?.vehicleNumber ?? null}
       vehicleModel={prefill?.vehicleModel ?? null}
       baseline={section?.baseline ?? null}
-      start={startState(section, prefill, draft, genId)}
+      start={start}
+      startConfirmed={confirmMatches(data.confirms.get(sectionKey) ?? null, start.readings)}
       readOnly={locked}
     />
   );

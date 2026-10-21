@@ -14,6 +14,8 @@ import { installPointerEvent, mark, stubSvgBox, uuid } from './conditionTestUtil
 
 vi.mock('@/lib/offline/vehicleCondition', () => ({ saveConditionOrQueue: vi.fn(async () => ({ status: 'queued' })) }));
 vi.mock('@/lib/offline/queue', () => ({ discardQueued: vi.fn() }));
+const saveConfirm = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+vi.mock('./readingsConfirm', async (orig) => ({ ...(await orig<object>()), saveReadingsConfirm: (...a: unknown[]) => saveConfirm(...a) }));
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: vi.fn() }));
 const capture = vi.fn(async () => ({ status: 'OK' as const, lat: 1.3521, lng: 103.8198, accuracyM: 12 }));
 vi.mock('@/lib/mobile/currentPosition', () => ({ useCapturePosition: () => ({ capture, last: null, pending: false }) }));
@@ -36,7 +38,7 @@ const conditions: ConditionsSection = {
 };
 const data = (over: Partial<VoucherConditions> = {}): VoucherConditions => ({
   enabled: true, loading: false, error: false,
-  conditions: new Map([['close', conditions]]), prefill: new Map([['close', prefill]]), drafts: new Map(), ...over,
+  conditions: new Map([['close', conditions]]), prefill: new Map([['close', prefill]]), drafts: new Map(), confirms: new Map(), ...over,
 });
 
 function GateProbe() {
@@ -69,6 +71,25 @@ describe('vehicle condition in a voucher section', () => {
     expect(screen.getByTestId('gate')).toHaveTextContent('false|Confirm the vehicle readings before signing.');
     fireEvent.click(screen.getByRole('switch', { name: /Confirm readings/ }));
     expect(screen.getByTestId('gate')).toHaveTextContent('true|');
+  });
+
+  it('a confirmation kept on the phone survives a reload — only for the same readings', () => {
+    const readings = { odometerKm: 41512, energy: 'FUEL' as const, fuelEighths: 4, batteryPct: null };
+    renderClose(false, data({ confirms: new Map([['close', { confirmedAt: 't', readings }]]) }));
+    expect(screen.getByRole('switch', { name: /Confirm readings/ })).toBeChecked();
+    expect(screen.getByTestId('gate')).toHaveTextContent('true|');
+    fireEvent.change(screen.getByLabelText('Odometer'), { target: { value: '41600' } });
+    expect(screen.getByRole('switch', { name: /Confirm readings/ })).not.toBeChecked();
+    expect(saveConfirm).toHaveBeenLastCalledWith('7', 'close', null);
+    cleanup();
+    renderClose(false, data({ confirms: new Map([['close', { confirmedAt: 't', readings: { ...readings, odometerKm: 1 } }]]) }));
+    expect(screen.getByRole('switch', { name: /Confirm readings/ })).not.toBeChecked();
+  });
+
+  it('confirming stores the confirmed readings', () => {
+    renderClose();
+    fireEvent.click(screen.getByRole('switch', { name: /Confirm readings/ }));
+    expect(saveConfirm).toHaveBeenLastCalledWith('7', 'close', expect.objectContaining({ odometerKm: 41512, fuelEighths: 4 }));
   });
 
   it('before a signature: fresh GPS, then the save is flushed with it', async () => {

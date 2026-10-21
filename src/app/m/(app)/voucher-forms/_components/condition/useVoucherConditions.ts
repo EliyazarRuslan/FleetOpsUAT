@@ -11,6 +11,7 @@ import { loadConditionDraft } from '@/lib/offline/vehicleCondition';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import type { ConditionsSection, LocalDraft, PrefillSection } from './conditionApi';
+import { loadReadingsConfirm, type StoredConfirm } from './readingsConfirm';
 
 async function orEmpty<T>(load: () => Promise<T>, empty: T): Promise<T> {
   try {
@@ -28,6 +29,8 @@ export interface VoucherConditions {
   conditions: ReadonlyMap<string, ConditionsSection>;
   prefill: ReadonlyMap<string, PrefillSection>;
   drafts: ReadonlyMap<string, LocalDraft>;
+  /** "Confirm readings" kept on the phone, per section. */
+  confirms: ReadonlyMap<string, StoredConfirm>;
 }
 
 export function conditionSectionKeys(template: VoucherTemplate | null): string[] {
@@ -65,8 +68,13 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
     enabled,
     staleTime: Infinity,
     queryFn: async () => {
-      const found = await Promise.all(keys.map(async (k) => [k, await loadConditionDraft(voucherId, k)] as const));
-      return found.filter((e): e is readonly [string, LocalDraft] => e[1] !== null);
+      const found = await Promise.all(
+        keys.map(async (k) => ({ key: k, draft: await loadConditionDraft(voucherId, k), confirm: await loadReadingsConfirm(voucherId, k) })),
+      );
+      return {
+        drafts: found.flatMap((e): [string, LocalDraft][] => (e.draft ? [[e.key, e.draft]] : [])),
+        confirms: found.flatMap((e): [string, StoredConfirm][] => (e.confirm ? [[e.key, e.confirm]] : [])),
+      };
     },
   });
 
@@ -76,6 +84,7 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
     error: Boolean(conditions.error),
     conditions: new Map((conditions.data ?? []).map((s) => [s.sectionKey, s])),
     prefill: new Map((prefill.data ?? []).map((s) => [s.sectionKey, s])),
-    drafts: new Map(drafts.data ?? []),
+    drafts: new Map(drafts.data?.drafts ?? []),
+    confirms: new Map(drafts.data?.confirms ?? []),
   };
 }
