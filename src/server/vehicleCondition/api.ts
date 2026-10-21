@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { compareConditions, type CompareResult, type CompareSide } from '@/lib/vehicleCondition/compare';
 import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import { ConditionError } from './errors';
-import type { ConditionDto } from './rows';
+import type { ConditionDetailDto, ConditionDto, ConditionPhotoDto } from './rows';
 import { findBaseline } from './store.read';
 
 /** PUT budget per mobile user — a debounced autosave stays well under it. */
@@ -72,6 +72,24 @@ export async function baselineFor(
     vehicleNumber,
     ...(spec.baselineFrom ? { sameVoucher: { voucherId, sectionKey: spec.baselineFrom } } : {}),
   });
+}
+
+/**
+ * A CCR's own condition as the mobile API answers it: the store DTO minus each
+ * photo's `originalUrl`. Originals keep the phone's full EXIF (GPS, device) and
+ * are staff-only (GET /api/vehicle-checks/photos/[photoId]/original) — their
+ * storage path is never handed to a phone.
+ */
+export type MobileConditionDto = Omit<ConditionDetailDto, 'photos'> & { photos: Omit<ConditionPhotoDto, 'originalUrl'>[] };
+
+export function mobileConditionView(c: ConditionDetailDto): MobileConditionDto {
+  return {
+    ...c,
+    // Allow-list (not omit) so a future staff-only column never leaks by default.
+    photos: c.photos.map(({ id, markId, kind, angle, url, takenAt, gpsLat, gpsLng, createdAt }) => ({
+      id, markId, kind, angle, url, takenAt, gpsLat, gpsLng, createdAt,
+    })),
+  };
 }
 
 const side = (c: ConditionDto): CompareSide => ({

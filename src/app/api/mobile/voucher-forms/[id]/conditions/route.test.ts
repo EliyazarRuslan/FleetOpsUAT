@@ -195,4 +195,21 @@ describe('GET /api/mobile/voucher-forms/[id]/conditions', () => {
     expect(close.compare).toMatchObject({ kmDriven: 300 });
     expect(m.baseline).toHaveBeenCalledTimes(1);
   });
+
+  it('regression: own photos come back without the staff-only originalUrl (GET and PUT)', async () => {
+    const photo = {
+      id: 'p1', markId: MA, kind: 'MARK', angle: null, url: '/uploads/vehicle-condition/c/mu-1/p1.jpg',
+      originalUrl: '/uploads/vehicle-condition/c/mu-1/p1.orig.jpg', takenAt: null, gpsLat: null, gpsLng: null, createdAt: null,
+    };
+    m.conds.mockResolvedValueOnce([dto({ photos: [photo] })]);
+    const got = await (await get()).json();
+    m.upsert.mockResolvedValueOnce(dto({ photos: [photo] }));
+    const saved = await (await put('close', BODY)).json();
+    for (const out of [got.data.sections[1].condition, saved.data.condition]) {
+      expect(out.photos).toHaveLength(1);
+      expect(out.photos[0]).toMatchObject({ id: 'p1', url: photo.url });
+      expect(out.photos[0]).not.toHaveProperty('originalUrl');
+      expect(JSON.stringify(out)).not.toContain('.orig.');
+    }
+  });
 });

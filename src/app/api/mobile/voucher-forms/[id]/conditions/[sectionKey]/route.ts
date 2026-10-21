@@ -9,7 +9,7 @@ import { conditionInputSchema } from '@/lib/vehicleCondition/schemas';
 import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { ConditionError, conditionSpecFor, upsertCondition } from '@/server/vehicleCondition/store';
-import { baselineFor, compareWith, conditionErrorResponse, CONDITION_PUT_LIMIT, SECTION_KEY } from '@/server/vehicleCondition/api';
+import { baselineFor, compareWith, conditionErrorResponse, CONDITION_PUT_LIMIT, mobileConditionView, SECTION_KEY } from '@/server/vehicleCondition/api';
 import { resolveSectionContext } from '@/server/vehicleCondition/sectionContext';
 
 /**
@@ -84,7 +84,7 @@ export async function PUT(request: NextRequest, { params }: Params): Promise<Nex
         zoneOf: (mark) => resolveZone(ctx.diagramType, mark.view, mark.x, mark.y).label,
       },
     );
-    return NextResponse.json({ success: true, data: { condition, compare: compareWith(baseline, condition) } });
+    return NextResponse.json({ success: true, data: { condition: mobileConditionView(condition), compare: compareWith(baseline, condition) } });
   } catch (error) {
     if (error instanceof ConditionError) return conditionErrorResponse(error);
     console.error('[voucher-form condition PUT] failed:', error);

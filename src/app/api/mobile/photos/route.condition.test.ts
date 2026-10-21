@@ -109,12 +109,13 @@ describe('POST /api/mobile/photos — vehicle-condition', () => {
     expect(m.putUpload).not.toHaveBeenCalled();
   });
 
-  it('replay of a linked photo returns the same urls (200) even after the section locked', async () => {
+  it('replay of a linked photo returns the same stamped url (200) even after the section locked', async () => {
     const existing = { conditionId: COND_ID, url: `/uploads/vehicle-condition/${COND_ID}/mu-1/${PHOTO_ID}.jpg`, originalUrl: '/uploads/o.jpg' };
     m.getContext.mockResolvedValue(ctx({ locked: true, voucherStatus: 'SIGNED', existing }));
     const res = await POST(upload({}));
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ success: true, data: existing.url, originalUrl: '/uploads/o.jpg' });
+    // The unstamped original (full EXIF) is staff-only: never in a mobile answer.
+    expect(await res.json()).toEqual({ success: true, data: existing.url });
     expect(m.putUpload).not.toHaveBeenCalled();
     expect(m.link).not.toHaveBeenCalled();
   });
@@ -129,6 +130,7 @@ describe('POST /api/mobile/photos — vehicle-condition', () => {
     const res = await POST(upload({ markId: MARK_ID, angle: 'front left', lat: '1.35', lng: '103.81', accuracyM: '8', takenAt: '2020-01-01T00:00:00Z' }));
     expect(res.status).toBe(201);
     const keys = m.putUpload.mock.calls.map((c) => c[0].relativeKey);
+    expect(await res.json()).toEqual({ success: true, data: `/uploads/${keys[0]}` });
     expect(keys).toEqual([
       `vehicle-condition/${COND_ID}/mu-1/${PHOTO_ID}.jpg`,
       `vehicle-condition/${COND_ID}/mu-1/${PHOTO_ID}.orig.jpg`,

@@ -5,7 +5,7 @@
 //
 // Flow: flag + schema gate (404) → per-user rate limit (429) → validation (400)
 // → ownership pre-check (404) → replay of an already-linked clientPhotoId
-// returns the stored urls (200) even if the section locked meanwhile (photo
+// returns the stamped url (200; the original stays staff-only) even if the section locked meanwhile (photo
 // taken before signing, synced after) → locked / non-draft (409) → stamp
 // (sharp, SERVER clock; 415 if not decodable) → store stamped + original at
 // deterministic owner-scoped keys → linkConditionPhoto (re-verifies under
@@ -125,7 +125,7 @@ export async function handleConditionPhoto({ form, file, mime, user }: Condition
     if (ctx.existing) {
       if (ctx.existing.conditionId !== input.conditionId) return fail(409, 'Photo id already used', 'ID_CONFLICT');
       console.warn('[mobile-photos] duplicate condition upload deduped', { clientPhotoId: input.id });
-      return NextResponse.json({ success: true, data: ctx.existing.url, originalUrl: ctx.existing.originalUrl }, { status: 200 });
+      return NextResponse.json({ success: true, data: ctx.existing.url }, { status: 200 });
     }
     if (ctx.voucherStatus !== 'DRAFT') return fail(409, 'Voucher is no longer a draft', 'NOT_DRAFT');
     if (ctx.locked) return fail(409, 'This section is locked because it has been signed', 'SECTION_LOCKED');
@@ -142,7 +142,7 @@ export async function handleConditionPhoto({ form, file, mime, user }: Condition
       gpsLat: gps?.lat ?? null, gpsLng: gps?.lng ?? null,
     });
     return NextResponse.json(
-      { success: true, data: stored.url, originalUrl: stored.originalUrl },
+      { success: true, data: stored.url },
       { status: linked.created ? 201 : 200 },
     );
   } catch (error) {

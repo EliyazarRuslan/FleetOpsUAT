@@ -5,7 +5,7 @@ import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { findTemplate, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { ConditionError, getConditionsForVoucher } from '@/server/vehicleCondition/store';
-import { baselineFor, baselineView, compareWith, conditionErrorResponse } from '@/server/vehicleCondition/api';
+import { baselineFor, baselineView, compareWith, conditionErrorResponse, mobileConditionView } from '@/server/vehicleCondition/api';
 import { loadVoucherPrefill } from '@/server/vehicleCondition/sectionContext';
 
 /**
@@ -14,7 +14,8 @@ import { loadVoucherPrefill } from '@/server/vehicleCondition/sectionContext';
  * One entry per condition-bearing section of the caller's voucher:
  * `{ sectionKey, role, locked, condition | null, baseline | null, compare | null }`.
  * `baseline` (CHECK_IN only) carries just readings + marks — never another
- * voucher's agreement, inspector, GPS or photos. Foreign voucher → 404;
+ * voucher's agreement, inspector, GPS or photos; own photos come without
+ * their staff-only `originalUrl`. Foreign voucher → 404;
  * flag off → 404.
  */
 const fail = (error: string, status: number) => NextResponse.json({ success: false, error }, { status });
@@ -52,7 +53,7 @@ export async function GET(
           sectionKey: section.key,
           role: spec.role,
           locked: Object.hasOwn(locks, section.key) || Boolean(condition?.lockedAt),
-          condition,
+          condition: condition ? mobileConditionView(condition) : null,
           baseline: baseline ? baselineView(baseline) : null,
           compare: condition ? compareWith(baseline, condition) : null,
         };
