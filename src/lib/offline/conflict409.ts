@@ -52,3 +52,22 @@ export function classify409(item: QueuedItem, body: Record<string, unknown>): Co
   if (!optsIntoConflicts(item)) return { action: 'drop' };
   return { action: 'set-aside', message: code === 'SECTION_LOCKED' ? SECTION_LOCKED_QUEUE_MESSAGE : GENERIC_CONFLICT_MESSAGE };
 }
+
+/** How long a queued item may keep hearing SIGNATURE_PENDING before it is set aside. */
+export const SIGNATURE_PENDING_MAX_MS = 24 * 60 * 60 * 1000;
+export const SIGNATURE_LOST_MESSAGE = "The signature photo didn't upload — open the voucher and sign again";
+export const GENERATE_STALLED_MESSAGE = "Waiting for a signature that didn't sync";
+
+/**
+ * A "not yet" item that will never get there: its predecessor was set aside
+ * (the PNG for a sign, the sign for a generate), or it has been pending for
+ * {@link SIGNATURE_PENDING_MAX_MS}. Returns the set-aside message, or null
+ * to keep retrying. `pendingSince` = first SIGNATURE_PENDING seen (absent on
+ * the first one — `now` is used).
+ */
+export function stalledPendingMessage(item: QueuedItem, predecessor: QueuedItem | undefined, now: number): string | null {
+  const predecessorLost = Boolean(predecessor?.failed);
+  const expired = now - (item.pendingSince ?? now) >= SIGNATURE_PENDING_MAX_MS;
+  if (!predecessorLost && !expired) return null;
+  return item.kind === 'voucher-generate' ? GENERATE_STALLED_MESSAGE : SIGNATURE_LOST_MESSAGE;
+}

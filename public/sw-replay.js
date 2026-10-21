@@ -296,6 +296,17 @@ async function read409Body(res) {
   }
 }
 
+/** Mirrors conflict409.ts's stalledPendingMessage. */
+const SIGNATURE_PENDING_MAX_MS = 24 * 60 * 60 * 1000;
+function stalledPendingMessage(item, predecessor, now) {
+  const predecessorLost = Boolean(predecessor && predecessor.failed);
+  const expired = now - (item.pendingSince || now) >= SIGNATURE_PENDING_MAX_MS;
+  if (!predecessorLost && !expired) return null;
+  return item.kind === 'voucher-generate'
+    ? "Waiting for a signature that didn't sync"
+    : "The signature photo didn't upload — open the voucher and sign again";
+}
+
 /** 'retry' (not yet — transient), 'adopt' (take the server's id once), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
 function classify409(item, body) {
   const code = typeof body.code === 'string' ? body.code : '';
@@ -482,7 +493,29 @@ async function replay() {
           return false;
         });
         if (removed && claimed.scope) await appendDrainedScope(sessionDb, { ownerId, scope: claimed.scope });
-      } else if (isPermanentRejection(res.status) && !(verdict && verdict.action === 'retry')) {
+      } else if (verdict && verdict.action === 'retry') {
+        // Mirrors queue.ts's recordPending: "not yet", unless the predecessor
+        // was set aside or it has been pending 24 h — then set it aside.
+        const predecessor = claimed.waitsFor
+          ? await listItems(queueDb)
+            .then((all) => all.find((item) => item.id === claimed.waitsFor && item.ownerId === ownerId))
+            .catch(() => undefined)
+          : undefined;
+        await updateItem(
+          queueDb,
+          claimed.id,
+          guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
+            const now = Date.now();
+            const stalled = stalledPendingMessage(current, predecessor, now);
+            const tried = Object.assign({}, current, {
+              transientTries: (current.transientTries || 0) + 1,
+              pendingSince: current.pendingSince || now,
+            });
+            if (stalled) return withoutClaim(Object.assign({}, recordAttempt(tried, 409, stalled), { failed: true }));
+            return withoutClaim(recordAttempt(tried, 409, 'Waiting for the signature to sync'));
+          }),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+      } else if (isPermanentRejection(res.status)) {
         const retries = (claimed.retries || 0) + 1;
         const text = await res.text().catch(() => '');
         await updateItem(

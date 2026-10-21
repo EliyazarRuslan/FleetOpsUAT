@@ -2,8 +2,10 @@
 // semantics against a real (fake) IndexedDB queue.
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearQueue, enqueue, flushQueue, listQueued, resetBackoff, shouldWaitBeforeRetry } from './queue';
-import { SECTION_LOCKED_QUEUE_MESSAGE } from './conflict409';
+import { clearQueue, enqueue, flushQueue, listQueued, resetBackoff, retryQueued, shouldWaitBeforeRetry } from './queue';
+import {
+  GENERATE_STALLED_MESSAGE, SECTION_LOCKED_QUEUE_MESSAGE, SIGNATURE_LOST_MESSAGE, SIGNATURE_PENDING_MAX_MS,
+} from './conflict409';
 
 vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner', ownerFromToken: () => 'test-owner' }));
 
@@ -100,5 +102,47 @@ describe('photo → sign → generate', () => {
     expect(bodies).toHaveLength(3);
     expect(new Set(bodies.map((b) => b.clientSignatureId))).toEqual(new Set(['cs-1']));
     expect(await listQueued()).toEqual([]);
+  });
+});
+
+describe('SIGNATURE_PENDING is capped', () => {
+  const pending = () => res(409, { code: 'SIGNATURE_PENDING' });
+
+  it('PNG set aside → the sign is set aside at once, and the generate behind it too', async () => {
+    await enqueue({ ...png, failed: true, lastStatus: 413 });
+    await enqueue(sign);
+    await enqueue(generate);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => pending());
+    await flushQueue(getToken);
+    expect(urls(fetchMock)).toEqual(['/api/mobile/voucher-forms/42/sign', '/api/mobile/voucher-forms/42/generate']);
+    const byId = Object.fromEntries((await listQueued()).map((i) => [i.id, i]));
+    expect(byId[sign.id]).toMatchObject({ failed: true, lastError: SIGNATURE_LOST_MESSAGE });
+    expect(byId[generate.id]).toMatchObject({ failed: true, lastError: GENERATE_STALLED_MESSAGE });
+  });
+
+  it('pending for 24 h → set aside even without a lost predecessor; a fresh one keeps retrying', async () => {
+    await enqueue({ ...sign, waitsFor: undefined, pendingSince: Date.now() - SIGNATURE_PENDING_MAX_MS - 1 });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => pending());
+    await flushQueue(getToken);
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: SIGNATURE_LOST_MESSAGE });
+
+    await clearQueue();
+    resetBackoff();
+    await enqueue({ ...sign, waitsFor: undefined });
+    await flushQueue(getToken);
+    const [kept] = await listQueued();
+    expect(kept.failed).toBeUndefined();
+    expect(typeof kept.pendingSince).toBe('number');
+  });
+
+  it('retrying any link from /m/sync re-queues the whole chain (PNG, sign, generate)', async () => {
+    await enqueue({ ...png, failed: true, lastStatus: 413 });
+    await enqueue({ ...sign, failed: true, lastStatus: 409, pendingSince: 1, lastError: SIGNATURE_LOST_MESSAGE });
+    await enqueue({ ...generate, failed: true, lastStatus: 409, pendingSince: 1 });
+    expect(await retryQueued(sign.id)).toBe('reset');
+    const items = await listQueued();
+    expect(items.map((i) => [i.id, i.failed ?? false, i.pendingSince ?? null])).toEqual([
+      [png.id, false, null], [sign.id, false, null], [generate.id, false, null],
+    ]);
   });
 });

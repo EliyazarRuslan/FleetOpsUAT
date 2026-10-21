@@ -127,4 +127,30 @@ describe('sw-replay: offline voucher signing', () => {
     await swReplay.replay();
     expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: 'Not saved — that part of the voucher was signed and is locked' });
   });
+
+  it('caps SIGNATURE_PENDING: PNG set aside → sign + generate set aside; 24 h pending → set aside', async () => {
+    await enqueue({ ...png, failed: true, lastStatus: 413 }, { requestSync: false });
+    await enqueue(sign, { requestSync: false });
+    await enqueue(generate, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(409, { code: 'SIGNATURE_PENDING' }));
+    let { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const byId = Object.fromEntries((await listQueued()).map((i) => [i.id, i]));
+    expect(byId['sign-1']).toMatchObject({ failed: true, lastError: "The signature photo didn't upload — open the voucher and sign again" });
+    expect(byId['gen-1']).toMatchObject({ failed: true, lastError: "Waiting for a signature that didn't sync" });
+
+    await clearQueue();
+    await enqueue({ ...sign, waitsFor: undefined, pendingSince: Date.now() - 24 * 60 * 60 * 1000 - 1 }, { requestSync: false });
+    ({ swReplay } = await loadSwReplay());
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true });
+  });
+
+  it('another user’s unsent signature items are never sent by this session', async () => {
+    await enqueue({ ...sign, waitsFor: undefined, ownerId: 'someone-else' }, { requestSync: false });
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
