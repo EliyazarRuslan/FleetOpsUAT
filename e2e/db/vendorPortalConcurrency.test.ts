@@ -14,7 +14,7 @@ import {
   type FxReleased, type FxVendor,
 } from './fixtures';
 import {
-  actorOf, after, approveQuote, instanceCounts, items, jobQuotes, lines, processExists, quoteRow, revisionRows,
+  actorOf, after, approveInstance, approveQuote, instanceCounts, openInstanceId, items, jobQuotes, lines, processExists, quoteRow, revisionRows,
   round2, settle, type Line, type Outcome,
 } from './helpers';
 
@@ -57,9 +57,12 @@ describe.skipIf(!RUN)('vendor portal — real-DB concurrency', () => {
       const original = lines(100, 120, 80);
       await submitted(fx, original);
       const amended = lines(100, 150, 80);
+      // The approver opened revision 2's instance before the race; a stale approve must not land on the amend's new instance.
+      const seenInstance = await openInstanceId(fx.quotationId);
+      if (seenInstance == null) throw new Error('submit did not open an approval instance');
       const [am, ap] = await Promise.all([
         settle(after(amendDelay, () => amendQuote(actorOf(vendor), fx.quotationId, { lines: amended, expectedRevision: 2, idempotencyKey: randomUUID() }))),
-        after(approveDelay, () => approveQuote(fx.quotationId, staff)),
+        after(approveDelay, () => approveInstance(seenInstance, staff)),
       ]);
       noUnexpected(am);
       const amendWon = am.kind === 'ok';
@@ -75,7 +78,9 @@ describe.skipIf(!RUN)('vendor portal — real-DB concurrency', () => {
         expect(inst).toEqual({ pending: 1, total: 2 });
       } else {
         seen.add('approve-first');
-        expect(am).toMatchObject({ kind: 'expected', status: 409, message: MSG.decided });
+        // Overlapping → the race path says "just decided"; approve finished first → the status precheck says "can't be changed".
+        expect(am).toMatchObject({ kind: 'expected', status: 409 });
+        expect([MSG.decided, MSG.cantChange]).toContain((am as { message?: string }).message);
         expect(row).toMatchObject({ status: 'APPROVED', revision: 2 });
         expect(its.map((i) => i.unitPrice)).toEqual([100, 120, 80]); // exactly what the approver saw
         expect(inst.pending).toBe(0);

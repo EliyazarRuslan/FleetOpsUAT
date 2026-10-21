@@ -41,10 +41,16 @@ export async function openInstanceId(quotationId: number): Promise<number | null
   return inst?.id ?? null;
 }
 
+/** Approve a specific instance — the one the approver had open (My Approvals is instance-bound). */
+export function approveInstance(instanceId: number, staffUserId: number) {
+  return engine.approve({ instanceId, userId: staffUserId, roles: ['super_admin'], comment: 'E2E approve' });
+}
+
+/** Approve whatever instance is open right now (no race: callers decide sequentially). */
 export async function approveQuote(quotationId: number, staffUserId: number) {
   const id = await openInstanceId(quotationId);
   if (id == null) throw new Error(`no open instance for quotation ${quotationId}`);
-  return engine.approve({ instanceId: id, userId: staffUserId, roles: ['super_admin'], comment: 'E2E approve' });
+  return approveInstance(id, staffUserId);
 }
 
 type Row = Record<string, unknown>;
