@@ -69,7 +69,7 @@ describe('getVehicleCheckDetail', () => {
     expect(d.compare).toMatchObject({ newMarks: { minor: 0, major: 1 }, preExisting: 1, kmDriven: 412, fuelShortfallEighths: 2 });
     expect(d.voucher).toEqual({
       id: 42, voucherNo: 'VF-000042', voucherType: 'ccr-st-rental-commercial', status: 'SIGNED',
-      signatures: [{ slotKey: 'close-hirer', name: 'Tan', signedAt: '2026-10-20T03:05:00.000Z' }], pdfUrl: PDF, sentAt: null,
+      signatures: [{ slotKey: 'close-hirer', name: 'Tan', signedAt: '2026-10-20T03:05:00.000Z' }], pdfUrl: PDF, sentAt: null, sentTo: null,
     });
     expect(JSON.stringify(d.voucher)).not.toContain('sig.png');
     expect(m.readConditionDetail).toHaveBeenCalledTimes(2);

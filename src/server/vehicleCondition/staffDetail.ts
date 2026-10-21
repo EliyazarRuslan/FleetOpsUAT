@@ -47,6 +47,8 @@ export interface VehicleCheckDetail {
     signatures: SignatureSummary[];
     pdfUrl: string | null;
     sentAt: string | null;
+    /** Comma list of the customer-copy recipients. */
+    sentTo: string | null;
   } | null;
 }
 
@@ -68,7 +70,7 @@ export function parseSignatures(raw: unknown): SignatureSummary[] {
 
 async function readVoucher(pool: { request: () => sql.Request }, voucherId: number): Promise<VehicleCheckDetail['voucher']> {
   const r = rows(await pool.request().input('id', sql.Int, voucherId).query(
-    `SELECT id, voucher_type, status, signatures, pdf_url, sent_at FROM fc_vehicle_voucher_forms WHERE id = @id`,
+    `SELECT id, voucher_type, status, signatures, pdf_url, sent_at, sent_to FROM fc_vehicle_voucher_forms WHERE id = @id`,
   ))[0];
   if (!r) return null;
   const id = Number(r.id);
@@ -82,6 +84,7 @@ async function readVoucher(pool: { request: () => sql.Request }, voucherId: numb
     signatures: parseSignatures(r.signatures),
     pdfUrl: match && Number(match[1]) === id ? pdf : null,
     sentAt: iso(r.sent_at),
+    sentTo: strOrNull(r.sent_to),
   };
 }
 
