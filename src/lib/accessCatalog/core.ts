@@ -183,6 +183,10 @@ export const CORE_MODULES: AccessModule[] = [
   { module: 'vehicle-history', label: 'Vehicle History', group: 'core', navHref: '/vehicle-history', fields: [], actions: [
     { key: 'export', label: 'Export' },
   ]},
+  // Vehicle checks (src/app/api/vehicle-checks) — read-only admin search over
+  // mobile condition captures (check-out / check-in / checklist). Rows are
+  // written only by the mobile voucher flow, so no editable fields.
+  { module: 'vehicle-checks', label: 'Vehicle Checks', group: 'core', navHref: '/vehicle-checks', fields: [], actions: [] },
   // Breakdown Roster (src/app/api/breakdown-roster/*) — Main / Standby 2 /
   // Standby 3 per day, the duty-allowance rate card and the monthly payout.
   // Cells are edited as whole-day rows, so writes are actions, not fields.

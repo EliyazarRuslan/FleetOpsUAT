@@ -1,8 +1,8 @@
 // Vehicle checks (admin web page, spec §6.10) — access-control constants.
 //
-// Not yet in the Access Control v2 catalog (Task 4.x adds it), so in v2 mode
-// only super_admin or an explicit `role::vehicle-checks::__module__` grant
-// passes — deny-by-default. In legacy mode the allowlist below applies; it
+// In the Access Control v2 catalog (src/lib/accessCatalog/core.ts): v2 mode is
+// deny-by-default — super_admin or an explicit `role::vehicle-checks::__module__`
+// grant (seeded alongside vehicle-history). In legacy mode the allowlist below applies; it
 // mirrors Vehicle History (VEHICLE_HISTORY_ROLES), where condition entries
 // also surface: everyone who works a vehicle through its life, not field
 // roles (ccr / srt / driver) or finance.
