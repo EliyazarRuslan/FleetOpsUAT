@@ -14,7 +14,8 @@ export {
   lockSection, parseSectionLocks, upsertCondition, type ConditionCaller, type UpsertConditionContext,
 } from './store.write';
 export {
-  linkConditionPhoto, linkConditionPhotoAsStaff, linkPhoto, type LinkPhotoInput, type LinkPhotoResult, type PhotoAccess,
+  getConditionPhotoContext, linkConditionPhoto, linkConditionPhotoAsStaff, linkPhoto,
+  type ConditionPhotoContext, type LinkPhotoInput, type LinkPhotoResult, type PhotoAccess,
 } from './store.photos';
 export { auditCondition, type ConditionAuditEvent, type ConditionAuditRef } from './audit';
 export { PLATE_NORM_SQL, normalizePlate } from './rows';

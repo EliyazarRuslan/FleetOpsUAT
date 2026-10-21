@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
@@ -15,6 +14,8 @@ import {
   isVideoMime,
   mimeForExtension,
 } from '@/lib/mediaKind';
+import { handleConditionPhoto, isConditionCategory } from './conditionUpload';
+import { isSafeId, storageKeyFor } from './storageKey';
 
 /**
  * POST /api/mobile/photos  (multipart/form-data)
@@ -40,6 +41,8 @@ import {
  *     creating a second file) and every DB insert below is guarded on the
  *     resulting url, so a replay adds no second row. Without it the endpoint
  *     behaves as before — a random filename, and nothing to dedupe on.
+ *   - `category`       (optional) `vehicle-condition` routes the upload to the
+ *     stamped condition-photo path (see `conditionUpload.ts`).
  *
  * TRUST BOUNDARY: `clientPhotoId` is client-controlled and the `unlinked/`
  * buckets are shared by every mobile user, so the deterministic key is always
@@ -61,12 +64,6 @@ import {
 // client-side — the server can only cap bytes without a decoder).
 const ALLOWED_MIME = new Set<string>([...Object.keys(IMAGE_MIME_TO_EXT), ...Object.keys(VIDEO_MIME_TO_EXT)]);
 
-const SAFE_ID = /^[A-Za-z0-9_-]{1,120}$/;
-
-function isSafeId(value: string): boolean {
-  return SAFE_ID.test(value);
-}
-
 function extensionFor(mime: string): string {
   return extensionForMime(mime) ?? 'jpg';
 }
@@ -79,62 +76,6 @@ function resolveMime(file: File): string {
   const dot = (file.name || '').lastIndexOf('.');
   const fromName = dot >= 0 ? mimeForExtension(file.name.slice(dot + 1)) : null;
   return fromName ?? 'image/jpeg';
-}
-
-/**
- * Path-safe segment identifying the authenticated uploader.
- *
- * TRUST BOUNDARY. `clientPhotoId` is chosen by the client, and the
- * `unlinked/` buckets are shared by every mobile user, so a client-supplied
- * deterministic key must never be the WHOLE key: a guessed id would otherwise
- * let one runner's upload overwrite another's bytes, while the DB guards —
- * keyed on a different claim/report — still inserted a row pointing at the
- * swapped file. This segment is the server-controlled half that makes that
- * impossible, and it is applied as its own PATH SEGMENT rather than a
- * hyphen-joined prefix so the split stays unambiguous no matter what
- * characters a future id strategy (uuid, an SSO subject) puts in either half.
- *
- * `MobileUser.id` is a `cuid()` and so already safe-id shaped, but it is DB
- * data — anything unexpected is hashed rather than trusted into a filesystem
- * path. Deterministic either way, so a replay from the same user still
- * resolves to the same key, which is what keeps the upload idempotent.
- */
-function ownerSegment(userId: string): string {
-  return isSafeId(userId)
-    ? userId
-    : createHash('sha256').update(userId).digest('hex').slice(0, 32);
-}
-
-interface StorageKey {
-  /** App-relative path under `/uploads/` — owner-scoped by a subfolder. */
-  relativeKey: string;
-  /**
-   * SharePoint filename, set only for an owner-scoped key. SharePoint's
-   * layout is flat per category, so the subfolder cannot carry the owner
-   * there; it is hyphen-joined into the name instead. The ambiguity that
-   * costs is confined to SharePoint's own namespace — the app URL, the DB
-   * rows and the disk layout all keep the structural split.
-   */
-  sharePointFileName?: string;
-}
-
-/**
- * Where this upload's bytes go. With a `clientPhotoId` the key is
- * deterministic (so a replay overwrites rather than duplicates) and scoped by
- * {@link ownerSegment}; without one it stays a server-minted random name.
- */
-function storageKeyFor(
-  bucket: string,
-  ownerId: string,
-  clientPhotoId: string | null,
-  ext: string,
-): StorageKey {
-  if (!clientPhotoId) return { relativeKey: `${bucket}/${randomUUID()}.${ext}` };
-  const owner = ownerSegment(ownerId);
-  return {
-    relativeKey: `${bucket}/${owner}/${clientPhotoId}.${ext}`,
-    sharePointFileName: `${owner}-${clientPhotoId}.${ext}`,
-  };
 }
 
 /**
@@ -183,6 +124,7 @@ export async function POST(request: NextRequest) {
     }
 
     const mime = resolveMime(file);
+    if (isConditionCategory(form)) return await handleConditionPhoto({ form, file, mime, user });
     if (!ALLOWED_MIME.has(mime)) {
       return NextResponse.json({ success: false, error: `Unsupported file type: ${mime}` }, { status: 415 });
     }

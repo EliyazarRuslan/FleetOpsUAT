@@ -2,7 +2,7 @@
 // voucher row → condition row → photos. Idempotent by photo id (= the
 // client's clientPhotoId), so an offline replay of an already-linked photo is
 // a no-op even after the section locked or the voucher was signed.
-import { getPool, sql } from '@/lib/db';
+import { getPool, getReadPool, sql } from '@/lib/db';
 import { LIMITS } from '@/lib/vehicleCondition/schemas';
 import type { PhotoKind } from '@/lib/vehicleCondition/types';
 import { rows } from '@/server/vendorPortal/sqlRows';
@@ -151,4 +151,53 @@ async function insertPhoto(exec: Exec, p: LinkPhotoInput): Promise<void> {
     if (isUniqueViolation(error)) throw new ConditionError('ID_CONFLICT', MSG.idConflict);
     throw error;
   }
+}
+
+export interface ConditionPhotoContext {
+  vehicleNumber: string;
+  inspectorName: string | null;
+  locked: boolean;
+  voucherStatus: string;
+  gps: { status: string; lat: number | null; lng: number | null; accuracyM: number | null };
+  /** The photo id's existing link (an offline replay), or null. */
+  existing: { conditionId: string; url: string; originalUrl: string | null } | null;
+}
+
+const numOrNull = (v: unknown): number | null => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/**
+ * Upload pre-check (read pool, no locks — linkConditionPhoto re-verifies under
+ * locks). 404 when the condition is missing or its voucher is not the caller's.
+ */
+export async function getConditionPhotoContext(
+  mobileUserId: string, conditionId: string, photoId: string,
+): Promise<ConditionPhotoContext> {
+  if (!mobileUserId) throw new ConditionError('INVALID', MSG.owner);
+  const pool = await getReadPool();
+  if (!(await hasVehicleConditionSchema(pool))) throw new ConditionError('SCHEMA', MSG.schema);
+  const c = rows(await pool.request().input('id', sql.NVarChar(100), conditionId).query(
+    `SELECT c.vehicle_number, c.inspector_name, c.locked_at, c.gps_status, c.gps_lat, c.gps_lng, c.gps_accuracy_m,
+            v.status AS voucher_status, v.created_by_mobile_user
+     FROM fc_vehicle_conditions c JOIN fc_vehicle_voucher_forms v ON v.id = c.voucher_id
+     WHERE c.id = @id`,
+  ))[0];
+  if (!c || String(c.created_by_mobile_user ?? '') !== mobileUserId) throw new ConditionError('NOT_FOUND', MSG.notFound);
+  const p = rows(await pool.request().input('id', sql.NVarChar(100), photoId).query(
+    `SELECT condition_id, url, original_url FROM fc_vehicle_condition_photos WHERE id = @id`,
+  ))[0];
+  return {
+    vehicleNumber: String(c.vehicle_number ?? ''),
+    inspectorName: c.inspector_name == null ? null : String(c.inspector_name),
+    locked: c.locked_at != null,
+    voucherStatus: String(c.voucher_status),
+    gps: {
+      status: String(c.gps_status ?? ''),
+      lat: numOrNull(c.gps_lat),
+      lng: numOrNull(c.gps_lng),
+      accuracyM: numOrNull(c.gps_accuracy_m),
+    },
+    existing: p
+      ? { conditionId: String(p.condition_id), url: String(p.url), originalUrl: p.original_url == null ? null : String(p.original_url) }
+      : null,
+  };
 }
