@@ -83,6 +83,7 @@ function jsonReq(url: string, body: unknown, method = 'POST') {
   });
 }
 
+const OWN_SIG = '/uploads/breakdown-photos/unlinked/mu-1/sig-1.png';
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
 beforeEach(() => {
@@ -190,6 +191,12 @@ describe('GET /api/mobile/voucher-forms', () => {
 });
 
 describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
+  it('400 for an /uploads/ URL outside the caller’s own signature key prefix', async () => {
+    const res = await SIGN(jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/breakdown-photos/unlinked/mu-2/x.png' }), params('42'));
+    expect(res.status).toBe(400);
+    expect(m.addSignature).not.toHaveBeenCalled();
+  });
+
   it('400 when the URL is not an /uploads/ path', async () => {
     const res = await SIGN(
       jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: 'https://evil.example/x.png' }),
@@ -210,7 +217,7 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
   it('404 when the voucher belongs to another CCR', async () => {
     m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: DRAFT, createdByMobileUser: 'mu-2' });
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/a.png' }),
+      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(404);
@@ -219,7 +226,7 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
   it('400 when the store rejects the slot key', async () => {
     m.addSignature.mockRejectedValueOnce(new Error('Unknown signature slot: ghost'));
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'ghost', name: 'Tan', url: '/uploads/sig/a.png' }),
+      jsonReq('http://x/s', { slotKey: 'ghost', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(400);
@@ -229,7 +236,7 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
     const { SectionLockedError } = await import('@/server/vehicleVoucherForms/store');
     m.addSignature.mockRejectedValueOnce(new SectionLockedError(['open']));
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'open-hirer', name: 'Tan', url: '/uploads/sig/a.png' }),
+      jsonReq('http://x/s', { slotKey: 'open-hirer', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(409);
@@ -237,14 +244,14 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
   });
 
   it('passes the signer as the lock audit actor', async () => {
-    await SIGN(jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/a.png' }), params('42'));
+    await SIGN(jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }), params('42'));
     expect(m.addSignature).toHaveBeenCalledWith(42, expect.objectContaining({ slotKey: 'hirer' }), { mobileUserId: 'mu-1', name: 'CCR Tan' });
   });
 
   it('409 when the voucher is already signed', async () => {
     m.addSignature.mockResolvedValueOnce(null);
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/a.png' }),
+      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(409);
@@ -252,7 +259,7 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
 
   it('200 on a valid signature', async () => {
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/api/uploads/abc' }),
+      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(200);
@@ -269,6 +276,18 @@ describe('POST /api/mobile/voucher-forms/[id]/generate', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('SIGNATURE_REQUIRED');
     expect(m.renderVoucherPdf).not.toHaveBeenCalled();
+  });
+
+  it('a queued generate (awaitSignatures) answers 409 SIGNATURE_PENDING while signs are still syncing', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: { ...DRAFT, signatures: [] }, createdByMobileUser: 'mu-1' });
+    const res = await GENERATE(jsonReq('http://x/g', { awaitSignatures: true }), params('42'));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('SIGNATURE_PENDING');
+    expect(m.renderVoucherPdf).not.toHaveBeenCalled();
+  });
+
+  it('400 on an unknown generate body field', async () => {
+    expect((await GENERATE(jsonReq('http://x/g', { pdfUrl: '/x' }), params('42'))).status).toBe(400);
   });
 
   it('generates, finalizes and attaches when every required slot is signed', async () => {

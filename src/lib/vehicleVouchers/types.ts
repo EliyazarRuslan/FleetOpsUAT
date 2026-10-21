@@ -156,6 +156,8 @@ export interface VoucherSignature {
   /** Signature image (/api/uploads/… PNG from the signature pad). */
   url: string;
   signedAt: string;
+  /** Device-minted id of the signing intent — an offline replay of the same sign is a no-op. */
+  clientSignatureId?: string;
 }
 
 export type VoucherStatus = 'DRAFT' | 'SIGNED' | 'VOID';

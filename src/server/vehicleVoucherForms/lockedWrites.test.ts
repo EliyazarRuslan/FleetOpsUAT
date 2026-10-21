@@ -144,6 +144,25 @@ describe('addSignature — per-leg lock', () => {
     expect(m.calls.some((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms'))).toBe(false);
   });
 
+  it('replay of the same clientSignatureId ×3: one signature, no re-lock audit, even after the leg locked', async () => {
+    const input = { ...SIG('open-hirer'), clientSignatureId: '33333333-3333-4333-8333-333333333333' };
+    const first = await addSignature(7, input, ACTOR);
+    const again = [await addSignature(7, input, ACTOR), await addSignature(7, input, ACTOR)];
+    expect(first?.signatures).toHaveLength(1);
+    expect(first?.signatures[0].clientSignatureId).toBe(input.clientSignatureId);
+    expect(again.map((f) => f?.signatures.length)).toEqual([1, 1]);
+    expect(m.calls.filter((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms'))).toHaveLength(1);
+    expect(m.audit).toHaveBeenCalledTimes(1);
+  });
+
+  it('replay is idempotent on the pre-migration path too', async () => {
+    m.schema.mockResolvedValue(false);
+    const input = { ...SIG('open-hirer'), clientSignatureId: '44444444-4444-4444-8444-444444444444' };
+    await addSignature(7, input);
+    await addSignature(7, input);
+    expect(m.calls.filter((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms'))).toHaveLength(1);
+  });
+
   it('non-rental template locks its section when its required slot is signed', async () => {
     m.voucher = voucher({ voucher_type: 'spare-key-undertaking', form_data: '{}' });
     m.conds = [];

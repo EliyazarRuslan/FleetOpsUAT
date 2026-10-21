@@ -283,15 +283,25 @@ function withoutClaim(item) {
   return next;
 }
 
-/** Mirrors queue.ts's conflictReason: a signed (locked) voucher leg gets its own sync-screen line. */
-async function conflictReason(res) {
+/** Mirrors src/lib/offline/conflict409.ts — keep the two in step. */
+const RETRYABLE_409_CODES = ['SIGNATURE_PENDING'];
+const SECTION_LOCKED_QUEUE_MESSAGE = 'Not saved — that part of the voucher was signed and is locked';
+
+async function read409Body(res) {
   try {
-    const body = await res.json();
-    if (body && body.code === 'SECTION_LOCKED') return 'Not saved — that part of the voucher was signed and is locked';
+    const body = await res.clone().json();
+    return body && typeof body === 'object' ? body : {};
   } catch {
-    // no / non-JSON body — the generic line below
+    return {};
   }
-  return 'Conflict — changed elsewhere';
+}
+
+/** 'retry' (not yet — transient), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
+function classify409(item, body) {
+  const code = typeof body.code === 'string' ? body.code : '';
+  if (RETRYABLE_409_CODES.indexOf(code) !== -1) return { action: 'retry' };
+  if (!(item.conflictOn409 || item.url === '/api/mobile/detailing-reports')) return { action: 'drop' };
+  return { action: 'set-aside', message: code === 'SECTION_LOCKED' ? SECTION_LOCKED_QUEUE_MESSAGE : 'Conflict — changed elsewhere' };
 }
 
 function recordAttempt(item, status, error) {
@@ -433,8 +443,9 @@ async function replay() {
         break;
       }
 
-      if (res.status === 409 && (claimed.conflictOn409 || claimed.url === '/api/mobile/detailing-reports')) {
-        const conflictMessage = await conflictReason(res);
+      const verdict = res.status === 409 ? classify409(claimed, await read409Body(res)) : null;
+      if (verdict && verdict.action === 'set-aside') {
+        const conflictMessage = verdict.message;
         // Mirrors queue.ts's flushQueue: this item opted into optimistic-
         // concurrency semantics — a 409 means someone else changed the
         // record first, not "already applied". Set aside immediately, and
@@ -447,7 +458,7 @@ async function replay() {
             withoutClaim(Object.assign({}, recordAttempt(current, 409, conflictMessage), { failed: true })),
           ),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
-      } else if (res.ok || res.status === 409) {
+      } else if (res.ok || (verdict && verdict.action === 'drop')) {
         // `expectedClaimedUntil` here is the SAME identity check, expressed
         // through deleteItem's own stamp param since there is no `fn` to
         // wrap for a plain delete.
@@ -456,7 +467,7 @@ async function replay() {
           return false;
         });
         if (removed && claimed.scope) await appendDrainedScope(sessionDb, { ownerId, scope: claimed.scope });
-      } else if (isPermanentRejection(res.status)) {
+      } else if (isPermanentRejection(res.status) && !(verdict && verdict.action === 'retry')) {
         const retries = (claimed.retries || 0) + 1;
         const text = await res.text().catch(() => '');
         await updateItem(

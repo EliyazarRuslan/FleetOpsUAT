@@ -150,10 +150,21 @@ type Outcome = { url: string } | { queued: true } | { rejected: number };
  * Bounded by {@link PHOTO_TIMEOUT_MS} so a dead link can't hang the caller
  * forever.
  */
+export interface PhotoUploadOptions {
+  /**
+   * Caller-minted `clientPhotoId` per photo (same order as `photos`) instead
+   * of a fresh one — for a caller that must know the deterministic key (and
+   * queue id) a photo will have, e.g. an offline voucher signature whose sign
+   * call names its PNG by this id.
+   */
+  clientPhotoIds?: readonly string[];
+}
+
 export async function uploadOrQueuePhotosDetailed(
   photos: PickedPhoto[],
   token: string,
   fields?: Record<string, string>,
+  opts: PhotoUploadOptions = {},
 ): Promise<PhotoUploadResult> {
   if (photos.length === 0) return { urls: [], queued: 0, rejected: [] };
 
@@ -163,8 +174,8 @@ export async function uploadOrQueuePhotosDetailed(
   // everything up front, skip the network round-trips.
   if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     const parked = await Promise.all(
-      photos.map((p) => {
-        const clientPhotoId = genId();
+      photos.map((p, i) => {
+        const clientPhotoId = opts.clientPhotoIds?.[i] ?? genId();
         return queuePhoto(p, withPhotoId(fields, clientPhotoId), clientPhotoId, ownerId);
       }),
     );
@@ -184,13 +195,13 @@ export async function uploadOrQueuePhotosDetailed(
   // Concurrent uploads — serial round-trips made multi-photo submits slow on
   // mobile connections.
   const outcomes = await Promise.all(
-    photos.map(async (p): Promise<Outcome> => {
+    photos.map(async (p, i): Promise<Outcome> => {
       // Minted BEFORE the live attempt, not at queue time: an upload the
       // server actually applied but this phone recorded as failed (aborted
       // mid-response, tab killed, timeout) replays under this SAME id, so
       // the server recognises the repeat and dedupes it. See the endpoint's
       // `clientPhotoId` handling in `src/app/api/mobile/photos/route.ts`.
-      const clientPhotoId = genId();
+      const clientPhotoId = opts.clientPhotoIds?.[i] ?? genId();
       const sentFields = withPhotoId(fields, clientPhotoId);
       try {
         // FormData construction lives inside this try too: an unexpected

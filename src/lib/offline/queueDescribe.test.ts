@@ -263,3 +263,13 @@ describe('queuedAssignmentKeys', () => {
     expect([...keys]).toEqual(['J9']);
   });
 });
+
+describe('describeQueuedItem — offline voucher signing', () => {
+  it('labels signs and issue with their voucher', () => {
+    const base = { method: 'POST', body: {}, createdAt: 1 };
+    expect(describeQueuedItem({ ...base, id: 'a', url: '/api/mobile/voucher-forms/42/sign', kind: 'voucher-sign' }))
+      .toEqual({ label: 'Voucher signature', target: 'voucher 42' });
+    expect(describeQueuedItem({ ...base, id: 'b', url: '/api/mobile/voucher-forms/42/generate', kind: 'voucher-generate' }))
+      .toEqual({ label: 'Issue voucher', target: 'voucher 42' });
+  });
+});

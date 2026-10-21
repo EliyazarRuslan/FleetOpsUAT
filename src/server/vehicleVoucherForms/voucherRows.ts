@@ -99,6 +99,7 @@ export function parseSignatures(raw: unknown): VoucherSignature[] {
         name: typeof e.name === 'string' ? e.name : '',
         url: e.url,
         signedAt: typeof e.signedAt === 'string' ? e.signedAt : '',
+        ...(typeof e.clientSignatureId === 'string' ? { clientSignatureId: e.clientSignatureId } : {}),
       }];
     });
   } catch {

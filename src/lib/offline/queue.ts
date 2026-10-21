@@ -79,6 +79,9 @@ import { currentOwnerId, ownerFromToken } from '@/lib/mobile/sessionOwner';
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
 import { requestBackgroundSync } from './backgroundSync';
 import { clearStableClientId } from './clientId';
+import { classify409, read409Body } from './conflict409';
+
+export { SECTION_LOCKED_QUEUE_MESSAGE } from './conflict409';
 
 const DB_NAME = 'fleetops-offline';
 const DB_VERSION = 1;
@@ -903,20 +906,6 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
   return { method: item.method, headers, body, signal };
 }
 
-/** The sync-screen line for a set-aside 409 — specific for a signed (locked) voucher leg. Mirrored in sw-replay.js. */
-export const SECTION_LOCKED_QUEUE_MESSAGE = 'Not saved — that part of the voucher was signed and is locked';
-
-/** `lastError` for a conflictOn409 item set aside on a 409: reads the body's `code` (never throws). */
-async function conflictReason(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { code?: unknown } | null;
-    if (body?.code === 'SECTION_LOCKED') return SECTION_LOCKED_QUEUE_MESSAGE;
-  } catch {
-    // no / non-JSON body — the generic line below
-  }
-  return 'Conflict — changed elsewhere';
-}
-
 /** Copy of `item` with the outcome of one replay attempt recorded (for the sync screen). */
 function withAttempt(item: QueuedItem, status: number, error: string): QueuedItem {
   return {
@@ -1056,8 +1045,12 @@ export async function flushQueue(
       break;
     }
 
-    if (response.status === 409 && (claimed.conflictOn409 || claimed.url === '/api/mobile/detailing-reports')) {
-      const conflictMessage = await conflictReason(response);
+    // A 409 is read once (from a clone) and classified — see conflict409.ts:
+    // SIGNATURE_PENDING is "not yet" (falls through to the transient branch),
+    // a conflictOn409 item is set aside, anything else is server-side dedupe.
+    const verdict = response.status === 409 ? classify409(claimed, await read409Body(response)) : null;
+    if (verdict?.action === 'set-aside') {
+      const conflictMessage = verdict.message;
       // This item opted into optimistic-concurrency semantics: a 409 means
       // someone else changed the record first, NOT "already applied, safe
       // to drop". Set aside immediately (no bounded-retry budget — retrying
@@ -1075,7 +1068,7 @@ export async function flushQueue(
         return false;
       });
       if (wrote) failed += 1;
-    } else if (response.ok || response.status === 409) {
+    } else if (response.ok || verdict?.action === 'drop') {
       // 2xx, or server-side dedupe (409) — the record exists; safe to drop.
       try {
         // `expectedClaimedUntil` here is the SAME `guardStamp` identity
@@ -1096,7 +1089,7 @@ export async function flushQueue(
         // just gets resent next time, which the server dedupes harmlessly.
         console.error('[offline queue] failed to remove sent item', claimed.id, err);
       }
-    } else if (isPermanentRejection(response.status)) {
+    } else if (isPermanentRejection(response.status) && verdict?.action !== 'retry') {
       // Permanent client-side rejection: retry a bounded number of times,
       // then set aside so a stale token / invalid record isn't hammered forever.
       const retries = (claimed.retries ?? 0) + 1;
@@ -1122,7 +1115,7 @@ export async function flushQueue(
       ).catch(recordAttempt);
       if (wrote) failed += 1;
     } else {
-      // 5xx / 429 — transient server error, keep for the next pass
+      // 5xx / 429 / a "not yet" 409 — transient, keep for the next pass
       // uncounted. Escalates the in-memory backoff on EVERY transient
       // outcome, independent of whether the record below gets re-put.
       noteTransientFailure(claimed.id, Date.now());

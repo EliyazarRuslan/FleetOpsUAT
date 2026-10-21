@@ -26,8 +26,7 @@ import {
   type SectionLocks,
 } from '@/lib/vehicleVouchers/sectionLocks';
 import type { VehicleVoucherForm, VoucherFormData, VoucherSignature, VoucherStatus } from '@/lib/vehicleVouchers/types';
-import { logAudit } from '@/server/audit';
-import { auditCondition } from '@/server/vehicleCondition/audit';
+import { auditLocks, type LockedCondition, type SignatureActor } from './lockAudit';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { lockSection, parseSectionLocks } from '@/server/vehicleCondition/store.write';
 import { inConditionTransaction, txExec, type Exec } from '@/server/vehicleCondition/txn';
@@ -48,12 +47,11 @@ export interface AddSignatureInput {
   name: string;
   url: string;
   signedAt?: string;
+  /** Offline idempotency: a sign whose id is already on the voucher returns it unchanged. */
+  clientSignatureId?: string;
 }
 
-export interface SignatureActor {
-  mobileUserId: string;
-  name: string;
-}
+export type { SignatureActor } from './lockAudit';
 
 function mergeSignature(existing: readonly VoucherSignature[], input: AddSignatureInput): VoucherSignature[] {
   const signature: VoucherSignature = {
@@ -61,8 +59,14 @@ function mergeSignature(existing: readonly VoucherSignature[], input: AddSignatu
     name: input.name,
     url: input.url,
     signedAt: input.signedAt ?? new Date().toISOString(),
+    ...(input.clientSignatureId ? { clientSignatureId: input.clientSignatureId } : {}),
   };
   return [...existing.filter((s) => s.slotKey !== input.slotKey), signature];
+}
+
+/** A replay of a sign that already landed (same clientSignatureId) — answered with the voucher as it is. */
+function isReplay(form: VehicleVoucherForm, input: AddSignatureInput): boolean {
+  return Boolean(input.clientSignatureId) && form.signatures.some((s) => s.clientSignatureId === input.clientSignatureId);
 }
 
 function templateFor(form: VehicleVoucherForm) {
@@ -113,6 +117,7 @@ async function addSignatureLegacy(id: number, input: AddSignatureInput): Promise
   const row = read.recordset[0];
   if (!row) return null;
   const form = mapRow(row);
+  if (isReplay(form, input)) return form;
   if (form.status !== 'DRAFT') return null;
   assertSlot(form, input.slotKey);
 
@@ -143,13 +148,14 @@ async function lockVoucherRow(exec: Exec, id: number): Promise<VoucherRow | null
 interface SignOutcome {
   form: VehicleVoucherForm;
   newlyLocked: string[];
-  lockedConditions: { sectionKey: string; conditionId: string }[];
+  lockedConditions: LockedCondition[];
 }
 
 async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Promise<SignOutcome | null> {
   const row = await lockVoucherRow(exec, id);
   if (!row) return null;
   const form = mapRow(row);
+  if (isReplay(form, input)) return { form, newlyLocked: [], lockedConditions: [] };
   if (form.status !== 'DRAFT') return null;
   const sectionKey = assertSlot(form, input.slotKey);
   const locks: SectionLocks = parseSectionLocks(row.section_locks);
@@ -161,7 +167,7 @@ async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Pro
   const lockedAt = new Date().toISOString();
   const nextLocks: SectionLocks = { ...locks, ...Object.fromEntries(newlyLocked.map((k) => [k, lockedAt])) };
 
-  const lockedConditions: SignOutcome['lockedConditions'] = [];
+  const lockedConditions: LockedCondition[] = [];
   for (const key of newlyLocked) {
     if (await lockSection(exec(), id, key)) {
       lockedConditions.push({ sectionKey: key, conditionId: await conditionIdOf(exec, id, key) });
@@ -193,31 +199,6 @@ async function conditionIdOf(exec: Exec, voucherId: number, sectionKey: string):
       `SELECT id FROM fc_vehicle_conditions WHERE voucher_id = @voucher_id AND section_key = @section_key`,
     );
   return String(r.recordset[0]?.id ?? '');
-}
-
-/** After commit: one CONDITION_LOCK per locked condition row + one voucher-level row per locked leg. */
-function auditLocks(
-  voucherId: number,
-  sections: readonly string[],
-  conditions: SignOutcome['lockedConditions'],
-  actor: SignatureActor | null,
-): void {
-  for (const c of conditions) {
-    auditCondition('CONDITION_LOCK', actor, { conditionId: c.conditionId, voucherId, sectionKey: c.sectionKey });
-  }
-  for (const sectionKey of sections) {
-    void logAudit({
-      userId: 0,
-      userEmail: actor ? `mobile:${actor.mobileUserId}` : 'system',
-      userName: actor?.name ?? 'System',
-      action: 'UPDATE',
-      module: 'vehicle-vouchers',
-      recordTable: 'fc_vehicle_voucher_forms',
-      recordId: String(voucherId),
-      fieldName: 'VOUCHER_SECTION_LOCKED',
-      summary: `VOUCHER_SECTION_LOCKED voucher ${voucherId} section ${sectionKey}`,
-    }).catch((e) => console.error('[voucher-forms] audit VOUCHER_SECTION_LOCKED failed:', e));
-  }
 }
 
 /**

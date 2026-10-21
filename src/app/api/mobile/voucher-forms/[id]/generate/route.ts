@@ -9,7 +9,7 @@ import {
 import { renderVoucherPdf } from '@/server/vehicleVoucherForms/pdf';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { attachVoucherPdfToJob } from '@/server/vehicleVoucherForms/attach';
-import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { generateVoucherSchema, parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { putUpload } from '@/server/sharepoint/store';
 import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 
@@ -23,6 +23,11 @@ import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
  *
  * Idempotent: a voucher already SIGNED returns its existing pdfUrl, so an
  * offline replay of this call doesn't produce a second document.
+ *
+ * Body (optional): `{ awaitSignatures: true }` — sent by a generate queued
+ * offline behind its signs. A required signature still missing then answers
+ * 409 SIGNATURE_PENDING (retryable: the queue backs off and tries again once
+ * the signs have synced) instead of 400.
  */
 
 /** Attachments that aren't pictures — the column also carries voucher PDFs. */
@@ -59,6 +64,18 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid voucher id' }, { status: 400 });
     }
 
+    const raw = await request.text().catch(() => '');
+    let rawBody: unknown = {};
+    try {
+      rawBody = raw.trim() === '' ? {} : JSON.parse(raw);
+    } catch {
+      rawBody = null;
+    }
+    const body = generateVoucherSchema.safeParse(rawBody);
+    if (!body.success) {
+      return NextResponse.json({ success: false, error: 'Invalid request body' }, { status: 400 });
+    }
+
     const found = await getVoucherFormWithOwner(id);
     if (!found || found.createdByMobileUser !== mobileUser.id) {
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
@@ -89,6 +106,12 @@ export async function POST(
     const missing = template.sections.flatMap((section) =>
       section.signatures.filter((slot) => slot.required && !signedSlots.has(slot.key)),
     );
+    if (missing.length > 0 && body.data.awaitSignatures) {
+      return NextResponse.json(
+        { success: false, error: 'Waiting for signatures to sync', code: 'SIGNATURE_PENDING' },
+        { status: 409 },
+      );
+    }
     if (missing.length > 0) {
       return NextResponse.json(
         {

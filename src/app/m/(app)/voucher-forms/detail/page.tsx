@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
-import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
@@ -26,10 +25,12 @@ import {
   templateSignatureSlots,
   visibleSignatureSlots,
 } from '../_components/formHelpers';
-import { uploadSignature } from '../_components/signatureUpload';
 import { openVoucherPdf } from '../_components/openPdf';
 import VoucherGuide from '../_components/VoucherGuide';
 import SaveNoticeToast from '../_components/SaveNoticeToast';
+import GeneratedScreen from '../_components/GeneratedScreen';
+import { useVoucherSync } from '../_components/useVoucherSync';
+import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
 
 type SlotEntry = ReturnType<typeof visibleSignatureSlots>[number];
@@ -81,28 +82,19 @@ export default function VoucherFormEditorPage() {
   });
 
   const draft = useVoucherDraft(form, voucherId);
+  const sync = useVoucherSync(form, voucherId, refetch);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState('');
-  const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+  const [issued, setIssued] = useState<'generated' | 'queued' | null>(null);
 
   const template = form ? findVoucherTemplate(form.voucherType) : null;
   const readOnly = !draft.isDraft;
-
-  async function confirmSignature(slotKey: string, name: string, blob: Blob) {
-    const url = await uploadSignature(blob);
-    await mobileApi.post(`/api/mobile/voucher-forms/${voucherId}/sign`, { slotKey, name, url });
-    await refetch();
-  }
 
   async function generate() {
     setGenerating(true);
     setGenerateError('');
     try {
-      const result = await mobileApi.post<{ pdfUrl: string }>(
-        `/api/mobile/voucher-forms/${voucherId}/generate`,
-      );
-      setGeneratedUrl(result.pdfUrl);
-      await refetch();
+      setIssued((await sync.generate()).status);
     } catch (err) {
       setGenerateError(
         err instanceof MobileApiError ? err.message : 'Could not generate the voucher PDF.',
@@ -143,26 +135,32 @@ export default function VoucherFormEditorPage() {
     );
   }
 
-  if (generatedUrl) {
+  if (issued || sync.generateQueued) {
     return (
       <GeneratedScreen
         voucherNo={form.voucherNo}
         voucherId={form.id}
+        queued={issued !== 'generated' && !form.pdfUrl}
         onDone={() => router.push('/m/voucher-forms')}
       />
     );
   }
 
-  const gate = signatureGate(template, form.signatures);
-  const missing = missingSignatures(template, form.signatures);
+  // Signatures still syncing count as signed for staging, gating and locks.
+  const signatures = sync.signatures;
+  const view = { ...form, signatures };
+  const gate = signatureGate(template, signatures);
+  const missing = missingSignatures(template, signatures);
+  const signedLegs = new Set([...Object.keys(form.sectionLocks ?? {}), ...completedSignatureSections(template, signatures)]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
       <VoucherEditorHeader
         template={template}
-        form={form}
+        form={view}
         formData={draft.formData}
         isDraft={draft.isDraft}
+        waitingCount={sync.waiting}
         saving={draft.saving}
         savedFlash={draft.savedFlash}
         savedOffline={draft.savedOffline}
@@ -174,7 +172,7 @@ export default function VoucherFormEditorPage() {
 
         {draft.isDraft && (
           <VoucherGuide
-            workflow={voucherWorkflow(template, form.signatures, draft.formData, Boolean(form.pdfUrl))}
+            workflow={voucherWorkflow(template, signatures, draft.formData, Boolean(form.pdfUrl))}
             missing={missing}
             blank={blankRequiredFields(template, draft.formData)}
           />
@@ -194,19 +192,20 @@ export default function VoucherFormEditorPage() {
             data={draft.formData}
             onChange={draft.handleChange}
             onChangeMany={draft.handleChanges}
-            stage={sectionStage(section, template, form.signatures)}
+            stage={sectionStage(section, template, signatures)}
             delayMs={80 + i * 60}
             readOnly={readOnly}
-            locked={Boolean(form.sectionLocks && Object.hasOwn(form.sectionLocks, section.key))}
+            locked={signedLegs.has(section.key)}
           />
         ))}
 
         <SignaturesSection
           slots={gate.slots}
           signatureBySlot={gate.signatureBySlot}
+          pendingSlots={sync.pendingSlots}
           staffName={user?.fullName ?? ''}
           disabled={readOnly}
-          onConfirm={confirmSignature}
+          onConfirm={sync.confirmSignature}
         />
 
         <Footnotes notes={template.footnotes} />
@@ -234,12 +233,14 @@ export default function VoucherFormEditorPage() {
 function SignaturesSection({
   slots,
   signatureBySlot,
+  pendingSlots,
   staffName,
   disabled,
   onConfirm,
 }: {
   slots: SlotEntry[];
   signatureBySlot: Map<string, VoucherSignature>;
+  pendingSlots: ReadonlySet<string>;
   staffName: string;
   disabled: boolean;
   onConfirm: (slotKey: string, name: string, blob: Blob) => Promise<void>;
@@ -263,6 +264,7 @@ function SignaturesSection({
           slot={entry.slot}
           acknowledgement={entry.acknowledgement}
           signature={signatureBySlot.get(entry.slot.key)}
+          pending={pendingSlots.has(entry.slot.key)}
           defaultName={entry.slot.signer === 'STAFF' ? staffName : ''}
           disabled={disabled}
           onConfirm={(name, blob) => onConfirm(entry.slot.key, name, blob)}
@@ -282,53 +284,5 @@ function Footnotes({ notes }: { notes: string[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Post-generate confirmation — the CCR's proof the voucher is issued. */
-function GeneratedScreen({
-  voucherNo,
-  voucherId,
-  onDone,
-}: {
-  voucherNo: string;
-  voucherId: number;
-  onDone: () => void;
-}) {
-  const [pdfError, setPdfError] = useState('');
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[var(--color-surface)] p-6 text-center">
-      <span className="flex size-20 items-center justify-center rounded-full bg-[var(--color-primary)]">
-        <svg className="size-10 text-[var(--color-charcoal)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-        </svg>
-      </span>
-      <div>
-        <h1 className="text-lg font-semibold text-[var(--color-charcoal)]">Voucher generated</h1>
-        <p className="mt-1 text-mobile-support text-neutral-600">{voucherNo} is signed and issued.</p>
-      </div>
-      <div className="flex w-full max-w-xs flex-col gap-2">
-        {pdfError && (
-          <p role="alert" className="text-mobile-support text-[var(--color-danger)]">
-            {pdfError}
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            setPdfError('');
-            openVoucherPdf(voucherId).catch((err: unknown) => {
-              setPdfError(err instanceof MobileApiError ? err.message : 'Could not open the PDF.');
-            });
-          }}
-          className="interactive flex min-h-12 w-full items-center justify-center rounded-lg border border-[var(--color-primary)] bg-[var(--color-primary)] text-mobile-body font-semibold text-[var(--color-charcoal)]"
-        >
-          View PDF
-        </button>
-        <Button type="button" size="lg" variant="secondary" className="w-full" onClick={onDone}>
-          Done
-        </Button>
-      </div>
-    </div>
   );
 }

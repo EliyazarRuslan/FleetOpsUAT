@@ -36,11 +36,27 @@ export const updateVoucherSchema = z.object({
   mode: z.enum(['autosave', 'strict']).optional(),
 });
 
-export const signVoucherSchema = z.object({
-  slotKey: z.string().min(1).max(80),
-  name: z.string().min(1).max(200),
-  url: uploadPath,
-});
+/**
+ * A sign names its PNG either by `url` (live upload, must be the caller's own
+ * key) or by `signatureClientPhotoId` (the photo may still be in the offline
+ * queue — the server derives the URL itself). `clientSignatureId` makes a
+ * replay idempotent.
+ */
+export const signVoucherSchema = z
+  .object({
+    slotKey: z.string().min(1).max(80),
+    name: z.string().min(1).max(200),
+    url: uploadPath.optional(),
+    clientSignatureId: z.uuid().optional(),
+    signatureClientPhotoId: z.string().regex(/^[A-Za-z0-9_-]{1,120}$/, 'Invalid signature photo id').optional(),
+  })
+  .refine((b) => b.url !== undefined || b.signatureClientPhotoId !== undefined, {
+    message: 'A signature url or signatureClientPhotoId is required',
+    path: ['url'],
+  });
+
+/** Generate: a queued generate waits (409 SIGNATURE_PENDING) for signs still syncing instead of failing. */
+export const generateVoucherSchema = z.object({ awaitSignatures: z.boolean().optional() }).strict();
 
 /** Route params carry the id as a string; reject anything not a positive int. */
 export function parseVoucherId(raw: string): number | null {

@@ -15,7 +15,20 @@ interface VoucherEditorHeaderProps {
   savedFlash: boolean;
   /** Last autosave was parked in the offline queue rather than confirmed by the server. */
   savedOffline?: boolean;
+  /** Queued writes of this voucher (signs, PNGs, issue, drafts) still to sync. */
+  waitingCount?: number;
   onBack: () => void;
+}
+
+/** "Waiting to sync (n)" — offline signs/issue held on this phone. */
+function WaitingChip({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span role="status" className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-mobile-label font-semibold text-[var(--status-warning-fg)]">
+      <span aria-hidden className="size-2 rounded-full bg-[var(--color-warning)]" />
+      Waiting to sync ({count})
+    </span>
+  );
 }
 
 /** Autosave indicator — a dot + word in the shared vocabulary, blank once neither state applies. */
@@ -55,6 +68,7 @@ export default function VoucherEditorHeader({
   saving,
   savedFlash,
   savedOffline = false,
+  waitingCount = 0,
   onBack,
 }: VoucherEditorHeaderProps) {
   const jump = (key: string) => {
@@ -70,7 +84,8 @@ export default function VoucherEditorHeader({
           <p className="break-words text-mobile-support font-semibold text-[var(--color-charcoal)]">{template.title}</p>
           <p className="text-mobile-label tabular-nums text-neutral-600">{form.voucherNo}</p>
         </div>
-        {isDraft && <SaveState saving={saving} savedFlash={savedFlash} savedOffline={savedOffline} />}
+        <WaitingChip count={waitingCount} />
+        {isDraft && waitingCount === 0 && <SaveState saving={saving} savedFlash={savedFlash} savedOffline={savedOffline} />}
       </div>
 
       <nav aria-label="Voucher sections" className="scrollbar-none flex gap-2 overflow-x-auto px-3 pb-2 pt-2">

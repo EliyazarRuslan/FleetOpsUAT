@@ -4,15 +4,40 @@ import { addSignature, getVoucherFormWithOwner, SectionLockedError } from '@/ser
 import { SECTION_LOCKED_CODE } from '@/lib/vehicleVouchers/sectionLocks';
 import { ConditionError } from '@/server/vehicleCondition/errors';
 import { parseVoucherId, signVoucherSchema } from '@/server/vehicleVoucherForms/schemas';
+import { isOwnSignatureUrl, signatureStored, signatureUrlFor } from '@/server/vehicleVoucherForms/signatureFile';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/sign — attach one signature.
  *
- * Body: { slotKey, name, url } where `url` is the /uploads/ PNG the signature
- * pad already uploaded. Re-signing the same slot replaces it, so a customer
- * can redo a bad signature — until the slot's leg locks (all its required
- * slots signed), after which a re-sign is 409 SECTION_LOCKED.
+ * Body: { slotKey, name, clientSignatureId?, signatureClientPhotoId?, url? }.
+ * With `signatureClientPhotoId` (always sent by current clients, and the only
+ * handle a sign queued offline has) the server derives the PNG's URL from the
+ * caller's deterministic upload key and answers 409 SIGNATURE_PENDING —
+ * retryable, the offline queue backs off and retries — until that photo has
+ * landed. A bare `url` (live path) must sit under the caller's own key prefix.
+ * The same `clientSignatureId` replayed returns the voucher unchanged.
+ * Re-signing a slot replaces it until the slot's leg locks, after which it is
+ * 409 SECTION_LOCKED.
  */
+
+const fail = (error: string, status: number, extra: Record<string, unknown> = {}) =>
+  NextResponse.json({ success: false, error, ...extra }, { status });
+
+async function resolveSignatureUrl(
+  mobileUserId: string,
+  body: { url?: string; signatureClientPhotoId?: string },
+): Promise<{ url: string } | { error: NextResponse }> {
+  if (body.signatureClientPhotoId) {
+    const url = signatureUrlFor(mobileUserId, body.signatureClientPhotoId);
+    if (!(await signatureStored(url))) {
+      return { error: fail('The signature image has not synced yet', 409, { code: 'SIGNATURE_PENDING' }) };
+    }
+    return { url };
+  }
+  const url = body.url ?? '';
+  if (!isOwnSignatureUrl(mobileUserId, url)) return { error: fail('Signature URL is not your upload', 400) };
+  return { url };
+}
 
 export async function POST(
   request: NextRequest,
@@ -20,62 +45,41 @@ export async function POST(
 ): Promise<NextResponse> {
   try {
     const mobileUser = await getMobileUserFromRequest(request);
-    if (!mobileUser) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
+    if (!mobileUser) return fail('Unauthorized', 401);
 
     const id = parseVoucherId((await params).id);
-    if (id === null) {
-      return NextResponse.json({ success: false, error: 'Invalid voucher id' }, { status: 400 });
-    }
+    if (id === null) return fail('Invalid voucher id', 400);
 
-    const body = await request.json().catch(() => null);
-    const parsed = signVoucherSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: parsed.error.issues[0].message },
-        { status: 400 },
-      );
-    }
+    const parsed = signVoucherSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail(parsed.error.issues[0].message, 400);
 
     const found = await getVoucherFormWithOwner(id);
-    if (!found || found.createdByMobileUser !== mobileUser.id) {
-      return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
-    }
+    if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
 
+    const resolved = await resolveSignatureUrl(mobileUser.id, parsed.data);
+    if ('error' in resolved) return resolved.error;
+
+    const { slotKey, name, clientSignatureId } = parsed.data;
     let updated;
     try {
-      updated = await addSignature(id, parsed.data, { mobileUserId: mobileUser.id, name: mobileUser.fullName });
+      updated = await addSignature(
+        id,
+        { slotKey, name, url: resolved.url, ...(clientSignatureId ? { clientSignatureId } : {}) },
+        { mobileUserId: mobileUser.id, name: mobileUser.fullName },
+      );
     } catch (error) {
       if (error instanceof SectionLockedError) {
-        return NextResponse.json(
-          { success: false, error: error.message, code: SECTION_LOCKED_CODE, sections: error.sections },
-          { status: 409 },
-        );
+        return fail(error.message, 409, { code: SECTION_LOCKED_CODE, sections: error.sections });
       }
-      if (error instanceof ConditionError && error.code === 'BUSY') {
-        return NextResponse.json({ success: false, error: error.message, code: 'BUSY' }, { status: 503 });
-      }
+      if (error instanceof ConditionError && error.code === 'BUSY') return fail(error.message, 503, { code: 'BUSY' });
       // Unknown slot key / rejected URL — a client bug, not a server fault.
-      return NextResponse.json(
-        { success: false, error: error instanceof Error ? error.message : 'Invalid signature' },
-        { status: 400 },
-      );
+      return fail(error instanceof Error ? error.message : 'Invalid signature', 400);
     }
 
-    if (!updated) {
-      return NextResponse.json(
-        { success: false, error: 'Voucher is no longer editable', code: 'VOUCHER_LOCKED' },
-        { status: 409 },
-      );
-    }
-
+    if (!updated) return fail('Voucher is no longer editable', 409, { code: 'VOUCHER_LOCKED' });
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error('[voucher-form sign] failed:', error);
-    return NextResponse.json(
-      { success: false, error: 'Failed to sign voucher' },
-      { status: 500 },
-    );
+    return fail('Failed to sign voucher', 500);
   }
 }
