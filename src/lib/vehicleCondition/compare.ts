@@ -121,9 +121,10 @@ export function compareConditions({ baseline, current }: CompareInput): CompareR
  * Map a battery % to the printed EV_LEVELS scale ('<40%', '>50%', '>60%', '>70%', '>80%').
  * The paper scale has a gap between 40 and 50. Gap values go to the NEAREST
  * boundary (40 or 50), ties (exactly 45) to the LOWER bucket: 40-45 -> '<40%',
- * 46-50 -> '>50%'. Upper buckets are inclusive at their lower edge (60 -> '>60%').
+ * 46-50 -> '>50%'. NaN and negatives give the lowest bucket; >100 clamps to the top. Upper buckets are inclusive at their lower edge (60 -> '>60%').
  */
 export function evBucketFor(pct: number): string {
+  if (!Number.isFinite(pct)) return Number.isNaN(pct) || pct < 0 ? EV_LEVELS[0] : EV_LEVELS[4];
   if (pct >= 80) return EV_LEVELS[4];
   if (pct >= 70) return EV_LEVELS[3];
   if (pct >= 60) return EV_LEVELS[2];
@@ -132,5 +133,6 @@ export function evBucketFor(pct: number): string {
 }
 
 export function fuelLabelFor(eighths: number): string {
-  return FUEL_LEVELS[eighths];
+  const i = Number.isNaN(eighths) ? 0 : Math.min(8, Math.max(0, Math.round(eighths)));
+  return FUEL_LEVELS[i];
 }

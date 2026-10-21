@@ -16,7 +16,9 @@ const label = (statement: string) => statement.replace(/\s+/g, ' ').trim().slice
 
 async function main() {
   if (process.argv.includes('--print-tsql')) {
-    console.log(VEHICLE_CONDITION_DDL.map((s) => `${s}\nGO`).join('\n'));
+    console.log(
+      ['-- Run in SSMS with SQLCMD mode ON (Query > SQLCMD Mode)', ':on error exit', ...VEHICLE_CONDITION_DDL.map((s) => `${s}\nGO`)].join('\n'),
+    );
     return;
   }
   const { getPool } = await import('../src/lib/db');

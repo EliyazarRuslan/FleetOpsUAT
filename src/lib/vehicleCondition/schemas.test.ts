@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conditionInputSchema, markInputSchema, marksMissingPhotos, LIMITS } from './schemas';
+import { conditionInputSchema, markInputSchema, marksMissingPhotos, photoInputSchema, assertPhotoLimit, LIMITS } from './schemas';
 
 const U1 = '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b';
 const U2 = '4a3b9c2f-6b5e-4f70-9bac-1d2e3f4a5b6c';
@@ -80,6 +80,17 @@ describe('conditionInputSchema', () => {
     expect(conditionInputSchema.safeParse(cond({ gps: { ...gpsOk, accuracyM: 100001 } })).success).toBe(false);
     expect(conditionInputSchema.parse(cond({ gps: { ...gpsOk, lat: 1.12345678 } })).gps.lat).toBe(1.123457);
   });
+  it('accuracyM accepts floats and rounds', () => {
+    expect(conditionInputSchema.parse(cond({ gps: { ...gpsOk, accuracyM: 12.6 } })).gps.accuracyM).toBe(13);
+  });
+  it('energy null requires null fuel and battery', () => {
+    expect(conditionInputSchema.safeParse(cond({ energy: null, fuelEighths: 3 })).success).toBe(false);
+    expect(conditionInputSchema.safeParse(cond({ energy: null, fuelEighths: null, batteryPct: 5 })).success).toBe(false);
+    expect(conditionInputSchema.safeParse(cond({ energy: null, fuelEighths: null, batteryPct: null })).success).toBe(true);
+  });
+  it('remarks keep newlines but strip other controls', () => {
+    expect(conditionInputSchema.parse(cond({ remarks: 'a\nb\tc\u0000' })).remarks).toBe('a\nb c');
+  });
   it('capturedAt must be ISO datetime', () => {
     expect(conditionInputSchema.safeParse(cond({ capturedAt: 'yesterday' })).success).toBe(false);
   });
@@ -89,6 +100,35 @@ describe('conditionInputSchema', () => {
       mark({ id: `3f2b8c1e-5a4d-4e6f-8a9b-${String(i).padStart(12, '0')}` }));
     expect(conditionInputSchema.safeParse(cond({ marks: many })).success).toBe(false);
     expect(conditionInputSchema.safeParse(cond({ marks: many.slice(0, 60) })).success).toBe(true);
+  });
+});
+
+describe('markInputSchema strictness', () => {
+  it('rejects unknown keys', () => {
+    expect(markInputSchema.safeParse(mark({ zone: 'x' })).success).toBe(false);
+  });
+});
+
+describe('photoInputSchema', () => {
+  const photo = (o: Record<string, unknown> = {}) => ({ id: U1, conditionId: U2, kind: 'MARK', ...o });
+  it('accepts valid and optional fields', () => {
+    expect(photoInputSchema.safeParse(photo()).success).toBe(true);
+    expect(photoInputSchema.safeParse(photo({ markId: null, angle: 'front', takenAt: '2026-10-21T08:00:00Z' })).success).toBe(true);
+  });
+  it('rejects bad ids, kind, unknown keys, long angle, bad date', () => {
+    expect(photoInputSchema.safeParse(photo({ id: 'c232ab00-9414-11ec-b3c8-9e6bdeced846' })).success).toBe(false);
+    expect(photoInputSchema.safeParse(photo({ markId: 'x' })).success).toBe(false);
+    expect(photoInputSchema.safeParse(photo({ kind: 'VIDEO' })).success).toBe(false);
+    expect(photoInputSchema.safeParse(photo({ extra: 1 })).success).toBe(false);
+    expect(photoInputSchema.safeParse(photo({ angle: 'x'.repeat(31) })).success).toBe(false);
+    expect(photoInputSchema.safeParse(photo({ takenAt: 'soon' })).success).toBe(false);
+  });
+  it('strips control chars in angle', () => {
+    expect(photoInputSchema.parse(photo({ angle: ' a\nb ' })).angle).toBe('a b');
+  });
+  it('assertPhotoLimit', () => {
+    expect(() => assertPhotoLimit(LIMITS.MAX_PHOTOS)).not.toThrow();
+    expect(() => assertPhotoLimit(LIMITS.MAX_PHOTOS + 1)).toThrow();
   });
 });
 

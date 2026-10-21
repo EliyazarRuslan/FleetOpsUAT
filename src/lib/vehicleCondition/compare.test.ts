@@ -98,7 +98,21 @@ describe('evBucketFor', () => {
   });
 });
 
+describe('evBucketFor edge inputs', () => {
+  it('clamps NaN, negatives and >100', () => {
+    expect(evBucketFor(NaN)).toBe('<40%');
+    expect(evBucketFor(-5)).toBe('<40%');
+    expect(evBucketFor(150)).toBe('>80%');
+  });
+});
+
 describe('fuelLabelFor', () => {
+  it('clamps and rounds', () => {
+    expect(fuelLabelFor(-1)).toBe('E');
+    expect(fuelLabelFor(9)).toBe('F');
+    expect(fuelLabelFor(3.6)).toBe('1/2');
+    expect(fuelLabelFor(NaN)).toBe('E');
+  });
   it('maps eighths to labels', () => {
     expect(fuelLabelFor(0)).toBe('E');
     expect(fuelLabelFor(4)).toBe('1/2');

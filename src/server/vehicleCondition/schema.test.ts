@@ -64,9 +64,22 @@ describe('VEHICLE_CONDITION_DDL', () => {
   it('adds voucher columns and all indexes', () => {
     for (const c of ['agreement_no', 'customer_email', 'sent_at', 'sent_to', 'section_locks'])
       expect(find(`COL_LENGTH('fc_vehicle_voucher_forms', '${c}')`)).not.toBe('');
-    for (const i of ['IX_vc_vehicle_role', 'IX_vc_agreement', 'IX_vc_chassis', 'IX_vc_captured', 'IX_vcm_condition', 'IX_vcp_condition'])
+    for (const i of ['IX_vc_vehicle_role', 'IX_vc_agreement', 'IX_vc_chassis', 'IX_vc_captured', 'IX_vcm_condition', 'IX_vcp_condition', 'IX_vcp_mark'])
       expect(find(`CREATE INDEX ${i}`)).not.toBe('');
     expect(find('CREATE INDEX IX_vc_vehicle_role')).toContain('(vehicle_number, role, locked_at DESC)');
+  });
+});
+
+describe('index guards', () => {
+  it('every sys.indexes name check is scoped to its table', () => {
+    for (const s of VEHICLE_CONDITION_DDL.filter((x) => x.includes('sys.indexes')))
+      expect(s).toMatch(/name = 'IX_\w+' AND object_id = OBJECT_ID\('fc_vehicle_\w+'\)/);
+  });
+  it('the final statement is the IX_vcp_mark index, which readiness checks', async () => {
+    expect(VEHICLE_CONDITION_DDL[VEHICLE_CONDITION_DDL.length - 1]).toContain('CREATE INDEX IX_vcp_mark ON fc_vehicle_condition_photos (mark_id)');
+    const t = exec(1);
+    await hasVehicleConditionSchema(t.exec as never);
+    expect(String(t.query.mock.calls[0][0])).toMatch(/name = 'IX_vcp_mark'\s+AND object_id = OBJECT_ID\('fc_vehicle_condition_photos'\)/);
   });
 });
 

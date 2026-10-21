@@ -4,6 +4,7 @@ import { z } from 'zod';
 // GST_RATE is shared with the pure money helpers. Rounding is local: money.ts
 // rounds without noise-stripping, which mis-rounds half-cent values.
 import { GST_RATE } from '@/server/money';
+import { stripControlChars } from '@/lib/text/sanitize';
 
 export { GST_RATE };
 /** DB vocabulary of quotation_items.item_type (existing CHECK), stored lowercase. */
@@ -28,8 +29,8 @@ const money = z
   .max(9_999_999.99)
   .refine(twoDp, 'At most 2 decimal places');
 
-/** C0 / DEL / C1 control characters (incl. newlines) → spaces. */
-export const stripControlChars = (s: string): string => s.replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ');
+// Moved to @/lib/text/sanitize; re-exported so existing imports keep working.
+export { stripControlChars };
 
 export const vendorLineSchema = z.object({
   itemType: z.enum(LINE_TYPES),
@@ -45,7 +46,7 @@ export type VendorLine = z.infer<typeof vendorLineSchema>;
 /** Drafts may be incomplete: every field optional, but bounded. */
 export const vendorDraftLineSchema = z.object({
   itemType: z.enum(LINE_TYPES).optional(),
-  description: z.string().max(500).transform(stripControlChars).optional(),
+  description: z.string().max(500).transform((s) => stripControlChars(s)).optional(),
   quantity: z.number().finite().min(0).max(99_999).nullable().optional(),
   unitPrice: z.number().finite().min(0).max(9_999_999.99).nullable().optional(),
 });

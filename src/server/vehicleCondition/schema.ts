@@ -85,19 +85,24 @@ export const VEHICLE_CONDITION_DDL: readonly string[] = [
      CONSTRAINT FK_vcp_condition FOREIGN KEY (condition_id) REFERENCES fc_vehicle_conditions(id),
      CONSTRAINT FK_vcp_mark FOREIGN KEY (mark_id) REFERENCES fc_vehicle_condition_marks(id) ON DELETE NO ACTION
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_vehicle_role')
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_vehicle_role' AND object_id = OBJECT_ID('fc_vehicle_conditions'))
    CREATE INDEX IX_vc_vehicle_role ON fc_vehicle_conditions (vehicle_number, role, locked_at DESC)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_agreement')
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_agreement' AND object_id = OBJECT_ID('fc_vehicle_conditions'))
    CREATE INDEX IX_vc_agreement ON fc_vehicle_conditions (agreement_no)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_chassis')
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_chassis' AND object_id = OBJECT_ID('fc_vehicle_conditions'))
    CREATE INDEX IX_vc_chassis ON fc_vehicle_conditions (chassis_no)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_captured')
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_captured' AND object_id = OBJECT_ID('fc_vehicle_conditions'))
    CREATE INDEX IX_vc_captured ON fc_vehicle_conditions (captured_at)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vcm_condition')
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vcm_condition' AND object_id = OBJECT_ID('fc_vehicle_condition_marks'))
    CREATE INDEX IX_vcm_condition ON fc_vehicle_condition_marks (condition_id)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vcp_condition')
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vcp_condition' AND object_id = OBJECT_ID('fc_vehicle_condition_photos'))
    CREATE INDEX IX_vcp_condition ON fc_vehicle_condition_photos (condition_id)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vcp_mark' AND object_id = OBJECT_ID('fc_vehicle_condition_photos'))
+   CREATE INDEX IX_vcp_mark ON fc_vehicle_condition_photos (mark_id)`,
 ];
+
+/** The last statement's index: if it exists, the whole script ran (readiness check). */
+const LAST_INDEX = { name: 'IX_vcp_mark', table: 'fc_vehicle_condition_photos' } as const;
 
 let schemaReady = false;
 let warned = false;
@@ -117,6 +122,8 @@ export async function hasVehicleConditionSchema(executor: Executor): Promise<boo
        AND COL_LENGTH('fc_vehicle_voucher_forms', 'section_locks') IS NOT NULL
        AND EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_vehicle_role'
                    AND object_id = OBJECT_ID('fc_vehicle_conditions'))
+       AND EXISTS (SELECT 1 FROM sys.indexes WHERE name = '${LAST_INDEX.name}'
+                   AND object_id = OBJECT_ID('${LAST_INDEX.table}'))
       THEN 1 ELSE 0 END AS ready`);
   schemaReady = Number(r.recordset[0]?.ready ?? 0) === 1;
   if (!schemaReady && !warned) {
