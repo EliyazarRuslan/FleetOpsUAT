@@ -45,6 +45,9 @@ import {
   drawBrandMarkOn, embedBrandMark, formatStamp, plateY, renderPageNumbers, rightAlignedX, safeLine,
   type Fonts,
 } from '@/server/pdf/houseStyle';
+import type { ConditionDetailDto, ConditionDto } from '@/server/vehicleCondition/rows';
+import { renderConditionBlock } from './conditionBlock';
+import { buildConditionModel, type ConditionBlockModel } from './conditionModel';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
 const COL_GAP = 16;
@@ -226,6 +229,10 @@ interface Ctx {
   form: VehicleVoucherForm;
   /** Goldbell group mark for the masthead; null when the asset is missing. */
   logo: PDFImage | null;
+  /** Vehicle condition block per section key (empty map = no conditions). */
+  conditionModels: ReadonlyMap<string, ConditionBlockModel>;
+  /** Pre-embedded condition photos by url. */
+  conditionImages: ReadonlyMap<string, PDFImage>;
 }
 
 function drawBrandMark(
@@ -687,6 +694,14 @@ async function renderSection(
   }
   if (pending) renderFieldRow(ctx, [pending], section.key, false);
 
+  const condition = ctx.conditionModels.get(section.key);
+  if (condition) {
+    renderConditionBlock(ctx, condition, {
+      ensureSpace: (needed) => ensureSpace(ctx, needed),
+      images: ctx.conditionImages,
+    });
+  }
+
   if (section.acknowledgement) renderAcknowledgement(ctx, section.acknowledgement);
   await renderSignatures(ctx, section, loadImage);
   ctx.y -= 6;
@@ -778,6 +793,39 @@ function renderJobPhotos(
   }
 }
 
+/* ── Vehicle condition ─────────────────────────────────────────────────── */
+
+export interface VoucherPdfConditions {
+  /** The voucher's conditions (one per section key) with marks + photos. */
+  conditions?: readonly ConditionDetailDto[];
+  /** Baselines from OTHER vouchers (same-voucher baselines resolve from `conditions`). */
+  baselines?: readonly ConditionDto[];
+}
+
+function conditionModelsFor(opts: VoucherPdfConditions): Map<string, ConditionBlockModel> {
+  const conditions = opts.conditions ?? [];
+  const byId = new Map<string, ConditionDto>([...(opts.baselines ?? []), ...conditions].map((c) => [c.id, c]));
+  return new Map(conditions.map((c) => [
+    c.sectionKey,
+    buildConditionModel(c, c.baselineConditionId ? (byId.get(c.baselineConditionId) ?? null) : null),
+  ]));
+}
+
+/** Embed every condition photo the models will print, in parallel, before layout. */
+async function embedConditionPhotos(
+  doc: PDFDocument,
+  models: ReadonlyMap<string, ConditionBlockModel>,
+  loadImage: VoucherImageLoader,
+): Promise<Map<string, PDFImage>> {
+  const urls = [...new Set([...models.values()].flatMap((m) => m.photos.map((p) => p.url)))];
+  const settled = await Promise.all(urls.map(async (url) => {
+    const bytes = await loadImage(url).catch(() => null);
+    const image = bytes ? await embedImage(doc, bytes, 'condition photo') : null;
+    return image ? ([url, image] as const) : null;
+  }));
+  return new Map(settled.filter((e): e is readonly [string, PDFImage] => e !== null));
+}
+
 /* ── Footnotes ─────────────────────────────────────────────────────────── */
 
 function renderFootnotes(ctx: Ctx, footnotes: string[]): void {
@@ -844,12 +892,18 @@ export async function defaultVoucherImageLoader(url: string): Promise<Buffer | n
  * `jobPhotoUrls` are the linked detailing job's photos (`photo_urls`), printed
  * as a contact sheet after the template's own sections. Callers pass them in —
  * the renderer never touches the database.
+ *
+ * `conditionOpts.conditions` adds a "Vehicle condition" block after the fields
+ * of each section that has one (before its acknowledgement and signatures).
+ * Without conditions the output is byte-identical to the pre-condition
+ * renderer (pdf.golden.test.ts).
  */
 export async function renderVoucherPdf(
   form: VehicleVoucherForm,
   template: VoucherTemplate,
   loadImage: VoucherImageLoader = defaultVoucherImageLoader,
   jobPhotoUrls: string[] = [],
+  conditionOpts: VoucherPdfConditions = {},
 ): Promise<Buffer> {
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
@@ -865,7 +919,8 @@ export async function renderVoucherPdf(
   // sequential (shared cursor/page state), so its awaits have to resolve from
   // these caches rather than serialising disk/network reads.
   const signatureUrls = [...new Set(form.signatures.map((s) => s.url))];
-  const [logo, signatureBytes, photos] = await Promise.all([
+  const conditionModels = conditionModelsFor(conditionOpts);
+  const [logo, signatureBytes, photos, conditionImages] = await Promise.all([
     embedBrandMark(doc, 'voucher-pdf'),
     Promise.all(
       signatureUrls.map(
@@ -873,6 +928,7 @@ export async function renderVoucherPdf(
       ),
     ),
     embedJobPhotos(doc, jobPhotoUrls, loadImage),
+    embedConditionPhotos(doc, conditionModels, loadImage),
   ]);
   const prefetched = new Map(signatureBytes);
   const cachedLoader: VoucherImageLoader = async (url) =>
@@ -880,7 +936,7 @@ export async function renderVoucherPdf(
 
   const first = doc.addPage([PAGE_W, PAGE_H]);
   const ctx: Ctx = {
-    doc, page: first, pages: [first], y: 0, fonts, template, form, logo,
+    doc, page: first, pages: [first], y: 0, fonts, template, form, logo, conditionModels, conditionImages,
   };
   drawHeader(ctx, false);
 

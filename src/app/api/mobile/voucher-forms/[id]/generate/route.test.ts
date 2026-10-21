@@ -1,0 +1,65 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const m = vi.hoisted(() => ({
+  user: vi.fn(),
+  found: vi.fn(),
+  render: vi.fn(),
+  conditions: vi.fn(),
+  finalize: vi.fn(),
+}));
+vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
+vi.mock('@/server/vehicleVoucherForms/store', () => ({
+  getVoucherFormWithOwner: m.found,
+  finalizeVoucher: m.finalize,
+  findTemplate: () => ({ id: 't', title: 'T', sections: [{ key: 's', signatures: [] }], footnotes: [] }),
+}));
+vi.mock('@/server/vehicleVoucherForms/pdf', () => ({ renderVoucherPdf: m.render }));
+vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: vi.fn() }));
+vi.mock('@/server/vehicleVoucherForms/attach', () => ({ attachVoucherPdfToJob: vi.fn() }));
+vi.mock('@/server/sharepoint/store', () => ({ putUpload: vi.fn(async (a: { relativeKey: string }) => ({ appUrl: `/uploads/${a.relativeKey}` })) }));
+vi.mock('@/server/detailingPhotos', () => ({ getDetailingJobPhotoUrls: vi.fn(async () => []) }));
+vi.mock('@/server/vehicleCondition/pdfConditions', () => ({ loadVoucherPdfConditions: m.conditions }));
+
+import { POST } from './route';
+
+const form = { id: 7, status: 'DRAFT', voucherType: 't', jobId: null, vehicleNumber: 'SNB1', signatures: [], pdfUrl: null };
+const call = () => POST(new NextRequest('http://x/api/mobile/voucher-forms/7/generate', { method: 'POST', body: '' }), {
+  params: Promise.resolve({ id: '7' }),
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.user.mockResolvedValue({ id: 'mu-1' });
+  m.found.mockResolvedValue({ form, createdByMobileUser: 'mu-1' });
+  m.render.mockResolvedValue(Buffer.from('%PDF'));
+  m.finalize.mockResolvedValue({ ...form, status: 'SIGNED' });
+});
+
+describe('POST generate — vehicle conditions', () => {
+  it('passes the loaded conditions to the renderer', async () => {
+    const loaded = { conditions: [{ id: 'c1' }], baselines: [] };
+    m.conditions.mockResolvedValue(loaded);
+    expect((await call()).status).toBe(200);
+    expect(m.conditions).toHaveBeenCalledWith(7, 'mu-1');
+    expect(m.render.mock.calls[0][4]).toBe(loaded);
+  });
+
+  it('passes an empty set when the loader has none (flag off / no schema)', async () => {
+    m.conditions.mockResolvedValue({});
+    await call();
+    expect(m.render.mock.calls[0][4]).toEqual({});
+  });
+
+  it('fails (5xx, retryable) rather than printing without conditions when they cannot be read', async () => {
+    m.conditions.mockRejectedValue(new Error('db down'));
+    expect((await call()).status).toBe(500);
+    expect(m.render).not.toHaveBeenCalled();
+  });
+
+  it('never loads conditions for someone else\'s voucher', async () => {
+    m.found.mockResolvedValue({ form, createdByMobileUser: 'mu-2' });
+    expect((await call()).status).toBe(404);
+    expect(m.conditions).not.toHaveBeenCalled();
+  });
+});

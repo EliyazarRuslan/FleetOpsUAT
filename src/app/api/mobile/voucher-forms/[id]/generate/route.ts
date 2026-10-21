@@ -12,6 +12,7 @@ import { attachVoucherPdfToJob } from '@/server/vehicleVoucherForms/attach';
 import { generateVoucherSchema, parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { putUpload } from '@/server/sharepoint/store';
 import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { loadVoucherPdfConditions } from '@/server/vehicleCondition/pdfConditions';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/generate
@@ -123,8 +124,13 @@ export async function POST(
       );
     }
 
-    const jobPhotoUrls = await jobPhotosFor(form.jobId);
-    const pdf = await renderVoucherPdf(form, template, loadUploadBytes, jobPhotoUrls);
+    // Conditions are part of the signed record: a load failure fails the
+    // generate (5xx → the offline queue retries) rather than printing without them.
+    const [jobPhotoUrls, conditions] = await Promise.all([
+      jobPhotosFor(form.jobId),
+      loadVoucherPdfConditions(form.id, mobileUser.id),
+    ]);
+    const pdf = await renderVoucherPdf(form, template, loadUploadBytes, jobPhotoUrls, conditions);
 
     const filename = `${randomUUID()}.pdf`;
     const relativeKey = `voucher-forms/${form.id}/${filename}`;
