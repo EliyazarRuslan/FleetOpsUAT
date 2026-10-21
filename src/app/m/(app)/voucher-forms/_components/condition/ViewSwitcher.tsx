@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, type KeyboardEvent } from 'react';
-import { cx } from './cx';
+import { cn } from '@/lib/utils';
 import { DIAGRAM_VIEWS, type DiagramView } from '@/lib/vehicleCondition/types';
 import { VIEW_LABEL } from './markModel';
 
@@ -55,7 +55,7 @@ export default function ViewSwitcher({ value, counts, onChange, panelId }: ViewS
             aria-controls={panelId}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(view)}
-            className={cx(
+            className={cn(
               'interactive relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0.5 text-mobile-label font-semibold transition-colors motion-reduce:transition-none',
               active
                 ? 'border border-[var(--color-warm-border)] bg-white text-charcoal shadow-[var(--shadow-card)]'
@@ -64,7 +64,7 @@ export default function ViewSwitcher({ value, counts, onChange, panelId }: ViewS
           >
             <span className="max-w-full truncate tracking-tight">{VIEW_LABEL[view]}</span>
             <span
-              className={cx(
+              className={cn(
                 'min-w-5 rounded-full px-1 font-mono text-3xs leading-4 tabular-nums',
                 n === 0 && 'text-neutral-400',
                 n > 0 && active && 'bg-charcoal text-white',

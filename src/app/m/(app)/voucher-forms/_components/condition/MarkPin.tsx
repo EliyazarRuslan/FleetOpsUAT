@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
-import { cx } from './cx';
+import { cn } from '@/lib/utils';
 import { PIN_TONE_CLASS, type PinTone } from './markModel';
 
 /** A press must travel this far before it becomes a drag — taps stay taps. */
@@ -101,7 +101,7 @@ export default function MarkPin(props: MarkPinProps) {
         props.onSelect(id);
       }}
       style={{ left: `${fx * 100}%`, top: `${fy * 100}%`, touchAction: 'none' }}
-      className={cx(
+      className={cn(
         'group absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full',
         'focus-visible:outline-none disabled:cursor-default',
         selected ? 'z-20' : 'z-10',
@@ -109,7 +109,7 @@ export default function MarkPin(props: MarkPinProps) {
       )}
     >
       <span
-        className={cx(
+        className={cn(
           'relative flex size-7 items-center justify-center rounded-full border-2 font-mono text-mobile-label font-bold tabular-nums',
           'shadow-[var(--shadow-raised)] transition-transform duration-150 motion-reduce:transition-none',
           'group-focus-visible:ring-2 group-focus-visible:ring-charcoal group-focus-visible:ring-offset-2',
@@ -128,7 +128,7 @@ export default function MarkPin(props: MarkPinProps) {
 
 function PinBadge({ className, path }: { className: string; path: string }) {
   return (
-    <span aria-hidden className={cx('absolute -right-1.5 -top-1.5 flex size-3.5 items-center justify-center rounded-full text-white ring-2 ring-white', className)}>
+    <span aria-hidden className={cn('absolute -right-1.5 -top-1.5 flex size-3.5 items-center justify-center rounded-full text-white ring-2 ring-white', className)}>
       <svg viewBox="0 0 24 24" className="size-2.5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
         <path d={path} />
       </svg>

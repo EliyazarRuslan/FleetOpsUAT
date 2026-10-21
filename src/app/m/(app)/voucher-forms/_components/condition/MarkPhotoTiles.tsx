@@ -1,6 +1,6 @@
 'use client';
 
-import { cx } from './cx';
+import { cn } from '@/lib/utils';
 import type { MarkPhoto, MarkPhotoState } from './useMarkPhotos';
 
 const STATE_WORD: Readonly<Record<MarkPhotoState, { label: string; className: string } | null>> = {
@@ -33,7 +33,7 @@ export default function MarkPhotoTiles({ photos, markNumber, disabled, onRemove 
             <img src={p.previewUrl} alt={`Damage at mark ${markNumber}, ${i + 1} of ${photos.length}`} className="size-full object-cover" />
             {word && (
               <span
-                className={cx(
+                className={cn(
                   'absolute inset-x-1 bottom-1 truncate rounded-full px-1.5 py-0.5 text-center text-3xs font-semibold',
                   word.className,
                   p.state === 'uploading' && 'animate-pulse motion-reduce:animate-none',

@@ -1,6 +1,6 @@
 'use client';
 
-import { cx } from './cx';
+import { cn } from '@/lib/utils';
 import { DAMAGE_LABEL, SEVERITY_LABEL, type MarkView } from './markModel';
 
 type BaselineStatus = 'PRE_EXISTING' | 'RESOLVED';
@@ -44,7 +44,7 @@ export default function PreExistingChoice({ mark, onChoose }: { mark: MarkView; 
               aria-pressed={on}
               data-autofocus={i === 0 ? true : undefined}
               onClick={() => onChoose(c.status)}
-              className={cx(
+              className={cn(
                 'interactive flex min-h-20 flex-col items-start justify-between gap-2 rounded-lg border-2 p-3 text-left transition-colors motion-reduce:transition-none',
                 on ? 'border-charcoal bg-charcoal text-white' : 'border-[var(--color-warm-border)] bg-white text-charcoal',
               )}
@@ -54,7 +54,7 @@ export default function PreExistingChoice({ mark, onChoose }: { mark: MarkView; 
               </svg>
               <span className="flex flex-col">
                 <span className="text-mobile-body font-semibold">{c.title}</span>
-                <span className={cx('text-mobile-label', on ? 'text-white/80' : 'text-neutral-600')}>{c.hint}</span>
+                <span className={cn('text-mobile-label', on ? 'text-white/80' : 'text-neutral-600')}>{c.hint}</span>
               </span>
             </button>
           );

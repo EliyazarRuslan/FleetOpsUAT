@@ -1,6 +1,6 @@
 'use client';
 
-import { cx } from './cx';
+import { cn } from '@/lib/utils';
 import type { DiagramType } from '@/lib/vehicleCondition/types';
 import { markSummary, PIN_TONE_CLASS, pinTone, VIEW_LABEL, type MarkView } from './markModel';
 
@@ -43,14 +43,14 @@ export default function MarkList({ diagramType, marks, numbers, selectedId, need
               aria-current={m.id === selectedId ? 'true' : undefined}
               aria-label={`${summary}${needsPhoto ? ' · Needs a photo' : ''} · ${VIEW_LABEL[m.view]} view`}
               onClick={() => onSelect(m.id)}
-              className={cx(
+              className={cn(
                 'interactive flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left disabled:cursor-default',
                 m.id === selectedId && 'bg-[var(--color-primary-50)]',
               )}
             >
               <span
                 aria-hidden
-                className={cx(
+                className={cn(
                   'flex size-7 shrink-0 items-center justify-center rounded-full border-2 font-mono text-mobile-label font-bold tabular-nums',
                   PIN_TONE_CLASS[tone],
                 )}
@@ -58,7 +58,7 @@ export default function MarkList({ diagramType, marks, numbers, selectedId, need
                 {num}
               </span>
               <span aria-hidden className="flex min-w-0 flex-1 flex-col">
-                <span className={cx('truncate text-mobile-support font-semibold text-charcoal', tone === 'resolved' && 'line-through decoration-neutral-400')}>
+                <span className={cn('truncate text-mobile-support font-semibold text-charcoal', tone === 'resolved' && 'line-through decoration-neutral-400')}>
                   {zone}
                 </span>
                 <span className="truncate text-mobile-label text-neutral-600">

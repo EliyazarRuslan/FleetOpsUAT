@@ -1,11 +1,11 @@
 'use client';
 
-import { cx } from './cx';
+import { cn } from '@/lib/utils';
 import { DAMAGE_TYPES, SEVERITIES, type DamageType, type Severity } from '@/lib/vehicleCondition/types';
 import { DAMAGE_LABEL, SEVERITY_LABEL } from './markModel';
 
 const chip = (on: boolean) =>
-  cx(
+  cn(
     'interactive min-h-11 rounded-full border px-3 text-mobile-support font-semibold transition-colors motion-reduce:transition-none',
     on
       ? 'border-charcoal bg-charcoal text-white'
@@ -56,13 +56,13 @@ export function SeverityToggle({ value, onChange, labelId }: { value: Severity; 
             role="radio"
             aria-checked={on}
             onClick={() => onChange(s)}
-            className={cx(
+            className={cn(
               'interactive flex min-h-14 flex-col items-start justify-center rounded-lg border-2 px-4 text-left transition-colors motion-reduce:transition-none',
               on ? SEVERITY_ON[s] : 'border-[var(--color-warm-border)] bg-white text-charcoal',
             )}
           >
             <span className="text-mobile-body font-semibold">{SEVERITY_LABEL[s]}</span>
-            <span className={cx('text-mobile-label', on ? 'opacity-90' : 'text-neutral-600')}>{SEVERITY_HINT[s]}</span>
+            <span className={cn('text-mobile-label', on ? 'opacity-90' : 'text-neutral-600')}>{SEVERITY_HINT[s]}</span>
           </button>
         );
       })}
@@ -79,7 +79,7 @@ export function NoteField({ id, value, max, onChange }: { id: string; value: str
         <label htmlFor={id} className="label-section text-neutral-600">
           Note <span className="font-normal normal-case tracking-normal text-neutral-500">(optional)</span>
         </label>
-        <span id={`${id}-count`} className={cx('font-mono text-mobile-label tabular-nums', left < 30 ? 'text-[var(--status-warning-fg)]' : 'text-neutral-500')}>
+        <span id={`${id}-count`} className={cn('font-mono text-mobile-label tabular-nums', left < 30 ? 'text-[var(--status-warning-fg)]' : 'text-neutral-500')}>
           {value.length}/{max}
         </span>
       </div>

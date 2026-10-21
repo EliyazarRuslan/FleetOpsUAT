@@ -7,7 +7,7 @@ import { normalizeConditionPhoto } from '@/lib/mobile/image';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import { LIMITS } from '@/lib/vehicleCondition/schemas';
 import type { DiagramType } from '@/lib/vehicleCondition/types';
-import { cx } from './cx';
+import { cn } from '@/lib/utils';
 import { DamageTypeChips, NoteField, SeverityToggle } from './MarkFields';
 import MarkPhotoTiles from './MarkPhotoTiles';
 import PreExistingChoice from './PreExistingChoice';
@@ -102,7 +102,7 @@ function MarkForm({ mark, number, photos, onAddPhotos, onRemovePhoto, onSave, on
           <p
             id={ids.photo}
             role={needsPhoto ? 'alert' : undefined}
-            className={cx(
+            className={cn(
               'text-mobile-label',
               needsPhoto ? 'rounded-md bg-[var(--status-danger-bg)] px-2 py-1.5 font-semibold text-[var(--status-danger-fg)]' : 'text-neutral-600',
             )}

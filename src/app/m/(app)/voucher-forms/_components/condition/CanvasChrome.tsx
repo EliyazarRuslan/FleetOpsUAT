@@ -1,6 +1,6 @@
 'use client';
 
-import { cx } from './cx';
+import { cn } from '@/lib/utils';
 import { MAX_SCALE, MIN_SCALE } from './viewport';
 import { PIN_TONE_CLASS, type PinTone } from './markModel';
 
@@ -64,7 +64,7 @@ export function PinLegend({ showBaseline }: { showBaseline: boolean }) {
     <ul aria-label="Pin colours" className="flex flex-wrap items-center gap-x-4 gap-y-1">
       {items.map((item) => (
         <li key={item.tone} className="flex items-center gap-1.5 text-mobile-label text-neutral-600">
-          <span aria-hidden className={cx('size-3 rounded-full border-2', PIN_TONE_CLASS[item.tone])} />
+          <span aria-hidden className={cn('size-3 rounded-full border-2', PIN_TONE_CLASS[item.tone])} />
           {item.label}
         </li>
       ))}
