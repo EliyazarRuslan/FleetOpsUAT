@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import type { LatestReading } from '@/server/vehicleReadings/latest';
+import { buildPrefill, platesFor, selectReading, validEmail, type PrefillInput, type PrefillJob } from './prefill';
+
+const r = (role: LatestReading['role'], checkpoint: LatestReading['checkpoint'], capturedAt: string, odometer = 100): LatestReading => ({
+  role, checkpoint, visitSeq: 1, odometer, energy: 'FUEL', fuelEighths: 4, batteryPct: null, capturedAt,
+});
+
+const JOB: PrefillJob = {
+  vehicleNumber: 'SNB4821K', vehicleModel: 'Toyota Hiace',
+  replacementVehicle: 'GBL1234A', replacementVehicleModel: 'Old snapshot model', userEmail: null,
+};
+
+const input = (over: Partial<PrefillInput> = {}): PrefillInput => ({
+  template: getVoucherTemplate('swop-commercial'),
+  voucherVehicleNumber: 'SNB4821K',
+  job: JOB,
+  fleet: new Map([
+    ['SNB4821K', { vehicleType: 'VAN', model: 'Hiace (fleet)' }],
+    ['GBL1234A', { vehicleType: 'SEDAN', model: 'Corolla Altis' }],
+  ]),
+  agreements: new Map([
+    ['SNB4821K', { agreementNo: 'AG-001', customerEmail: 'Ops@Acme.com' }],
+    ['GBL1234A', { agreementNo: 'AG-RPL', customerEmail: null }],
+  ]),
+  readings: [],
+  ...over,
+});
+
+describe('validEmail', () => {
+  it.each([
+    ['ops@acme.com', 'ops@acme.com'], [' Ops@Acme.COM ', 'ops@acme.com'],
+    ['not-an-email', null], ['a@b', null], ['', null], [null, null], ['x y@z.com', null],
+  ])('%s → %s', (raw, out) => expect(validEmail(raw)).toBe(out));
+});
+
+describe('selectReading', () => {
+  const all = [
+    r('USER', 'START', '2026-10-20T01:00:00Z', 1),
+    r('USER', 'COLLECTED', '2026-10-20T05:00:00Z', 2),
+    r('REPLACEMENT', 'START', '2026-10-20T01:00:00Z', 3),
+    r('REPLACEMENT', 'HANDOVER', '2026-10-20T02:00:00Z', 4),
+    r('REPLACEMENT', 'RETURN', '2026-10-20T06:00:00Z', 5),
+  ];
+  const km = (spec: Parameters<typeof selectReading>[0], list = all) => selectReading(spec, list)?.odometer ?? null;
+
+  it('CHECK_OUT replacement prefers HANDOVER, then START', () => {
+    expect(km({ role: 'CHECK_OUT', vehicle: 'REPLACEMENT' })).toBe(4);
+    expect(km({ role: 'CHECK_OUT', vehicle: 'REPLACEMENT' }, all.filter((x) => x.checkpoint !== 'HANDOVER'))).toBe(3);
+  });
+
+  it('CHECK_OUT primary prefers START, then COLLECTED', () => {
+    expect(km({ role: 'CHECK_OUT', vehicle: 'PRIMARY' })).toBe(1);
+    expect(km({ role: 'CHECK_OUT', vehicle: 'PRIMARY' }, all.filter((x) => x.checkpoint !== 'START'))).toBe(2);
+  });
+
+  it('CHECK_IN replacement takes RETURN only', () => {
+    expect(km({ role: 'CHECK_IN', vehicle: 'REPLACEMENT' })).toBe(5);
+    expect(km({ role: 'CHECK_IN', vehicle: 'REPLACEMENT' }, all.filter((x) => x.checkpoint !== 'RETURN'))).toBeNull();
+  });
+
+  it('CHECK_IN primary takes the newest customer-vehicle reading', () => {
+    expect(km({ role: 'CHECK_IN', vehicle: 'PRIMARY' })).toBe(2);
+  });
+
+  it('CHECKLIST primary behaves like CHECK_OUT', () => {
+    expect(km({ role: 'CHECKLIST', vehicle: 'PRIMARY' })).toBe(1);
+  });
+
+  it('null with no readings; strips role/visit from the result', () => {
+    expect(selectReading({ role: 'CHECK_OUT', vehicle: 'PRIMARY' }, [])).toBeNull();
+    expect(selectReading({ role: 'CHECK_OUT', vehicle: 'PRIMARY' }, all)).toEqual({
+      checkpoint: 'START', odometer: 1, energy: 'FUEL', fuelEighths: 4, batteryPct: null, capturedAt: '2026-10-20T01:00:00Z',
+    });
+  });
+});
+
+describe('buildPrefill', () => {
+  it('SWOP: customer section is the job vehicle, replacement section the replacement', () => {
+    const [cust, rpl] = buildPrefill(input());
+    expect(cust).toMatchObject({
+      sectionKey: 'customer-vehicle', role: 'CHECK_IN', vehicle: 'PRIMARY', vehicleNumber: 'SNB4821K',
+      vehicleModel: 'Toyota Hiace', diagramType: 'VAN', agreementNo: 'AG-001', customerEmail: 'ops@acme.com', chassisNo: null,
+    });
+    expect(rpl).toMatchObject({
+      sectionKey: 'replacement-vehicle', role: 'CHECK_OUT', vehicle: 'REPLACEMENT', vehicleNumber: 'GBL1234A',
+      vehicleModel: 'Corolla Altis', diagramType: 'CAR', agreementNo: 'AG-RPL',
+      // replacement agreement has no email → falls back to the primary agreement's customer
+      customerEmail: 'ops@acme.com',
+    });
+  });
+
+  it('job email wins over the agreement customer; an invalid job email is skipped', () => {
+    expect(buildPrefill(input({ job: { ...JOB, userEmail: 'Driver@Cust.sg' } }))[0].customerEmail).toBe('driver@cust.sg');
+    expect(buildPrefill(input({ job: { ...JOB, userEmail: 'n/a' } }))[0].customerEmail).toBe('ops@acme.com');
+  });
+
+  it('bad emails everywhere → null', () => {
+    const agreements = new Map([['SNB4821K', { agreementNo: 'AG-001', customerEmail: 'nope' }]]);
+    expect(buildPrefill(input({ job: { ...JOB, userEmail: 'x' }, agreements }))[0].customerEmail).toBeNull();
+  });
+
+  it('no agreement → null agreement and email', () => {
+    const [cust] = buildPrefill(input({ agreements: new Map() }));
+    expect(cust.agreementNo).toBeNull();
+    expect(cust.customerEmail).toBeNull();
+  });
+
+  it('no job: primary falls back to the voucher plate and fleet model; replacement is empty', () => {
+    const [cust, rpl] = buildPrefill(input({ job: null }));
+    expect(cust).toMatchObject({ vehicleNumber: 'SNB4821K', vehicleModel: 'Hiace (fleet)', diagramType: 'VAN', readings: null });
+    expect(rpl).toMatchObject({ vehicleNumber: null, vehicleModel: null, agreementNo: null });
+    // no fleet row for the (absent) replacement → class fallback (commercial → van)
+    expect(rpl.diagramType).toBe('VAN');
+  });
+
+  it('unknown vehicle type uses the template class', () => {
+    const fleet = new Map([['SNB4821K', { vehicleType: '#N/A', model: null }]]);
+    const t = getVoucherTemplate('ccr-st-rental-passenger');
+    const out = buildPrefill(input({ template: t, fleet }));
+    expect(out.map((s) => [s.sectionKey, s.diagramType])).toEqual([['open', 'CAR'], ['close', 'CAR']]);
+  });
+
+  it('spare key has no condition sections', () => {
+    expect(buildPrefill(input({ template: getVoucherTemplate('spare-key-undertaking') }))).toEqual([]);
+  });
+
+  it('attaches the selected reading per section', () => {
+    const readings = [r('USER', 'START', '2026-10-20T01:00:00Z', 50000), r('REPLACEMENT', 'HANDOVER', '2026-10-20T02:00:00Z', 4100)];
+    const [cust, rpl] = buildPrefill(input({ readings }));
+    expect(cust.readings?.odometer).toBe(50000);
+    expect(rpl.readings?.odometer).toBe(4100);
+  });
+});
+
+describe('platesFor', () => {
+  it('primary plus replacement only when a section needs it', () => {
+    expect(platesFor(getVoucherTemplate('swop-commercial'), null, JOB)).toEqual(['SNB4821K', 'GBL1234A']);
+    expect(platesFor(getVoucherTemplate('ccr-st-rental-commercial'), null, JOB)).toEqual(['SNB4821K']);
+    expect(platesFor(getVoucherTemplate('ccr-st-rental-commercial'), ' snb1k ', null)).toEqual(['SNB1K']);
+    expect(platesFor(getVoucherTemplate('ccr-st-rental-commercial'), null, null)).toEqual([]);
+  });
+});
