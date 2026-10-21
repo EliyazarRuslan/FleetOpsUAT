@@ -1,6 +1,7 @@
 import { ownerFromToken } from './sessionOwner';
 import { enqueue, isPermanentRejection } from '@/lib/offline/queue';
 import { genId } from '@/lib/mobile/client';
+import { postPhotoWithPendingRetry } from './photoPost';
 
 export interface PickedPhoto {
   /** Resized image (JPEG) or the captured video as-is, wrapped as a File. */
@@ -13,11 +14,8 @@ export interface PickedPhoto {
   durationSec?: number;
 }
 
-/**
- * Photo/video POSTs get a generous ceiling — clips can be large — but never
- * hang forever.
- */
-const PHOTO_TIMEOUT_MS = 90_000;
+// Photo/video POSTs get a generous ceiling (PHOTO_TIMEOUT_MS, photoPost.ts) —
+// clips can be large — but never hang forever.
 
 /**
  * True for a fetch-level network failure (offline mid-request, DNS failure,
@@ -147,7 +145,7 @@ type Outcome = { url: string } | { queued: true } | { rejected: number };
  *    survives a tab kill and surfaces on `/m/sync` under "Needs attention" for
  *    a human to retry or delete — never silently dropped.
  *
- * Bounded by {@link PHOTO_TIMEOUT_MS} so a dead link can't hang the caller
+ * Bounded by PHOTO_TIMEOUT_MS (photoPost.ts) so a dead link can't hang the caller
  * forever.
  */
 export interface PhotoUploadOptions {
@@ -219,16 +217,7 @@ export async function uploadOrQueuePhotosDetailed(
         // shouldQueue treats it as a network failure, so every photo would
         // silently queue forever instead of ever reaching the network. Fall
         // back to no timeout there rather than lose the upload path.
-        const signal =
-          typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-            ? AbortSignal.timeout(PHOTO_TIMEOUT_MS)
-            : undefined;
-        const res = await fetch('/api/mobile/photos', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: form,
-          signal,
-        });
+        const res = await postPhotoWithPendingRetry(form, token);
         if (!res.ok) {
           if (isRefused(res.status)) {
             console.error(

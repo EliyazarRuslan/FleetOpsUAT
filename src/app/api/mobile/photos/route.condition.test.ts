@@ -159,6 +159,16 @@ describe('POST /api/mobile/photos — vehicle-condition', () => {
     expect(m.link).not.toHaveBeenCalled();
   });
 
+  it('regression: a condition / mark not synced yet → 503 PENDING with Retry-After (the phone retries; nothing parked)', async () => {
+    m.getContext.mockRejectedValueOnce(new ConditionError('PENDING', 'not synced'));
+    const res = await POST(upload({}));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('Retry-After')).toBe('2');
+    expect(await res.json()).toMatchObject({ code: 'PENDING' });
+    m.link.mockRejectedValueOnce(new ConditionError('PENDING', 'mark not synced'));
+    expect((await POST(upload({ markId: MARK_ID }))).status).toBe(503);
+  });
+
   it('maps a store error raised under locks (lock race) to its status', async () => {
     m.link.mockRejectedValue(new ConditionError('SECTION_LOCKED', 'locked'));
     const res = await POST(upload({}));

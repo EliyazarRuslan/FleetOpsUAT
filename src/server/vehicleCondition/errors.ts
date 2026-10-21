@@ -11,7 +11,9 @@ export type ConditionErrorCode =
   | 'BUSY'
   | 'SCHEMA'
   | 'INVALID'
-  | 'LIMIT';
+  | 'LIMIT'
+  /** A photo names the caller's condition / mark before its autosave has landed — retry shortly. */
+  | 'PENDING';
 
 export type ConditionErrorStatus = 400 | 404 | 409 | 503;
 
@@ -25,6 +27,7 @@ const STATUS: Record<ConditionErrorCode, ConditionErrorStatus> = {
   SCHEMA: 503,
   INVALID: 400,
   LIMIT: 409,
+  PENDING: 503,
 };
 
 export class ConditionError extends Error {
@@ -53,4 +56,5 @@ export const MSG = {
   badUrl: 'Photo URL must be an /uploads/ path',
   badBaseline: 'Baseline must be a locked condition of the same vehicle, and baseline marks must belong to it',
   owner: 'A mobile user is required',
+  pending: 'The vehicle condition has not synced yet — the photo will retry',
 } as const;

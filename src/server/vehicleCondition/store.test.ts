@@ -80,8 +80,9 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
     const p = m.photos.get(String(i.id));
     return out(p ? [p] : []);
   }
-  if (q.includes('SELECT id FROM fc_vehicle_condition_marks WHERE id')) {
-    return out(m.marks.get(String(i.id))?.condition_id === i.condition_id ? [{ id: i.id }] : []);
+  if (q.includes('SELECT condition_id FROM fc_vehicle_condition_marks WHERE id')) {
+    const mk = m.marks.get(String(i.id));
+    return out(mk ? [{ condition_id: mk.condition_id }] : []);
   }
   if (q.includes('COUNT(*) AS n FROM fc_vehicle_condition_photos')) {
     return out([{ n: [...m.photos.values()].filter((p) => p.condition_id === i.condition_id).length }]);
@@ -406,11 +407,17 @@ describe('linkConditionPhoto', () => {
     expect(await err(linkConditionPhoto('u1', photo()))).toMatchObject({ code: 'LIMIT', status: 409 });
   });
 
-  it('404 for a foreign owner, unknown condition or a mark of another condition; 400 for a non-upload URL', async () => {
+  it('404 for a foreign owner or a mark of another condition; 400 for a non-upload URL', async () => {
     expect(await err(linkConditionPhoto('intruder', photo()))).toMatchObject({ code: 'NOT_FOUND' });
-    expect(await err(linkConditionPhoto('u1', photo({ conditionId: OTHER })))).toMatchObject({ code: 'NOT_FOUND' });
+    m.marks.set(MB, { id: MB, condition_id: OTHER });
     expect(await err(linkConditionPhoto('u1', photo({ markId: MB })))).toMatchObject({ code: 'NOT_FOUND' });
     expect(await err(linkConditionPhoto('u1', photo({ url: 'javascript:alert(1)' })))).toMatchObject({ code: 'INVALID', status: 400 });
+  });
+
+  it('regression: a condition / mark whose autosave has not landed yet is PENDING (503, retryable), not 404', async () => {
+    expect(await err(linkConditionPhoto('u1', photo({ conditionId: OTHER })))).toMatchObject({ code: 'PENDING', status: 503 });
+    expect(await err(linkConditionPhoto('u1', photo({ markId: MB })))).toMatchObject({ code: 'PENDING', status: 503 });
+    expect(await err(linkConditionPhotoAsStaff(photo({ conditionId: OTHER })))).toMatchObject({ code: 'NOT_FOUND' });
   });
 });
 

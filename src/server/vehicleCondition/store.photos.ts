@@ -47,7 +47,7 @@ export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput, acce
     throw new ConditionError('INVALID', MSG.badUrl);
   }
   const exec = txExec(tx);
-  const voucherId = await conditionVoucherId(exec, input.conditionId);
+  const voucherId = await conditionVoucherId(exec, input.conditionId, access);
   const voucherStatus = await lockVoucher(exec, voucherId, access.kind === 'MOBILE' ? access.mobileUserId : null);
   const locked = await lockCondition(exec, input.conditionId, voucherId);
 
@@ -82,11 +82,13 @@ export function linkConditionPhotoAsStaff(input: LinkPhotoInput): Promise<LinkPh
 }
 
 /** Unlocked PK read to learn which voucher to lock first (re-verified under the condition lock). */
-async function conditionVoucherId(exec: Exec, conditionId: string): Promise<number> {
+async function conditionVoucherId(exec: Exec, conditionId: string, access: PhotoAccess): Promise<number> {
   const r = rows(await exec().input('id', sql.NVarChar(100), conditionId).query(
     `SELECT voucher_id FROM fc_vehicle_conditions WHERE id = @id`,
   ))[0];
-  if (!r) throw new ConditionError('NOT_FOUND', MSG.notFound);
+  // Mobile: no such row yet — the condition's first autosave is still on its
+  // way (see getConditionPhotoContext). Staff never races an autosave: 404.
+  if (!r) throw access.kind === 'MOBILE' ? new ConditionError('PENDING', MSG.pending) : new ConditionError('NOT_FOUND', MSG.notFound);
   return Number(r.voucher_id);
 }
 
@@ -112,12 +114,18 @@ async function lockCondition(exec: Exec, conditionId: string, voucherId: number)
   return c.locked_at != null;
 }
 
+/**
+ * The mark is on this (already ownership-checked) condition. An unknown mark
+ * id = the mark was just drawn and the condition autosave carrying it has
+ * not landed yet (the photo uploads the moment it is picked) — PENDING (503,
+ * the phone retries). A mark of ANOTHER condition never will be → 404.
+ */
 async function assertMarkOnCondition(exec: Exec, markId: string, conditionId: string): Promise<void> {
   const r = rows(await exec()
     .input('id', sql.NVarChar(100), markId)
-    .input('condition_id', sql.NVarChar(100), conditionId)
-    .query(`SELECT id FROM fc_vehicle_condition_marks WHERE id = @id AND condition_id = @condition_id`));
-  if (r.length === 0) throw new ConditionError('NOT_FOUND', MSG.notFound);
+    .query(`SELECT condition_id FROM fc_vehicle_condition_marks WHERE id = @id`))[0];
+  if (!r) throw new ConditionError('PENDING', MSG.pending);
+  if (String(r.condition_id) !== conditionId) throw new ConditionError('NOT_FOUND', MSG.notFound);
 }
 
 /** The condition row lock serialises inserts per condition, so a plain count is exact. */
@@ -167,7 +175,10 @@ const numOrNull = (v: unknown): number | null => (v == null || !Number.isFinite(
 
 /**
  * Upload pre-check (read pool, no locks — linkConditionPhoto re-verifies under
- * locks). 404 when the condition is missing or its voucher is not the caller's.
+ * locks). 404 when the condition belongs to another CCR's voucher; PENDING
+ * (503, retryable) when no condition has this id YET — a photo picked for a
+ * freshly drawn mark races the condition's first autosave. Ids are client
+ * UUID v4s, so "unknown" vs "someone else's" reveals nothing guessable.
  */
 export async function getConditionPhotoContext(
   mobileUserId: string, conditionId: string, photoId: string,
@@ -181,7 +192,8 @@ export async function getConditionPhotoContext(
      FROM fc_vehicle_conditions c JOIN fc_vehicle_voucher_forms v ON v.id = c.voucher_id
      WHERE c.id = @id`,
   ))[0];
-  if (!c || String(c.created_by_mobile_user ?? '') !== mobileUserId) throw new ConditionError('NOT_FOUND', MSG.notFound);
+  if (!c) throw new ConditionError('PENDING', MSG.pending);
+  if (String(c.created_by_mobile_user ?? '') !== mobileUserId) throw new ConditionError('NOT_FOUND', MSG.notFound);
   const p = rows(await pool.request().input('id', sql.NVarChar(100), photoId).query(
     `SELECT condition_id, url, original_url FROM fc_vehicle_condition_photos WHERE id = @id`,
   ))[0];

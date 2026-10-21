@@ -40,10 +40,10 @@ describe('getConditionPhotoContext', () => {
     });
   });
 
-  it('404 for a foreign voucher or a missing condition', async () => {
+  it('404 for a foreign voucher; PENDING (503, retryable) for a condition not synced yet', async () => {
     await expect(getConditionPhotoContext('mu-2', 'c1', 'p1')).rejects.toMatchObject({ code: 'NOT_FOUND' });
     m.condition = null;
-    await expect(getConditionPhotoContext('mu-1', 'c1', 'p1')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(getConditionPhotoContext('mu-1', 'c1', 'p1')).rejects.toMatchObject({ code: 'PENDING', status: 503 });
   });
 
   it('reports an existing link (replay) and the lock', async () => {

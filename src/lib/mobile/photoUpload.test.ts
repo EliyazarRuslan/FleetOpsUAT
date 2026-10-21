@@ -245,6 +245,41 @@ describe('uploadOrQueuePhotos', () => {
     expect(consoleErrorSpy).toHaveBeenCalled();
   });
 
+  it('regression: a condition photo answered 503 PENDING (mark not synced yet) is retried live, not queued', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = () => new Response(JSON.stringify({ success: false, code: 'PENDING' }), { status: 503 });
+      const fetchMock = vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(pending())
+        .mockResolvedValueOnce(pending())
+        .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: '/uploads/vehicle-condition/c/u/p.jpg' }), { status: 201 }));
+      const run = uploadOrQueuePhotosDetailed([makePhoto()], 'token-1', { category: 'vehicle-condition' });
+      await vi.runAllTimersAsync();
+      const result = await run;
+      expect(result).toMatchObject({ urls: ['/uploads/vehicle-condition/c/u/p.jpg'], queued: 0, rejected: [] });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(enqueueMock).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('regression: still PENDING after the live retries → queued as transient (never refused)', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+        new Response(JSON.stringify({ success: false, code: 'PENDING' }), { status: 503 }));
+      const run = uploadOrQueuePhotosDetailed([makePhoto()], 'token-1', { category: 'vehicle-condition' });
+      await vi.runAllTimersAsync();
+      const result = await run;
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(result).toMatchObject({ urls: [], queued: 1, rejected: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('uploadOrQueuePhotos keeps its string[] contract', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ success: true, data: '/uploads/x.jpg' }), { status: 200 }),

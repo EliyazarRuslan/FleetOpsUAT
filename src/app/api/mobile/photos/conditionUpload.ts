@@ -100,8 +100,13 @@ async function storeBoth(
   return { url: stamped.appUrl, originalUrl: original.appUrl };
 }
 
+/** Retry-After for PENDING: the editor's autosave debounce is ~1.2 s. */
+export const PENDING_RETRY_AFTER_S = 2;
+
 function conditionErrorResponse(error: ConditionError): NextResponse {
-  return fail(error.status, error.message, error.code);
+  const res = fail(error.status, error.message, error.code);
+  if (error.code === 'PENDING') res.headers.set('Retry-After', String(PENDING_RETRY_AFTER_S));
+  return res;
 }
 
 export async function handleConditionPhoto({ form, file, mime, user }: ConditionUploadArgs): Promise<NextResponse> {
