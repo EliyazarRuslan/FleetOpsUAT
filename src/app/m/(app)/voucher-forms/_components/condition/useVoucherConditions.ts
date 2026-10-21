@@ -1,0 +1,81 @@
+'use client';
+
+// Loads what the voucher's condition blocks start from: GET /conditions
+// (saved condition, baseline, lock), GET /prefill (plate, model, diagram,
+// readings) and each section's unsynced phone draft. A 404 (flag off on the
+// server, or the endpoint not deployed yet) reads as "nothing yet" — the
+// blocks still open for manual entry.
+import { useQuery } from '@tanstack/react-query';
+import { mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { loadConditionDraft } from '@/lib/offline/vehicleCondition';
+import { conditionEnabled } from '@/lib/vehicleCondition/flag';
+import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import type { ConditionsSection, LocalDraft, PrefillSection } from './conditionApi';
+
+async function orEmpty<T>(load: () => Promise<T>, empty: T): Promise<T> {
+  try {
+    return await load();
+  } catch (err) {
+    if (err instanceof MobileApiError && err.status === 404) return empty;
+    throw err;
+  }
+}
+
+export interface VoucherConditions {
+  enabled: boolean;
+  loading: boolean;
+  error: boolean;
+  conditions: ReadonlyMap<string, ConditionsSection>;
+  prefill: ReadonlyMap<string, PrefillSection>;
+  drafts: ReadonlyMap<string, LocalDraft>;
+}
+
+export function conditionSectionKeys(template: VoucherTemplate | null): string[] {
+  return (template?.sections ?? []).filter((s) => s.condition).map((s) => s.key);
+}
+
+export function useVoucherConditions(voucherId: string, template: VoucherTemplate | null): VoucherConditions {
+  const keys = conditionSectionKeys(template);
+  const enabled = conditionEnabled() && keys.length > 0 && voucherId !== '';
+
+  const conditions = useQuery({
+    queryKey: ['mobile-voucher-conditions', voucherId],
+    enabled,
+    queryFn: () =>
+      orEmpty(
+        async () => (await mobileApi.get<{ sections: ConditionsSection[] }>(`/api/mobile/voucher-forms/${voucherId}/conditions`)).sections,
+        [] as ConditionsSection[],
+      ),
+  });
+  const prefill = useQuery({
+    queryKey: ['mobile-voucher-prefill', voucherId],
+    enabled,
+    // Prefill failing is never fatal: the CCR types the readings in.
+    queryFn: async () => {
+      try {
+        return (await mobileApi.get<{ sections: PrefillSection[] }>(`/api/mobile/voucher-forms/${voucherId}/prefill`)).sections;
+      } catch (err) {
+        if (!(err instanceof MobileApiError && err.status === 404)) console.error('[vehicle-condition] prefill failed', err);
+        return [] as PrefillSection[];
+      }
+    },
+  });
+  const drafts = useQuery({
+    queryKey: ['mobile-voucher-condition-drafts', voucherId, keys.join(',')],
+    enabled,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const found = await Promise.all(keys.map(async (k) => [k, await loadConditionDraft(voucherId, k)] as const));
+      return found.filter((e): e is readonly [string, LocalDraft] => e[1] !== null);
+    },
+  });
+
+  return {
+    enabled,
+    loading: enabled && (conditions.isLoading || prefill.isLoading || drafts.isLoading),
+    error: Boolean(conditions.error),
+    conditions: new Map((conditions.data ?? []).map((s) => [s.sectionKey, s])),
+    prefill: new Map((prefill.data ?? []).map((s) => [s.sectionKey, s])),
+    drafts: new Map(drafts.data ?? []),
+  };
+}

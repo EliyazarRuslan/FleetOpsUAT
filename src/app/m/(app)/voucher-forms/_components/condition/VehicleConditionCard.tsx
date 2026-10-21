@@ -1,0 +1,116 @@
+'use client';
+
+import { useEffect, useMemo, useReducer, useState } from 'react';
+import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
+import { useCapturePosition } from '@/lib/mobile/currentPosition';
+import { WORK_STATUS, type StatusWord } from '@/lib/mobile/statusLanguage';
+import { compareConditions } from '@/lib/vehicleCondition/compare';
+import type { ConditionRole, DiagramType } from '@/lib/vehicleCondition/types';
+import ConditionMarksEditor, { useConditionEditor } from './ConditionMarksEditor';
+import ReadingsCard from './ReadingsCard';
+import { baselineSide, buildPayload, type ApiBaseline, type StartState } from './conditionApi';
+import { clearConditionGate, gateKey, registerBeforeSign, setConditionGate } from './conditionGate';
+import { computeGate, gpsPayload } from './gateModel';
+import type { Readings } from './readingsModel';
+import { useConditionAutosave, type AutosaveStatus } from './useConditionAutosave';
+
+export interface VehicleConditionCardProps {
+  voucherId: string;
+  sectionKey: string;
+  role: ConditionRole;
+  conditionId: string;
+  diagramType: DiagramType;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  baseline: ApiBaseline | null;
+  start: StartState;
+  /** Signed leg or issued voucher — nothing editable, nothing saved. */
+  readOnly: boolean;
+}
+
+const SAVE_WORD: Readonly<Record<AutosaveStatus, StatusWord | null>> = {
+  idle: null,
+  saving: { label: 'Saving', tone: 'info', detail: 'Saving the vehicle condition.' },
+  saved: { label: 'Saved', tone: 'success', detail: 'The office has this condition.' },
+  queued: WORK_STATUS['saved-on-phone'],
+  locked: { label: 'Locked', tone: 'neutral', detail: 'This leg was signed — the condition can no longer change.' },
+  error: WORK_STATUS['needs-retry'],
+};
+
+const replaceReadings = (_: Readings, next: Readings) => next;
+
+/**
+ * "Vehicle condition" inside a voucher section: readings, then the damage
+ * diagram. Autosaves through the offline queue, records GPS when opened and
+ * again just before each signature, and tells the page whether the section
+ * may be signed.
+ */
+export default function VehicleConditionCard(props: VehicleConditionCardProps) {
+  const { voucherId, sectionKey, role, conditionId, diagramType, baseline, start, readOnly } = props;
+  const editor = useConditionEditor({ conditionId, initialMarks: start.marks, initialPhotos: start.photos });
+  const [readings, setReadings] = useReducer(replaceReadings, start.readings);
+  const [confirmed, setConfirmed] = useState(false);
+  const [capturedAt] = useState(() => new Date().toISOString());
+  const position = useCapturePosition();
+  const { capture } = position;
+
+  useEffect(() => {
+    if (!readOnly) void capture();
+  }, [capture, readOnly]);
+
+  const marks = editor.marks.marks;
+  const payload = buildPayload({ id: conditionId, readings, marks, gps: gpsPayload(position.last), capturedAt });
+  const autosave = useConditionAutosave({ voucherId, sectionKey, payload, enabled: !readOnly });
+  const compare = useMemo(
+    () => (role === 'CHECK_IN' && baseline ? compareConditions({ baseline: baselineSide(baseline), current: { ...readings, marks: [...marks] } }) : null),
+    [baseline, marks, readings, role],
+  );
+
+  const key = gateKey(voucherId, sectionKey);
+  const gate = computeGate({ readings, confirmed, missingPhotoIds: editor.missingPhotoIds, numbers: editor.marks.numbers });
+  useEffect(() => {
+    if (readOnly) clearConditionGate(key);
+    else setConditionGate(key, gate);
+  }, [gate, key, readOnly]);
+  useEffect(() => () => clearConditionGate(key), [key]);
+
+  const { flush } = autosave;
+  useEffect(() => {
+    if (readOnly) return undefined;
+    return registerBeforeSign(key, async () => {
+      const pos = await capture();
+      await flush({ ...payload, gps: gpsPayload(pos) });
+    });
+  }, [capture, flush, key, payload, readOnly]);
+
+  const word = SAVE_WORD[autosave.status];
+  return (
+    <section id={`condition-${sectionKey}`} aria-labelledby={`condition-${sectionKey}-title`} className="flex scroll-mt-28 flex-col gap-4 border-t border-[var(--color-warm-border)] bg-[var(--color-cream)]/40 px-4 py-4 pl-5">
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+            {role === 'CHECK_IN' ? 'Check-in' : role === 'CHECK_OUT' ? 'Check-out' : 'Checklist'}
+          </p>
+          <h4 id={`condition-${sectionKey}-title`} className="text-mobile-body font-semibold text-charcoal">
+            Vehicle condition
+            {props.vehicleNumber && (
+              <span className="ml-2 rounded-sm bg-charcoal px-1.5 py-0.5 font-mono text-mobile-label tracking-label text-white">{props.vehicleNumber}</span>
+            )}
+          </h4>
+          {props.vehicleModel && <p className="text-mobile-label text-neutral-600">{props.vehicleModel}</p>}
+        </div>
+        {word && <EvidenceWord word={word} />}
+      </header>
+      <ReadingsCard
+        readings={readings}
+        source={start.source}
+        confirmed={confirmed}
+        onChange={setReadings}
+        onConfirmedChange={setConfirmed}
+        readOnly={readOnly}
+        compare={compare}
+      />
+      <ConditionMarksEditor diagramType={diagramType} editor={editor} readOnly={readOnly} />
+    </section>
+  );
+}

@@ -13,10 +13,13 @@ import type {
   VoucherSignature,
   VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
+import VoucherSignatures from '../_components/VoucherSignatures';
+import SectionCondition from '../_components/condition/SectionCondition';
+import { useVoucherConditions } from '../_components/condition/useVoucherConditions';
+import { gateKey, PENDING_GATE, runBeforeSign, useConditionGates } from '../_components/condition/conditionGate';
 import VoucherSectionCard from '../_components/VoucherSectionCard';
 import VoucherMasthead from '../_components/VoucherMasthead';
 import { sectionStage } from '../_components/voucherLegs';
-import SignatureSlotCard from '../_components/SignatureSlotCard';
 import VoucherEditorHeader from '../_components/VoucherEditorHeader';
 import VoucherEditorFooter from '../_components/VoucherEditorFooter';
 import { useVoucherDraft } from '../_components/useVoucherDraft';
@@ -32,8 +35,6 @@ import GeneratedScreen from '../_components/GeneratedScreen';
 import { useVoucherSync } from '../_components/useVoucherSync';
 import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
-
-type SlotEntry = ReturnType<typeof visibleSignatureSlots>[number];
 
 /** Why the editor can't render — API failure, unknown template, or nothing. */
 function loadErrorMessage(
@@ -89,6 +90,8 @@ export default function VoucherFormEditorPage() {
 
   const template = form ? findVoucherTemplate(form.voucherType) : null;
   const readOnly = !draft.isDraft;
+  const conditions = useVoucherConditions(voucherId, template);
+  const gates = useConditionGates();
 
   async function generate() {
     setGenerating(true);
@@ -196,16 +199,36 @@ export default function VoucherFormEditorPage() {
             delayMs={80 + i * 60}
             readOnly={readOnly}
             locked={signedLegs.has(section.key)}
+            extraProgress={conditions.enabled ? gates.get(gateKey(voucherId, section.key))?.progress : undefined}
+            conditionSlot={
+              conditions.enabled && section.condition ? (
+                <SectionCondition
+                  voucherId={voucherId}
+                  sectionKey={section.key}
+                  spec={section.condition}
+                  data={conditions}
+                  readOnly={readOnly || signedLegs.has(section.key)}
+                />
+              ) : undefined
+            }
           />
         ))}
 
-        <SignaturesSection
+        <VoucherSignatures
           slots={gate.slots}
           signatureBySlot={gate.signatureBySlot}
           pendingSlots={sync.pendingSlots}
           staffName={user?.fullName ?? ''}
           disabled={readOnly}
-          onConfirm={sync.confirmSignature}
+          gateFor={(sectionKey) => {
+            const hasCondition = template.sections.some((s) => s.key === sectionKey && s.condition);
+            if (!conditions.enabled || !hasCondition || signedLegs.has(sectionKey) || readOnly) return undefined;
+            return gates.get(gateKey(voucherId, sectionKey)) ?? PENDING_GATE;
+          }}
+          onConfirm={async (entry, name, blob) => {
+            await runBeforeSign(gateKey(voucherId, entry.sectionKey));
+            await sync.confirmSignature(entry.slot.key, name, blob);
+          }}
         />
 
         <Footnotes notes={template.footnotes} />
@@ -226,51 +249,6 @@ export default function VoucherFormEditorPage() {
       />
       <SaveNoticeToast message={draft.saveNotice} onDismiss={draft.dismissNotice} />
     </div>
-  );
-}
-
-/** The active leg's signature slots, or nothing when none are due. */
-function SignaturesSection({
-  slots,
-  signatureBySlot,
-  pendingSlots,
-  staffName,
-  disabled,
-  onConfirm,
-}: {
-  slots: SlotEntry[];
-  signatureBySlot: Map<string, VoucherSignature>;
-  pendingSlots: ReadonlySet<string>;
-  staffName: string;
-  disabled: boolean;
-  onConfirm: (slotKey: string, name: string, blob: Blob) => Promise<void>;
-}) {
-  if (slots.length === 0) return null;
-  return (
-    <section className="animate-voucher-rise space-y-3 pt-2" style={{ animationDelay: '320ms' }}>
-      <div className="flex items-center gap-3">
-        <h2 className="m-0 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-accessible)]">
-          Signatures
-        </h2>
-        <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
-        <span className="text-mobile-label tabular-nums text-neutral-600">
-          {[...signatureBySlot.keys()].filter((k) => slots.some((s) => s.slot.key === k)).length}/{slots.length} signed
-        </span>
-      </div>
-
-      {slots.map((entry) => (
-        <SignatureSlotCard
-          key={entry.slot.key}
-          slot={entry.slot}
-          acknowledgement={entry.acknowledgement}
-          signature={signatureBySlot.get(entry.slot.key)}
-          pending={pendingSlots.has(entry.slot.key)}
-          defaultName={entry.slot.signer === 'STAFF' ? staffName : ''}
-          disabled={disabled}
-          onConfirm={(name, blob) => onConfirm(entry.slot.key, name, blob)}
-        />
-      ))}
-    </section>
   );
 }
 

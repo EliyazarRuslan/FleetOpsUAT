@@ -36,7 +36,7 @@ export default function MarkList({ diagramType, marks, numbers, selectedId, need
         const needsPhoto = needsPhotoIds.has(m.id);
         const [num, zone, ...rest] = summary.split(' · ');
         return (
-          <li key={m.id}>
+          <li key={m.id} id={`mark-${m.id}`}>
             <button
               type="button"
               disabled={readOnly}

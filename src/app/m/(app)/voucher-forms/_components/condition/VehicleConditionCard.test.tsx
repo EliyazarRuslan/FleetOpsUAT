@@ -1,0 +1,119 @@
+/** @vitest-environment jsdom */
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { saveConditionOrQueue } from '@/lib/offline/vehicleCondition';
+import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import SectionCondition from './SectionCondition';
+import VoucherSignatures from '../VoucherSignatures';
+import { templateSignatureSlots } from '../formHelpers';
+import { gateKey, resetConditionGates, runBeforeSign, useConditionGates } from './conditionGate';
+import type { ConditionsSection, PrefillSection } from './conditionApi';
+import type { VoucherConditions } from './useVoucherConditions';
+import { installPointerEvent, mark, stubSvgBox, uuid } from './conditionTestUtils';
+
+vi.mock('@/lib/offline/vehicleCondition', () => ({ saveConditionOrQueue: vi.fn(async () => ({ status: 'queued' })) }));
+vi.mock('@/lib/offline/queue', () => ({ discardQueued: vi.fn() }));
+vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: vi.fn() }));
+const capture = vi.fn(async () => ({ status: 'OK' as const, lat: 1.3521, lng: 103.8198, accuracyM: 12 }));
+vi.mock('@/lib/mobile/currentPosition', () => ({ useCapturePosition: () => ({ capture, last: null, pending: false }) }));
+
+beforeAll(() => {
+  installPointerEvent();
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+  stubSvgBox();
+});
+beforeEach(() => resetConditionGates());
+afterEach(cleanup);
+
+const prefill: PrefillSection = {
+  sectionKey: 'close', role: 'CHECK_IN', vehicle: 'PRIMARY', vehicleNumber: 'SNB4821K', vehicleModel: 'Toyota Altis', diagramType: 'CAR',
+  readings: { checkpoint: 'RETURN', odometer: 41512, energy: 'FUEL', fuelEighths: 4, batteryPct: null, capturedAt: '2026-10-21T06:30:00Z' },
+};
+const conditions: ConditionsSection = {
+  sectionKey: 'close', role: 'CHECK_IN', locked: false, condition: null,
+  baseline: { id: uuid(70), role: 'CHECK_OUT', diagramType: 'CAR', odometerKm: 41200, energy: 'FUEL', fuelEighths: 6, batteryPct: null, lockedAt: 'x', marks: [mark(71)] },
+};
+const data = (over: Partial<VoucherConditions> = {}): VoucherConditions => ({
+  enabled: true, loading: false, error: false,
+  conditions: new Map([['close', conditions]]), prefill: new Map([['close', prefill]]), drafts: new Map(), ...over,
+});
+
+function GateProbe() {
+  const g = useConditionGates().get(gateKey('7', 'close'));
+  return <output data-testid="gate">{g ? `${g.ready}|${g.reason ?? ''}` : 'none'}</output>;
+}
+
+function renderClose(readOnly = false, d = data()) {
+  render(
+    <>
+      <SectionCondition voucherId="7" sectionKey="close" spec={{ role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' }} data={d} readOnly={readOnly} />
+      <GateProbe />
+    </>,
+  );
+}
+
+describe('vehicle condition in a voucher section', () => {
+  it('CHECK_IN: plate, baseline mark already there, prefill readings and the comparison', () => {
+    renderClose();
+    expect(screen.getByText('SNB4821K')).toBeInTheDocument();
+    expect(screen.getByText('From the return reading 14:30')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^1 · Front door \(L\) · Dent · Minor · Already there/ })).toBeInTheDocument();
+    expect(screen.getByText('312 km')).toBeInTheDocument();
+    expect(screen.getByText('−2/8')).toBeInTheDocument();
+    expect(capture).toHaveBeenCalled();
+  });
+
+  it('gates signing until readings are confirmed', () => {
+    renderClose();
+    expect(screen.getByTestId('gate')).toHaveTextContent('false|Confirm the vehicle readings before signing.');
+    fireEvent.click(screen.getByRole('switch', { name: /Confirm readings/ }));
+    expect(screen.getByTestId('gate')).toHaveTextContent('true|');
+  });
+
+  it('before a signature: fresh GPS, then the save is flushed with it', async () => {
+    renderClose();
+    fireEvent.change(screen.getByLabelText('Odometer'), { target: { value: '41520' } });
+    await act(() => runBeforeSign(gateKey('7', 'close')));
+    expect(saveConditionOrQueue).toHaveBeenLastCalledWith('7', 'close', expect.objectContaining({
+      odometerKm: 41520,
+      gps: { status: 'OK', lat: 1.3521, lng: 103.8198, accuracyM: 12 },
+      marks: [expect.objectContaining({ status: 'PRE_EXISTING', baselineMarkId: uuid(71) })],
+    }));
+  });
+
+  it('locked: read-only, no gate, no confirm toggle', () => {
+    renderClose(true);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByTestId('gate')).toHaveTextContent('none');
+  });
+
+  it('nothing from the server still opens for manual entry', () => {
+    renderClose(false, data({ conditions: new Map(), prefill: new Map() }));
+    expect(screen.getByText('Enter now')).toBeInTheDocument();
+    expect(screen.getByText(/No damage marked yet/)).toBeInTheDocument();
+  });
+});
+
+describe('VoucherSignatures gate', () => {
+  const slots = templateSignatureSlots(getVoucherTemplate('ccr-st-rental-passenger')).filter((s) => s.sectionKey === 'open');
+
+  it('blocks the section\'s slots with the reason and a Show link', () => {
+    const onConfirm = vi.fn();
+    const gate = { ready: false, reason: 'Major damage needs a photo — mark 2.', markId: uuid(2), progress: { filled: 1, total: 2 } };
+    render(
+      <VoucherSignatures slots={slots} signatureBySlot={new Map()} pendingSlots={new Set()} staffName="Ahmad" disabled={false} gateFor={() => gate} onConfirm={onConfirm} />,
+    );
+    expect(screen.getAllByText('Major damage needs a photo — mark 2.')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Show' })).toBeInTheDocument();
+    expect(slots.length).toBeGreaterThan(1);
+  });
+
+  it('a ready gate leaves the slots alone', () => {
+    const ready = { ready: true, reason: null, markId: null, progress: { filled: 2, total: 2 } };
+    render(
+      <VoucherSignatures slots={slots} signatureBySlot={new Map()} pendingSlots={new Set()} staffName="" disabled={false} gateFor={() => ready} onConfirm={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Show' })).toBeNull();
+  });
+});

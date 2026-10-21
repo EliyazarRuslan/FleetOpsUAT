@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
 import VoucherFieldInput from './VoucherFieldInput';
+import SectionHead from './VoucherSectionHead';
 import { detailKeyOf, sectionProgress, type SectionProgress } from './formHelpers';
 import { allOkPatch, sectionAnchorId, type SectionStage } from './voucherLegs';
 import type { VoucherFieldValue, VoucherFormData, VoucherSection } from '@/lib/vehicleVouchers/types';
@@ -22,14 +23,11 @@ interface VoucherSectionCardProps {
   readOnly?: boolean;
   /** This leg's signatures are complete — its fields are read-only server-side (SECTION_LOCKED). */
   locked?: boolean;
+  /** Vehicle-condition block rendered under the fields (sections with `condition`). */
+  conditionSlot?: ReactNode;
+  /** Condition items (readings, damage) counted into the progress ring. */
+  extraProgress?: { filled: number; total: number };
 }
-
-const STAGE_TAG: Record<SectionStage, { text: string; cls: string } | null> = {
-  active: { text: 'This visit', cls: 'bg-[var(--color-primary)] text-[var(--color-charcoal)]' },
-  upcoming: { text: 'Next visit', cls: 'bg-neutral-100 text-neutral-500' },
-  done: { text: 'Signed', cls: 'bg-[var(--color-success)] text-white' },
-  plain: null,
-};
 
 /** Left spine colour: green when every field is in, grey for a later leg, gold while working. */
 function spineClass(progress: SectionProgress, stage: SectionStage): string {
@@ -37,79 +35,11 @@ function spineClass(progress: SectionProgress, stage: SectionStage): string {
   return stage === 'upcoming' ? 'bg-neutral-200' : 'bg-[var(--color-primary)]';
 }
 
-/** Sub-line under the title: fields filled, or how many signatures the block carries. */
-function subline(section: VoucherSection, progress: SectionProgress): string {
-  if (progress.total > 0) return `${progress.filled} of ${progress.total} filled`;
-  const n = section.signatures.length;
-  return `${n} signature${n === 1 ? '' : 's'}`;
-}
-
-/** Small ring that fills with the section's progress. */
-function ProgressRing({ progress, index }: { progress: SectionProgress; index: number }) {
-  const r = 15;
-  const c = 2 * Math.PI * r;
-  const pct = progress.total === 0 ? 0 : progress.filled / progress.total;
-  const complete = progress.total > 0 && progress.complete;
-  return (
-    <span className="relative flex size-10 shrink-0 items-center justify-center">
-      <svg className="absolute inset-0 -rotate-90" viewBox="0 0 36 36" aria-hidden>
-        <circle cx="18" cy="18" r={r} fill="none" stroke="var(--color-warm-border)" strokeWidth="2.5" />
-        <circle
-          cx="18" cy="18" r={r} fill="none"
-          stroke={complete ? 'var(--color-success)' : 'var(--color-primary)'}
-          strokeWidth="2.5" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - pct)}
-          className="transition-[stroke-dashoffset] duration-500 ease-out"
-        />
-      </svg>
-      <span className={`font-mono text-sm font-bold ${complete ? 'text-[var(--color-success)]' : 'text-[var(--color-charcoal)]'}`}>
-        {complete ? '✓' : index}
-      </span>
-    </span>
-  );
-}
-
-interface SectionHeadProps {
-  section: VoucherSection;
-  index: number;
-  progress: SectionProgress;
-  stage: SectionStage;
-  open: boolean;
-  onToggle: () => void;
-}
-
-/** The block's title row — ring, title, stage tag, filled count, fold chevron. */
-function SectionHead({ section, index, progress, stage, open, onToggle }: SectionHeadProps) {
-  const tag = STAGE_TAG[stage];
-  const titleId = `${sectionAnchorId(section.key)}-title`;
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      className="interactive flex min-h-[64px] w-full items-center gap-3 py-3 pl-5 pr-4 text-left"
-    >
-      <ProgressRing progress={progress} index={index} />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <h3 id={titleId} className="break-words font-display text-base font-semibold tracking-tight text-[var(--color-charcoal)]">
-            {section.title}
-          </h3>
-          {tag && (
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-mobile-label font-bold uppercase tracking-label ${tag.cls}`}>{tag.text}</span>
-          )}
-        </span>
-        <span className="block font-mono text-mobile-label tabular-nums text-neutral-500">{subline(section, progress)}</span>
-      </span>
-      <svg
-        aria-hidden
-        className={`size-4 shrink-0 text-neutral-600 transition-transform ${open ? 'rotate-180' : ''}`}
-        fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-      >
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-      </svg>
-    </button>
-  );
+function withExtra(p: SectionProgress, extra?: { filled: number; total: number }): SectionProgress {
+  if (!extra) return p;
+  const filled = p.filled + extra.filled;
+  const total = p.total + extra.total;
+  return { filled, total, complete: total > 0 && filled === total };
 }
 
 /** "N tick fields still blank · ALL OK" — only when the block has enough tick fields to be worth it. */
@@ -170,10 +100,22 @@ interface SectionBodyProps extends SectionFieldsProps {
   upcoming: boolean;
   okPatch: Record<string, string> | null;
   onChangeMany?: (patch: Record<string, VoucherFieldValue>) => void;
+  conditionSlot?: ReactNode;
 }
 
-/** Below the title row: the "later visit" note, or the All-OK strip and the fields. */
-function SectionBody({ upcoming, okPatch, onChangeMany, ...fields }: SectionBodyProps) {
+/** Below the title row: the "later visit" note, or the fields then the vehicle condition. */
+function SectionBody({ conditionSlot, ...rest }: SectionBodyProps) {
+  if (rest.upcoming || !conditionSlot) return <SectionFieldsBody {...rest} />;
+  return (
+    <>
+      <SectionFieldsBody {...rest} />
+      {conditionSlot}
+    </>
+  );
+}
+
+/** The "later visit" note, or the All-OK strip and the fields. */
+function SectionFieldsBody({ upcoming, okPatch, onChangeMany, ...fields }: Omit<SectionBodyProps, 'conditionSlot'>) {
   if (upcoming) {
     return (
       <p className="border-t border-dashed border-[var(--color-warm-border)] px-5 py-3 text-xs text-neutral-500">
@@ -188,6 +130,12 @@ function SectionBody({ upcoming, okPatch, onChangeMany, ...fields }: SectionBody
       <SectionFields {...fields} />
     </div>
   );
+}
+
+/** Folded section: keep the condition block mounted (unsaved marks, its signing gate). */
+function FoldedCondition({ show, slot }: { show: boolean; slot?: ReactNode }) {
+  if (!show || !slot) return null;
+  return <div hidden>{slot}</div>;
 }
 
 /** Shown on a signed leg of a voucher that is still being filled in. */
@@ -224,6 +172,8 @@ export default function VoucherSectionCard({
   disabled = false,
   readOnly: readOnlyProp = false,
   locked = false,
+  conditionSlot,
+  extraProgress,
 }: VoucherSectionCardProps) {
   const readOnly = readOnlyProp || locked;
   const effectiveStage: SectionStage = readOnlyProp && stage === 'upcoming' ? 'plain' : stage;
@@ -232,7 +182,7 @@ export default function VoucherSectionCard({
   // and the leg unfolds on its own the render it becomes this visit's.
   const [manualOpen, setManualOpen] = useState<boolean | null>(null);
   const open = manualOpen ?? !upcoming;
-  const progress = sectionProgress(section, data);
+  const progress = withExtra(sectionProgress(section, data), extraProgress);
   const okPatch = !readOnly && !disabled && !upcoming && onChangeMany ? allOkPatch(section, data) : null;
 
   return (
@@ -250,6 +200,7 @@ export default function VoucherSectionCard({
           upcoming={upcoming}
           okPatch={okPatch}
           onChangeMany={onChangeMany}
+          conditionSlot={conditionSlot}
           section={section}
           data={data}
           onChange={onChange}
@@ -257,6 +208,7 @@ export default function VoucherSectionCard({
           readOnly={readOnly}
         />
       )}
+      <FoldedCondition show={!open && !upcoming} slot={conditionSlot} />
     </section>
   );
 }
