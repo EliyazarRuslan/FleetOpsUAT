@@ -6,10 +6,7 @@ import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
-import { listLatestReadings } from '@/server/vehicleReadings/latest';
-import { buildPrefill, platesFor } from '@/server/vehicleCondition/prefill';
-import { loadAgreements, loadFleetInfo, loadPrefillJob } from '@/server/vehicleCondition/prefillQueries';
-import { callerJobAccess } from '@/server/mobile/jobAssignment';
+import { loadVoucherPrefill } from '@/server/vehicleCondition/sectionContext';
 
 /**
  * GET /api/mobile/voucher-forms/[id]/prefill[?visitSeq=N]
@@ -48,20 +45,7 @@ export async function GET(
     if (!template) return NextResponse.json({ success: false, error: 'Unknown voucher type' }, { status: 422 });
 
     const pool = await getReadPool();
-    const ownJob = found.form.jobId ? (await callerJobAccess(pool, found.form.jobId, mobileUser)) === 'OK' : false;
-    const jobId = ownJob ? found.form.jobId : null;
-    const [job, readings] = await Promise.all([
-      jobId ? loadPrefillJob(pool, jobId) : Promise.resolve(null),
-      jobId ? listLatestReadings(pool, jobId, seq ? seq.data : null) : Promise.resolve([]),
-    ]);
-    const plates = platesFor(template, found.form.vehicleNumber, job);
-    // Agreement + customer email only for the caller's own job, never a manual or foreign voucher.
-    const [fleet, agreements] = await Promise.all([
-      loadFleetInfo(pool, plates),
-      ownJob ? loadAgreements(pool, plates) : Promise.resolve(new Map()),
-    ]);
-
-    const sections = buildPrefill({ template, voucherVehicleNumber: found.form.vehicleNumber, job, fleet, agreements, readings });
+    const { sections } = await loadVoucherPrefill(pool, template, found.form, mobileUser, { visitSeq: seq ? seq.data : null });
     return NextResponse.json({ success: true, data: { enabled: true, sections } });
   } catch (error) {
     console.error('[voucher-form prefill GET] failed:', error);
