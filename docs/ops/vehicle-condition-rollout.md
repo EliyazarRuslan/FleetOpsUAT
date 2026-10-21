@@ -1,0 +1,217 @@
+# Vehicle condition — rollout runbook
+
+Branch `feat/condition-engine` · spec `docs/superpowers/specs/2026-10-21-vehicle-condition-design.md`
+· plan `docs/superpowers/plans/2026-10-21-vehicle-condition.md`.
+
+## 1. What ships
+
+CCRs capture the vehicle's condition on the mobile voucher legs that hand a vehicle over or take it back:
+- the rental **Open** leg (check-out) and **Close** leg (check-in)
+- the two SWOP forms (customer vehicle in, replacement out)
+- the CCE checklist
+
+On each leg the CCR taps damage onto a type-specific diagram: car, SUV/MPV, van, truck/pickup, or a generic
+outline. Each mark gets a type, a severity, a note and photos; a Major mark needs at least one photo.
+Odometer and fuel/EV come prefilled from the visit's dashboard readings. Photos are stamped on the server
+with time, GPS, plate and inspector.
+
+A check-in shows the check-out marks as pre-existing, plus a comparison: new damage, fuel shortfall and
+km driven. When a leg's required signatures are in, that leg locks. The voucher PDF gains a condition block
+for each leg: the diagram, a marks table, readings and photos. The CCR can email the signed PDF to the
+customer.
+
+Staff get the **Vehicle checks** page (`/vehicle-checks`): search, a detail drawer and the original
+(unstamped) photos. Each check also appears on the Vehicle History timeline.
+
+### Flags
+
+| Variable | Where | Default | Effect |
+|---|---|---|---|
+| `VEHICLE_CONDITION_ENABLED` | server env | off | `1` / `true` / `yes` / `on` turns it on. When off, the prefill endpoint returns `{ enabled: false, sections: [] }` and the condition API stays dormant. |
+| `NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED` | client, **build time** | off | Shows the condition card in the mobile voucher editor. Next inlines `NEXT_PUBLIC_*` at **build** time, so changing it needs a **rebuild**; a restart is not enough. Set it to the same value as the server flag. |
+| `VEHICLE_RECORD_REPLY_TO` | server env, optional | unset | Reply-to address for the emailed customer copy (one plain address, e.g. an ops mailbox). Unset or invalid falls back to `MAIL_REPLY_TO`. |
+
+SMTP (`SMTP_*`, `MAIL_FROM`) is already in use. Without it, "send customer copy" answers 503 "Email is not set up".
+
+## 2. Behaviour that changes regardless of the flags
+
+### Once the migration has run, even with both flags OFF
+
+Leg locks follow **schema presence**, not `VEHICLE_CONDITION_ENABLED`
+(see `src/server/vehicleVoucherForms/lockedWrites.ts`).
+
+- **Signed legs lock.** When every required signature of a voucher section is in, the section key is
+  added to `section_locks`. Re-signing a slot of a locked leg answers 409 `SECTION_LOCKED`. This fixes the
+  rental Open leg (the check-out baseline) staying editable after it is signed.
+- **Autosave is lenient.** The default PATCH mode is `autosave`. It keeps the stored values of a locked
+  leg, saves everything else, and answers 200 with `droppedSections`. The editor then toasts "Some changes
+  to signed parts were not saved". Drafts already queued on phones (no mode) replay leniently. Explicit
+  `strict` saves still get 409.
+- **The Vehicle checks page, its API and the Vehicle History `condition` entries work** for anyone with
+  the `vehicle-checks` view (section 4). They show nothing until checks exist.
+
+### Shipped with the code, no migration needed
+
+- **Voucher create drops a foreign job link.** `POST /api/mobile/voucher-forms` with a `jobId` the caller
+  is not on answers 404 "Job not found". The picker only offers the caller's own jobs, so CCRs do not see
+  this.
+- **Prefill only for your own job.** The prefill treats a voucher whose job the caller is no longer on as
+  manual: no agreement, no customer email, no readings.
+- **Vehicle-reading ownership hotfix (already shipped).** `POST /api/mobile/assignments/[id]/vehicle-reading`
+  answers 404 unless the caller is on the job (admin, a stamped pair, picked up / attended / completed by
+  them, or an open dispatch while no pair is attributed).
+- **SWOP Form 2 prefill fix.** The replacement-vehicle section prefills the replacement plate and model
+  (it used the customer vehicle before).
+- **Detailing card fields.** The card gains `vehicleType`, `replacementVehicleType` and `userEmail`
+  (section 5).
+- **New mobile read routes.** `GET /api/mobile/assignments/[id]/readings` and `GET …/voucher-forms/[id]/prefill`.
+
+### With no migration at all
+
+Everything condition-related no-ops:
+- condition reads return empty and the condition write paths do nothing
+- vouchers behave exactly as before, with no leg locks
+- the send route still emails the PDF, but skips the `sent_at` / `sent_to` stamp (logged)
+- Vehicle checks is empty, and History has no condition entries
+
+## 3. Database
+
+`scripts/add-vehicle-condition.ts` is idempotent: every statement is guarded with `IF … IS NULL` /
+`IF NOT EXISTS`. Its first statement `THROW`s if `fc_vehicle_voucher_forms` is missing.
+
+It adds:
+- **Tables:** `fc_vehicle_conditions`, `fc_vehicle_condition_marks` and `fc_vehicle_condition_photos`, with
+  CHECK constraints built from the TS vocabulary, and indexes `IX_vc_vehicle_role`, `IX_vc_agreement`,
+  `IX_vc_chassis`, `IX_vc_captured`, `IX_vcm_condition`, `IX_vcp_condition` and `IX_vcp_mark`.
+- **Voucher columns** on `fc_vehicle_voucher_forms`, all nullable: `agreement_no`, `customer_email`,
+  `sent_at`, `sent_to` and `section_locks`.
+
+There is **no data backfill**. Existing vouchers have no locks and no conditions; legs lock as they are
+next signed.
+
+### dev / UAT (needs sign-off)
+
+```bash
+npx tsx scripts/add-vehicle-condition.ts
+```
+
+### PROD (CRMDB01V) — via SSMS
+
+The dev Mac cannot SQL-login to PROD.
+
+1. Generate the T-SQL locally:
+   ```bash
+   npx tsx scripts/add-vehicle-condition.ts --print-tsql > vehicle-condition-prod.sql
+   ```
+2. In SSMS, switch on **Query → SQLCMD Mode** before running. The file starts with `:on error exit`, so the
+   first failure stops the batch. Every statement is followed by `GO`.
+3. Run the file once, top to bottom.
+
+### Verify (each environment)
+
+This is the same SELECT as `hasVehicleConditionSchema` (`src/server/vehicleCondition/schema.ts`). It must
+return `ready = 1`:
+
+```sql
+SELECT CASE
+  WHEN OBJECT_ID('fc_vehicle_conditions') IS NOT NULL
+   AND OBJECT_ID('fc_vehicle_condition_marks') IS NOT NULL
+   AND OBJECT_ID('fc_vehicle_condition_photos') IS NOT NULL
+   AND COL_LENGTH('fc_vehicle_voucher_forms', 'section_locks') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vc_vehicle_role'
+               AND object_id = OBJECT_ID('fc_vehicle_conditions'))
+   AND EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_vcp_mark'
+               AND object_id = OBJECT_ID('fc_vehicle_condition_photos'))
+  THEN 1 ELSE 0 END AS ready;
+```
+
+The app caches only "ready". Once the schema exists, condition paths start working without a restart.
+Until then it logs once:
+`[vehicle-condition] schema missing — run npx tsx scripts/add-vehicle-condition.ts`.
+
+## 4. Permissions
+
+New catalog module: `vehicle-checks` (view only; nav `/vehicle-checks` under Fleet).
+
+- **Legacy mode (pre-v2), no seed needed.** The Vehicle checks page, its API and the staff original-photo
+  route allow `VEHICLE_CHECKS_ROLES` (`src/server/vehicleCondition/access.ts`, the Vehicle History list):
+  `super_admin`, `branch_manager`, `cce`, `customer_service`, `rental_officer`, `traffic_controller`,
+  `recovery_team`. `ccr`, `srt`, `driver` and `finance` get 403. The sidebar entry
+  (`src/components/layout/nav-config.ts`) carries the same roles.
+- **Access Control v2.** `scripts/seed-access-control-v2.ts` line 264 adds `'vehicle-checks'` to
+  `CCE_FULL_MODULES`, which reaches `cce`, `asset` and `traffic_controller` through `ASSET_FULL_MODULES`. The
+  legacy-mirror pass also grants view to the nav-config roles above.
+  - This is the **whole v2 seed**, and by default it also flips the v2 policy marker.
+  - Only run it where v2 is already live, or as part of the signed-off v2 switch.
+  - Dry run first: `npx tsx scripts/seed-access-control-v2.ts --dry-run`. Review the output, then run it
+    without the flag. Use `--no-flip` to stage grants without switching v2 on.
+  - To check whether v2 is live:
+    `SELECT 1 FROM fc_field_permissions WHERE role='__system__' AND module='__policy__' AND field_name='v2'`.
+  - Permission changes apply within 60 s.
+
+## 5. Caches, dependencies, devices
+
+- **Phone caches.** `QUERY_CACHE_BUSTER` went from `v8` to `v9` (`src/lib/offline/queryPersistence.ts`). After
+  the rebuild, phones drop their persisted query cache once and refetch job cards with the new fields. **No
+  relog is needed.**
+- **Server dependencies.** None new.
+- **Fonts.** The photo stamp draws its text from built-in glyph outlines (`src/server/vehicleCondition/stampGlyphs.ts`),
+  so the server needs no system fonts. This matters in the Docker image; see the fonts-self-hosted lesson.
+- **HEIC.** iPhone HEIC photos are re-encoded to JPEG on the phone before upload; the server never sees HEIC.
+
+## 6. Rollout order
+
+1. Push UAT: `git push uat main`, then **rebuild** UAT. A push alone does not deploy.
+2. Run the UAT migration with sign-off (section 3) and verify `ready = 1`.
+3. Set `VEHICLE_CONDITION_ENABLED=1` and `NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED=1` (optionally
+   `VEHICLE_RECORD_REPLY_TO`) on UAT. **Rebuild** (client flag) and restart.
+4. Run the smoke checklist (section 7) on UAT, then pilot with **1–2 CCRs** for a few days. Watch the logs
+   for `[vehicle-condition]`, `[voucher-forms]` and `[voucher-form send]`.
+5. Before pushing PROD, check the ancestry. origin and uat histories currently **diverge**, because the
+   PROD server commits directly to origin.
+   ```bash
+   git fetch origin uat
+   git merge-base --is-ancestor origin/main HEAD && echo "safe to push"
+   ```
+   If it fails, merge `origin/main` into the branch first; when pushing, merge uat into origin. **Never
+   force-push.**
+6. `git push origin main`.
+7. Run the PROD migration in SSMS (section 3) and verify `ready = 1`.
+8. Set the PROD env (section 1 flags). **Rebuild** PROD and restart.
+9. Run the smoke checklist on PROD with one CCR.
+10. Optionally run the v2 permission seed (section 4).
+
+## 7. Smoke checklist (after each environment)
+
+| # | Check | Expected |
+|---|---|---|
+| 1 | CCR opens a new ST rental voucher on one of their jobs | The Open leg shows the **Vehicle condition** card with the diagram for the job's vehicle type (van, car…) |
+| 2 | Tap the diagram on two views, set damage type and severity, add a note | Numbered pins appear; each mark's zone is auto-labelled (e.g. "Front door (L)"); the list below matches |
+| 3 | Set one mark to **Major** with no photo, then try to continue | Blocked: "needs photo" cue; after adding a photo it clears |
+| 4 | Open the readings | Odometer and fuel/EV are prefilled from the visit's Start / handover reading |
+| 5 | Hirer and CCR sign the Open leg | The leg turns read-only "Signed — locked"; editing it again is refused (autosave keeps the stored values) |
+| 6 | On the return visit, fill the Close leg | Open-leg marks show as pre-existing (grey); the comparison shows new damage, fuel shortfall and km driven |
+| 7 | Generate the PDF | A **Vehicle condition** block per leg: diagram with numbered pins, mark table, readings + comparison, photo contact sheet |
+| 8 | **Send customer copy** to your own address | Email arrives with the PDF and the subject "Goldbell vehicle return record — <plate>"; sending again within the hour works until 10 sends (then 429) |
+| 9 | Staff open `/vehicle-checks` and search the plate | Both checks are listed (check-out, check-in) with damage chips, "−x/8 fuel · km" and **Emailed**; the drawer shows diagram, marks, stamped photos with an **Original** link, signatures and "Sent to … at …" |
+| 10 | Vehicle History for the plate | "Check-out" and "Check-in" rows ("N new (M major) · fuel −x/8 · km"); the link opens the Vehicle checks drawer |
+
+## 8. Rollback
+
+- **Switch off.** Set `VEHICLE_CONDITION_ENABLED=0` and restart. Set `NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED=0`
+  and **rebuild**, because the client flag is build-time. The mobile card disappears and the prefill
+  returns empty.
+- **Schema.** It is additive (new tables, nullable columns), so older builds ignore it. No down migration
+  is needed.
+- **Locks remain**, and that is intended. Leg locks follow schema presence, so signed legs stay locked
+  with the flags off. That is the fix for editable signed baselines, not a side effect to undo.
+- **Code rollback** to a pre-condition build is safe. The extra voucher columns are simply unused.
+
+## 9. Known limitations / follow-ups
+
+- **No chassis source.** No fleet or vehicles table holds a chassis number today, so `chassisNo` is always
+  null. The admin chassis filter is there for when a source exists.
+- **Bus, motorcycle and other types** use the generic box outline with coarse zones; detail relies on photos.
+- **SMS / WhatsApp sending is out of scope.** The customer copy goes by email, or by the phone's share sheet.
+- **Damage billing (Phase 2 D) and pre-open QC (Phase 2 E)** build on these condition records and marks.
+  They are not part of this rollout.
