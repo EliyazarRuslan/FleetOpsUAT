@@ -141,6 +141,35 @@ Cookie: `fleetops_token` must carry `Secure` on the public host
 (`x-forwarded-proto: https` from App Proxy). If missing, set the internal URL
 to https.
 
+## 5b. UAT mirror (same route as live, no VPN)
+
+UAT gets its **own** App Proxy application, configured exactly like live
+(`fleetopsmobile-goldbellcorp.msappproxy.net`), pointing at the UAT server
+(10.88.0.69, `fleetopsuat.goldbell.com.sg:4010`). No code change: once
+`MOBILE_PUBLIC_HOSTS` is set, the WhatsApp job links (`/api/runner/link`)
+switch from the VPN-only UAT URL to the public host.
+
+Entra admin centre (Application Administrator — whoever published live):
+
+1. Enterprise applications → New → On-premises application, name `FleetOps Mobile UAT`.
+2. Internal URL `https://fleetops-mobile-uat.internal:4010/` — add `127.0.0.1 fleetops-mobile-uat.internal`
+   to the UAT server hosts file and install a Private Network Connector there (own connector group).
+   UAT's cert names `fleetopsuat.goldbell.com.sg`, so turn **off** "Validate Backend TLS/SSL Certificate".
+3. External URL e.g. `https://fleetopsmobileuat-goldbellcorp.msappproxy.net/`.
+4. Passthrough, Translate URLs in headers *No*, in body *No*, Backend timeout *Long* — copy live's app.
+
+UAT `.env.local` (then restart; no rebuild needed for these):
+
+    MOBILE_PUBLIC_HOSTS=fleetopsmobileuat-goldbellcorp.msappproxy.net,fleetops-mobile-uat.internal
+    MOBILE_JWT_SECRET=<if not set already: >=32 random chars, different from JWT_SECRET>
+    AZURE_AD_PUBLIC_REDIRECT_URI=https://fleetopsmobileuat-goldbellcorp.msappproxy.net/api/auth/sso/callback
+    AZURE_AD_PUBLIC_MOBILE_REDIRECT_URI=https://fleetopsmobileuat-goldbellcorp.msappproxy.net/api/mobile/auth/sso/callback
+    PORTAL_PUBLIC_URL=https://fleetopsmobileuat-goldbellcorp.msappproxy.net
+
+Register both reply URLs in the Entra app registration (Authentication blade).
+LAN users keep `https://fleetopsuat.goldbell.com.sg:4010` unchanged. Verify with
+§5 against the UAT external URL; CCRs re-add the home-screen icon from the new URL.
+
 ## 6. Known limitations (Phase B backlog)
 
 - Microsoft SSO from the public hostname uses `AZURE_AD_PUBLIC_REDIRECT_URI`
