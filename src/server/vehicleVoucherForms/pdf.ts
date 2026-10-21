@@ -48,6 +48,7 @@ import {
 import type { ConditionDetailDto, ConditionDto } from '@/server/vehicleCondition/rows';
 import { renderConditionBlock } from './conditionBlock';
 import { buildConditionModel, type ConditionBlockModel } from './conditionModel';
+import { loadPdfPhotos } from './pdfPhotoScale';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
 const COL_GAP = 16;
@@ -811,15 +812,19 @@ function conditionModelsFor(opts: VoucherPdfConditions): Map<string, ConditionBl
   ]));
 }
 
-/** Embed every condition photo the models will print, in parallel, before layout. */
+/**
+ * Embed every condition photo the models will print, before layout. Loads are
+ * bounded and each photo downscaled to ≤1280px (pdfPhotoScale.ts) so a voucher
+ * with many photos cannot exhaust memory.
+ */
 async function embedConditionPhotos(
   doc: PDFDocument,
   models: ReadonlyMap<string, ConditionBlockModel>,
   loadImage: VoucherImageLoader,
 ): Promise<Map<string, PDFImage>> {
   const urls = [...new Set([...models.values()].flatMap((m) => m.photos.map((p) => p.url)))];
-  const settled = await Promise.all(urls.map(async (url) => {
-    const bytes = await loadImage(url).catch(() => null);
+  const loaded = await loadPdfPhotos(urls, loadImage);
+  const settled = await Promise.all(loaded.map(async ([url, bytes]) => {
     const image = bytes ? await embedImage(doc, bytes, 'condition photo') : null;
     return image ? ([url, image] as const) : null;
   }));
