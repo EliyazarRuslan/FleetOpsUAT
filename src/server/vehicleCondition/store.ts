@@ -1,0 +1,26 @@
+// Vehicle condition store (spec 2026-10-21 §5–§7, plan Task 1.5).
+// Read side: store.read.ts · writes + lockSection: store.write.ts ·
+// photo linking: store.photos.ts · DTOs: rows.ts · errors: errors.ts.
+import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
+import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
+
+export { ConditionError, type ConditionErrorCode, type ConditionErrorStatus } from './errors';
+export type { ConditionDetailDto, ConditionDto, ConditionMarkDto, ConditionPhotoDto } from './rows';
+export {
+  BASELINE_MAX_AGE_DAYS, findBaseline, getConditionsForVoucher, getConditionsForVoucherStaff, type FindBaselineInput,
+} from './store.read';
+export {
+  lockSection, parseSectionLocks, upsertCondition, type ConditionCaller, type UpsertConditionContext,
+} from './store.write';
+export { linkConditionPhoto, linkPhoto, type LinkPhotoInput, type LinkPhotoResult } from './store.photos';
+
+/**
+ * The template's condition hook for a section, or null (unknown section / no
+ * condition). Reads an optional `condition` so this compiles before Task 1.6
+ * adds the field to VoucherSection.
+ */
+export function conditionSpecFor(template: VoucherTemplate, sectionKey: string): SectionConditionSpec | null {
+  const section = template.sections.find((s) => s.key === sectionKey);
+  if (!section) return null;
+  return (section as { condition?: SectionConditionSpec }).condition ?? null;
+}

@@ -1,0 +1,81 @@
+// Read side of the condition store (read pool). Reads no-op (empty / null)
+// until the schema exists; ownership is the voucher's created_by_mobile_user.
+import { getReadPool, sql } from '@/lib/db';
+import { normalizePlate } from '@/server/vehicleHistory/util';
+import { rows } from '@/server/vendorPortal/sqlRows';
+import { ConditionError, MSG } from './errors';
+import { CONDITION_COLUMNS, mapCondition, readMarks, readVoucherConditions, type ConditionDetailDto, type ConditionDto } from './rows';
+import { hasVehicleConditionSchema } from './schema';
+import type { Exec } from './txn';
+
+/** How far back a plate's latest locked CHECK_OUT still counts as a baseline. */
+export const BASELINE_MAX_AGE_DAYS = 400;
+
+async function readExec(): Promise<Exec | null> {
+  const pool = await getReadPool();
+  if (!(await hasVehicleConditionSchema(pool))) return null;
+  return () => pool.request();
+}
+
+/** Mobile: the caller's own voucher only — a foreign or missing voucher is 404. */
+export async function getConditionsForVoucher(
+  voucherId: number, caller: { mobileUserId: string },
+): Promise<ConditionDetailDto[]> {
+  const exec = await readExec();
+  if (!exec) return [];
+  const owner = rows(await exec().input('id', sql.Int, voucherId).query(
+    `SELECT created_by_mobile_user FROM fc_vehicle_voucher_forms WHERE id = @id`,
+  ))[0];
+  if (!owner || String(owner.created_by_mobile_user ?? '') !== caller.mobileUserId) {
+    throw new ConditionError('NOT_FOUND', MSG.notFound);
+  }
+  return readVoucherConditions(exec, voucherId);
+}
+
+/** Staff (admin page): no ownership — the route's RBAC gate is the guard. */
+export async function getConditionsForVoucherStaff(voucherId: number): Promise<ConditionDetailDto[]> {
+  const exec = await readExec();
+  if (!exec) return [];
+  return readVoucherConditions(exec, voucherId);
+}
+
+export interface FindBaselineInput {
+  vehicleNumber: string;
+  /** Prefer this voucher section's locked condition (rental close ← open). */
+  sameVoucher?: { voucherId: number; sectionKey: string };
+}
+
+/**
+ * Baseline for a CHECK_IN / CHECKLIST: the same voucher's locked section when
+ * given and locked, else the plate's latest locked CHECK_OUT within
+ * BASELINE_MAX_AGE_DAYS (seeks IX_vc_vehicle_role, newest locked_at first).
+ * RESOLVED marks are not part of a baseline.
+ */
+export async function findBaseline(input: FindBaselineInput, execArg?: Exec): Promise<ConditionDto | null> {
+  const exec = execArg ?? (await readExec());
+  if (!exec) return null;
+  const row = (input.sameVoucher ? await sameVoucherRow(exec, input.sameVoucher) : undefined)
+    ?? (await plateRow(exec, normalizePlate(input.vehicleNumber)));
+  if (!row) return null;
+  const marks = await readMarks(exec, String(row.id), { excludeResolved: true });
+  return mapCondition(row, marks);
+}
+
+async function sameVoucherRow(exec: Exec, ref: { voucherId: number; sectionKey: string }) {
+  return rows(await exec()
+    .input('voucher_id', sql.Int, ref.voucherId)
+    .input('section_key', sql.NVarChar(60), ref.sectionKey)
+    .query(`SELECT ${CONDITION_COLUMNS} FROM fc_vehicle_conditions c
+            WHERE c.voucher_id = @voucher_id AND c.section_key = @section_key AND c.locked_at IS NOT NULL`))[0];
+}
+
+async function plateRow(exec: Exec, plate: string) {
+  if (!plate) return undefined;
+  return rows(await exec()
+    .input('vehicle_number', sql.NVarChar(50), plate)
+    .input('max_age_days', sql.Int, BASELINE_MAX_AGE_DAYS)
+    .query(`SELECT TOP 1 ${CONDITION_COLUMNS} FROM fc_vehicle_conditions c
+            WHERE c.vehicle_number = @vehicle_number AND c.role = 'CHECK_OUT'
+              AND c.locked_at IS NOT NULL AND c.locked_at >= DATEADD(DAY, -@max_age_days, GETDATE())
+            ORDER BY c.locked_at DESC`))[0];
+}
