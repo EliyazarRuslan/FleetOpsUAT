@@ -118,6 +118,8 @@ export interface SubmitOrQueueInput {
   forceQueue?: boolean;
   /** Queue id of a predecessor this item must replay after — see `QueuedItem.waitsFor`. */
   waitsFor?: string;
+  /** Queued replay may adopt a 409 ID_CONFLICT's `existingId` once — see `QueuedItem.adoptExistingIdOnce`. */
+  adoptExistingIdOnce?: boolean;
 }
 
 /**
@@ -136,7 +138,7 @@ export type SubmitOutcome<T> =
   | { status: 'sent'; data: T }
   | { status: 'queued' }
   /** `code` = the 409 envelope's code (e.g. SECTION_LOCKED vs VOUCHER_LOCKED), when sent. */
-  | { status: 'conflict'; code?: string };
+  | { status: 'conflict'; code?: string; existingId?: string };
 
 /** True when the browser reports no connection. (It can also be wrong the other way — hence the error handling below.) */
 function isBrowserOffline(): boolean {
@@ -146,7 +148,7 @@ function isBrowserOffline(): boolean {
 export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
   const token = getMobileToken();
   const ownerId = ownerFromToken(token);
-  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue, waitsFor } = input;
+  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue, waitsFor, adoptExistingIdOnce } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
     try {
@@ -161,6 +163,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
         ...(scope ? { scope } : {}),
         ...(conflictOn409 ? { conflictOn409: true } : {}),
         ...(waitsFor ? { waitsFor } : {}),
+        ...(adoptExistingIdOnce ? { adoptExistingIdOnce: true } : {}),
       });
     } catch (err) {
       console.error(`[submitOrQueue] failed to queue ${kind} ${id}:`, err);
@@ -216,7 +219,11 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     // surface generically. Without the flag, 409 keeps its ordinary
     // meaning and is rethrown unchanged below.
     if (conflictOn409 && err instanceof MobileApiError && err.status === 409) {
-      return err.code ? { status: 'conflict', code: err.code } : { status: 'conflict' };
+      return {
+        status: 'conflict',
+        ...(err.code ? { code: err.code } : {}),
+        ...(err.existingId ? { existingId: err.existingId } : {}),
+      };
     }
     if (isOfflineError(err)) return queueIt();
     throw err;

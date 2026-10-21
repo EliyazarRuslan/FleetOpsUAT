@@ -296,10 +296,13 @@ async function read409Body(res) {
   }
 }
 
-/** 'retry' (not yet — transient), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
+/** 'retry' (not yet — transient), 'adopt' (take the server's id once), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
 function classify409(item, body) {
   const code = typeof body.code === 'string' ? body.code : '';
   if (RETRYABLE_409_CODES.indexOf(code) !== -1) return { action: 'retry' };
+  const existingId = typeof body.existingId === 'string' && body.existingId ? body.existingId : null;
+  const jsonBody = item.body !== null && typeof item.body === 'object' && !Array.isArray(item.body);
+  if (code === 'ID_CONFLICT' && existingId && item.adoptExistingIdOnce && jsonBody) return { action: 'adopt', existingId };
   if (!(item.conflictOn409 || item.url === '/api/mobile/detailing-reports')) return { action: 'drop' };
   return { action: 'set-aside', message: code === 'SECTION_LOCKED' ? SECTION_LOCKED_QUEUE_MESSAGE : 'Conflict — changed elsewhere' };
 }
@@ -444,7 +447,19 @@ async function replay() {
       }
 
       const verdict = res.status === 409 ? classify409(claimed, await read409Body(res)) : null;
-      if (verdict && verdict.action === 'set-aside') {
+      if (verdict && verdict.action === 'adopt') {
+        // Mirrors queue.ts: take the server's id once, retry on a later pass.
+        await updateItem(
+          queueDb,
+          claimed.id,
+          guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
+            const next = withoutClaim(recordAttempt(current, 409, "Adopted the server's id " + verdict.existingId));
+            delete next.adoptExistingIdOnce;
+            next.body = Object.assign({}, current.body, { id: verdict.existingId });
+            return next;
+          }),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+      } else if (verdict && verdict.action === 'set-aside') {
         const conflictMessage = verdict.message;
         // Mirrors queue.ts's flushQueue: this item opted into optimistic-
         // concurrency semantics — a 409 means someone else changed the

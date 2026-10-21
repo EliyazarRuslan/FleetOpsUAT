@@ -18,6 +18,7 @@ const KIND_LABELS: Record<string, string> = {
   'voucher-draft': 'Voucher draft',
   'voucher-sign': 'Voucher signature',
   'voucher-generate': 'Issue voucher',
+  'vehicle-condition': 'Vehicle condition',
   'recovery-create': 'New recovery job',
   'job-check-in': 'Check-in',
   'job-start': 'Start job',
@@ -92,6 +93,11 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
     case 'voucher-generate': {
       const id = voucherIdFromUrl(item.url);
       return { label, target: id ? `voucher ${id}` : '' };
+    }
+    case 'vehicle-condition': {
+      const id = voucherIdFromUrl(item.url);
+      const section = /\/conditions\/([^/?]+)/.exec(item.url)?.[1] ?? null;
+      return { label, target: join([id ? `voucher ${id}` : null, section]) };
     }
     case 'recovery-create': {
       return { label, target: join([str(body.vehicleNumber), str(body.scope)]) };

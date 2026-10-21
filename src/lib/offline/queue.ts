@@ -190,6 +190,14 @@ export interface QueuedItem {
    * {@link predecessorBlocks}).
    */
   transientTries?: number;
+  /**
+   * A 409 `ID_CONFLICT` carrying `existingId` (the server already holds this
+   * record under another client id — e.g. a vehicle condition created on a
+   * second device) rewrites `body.id` to that id ONCE and retries; the flag
+   * is cleared, so a second conflict is set aside like any conflictOn409.
+   * Mirrored in `public/sw-replay.js`.
+   */
+  adoptExistingIdOnce?: boolean;
 }
 
 /** A predecessor that failed this many times no longer holds its successor back. */
@@ -1049,7 +1057,25 @@ export async function flushQueue(
     // SIGNATURE_PENDING is "not yet" (falls through to the transient branch),
     // a conflictOn409 item is set aside, anything else is server-side dedupe.
     const verdict = response.status === 409 ? classify409(claimed, await read409Body(response)) : null;
-    if (verdict?.action === 'set-aside') {
+    if (verdict?.action === 'adopt') {
+      const adopted = await updateQueued(
+        claimed.id,
+        guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+          // A fresh copy: the server's id in the body, the one-shot flag spent.
+          const next: QueuedItem = {
+            ...withAttempt(current, 409, `Adopted the server's id ${verdict.existingId}`),
+            body: { ...(current.body as Record<string, unknown>), id: verdict.existingId },
+          };
+          delete next.adoptExistingIdOnce;
+          return withoutClaim(next);
+        }),
+        ownerId,
+      ).catch((err: unknown) => {
+        console.error('[offline queue] failed to record attempt', claimed.id, err);
+        return false;
+      });
+      if (adopted) failed += 1;
+    } else if (verdict?.action === 'set-aside') {
       const conflictMessage = verdict.message;
       // This item opted into optimistic-concurrency semantics: a 409 means
       // someone else changed the record first, NOT "already applied, safe

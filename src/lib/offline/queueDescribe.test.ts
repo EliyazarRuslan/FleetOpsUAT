@@ -271,5 +271,7 @@ describe('describeQueuedItem — offline voucher signing', () => {
       .toEqual({ label: 'Voucher signature', target: 'voucher 42' });
     expect(describeQueuedItem({ ...base, id: 'b', url: '/api/mobile/voucher-forms/42/generate', kind: 'voucher-generate' }))
       .toEqual({ label: 'Issue voucher', target: 'voucher 42' });
+    expect(describeQueuedItem({ ...base, id: 'c', url: '/api/mobile/voucher-forms/42/conditions/close', kind: 'vehicle-condition' }))
+      .toEqual({ label: 'Vehicle condition', target: 'voucher 42 · close' });
   });
 });

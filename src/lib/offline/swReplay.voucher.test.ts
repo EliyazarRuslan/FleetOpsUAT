@@ -107,4 +107,24 @@ describe('sw-replay: offline voucher signing', () => {
       ['sign-1', false, 409, 1], ['gen-1', false, 409, 1],
     ]);
   });
+
+  it('vehicle-condition: ID_CONFLICT adopts the server id once (worker mirror); SECTION_LOCKED is set aside', async () => {
+    const put = {
+      id: 'cond-1', url: '/api/mobile/voucher-forms/42/conditions/close', method: 'PUT', body: { id: 'c-1', marks: [] },
+      kind: 'vehicle-condition', createdAt: T0, conflictOn409: true, adoptExistingIdOnce: true,
+    };
+    await enqueue(put, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'ID_CONFLICT', existingId: 'srv-1' }));
+    let { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const [adopted] = await listQueued();
+    expect(adopted.body).toEqual({ id: 'srv-1', marks: [] });
+    expect(adopted.adoptExistingIdOnce).toBeUndefined();
+    expect(adopted.failed).toBeUndefined();
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'SECTION_LOCKED' }));
+    ({ swReplay } = await loadSwReplay());
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: 'Not saved — that part of the voucher was signed and is locked' });
+  });
 });
