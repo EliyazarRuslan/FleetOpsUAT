@@ -141,10 +141,13 @@ New catalog module: `vehicle-checks` (view only; nav `/vehicle-checks` under Fle
 - **Access Control v2.** `scripts/seed-access-control-v2.ts` line 264 adds `'vehicle-checks'` to
   `CCE_FULL_MODULES`, which reaches `cce`, `asset` and `traffic_controller` through `ASSET_FULL_MODULES`. The
   legacy-mirror pass also grants view to the nav-config roles above.
-  - This is the **whole v2 seed**, and by default it also flips the v2 policy marker.
-  - Only run it where v2 is already live, or as part of the signed-off v2 switch.
-  - Dry run first: `npx tsx scripts/seed-access-control-v2.ts --dry-run`. Review the output, then run it
-    without the flag. Use `--no-flip` to stage grants without switching v2 on.
+  - **Warning:** this is the **whole v2 seed**. Run without flags, it also **switches the entire app to
+    v2 deny-by-default permissions** for every user. That is a separate, app-wide decision — never a
+    side effect of this rollout.
+  - For this rollout, always use `--no-flip`:
+    1. `npx tsx scripts/seed-access-control-v2.ts --dry-run --no-flip` — review the output.
+    2. `npx tsx scripts/seed-access-control-v2.ts --no-flip` — stages the grants; the policy mode is unchanged.
+  - Only run it without `--no-flip` as part of the separately signed-off v2 switch.
   - To check whether v2 is live:
     `SELECT 1 FROM fc_field_permissions WHERE role='__system__' AND module='__policy__' AND field_name='v2'`.
   - Permission changes apply within 60 s.
