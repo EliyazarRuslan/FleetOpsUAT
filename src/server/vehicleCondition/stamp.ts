@@ -4,6 +4,7 @@
 // bottom band: SGT time (SERVER clock) · GPS · plate · inspector. The original
 // bytes are returned untouched so the evidentiary original can be kept too.
 import sharp, { type Metadata } from 'sharp';
+import { createSemaphore } from '@/lib/concurrency';
 import { SG_TIME_ZONE } from '@/lib/sgTime';
 import { stripControlChars } from '@/lib/text/sanitize';
 import { centredBaseline, fitText, textToSvgPaths } from './stampText';
@@ -13,6 +14,13 @@ export const STAMP_JPEG_QUALITY = 82;
 const BAND_RATIO = 0.06;
 const BAND_MIN_PX = 48;
 const INPUT_PIXEL_LIMIT = 40_000_000;
+/**
+ * Photos stamped at once per process. Each decode of a ≤40 MP input is
+ * hundreds of MB of pixels at worst, so a burst of offline replays queues
+ * here instead of exhausting memory (security review L5).
+ */
+export const STAMP_CONCURRENCY = 3;
+const stampSlots = createSemaphore(STAMP_CONCURRENCY);
 
 export interface StampGps { lat: number; lng: number; accuracyM: number | null }
 export interface StampMeta { at: Date; gps: StampGps | null; plate: string; inspector: string }
@@ -118,7 +126,11 @@ async function normalise(input: Buffer): Promise<{ data: Buffer; width: number; 
   }
 }
 
-export async function stampConditionPhoto(input: Buffer, meta: StampMeta): Promise<StampResult> {
+export function stampConditionPhoto(input: Buffer, meta: StampMeta): Promise<StampResult> {
+  return stampSlots(() => stampNow(input, meta));
+}
+
+async function stampNow(input: Buffer, meta: StampMeta): Promise<StampResult> {
   // Sniff + decode in parallel; the sniff's error (e.g. the HEIC hint) wins when both fail.
   const [sniffed, decoded] = await Promise.allSettled([sniff(input), normalise(input)]);
   if (sniffed.status === 'rejected') throw sniffed.reason;
