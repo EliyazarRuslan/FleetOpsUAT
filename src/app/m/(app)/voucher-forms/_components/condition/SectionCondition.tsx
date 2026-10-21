@@ -3,7 +3,7 @@
 import { genId } from '@/lib/mobile/client';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
 import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
-import VehicleConditionCard from './VehicleConditionCard';
+import VehicleConditionCard, { type VehicleConditionCardProps } from './VehicleConditionCard';
 import { startState } from './conditionApi';
 import { confirmMatches } from './readingsConfirm';
 import type { VoucherConditions } from './useVoucherConditions';
@@ -22,35 +22,40 @@ interface SectionConditionProps {
  * card once it has loaded. The condition id is the server's, else the
  * unsynced phone draft's, else one minted once and kept for this section.
  */
-export default function SectionCondition({ voucherId, sectionKey, spec, data, readOnly }: SectionConditionProps) {
-  const mintedId = useStableClientId(`condition:${voucherId}:${sectionKey}`);
-  if (data.loading) {
+/** The card's props from one section's slice of the voucher data (pure). */
+function cardProps(p: SectionConditionProps, mintedId: string): VehicleConditionCardProps {
+  const { voucherId, sectionKey, spec, data, readOnly } = p;
+  const section = data.conditions.get(sectionKey) ?? null;
+  const prefill = data.prefill.get(sectionKey) ?? null;
+  const draft = data.drafts.get(sectionKey) ?? null;
+  const server = section?.condition ?? null;
+  const start = startState(section, prefill, draft, genId);
+  return {
+    voucherId,
+    sectionKey,
+    role: spec.role,
+    conditionId: server?.id ?? draft?.payload.id ?? mintedId,
+    diagramType: server?.diagramType ?? prefill?.diagramType ?? 'GENERIC',
+    vehicleNumber: server?.vehicleNumber ?? prefill?.vehicleNumber ?? null,
+    vehicleModel: prefill?.vehicleModel ?? null,
+    baseline: section?.baseline ?? null,
+    start,
+    startConfirmed: confirmMatches(data.confirms.get(sectionKey) ?? null, start.readings),
+    readOnly: readOnly || Boolean(section?.locked),
+    serverMarks: server?.marks,
+    baselineUnavailable: spec.role === 'CHECK_IN' && data.error && !section,
+  };
+}
+
+export default function SectionCondition(props: SectionConditionProps) {
+  const mintedId = useStableClientId(`condition:${props.voucherId}:${props.sectionKey}`);
+  if (props.data.loading) {
     return (
       <div role="status" className="border-t border-[var(--color-warm-border)] px-5 py-4 text-mobile-support text-neutral-600">
         Loading vehicle condition…
       </div>
     );
   }
-  const section = data.conditions.get(sectionKey) ?? null;
-  const prefill = data.prefill.get(sectionKey) ?? null;
-  const draft = data.drafts.get(sectionKey) ?? null;
-  const conditionId = section?.condition?.id ?? draft?.payload.id ?? mintedId;
-  const locked = readOnly || Boolean(section?.locked);
-  const start = startState(section, prefill, draft, genId);
-  return (
-    <VehicleConditionCard
-      key={conditionId}
-      voucherId={voucherId}
-      sectionKey={sectionKey}
-      role={spec.role}
-      conditionId={conditionId}
-      diagramType={section?.condition?.diagramType ?? prefill?.diagramType ?? 'GENERIC'}
-      vehicleNumber={section?.condition?.vehicleNumber ?? prefill?.vehicleNumber ?? null}
-      vehicleModel={prefill?.vehicleModel ?? null}
-      baseline={section?.baseline ?? null}
-      start={start}
-      startConfirmed={confirmMatches(data.confirms.get(sectionKey) ?? null, start.readings)}
-      readOnly={locked}
-    />
-  );
+  const card = cardProps(props, mintedId);
+  return <VehicleConditionCard key={card.conditionId} {...card} />;
 }

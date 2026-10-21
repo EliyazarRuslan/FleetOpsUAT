@@ -8,7 +8,8 @@ import { compareConditions } from '@/lib/vehicleCondition/compare';
 import type { ConditionRole, DiagramType } from '@/lib/vehicleCondition/types';
 import ConditionMarksEditor, { useConditionEditor } from './ConditionMarksEditor';
 import ReadingsCard from './ReadingsCard';
-import { baselineSide, buildPayload, type ApiBaseline, type StartState } from './conditionApi';
+import { baselineSide, buildPayload, type ApiBaseline, type ApiMark, type StartState } from './conditionApi';
+import { useCarriedMarks } from './useCarriedMarks';
 import { clearConditionGate, gateKey, registerBeforeSign, setConditionGate } from './conditionGate';
 import { computeGate, gpsPayload } from './gateModel';
 import type { Readings } from './readingsModel';
@@ -29,6 +30,10 @@ export interface VehicleConditionCardProps {
   startConfirmed?: boolean;
   /** Signed leg or issued voucher — nothing editable, nothing saved. */
   readOnly: boolean;
+  /** This section's condition marks from the latest GET (server truth for carried marks). */
+  serverMarks?: readonly ApiMark[];
+  /** CHECK_IN opened without the GET (offline, nothing cached): the check-out damage is unknown. */
+  baselineUnavailable?: boolean;
 }
 
 const SAVE_WORD: Readonly<Record<AutosaveStatus, StatusWord | null>> = {
@@ -67,8 +72,11 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
   }, [capture, readOnly]);
 
   const marks = editor.marks.marks;
-  const payload = buildPayload({ id: conditionId, readings, marks, gps: gpsPayload(position.last), capturedAt });
-  const autosave = useConditionAutosave({ voucherId, sectionKey, payload, enabled: !readOnly });
+  const carried = useCarriedMarks({ marks, reconcile: editor.marks.reconcile, serverMarks: props.serverMarks, baseline });
+  const payload = buildPayload({ id: conditionId, readings, marks: carried.outgoing, gps: gpsPayload(position.last), capturedAt });
+  // Without the GET, never save over the server's check-in unless the CCR actually added damage.
+  const canSave = !readOnly && (!props.baselineUnavailable || marks.some((m) => !m.fromBaseline));
+  const autosave = useConditionAutosave({ voucherId, sectionKey, payload, enabled: canSave, onSaved: carried.onSaved });
   const compare = useMemo(
     () => (role === 'CHECK_IN' && baseline ? compareConditions({ baseline: baselineSide(baseline), current: { ...readings, marks: [...marks] } }) : null),
     [baseline, marks, readings, role],
@@ -109,6 +117,11 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
         </div>
         {word && <EvidenceWord word={word} />}
       </header>
+      {props.baselineUnavailable && !readOnly && (
+        <p role="status" className="rounded-lg bg-[var(--status-warning-bg)] px-3 py-2 text-mobile-support text-[var(--status-warning-fg)]">
+          Check-out damage couldn’t load on this phone. It shows here once you’re back online — mark only new damage for now.
+        </p>
+      )}
       <ReadingsCard
         readings={readings}
         source={start.source}

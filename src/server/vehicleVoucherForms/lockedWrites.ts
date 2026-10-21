@@ -197,6 +197,7 @@ async function carryIntoNextLegs(exec: Exec, form: VehicleVoucherForm, newlyLock
   for (const key of newlyLocked) {
     for (const next of templateFor(form).sections) {
       if (next.condition?.baselineFrom === key && !Object.hasOwn(locks, next.key)) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- runs on the sign's mssql transaction connection (serialized), in lock order
         await carryBaselineMarks(exec, form.id, next.key, key);
       }
     }

@@ -7,6 +7,7 @@ import { useCallback, useMemo, useReducer } from 'react';
 import { genId } from '@/lib/mobile/client';
 import type { DiagramView, MarkStatus } from '@/lib/vehicleCondition/types';
 import { clampUnit, markNumbers, viewCounts, type MarkView } from './markModel';
+import { reconcileMarks, type CarriedSource } from './reconcile';
 
 export type MarkPatch = Partial<Pick<MarkView, 'damageType' | 'severity' | 'note' | 'status'>>;
 
@@ -22,7 +23,9 @@ export type MarksAction =
   | { type: 'update'; id: string; patch: MarkPatch }
   | { type: 'delete'; id: string }
   | { type: 'undo' }
-  | { type: 'reset'; marks: readonly MarkView[] };
+  | { type: 'reset'; marks: readonly MarkView[] }
+  /** Adopt the server's carried marks (+ uncited baseline marks under the pre-minted `ids`). */
+  | { type: 'reconcile'; server: readonly CarriedSource[]; baseline: readonly CarriedSource[]; ids: readonly string[] };
 
 /** A baseline mark may only flip between "still there" and "repaired". */
 const BASELINE_STATUSES: ReadonlySet<MarkStatus> = new Set(['PRE_EXISTING', 'RESOLVED']);
@@ -80,6 +83,11 @@ export function marksReducer(state: MarksState, action: MarksAction): MarksState
     }
     case 'reset':
       return { marks: action.marks, deleted: null };
+    case 'reconcile': {
+      let i = 0;
+      const marks = reconcileMarks(state.marks, action.server, action.baseline, () => action.ids[i++] ?? genId());
+      return marks === state.marks ? state : { ...state, marks };
+    }
   }
 }
 
@@ -96,6 +104,11 @@ export function useConditionMarks(initial: readonly MarkView[]) {
   const remove = useCallback((id: string) => dispatch({ type: 'delete', id }), []);
   const undo = useCallback(() => dispatch({ type: 'undo' }), []);
   const reset = useCallback((marks: readonly MarkView[]) => dispatch({ type: 'reset', marks }), []);
+  const reconcile = useCallback(
+    (server: readonly CarriedSource[], baseline: readonly CarriedSource[] = []) =>
+      dispatch({ type: 'reconcile', server, baseline, ids: baseline.map(() => genId()) }),
+    [],
+  );
 
   const numbers = useMemo(() => markNumbers(state.marks), [state.marks]);
   const counts = useMemo(() => viewCounts(state.marks), [state.marks]);
@@ -111,5 +124,6 @@ export function useConditionMarks(initial: readonly MarkView[]) {
     remove,
     undo,
     reset,
+    reconcile,
   };
 }

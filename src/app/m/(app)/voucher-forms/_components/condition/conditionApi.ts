@@ -5,6 +5,7 @@ import type { CompareSide } from '@/lib/vehicleCondition/compare';
 import type { ConditionPayload } from '@/lib/offline/vehicleCondition';
 import type { MarkView } from './markModel';
 import type { MarkPhoto } from './useMarkPhotos';
+import { reconcileMarks } from './reconcile';
 import { EMPTY_READINGS, readingsFromPrefill, type PrefillReading, type ReadingSource, type Readings } from './readingsModel';
 
 export interface ApiMark {
@@ -100,7 +101,9 @@ export function startState(
     .map((p) => ({ clientPhotoId: p.id, markId: p.markId as string, previewUrl: p.url, url: p.url, state: 'uploaded' }));
   const saved = draft?.payload ?? server;
   if (saved) {
-    const marks = (saved.marks ?? []).map((m) => toMark(m as ApiMark, Boolean(m.baselineMarkId)));
+    const local = (saved.marks ?? []).map((m) => toMark(m as ApiMark, Boolean(m.baselineMarkId)));
+    // A phone draft (or a save made before the carry) may lack the carried check-out marks.
+    const marks = [...reconcileMarks(local, server?.marks ?? [], section?.baseline?.marks ?? [], newId)];
     const readings: Readings = {
       odometerKm: saved.odometerKm ?? null,
       energy: saved.energy ?? null,

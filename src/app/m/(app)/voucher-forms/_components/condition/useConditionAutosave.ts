@@ -19,12 +19,22 @@ interface Options {
   enabled: boolean;
   /** Injected in tests. */
   save?: Saver;
+  /** The server's copy after a live save — the caller reconciles carried marks. */
+  onSaved?: (condition: unknown) => void;
 }
 
-/** Key of everything but `capturedAt` — a payload "changed" only when its content did. */
-const signature = (p: ConditionPayload) => JSON.stringify({ ...p, capturedAt: undefined });
+/**
+ * Key of the CCR's content (readings, marks, remarks) — not `capturedAt` or
+ * GPS: a fresh GPS fix alone never sends a save (it rides along with the next
+ * real change, and is flushed before a signature).
+ */
+const signature = (p: ConditionPayload) => JSON.stringify({ ...p, capturedAt: undefined, gps: undefined });
 
-export function useConditionAutosave({ voucherId, sectionKey, payload, enabled, save = saveConditionOrQueue }: Options) {
+export function useConditionAutosave({ voucherId, sectionKey, payload, enabled, save = saveConditionOrQueue, onSaved }: Options) {
+  const onSavedRef = useRef(onSaved);
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
   const [status, setStatus] = useState<AutosaveStatus>('idle');
   const latest = useRef(payload);
   const lastSent = useRef<string | null>(null);
@@ -34,18 +44,19 @@ export function useConditionAutosave({ voucherId, sectionKey, payload, enabled, 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sig = signature(payload);
 
-  const send = useCallback(async () => {
+  const send = useCallback(async (force = false) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     pending.current = false;
     const body = latest.current;
     const key = signature(body);
-    if (key === lastSent.current) return;
+    if (!force && key === lastSent.current) return;
     lastSent.current = key;
     setStatus('saving');
     try {
       const result = await save(voucherId, sectionKey, body);
       setStatus(result.status === 'conflict' ? 'error' : result.status);
+      if (result.status === 'saved') onSavedRef.current?.(result.data.condition);
       if (result.status === 'conflict') console.error('[vehicle-condition] save conflict', result.code);
     } catch (err) {
       console.error('[vehicle-condition] save failed', err);
@@ -80,7 +91,8 @@ export function useConditionAutosave({ voucherId, sectionKey, payload, enabled, 
    */
   const flush = useCallback(async (next?: ConditionPayload) => {
     if (next) latest.current = next;
-    if (enabled) await send();
+    // Forced: the signature-time GPS must reach the server even when nothing else changed.
+    if (enabled) await send(true);
   }, [enabled, send]);
 
   return { status, flush };

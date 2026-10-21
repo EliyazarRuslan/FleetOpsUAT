@@ -74,9 +74,11 @@ export async function carryIntoCheckIn(
 
   const curId = String(cur.id);
   const existing = await readMarks(exec, curId, { excludeResolved: false });
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- both reads run on the sign's mssql transaction connection, which serializes requests; parallel awaits on one tx error out
   const baseMarks = await baselineMarksOf(exec, String(base.id));
   const missing = missingBaselineMarks(curId, existing, baseMarks);
   const zones = new Map(baseMarks.map((m) => [m.id, m.zone]));
+  // react-doctor-disable-next-line react-doctor/async-await-in-loop -- inserts share the sign's mssql transaction connection (serialized); parallel awaits on one tx error out
   for (const mark of missing) await insertMark(exec, curId, mark, zones.get(mark.baselineMarkId!) ?? null);
   if (cur.baseline_condition_id == null) {
     await exec().input('id', sql.NVarChar(100), curId).input('base', sql.NVarChar(100), String(base.id)).query(
