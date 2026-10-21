@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
@@ -21,21 +21,23 @@ const ROLE_CHIPS: readonly { key: ConditionRole | ''; label: string }[] = [
 const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors';
 
 /**
- * Search band: plate + agreement apply on Search / Enter (typing stays local),
- * dates, type and "new damage" apply at once. Keyed by the URL state upstream,
- * so a back/forward navigation resets the drafts.
+ * Search band: plate + agreement are uncontrolled and apply on Search / Enter
+ * (read from the form), dates, type and "new damage" apply at once. Keyed by
+ * the URL values, so a back/forward navigation resets the typed text.
  */
 export default function ChecksFilterBar({ value, onChange }: ChecksFilterBarProps) {
   return <FilterForm key={`${value.plate}|${value.agreement}`} value={value} onChange={onChange} />;
 }
 
 function FilterForm({ value, onChange }: ChecksFilterBarProps) {
-  const [plate, setPlate] = useState(value.plate);
-  const [agreement, setAgreement] = useState(value.agreement);
-
-  const submit = (e: FormEvent) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    onChange({ ...value, plate: normalizePlateInput(plate), agreement: agreement.trim() });
+    const data = new FormData(e.currentTarget);
+    onChange({
+      ...value,
+      plate: normalizePlateInput(String(data.get('plate') ?? '')),
+      agreement: String(data.get('agreement') ?? '').trim(),
+    });
   };
   const hasFilters = Boolean(value.plate || value.agreement || value.from || value.to || value.role || value.newDamage);
 
@@ -45,17 +47,15 @@ function FilterForm({ value, onChange }: ChecksFilterBarProps) {
         <Input
           label="Plate"
           name="plate"
-          value={plate}
-          onChange={(e) => setPlate(normalizePlateInput(e.target.value))}
+          defaultValue={value.plate}
           placeholder="e.g. SNB4821K"
           autoComplete="off"
-          className="font-medium tabular-nums"
+          className="font-medium uppercase tabular-nums"
         />
         <Input
           label="Agreement no."
           name="agreement"
-          value={agreement}
-          onChange={(e) => setAgreement(e.target.value)}
+          defaultValue={value.agreement}
           placeholder="e.g. CBVL2512002"
           autoComplete="off"
         />

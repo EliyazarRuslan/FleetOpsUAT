@@ -34,46 +34,62 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
+function GpsLink({ gps }: { gps: VehicleCheckDetail['condition']['gps'] }) {
+  if (gps.status !== 'OK' || gps.lat == null || gps.lng == null) {
+    return <span className="text-xs text-[var(--color-band-fg-muted)]">GPS {gps.status === 'DENIED' ? 'denied' : 'unavailable'}</span>;
+  }
+  return (
+    <a
+      href={mapsHref(gps.lat, gps.lng)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="interactive rounded-sm text-xs font-medium text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
+    >
+      GPS {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}{gps.accuracyM != null ? ` ±${gps.accuracyM} m` : ''}
+    </a>
+  );
+}
+
+function VoucherBadge({ voucher }: { voucher: NonNullable<VehicleCheckDetail['voucher']> }) {
+  const signed = voucher.status === 'SIGNED';
+  return (
+    <StatusBadge tone={signed ? 'success' : 'neutral'} size="sm">
+      {voucher.voucherNo} · {signed ? 'Signed' : voucher.status.toLowerCase()}
+    </StatusBadge>
+  );
+}
+
+/** Lock, voucher and GPS state under the plate. */
+function HeaderStatus({ detail }: { detail: VehicleCheckDetail }) {
+  const c = detail.condition;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {c.lockedAt
+        ? <StatusBadge tone="success" size="sm">Locked {fmtSgDateTime(c.lockedAt)}</StatusBadge>
+        : <StatusBadge tone="warning" size="sm">Not locked</StatusBadge>}
+      {detail.voucher && <VoucherBadge voucher={detail.voucher} />}
+      <GpsLink gps={c.gps} />
+    </div>
+  );
+}
+
+function captionOf(c: VehicleCheckDetail['condition']): string {
+  return [fmtSgDateTime(c.capturedAt) || 'Time unknown', c.inspectorName, c.agreementNo ? `Agreement ${c.agreementNo}` : null]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /** Modal head band (light inside the dashboard theme) with the gold accent: what was checked, when, by whom, and whether it is final. */
 function HeaderBand({ detail, onClose }: { detail: VehicleCheckDetail | undefined; onClose: () => void }) {
-  const c = detail?.condition;
-  const gps = c?.gps;
   return (
     <header className="flex items-start justify-between gap-4 border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-6 py-5 text-[var(--color-band-fg)]">
       <div className="min-w-0">
         <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
-          {c ? ROLE_LABEL[c.role] : 'Vehicle check'}
+          {detail ? ROLE_LABEL[detail.condition.role] : 'Vehicle check'}
         </p>
-        <h2 id={TITLE_ID} className="mt-1 text-2xl font-semibold tabular-nums">{c?.vehicleNumber ?? 'Loading…'}</h2>
-        {c && (
-          <p className="mt-1 text-sm text-[var(--color-band-fg-muted)]">
-            {fmtSgDateTime(c.capturedAt) || 'Time unknown'}
-            {c.inspectorName ? ` · ${c.inspectorName}` : ''}
-            {c.agreementNo ? ` · Agreement ${c.agreementNo}` : ''}
-          </p>
-        )}
-        {c && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {c.lockedAt ? <StatusBadge tone="success" size="sm">Locked {fmtSgDateTime(c.lockedAt)}</StatusBadge> : <StatusBadge tone="warning" size="sm">Not locked</StatusBadge>}
-            {detail?.voucher && (
-              <StatusBadge tone={detail.voucher.status === 'SIGNED' ? 'success' : 'neutral'} size="sm">
-                {detail.voucher.voucherNo} · {detail.voucher.status === 'SIGNED' ? 'Signed' : detail.voucher.status.toLowerCase()}
-              </StatusBadge>
-            )}
-            {gps?.status === 'OK' && gps.lat != null && gps.lng != null ? (
-              <a
-                href={mapsHref(gps.lat, gps.lng)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="interactive rounded-sm text-xs font-medium text-[var(--color-primary-accessible)] underline underline-offset-2 hover:text-[var(--color-primary-accessible-hover)]"
-              >
-                GPS {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}{gps.accuracyM != null ? ` ±${gps.accuracyM} m` : ''}
-              </a>
-            ) : (
-              <span className="text-xs text-[var(--color-band-fg-muted)]">GPS {gps?.status === 'DENIED' ? 'denied' : 'unavailable'}</span>
-            )}
-          </div>
-        )}
+        <h2 id={TITLE_ID} className="mt-1 text-2xl font-semibold tabular-nums">{detail?.condition.vehicleNumber ?? 'Loading…'}</h2>
+        {detail && <p className="mt-1 text-sm text-[var(--color-band-fg-muted)]">{captionOf(detail.condition)}</p>}
+        {detail && <HeaderStatus detail={detail} />}
       </div>
       <CloseButton onClose={onClose} />
     </header>
