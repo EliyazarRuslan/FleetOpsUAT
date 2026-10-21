@@ -20,7 +20,23 @@ export function formatDateTime(date: string | Date | null): string {
   return fmtDateTime(date, '—');
 }
 
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+/**
+ * tailwind-merge taught the project's custom theme tokens (src/app/globals.css
+ * `@theme`). Without this it reads `text-mobile-label` as a text COLOUR and
+ * drops it whenever a colour class follows (`text-mobile-label text-charcoal`
+ * → `text-charcoal`). The t-shirt sizes (`text-3xs`, `text-2xs`, `text-md`)
+ * are already recognised.
+ */
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      text: ['mobile-body', 'mobile-support', 'mobile-label'],
+      tracking: ['label', 'section', 'eyebrow'],
+    },
+  },
+});
 
 export function cn(...classes: (string | false | null | undefined)[]): string {
   return twMerge(classes.filter(Boolean).join(' '));
