@@ -69,7 +69,9 @@ function mergeSignature(existing: readonly VoucherSignature[], input: AddSignatu
 
 /** A replay of a sign that already landed (same clientSignatureId) — answered with the voucher as it is. */
 function isReplay(form: VehicleVoucherForm, input: AddSignatureInput): boolean {
-  return Boolean(input.clientSignatureId) && form.signatures.some((s) => s.clientSignatureId === input.clientSignatureId);
+  // A device-minted idempotency id, not a secret — a plain lookup is right here.
+  const id = input.clientSignatureId;
+  return Boolean(id) && form.signatures.map((s) => s.clientSignatureId).includes(id);
 }
 
 function templateFor(form: VehicleVoucherForm) {
