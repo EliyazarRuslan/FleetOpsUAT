@@ -155,6 +155,8 @@ describe('createVoucherForm', () => {
     });
     expect(form.voucherNo).toBe('VF-000042');
     expect(m.query.mock.calls[0][0]).toContain('INSERT INTO fc_vehicle_voucher_forms');
+    // Trigger-safe: id INTO a table variable, then the row re-selected in the same batch.
+    expect(m.query.mock.calls[0][0]).toMatch(/OUTPUT INSERTED\.id INTO @out[\s\S]*SELECT v\.\* FROM fc_vehicle_voucher_forms v INNER JOIN @out/);
   });
 });
 
@@ -172,6 +174,7 @@ describe('status-guarded mutations', () => {
   it('finalizeVoucher guards on DRAFT', async () => {
     await finalizeVoucher(42, '/uploads/voucher-forms/42/a.pdf');
     expect(m.query.mock.calls[0][0]).toContain("status = 'DRAFT'");
+    expect(m.query.mock.calls[0][0]).toContain('OUTPUT INSERTED.id INTO @out');
   });
 });
 

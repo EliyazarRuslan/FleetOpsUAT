@@ -169,6 +169,22 @@ describe('addSignature — per-leg lock', () => {
   });
 });
 
+describe('trigger safety', () => {
+  it('every write returns its row via OUTPUT INSERTED.id INTO a table variable + re-select, never a bare OUTPUT', async () => {
+    await addSignature(7, SIG('open-hirer'));
+    await updateVoucherFormDataGuarded(7, { 'close.mileageIn': 1 });
+    m.schema.mockResolvedValue(false);
+    await addSignature(7, SIG('close-hirer'));
+    await updateVoucherFormDataGuarded(7, { 'close.mileageIn': 2 });
+    const writes = m.calls.filter((c) => c.sql.includes('UPDATE fc_vehicle_voucher_forms'));
+    expect(writes).toHaveLength(4);
+    for (const w of writes) {
+      expect(w.sql).toMatch(/DECLARE @out TABLE[\s\S]*OUTPUT INSERTED\.id INTO @out[\s\S]*SELECT v\.\* FROM fc_vehicle_voucher_forms v INNER JOIN @out/);
+      expect(w.sql).not.toMatch(/OUTPUT INSERTED\.\*|OUTPUT INSERTED\.[a-z_]+,/);
+    }
+  });
+});
+
 describe('updateVoucherFormDataGuarded', () => {
   const lockedOpen = () => voucher({ section_locks: JSON.stringify({ open: 'x' }) });
 

@@ -9,7 +9,7 @@
  */
 import { getPool, sql } from '@/lib/db';
 import type { VehicleVoucherForm, VoucherFormData } from '@/lib/vehicleVouchers/types';
-import { findTemplate, mapRow, OUTPUT_COLUMNS, SELECT_COLUMNS, UPLOAD_PATH, type VoucherRow } from './voucherRows';
+import { findTemplate, mapRow, RETURNING, SELECT_COLUMNS, UPLOAD_PATH, type VoucherRow } from './voucherRows';
 
 export { findTemplate, parseFormData, parseSignatures } from './voucherRows';
 export {
@@ -48,13 +48,15 @@ export async function createVoucherForm(
     .input('created_by_mobile_user', sql.NVarChar(100), input.createdBy.id)
     .input('created_by_name', sql.NVarChar(200), input.createdBy.name ?? null)
     .query<VoucherRow>(`
+      ${RETURNING.declare}
       INSERT INTO fc_vehicle_voucher_forms
         (voucher_type, status, job_id, vehicle_number, company, form_data,
          signatures, created_by_mobile_user, created_by_name, created_at)
-      OUTPUT ${OUTPUT_COLUMNS}
+      ${RETURNING.output}
       VALUES
         (@voucher_type, 'DRAFT', @job_id, @vehicle_number, @company, @form_data,
-         '[]', @created_by_mobile_user, @created_by_name, GETDATE())
+         '[]', @created_by_mobile_user, @created_by_name, GETDATE());
+      ${RETURNING.select}
     `);
 
   return mapRow(result.recordset[0]);
@@ -138,11 +140,13 @@ export async function finalizeVoucher(
     .input('id', sql.Int, id)
     .input('pdf_url', sql.NVarChar(500), pdfUrl)
     .query<VoucherRow>(`
+      ${RETURNING.declare}
       UPDATE fc_vehicle_voucher_forms
       SET status = 'SIGNED', pdf_url = @pdf_url,
           signed_at = GETDATE(), updated_at = GETDATE()
-      OUTPUT ${OUTPUT_COLUMNS}
-      WHERE id = @id AND status = 'DRAFT'
+      ${RETURNING.output}
+      WHERE id = @id AND status = 'DRAFT';
+      ${RETURNING.select}
     `);
 
   const row = result.recordset[0];
@@ -156,10 +160,12 @@ export async function voidVoucher(id: number): Promise<VehicleVoucherForm | null
     .request()
     .input('id', sql.Int, id)
     .query<VoucherRow>(`
+      ${RETURNING.declare}
       UPDATE fc_vehicle_voucher_forms
       SET status = 'VOID', updated_at = GETDATE()
-      OUTPUT ${OUTPUT_COLUMNS}
-      WHERE id = @id AND status <> 'VOID'
+      ${RETURNING.output}
+      WHERE id = @id AND status <> 'VOID';
+      ${RETURNING.select}
     `);
 
   const row = result.recordset[0];

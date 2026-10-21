@@ -2,9 +2,9 @@
  * fc_vehicle_voucher_forms row mapping + JSON column parsing, shared by the
  * store and its transactional writers (lockedWrites.ts).
  *
- * Statements select `*` / `OUTPUT INSERTED.*` so `section_locks` (added by the
- * vehicle-condition migration) is read when present without breaking an
- * environment that has not run it yet.
+ * Statements select `*` so `section_locks` (added by the vehicle-condition
+ * migration) is read when present without breaking an environment that has
+ * not run it yet. Writes return their row trigger-safely (see RETURNING).
  */
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import {
@@ -22,8 +22,18 @@ export const UPLOAD_PATH = /^\/(api\/)?uploads\//;
 
 /** Every column (schema-tolerant — see the module doc). */
 export const SELECT_COLUMNS = '*';
-/** OUTPUT list for INSERT/UPDATE … OUTPUT. */
-export const OUTPUT_COLUMNS = 'INSERTED.*';
+/**
+ * Trigger-safe "return the written row": a bare OUTPUT clause fails on a table
+ * with an enabled trigger (SQL Server error 334), so writes OUTPUT only the id
+ * INTO a table variable and the same batch re-selects the row by id:
+ *   `${declare} UPDATE … ${output} WHERE …; ${select}`
+ * The SELECT is the batch's only result set, so `recordset` is the row.
+ */
+export const RETURNING = {
+  declare: 'DECLARE @out TABLE (id INT NOT NULL);',
+  output: 'OUTPUT INSERTED.id INTO @out (id)',
+  select: 'SELECT v.* FROM fc_vehicle_voucher_forms v INNER JOIN @out o ON o.id = v.id;',
+} as const;
 
 export interface VoucherRow {
   id: number;

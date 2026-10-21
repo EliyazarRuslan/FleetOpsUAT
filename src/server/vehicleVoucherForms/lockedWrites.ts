@@ -26,7 +26,7 @@ import { auditCondition } from '@/server/vehicleCondition/audit';
 import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { lockSection, parseSectionLocks } from '@/server/vehicleCondition/store.write';
 import { inConditionTransaction, txExec, type Exec } from '@/server/vehicleCondition/txn';
-import { findTemplate, mapRow, OUTPUT_COLUMNS, UPLOAD_PATH, type VoucherRow } from './voucherRows';
+import { findTemplate, mapRow, RETURNING, UPLOAD_PATH, type VoucherRow } from './voucherRows';
 
 /** A write touched a signed (locked) leg. Routes answer 409 SECTION_LOCKED with `sections`. */
 export class SectionLockedError extends Error {
@@ -116,10 +116,12 @@ async function addSignatureLegacy(id: number, input: AddSignatureInput): Promise
     .input('id', sql.Int, id)
     .input('signatures', sql.NVarChar(sql.MAX), JSON.stringify(mergeSignature(form.signatures, input)))
     .query<VoucherRow>(`
+      ${RETURNING.declare}
       UPDATE fc_vehicle_voucher_forms
       SET signatures = @signatures, updated_at = GETDATE()
-      OUTPUT ${OUTPUT_COLUMNS}
-      WHERE id = @id AND status = 'DRAFT'
+      ${RETURNING.output}
+      WHERE id = @id AND status = 'DRAFT';
+      ${RETURNING.select}
     `);
   const updated = result.recordset[0];
   return updated ? mapRow(updated) : null;
@@ -166,10 +168,12 @@ async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Pro
     .input('signatures', sql.NVarChar(sql.MAX), JSON.stringify(merged))
     .input('section_locks', sql.NVarChar(sql.MAX), JSON.stringify(nextLocks))
     .query<VoucherRow>(`
+      ${RETURNING.declare}
       UPDATE fc_vehicle_voucher_forms
       SET signatures = @signatures, section_locks = @section_locks, updated_at = GETDATE()
-      OUTPUT ${OUTPUT_COLUMNS}
-      WHERE id = @id AND status = 'DRAFT'
+      ${RETURNING.output}
+      WHERE id = @id AND status = 'DRAFT';
+      ${RETURNING.select}
     `);
   const updated = result.recordset[0];
   if (!updated) throw new Error(`voucher ${id} left DRAFT under its own row lock`);
@@ -227,10 +231,12 @@ export async function updateVoucherFormData(
     .input('status', sql.NVarChar(10), opts.expectStatus)
     .input('form_data', sql.NVarChar(sql.MAX), JSON.stringify(formData))
     .query<VoucherRow>(`
+      ${RETURNING.declare}
       UPDATE fc_vehicle_voucher_forms
       SET form_data = @form_data, updated_at = GETDATE()
-      OUTPUT ${OUTPUT_COLUMNS}
-      WHERE id = @id AND status = @status
+      ${RETURNING.output}
+      WHERE id = @id AND status = @status;
+      ${RETURNING.select}
     `);
 
   const row = result.recordset[0];
@@ -282,10 +288,12 @@ export async function updateVoucherFormDataGuarded(
       .input('id', sql.Int, id)
       .input('form_data', sql.NVarChar(sql.MAX), JSON.stringify(mergeLockedValues(form.formData, formData, locks)))
       .query<VoucherRow>(`
+        ${RETURNING.declare}
         UPDATE fc_vehicle_voucher_forms
         SET form_data = @form_data, updated_at = GETDATE()
-        OUTPUT ${OUTPUT_COLUMNS}
-        WHERE id = @id AND status = 'DRAFT'
+        ${RETURNING.output}
+        WHERE id = @id AND status = 'DRAFT';
+        ${RETURNING.select}
       `);
     const updated = result.recordset[0];
     return updated
