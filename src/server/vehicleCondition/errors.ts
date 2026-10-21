@@ -21,7 +21,7 @@ const STATUS: Record<ConditionErrorCode, ConditionErrorStatus> = {
   SECTION_LOCKED: 409,
   NO_CONDITION: 400,
   ID_CONFLICT: 409,
-  BUSY: 409,
+  BUSY: 503,
   SCHEMA: 503,
   INVALID: 400,
   LIMIT: 409,

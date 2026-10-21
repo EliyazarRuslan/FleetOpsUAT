@@ -5,7 +5,7 @@
 // condition row (UPDLOCK, HOLDLOCK) → photos → marks. Each locking statement
 // seeks an index (PK / UX_vc_voucher_section); inConditionTransaction sets a
 // session LOCK_TIMEOUT for the whole tx, so contention fails fast as 1222 →
-// ConditionError BUSY (409).
+// ConditionError BUSY (503, retryable).
 //
 // Marks are upserted by id, never delete-all + reinsert:
 // fc_vehicle_condition_photos.mark_id is a NO ACTION FK. A mark dropped from

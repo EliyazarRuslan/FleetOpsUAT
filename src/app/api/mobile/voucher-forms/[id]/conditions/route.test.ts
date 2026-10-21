@@ -151,6 +151,13 @@ describe('PUT /api/mobile/voucher-forms/[id]/conditions/[sectionKey]', () => {
     expect((await put('close', BODY)).status).toBe(422);
   });
 
+  it('503 BUSY (retryable — the offline queue retries instead of setting the save aside)', async () => {
+    m.upsert.mockRejectedValueOnce(new ConditionError('BUSY', 'busy'));
+    const res = await put('close', BODY);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ code: 'BUSY' });
+  });
+
   it('409 SECTION_LOCKED / NOT_DRAFT, 409 ID_CONFLICT with existingId', async () => {
     m.upsert.mockRejectedValueOnce(new ConditionError('SECTION_LOCKED', 'locked'));
     let res = await put('close', BODY);

@@ -2,7 +2,7 @@
 // vendorPortal/txn.ts): begin, run, commit — or roll back (logged, never
 // masking the original error) and rethrow. Lock contention (deadlock victim
 // 1205 / lock timeout 1222) and request / pool timeouts (ETIMEOUT) surface as
-// a typed BUSY 409 so clients retry.
+// a typed BUSY 503 so clients (and the offline queue) retry.
 //
 // LOCK_TIMEOUT is set once per transaction, right after begin, as a session
 // SET on the transaction's connection — so EVERY statement of the batch waits

@@ -250,9 +250,9 @@ describe('upsertCondition — guards', () => {
     expect(m.commit).not.toHaveBeenCalled();
   });
 
-  it('maps deadlock 1205 / lock timeout 1222 to BUSY 409 and rolls back', async () => {
+  it('maps deadlock 1205 / lock timeout 1222 to BUSY 503 and rolls back', async () => {
     m.failOn = { frag: 'fc_vehicle_voucher_forms WITH (UPDLOCK', error: Object.assign(new Error('deadlock'), { number: 1205 }) };
-    expect(await err(upsert())).toMatchObject({ code: 'BUSY', status: 409 });
+    expect(await err(upsert())).toMatchObject({ code: 'BUSY', status: 503 });
     m.failOn = { frag: 'fc_vehicle_conditions WITH (UPDLOCK', error: { originalError: { info: { number: 1222 } } } };
     expect(await err(upsert())).toMatchObject({ code: 'BUSY' });
     expect(m.rollback).toHaveBeenCalledTimes(2);
@@ -468,7 +468,7 @@ describe('review hardening', () => {
 
   it('maps mssql ETIMEOUT and pool TimeoutError to BUSY; resets LOCK_TIMEOUT before rollback', async () => {
     m.failOn = { frag: 'fc_vehicle_voucher_forms WITH (UPDLOCK', error: Object.assign(new Error('Timeout'), { code: 'ETIMEOUT' }) };
-    expect(await err(upsert())).toMatchObject({ code: 'BUSY', status: 409 });
+    expect(await err(upsert())).toMatchObject({ code: 'BUSY', status: 503 });
     expect(m.calls.at(-1)!.sql).toBe('SET LOCK_TIMEOUT -1;');
     m.failOn = { frag: 'fc_vehicle_voucher_forms WITH (UPDLOCK', error: Object.assign(new Error('acquire'), { name: 'TimeoutError' }) };
     expect(await err(upsert())).toMatchObject({ code: 'BUSY' });
