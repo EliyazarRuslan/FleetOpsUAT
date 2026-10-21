@@ -139,17 +139,19 @@ describe('POST /api/mobile/voucher-forms', () => {
     expect(res.status).toBe(400);
   });
 
-  it('404 and no row for a jobId the caller is not on', async () => {
+  it('a jobId the caller is not on: created without the job link (manual), logged', async () => {
     access.callerJobAccess.mockResolvedValueOnce('NOT_ASSIGNED');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const res = await POST(
       jsonReq('http://x/api/mobile/voucher-forms', {
         voucherType: 'spare-key-undertaking', jobId: 'JOB-9', formData: {},
       }),
     );
-    expect(res.status).toBe(404);
-    expect((await res.json()).error).toBe('Job not found');
+    expect(res.status).toBe(201);
     expect(access.callerJobAccess).toHaveBeenCalledWith({ read: true }, 'JOB-9', expect.objectContaining({ id: 'mu-1' }));
-    expect(m.createVoucherForm).not.toHaveBeenCalled();
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ jobId: null }));
+    expect(warn).toHaveBeenCalledWith('[vouchers] job link dropped: caller not on job', expect.objectContaining({ jobId: 'JOB-9' }));
+    warn.mockRestore();
   });
 
   it('a manual voucher (no jobId) skips the job check', async () => {

@@ -11,8 +11,9 @@ import { callerJobAccess } from '@/server/mobile/jobAssignment';
  *
  * Auth: mobile bearer JWT. A CCR only ever sees vouchers they created; the web
  * Command Center reads the job-wide list through /api/voucher-forms.
- * A voucher may only be tied to a job the caller is on (the jobs the picker
- * offers come from their own Jobs feed); any other jobId reads as 404.
+ * A voucher is only tied to a job the caller is on (the jobs the picker
+ * offers come from their own Jobs feed); any other jobId is dropped (logged)
+ * and the voucher is created as a manual one.
  */
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -42,9 +43,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ success: false, error: 'Form data too large' }, { status: 400 });
     }
 
-    const jobId = parsed.data.jobId ?? null;
-    if (jobId && (await callerJobAccess(await getReadPool(), jobId, mobileUser)) !== 'OK') {
-      return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
+    // Live-flow safety: a reassigned / closed job must not block the CCR at
+    // the vehicle. The voucher is still created, just without the job link,
+    // so prefill and conditions treat it as a manual voucher.
+    let jobId = parsed.data.jobId ?? null;
+    if (jobId) {
+      const access = await callerJobAccess(await getReadPool(), jobId, mobileUser);
+      if (access !== 'OK') {
+        console.warn('[vouchers] job link dropped: caller not on job', { jobId, mobileUserId: mobileUser.id, access });
+        jobId = null;
+      }
     }
 
     const form = await createVoucherForm({
