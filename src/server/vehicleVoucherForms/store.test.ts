@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({
   getPool: vi.fn(),
   getVoucherTemplate: vi.fn(),
   query: vi.fn(),
+  schema: vi.fn(async () => false),
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -13,6 +14,8 @@ vi.mock('@/lib/db', () => ({
     NVarChar: Object.assign((n?: number) => `NVarChar(${n})`, { MAX: 'MAX' }),
   },
 }));
+// Pre-migration: no condition schema → the legacy (untransacted) paths.
+vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: m.schema }));
 vi.mock('@/lib/vehicleVouchers/registry', () => ({
   getVoucherTemplate: m.getVoucherTemplate,
   VOUCHER_TEMPLATES: [],
@@ -66,6 +69,7 @@ const ROW = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.getVoucherTemplate.mockReturnValue(TEMPLATE);
+  m.schema.mockResolvedValue(false);
   m.query.mockResolvedValue({ recordset: [ROW] });
   m.getPool.mockResolvedValue({
     request: () => ({ input: vi.fn().mockReturnThis(), query: m.query }),

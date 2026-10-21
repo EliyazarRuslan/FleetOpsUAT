@@ -1,0 +1,131 @@
+/**
+ * fc_vehicle_voucher_forms row mapping + JSON column parsing, shared by the
+ * store and its transactional writers (lockedWrites.ts).
+ *
+ * Statements select `*` / `OUTPUT INSERTED.*` so `section_locks` (added by the
+ * vehicle-condition migration) is read when present without breaking an
+ * environment that has not run it yet.
+ */
+import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import {
+  voucherNoFromId,
+  type VehicleVoucherForm,
+  type VoucherFormData,
+  type VoucherSignature,
+  type VoucherStatus,
+  type VoucherTypeId,
+} from '@/lib/vehicleVouchers/types';
+import { parseSectionLocks } from '@/server/vehicleCondition/store.write';
+
+/** Same stored-XSS guard the mobile save route applies to photo URLs. */
+export const UPLOAD_PATH = /^\/(api\/)?uploads\//;
+
+/** Every column (schema-tolerant — see the module doc). */
+export const SELECT_COLUMNS = '*';
+/** OUTPUT list for INSERT/UPDATE … OUTPUT. */
+export const OUTPUT_COLUMNS = 'INSERTED.*';
+
+export interface VoucherRow {
+  id: number;
+  voucher_type: string;
+  status: string;
+  job_id: string | null;
+  vehicle_number: string | null;
+  company: string | null;
+  form_data: string | null;
+  signatures: string | null;
+  pdf_url: string | null;
+  created_by_mobile_user: string | null;
+  created_by_name: string | null;
+  created_at: Date | string | null;
+  updated_at: Date | string | null;
+  signed_at: Date | string | null;
+  /** Present only after the vehicle-condition migration. */
+  section_locks?: string | null;
+}
+
+function toIso(value: Date | string | null): string | null {
+  if (value === null) return null;
+  if (value instanceof Date) return value.toISOString();
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+/** Defensive: bad/missing JSON or a non-object shape → {}. */
+export function parseFormData(raw: unknown): VoucherFormData {
+  if (typeof raw !== 'string' || raw.trim() === '') return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: VoucherFormData = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (
+        typeof value === 'string' ||
+        typeof value === 'number' ||
+        typeof value === 'boolean' ||
+        value === null
+      ) {
+        out[key] = value;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** Defensive: bad JSON, non-array shapes, or entries missing required keys → dropped. */
+export function parseSignatures(raw: unknown): VoucherSignature[] {
+  if (typeof raw !== 'string' || raw.trim() === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((entry): VoucherSignature[] => {
+      if (entry === null || typeof entry !== 'object') return [];
+      const e = entry as Record<string, unknown>;
+      if (typeof e.slotKey !== 'string' || typeof e.url !== 'string') return [];
+      return [{
+        slotKey: e.slotKey,
+        name: typeof e.name === 'string' ? e.name : '',
+        url: e.url,
+        signedAt: typeof e.signedAt === 'string' ? e.signedAt : '',
+      }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+function normalizeStatus(raw: string): VoucherStatus {
+  return raw === 'SIGNED' || raw === 'VOID' ? raw : 'DRAFT';
+}
+
+export function mapRow(row: VoucherRow): VehicleVoucherForm {
+  return {
+    id: row.id,
+    voucherNo: voucherNoFromId(row.id),
+    voucherType: row.voucher_type as VoucherTypeId,
+    status: normalizeStatus(row.status),
+    jobId: row.job_id,
+    vehicleNumber: row.vehicle_number,
+    company: row.company,
+    formData: parseFormData(row.form_data),
+    signatures: parseSignatures(row.signatures),
+    pdfUrl: row.pdf_url,
+    createdByName: row.created_by_name,
+    createdAt: toIso(row.created_at) ?? new Date(0).toISOString(),
+    updatedAt: toIso(row.updated_at),
+    signedAt: toIso(row.signed_at),
+    sectionLocks: parseSectionLocks(row.section_locks),
+  };
+}
+
+/** Template lookup that answers null instead of throwing for unknown ids. */
+export function findTemplate(voucherType: string) {
+  try {
+    return getVoucherTemplate(voucherType as VoucherTypeId) ?? null;
+  } catch {
+    return null;
+  }
+}
+

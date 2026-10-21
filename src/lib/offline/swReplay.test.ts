@@ -200,6 +200,20 @@ describe('sw-replay: with a mirrored token', () => {
     expect(item.claimedUntil).toBeUndefined();
   });
 
+  it('a SECTION_LOCKED 409 sets the item aside with the voucher-specific message (mirrors queue.ts)', async () => {
+    await enqueue(makeItem('a', { conflictOn409: true, scope: 'voucher:7:draft' }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, code: 'SECTION_LOCKED' }), { status: 409 }),
+    );
+
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+
+    const [item] = await listQueued();
+    expect(item.failed).toBe(true);
+    expect(item.lastError).toBe('Not saved — that part of the voucher was signed and is locked');
+  });
+
   it('sets a conflictOn409 item aside as failed on a 409, and does NOT append its scope to the drained-scopes list', async () => {
     await enqueue(makeItem('a', { conflictOn409: true, scope: 'voucher:7:draft' }));
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ success: false }), { status: 409 }));

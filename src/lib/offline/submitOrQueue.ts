@@ -132,7 +132,11 @@ export interface SubmitOrQueueInput {
  * `useBreakdownReport.ts` / the detailing page for the "unreachable but
  * must type-check" pattern.
  */
-export type SubmitOutcome<T> = { status: 'sent'; data: T } | { status: 'queued' } | { status: 'conflict' };
+export type SubmitOutcome<T> =
+  | { status: 'sent'; data: T }
+  | { status: 'queued' }
+  /** `code` = the 409 envelope's code (e.g. SECTION_LOCKED vs VOUCHER_LOCKED), when sent. */
+  | { status: 'conflict'; code?: string };
 
 /** True when the browser reports no connection. (It can also be wrong the other way — hence the error handling below.) */
 function isBrowserOffline(): boolean {
@@ -212,7 +216,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     // surface generically. Without the flag, 409 keeps its ordinary
     // meaning and is rethrown unchanged below.
     if (conflictOn409 && err instanceof MobileApiError && err.status === 409) {
-      return { status: 'conflict' };
+      return err.code ? { status: 'conflict', code: err.code } : { status: 'conflict' };
     }
     if (isOfflineError(err)) return queueIt();
     throw err;

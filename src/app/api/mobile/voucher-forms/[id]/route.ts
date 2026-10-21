@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { getVoucherFormWithOwner, updateVoucherFormData } from '@/server/vehicleVoucherForms/store';
+import { getVoucherFormWithOwner, updateVoucherFormDataGuarded } from '@/server/vehicleVoucherForms/store';
+import { SECTION_LOCKED_CODE, SECTION_LOCKED_MESSAGE } from '@/lib/vehicleVouchers/sectionLocks';
+import { ConditionError } from '@/server/vehicleCondition/errors';
 import { MAX_FORM_DATA_JSON, parseVoucherId, updateVoucherSchema } from '@/server/vehicleVoucherForms/schemas';
 
 /**
  * GET   /api/mobile/voucher-forms/[id] — fetch one of the caller's vouchers.
  * PATCH /api/mobile/voucher-forms/[id] — replace formData while still DRAFT.
+ *   A signed leg (section_locks) is read-only: changing any of its keys →
+ *   409 SECTION_LOCKED; omitted / unchanged locked keys are kept / accepted.
  *
  * Ownership is enforced on every verb: a voucher created by another CCR reads
  * as 404 rather than 403, so ids can't be probed.
@@ -73,13 +77,29 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: 'Voucher not found' }, { status: 404 });
     }
 
-    const updated = await updateVoucherFormData(id, parsed.data.formData, { expectStatus: 'DRAFT' });
-    if (!updated) {
+    let result;
+    try {
+      result = await updateVoucherFormDataGuarded(id, parsed.data.formData);
+    } catch (error) {
+      if (error instanceof ConditionError && error.code === 'BUSY') {
+        // Retryable (a signature is landing) — 503 so the queue retries instead of setting it aside.
+        return NextResponse.json({ success: false, error: error.message, code: 'BUSY' }, { status: 503 });
+      }
+      throw error;
+    }
+    if (result.status === 'section-locked') {
+      return NextResponse.json(
+        { success: false, error: SECTION_LOCKED_MESSAGE, code: SECTION_LOCKED_CODE, sections: result.sections },
+        { status: 409 },
+      );
+    }
+    if (result.status === 'not-draft') {
       return NextResponse.json(
         { success: false, error: 'Voucher is no longer editable', code: 'VOUCHER_LOCKED' },
         { status: 409 },
       );
     }
+    const updated = result.form;
 
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {

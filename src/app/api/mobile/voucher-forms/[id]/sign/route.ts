@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { addSignature, getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { addSignature, getVoucherFormWithOwner, SectionLockedError } from '@/server/vehicleVoucherForms/store';
+import { SECTION_LOCKED_CODE } from '@/lib/vehicleVouchers/sectionLocks';
+import { ConditionError } from '@/server/vehicleCondition/errors';
 import { parseVoucherId, signVoucherSchema } from '@/server/vehicleVoucherForms/schemas';
 
 /**
@@ -8,7 +10,8 @@ import { parseVoucherId, signVoucherSchema } from '@/server/vehicleVoucherForms/
  *
  * Body: { slotKey, name, url } where `url` is the /uploads/ PNG the signature
  * pad already uploaded. Re-signing the same slot replaces it, so a customer
- * can redo a bad signature before the PDF is generated.
+ * can redo a bad signature — until the slot's leg locks (all its required
+ * slots signed), after which a re-sign is 409 SECTION_LOCKED.
  */
 
 export async function POST(
@@ -42,8 +45,17 @@ export async function POST(
 
     let updated;
     try {
-      updated = await addSignature(id, parsed.data);
+      updated = await addSignature(id, parsed.data, { mobileUserId: mobileUser.id, name: mobileUser.fullName });
     } catch (error) {
+      if (error instanceof SectionLockedError) {
+        return NextResponse.json(
+          { success: false, error: error.message, code: SECTION_LOCKED_CODE, sections: error.sections },
+          { status: 409 },
+        );
+      }
+      if (error instanceof ConditionError && error.code === 'BUSY') {
+        return NextResponse.json({ success: false, error: error.message, code: 'BUSY' }, { status: 503 });
+      }
       // Unknown slot key / rejected URL — a client bug, not a server fault.
       return NextResponse.json(
         { success: false, error: error instanceof Error ? error.message : 'Invalid signature' },

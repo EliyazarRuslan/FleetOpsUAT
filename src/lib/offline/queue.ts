@@ -904,6 +904,19 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
 }
 
 /** Copy of `item` with the outcome of one replay attempt recorded (for the sync screen). */
+/** The sync-screen line for a set-aside 409 — specific for a signed (locked) voucher leg. Mirrored in sw-replay.js. */
+export const SECTION_LOCKED_QUEUE_MESSAGE = 'Not saved — that part of the voucher was signed and is locked';
+
+async function conflictReason(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { code?: unknown } | null;
+    if (body?.code === 'SECTION_LOCKED') return SECTION_LOCKED_QUEUE_MESSAGE;
+  } catch {
+    // no / non-JSON body — the generic line below
+  }
+  return 'Conflict — changed elsewhere';
+}
+
 function withAttempt(item: QueuedItem, status: number, error: string): QueuedItem {
   return {
     ...item,
@@ -1043,6 +1056,7 @@ export async function flushQueue(
     }
 
     if (response.status === 409 && (claimed.conflictOn409 || claimed.url === '/api/mobile/detailing-reports')) {
+      const conflictMessage = await conflictReason(response);
       // This item opted into optimistic-concurrency semantics: a 409 means
       // someone else changed the record first, NOT "already applied, safe
       // to drop". Set aside immediately (no bounded-retry budget — retrying
@@ -1052,7 +1066,7 @@ export async function flushQueue(
       const wrote = await updateQueued(
         claimed.id,
         guardStamp(claimed.id, claimed.claimedUntil, (current) =>
-          withoutClaim({ ...withAttempt(current, 409, 'Conflict — changed elsewhere'), failed: true }),
+          withoutClaim({ ...withAttempt(current, 409, conflictMessage), failed: true }),
         ),
         ownerId,
       ).catch((err: unknown) => {

@@ -30,6 +30,10 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.getVoucherFormWithOwner,
   addSignature: m.addSignature,
   finalizeVoucher: m.finalizeVoucher,
+  SectionLockedError: class SectionLockedError extends Error {
+    sections: string[];
+    constructor(sections: string[]) { super('This part of the form was signed and is locked'); this.sections = sections; }
+  },
 }));
 vi.mock('@/server/vehicleVoucherForms/pdf', () => ({
   renderVoucherPdf: m.renderVoucherPdf,
@@ -217,6 +221,22 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
       params('42'),
     );
     expect(res.status).toBe(400);
+  });
+
+  it('409 SECTION_LOCKED when re-signing a slot of a locked leg', async () => {
+    const { SectionLockedError } = await import('@/server/vehicleVoucherForms/store');
+    m.addSignature.mockRejectedValueOnce(new SectionLockedError(['open']));
+    const res = await SIGN(
+      jsonReq('http://x/s', { slotKey: 'open-hirer', name: 'Tan', url: '/uploads/sig/a.png' }),
+      params('42'),
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'SECTION_LOCKED', sections: ['open'] });
+  });
+
+  it('passes the signer as the lock audit actor', async () => {
+    await SIGN(jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/a.png' }), params('42'));
+    expect(m.addSignature).toHaveBeenCalledWith(42, expect.objectContaining({ slotKey: 'hirer' }), { mobileUserId: 'mu-1', name: 'CCR Tan' });
   });
 
   it('409 when the voucher is already signed', async () => {

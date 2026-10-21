@@ -7,6 +7,8 @@ import { MobileApiError } from '@/lib/mobile/client';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { listQueued, type QueuedItem } from '@/lib/offline/queue';
+import { SECTION_LOCKED_CODE, type SectionLocks } from '@/lib/vehicleVouchers/sectionLocks';
+import { draftPayload, SECTION_LOCKED_SAVE_ERROR, withLockedValues } from './voucherDraftLocks';
 import type {
   VehicleVoucherForm,
   VoucherFieldValue,
@@ -43,13 +45,13 @@ function seedKey(form: VehicleVoucherForm): string {
 }
 
 /** Fire-and-forget flush of a still-debounced edit, e.g. on unmount — does not touch React state. */
-async function flushPendingSave(voucherId: string, formData: VoucherFormData): Promise<void> {
+async function flushPendingSave(voucherId: string, formData: VoucherFormData, locks: SectionLocks | undefined): Promise<void> {
   await idbStorage.setItem(voucherMirrorKey(voucherId), JSON.stringify({ formData, savedAt: Date.now() }));
   await submitOrQueue<VehicleVoucherForm>({
     id: draftQueueId(voucherId),
     url: `/api/mobile/voucher-forms/${voucherId}`,
     method: 'PATCH',
-    body: { formData },
+    body: draftPayload(formData, locks),
     kind: 'voucher-draft',
   });
 }
@@ -260,16 +262,38 @@ export function useVoucherDraft(
       const pending = pendingRef.current;
       pendingRef.current = null;
       if (pending === null) return;
-      void flushPendingSave(voucherId, pending).catch((err: unknown) => {
+      const cached = queryClient.getQueryData<VehicleVoucherForm>(voucherQueryKey(voucherId));
+      void flushPendingSave(voucherId, pending, cached?.sectionLocks).catch((err: unknown) => {
         console.error(`[useVoucherDraft] failed to flush the pending autosave for voucher ${voucherId} on unmount:`, err);
       });
     },
-    [voucherId],
+    [voucherId, queryClient],
   );
 
   const isDraft = form?.status === 'DRAFT' && !locked;
 
-  async function save(next: VoucherFormData) {
+  /** Signed legs as of the freshest cached record (a refetch after a sign updates it before React re-renders). */
+  function currentLocks(): SectionLocks | undefined {
+    return queryClient.getQueryData<VehicleVoucherForm>(voucherQueryKey(voucherId))?.sectionLocks ?? form?.sectionLocks;
+  }
+
+  /**
+   * A leg locked server-side after this edit was made (signed on another
+   * device / a sign that landed first): drop nothing locally, refetch to learn
+   * the new locks, and retry once with those keys stripped. The editor stays
+   * open — only the signed leg is read-only.
+   */
+  async function handleSectionLocked(next: VoucherFormData, retried: boolean) {
+    setSaveError(SECTION_LOCKED_SAVE_ERROR);
+    await queryClient.invalidateQueries({ queryKey: voucherQueryKey(voucherId) });
+    const fresh = queryClient.getQueryData<VehicleVoucherForm>(voucherQueryKey(voucherId));
+    // A newer edit already pending will strip with the fresh locks itself.
+    const newerPending = pendingRef.current !== null || saveTimer.current !== null;
+    if (retried || newerPending || fresh?.status !== 'DRAFT') return;
+    await save(next, true);
+  }
+
+  async function save(next: VoucherFormData, retried = false) {
     // A debounce timer scheduled before a lock (see `lockedRef` above) can
     // still fire after it — never let it PATCH a voucher we already know
     // left DRAFT.
@@ -284,14 +308,15 @@ export function useVoucherDraft(
     // `saveTimer` alone cannot tell that on a slow link.
     const gen = ++saveGenerationRef.current;
     setSaving(true);
-    setSaveError('');
+    // A retry after SECTION_LOCKED keeps that explanation on screen.
+    if (!retried) setSaveError('');
     try {
       await idbStorage.setItem(voucherMirrorKey(voucherId), JSON.stringify({ formData: next, savedAt: Date.now() }));
       const outcome = await submitOrQueue<VehicleVoucherForm>({
         id: draftQueueId(voucherId),
         url: `/api/mobile/voucher-forms/${voucherId}`,
         method: 'PATCH',
-        body: { formData: next },
+        body: draftPayload(next, currentLocks()),
         kind: 'voucher-draft',
         // A live 409 resolves { status: 'conflict' } instead of throwing —
         // see the JSDoc above and queue.ts's QueuedItem.conflictOn409 doc.
@@ -327,6 +352,8 @@ export function useVoucherDraft(
           setSavedOffline(false);
         }
         setSavedFlash(true);
+      } else if (outcome.status === 'conflict' && outcome.code === SECTION_LOCKED_CODE) {
+        await handleSectionLocked(next, retried);
       } else if (outcome.status === 'conflict') {
         // The voucher left DRAFT elsewhere (signed/voided) — the local
         // mirror is stale, the editor locks, and the cached record is
@@ -368,5 +395,5 @@ export function useVoucherDraft(
     handleChanges({ [key]: value });
   }
 
-  return { formData, isDraft, saving, savedFlash, savedOffline, saveError, locked, handleChange, handleChanges };
+  return { formData: withLockedValues(formData, form), isDraft, saving, savedFlash, savedOffline, saveError, locked, handleChange, handleChanges };
 }

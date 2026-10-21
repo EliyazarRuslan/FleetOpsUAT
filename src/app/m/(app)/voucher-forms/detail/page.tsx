@@ -196,6 +196,7 @@ export default function VoucherFormEditorPage() {
             stage={sectionStage(section, template, form.signatures)}
             delayMs={80 + i * 60}
             readOnly={readOnly}
+            locked={Boolean(form.sectionLocks && Object.hasOwn(form.sectionLocks, section.key))}
           />
         ))}
 

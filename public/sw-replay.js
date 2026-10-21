@@ -283,6 +283,17 @@ function withoutClaim(item) {
   return next;
 }
 
+/** Mirrors queue.ts's conflictReason: a signed (locked) voucher leg gets its own sync-screen line. */
+async function conflictReason(res) {
+  try {
+    const body = await res.json();
+    if (body && body.code === 'SECTION_LOCKED') return 'Not saved — that part of the voucher was signed and is locked';
+  } catch {
+    // no / non-JSON body — the generic line below
+  }
+  return 'Conflict — changed elsewhere';
+}
+
 function recordAttempt(item, status, error) {
   return Object.assign({}, item, {
     attempts: (item.attempts || 0) + 1,
@@ -423,6 +434,7 @@ async function replay() {
       }
 
       if (res.status === 409 && (claimed.conflictOn409 || claimed.url === '/api/mobile/detailing-reports')) {
+        const conflictMessage = await conflictReason(res);
         // Mirrors queue.ts's flushQueue: this item opted into optimistic-
         // concurrency semantics — a 409 means someone else changed the
         // record first, not "already applied". Set aside immediately, and
@@ -432,7 +444,7 @@ async function replay() {
           queueDb,
           claimed.id,
           guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) =>
-            withoutClaim(Object.assign({}, recordAttempt(current, 409, 'Conflict — changed elsewhere'), { failed: true })),
+            withoutClaim(Object.assign({}, recordAttempt(current, 409, conflictMessage), { failed: true })),
           ),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
       } else if (res.ok || res.status === 409) {

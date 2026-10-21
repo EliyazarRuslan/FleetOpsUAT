@@ -20,6 +20,8 @@ interface VoucherSectionCardProps {
   delayMs?: number;
   disabled?: boolean;
   readOnly?: boolean;
+  /** This leg's signatures are complete — its fields are read-only server-side (SECTION_LOCKED). */
+  locked?: boolean;
 }
 
 const STAGE_TAG: Record<SectionStage, { text: string; cls: string } | null> = {
@@ -188,6 +190,20 @@ function SectionBody({ upcoming, okPatch, onChangeMany, ...fields }: SectionBody
   );
 }
 
+/** Shown on a signed leg of a voucher that is still being filled in. */
+function LockedNote() {
+  return (
+    <p className="flex items-center gap-2 border-t border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-5 py-2 text-xs text-neutral-600">
+      <svg aria-hidden className="size-3.5 shrink-0 text-[var(--color-success)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+      </svg>
+      <span>
+        <strong className="font-semibold text-[var(--color-charcoal)]">Signed — locked.</strong> These details were confirmed with the signature and can’t be changed.
+      </span>
+    </p>
+  );
+}
+
 /**
  * One numbered block of the voucher. A gold spine on the left, the block's
  * title in the display face, a progress ring, and — on checklist-heavy blocks
@@ -206,9 +222,11 @@ export default function VoucherSectionCard({
   stage = 'plain',
   delayMs = 0,
   disabled = false,
-  readOnly = false,
+  readOnly: readOnlyProp = false,
+  locked = false,
 }: VoucherSectionCardProps) {
-  const effectiveStage: SectionStage = readOnly && stage === 'upcoming' ? 'plain' : stage;
+  const readOnly = readOnlyProp || locked;
+  const effectiveStage: SectionStage = readOnlyProp && stage === 'upcoming' ? 'plain' : stage;
   const upcoming = effectiveStage === 'upcoming';
   // Folded by default only while the leg is upcoming; a manual toggle wins,
   // and the leg unfolds on its own the render it becomes this visit's.
@@ -226,6 +244,7 @@ export default function VoucherSectionCard({
     >
       <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${spineClass(progress, effectiveStage)}`} />
       <SectionHead section={section} index={index} progress={progress} stage={effectiveStage} open={open} onToggle={() => setManualOpen(!open)} />
+      {locked && !readOnlyProp && <LockedNote />}
       {open && (
         <SectionBody
           upcoming={upcoming}
