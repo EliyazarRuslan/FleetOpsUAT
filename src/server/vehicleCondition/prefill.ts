@@ -58,6 +58,12 @@ export interface PrefillInput {
   fleet: ReadonlyMap<string, FleetInfo>;
   agreements: ReadonlyMap<string, AgreementInfo>;
   readings: readonly LatestReading[];
+  /**
+   * Plates the CCR typed into each section's vehicle-number field (stored
+   * form data, see typedPlatesFor) — the fallback when neither the job nor the
+   * voucher row names the vehicle (a manual voucher started with no plate).
+   */
+  typedPlates?: ReadonlyMap<string, string>;
 }
 
 const emailSchema = z.email().max(254);
@@ -98,23 +104,53 @@ export function selectReading(spec: SectionConditionSpec, readings: readonly Lat
   return { checkpoint, odometer, energy, fuelEighths, batteryPct, capturedAt };
 }
 
-function sectionVehicle(spec: SectionConditionSpec, input: PrefillInput): { plate: string | null; model: string | null } {
+/**
+ * sectionKey → the plate typed into that section's `prefill: 'vehicleNumber'`
+ * field (trimmed, non-empty only). Mirrors the editor's plateOf() display rule.
+ */
+export function typedPlatesFor(template: VoucherTemplate, formData: Readonly<Record<string, unknown>> | null | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const section of template.sections) {
+    const field = section.fields.find((f) => f.prefill === 'vehicleNumber');
+    const raw = field ? formData?.[`${section.key}.${field.key}`] : undefined;
+    if (typeof raw === 'string' && raw.trim()) out.set(section.key, raw.trim());
+  }
+  return out;
+}
+
+/** A PRIMARY section's typed plate: its own field first, then the first PRIMARY section that has one. */
+function typedPrimaryPlate(template: VoucherTemplate, sectionKey: string, typed: ReadonlyMap<string, string> | undefined): string | null {
+  if (!typed) return null;
+  const own = typed.get(sectionKey);
+  if (own) return own;
+  const other = template.sections.find((s) => s.condition?.vehicle === 'PRIMARY' && typed.has(s.key));
+  return other ? typed.get(other.key) ?? null : null;
+}
+
+function sectionVehicle(
+  spec: SectionConditionSpec, sectionKey: string, input: PrefillInput,
+): { plate: string | null; model: string | null } {
   const { job } = input;
   if (spec.vehicle === 'REPLACEMENT') {
-    const plate = job?.replacementVehicle?.trim() || null;
+    const plate = job?.replacementVehicle?.trim() || input.typedPlates?.get(sectionKey) || null;
     const live = plate ? input.fleet.get(plateKey(plate))?.model : null;
     return { plate, model: live?.trim() || job?.replacementVehicleModel?.trim() || null };
   }
-  const plate = job?.vehicleNumber?.trim() || input.voucherVehicleNumber?.trim() || null;
+  const plate = job?.vehicleNumber?.trim() || input.voucherVehicleNumber?.trim()
+    || typedPrimaryPlate(input.template, sectionKey, input.typedPlates) || null;
   const fleetModel = plate ? input.fleet.get(plateKey(plate))?.model : null;
   return { plate, model: job?.vehicleModel?.trim() || fleetModel?.trim() || null };
 }
 
 /** Plates the loaders must look up (fleet + agreements), de-duplicated. */
-export function platesFor(template: VoucherTemplate, voucherVehicleNumber: string | null, job: PrefillJob | null): string[] {
+export function platesFor(
+  template: VoucherTemplate, voucherVehicleNumber: string | null, job: PrefillJob | null,
+  typedPlates?: ReadonlyMap<string, string>,
+): string[] {
   const out = new Set<string>();
   const primary = plateKey(job?.vehicleNumber || voucherVehicleNumber);
   if (primary) out.add(primary);
+  for (const p of typedPlates?.values() ?? []) if (plateKey(p)) out.add(plateKey(p));
   const wantsReplacement = template.sections.some((s) => s.condition?.vehicle === 'REPLACEMENT');
   const replacement = plateKey(job?.replacementVehicle);
   if (wantsReplacement && replacement) out.add(replacement);
@@ -127,7 +163,7 @@ export function buildPrefill(input: PrefillInput): SectionPrefill[] {
   return input.template.sections.flatMap((section) => {
     const spec = section.condition;
     if (!spec) return [];
-    const { plate, model } = sectionVehicle(spec, input);
+    const { plate, model } = sectionVehicle(spec, section.key, input);
     const key = plateKey(plate);
     const agreement = key ? input.agreements.get(key) : undefined;
     const customerEmail =

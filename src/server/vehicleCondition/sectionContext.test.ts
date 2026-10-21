@@ -42,4 +42,32 @@ describe('resolveSectionContext', () => {
     expect(await resolveSectionContext(POOL, swop, VOUCHER, 'header', USER)).toBeNull();
     expect(m.access).not.toHaveBeenCalled();
   });
+
+  it('regression: a manual voucher started without a plate uses the plate typed into the form', async () => {
+    const rental = getVoucherTemplate('ccr-st-rental-commercial');
+    m.fleet.mockResolvedValue(new Map());
+    const manual = { jobId: null, vehicleNumber: null, formData: { 'open.vehicleRegNo': ' sgx1234b ' } };
+    // The close leg's own field is blank → the open leg's typed plate (both PRIMARY).
+    for (const key of ['open', 'close']) {
+      expect(await resolveSectionContext(POOL, rental, manual, key, USER)).toMatchObject({
+        vehicleNumber: 'sgx1234b', agreementNo: null, jobId: null,
+      });
+    }
+    expect(m.fleet).toHaveBeenCalledWith(POOL, ['SGX1234B']);
+    // Nothing typed and no plate anywhere → still no vehicle.
+    expect(await resolveSectionContext(POOL, rental, { jobId: null, vehicleNumber: null, formData: {} }, 'open', USER))
+      .toMatchObject({ vehicleNumber: null });
+  });
+
+  it('typed plates never override the job or the voucher row', async () => {
+    const ctx = await resolveSectionContext(POOL, swop, { ...VOUCHER, formData: { 'customer-vehicle.regNo': 'TYPED1A', 'replacement-vehicle.regNo': 'TYPED2B' } }, 'replacement-vehicle', USER);
+    expect(ctx).toMatchObject({ vehicleNumber: 'SLR1111A' });
+    m.access.mockResolvedValue('NOT_ASSIGNED');
+    const manualSwop = await resolveSectionContext(POOL, swop, { jobId: 'job-1', vehicleNumber: 'SNB4821K', formData: { 'customer-vehicle.regNo': 'TYPED1A', 'replacement-vehicle.regNo': 'TYPED2B' } }, 'customer-vehicle', USER);
+    expect(manualSwop).toMatchObject({ vehicleNumber: 'SNB4821K' });
+    // A replacement leg with no job: only its own typed field names it.
+    const repl = await resolveSectionContext(POOL, swop, { jobId: null, vehicleNumber: 'SNB4821K', formData: { 'replacement-vehicle.regNo': 'TYPED2B' } }, 'replacement-vehicle', USER);
+    expect(repl).toMatchObject({ vehicleNumber: 'TYPED2B' });
+  });
 });
+

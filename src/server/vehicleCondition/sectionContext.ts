@@ -11,11 +11,11 @@ import type { DiagramType } from '@/lib/vehicleCondition/types';
 import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
 import { listLatestReadings } from '@/server/vehicleReadings/latest';
-import { buildPrefill, platesFor, type SectionPrefill } from './prefill';
+import { buildPrefill, platesFor, typedPlatesFor, type SectionPrefill } from './prefill';
 import { loadAgreements, loadFleetInfo, loadPrefillJob } from './prefillQueries';
 
 type Pool = Parameters<typeof loadPrefillJob>[0] & Parameters<typeof callerJobAccess>[0];
-type VoucherRef = Pick<VehicleVoucherForm, 'jobId' | 'vehicleNumber'>;
+type VoucherRef = Pick<VehicleVoucherForm, 'jobId' | 'vehicleNumber'> & Partial<Pick<VehicleVoucherForm, 'formData'>>;
 
 export interface VoucherPrefillOptions {
   /** Visit (pair seq) for the readings lookup; null = latest. */
@@ -44,13 +44,15 @@ export async function loadVoucherPrefill(
     jobId ? loadPrefillJob(pool, jobId) : Promise.resolve(null),
     jobId && wantReadings ? listLatestReadings(pool, jobId, opts.visitSeq ?? null) : Promise.resolve([]),
   ]);
-  const plates = platesFor(template, voucher.vehicleNumber, job);
+  // A manual voucher started without a plate: the plate the CCR typed into the form.
+  const typedPlates = typedPlatesFor(template, voucher.formData);
+  const plates = platesFor(template, voucher.vehicleNumber, job, typedPlates);
   // Agreement + customer email only for the caller's own job, never a manual or foreign voucher.
   const [fleet, agreements] = await Promise.all([
     loadFleetInfo(pool, plates),
     ownJob ? loadAgreements(pool, plates) : Promise.resolve(new Map()),
   ]);
-  const sections = buildPrefill({ template, voucherVehicleNumber: voucher.vehicleNumber, job, fleet, agreements, readings });
+  const sections = buildPrefill({ template, voucherVehicleNumber: voucher.vehicleNumber, job, fleet, agreements, readings, typedPlates });
   return { jobId, sections };
 }
 
