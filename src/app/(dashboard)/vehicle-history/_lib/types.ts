@@ -16,7 +16,8 @@ export type VehicleEventType =
   | 'wash'
   | 'inspection'
   | 'lta'
-  | 'edit';
+  | 'edit'
+  | 'condition';
 
 export interface VehicleTimelineEvent {
   id: string;

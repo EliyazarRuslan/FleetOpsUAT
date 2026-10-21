@@ -78,15 +78,16 @@ export function buildWhere(q: VehicleChecksQuery): Where {
   return { clauses, bind: (req) => binds.forEach((b) => b(req)) };
 }
 
-const LIST_SQL = (where: string) => `
-  SELECT c.id, c.voucher_id, v.voucher_type, c.section_key, c.role, c.vehicle_number, c.agreement_no,
+/** Row columns mapCheckRow reads — shared with the Vehicle History source. */
+export const CHECK_ROW_COLUMNS = `c.id, c.voucher_id, v.voucher_type, c.section_key, c.role, c.vehicle_number, c.agreement_no,
          c.captured_at, c.inspector_name, c.locked_at, v.sent_at,
          c.energy, c.fuel_eighths, c.odometer_km,
          b.energy AS b_energy, b.fuel_eighths AS b_fuel_eighths, b.odometer_km AS b_odometer_km,
          ISNULL(mk.new_minor, 0) AS new_minor, ISNULL(mk.new_major, 0) AS new_major,
-         ISNULL(mk.pre_existing, 0) AS pre_existing, ISNULL(mk.resolved, 0) AS resolved,
-         COUNT(*) OVER () AS total_count
-  FROM fc_vehicle_conditions c
+         ISNULL(mk.pre_existing, 0) AS pre_existing, ISNULL(mk.resolved, 0) AS resolved`;
+
+/** FROM + joins for CHECK_ROW_COLUMNS: voucher, own baseline, one mark-count aggregate. */
+export const CHECK_ROW_FROM = `FROM fc_vehicle_conditions c
   JOIN fc_vehicle_voucher_forms v ON v.id = c.voucher_id
   LEFT JOIN fc_vehicle_conditions b ON b.id = c.baseline_condition_id
   OUTER APPLY (
@@ -95,7 +96,12 @@ const LIST_SQL = (where: string) => `
            SUM(CASE WHEN m.status = 'PRE_EXISTING' THEN 1 ELSE 0 END) AS pre_existing,
            SUM(CASE WHEN m.status = 'RESOLVED' THEN 1 ELSE 0 END) AS resolved
     FROM fc_vehicle_condition_marks m WHERE m.condition_id = c.id
-  ) mk
+  ) mk`;
+
+const LIST_SQL = (where: string) => `
+  SELECT ${CHECK_ROW_COLUMNS},
+         COUNT(*) OVER () AS total_count
+  ${CHECK_ROW_FROM}
   ${where}
   ORDER BY c.captured_at DESC, c.id DESC
   OFFSET @offset ROWS FETCH NEXT @page_size ROWS ONLY`;

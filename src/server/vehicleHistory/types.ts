@@ -11,7 +11,7 @@
 
 export const VEHICLE_EVENT_TYPES = [
   'job', 'breakdown', 'workshop', 'accident', 'rental', 'replacement', 'wash', 'inspection',
-  'lta', 'edit',
+  'lta', 'edit', 'condition',
 ] as const;
 
 export type VehicleEventType = (typeof VEHICLE_EVENT_TYPES)[number];

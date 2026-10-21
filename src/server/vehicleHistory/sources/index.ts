@@ -14,6 +14,7 @@ import { washSource } from './wash';
 import { inspectionSource } from './inspection';
 import { ltaSource } from './lta';
 import { editSource } from './edit';
+import { conditionSource } from './condition';
 
 export const SOURCES: Record<VehicleEventType, VehicleHistorySource> = {
   job: detailingSource,
@@ -26,6 +27,7 @@ export const SOURCES: Record<VehicleEventType, VehicleHistorySource> = {
   inspection: inspectionSource,
   lta: ltaSource,
   edit: editSource,
+  condition: conditionSource,
 };
 
 export function sourcesFor(types: readonly VehicleEventType[]): VehicleHistorySource[] {
