@@ -56,7 +56,7 @@ export const signVoucherSchema = z
   });
 
 /** Generate: a queued generate waits (409 SIGNATURE_PENDING) for signs still syncing instead of failing. */
-export const generateVoucherSchema = z.object({ awaitSignatures: z.boolean().optional() }).strict();
+export const generateVoucherSchema = z.strictObject({ awaitSignatures: z.boolean().optional() });
 
 /** Route params carry the id as a string; reject anything not a positive int. */
 export function parseVoucherId(raw: string): number | null {
