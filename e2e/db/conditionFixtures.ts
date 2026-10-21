@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { getPool, sql } from '../../src/lib/db';
+import { signMobileToken } from '../../src/lib/mobile-auth';
 import { assertDevDatabase } from './fixtures';
 
 export { assertDevDatabase };
@@ -41,7 +42,6 @@ export async function createMobileUser(run: string, label = 'CCR'): Promise<FxMo
     .input('name', sql.NVarChar(255), fullName)
     .query(`INSERT INTO mobile_users (id, email, password_hash, full_name, role, active, created_at, updated_at)
             VALUES (@id, @email, @hash, @name, 'ccr', 1, GETDATE(), GETDATE())`);
-  const { signMobileToken } = await import('../../src/lib/mobile-auth');
   const token = await signMobileToken({
     id, email, passwordHash: hash, fullName, phone: null, role: 'ccr', active: true,
     lastLoginAt: null, createdAt: new Date(), updatedAt: new Date(),

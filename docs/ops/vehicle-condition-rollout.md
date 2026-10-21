@@ -47,14 +47,18 @@ Leg locks follow **schema presence**, not `VEHICLE_CONDITION_ENABLED`
   leg, saves everything else, and answers 200 with `droppedSections`. The editor then toasts "Some changes
   to signed parts were not saved". Drafts already queued on phones (no mode) replay leniently. Explicit
   `strict` saves still get 409.
+- **A check-in accounts for every check-out mark.** When the Open leg locks, and on every Close-leg save,
+  each check-out mark the check-in does not cite is added to it as "Already there" (PRE_EXISTING, stable
+  id). This covers the editor's Close card having autosaved an empty check-in before the Open leg was
+  signed (`src/server/vehicleCondition/store.carry.ts`).
 - **The Vehicle checks page, its API and the Vehicle History `condition` entries work** for anyone with
   the `vehicle-checks` view (section 4). They show nothing until checks exist.
 
 ### Shipped with the code, no migration needed
 
 - **Voucher create drops a foreign job link.** `POST /api/mobile/voucher-forms` with a `jobId` the caller
-  is not on answers 404 "Job not found". The picker only offers the caller's own jobs, so CCRs do not see
-  this.
+  is not on still creates the voucher, as a manual one (job link dropped and logged), so a reassigned job
+  never blocks the CCR at the vehicle. The picker only offers the caller's own jobs.
 - **Prefill only for your own job.** The prefill treats a voucher whose job the caller is no longer on as
   manual: no agreement, no customer email, no readings.
 - **Vehicle-reading ownership hotfix (already shipped).** `POST /api/mobile/assignments/[id]/vehicle-reading`
@@ -64,6 +68,12 @@ Leg locks follow **schema presence**, not `VEHICLE_CONDITION_ENABLED`
   (it used the customer vehicle before).
 - **Detailing card fields.** The card gains `vehicleType`, `replacementVehicleType` and `userEmail`
   (section 5).
+- **Manual vouchers.** A voucher started "No job — fill manually" takes its condition plate from the
+  Vehicle Reg No. the CCR typed (the condition save answered 422 `NO_VEHICLE` before).
+- **Condition photos for a mark not synced yet** answer 503 `PENDING` (Retry-After 2 s) instead of 404;
+  the phone retries live 3× (1.5 / 3 / 5 s), then queues it as transient. Before, the photo was parked under
+  Sync as refused and the Major mark stayed "needs photo".
+- **Mobile answers never carry a photo's `originalUrl`** (the unstamped, full-EXIF original is staff-only).
 - **New mobile read routes.** `GET /api/mobile/assignments/[id]/readings` and `GET …/voucher-forms/[id]/prefill`.
 
 ### With no migration at all
@@ -168,7 +178,7 @@ New catalog module: `vehicle-checks` (view only; nav `/vehicle-checks` under Fle
 2. Run the UAT migration with sign-off (section 3) and verify `ready = 1`.
 3. Set `VEHICLE_CONDITION_ENABLED=1` and `NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED=1` (optionally
    `VEHICLE_RECORD_REPLY_TO`) on UAT. **Rebuild** (client flag) and restart.
-4. Run the smoke checklist (section 7) on UAT, then pilot with **1–2 CCRs** for a few days. Watch the logs
+4. Run the smoke checklist (section 8) on UAT, then pilot with **1–2 CCRs** for a few days. Watch the logs
    for `[vehicle-condition]`, `[voucher-forms]` and `[voucher-form send]`.
 5. Before pushing PROD, check the ancestry. origin and uat histories currently **diverge**, because the
    PROD server commits directly to origin.
@@ -184,7 +194,34 @@ New catalog module: `vehicle-checks` (view only; nav `/vehicle-checks` under Fle
 9. Run the smoke checklist on PROD with one CCR.
 10. Optionally run the v2 permission seed (section 4).
 
-## 7. Smoke checklist (after each environment)
+## 7. Automated checks (run from the worktree, dev DB only)
+
+The dev DB (GBWH03V) is shared with UAT. These create only `e2e-cond-<run>-` mobile users and what the
+real routes create as them (vouchers, conditions, marks, photos, audit rows), with fresh `E2E####X`
+plates, and purge it all at the end. Uploads go to `test-results/condition-e2e-uploads/`, never
+`public/uploads`. PROD (CRMDB01V) is refused.
+
+```bash
+# Contract suite (no DB): every mobile voucher-form route × 401 / foreign 404 / locked 409 / bad 400 / flag-off 404, + leaks
+node_modules/.bin/vitest run src/app/api/mobile/voucher-forms/__contract__
+
+# Real-DB concurrency + replay suite (needs the migration on dev)
+RUN_DB_TESTS=1 node_modules/.bin/vitest run -c vitest.db.config.ts e2e/db/condition
+
+# Playwright end-to-end: spawns `next dev --webpack` on 4021 with both flags on and the mailer off
+E2E_CONDITION=1 node_modules/.bin/playwright test -c e2e/playwright.condition.config.ts
+#   E2E_CONDITION_PORT=…    another port      E2E_CONDITION_SHOTS=…  screenshot folder (375 + 1440)
+#   E2E_CONDITION_REUSE_SERVER=1  reuse a dev server you started yourself on that port with
+#   VEHICLE_CONDITION_ENABLED=1 NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED=1 UPLOADS_ROOT=$PWD/test-results/condition-e2e-uploads SMTP_HOST=
+
+# Interrupted run (machine slept, Ctrl-C)? Idempotent purge of every e2e-cond- row + the uploads folder:
+node_modules/.bin/tsx e2e/db/conditionCleanup.ts
+```
+
+The E2E dev server uses its own port, but two `next dev` processes cannot share one worktree's `.next`:
+do not run it while another dev server runs from the same worktree.
+
+## 8. Smoke checklist (after each environment)
 
 | # | Check | Expected |
 |---|---|---|
@@ -199,7 +236,7 @@ New catalog module: `vehicle-checks` (view only; nav `/vehicle-checks` under Fle
 | 9 | Staff open `/vehicle-checks` and search the plate | Both checks are listed (check-out, check-in) with damage chips, "−x/8 fuel · km" and **Emailed**; the drawer shows diagram, marks, stamped photos with an **Original** link, signatures and "Sent to … at …" |
 | 10 | Vehicle History for the plate | "Check-out" and "Check-in" rows ("N new (M major) · fuel −x/8 · km"); the link opens the Vehicle checks drawer |
 
-## 8. Rollback
+## 9. Rollback
 
 - **Switch off.** Set `VEHICLE_CONDITION_ENABLED=0` and restart. Set `NEXT_PUBLIC_VEHICLE_CONDITION_ENABLED=0`
   and **rebuild**, because the client flag is build-time. The mobile card disappears and the prefill
@@ -210,7 +247,7 @@ New catalog module: `vehicle-checks` (view only; nav `/vehicle-checks` under Fle
   with the flags off. That is the fix for editable signed baselines, not a side effect to undo.
 - **Code rollback** to a pre-condition build is safe. The extra voucher columns are simply unused.
 
-## 9. Known limitations / follow-ups
+## 10. Known limitations / follow-ups
 
 - **No chassis source.** No fleet or vehicles table holds a chassis number today, so `chassisNo` is always
   null. The admin chassis filter is there for when a source exists.
