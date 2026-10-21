@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import {
-  bandHeightFor, buildBandSvg, buildStampText, escapeSvg, formatStampTime, heicSupported, parseFormGps,
-  pickStampGps, stampConditionPhoto, STAMP_MAX_EDGE, truncateToFit, UnsupportedImageError,
+  bandHeightFor, buildBandSvg, buildStampText, formatStampTime, heicSupported, parseFormGps,
+  pickStampGps, stampConditionPhoto, STAMP_MAX_EDGE, UnsupportedImageError,
 } from './stamp';
+import { fitText, measureText } from './stampText';
 
 const AT = new Date('2026-10-20T06:05:00Z'); // 14:05 SGT
 const META = { at: AT, gps: { lat: 1.3521, lng: 103.8198, accuracyM: 12 }, plate: 'SNB4821K', inspector: 'Ahmad Tan (CCR)' };
@@ -95,18 +96,32 @@ describe('stamp text', () => {
     expect(buildStampText({ ...META, inspector: 'Ah\u0000mad\n\u0007Tan' })).toMatch(/· Ah mad Tan$/);
   });
 
-  it('escapes SVG metacharacters in the overlay', () => {
-    expect(escapeSvg(`<a href="x">&'`)).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&apos;');
+  it('draws text as glyph outlines only — user text never reaches the SVG', () => {
     const svg = buildBandSvg(2000, 60, 'Tom & <script>"\'');
-    expect(svg).toContain('Tom &amp; &lt;script&gt;&quot;&apos;');
-    expect(svg).not.toContain('<script>');
+    expect(svg).not.toMatch(/<text|<script|font-family|Tom/);
+    expect(svg.match(/<path /g)?.length).toBe('Tom&<script>"\''.length);
   });
 
-  it('truncates with an ellipsis to fit narrow images', () => {
-    expect(truncateToFit('abcdef', 10)).toBe('abcdef');
-    expect(truncateToFit('abcdef', 4)).toBe('abc…');
-    const svg = buildBandSvg(200, 48, buildStampText(META));
-    expect(svg).toContain('…');
+  it('truncates by measured width with an ellipsis', () => {
+    expect(fitText('abcdef', 1000, 20)).toBe('abcdef');
+    expect(fitText('abcdefghij', measureText('abcd…', 20) + 0.01, 20)).toBe('abcd…');
+    expect(measureText(fitText(buildStampText(META), 150, 20), 20)).toBeLessThanOrEqual(150);
+  });
+
+  it('measures unknown characters as the fallback glyph', () => {
+    expect(measureText('\u4e2d', 20)).toBe(measureText('?', 20));
+  });
+});
+
+describe('band text rendering without system fonts', () => {
+  it('puts white glyph pixels in the band of a black image, and none past the text', async () => {
+    const black = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#000000' } }).jpeg().toBuffer();
+    const out = await stampConditionPhoto(black, { ...META, inspector: 'A' });
+    const band = bandHeightFor(800);
+    const grab = async (left: number, width: number) => (await sharp(out.stamped)
+      .extract({ left, top: 800 - band, width, height: band }).greyscale().raw().toBuffer()).filter((v) => v > 200).length;
+    expect(await grab(0, 600)).toBeGreaterThan(500);
+    expect(await grab(1150, 50)).toBe(0);
   });
 });
 

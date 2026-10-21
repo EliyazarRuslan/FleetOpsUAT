@@ -6,13 +6,12 @@
 import sharp, { type Metadata } from 'sharp';
 import { SG_TIME_ZONE } from '@/lib/sgTime';
 import { stripControlChars } from '@/lib/text/sanitize';
+import { centredBaseline, fitText, textToSvgPaths } from './stampText';
 
 export const STAMP_MAX_EDGE = 2560;
 export const STAMP_JPEG_QUALITY = 82;
 const BAND_RATIO = 0.06;
 const BAND_MIN_PX = 48;
-/** Average glyph advance of a sans font as a fraction of font size (truncation estimate). */
-const CHAR_WIDTH_EM = 0.56;
 const INPUT_PIXEL_LIMIT = 40_000_000;
 
 export interface StampGps { lat: number; lng: number; accuracyM: number | null }
@@ -67,38 +66,24 @@ function formatGps(gps: StampGps | null): string {
 
 const clean = (s: string): string => stripControlChars(s).replace(/\s+/g, ' ').trim();
 
-/** The band's one line of text (unescaped, control chars stripped). */
+/** The band's one line of text (control chars stripped; drawn as outlines, see stampText.ts). */
 export function buildStampText(meta: StampMeta): string {
   return [formatStampTime(meta.at), formatGps(meta.gps), clean(meta.plate) || '—', clean(meta.inspector) || '—']
     .join(' · ');
-}
-
-/** Escape for SVG text content / attribute values. */
-export function escapeSvg(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c] ?? c);
-}
-
-/** Truncate to `maxChars` code points, ending in an ellipsis when cut. */
-export function truncateToFit(s: string, maxChars: number): string {
-  const chars = Array.from(s);
-  if (chars.length <= maxChars) return s;
-  return `${chars.slice(0, Math.max(1, maxChars - 1)).join('').trimEnd()}…`;
 }
 
 export function bandHeightFor(height: number): number {
   return Math.min(height, Math.max(BAND_MIN_PX, Math.round(height * BAND_RATIO)));
 }
 
-/** SVG overlay: semi-opaque charcoal band with one line of white text. */
+/** SVG overlay: semi-opaque charcoal band with one line of white glyph outlines (no system fonts). */
 export function buildBandSvg(width: number, bandHeight: number, text: string): string {
   const fontSize = Math.max(10, Math.min(Math.round(bandHeight * 0.42), Math.round(width / 48)));
   const pad = Math.round(fontSize * 0.8);
-  const maxChars = Math.max(4, Math.floor((width - 2 * pad) / (fontSize * CHAR_WIDTH_EM)));
-  const line = escapeSvg(truncateToFit(text, maxChars));
+  const line = fitText(text, Math.max(fontSize, width - 2 * pad), fontSize);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${bandHeight}">`
     + `<rect width="100%" height="100%" fill="#1C1C1E" fill-opacity="0.72"/>`
-    + `<text x="${pad}" y="${Math.round(bandHeight / 2)}" dominant-baseline="central" fill="#FFFFFF" `
-    + `font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="${fontSize}">${line}</text></svg>`;
+    + `${textToSvgPaths(line, pad, centredBaseline(bandHeight, fontSize), fontSize, '#FFFFFF')}</svg>`;
 }
 
 async function sniff(input: Buffer): Promise<{ ext: string; mime: string }> {
