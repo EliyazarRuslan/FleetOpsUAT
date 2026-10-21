@@ -38,7 +38,14 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       afterFiles: [{ source: '/uploads/:path*', destination: '/api/media/:path*' }],
-      beforeFiles: [],
+      // Condition photos always go through /api/media, even when on this
+      // host's disk, so the route can refuse `*.orig.*` originals (full EXIF).
+      // The second rule catches any other `*.orig.*` before static serving;
+      // the media route then answers 404 (or 400 if the slashes arrive encoded).
+      beforeFiles: [
+        { source: '/uploads/vehicle-condition/:path*', destination: '/api/media/vehicle-condition/:path*' },
+        { source: '/uploads/:path(.*\\.[oO][rR][iI][gG]\\.[A-Za-z0-9]+)', destination: '/api/media/:path' },
+      ],
       fallback: [],
     };
   },

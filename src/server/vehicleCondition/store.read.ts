@@ -82,3 +82,16 @@ async function plateRow(exec: Exec, plate: string) {
               AND c.locked_at IS NOT NULL AND c.locked_at >= DATEADD(DAY, -@max_age_days, GETDATE())
             ORDER BY c.locked_at DESC`))[0];
 }
+
+/**
+ * Staff only (call behind the vehicle-checks RBAC gate): the stored ORIGINAL
+ * (unstamped, full EXIF) url of a condition photo, or null when unknown.
+ */
+export async function getConditionPhotoOriginalUrl(photoId: string): Promise<string | null> {
+  const exec = await readExec();
+  if (!exec) return null;
+  const r = rows(await exec().input('id', sql.NVarChar(100), photoId).query(
+    `SELECT original_url FROM fc_vehicle_condition_photos WHERE id = @id`,
+  ))[0];
+  return r?.original_url == null ? null : String(r.original_url);
+}

@@ -6,6 +6,7 @@ import { resolveServedBytes, responseHeadersFor } from '@/server/sharepoint/serv
 import { findSharePointByAppUrl } from '@/server/sharepoint/mapping';
 import { isVideoMime, isVideoUrl, mimeForExtension } from '@/lib/mediaKind';
 import { streamLocalFile, streamSharePointFile } from '@/server/media/rangeServe';
+import { isOriginalUploadPath } from '@/lib/vehicleCondition/originals';
 
 /**
  * GET /api/media/[...path]
@@ -25,6 +26,10 @@ export async function GET(
     }
     if (segments.some((s) => !s || s === '.' || s === '..' || s.includes('\0') || /[\\/]/.test(s))) {
       return NextResponse.json({ success: false, error: 'Invalid path' }, { status: 400 });
+    }
+    // Condition-photo originals carry full EXIF — staff route only.
+    if (isOriginalUploadPath(segments)) {
+      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
 
     const appUrl = `/uploads/${segments.join('/')}`;

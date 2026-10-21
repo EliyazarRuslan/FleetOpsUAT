@@ -8,7 +8,7 @@ import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 export { ConditionError, type ConditionErrorCode, type ConditionErrorStatus } from './errors';
 export type { ConditionDetailDto, ConditionDto, ConditionMarkDto, ConditionPhotoDto } from './rows';
 export {
-  BASELINE_MAX_AGE_DAYS, findBaseline, getConditionsForVoucher, getConditionsForVoucherStaff, type FindBaselineInput,
+  BASELINE_MAX_AGE_DAYS, findBaseline, getConditionPhotoOriginalUrl, getConditionsForVoucher, getConditionsForVoucherStaff, type FindBaselineInput,
 } from './store.read';
 export {
   lockSection, parseSectionLocks, upsertCondition, type ConditionCaller, type UpsertConditionContext,
