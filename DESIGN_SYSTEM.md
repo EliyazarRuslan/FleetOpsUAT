@@ -172,3 +172,18 @@ Use these on every dashboard route instead of page-local versions.
 | People | `lib/format/person.ts` — display name first, username only as fallback |
 
 Theme rules inside `.dashboard-theme`: 12px text floor (`text-2xs`/`text-3xs` resolve to 12px), one font family (display + mono resolve to the sans; IDs use tabular numerals), label classes are sentence case, bands and group rows are light (`.group-band`). Only the sidebar and top bar stay dark.
+
+## Editorial summary and field-label refinement — 23 October 2026
+
+Desktop summaries use one white surface with warm dividers, charcoal figures, a
+slightly larger leading value and a short gold rule. Shared StatStrip and StatCard
+preserve current filter selection, zero/loading behavior, semantic status colors
+and sub-text. Command Center retains live slot capacity/count rules and URL-driven
+lane filtering, with total/completed/CCE headline figures and native completion
+progress above the lane metrics. The total visibly excludes cancelled jobs.
+Header is light; sidebar remains charcoal.
+
+Field names use neutral-600 at semibold weight through explicit field-label hooks
+and canonical form labels. Keep entered values dark, placeholders muted and gold
+reserved for actions and selected states. All presentation overrides are scoped
+to dashboard-theme; CCR /m and public surfaces remain unchanged.

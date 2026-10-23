@@ -37,7 +37,7 @@ function Chevron({ d }: { d: string }) {
 function DateNav({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const todayIso = todaySg();
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       <label htmlFor="planner-date" className="mr-1 text-sm font-medium text-neutral-600">Date</label>
       <button type="button" onClick={() => setDate(addDaysIso(date, -1))} className={NAV_BTN} aria-label="Previous day">
         <Chevron d="M15.75 19.5L8.25 12l7.5-7.5" />

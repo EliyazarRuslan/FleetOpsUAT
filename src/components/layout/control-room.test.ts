@@ -24,7 +24,8 @@ describe('Control Room presentation contract', () => {
   });
   it('explicitly themes the shell and the portaled mobile drawer', () => {
     expect(source('src/components/layout/Sidebar.tsx')).toContain('dashboard-shell');
-    expect(source('src/components/layout/Header.tsx')).toContain('dashboard-shell');
+    expect(source('src/components/layout/Header.tsx')).toContain('dashboard-header');
+    expect(css).toContain('.dashboard-header { background: var(--color-surface-raised)');
     expect(source('src/components/layout/MobileNav.tsx')).toContain('dashboard-theme dashboard-shell');
     expect(css).toContain('.dashboard-shell :focus-visible');
   });
