@@ -1,0 +1,57 @@
+'use client';
+
+import { useId, useState } from 'react';
+import Button from '@/components/ui/Button';
+import type { AttachmentKind } from '@/lib/accidents/vocabulary';
+import { acceptFor, videoLinkError } from './attachmentModel';
+
+const PICKER = 'interactive inline-flex h-8 cursor-pointer items-center rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal focus-within:ring-2 focus-within:ring-[var(--color-primary)] focus-within:ring-offset-2';
+
+/** "Upload file" picker for one checklist slot; uploads as soon as a file is chosen. */
+export function SlotUploadButton({ kind, label, busy, onUpload }: { kind: AttachmentKind; label: string; busy: boolean; onUpload: (file: File) => void }) {
+  const onChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file) onUpload(file);
+  };
+  return (
+    <label className={`${PICKER} ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+      <input type="file" className="sr-only" accept={acceptFor(kind)} onChange={onChange} disabled={busy} aria-label={`Upload a file to ${label}`} />
+      <span aria-hidden>{busy ? 'Uploading…' : 'Upload file'}</span>
+    </label>
+  );
+}
+
+/** Inline "Add video link" form (https only). */
+export function VideoLinkForm({ busy, onAdd }: { busy: boolean; onAdd: (url: string) => Promise<boolean> }) {
+  const id = useId();
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const problem = videoLinkError(value);
+    setError(problem);
+    if (!problem && (await onAdd(value.trim()))) setValue('');
+  };
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2">
+      <div className="flex min-w-[14rem] flex-1 flex-col gap-1">
+        <label htmlFor={id} className="label-th">Video link</label>
+        <input
+          id={id}
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="https://"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className="dashboard-control h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+        />
+      </div>
+      <Button type="submit" variant="command" size="sm" loading={busy}>Add link</Button>
+      {error && <p id={`${id}-error`} role="alert" className="w-full text-xs text-[var(--color-danger)]">{error}</p>}
+    </form>
+  );
+}
