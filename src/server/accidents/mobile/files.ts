@@ -7,6 +7,8 @@
 //   documents  — images re-encoded to JPEG (EXIF / GPS stripped); PDFs kept
 //                as-is after a magic-byte check.
 //   sketch     — PNG (drawn on the grid) or a photo of a paper sketch, re-encoded.
+// Every image is sniffed first (sharp metadata, not the declared type): only
+// JPEG, PNG, WebP and HEIF are accepted — anything else is UnsupportedImageError (415).
 import sharp from 'sharp';
 import { ACCIDENT_UPLOAD_BUCKET, isAccidentUploadUrl } from '@/lib/accidents/uploads';
 import { IMAGE_MAX_BYTES } from '@/lib/mediaKind';
@@ -60,6 +62,22 @@ async function reencode(bytes: Buffer, png: boolean): Promise<Buffer> {
   }
 }
 
+const ACCEPTED_FORMATS: ReadonlySet<string> = new Set(['jpeg', 'png', 'webp', 'heif']);
+
+/** The image's real format from its bytes; UnsupportedImageError for anything outside ACCEPTED_FORMATS. */
+async function sniffImage(bytes: Buffer): Promise<string> {
+  let format: string | undefined;
+  try {
+    format = (await sharp(bytes, { limitInputPixels: INPUT_PIXEL_LIMIT }).metadata()).format;
+  } catch {
+    format = undefined;
+  }
+  if (!format || !ACCEPTED_FORMATS.has(format)) {
+    throw new UnsupportedImageError('Use a JPEG, PNG, WebP or HEIC photo');
+  }
+  return format;
+}
+
 async function storePhoto(input: StoreFileInput): Promise<StoredFile> {
   const stamp = await stampConditionPhoto(input.bytes, { at: new Date(), gps: input.gps, plate: input.plate, inspector: input.inspector });
   const [url] = await Promise.all([
@@ -78,8 +96,8 @@ async function storeDocument(input: StoreFileInput): Promise<StoredFile> {
   return { url: await put(input, jpeg, 'image/jpeg', 'jpg'), contentType: 'image/jpeg', extension: 'jpg' };
 }
 
-async function storeSketch(input: StoreFileInput): Promise<StoredFile> {
-  const png = input.mime === 'image/png';
+async function storeSketch(input: StoreFileInput, format: string): Promise<StoredFile> {
+  const png = format === 'png';
   const out = await reencode(input.bytes, png);
   const [mime, ext] = png ? ['image/png', 'png'] : ['image/jpeg', 'jpg'];
   return { url: await put(input, out, mime, ext), contentType: mime, extension: ext };
@@ -92,7 +110,9 @@ export function checkUploadSize(bytes: number): void {
 
 export async function storeAccidentFile(input: StoreFileInput): Promise<StoredFile> {
   checkUploadSize(input.bytes.length);
+  if (input.kind === 'DOCUMENT' && input.mime === 'application/pdf') return storeDocument(input);
+  const format = await sniffImage(input.bytes);
   if (input.kind === 'PHOTO') return storePhoto(input);
-  if (input.kind === 'SKETCH') return storeSketch(input);
+  if (input.kind === 'SKETCH') return storeSketch(input, format);
   return storeDocument(input);
 }

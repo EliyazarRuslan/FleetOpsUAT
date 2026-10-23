@@ -12,6 +12,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { canPerformAction } from '@/server/accessControl';
 import { PiiKeyError } from '@/server/pii/nricCrypto';
+import { UnsupportedImageError } from '@/server/vehicleCondition/stamp';
 import { AccidentError } from '../errors';
 import { hasAccidentManagementSchema } from '../schema';
 
@@ -28,6 +29,7 @@ export function errorResponse(error: unknown, label: string): NextResponse {
   if (error instanceof AccidentError) {
     return fail(error.status, error.message, { code: error.code, ...(error.issues ? { issues: error.issues } : {}) });
   }
+  if (error instanceof UnsupportedImageError) return fail(415, error.message, { code: 'UNSUPPORTED' });
   if (error instanceof PiiKeyError) {
     console.error(`[mobile accidents] ${label}: PII key not configured`);
     return fail(503, 'Accident reporting is not set up on this server yet', { code: 'NOT_CONFIGURED' });

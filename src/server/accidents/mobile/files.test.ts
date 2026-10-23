@@ -54,6 +54,24 @@ describe('storeAccidentFile', () => {
     expect(out).toMatchObject({ contentType: 'image/png', extension: 'png' });
   });
 
+  it('sniffs the real format: only JPEG, PNG, WebP and HEIF are accepted, whatever the declared type', async () => {
+    const gif = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#000' } }).gif().toBuffer();
+    const tiff = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#000' } }).tiff().toBuffer();
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>');
+    for (const bytes of [gif, tiff, svg]) {
+      expect(await code(storeAccidentFile(base({ bytes, mime: 'image/jpeg' })))).toBe('UnsupportedImageError');
+      expect(await code(storeAccidentFile(base({ kind: 'SKETCH', bytes, mime: 'image/png' })))).toBe('UnsupportedImageError');
+      expect(await code(storeAccidentFile(base({ kind: 'PHOTO', bytes, mime: 'image/jpeg' })))).toBe('UnsupportedImageError');
+    }
+    expect(m.putUpload).not.toHaveBeenCalled();
+    expect(m.stamp).not.toHaveBeenCalled();
+  });
+
+  it('a sketch is stored as PNG only when its bytes are PNG (the declared type is not trusted)', async () => {
+    const out = await storeAccidentFile(base({ kind: 'SKETCH', mime: 'image/png', bytes: jpegWithExif }));
+    expect(out).toMatchObject({ contentType: 'image/jpeg', extension: 'jpg' });
+  });
+
   it('refuses empty, oversized and unreadable files', async () => {
     expect(await code(storeAccidentFile(base({ bytes: Buffer.alloc(0) })))).toBe('INVALID');
     expect(await code(storeAccidentFile(base({ bytes: Buffer.alloc(11 * 1024 * 1024) })))).toBe('INVALID');

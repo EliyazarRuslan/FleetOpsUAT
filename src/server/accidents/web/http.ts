@@ -9,6 +9,7 @@ import { ACCIDENT_MANAGEMENT_GRANTS, type AccidentManagementAction } from '@/lib
 import { requireModuleView, requirePrincipalAction } from '@/server/accessControl';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { PiiKeyError } from '@/server/pii/nricCrypto';
+import { UnsupportedImageError } from '@/server/vehicleCondition/stamp';
 import type { AuthUser, Role } from '@/types/auth';
 import { AccidentError } from '../errors';
 import { ACCIDENT_ROLES } from '../lifecyclePermissions';
@@ -29,6 +30,7 @@ export function webErrorResponse(error: unknown, label: string): NextResponse {
   if (error instanceof AccidentError) {
     return fail(error.status, error.message, { code: error.code, ...(error.issues ? { issues: error.issues } : {}) });
   }
+  if (error instanceof UnsupportedImageError) return fail(415, error.message, { code: 'UNSUPPORTED' });
   if (error instanceof PiiKeyError) {
     console.error(`[accidents web] ${label}: PII key not configured`);
     return fail(503, 'Accident statements are not set up on this server yet', { code: 'NOT_CONFIGURED' });

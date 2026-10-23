@@ -61,3 +61,15 @@ describe('rateLimited', () => {
     expect(await rateLimited('sign', 'mu-1', { max: 1, windowMs: 1000 })).toBeNull();
   });
 });
+
+describe('unsupported images (L2)', () => {
+  it('UnsupportedImageError is a 415 UNSUPPORTED on both surfaces', async () => {
+    const { UnsupportedImageError } = await import('@/server/vehicleCondition/stamp');
+    const { errorResponse } = await import('./http');
+    const { webErrorResponse } = await import('../web/http');
+    for (const res of [errorResponse(new UnsupportedImageError('nope'), 'x'), webErrorResponse(new UnsupportedImageError('nope'), 'x')]) {
+      expect(res.status).toBe(415);
+      expect((await res.json()).code).toBe('UNSUPPORTED');
+    }
+  });
+});
