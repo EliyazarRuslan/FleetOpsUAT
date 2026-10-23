@@ -5,18 +5,23 @@
 import type { ReportDef, ReportMeta } from './types';
 import { MANAGEMENT_REPORTS } from './management';
 import { MANAGER_REPORTS } from './manager';
+import { ACCIDENT_REPORTS } from './defs/accidents';
+import { accidentSasEnabled } from '@/lib/accidents/flag';
 
 export const REPORTS: ReportDef[] = [...MANAGEMENT_REPORTS, ...MANAGER_REPORTS];
 
-const byKey = new Map(REPORTS.map((report) => [report.key, report]));
+/** The live list: the accident analytics join only while accident management is on. */
+export function activeReports(): ReportDef[] {
+  return accidentSasEnabled() ? [...REPORTS, ...ACCIDENT_REPORTS] : REPORTS;
+}
 
 export function getReport(key: string): ReportDef | undefined {
-  return byKey.get(key);
+  return activeReports().find((report) => report.key === key);
 }
 
 /** Registry metadata for the page and GET /api/reports — no builders. */
 export function reportCatalog(): ReportMeta[] {
-  return REPORTS.map(({ key, group, label, description, viz }) => ({
+  return activeReports().map(({ key, group, label, description, viz }) => ({
     key,
     group,
     label,
