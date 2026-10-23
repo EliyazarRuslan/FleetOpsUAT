@@ -1,16 +1,19 @@
 /**
  * Accident statement files (sketch, damage photos, IC / DL copies, police
- * reports, the signed PDF with full NRIC) live under one upload bucket that
- * the public media route refuses: they are only served through
- * access-checked routes (mobile: the statement's creator / job teammate).
- * next.config.ts rewrites the bucket to /api/media BEFORE static serving so a
- * file on this host's disk cannot bypass the refusal.
+ * reports, the statement PDFs) live under one upload bucket whose bytes sit in
+ * the PRIVATE uploads root (outside public/ — src/lib/privateUploads.ts), so
+ * static serving cannot reach them at all. They are only served through
+ * access-checked routes. Defence in depth: next.config.ts still rewrites the
+ * bucket to /api/media before static serving, and the media route refuses it
+ * after percent-decoding and lower-casing.
  */
+import { isPrivateUploadKey } from '@/lib/privateUploads';
+
 export const ACCIDENT_UPLOAD_BUCKET = 'accident-reports';
 
-/** True for `/uploads/accident-reports/**` path segments (as the media route sees them). */
+/** True for `/uploads/accident-reports/**` path segments (as the media route sees them), decoded and any case. */
 export function isAccidentUploadPath(segments: readonly string[]): boolean {
-  return segments[0]?.toLowerCase() === ACCIDENT_UPLOAD_BUCKET;
+  return segments.length > 0 && isPrivateUploadKey(segments.join('/'));
 }
 
 /** Server-issued accident upload url shape — anything else is never read back. */

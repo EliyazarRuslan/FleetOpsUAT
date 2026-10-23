@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveFromRoot, runtimeRoot, uploadsRoot } from './runtimeRoots';
+import { privateUploadsRoot, resolveFromRoot, runtimeRoot, uploadsRoot } from './runtimeRoots';
 
 // Absolute native paths exercise the same behavior on Windows, macOS and Linux.
 const repo = path.resolve('runtime-fixtures', 'FleetOps');
@@ -33,5 +33,17 @@ describe('uploadsRoot', () => {
   it('defaults to repo public/uploads under standalone cwd', () => {
     vi.stubEnv('UPLOADS_ROOT', '');
     expect(uploadsRoot(standalone)).toBe(path.join(repo, 'public', 'uploads'));
+  });
+});
+
+describe('privateUploadsRoot', () => {
+  it('defaults to repo private-uploads (outside public/) under standalone cwd', () => {
+    vi.stubEnv('PRIVATE_UPLOADS_ROOT', '');
+    expect(privateUploadsRoot(standalone)).toBe(path.join(repo, 'private-uploads'));
+  });
+
+  it('honours PRIVATE_UPLOADS_ROOT relative to the repo', () => {
+    vi.stubEnv('PRIVATE_UPLOADS_ROOT', './secure/uploads');
+    expect(privateUploadsRoot(standalone)).toBe(path.join(repo, 'secure', 'uploads'));
   });
 });

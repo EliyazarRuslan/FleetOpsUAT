@@ -46,6 +46,8 @@ describe('GET /api/media/[...path] — accident statement files', () => {
     ['accident-reports', 'a1', 'r1', '0f8fad5b.pdf'],
     ['accident-reports', 'r1', 'mu-1', 'ic.jpg'],
     ['Accident-Reports', 'r1', 'mu-1', 'sketch.png'],
+    ['%61ccident-reports', 'r1', 'mu-1', 'ic.jpg'],
+    ['ACCIDENT%2DREPORTS', 'r1', 'x.pdf'],
   ])('404s without reading the file: %s/…', async (...segments) => {
     const res = await get(segments);
     expect(res.status).toBe(404);

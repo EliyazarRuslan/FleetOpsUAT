@@ -25,7 +25,7 @@ vi.mock('./mapping', () => ({
 vi.mock('node:fs/promises', () => ({
   default: { mkdir: m.mkdir, writeFile: m.writeFile, readFile: vi.fn() },
 }));
-vi.mock('@/lib/runtimeRoots', () => ({ uploadsRoot: () => '/srv/uploads' }));
+vi.mock('@/lib/runtimeRoots', () => ({ uploadsRoot: () => '/srv/uploads', privateUploadsRoot: () => '/srv/private-uploads' }));
 
 import { putUpload, sanitizeVehicleFolder, sharePointFolderSegments } from './store';
 
@@ -86,6 +86,18 @@ describe('putUpload', () => {
     expect(m.writeFile).toHaveBeenCalledWith(file, args.buffer);
     expect(res.appUrl).toBe('/uploads/breakdown-photos/unlinked/mu-1/photo-abc.jpg');
     expect(res.storedInSharePoint).toBe(false);
+  });
+
+  it('writes an accident statement file under the private root, never public/uploads', async () => {
+    const res = await putUpload({ ...args, category: 'accident-reports', relativeKey: 'accident-reports/r1/mu-1/f.jpg' });
+
+    expect(m.writeFile).toHaveBeenCalledWith(path.join(path.resolve('/srv/private-uploads'), 'accident-reports', 'r1', 'mu-1', 'f.jpg'), args.buffer);
+    expect(res.appUrl).toBe('/uploads/accident-reports/r1/mu-1/f.jpg');
+  });
+
+  it('refuses a key that climbs out of its root', async () => {
+    await expect(putUpload({ ...args, relativeKey: 'breakdown-photos/../../x.jpg' })).rejects.toThrow(/outside its root/);
+    expect(m.writeFile).not.toHaveBeenCalled();
   });
 
   it('defaults the SharePoint filename to the relativeKey basename', async () => {

@@ -5,13 +5,14 @@
  *   FleetOps/{vehicleNumber|_unlinked}/{category}/{filename}
  * and a mapping row links the app-relative URL for in-app viewing.
  *
- * When disabled, falls back to writing under public/uploads (or a caller-
- * supplied local writer) so UAT can run without Graph permissions.
+ * When disabled, falls back to writing under public/uploads (private buckets
+ * such as accident-reports: the private uploads root, outside public/) so UAT
+ * can run without Graph permissions.
  */
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { uploadsRoot } from '@/lib/runtimeRoots';
+import { uploadDiskPath } from '@/lib/privateUploads';
 import {
   isSharePointEnabled,
   sharePointRootFolder,
@@ -144,8 +145,9 @@ export async function putUpload(args: PutUploadArgs): Promise<PutUploadResult> {
     };
   }
 
-  // Local fallback
-  const diskPath = path.join(uploadsRoot(), relativeKey);
+  // Local fallback (private buckets land outside public/ — lib/privateUploads.ts)
+  const diskPath = uploadDiskPath(relativeKey);
+  if (!diskPath) throw new Error(`[putUpload] refused upload key outside its root: ${relativeKey}`);
   await fs.mkdir(path.dirname(diskPath), { recursive: true });
   await fs.writeFile(diskPath, args.buffer);
   return {
@@ -175,8 +177,8 @@ export async function readUploadByAppUrl(appUrl: string): Promise<{
   }
 
   if (normalized.startsWith('/uploads/')) {
-    const rel = normalized.slice('/uploads/'.length);
-    const diskPath = path.join(uploadsRoot(), ...rel.split('/').filter(Boolean));
+    const diskPath = uploadDiskPath(normalized.slice('/uploads/'.length));
+    if (!diskPath) return null;
     try {
       const buffer = await fs.readFile(diskPath);
       const ext = path.extname(diskPath).toLowerCase();

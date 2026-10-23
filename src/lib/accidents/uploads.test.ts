@@ -17,3 +17,12 @@ describe('accident uploads', () => {
     }
   });
 });
+
+describe('accident bucket — decoded check (defence in depth behind the private root)', () => {
+  it('sees through percent-encoding', () => {
+    expect(isAccidentUploadPath(['%61ccident-reports', 'r1', 'x.pdf'])).toBe(true);
+    expect(isAccidentUploadPath(['ACCIDENT%2DREPORTS', 'x.pdf'])).toBe(true);
+    expect(isAccidentUploadPath(['accident-reports%2Fr1%2Fx.pdf'])).toBe(true);
+    expect(isAccidentUploadPath(['%2561ccident-reports', 'x.pdf'])).toBe(true);
+  });
+});
