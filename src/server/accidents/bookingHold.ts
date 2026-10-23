@@ -59,7 +59,8 @@ export type BookingGuard =
   | { ok: true; hold: AccidentHold | null; override: BookingOverride | null }
   | { ok: false; response: NextResponse };
 
-const CLEAR: BookingGuard = { ok: true, hold: null, override: null };
+/** No hold applies — the starting value for an endpoint that guards only some requests. */
+export const BOOKING_CLEAR: BookingGuard = { ok: true, hold: null, override: null };
 
 async function mayOverrideHold(user: AuthUser): Promise<boolean> {
   try {
@@ -98,9 +99,9 @@ const failure = (status: number, error: string, code: string): BookingGuard => (
 export async function guardBooking(
   user: AuthUser, plates: ReadonlyArray<string | null | undefined>, rawOverride: unknown,
 ): Promise<BookingGuard> {
-  if (!accidentSasEnabled()) return CLEAR;
+  if (!accidentSasEnabled()) return BOOKING_CLEAR;
   const unique = [...new Set(plates.map((p) => normalizeVehiclePlate(p ?? '')).filter(Boolean))];
-  if (unique.length === 0) return CLEAR;
+  if (unique.length === 0) return BOOKING_CLEAR;
   const holds = await Promise.all(unique.map(vehicleAccidentHold));
   const blocked = holds.filter((h) => h.level === 'BLOCK');
   if (blocked.length === 0) return { ok: true, hold: worstOf(holds), override: null };

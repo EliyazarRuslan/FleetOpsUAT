@@ -23,6 +23,9 @@ import {
 } from '@/server/replacements/chain';
 import { assignReasonSchema, encodeReplacementReason } from '@/lib/replacementReasons';
 import { findRentalLaneJobsByCover, recordRentalStateFlip } from '@/server/detailing/rentalState';
+import {
+  BOOKING_CLEAR, guardBooking, holdResponseExtra, recordBookingOverride, type BookingGuard,
+} from '@/server/accidents/bookingHold';
 
 /**
  * Maps a Replacement Pool status (the values surfaced by the replacements page
@@ -270,6 +273,7 @@ export async function PATCH(request: NextRequest) {
       releasedStatus,
       coverMode: rawCoverMode,
       detailingJobId: rawDetailingJobId,
+      accidentHoldOverride,
       ...rawFields
     } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
@@ -337,6 +341,7 @@ export async function PATCH(request: NextRequest) {
     const coverMode: 'swap' | 'extend' | null =
       rawCoverMode === 'swap' ? 'swap' : rawCoverMode === 'extend' ? 'extend' : null;
     let chainHop: { root: string; replaced: string | null; mode: 'swap' | 'extend' | 'none' } | null = null;
+    let holdGuard: BookingGuard = BOOKING_CLEAR;
     const rawReplacementFor = 'replacementFor' in fields ? String(fields.replacementFor ?? '').trim() : '';
     if (rawReplacementFor) {
       const selfRow = await pool.request()
@@ -344,6 +349,10 @@ export async function PATCH(request: NextRequest) {
         .query('SELECT vehicle FROM fc_replacement_pool WHERE id = @rid');
       const selfVehicle: string | null = selfRow.recordset[0]?.vehicle ?? null;
       const self = selfVehicle ? String(selfVehicle).trim().toUpperCase() : null;
+
+      // Accident booking guard (flag-gated): this pool vehicle is going out on cover.
+      holdGuard = await guardBooking(user, [self], accidentHoldOverride);
+      if (!holdGuard.ok) return holdGuard.response;
 
       const resolution = await resolveRoot(pool, rawReplacementFor);
       if (resolution.kind === 'ambiguous') {
@@ -407,6 +416,7 @@ export async function PATCH(request: NextRequest) {
       setClauses.push('updated_at = GETDATE()');
       await req.query(`UPDATE fc_replacement_pool SET ${setClauses.join(', ')} WHERE id = @id`);
     }
+    if (chainHop) await recordBookingOverride(holdGuard, user, { where: 'Replacement assign (pool)', ref: `cover for ${chainHop.root}` });
 
     // Audit log — best-effort, non-blocking.
     logPatchAudit(
@@ -665,6 +675,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: chainHop ? { id, coverMode: chainHop.mode, root: chainHop.root } : { id },
+      ...holdResponseExtra(holdGuard),
     });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });

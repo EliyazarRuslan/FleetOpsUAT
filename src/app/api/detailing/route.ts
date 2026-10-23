@@ -32,6 +32,8 @@ import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplicati
 import { nextJobRef } from '@/server/detailing/jobRef';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
 import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
+import { dispatchedJobPlates } from '@/lib/accidents/dispatchPlates';
+import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
 
 /** Untimed rail lanes that stay visible on every board from their job_date
  *  onward (see the GET condition below). WAITLIST is absent on purpose — it is
@@ -1177,7 +1179,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, ...fields } = body;
+    const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, accidentHoldOverride, ...fields } = body;
     let date = bodyDate;
     if (!date || !timeSlot) return NextResponse.json({ success: false, error: 'date and timeSlot required' }, { status: 400 });
     const duplicateOf = typeof duplicateOfRaw === 'string' ? duplicateOfRaw.trim().slice(0, 100) : '';
@@ -1267,6 +1269,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Accident booking guard (flag-gated): only plates this job hands to a
+    // customer — see dispatchedJobPlates for the rule.
+    const holdGuard = await guardBooking(user, dispatchedJobPlates(timeSlot, fields), accidentHoldOverride);
+    if (!holdGuard.ok) return holdGuard.response;
+
     // Enforce slot limits — auto-redirect to WAITLIST if full OR past cutoff
     let effectiveSlot = timeSlot;
     if (isPastCutoff(timeSlot, date)) {
@@ -1343,6 +1350,7 @@ export async function POST(request: NextRequest) {
     }
 
     await req.query(`INSERT INTO fc_detailing_jobs (${columns.join(', ')}) VALUES (${values.join(', ')})`);
+    await recordBookingOverride(holdGuard, user, { where: 'Command Center job', ref: id });
 
     // First History entry — who created the job, from the system login.
     // Best-effort: a missing history row must never fail the create.
@@ -1449,7 +1457,10 @@ export async function POST(request: NextRequest) {
       console.error('[detailing POST] event emit failed:', emitErr);
     }
 
-    return NextResponse.json({ success: true, data: { id, movedToWaitlist, effectiveSlot } }, { status: 201 });
+    return NextResponse.json(
+      { success: true, data: { id, movedToWaitlist, effectiveSlot }, ...holdResponseExtra(holdGuard) },
+      { status: 201 },
+    );
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

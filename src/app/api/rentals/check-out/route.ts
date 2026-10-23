@@ -6,6 +6,7 @@ import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { logActionAudit } from '@/server/audit';
+import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
 import { z } from 'zod';
 
 const checkOutSchema = z.object({
@@ -48,6 +49,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: `Vehicle ${data.vehicleNumber} not found` }, { status: 404 });
     }
 
+    // Accident booking guard (flag-gated): the vehicle is being handed out.
+    const holdGuard = await guardBooking(user, [data.vehicleNumber], body.accidentHoldOverride);
+    if (!holdGuard.ok) return holdGuard.response;
+
     // Record the movement event (vehicle handed to customer).
     const eventId = await recordRentalEvent({
       eventType: 'CHECK_OUT',
@@ -62,6 +67,8 @@ export async function POST(request: NextRequest) {
       notes: data.notes ?? null,
       performedBy: user.userId,
     });
+
+    await recordBookingOverride(holdGuard, user, { where: 'Rental check-out', ref: `event ${eventId}` });
 
     // Transition vehicle to SHORT_TERM (on rent). Non-blocking — the vehicle
     // may already be in a non-transition-compatible state.
@@ -94,7 +101,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, data: { eventId, voucherRef } }, { status: 201 });
+    return NextResponse.json({ success: true, data: { eventId, voucherRef }, ...holdResponseExtra(holdGuard) }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
