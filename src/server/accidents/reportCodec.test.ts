@@ -58,7 +58,7 @@ describe('mergeAndSeal', () => {
 
   it('sections not in the patch are kept as stored', () => {
     const first = mergeAndSeal(EMPTY_STORED, null, draft(), 'r1');
-    const next = mergeAndSeal(first.form, first.driver, { declaration: { witnessedBy: 'Updated' } }, 'r1');
+    const next = mergeAndSeal(first.form, first.driver, { declaration: { witnessedBy: 'Updated', pdpaAcknowledged: undefined, declarationAccepted: undefined } }, 'r1');
     expect(next.form.accident).toEqual(first.form.accident);
     expect(next.form.sketch).toEqual(first.form.sketch);
     expect(next.form.declaration).toEqual({ witnessedBy: 'Updated' });

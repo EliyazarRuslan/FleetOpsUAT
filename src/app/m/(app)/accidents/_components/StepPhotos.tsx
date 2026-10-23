@@ -36,7 +36,7 @@ function SlotFiles({ files, statementRef, onRemove, disabled }: { files: MobileA
         <li key={f.id} className="flex flex-col gap-1">
           <AuthedImage path={attachmentPath(statementRef, f.id)} alt={f.fileName ?? 'Attachment'} className="aspect-square w-full rounded-lg object-cover" />
           {!disabled && (
-            <button type="button" onClick={() => onRemove(f.id)} className="interactive min-h-11 rounded-lg text-mobile-label font-semibold text-[var(--color-danger)]">
+            <button type="button" onClick={() => onRemove(f.id)} className="interactive min-h-11 rounded-lg text-mobile-label font-semibold text-red-700">
               Remove
             </button>
           )}

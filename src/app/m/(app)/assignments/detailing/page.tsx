@@ -867,7 +867,7 @@ export default function DetailingFormPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <MobileHeader title={view.formTitle} leading={backButton} trailing={<StartAccidentButton variant="header" origin={{ jobId: assignmentId }} />} />
+      <MobileHeader title={view.formTitle} leading={backButton} actions={<StartAccidentButton variant="header" origin={{ jobId: assignmentId }} />} />
 
       <form onSubmit={submitGuarded} className="flex-1 overflow-y-auto pb-32" noValidate>
         <DetailingFormBody

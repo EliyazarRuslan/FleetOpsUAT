@@ -46,9 +46,9 @@ describe('ensureStatementPdf', () => {
     expect(url).toBe('/uploads/accident-reports/a1/r1/x.pdf');
     const key = (deps.store as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
     expect(key).toMatch(/^accident-reports\/a1\/r1\/[0-9a-f-]{36}\.pdf$/);
-    const layout = r.render.mock.calls[0][0] as { blocks: Array<{ rows: Array<[string, string]> }> };
+    const [layout, images] = r.render.mock.calls[0] as unknown as [unknown, { signatures: unknown[] }];
     expect(JSON.stringify(layout)).toContain('S1234567D');
-    expect((r.render.mock.calls[0][1] as { signatures: unknown[] }).signatures[1]).toEqual(SIG);
+    expect(images.signatures[1]).toEqual(SIG);
   });
 
   it('reuses a stored PDF', async () => {

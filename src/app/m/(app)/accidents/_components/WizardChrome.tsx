@@ -36,7 +36,7 @@ export default function WizardChrome({ stepIndex, incidentNo, draft }: WizardChr
         </p>
         <span aria-live="polite">{word && <StatusWordBadge word={word} />}</span>
       </div>
-      <VisitProgress workflow={buildWorkflow('Accident statement progress', STEPS, stepIndex)} />
+      <VisitProgress compact workflow={buildWorkflow('Accident statement progress', STEPS, stepIndex)} />
       {draft.save.state === 'conflict' && (
         <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-[var(--color-cream)] p-3 text-mobile-support text-charcoal">
           <span>{draft.save.message}</span>

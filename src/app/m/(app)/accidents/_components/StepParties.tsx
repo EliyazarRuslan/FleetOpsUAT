@@ -20,7 +20,7 @@ export default function StepParties({ form, masks, set, errorAt, disabled }: Ste
         <p className="m-0 text-mobile-support text-neutral-600">
           {needThirdParty ? `${vehicles} vehicles were involved — add every other vehicle.` : 'Only this vehicle was involved. Add a third party if there was one.'}
         </p>
-        {errorAt('parties.thirdParties') && <p role="alert" className="m-0 text-mobile-support text-[var(--color-danger)]">{errorAt('parties.thirdParties')}</p>}
+        {errorAt('parties.thirdParties') && <p role="alert" className="m-0 text-mobile-support text-red-700">{errorAt('parties.thirdParties')}</p>}
         <ThirdPartyCards people={p.thirdParties ?? []} onChange={(thirdParties) => put({ thirdParties })} masks={masks} errorAt={errorAt} disabled={disabled} path="parties.thirdParties" />
       </section>
       <section aria-labelledby="inj-heading" className="flex flex-col gap-3">

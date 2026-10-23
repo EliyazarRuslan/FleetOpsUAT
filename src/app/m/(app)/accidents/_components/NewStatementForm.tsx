@@ -36,10 +36,10 @@ export default function NewStatementForm() {
     <section aria-labelledby="new-heading" className="card flex flex-col gap-3 p-4">
       <h2 id="new-heading" className="m-0 text-mobile-body font-semibold text-charcoal">New accident report</h2>
       <datalist id={listId}>
-        {plates.slice(0, 2000).map((p) => <option key={p.vehicleNumber} value={p.vehicleNumber} />)}
+        {plates.slice(0, 2000).flatMap((p) => (p.vehicleNumber ? [<option key={p.vehicleNumber} value={p.vehicleNumber} />] : []))}
       </datalist>
       <div className="[&_input]:uppercase">
-        <TextField label="Vehicle number" value={plate} onChange={setPlate} list={listId} autoComplete="off" hint={known?.vehicleModel ?? 'From the fleet list'} error={plate ? reason || error : error} />
+        <TextField label="Vehicle number" value={plate} onChange={setPlate} list={listId} autoComplete="off" hint={known?.vehicleModel || 'From the fleet list'} error={plate ? reason || error : error} />
       </div>
       <button
         type="button"

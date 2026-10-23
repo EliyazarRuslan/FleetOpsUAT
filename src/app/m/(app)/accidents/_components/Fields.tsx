@@ -24,10 +24,10 @@ function FieldShell({ id, label, required, hint, error, children }: FieldShellPr
       <label htmlFor={id} className={LABEL}>
         {label}
         {required && <span className="sr-only"> (required)</span>}
-        {required && <span aria-hidden className="ml-1 text-[var(--color-danger)]">*</span>}
+        {required && <span aria-hidden className="ml-1 text-red-700">*</span>}
       </label>
       {children}
-      {error && <p id={`${id}-error`} className="text-mobile-support text-[var(--color-danger)]">{error}</p>}
+      {error && <p id={`${id}-error`} className="text-mobile-support text-red-700">{error}</p>}
       {hint && !error && <p id={`${id}-hint`} className="text-mobile-support text-neutral-600">{hint}</p>}
     </div>
   );
@@ -125,7 +125,7 @@ export function ChoiceField<T extends string | boolean>({ label, options, value,
     <div className="flex flex-col gap-1.5">
       <span id={id} className={LABEL}>
         {label}
-        {required && <span aria-hidden className="ml-1 text-[var(--color-danger)]">*</span>}
+        {required && <span aria-hidden className="ml-1 text-red-700">*</span>}
       </span>
       <div role="radiogroup" aria-labelledby={id} aria-required={required || undefined} className="flex flex-wrap gap-2">
         {options.map((opt) => {
@@ -150,7 +150,7 @@ export function ChoiceField<T extends string | boolean>({ label, options, value,
           );
         })}
       </div>
-      {error && <p className="text-mobile-support text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="text-mobile-support text-red-700">{error}</p>}
     </div>
   );
 }
@@ -223,9 +223,10 @@ export function PersonCard({ title, onRemove, removeLabel, children }: CardProps
           <button
             type="button"
             onClick={onRemove}
-            className="interactive min-h-11 rounded-lg px-3 text-mobile-support font-semibold text-[var(--color-danger)]"
+            aria-label={removeLabel}
+            className="interactive min-h-11 rounded-lg px-3 text-mobile-support font-semibold text-red-700"
           >
-            {removeLabel ?? 'Remove'}
+            Remove
           </button>
         )}
       </div>

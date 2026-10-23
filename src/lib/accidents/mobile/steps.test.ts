@@ -35,7 +35,7 @@ describe('signIssues', () => {
   });
 
   it('declaration ticks are review-step issues', () => {
-    const f = { ...complete(), declaration: { pdpaAcknowledged: false } };
+    const f = { ...complete(), declaration: { pdpaAcknowledged: false, declarationAccepted: true } };
     expect(issuesByStep(signIssues(f, {}, true, 'Ahmad')).review.length).toBeGreaterThan(0);
   });
 });

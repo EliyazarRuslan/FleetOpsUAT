@@ -92,7 +92,7 @@ export function Tick({ label, checked, onChange, disabled, error }: TickProps) {
         <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-[var(--color-primary)]" />
         <span className="text-mobile-support text-charcoal">{label}</span>
       </label>
-      {error && <p className="m-0 text-mobile-support text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="m-0 text-mobile-support text-red-700">{error}</p>}
     </div>
   );
 }

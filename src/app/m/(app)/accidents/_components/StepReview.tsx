@@ -48,18 +48,19 @@ function SignaturesPanel({ disabled, flow, blocked }: { disabled: boolean; flow:
 
 /** Step 7 — summary, office block, notice + PDPA, declaration, signatures. */
 export default function StepReview({ form, set, disabled, issues, witness, flow, onGo, errorAt }: StepReviewProps) {
-  const d = form.declaration ?? {};
+  const pdpa = form.declaration?.pdpaAcknowledged === true;
+  const declared = form.declaration?.declarationAccepted === true;
   const put = (patch: Partial<NonNullable<typeof form.declaration>>) => patchSection(form, set, 'declaration', { witnessedBy: witness, ...patch });
   const missing = issues.filter((i) => i.step !== 'review');
-  const ticked = d.pdpaAcknowledged === true && d.declarationAccepted === true;
+  const ticked = pdpa && declared;
   const blocked = missing.length > 0 ? 'Finish the steps listed above first.' : !ticked ? 'Tick both boxes after the driver has read the notice.' : '';
   return (
     <div className="flex flex-col gap-4">
       <MissingList issues={issues} onGo={onGo} />
       <InsuredBlock insured={form.insured} />
       <NoticeText />
-      <Tick label="The driver has read the notice and gives the PDPA consent" checked={d.pdpaAcknowledged === true} onChange={(v) => put({ pdpaAcknowledged: v })} disabled={disabled} error={errorAt('declaration.pdpaAcknowledged')} />
-      <Tick label="The driver declares the particulars are true" checked={d.declarationAccepted === true} onChange={(v) => put({ declarationAccepted: v })} disabled={disabled} error={errorAt('declaration.declarationAccepted')} />
+      <Tick label="The driver has read the notice and gives the PDPA consent" checked={pdpa} onChange={(v) => put({ pdpaAcknowledged: v })} disabled={disabled} error={errorAt('declaration.pdpaAcknowledged')} />
+      <Tick label="The driver declares the particulars are true" checked={declared} onChange={(v) => put({ declarationAccepted: v })} disabled={disabled} error={errorAt('declaration.declarationAccepted')} />
       <p className="m-0 text-mobile-support text-neutral-700">Witnessed by <strong className="text-charcoal">{witness}</strong> (you)</p>
       <SignaturesPanel disabled={disabled} flow={flow} blocked={blocked} />
     </div>

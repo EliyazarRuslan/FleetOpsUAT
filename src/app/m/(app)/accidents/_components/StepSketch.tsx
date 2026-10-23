@@ -84,7 +84,7 @@ export default function StepSketch(props: StepSketchProps) {
         ? <DrawPanel disabled={disabled} busy={upload.busy} hasSketch={hasSketch} onSave={(b) => void upload.send(b, 'DRAWN')} />
         : <PhotoPanel disabled={disabled} busy={upload.busy} onPick={(f) => void pickPhoto(f)} />}
       <p role="status" className="m-0 min-h-5 text-mobile-support text-neutral-700">{upload.message || (hasSketch ? 'A sketch is saved.' : '')}</p>
-      {errorAt('sketch.url') && <p className="m-0 text-mobile-support text-[var(--color-danger)]">Save a sketch or a photo of one.</p>}
+      {errorAt('sketch.url') && <p className="m-0 text-mobile-support text-red-700">Save a sketch or a photo of one.</p>}
       <AreaField
         label="Describe circumstance of the accident"
         rows={6}
