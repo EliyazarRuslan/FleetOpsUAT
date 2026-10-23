@@ -104,6 +104,15 @@ async function lockedRow(exec: Exec, caseId: string, columns: string[]): Promise
   return row;
 }
 
+/** "Statement filed" records when a SIGNED statement went in — not settable before there is one. */
+async function assertFiledStatement(exec: Exec, caseId: string): Promise<void> {
+  const r = await exec().input('id', sql.NVarChar(100), caseId)
+    .query("SELECT TOP 1 1 AS one FROM fc_accident_reports WHERE case_id = @id AND status = 'SIGNED'");
+  if (r.recordset.length === 0) {
+    throw new AccidentError('INVALID', 'Statement filed can only be set once the case has a signed statement');
+  }
+}
+
 /** Apply an office edit; returns the keys that actually changed. */
 export async function updateIncidentCase(caseId: string, raw: unknown, actor: Actor): Promise<string[]> {
   const parsed = casePatchSchema.safeParse(raw);
@@ -116,6 +125,7 @@ export async function updateIncidentCase(caseId: string, raw: unknown, actor: Ac
       .map((e) => ({ ...e, from: shown(before[e.def.column]), to: shown(bindValue(e.def, e.value)) }))
       .filter((e) => e.from !== e.to);
     if (changed.length === 0) return [];
+    if (changed.some((e) => e.key === 'reportFiledAt' && e.value !== null)) await assertFiledStatement(exec, caseId);
     const req = exec().input('id', sql.NVarChar(100), caseId);
     for (const e of changed) req.input(e.key, bindType(e.def), bindValue(e.def, e.value));
     await req.query(`UPDATE fc_accident_cases SET ${changed.map((e) => `${e.def.column} = @${e.key}`).join(', ')}, updated_at = GETDATE() WHERE id = @id`);

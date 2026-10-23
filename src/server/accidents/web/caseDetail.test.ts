@@ -54,6 +54,14 @@ describe('updateIncidentCase', () => {
     await expect(updateIncidentCase('c1', { coverage: 'EVERYTHING' }, ACTOR)).rejects.toMatchObject({ code: 'INVALID' });
   });
 
+  it('"Statement filed" can only be set once the case has a signed statement (L6)', async () => {
+    onSql(/FROM fc_accident_reports WHERE case_id = @id AND status = 'SIGNED'/, []);
+    await expect(updateIncidentCase('c1', { reportFiledAt: '2026-10-22T09:30' }, ACTOR)).rejects.toMatchObject({ code: 'INVALID' });
+    expect(callsMatching(/UPDATE fc_accident_cases/)).toHaveLength(0);
+    onSql(/FROM fc_accident_reports WHERE case_id = @id AND status = 'SIGNED'/, [{ one: 1 }]);
+    expect(await updateIncidentCase('c1', { reportFiledAt: '2026-10-22T09:30' }, ACTOR)).toEqual(['reportFiledAt']);
+  });
+
   it('legacy case: NOT_FOUND and rolled back', async () => {
     onSql(/WITH \(UPDLOCK, HOLDLOCK\)/, [{ incident_no: null }]);
     await expect(updateIncidentCase('legacy', { insurer: 'AIG' }, ACTOR)).rejects.toMatchObject({ code: 'NOT_FOUND' });
