@@ -47,8 +47,28 @@ describe('saveDraft', () => {
     m.request.mockResolvedValue({ revision: 4 });
     const out = await saveDraft(REF, FORM, { revision: 3, createQueued: false });
     expect(out).toEqual({ status: 'saved', revision: 4, sentNrics: { driver: 'S1234567D' } });
-    expect(m.request.mock.calls[0][1].body).toEqual({ form: FORM, expectedRevision: 3 });
+    expect(m.request.mock.calls[0][1].body).toEqual({ form: FORM, expectedRevision: 3, clientSeq: expect.any(Number) });
     expect(m.remove).toHaveBeenCalledWith(`me:accident:${REF}:draft`);
+  });
+
+  it('every save carries an increasing edit stamp, so an older queued copy can never overwrite a newer save (M4)', async () => {
+    online(false);
+    m.submit.mockResolvedValue({ status: 'queued' });
+    await saveDraft(REF, FORM, { createQueued: false });
+    online(true);
+    m.request.mockResolvedValue({ revision: 4 });
+    await saveDraft(REF, FORM, { createQueued: false });
+    const queued = m.submit.mock.calls[0][0].body.clientSeq as number;
+    const live = m.request.mock.calls[0][1].body.clientSeq as number;
+    expect(Number.isInteger(queued)).toBe(true);
+    expect(live).toBeGreaterThan(queued);
+  });
+
+  it('retries removing the stale queued twin after a live save', async () => {
+    m.request.mockResolvedValue({ revision: 4 });
+    m.remove.mockRejectedValueOnce(new Error('idb busy')).mockRejectedValueOnce(new Error('idb busy')).mockResolvedValue(true);
+    await saveDraft(REF, FORM, { revision: 3, createQueued: false });
+    expect(m.remove).toHaveBeenCalledTimes(3);
   });
 
   it('offline: queues without any NRIC, waiting for a queued create', async () => {

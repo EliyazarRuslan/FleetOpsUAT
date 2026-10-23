@@ -144,19 +144,27 @@ export async function createDraft(raw: ReportCreateInput, actor: Actor, opts: Cr
   }
 }
 
-/** Autosave: whole sections replace stored ones; no event (it fires every 800 ms). */
-export async function updateDraft(reportId: string, raw: ReportUpdateInput): Promise<{ revision: number }> {
+/**
+ * Autosave: whole sections replace stored ones; no event (it fires every 800 ms).
+ * A phone draft carries `clientSeq`; one no newer than the newest applied (an
+ * offline copy replayed after a live save) is ignored — `{ ignored: true }`.
+ */
+export async function updateDraft(reportId: string, raw: ReportUpdateInput): Promise<{ revision: number; ignored?: true }> {
   const input = valid(reportUpdateSchema.safeParse(raw));
   assertPiiReady();
   await requireAccidentSchema();
   return inAccidentTransaction(async (exec) => {
     const row = await lockReport(exec, reportId);
     if (row.status !== 'DRAFT') throw new AccidentError('NOT_DRAFT', 'The statement is signed or void and can no longer change');
+    const prev = decodeRow(row);
+    const appliedSeq = prev.form.clientSeq ?? -1;
+    if (input.clientSeq !== undefined && input.clientSeq <= appliedSeq) return { revision: row.revision, ignored: true as const };
     if (input.expectedRevision !== undefined && input.expectedRevision !== row.revision) {
       throw new AccidentError('CONFLICT', 'The statement changed elsewhere — reload it');
     }
-    const prev = decodeRow(row);
-    const { form, driver } = mergeAndSeal(prev.form, prev.driver, input.form, reportId);
+    const merged = mergeAndSeal(prev.form, prev.driver, input.form, reportId);
+    const form = input.clientSeq === undefined ? merged.form : { ...merged.form, clientSeq: input.clientSeq };
+    const { driver } = merged;
     await exec()
       .input('id', sql.NVarChar(100), reportId)
       .input('form', sql.NVarChar(sql.MAX), JSON.stringify(form))

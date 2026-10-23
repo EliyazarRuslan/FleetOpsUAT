@@ -66,6 +66,8 @@ export const reportUpdateSchema = z.strictObject({
   form: sasDraftSchema,
   expectedRevision: z.number().int().min(1).optional(),
   gps: gps.optional(),
+  /** The phone's edit stamp (ms, increasing): a draft older than the newest applied one is ignored. */
+  clientSeq: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
 });
 export type ReportUpdateInput = z.input<typeof reportUpdateSchema>;
 

@@ -32,6 +32,8 @@ export interface StoredForm extends Omit<SasDraft, 'driver' | 'conditions' | 'pa
   conditions?: Omit<Conditions, 'passengers'> & { passengers?: StoredPassenger[] };
   parties?: { thirdParties?: StoredThirdParty[]; injured?: StoredInjured[]; notes?: string };
   origin?: ReportOrigin;
+  /** Newest phone edit stamp applied (server bookkeeping — never shown, never signed). */
+  clientSeq?: number;
 }
 
 export const EMPTY_STORED: StoredForm = {};
@@ -129,7 +131,7 @@ function openPerson<S extends Sealed & { id: string }>(p: S, key: string, report
 
 /** Stored → clear form (server-only: strict validation at signing, the PDF renderer). Throws on tampering. */
 export function openForm(stored: StoredForm, driverBlob: SealedPii | null, reportId: string): SasDraft {
-  const out: Record<string, unknown> = omitKeys(stored, 'origin');
+  const out: Record<string, unknown> = omitKeys(stored, 'origin', 'clientSeq');
   if (stored.driver) {
     const rest = omitKeys(stored.driver, 'nricMasked');
     out.driver = driverBlob ? { ...rest, nric: decryptPii(driverBlob, driverContext(reportId)) } : rest;
@@ -155,7 +157,7 @@ export type MaskedForm = ReturnType<typeof maskedForm>;
 
 /** What any API may return: masks only, no ciphertext. */
 export function maskedForm(stored: StoredForm) {
-  const { conditions, parties, ...rest } = stored;
+  const { conditions, parties, ...rest } = omitKeys(stored, 'clientSeq');
   return {
     ...rest,
     ...(conditions ? { conditions: { ...conditions, passengers: conditions.passengers?.map(stripEnc) } } : {}),

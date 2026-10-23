@@ -87,10 +87,35 @@ export type SaveResult =
   | { status: 'queued' }
   | { status: 'conflict'; message: string };
 
+/**
+ * Edit stamp for every draft save (ms, strictly increasing on this phone). The
+ * server ignores a draft no newer than the newest it applied, so a queued
+ * offline copy replayed after a live save can never overwrite it.
+ */
+let lastSeq = 0;
+export function nextClientSeq(now = Date.now()): number {
+  lastSeq = Math.max(now, lastSeq + 1);
+  return lastSeq;
+}
+
+const REMOVE_TRIES = 3;
+
+/** Drop the queued twin a live save superseded (retried; the server ignores it anyway if it survives). */
+async function removeStaleDraft(id: string): Promise<void> {
+  for (let attempt = 1; attempt <= REMOVE_TRIES; attempt += 1) {
+    try {
+      await removeQueued(id);
+      return;
+    } catch (error) {
+      if (attempt === REMOVE_TRIES) console.warn('[accident sync] stale draft twin not removed:', error);
+    }
+  }
+}
+
 async function queueDraft(ref: string, form: DraftForm, createQueued: boolean): Promise<SaveResult> {
   const cid = clientIdOf(ref);
   await submitOrQueue({
-    id: draftQueueId(ref), url: statementPath(ref), method: 'PATCH', body: { form: patchForm(form, false) },
+    id: draftQueueId(ref), url: statementPath(ref), method: 'PATCH', body: { form: patchForm(form, false), clientSeq: nextClientSeq() },
     kind: ACCIDENT_KIND.draft, forceQueue: true, ...(createQueued && cid ? { waitsFor: createQueueId(cid) } : {}),
   });
   return { status: 'queued' };
@@ -104,9 +129,10 @@ export async function saveDraft(ref: string, form: DraftForm, opts: { revision?:
   markInFlight(id);
   try {
     const out = await mobileRequest<{ revision: number }>(statementPath(ref), {
-      method: 'PATCH', body: { form: patchForm(form, true), ...(opts.revision ? { expectedRevision: opts.revision } : {}) },
+      method: 'PATCH',
+      body: { form: patchForm(form, true), ...(opts.revision ? { expectedRevision: opts.revision } : {}), clientSeq: nextClientSeq() },
     });
-    await removeQueued(id).catch((e: unknown) => console.warn('[accident sync] stale draft twin not removed:', e));
+    await removeStaleDraft(id);
     return { status: 'saved', revision: out.revision, sentNrics };
   } catch (error) {
     if (isOfflineError(error)) return queueDraft(ref, form, false);

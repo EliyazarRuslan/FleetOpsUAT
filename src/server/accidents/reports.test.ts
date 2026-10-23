@@ -105,6 +105,16 @@ describe('updateDraft / getReport', () => {
     expect(Buffer.isBuffer(upd.inputs.nric)).toBe(true);
   });
 
+  it('ignores a draft older than the newest applied one (client edit stamp) — no write (M4)', async () => {
+    const row = await storedRow();
+    const form = JSON.parse(String(row.form_data));
+    onSql(LOCK, [{ ...row, form_data: JSON.stringify({ ...form, clientSeq: 2000 }) }]);
+    expect(await updateDraft(String(row.id), { form: { driver: { name: 'Old' } }, clientSeq: 1000 })).toEqual({ revision: 2, ignored: true });
+    expect(callsMatching(/UPDATE fc_accident_reports SET/)).toHaveLength(0);
+    expect(await updateDraft(String(row.id), { form: { driver: { name: 'New' } }, clientSeq: 3000 })).toEqual({ revision: 3 });
+    expect(JSON.parse(String(callsMatching(/UPDATE fc_accident_reports SET/)[0].inputs.form)).clientSeq).toBe(3000);
+  });
+
   it('refuses a stale revision and a signed / void statement', async () => {
     const row = await storedRow('DRAFT', 5);
     onSql(LOCK, [row]);

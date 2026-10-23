@@ -171,6 +171,13 @@ describe('GET / PATCH /api/mobile/accidents/[ref]', () => {
     expect(m.updateDraft).toHaveBeenCalledWith(ID, { form: { accident: { vehicleNo: 'SBA1234A' } }, expectedRevision: 3 });
   });
 
+  it('passes the client edit stamp through; an older queued copy is acknowledged as ignored', async () => {
+    m.updateDraft.mockResolvedValue({ revision: 7, ignored: true });
+    const res = await autosave(json(`/${ID}`, 'PATCH', { form: {}, clientSeq: 1700000000000 }), p());
+    expect((await body(res)).data).toEqual({ id: ID, revision: 7, ignored: true });
+    expect(m.updateDraft.mock.calls[0][1]).toMatchObject({ clientSeq: 1700000000000 });
+  });
+
   it('a stale revision is 409 CONFLICT', async () => {
     m.updateDraft.mockRejectedValue(new AccidentError('CONFLICT', 'The statement changed elsewhere — reload it'));
     const res = await autosave(json(`/${ID}`, 'PATCH', { form: {} }), p());

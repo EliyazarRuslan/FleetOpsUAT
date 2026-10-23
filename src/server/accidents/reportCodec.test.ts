@@ -121,6 +121,13 @@ describe('mergeAndSeal — M2 additions', () => {
     expect(cleared.form.sketch?.url).toBe('/uploads/accident-reports/r1/mu/s1.png');
   });
 
+  it('the client edit stamp is server bookkeeping: never in openForm (strict signing) or masked output', () => {
+    const { form, driver } = mergeAndSeal(EMPTY_STORED, null, draft(), 'r1');
+    const stamped = { ...form, clientSeq: 5 };
+    expect(openForm(stamped, driver, 'r1')).not.toHaveProperty('clientSeq');
+    expect(maskedForm(stamped)).not.toHaveProperty('clientSeq');
+  });
+
   it('carries the server-set origin through every merge and never into openForm output', () => {
     const start = { ...EMPTY_STORED, origin: { kind: 'JOB' as const, id: 'job-1' } };
     const { form, driver } = mergeAndSeal(start, null, draft(), 'r1');
