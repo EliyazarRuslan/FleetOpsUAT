@@ -10,7 +10,6 @@ export const ACCIDENT_ROLES: Role[] = ['super_admin', 'branch_manager', 'rental_
 
 /** Throws AuthError(403) unless the user may run every one of `actions`. */
 export async function requireAccidentActions(user: AuthUser, actions: readonly AccidentAction[]): Promise<void> {
-  for (const action of new Set(actions)) {
-    await requirePrincipalAction(user, 'accidents', ACCIDENT_ACTION_PERMISSION[action], { legacyRoles: ACCIDENT_ROLES });
-  }
+  await Promise.all([...new Set(actions)].map((action) =>
+    requirePrincipalAction(user, 'accidents', ACCIDENT_ACTION_PERMISSION[action], { legacyRoles: ACCIDENT_ROLES })));
 }

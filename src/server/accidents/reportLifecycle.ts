@@ -29,15 +29,17 @@ export interface SignDeps {
 }
 
 /** The stored PNG must still be the bytes the pad hashed. */
-async function verifySignatureImages(input: SignReportInput, deps: SignDeps): Promise<void> {
-  for (const s of [input.driver, input.policyholder]) {
-    if (!s) continue;
-    const file = await deps.readUpload(s.url);
-    if (!file) throw new AccidentError('INVALID', 'A signature image is missing — sign again');
-    if (sha256Hex(file.buffer) !== s.sha256.toLowerCase()) {
-      throw new AccidentError('INVALID', 'A signature image changed after it was drawn — sign again');
-    }
+async function verifySignatureImage(s: { url: string; sha256: string }, deps: SignDeps): Promise<void> {
+  const file = await deps.readUpload(s.url);
+  if (!file) throw new AccidentError('INVALID', 'A signature image is missing — sign again');
+  if (sha256Hex(file.buffer) !== s.sha256.toLowerCase()) {
+    throw new AccidentError('INVALID', 'A signature image changed after it was drawn — sign again');
   }
+}
+
+async function verifySignatureImages(input: SignReportInput, deps: SignDeps): Promise<void> {
+  const signed = input.policyholder ? [input.driver, input.policyholder] : [input.driver];
+  await Promise.all(signed.map((s) => verifySignatureImage(s, deps)));
 }
 
 function signedForm(row: ReportRow) {
