@@ -43,10 +43,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       holderPng ? storeSignaturePng(reportId, user.userId, holderPng, header.vehicleNo) : Promise.resolve(undefined),
     ]);
     const witness = { name: (user.fullName || user.email).trim().slice(0, 200) };
-    const out = await signReport(reportId, { driver, ...(policyholder ? { policyholder } : {}), witness }, staffActor(user));
-    const pdfReady = await ensureStatementPdf(reportId, header)
-      .then(() => true)
-      .catch((e: unknown) => { console.error('[accidents web] PDF after signing failed:', e); return false; });
-    return ok({ id: reportId, signedAt: out.signedAt, pdfReady });
+    // The PDF needs the signed row, so it runs only once signing resolved.
+    const out = await signReport(reportId, { driver, ...(policyholder ? { policyholder } : {}), witness }, staffActor(user))
+      .then(async ({ signedAt }) => ({
+        signedAt,
+        pdfReady: await ensureStatementPdf(reportId, header).then(
+          () => true,
+          (e: unknown) => { console.error('[accidents web] PDF after signing failed:', e); return false; },
+        ),
+      }));
+    return ok({ id: reportId, signedAt: out.signedAt, pdfReady: out.pdfReady });
   });
 }

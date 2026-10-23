@@ -36,10 +36,10 @@ export function approvedDomains(): string[] {
 export function checkRecipients(
   to: readonly string[], driverEmail: string | undefined, opts: { full?: boolean; domains?: string[] } = {},
 ): string[] {
-  const domains = opts.domains ?? approvedDomains();
+  const domains = new Set(opts.domains ?? approvedDomains());
   const driver = opts.full ? '' : (driverEmail ?? '').trim().toLowerCase();
   const list = [...new Set(to.map((e) => e.trim().toLowerCase()))];
-  const bad = list.find((e) => e !== driver && !domains.includes(e.split('@')[1] ?? ''));
+  const bad = list.find((e) => e !== driver && !domains.has(e.split('@')[1] ?? ''));
   if (bad && opts.full) {
     throw new AccidentError('INVALID', `${bad} cannot receive the copy with full NRICs — send it to a company address`);
   }

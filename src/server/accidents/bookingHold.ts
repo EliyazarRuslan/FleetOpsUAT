@@ -159,17 +159,15 @@ export async function recordBookingOverride(guard: BookingGuard, user: AuthUser,
   if (!guard.ok || !guard.override) return null;
   const { reason, holds } = guard.override;
   try {
-    await inAccidentTransaction(async (exec) => {
-      for (const hold of holds) {
-        if (!hold.caseId) continue;
-        await recordEvent(exec, hold.caseId, {
-          kind: 'BOOKING_OVERRIDE',
-          from: hold.status,
-          to: [ctx.where, ctx.ref, hold.plate].filter(Boolean).join(' · '),
-          note: `${reason} (by ${user.email})`,
-        }, { userId: user.userId });
-      }
-    }, 'recordBookingOverride');
+    // One request at a time on a transaction: the events are chained, not parallel.
+    await inAccidentTransaction((exec) => holds.reduce((previous, hold) => previous.then(() => (hold.caseId
+      ? recordEvent(exec, hold.caseId, {
+        kind: 'BOOKING_OVERRIDE',
+        from: hold.status,
+        to: [ctx.where, ctx.ref, hold.plate].filter(Boolean).join(' · '),
+        note: `${reason} (by ${user.email})`,
+      }, { userId: user.userId })
+      : undefined)), Promise.resolve()), 'recordBookingOverride');
     return null;
   } catch (error) {
     console.error(`[accidents] BOOKING_OVERRIDE audit failed (${ctx.where} ${ctx.ref ?? ''}) — booking refused:`, error);

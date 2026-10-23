@@ -139,9 +139,9 @@ export async function updateIncidentCase(caseId: string, raw: unknown, actor: Ac
     const req = exec().input('id', sql.NVarChar(100), caseId);
     for (const e of changed) req.input(e.key, bindType(e.def), sqlValue(e.def, e.value));
     await req.query(`UPDATE fc_accident_cases SET ${changed.map(setClause).join(', ')}, updated_at = GETDATE() WHERE id = @id`);
-    for (const e of changed) {
-      await recordEvent(exec, caseId, { kind: 'FIELD', from: e.from, to: e.to, note: e.def.label }, actor);
-    }
+    // One request at a time on a transaction: the events are chained, not parallel.
+    await changed.reduce((previous, e) => previous.then(() =>
+      recordEvent(exec, caseId, { kind: 'FIELD', from: e.from, to: e.to, note: e.def.label }, actor)), Promise.resolve());
     return changed.map((e) => e.key);
   }, 'updateIncidentCase');
 }
