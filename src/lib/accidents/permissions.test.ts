@@ -14,9 +14,12 @@ describe('accident management catalog actions', () => {
     ]);
   });
 
-  it('NRIC reveal and hold override are sensitive (deny unless granted)', () => {
-    expect(isSensitiveAction('accidents', 'reveal-nric')).toBe(true);
-    expect(isSensitiveAction('accidents', 'override-hold')).toBe(true);
+  it('everything but create / email is sensitive (deny unless granted), like the lifecycle actions', () => {
+    for (const a of ['reveal-nric', 'override-hold', 'set-status', 'edit-costs', 'report-void']) {
+      expect(isSensitiveAction('accidents', a)).toBe(true);
+    }
+    expect(isSensitiveAction('accidents', 'report-create')).toBe(false);
+    expect(isSensitiveAction('accidents', 'email-report')).toBe(false);
   });
 });
 

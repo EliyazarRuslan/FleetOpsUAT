@@ -149,9 +149,9 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'reopen', label: 'Reopen', sensitive: true },
     // Accident management (spec 2026-10-23 §9) — grants: scripts/seed-accident-management-permissions.ts
     { key: 'report-create', label: 'Create / Sign Accident Statement' },
-    { key: 'report-void', label: 'Void Accident Statement' },
-    { key: 'set-status', label: 'Change Incident Status' },
-    { key: 'edit-costs', label: 'Edit Accident Costs' },
+    { key: 'report-void', label: 'Void Accident Statement', sensitive: true },
+    { key: 'set-status', label: 'Change Incident Status', sensitive: true },
+    { key: 'edit-costs', label: 'Edit Accident Costs', sensitive: true },
     { key: 'reveal-nric', label: 'Reveal NRIC', sensitive: true },
     { key: 'override-hold', label: 'Override Accident Booking Hold', sensitive: true },
     { key: 'email-report', label: 'Email Accident Statement' },
