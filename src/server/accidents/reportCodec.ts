@@ -24,10 +24,14 @@ export type StoredThirdParty = Omit<ThirdParty, 'driverNric'> & Sealed;
 export type StoredInjured = Omit<Injured, 'nric'> & Sealed;
 export type StoredDriver = Omit<Driver, 'nric'> & { nricMasked?: string };
 
+/** Where a statement was started from — set by the server at create, never by a client patch. */
+export type ReportOrigin = { kind: 'JOB'; id: string } | { kind: 'RECOVERY'; id: string } | { kind: 'STANDALONE' };
+
 export interface StoredForm extends Omit<SasDraft, 'driver' | 'conditions' | 'parties'> {
   driver?: StoredDriver;
   conditions?: Omit<Conditions, 'passengers'> & { passengers?: StoredPassenger[] };
-  parties?: { thirdParties?: StoredThirdParty[]; injured?: StoredInjured[] };
+  parties?: { thirdParties?: StoredThirdParty[]; injured?: StoredInjured[]; notes?: string };
+  origin?: ReportOrigin;
 }
 
 export const EMPTY_STORED: StoredForm = {};
@@ -70,16 +74,24 @@ function sealDriver(
   return { driver: { ...rest, nricMasked: maskNric(nric) }, blob: encryptPii(nric, driverContext(reportId)) };
 }
 
+/** Sections with no NRIC: a patch replaces the stored section whole. */
+const PLAIN_SECTIONS = ['accident', 'checklist', 'declaration', 'insured'] as const;
+
+/** The sketch file is set by its upload route, so a patch without `url` keeps it ('' clears). */
+function mergeSketch(prev: StoredForm['sketch'], patch: NonNullable<SasDraft['sketch']>): StoredForm['sketch'] {
+  return patch.url === undefined && prev?.url !== undefined ? { ...patch, url: prev.url } : patch;
+}
+
 /** Apply a draft patch (whole sections) to the stored form, sealing every NRIC. */
 export function mergeAndSeal(
   prev: StoredForm, prevDriver: SealedPii | null, patch: SasDraft, reportId: string,
 ): { form: StoredForm; driver: SealedPii | null } {
   const form: StoredForm = { ...prev };
   let driver = prevDriver;
-  if (patch.accident !== undefined) form.accident = patch.accident;
-  if (patch.sketch !== undefined) form.sketch = patch.sketch;
-  if (patch.declaration !== undefined) form.declaration = patch.declaration;
-  if (patch.insured !== undefined) form.insured = patch.insured;
+  for (const key of PLAIN_SECTIONS) {
+    if (patch[key] !== undefined) Object.assign(form, { [key]: patch[key] });
+  }
+  if (patch.sketch !== undefined) form.sketch = mergeSketch(prev.sketch, patch.sketch);
   if (patch.driver !== undefined) {
     const sealed = sealDriver(patch.driver, prev.driver, prevDriver, reportId);
     form.driver = sealed.driver;
@@ -93,7 +105,8 @@ export function mergeAndSeal(
   if (patch.parties !== undefined) {
     const tp = sealGroup(patch.parties.thirdParties, 'driverNric', prev.parties?.thirdParties, reportId, 'thirdParty');
     const inj = sealGroup(patch.parties.injured, 'nric', prev.parties?.injured, reportId, 'injured');
-    form.parties = { ...(tp ? { thirdParties: tp } : {}), ...(inj ? { injured: inj } : {}) };
+    const notes = patch.parties.notes;
+    form.parties = { ...(tp ? { thirdParties: tp } : {}), ...(inj ? { injured: inj } : {}), ...(notes !== undefined ? { notes } : {}) };
   }
   return { form, driver };
 }
@@ -111,7 +124,7 @@ function openPerson<S extends Sealed & { id: string }>(p: S, key: string, report
 
 /** Stored → clear form (server-only: strict validation at signing, the PDF renderer). Throws on tampering. */
 export function openForm(stored: StoredForm, driverBlob: SealedPii | null, reportId: string): SasDraft {
-  const out: Record<string, unknown> = { ...stored };
+  const out: Record<string, unknown> = omitKeys(stored, 'origin');
   if (stored.driver) {
     const rest = omitKeys(stored.driver, 'nricMasked');
     out.driver = driverBlob ? { ...rest, nric: decryptPii(driverBlob, driverContext(reportId)) } : rest;
@@ -123,6 +136,7 @@ export function openForm(stored: StoredForm, driverBlob: SealedPii | null, repor
   if (stored.parties) {
     const { thirdParties, injured } = stored.parties;
     out.parties = {
+      ...stored.parties,
       ...(thirdParties ? { thirdParties: thirdParties.map((p) => openPerson(p, 'driverNric', reportId, 'thirdParty')) } : {}),
       ...(injured ? { injured: injured.map((p) => openPerson(p, 'nric', reportId, 'injured')) } : {}),
     };
@@ -140,7 +154,7 @@ export function maskedForm(stored: StoredForm) {
   return {
     ...rest,
     ...(conditions ? { conditions: { ...conditions, passengers: conditions.passengers?.map(stripEnc) } } : {}),
-    ...(parties ? { parties: { thirdParties: parties.thirdParties?.map(stripEnc), injured: parties.injured?.map(stripEnc) } } : {}),
+    ...(parties ? { parties: { ...parties, thirdParties: parties.thirdParties?.map(stripEnc), injured: parties.injured?.map(stripEnc) } } : {}),
   };
 }
 

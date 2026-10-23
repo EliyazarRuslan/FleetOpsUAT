@@ -58,9 +58,10 @@ describe('mergeAndSeal', () => {
 
   it('sections not in the patch are kept as stored', () => {
     const first = mergeAndSeal(EMPTY_STORED, null, draft(), 'r1');
-    const next = mergeAndSeal(first.form, first.driver, { sketch: { circumstances: 'Updated' } }, 'r1');
+    const next = mergeAndSeal(first.form, first.driver, { declaration: { witnessedBy: 'Updated' } }, 'r1');
     expect(next.form.accident).toEqual(first.form.accident);
-    expect(next.form.sketch).toEqual({ circumstances: 'Updated' });
+    expect(next.form.sketch).toEqual(first.form.sketch);
+    expect(next.form.declaration).toEqual({ witnessedBy: 'Updated' });
   });
 
   it('a removed repeating person drops its NRIC with it', () => {
@@ -95,5 +96,30 @@ describe('revealTarget', () => {
     expect(revealTarget(form, driver, 'r1', { who: 'thirdParty', id: 't1' })).toBe('T1234567J');
     expect(revealTarget(form, driver, 'r1', { who: 'passenger', id: 'p1' })).toBeNull();
     expect(revealTarget(form, driver, 'r1', { who: 'injured', id: 'missing' })).toBeNull();
+  });
+});
+
+describe('mergeAndSeal — M2 additions', () => {
+  it('keeps the page-2 checklist and the parties overflow notes', () => {
+    const patch = sasDraftSchema.parse({ ...fullForm(), checklist: { companyStampNeeded: true, remarks: 'x' }, parties: { ...fullForm().parties, notes: 'TP 3: SLA1A' } });
+    const { form } = mergeAndSeal(EMPTY_STORED, null, patch, 'r1');
+    expect(form.checklist).toEqual({ companyStampNeeded: true, remarks: 'x' });
+    expect(form.parties?.notes).toBe('TP 3: SLA1A');
+  });
+
+  it('a sketch section without a url keeps the stored file (the upload route set it); "" clears it', () => {
+    const first = mergeAndSeal(EMPTY_STORED, null, draft(), 'r1');
+    const kept = mergeAndSeal(first.form, first.driver, sasDraftSchema.parse({ sketch: { mode: 'DRAWN', circumstances: 'Edited' } }), 'r1');
+    expect(kept.form.sketch).toEqual({ mode: 'DRAWN', url: '/uploads/accidents/sketch-1.png', circumstances: 'Edited' });
+    const cleared = mergeAndSeal(first.form, first.driver, sasDraftSchema.parse({ sketch: { url: '', circumstances: 'Edited' } }), 'r1');
+    expect(cleared.form.sketch?.url).toBe('');
+  });
+
+  it('carries the server-set origin through every merge and never into openForm output', () => {
+    const start = { ...EMPTY_STORED, origin: { kind: 'JOB' as const, id: 'job-1' } };
+    const { form, driver } = mergeAndSeal(start, null, draft(), 'r1');
+    expect(form.origin).toEqual({ kind: 'JOB', id: 'job-1' });
+    expect(openForm(form, driver, 'r1')).not.toHaveProperty('origin');
+    expect(maskedForm(form).origin).toEqual({ kind: 'JOB', id: 'job-1' });
   });
 });

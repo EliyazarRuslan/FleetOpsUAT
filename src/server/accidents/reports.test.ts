@@ -5,7 +5,7 @@ import { fullForm } from '@/lib/accidents/__fixtures__/sasForm';
 import { callsMatching, db, onSql, resetDb, sqlError } from './__fixtures__/fakeDb';
 import { AccidentError } from './errors';
 import type { ReportCreateInput } from '@/lib/accidents/schemas';
-import { createDraft, getReport, updateDraft } from './reports';
+import { createDraft, findReportIdByClientId, getReport, updateDraft } from './reports';
 
 const form = () => fullForm() as ReportCreateInput['form'];
 
@@ -122,5 +122,25 @@ describe('updateDraft / getReport', () => {
     expect(view.form.driver?.nricMasked).toBe('S****567D');
     expect(view.form.parties?.thirdParties?.[0].nricMasked).toBe('T****567J');
     expect(view).not.toHaveProperty('driverNricEnc');
+  });
+});
+
+describe('createDraft — origin (M2)', () => {
+  it('stores the server-resolved origin inside form_data', async () => {
+    onSql(OPEN_CASE, [{ id: 'a1', incident_no: 'ACC-2026-00001' }]);
+    await createDraft({ vehicleNo: 'SBA1234A', clientReportId: 'cr-1' }, mobile, { origin: { kind: 'JOB', id: 'job-9' } });
+    const ins = callsMatching(INSERT_REPORT)[0].inputs;
+    expect(JSON.parse(String(ins.form)).origin).toEqual({ kind: 'JOB', id: 'job-9' });
+  });
+});
+
+describe('findReportIdByClientId', () => {
+  it('looks up the caller’s own draft by client id only', async () => {
+    onSql(/WHERE created_by_mobile_user_id = @m AND client_report_id = @c/, [{ id: 'r1', case_id: 'a1' }]);
+    expect(await findReportIdByClientId('mu-1', 'cr-1')).toBe('r1');
+    expect(callsMatching(/client_report_id = @c/)[0].inputs).toMatchObject({ m: 'mu-1', c: 'cr-1' });
+  });
+  it('null when none', async () => {
+    expect(await findReportIdByClientId('mu-1', 'cr-x')).toBeNull();
   });
 });

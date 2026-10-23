@@ -3,8 +3,8 @@ import { sasDraftSchema, sasSignSchema, signReportSchema, SAS_SECTIONS } from '.
 import { fullForm } from './__fixtures__/sasForm';
 
 describe('SAS sections', () => {
-  it('covers steps 1–5 and 7 plus the office-filled insured block', () => {
-    expect(SAS_SECTIONS).toEqual(['accident', 'driver', 'conditions', 'parties', 'sketch', 'declaration', 'insured']);
+  it('covers steps 1–5 and 7, the page-2 checklist and the office-filled insured block', () => {
+    expect(SAS_SECTIONS).toEqual(['accident', 'driver', 'conditions', 'parties', 'sketch', 'checklist', 'declaration', 'insured']);
   });
 });
 
@@ -110,5 +110,45 @@ describe('signReportSchema', () => {
     expect(signReportSchema.safeParse({ driver: sig, policyholder: sig, witness: { name: 'A' } }).success).toBe(true);
     expect(signReportSchema.safeParse({ driver: { ...sig, url: '/etc/passwd' }, witness: { name: 'A' } }).success).toBe(false);
     expect(signReportSchema.safeParse({ driver: { ...sig, sha256: 'zz' }, witness: { name: 'A' } }).success).toBe(false);
+  });
+});
+
+describe('paper parity (GIA SAS vJun2022)', () => {
+  it('weather / road "others" carry their text, required when signing', () => {
+    const f = fullForm() as Omit<ReturnType<typeof fullForm>, 'conditions'> & { conditions: Record<string, unknown> };
+    f.conditions.weather = 'OTHER';
+    expect(sasSignSchema.safeParse(f).success).toBe(false);
+    f.conditions.weatherOther = 'Haze';
+    f.conditions.roadSurface = 'OTHER';
+    expect(sasSignSchema.safeParse(f).success).toBe(false);
+    f.conditions.roadSurfaceOther = 'Sand on road';
+    expect(sasSignSchema.safeParse(f).success).toBe(true);
+  });
+
+  it('passengers keep gender; injured keep vehicle and ambulance', () => {
+    const f = fullForm();
+    const r = sasSignSchema.parse({
+      ...f,
+      conditions: { ...f.conditions, passengers: [{ ...f.conditions.passengers[0], gender: 'FEMALE' }] },
+      parties: { ...f.parties, injured: [{ ...f.parties.injured[0], vehicle: 'SKA9876B', ambulance: true }] },
+    });
+    expect(r.conditions.passengers?.[0].gender).toBe('FEMALE');
+    expect(r.parties.injured?.[0]).toMatchObject({ vehicle: 'SKA9876B', ambulance: true });
+  });
+
+  it('insured block holds the paper fields (contact, make/model, claiming, workshop) and stays optional', () => {
+    const insured = {
+      registeredOwner: 'Goldbell Car Rental', roc: '199900000A', email: 'claims@example.com', phone: '6123 4567',
+      makeModel: 'Toyota Hiace', claiming: 'THIRD_PARTY', workshopName: 'ABC Motor', insurer: 'MSIG', coverage: 'COMPREHENSIVE', policyNo: 'P-1',
+    };
+    expect(sasSignSchema.safeParse({ ...fullForm(), insured }).success).toBe(true);
+    expect(sasDraftSchema.safeParse({ insured: { claiming: 'NOPE' } }).success).toBe(false);
+  });
+
+  it('checklist (page 2) and the overflow box are optional free text / yes-no', () => {
+    const checklist = { photosByWorkshop: true, icDlCopy: false, companyStampNeeded: true, insuranceCert: false, remarks: 'Stamp at office' };
+    const f = { ...fullForm(), checklist, parties: { ...fullForm().parties, notes: '3rd vehicle: SLA1A, driver Bob' } };
+    expect(sasSignSchema.safeParse(f).success).toBe(true);
+    expect(sasSignSchema.safeParse(fullForm()).success).toBe(true);
   });
 });

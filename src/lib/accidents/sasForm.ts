@@ -12,12 +12,12 @@ import { z } from 'zod';
 import {
   type SasMode, httpsUrl, isoDate, isoDateTime, need, nricField, optional, personId, phone, plate, str, text, uploadUrl,
 } from './sasFields';
-import { COVERAGES } from './vocabulary';
+import { CLAIMING, COVERAGES } from './vocabulary';
 
-export const SAS_SECTIONS = ['accident', 'driver', 'conditions', 'parties', 'sketch', 'declaration', 'insured'] as const;
+export const SAS_SECTIONS = ['accident', 'driver', 'conditions', 'parties', 'sketch', 'checklist', 'declaration', 'insured'] as const;
 export type SasSection = (typeof SAS_SECTIONS)[number];
 
-export const WEATHER = ['CLEAR', 'CLOUDY', 'RAINY', 'HEAVY_RAIN'] as const;
+export const WEATHER = ['CLEAR', 'CLOUDY', 'RAINY', 'HEAVY_RAIN', 'OTHER'] as const;
 export const ROAD_SURFACES = ['DRY', 'WET', 'OILY', 'GRAVEL', 'OTHER'] as const;
 export const GENDERS = ['MALE', 'FEMALE'] as const;
 export const OCCUPATION_KINDS = ['INDOOR', 'OUTDOOR'] as const;
@@ -56,21 +56,26 @@ const driver = <M extends SasMode>(m: M) => z.strictObject({
   otherVehicle: z.strictObject({ plate: str(m, plate), insurer: optional(text(200)) }).optional(),
 });
 
-/** Passenger / injured person (repeating). */
+/** Passenger / injured person (repeating). `vehicle` + `ambulance` are the injured-person rows of page 2. */
 const person = <M extends SasMode>(m: M) => z.strictObject({
   id: personId,
   name: str(m, text(200)),
   nric: nricField(m, false),
+  gender: z.enum(GENDERS).optional(),
   contact: optional(phone),
   address: optional(text(300)),
   injury: optional(text(500)),
+  vehicle: optional(text(20)),
+  ambulance: z.boolean().optional(),
   hospital: optional(text(200)),
 });
 
 /** Step 3 — Conditions. */
 const conditions = <M extends SasMode>(m: M) => z.strictObject({
   weather: need(m, z.enum(WEATHER)),
+  weatherOther: optional(text(100)),
   roadSurface: need(m, z.enum(ROAD_SURFACES)),
+  roadSurfaceOther: optional(text(100)),
   injury: need(m, z.boolean()),
   ambulanceCalled: z.boolean().optional(),
   foreignVehicle: need(m, z.boolean()),
@@ -102,6 +107,8 @@ const thirdParty = <M extends SasMode>(m: M) => z.strictObject({
 const parties = <M extends SasMode>(m: M) => z.strictObject({
   thirdParties: z.array(thirdParty(m)).max(MAX_THIRD_PARTIES).optional(),
   injured: z.array(person(m)).max(MAX_PEOPLE).optional(),
+  /** The paper's overflow box ("if there is not enough space …"). */
+  notes: optional(text(2000)),
 });
 
 /** Step 5 — Sketch (finger-drawn or a photo of a paper sketch) & story. */
@@ -109,6 +116,15 @@ const sketch = <M extends SasMode>(m: M) => z.strictObject({
   mode: need(m, z.enum(SKETCH_MODES)),
   url: str(m, uploadUrl),
   circumstances: str(m, text(4000)),
+});
+
+/** Page-2 checklist ("have you done these yet?"); the files themselves are attachments. */
+const checklist = z.strictObject({
+  photosByWorkshop: z.boolean().optional(),
+  icDlCopy: z.boolean().optional(),
+  companyStampNeeded: z.boolean().optional(),
+  insuranceCert: z.boolean().optional(),
+  remarks: optional(text(1000)),
 });
 
 /** Step 7 — PDPA notice + declaration acknowledged, witnessed by the CCR. */
@@ -122,6 +138,12 @@ const declaration = <M extends SasMode>(m: M) => z.strictObject({
 const insured = z.strictObject({
   registeredOwner: optional(text(200)),
   roc: optional(text(30)),
+  email: optional(z.email().max(255)),
+  phone: optional(phone),
+  makeModel: optional(text(100)),
+  claiming: z.enum(CLAIMING).optional(),
+  /** "If claim third party at other workshop, state workshop name". */
+  workshopName: optional(text(200)),
   insurer: optional(text(200)),
   coverage: z.enum(COVERAGES).optional(),
   policyNo: optional(text(100)),
@@ -134,6 +156,7 @@ function form<M extends SasMode>(m: M) {
     conditions: need(m, conditions(m)),
     parties: need(m, parties(m)),
     sketch: need(m, sketch(m)),
+    checklist: checklist.optional(),
     declaration: need(m, declaration(m)),
     insured: insured.optional(),
   });
@@ -149,6 +172,8 @@ export function signRuleIssues(f: z.infer<ReturnType<typeof form<'sign'>>>): Iss
   const c = f.conditions;
   const issues: Issue[] = [];
   const check = (ok: unknown, path: (string | number)[], message: string) => { if (!ok) issues.push({ path, message }); };
+  check(c.weather !== 'OTHER' || c.weatherOther, ['conditions', 'weatherOther'], 'Describe the weather');
+  check(c.roadSurface !== 'OTHER' || c.roadSurfaceOther, ['conditions', 'roadSurfaceOther'], 'Describe the road surface');
   check(!c.injury || c.ambulanceCalled !== undefined, ['conditions', 'ambulanceCalled'], 'Was an ambulance called?');
   check(!c.foreignVehicle || c.foreignVehiclePlate, ['conditions', 'foreignVehiclePlate'], 'Enter the foreign vehicle plate');
   check(!c.videoAvailable || c.videoLink, ['conditions', 'videoLink'], 'Add the video link');

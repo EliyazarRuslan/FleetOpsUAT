@@ -10,7 +10,7 @@ import { assertPiiReady, type SealedPii } from '@/server/pii/nricCrypto';
 import { insertCase, lockCase } from './cases';
 import { AccidentError } from './errors';
 import { recordEvent } from './events';
-import { EMPTY_STORED, maskedForm, mergeAndSeal, type MaskedForm, type StoredForm } from './reportCodec';
+import { EMPTY_STORED, maskedForm, mergeAndSeal, type MaskedForm, type ReportOrigin, type StoredForm } from './reportCodec';
 import { inAccidentTransaction, isUniqueViolation, newId, requireAccidentSchema, type Actor, type Exec } from './txn';
 
 export interface ReportRow {
@@ -75,22 +75,37 @@ async function resolveCase(exec: Exec, input: ReturnType<typeof reportCreateSche
   return caseForPlate(exec, plate, input.form?.accident?.occurredAt, actor);
 }
 
-async function existingDraft(actor: Actor, clientReportId: string | undefined) {
-  if (!clientReportId || !actor.mobileUserId) return null;
+async function byClientId(mobileUserId: string, clientReportId: string) {
   const pool = await getReadPool();
   const r = await pool.request()
-    .input('m', sql.NVarChar(100), actor.mobileUserId)
+    .input('m', sql.NVarChar(100), mobileUserId)
     .input('c', sql.NVarChar(100), clientReportId)
     .query<{ id: string; case_id: string }>(
       'SELECT id, case_id FROM fc_accident_reports WHERE created_by_mobile_user_id = @m AND client_report_id = @c',
     );
-  const row = r.recordset[0];
+  return r.recordset[0] ?? null;
+}
+
+async function existingDraft(actor: Actor, clientReportId: string | undefined) {
+  if (!clientReportId || !actor.mobileUserId) return null;
+  const row = await byClientId(actor.mobileUserId, clientReportId);
   return row ? { id: row.id, caseId: row.case_id, created: false as const } : null;
+}
+
+/** The caller's statement started offline under `clientReportId`, once it has synced. */
+export async function findReportIdByClientId(mobileUserId: string, clientReportId: string): Promise<string | null> {
+  await requireAccidentSchema();
+  return (await byClientId(mobileUserId, clientReportId))?.id ?? null;
+}
+
+export interface CreateDraftOptions {
+  /** Server-resolved source (job / recovery / standalone); never taken from the client form. */
+  origin?: ReportOrigin;
 }
 
 export type CreateDraftResult = { id: string; caseId: string; created: false } | { id: string; caseId: string; incidentNo: string; created: true };
 
-export async function createDraft(raw: ReportCreateInput, actor: Actor): Promise<CreateDraftResult> {
+export async function createDraft(raw: ReportCreateInput, actor: Actor, opts: CreateDraftOptions = {}): Promise<CreateDraftResult> {
   const input = valid(reportCreateSchema.safeParse(raw));
   assertPiiReady();
   await requireAccidentSchema();
@@ -100,7 +115,8 @@ export async function createDraft(raw: ReportCreateInput, actor: Actor): Promise
     return await inAccidentTransaction(async (exec) => {
       const kase = await resolveCase(exec, input, actor);
       const id = newId();
-      const { form, driver } = mergeAndSeal(EMPTY_STORED, null, input.form ?? {}, id);
+      const start: StoredForm = opts.origin ? { ...EMPTY_STORED, origin: opts.origin } : EMPTY_STORED;
+      const { form, driver } = mergeAndSeal(start, null, input.form ?? {}, id);
       await exec()
         .input('id', sql.NVarChar(100), id)
         .input('case_id', sql.NVarChar(100), kase.id)
