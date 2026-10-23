@@ -351,3 +351,31 @@ describe('reads stay inside the statement folder (H1)', () => {
     expect((await getFile(json(`/${ID}/files/x1`, 'GET'), pf('x1'))).status).toBe(200);
   });
 });
+
+describe('catalog actions on every mobile write (M1)', () => {
+  const photo = () => new File([new Uint8Array([1, 2, 3])], 'p.jpg', { type: 'image/jpeg' });
+
+  it('autosave, files, file removal, sketch, sign, PDF, email and void need accidents:report-create', async () => {
+    m.can.mockResolvedValue(false);
+    const calls: Array<[string, Promise<Response>]> = [
+      ['autosave', autosave(json(`/${ID}`, 'PATCH', { form: {} }), p())],
+      ['upload', upload(multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID }, photo()), p())],
+      ['remove', removeFile(json(`/${ID}/files/x1`, 'DELETE'), pf('x1'))],
+      ['sketch', sketch(multipart(`/${ID}/sketch`, { mode: 'DRAWN', clientFileId: UUID }, photo()), p())],
+      ['sign', sign(json(`/${ID}/sign`, 'POST', { driver: { clientPhotoId: UUID } }), p())],
+      ['pdf', makePdf(json(`/${ID}/pdf`, 'POST'), p())],
+      ['email', email(json(`/${ID}/email`, 'POST', { to: ['driver@example.com'] }), p())],
+      ['void', voidIt(json(`/${ID}/void`, 'POST', { reason: 'Duplicate' }), p())],
+    ];
+    for (const [name, res] of calls) expect([name, (await res).status]).toEqual([name, 403]);
+    expect(m.can.mock.calls.every((c) => c[1] === 'accidents' && c[2] === 'report-create')).toBe(true);
+    for (const fn of [m.updateDraft, m.store, m.removeAttachment, m.attachSketch, m.signReport, m.ensurePdf, m.sendMail, m.voidReport]) {
+      expect(fn).not.toHaveBeenCalled();
+    }
+  });
+
+  it('reads stay ownership-only (no catalog action)', async () => {
+    m.can.mockResolvedValue(false);
+    expect((await getOne(json(`/${ID}`, 'GET'), p())).status).not.toBe(403);
+  });
+});

@@ -29,7 +29,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       await ensureStatementPdf(view.id, await caseHeader(view.caseId));
     }
     return ok({ id: view.id, ready: true });
-  });
+  }, 'report-create');
 }
 
 export async function GET(request: NextRequest, { params }: Params) {

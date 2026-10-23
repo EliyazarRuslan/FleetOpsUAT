@@ -37,7 +37,7 @@ function EmailCopy({ statementRef, driverEmail }: { statementRef: string; driver
   return (
     <section aria-labelledby="email-heading" className="card flex flex-col gap-3 p-4">
       <h3 id="email-heading" className="m-0 text-mobile-body font-semibold text-charcoal">Email a copy</h3>
-      <TextField label="To" type="email" inputMode="email" value={to} onChange={setTo} hint="The driver's email on the form, or a Goldbell address. Up to 3, comma separated." />
+      <TextField label="To" type="email" inputMode="email" value={to} onChange={setTo} hint="The driver's email on the form, or a Goldbell address. Up to 3, comma separated. NRICs are masked on this copy." />
       <button type="button" onClick={() => void send()} disabled={busy || !to.trim()} className="interactive min-h-11 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 text-mobile-body font-semibold text-charcoal disabled:opacity-50">
         {busy ? 'Sending…' : 'Send PDF'}
       </button>

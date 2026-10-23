@@ -39,5 +39,5 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     if (view.status !== 'DRAFT') return fail(409, 'The statement is signed — files are locked', { code: 'NOT_DRAFT' });
     await removeAttachment(file.id, actorOf(user));
     return ok({ id: file.id });
-  });
+  }, 'report-create');
 }

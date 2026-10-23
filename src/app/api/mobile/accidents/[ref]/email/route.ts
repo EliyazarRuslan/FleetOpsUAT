@@ -42,5 +42,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (error instanceof MailAttachmentTooLarge) return fail(413, 'The PDF is too large to email');
       throw error;
     }
-  });
+  }, 'report-create');
 }

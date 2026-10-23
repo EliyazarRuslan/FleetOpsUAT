@@ -50,5 +50,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       kind, reportId: view.id, url: stored.url, fileName: upload.fileName, contentType: stored.contentType,
     }, actorOf(user));
     return ok({ id, kind }, 201);
-  });
+  }, 'report-create');
 }

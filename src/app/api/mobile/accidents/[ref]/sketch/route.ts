@@ -40,7 +40,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     });
     const out = await attachSketch(view.id, { url: stored.url, mode: fields.data.mode });
     return ok({ id: view.id, revision: out.revision });
-  });
+  }, 'report-create');
 }
 
 export async function GET(request: NextRequest, { params }: Params) {

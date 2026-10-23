@@ -48,5 +48,5 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       ...(gps ? { gps: gps as ReportUpdateInput['gps'] } : {}),
     });
     return ok({ id: view.id, revision: out.revision });
-  });
+  }, 'report-create');
 }

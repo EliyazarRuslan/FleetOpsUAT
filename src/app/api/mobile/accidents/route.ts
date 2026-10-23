@@ -1,6 +1,5 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { canPerformAction } from '@/server/accessControl';
 import type { ReportCreateInput } from '@/lib/accidents/schemas';
 import { createDraft } from '@/server/accidents/reports';
 import { clientRef } from '@/server/accidents/mobile/access';
@@ -36,7 +35,6 @@ export async function POST(request: NextRequest) {
   return mobileAccidentRoute(request, 'create', async (user) => {
     const parsed = bodySchema.safeParse(await jsonBody(request));
     if (!parsed.success) return fail(400, 'Pick the job, the recovery or the vehicle', { code: 'INVALID' });
-    if (!(await canPerformAction(user.role, 'accidents', 'report-create'))) return fail(403, 'You cannot start accident statements');
     const limited = await rateLimited('create', user.id, CREATE_LIMIT);
     if (limited) return limited;
 
@@ -51,5 +49,5 @@ export async function POST(request: NextRequest) {
       { origin: resolved.origin },
     );
     return ok({ ...draft, ref: clientRef(clientReportId) }, draft.created ? 201 : 200);
-  });
+  }, 'report-create');
 }

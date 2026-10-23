@@ -1,13 +1,16 @@
 // Shared plumbing for /api/mobile/accidents/**: mobile auth (401), the feature
-// flag + schema gate (404 — flag off means the surface does not exist), and
-// one error mapping (AccidentError → its status/code/issues, a missing PII key
+// flag + schema gate (404 — flag off means the surface does not exist), the
+// catalog action a write needs (403; every write is accidents:report-create —
+// reads stay ownership-only), and one error mapping (AccidentError → its status/code/issues, a missing PII key
 // → 503, anything else → 500 logged, never echoed).
 import { NextResponse, type NextRequest } from 'next/server';
 import type { MobileUser } from '@prisma/client';
 import { getReadPool } from '@/lib/db';
 import { accidentSasEnabled } from '@/lib/accidents/flag';
+import type { AccidentManagementAction } from '@/lib/accidents/permissions';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { canPerformAction } from '@/server/accessControl';
 import { PiiKeyError } from '@/server/pii/nricCrypto';
 import { AccidentError } from '../errors';
 import { hasAccidentManagementSchema } from '../schema';
@@ -35,12 +38,17 @@ export function errorResponse(error: unknown, label: string): NextResponse {
 
 type Handler = (user: MobileUser) => Promise<NextResponse>;
 
-/** Auth → flag/schema gate → handler, with the shared error mapping. */
-export async function mobileAccidentRoute(request: NextRequest, label: string, handler: Handler): Promise<NextResponse> {
+/** Auth → flag/schema gate → catalog action (writes) → handler, with the shared error mapping. */
+export async function mobileAccidentRoute(
+  request: NextRequest, label: string, handler: Handler, action: AccidentManagementAction | null = null,
+): Promise<NextResponse> {
   try {
     const user = await getMobileUserFromRequest(request);
     if (!user) return fail(401, 'Unauthorized');
     if (!(await accidentSurfaceOn())) return fail(404, 'Not found');
+    if (action && !(await canPerformAction(user.role, 'accidents', action))) {
+      return fail(403, 'You cannot change accident statements', { code: 'FORBIDDEN' });
+    }
     return await handler(user);
   } catch (error) {
     return errorResponse(error, label);

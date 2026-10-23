@@ -48,5 +48,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     const out = await signReport(view.id, { driver, ...(policyholder ? { policyholder } : {}), witness: { name: witnessName(user) } }, actorOf(user));
     return ok({ id: view.id, signedAt: out.signedAt });
-  });
+  }, 'report-create');
 }
