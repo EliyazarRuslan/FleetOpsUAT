@@ -6,11 +6,15 @@
  * Amounts are SGD dollars (plain numbers, 2 dp). Dates are yyyy-mm-dd SGT.
  */
 
+import type { AccidentKpis, CostTrendRow, DriverRow, FrequencyRow, HotspotRow } from '@/lib/accidents/analytics';
+
 export const TAB_MODULES = {
   jobs: 'mgmt-dash-jobs',
   cce: 'mgmt-dash-cce',
   incentives: 'mgmt-dash-incentives',
   crew: 'mgmt-dash-crew',
+  /** Accident management's own module — the tab exists only while that feature is on. */
+  accidents: 'accidents',
 } as const;
 export type DashTab = keyof typeof TAB_MODULES;
 
@@ -193,3 +197,19 @@ export interface DashApiResponse<T> {
   data?: T;
   error?: string;
 }
+
+/* ── Accidents (accident management on) ───────────────────────────────── */
+
+export interface AccidentsPayload {
+  window: Window;
+  kpis: AccidentKpis;
+  /** Incidents per month of the window, by severity. */
+  byMonth: Array<FrequencyRow & { label: string }>;
+  /** Top drivers over the 12 months ending on the window end. */
+  drivers: DriverRow[];
+  /** Top locations in the window. */
+  hotspots: HotspotRow[];
+  /** Cost per month of the window, by claim type (SGD). */
+  costByMonth: Array<CostTrendRow & { label: string }>;
+}
+
