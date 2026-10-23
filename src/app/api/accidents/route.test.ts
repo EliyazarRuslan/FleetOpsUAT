@@ -129,19 +129,19 @@ describe('PATCH /api/accidents keeps incident status in step', () => {
     h.syncIncidentStatus.mockImplementationOnce(async () => { writtenFirst = updated(); return 'CLOSED'; });
     const res = await patch({ id: 'a1', action: 'REPAIR_DONE' });
     expect(res.status).toBe(200);
-    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register: REPAIR_DONE');
+    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register: REPAIR_DONE', { allowClose: false });
     expect(writtenFirst).toBe(true);
   });
 
   it('syncs after a remark-implied action', async () => {
     caseIn('Repair Completed');
     await patch({ id: 'a1', remarks: 'Repair not done' });
-    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register: REOPEN');
+    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register: REOPEN', { allowClose: false });
   });
 
   it('syncs after a group move', async () => {
     await patch({ id: 'a1', section: 'Active Backlog' });
-    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register group: Active Backlog');
+    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register group: Active Backlog', { allowClose: false });
   });
 
   it('does not sync plain field edits', async () => {
@@ -150,13 +150,33 @@ describe('PATCH /api/accidents keeps incident status in step', () => {
     expect(h.syncIncidentStatus).not.toHaveBeenCalled();
   });
 
-  it('a failed sync is logged and the edit still succeeds', async () => {
+  it('a failed sync is logged and reported: the edit stands, the body says statusSync failed', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     h.syncIncidentStatus.mockRejectedValueOnce(new Error('busy'));
     const res = await patch({ id: 'a1', action: 'REPAIR_DONE' });
     expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true, statusSync: 'failed' });
     expect(log).toHaveBeenCalledWith('[accidents PATCH] incident status sync failed:', expect.any(Error));
     log.mockRestore();
+  });
+
+  it('CLOSE_MX closes an incident case only for a set-status holder', async () => {
+    caseIn('Case done and To Close MX');
+    await patch({ id: 'a1', action: 'CLOSE_MX' });
+    expect(h.syncIncidentStatus).toHaveBeenLastCalledWith('a1', { userId: 7 }, 'Register: CLOSE_MX', { allowClose: true });
+    expect(h.requirePrincipalAction.mock.calls.map((c) => c[2])).toContain('set-status');
+    h.requirePrincipalAction.mockImplementation(async (_u: unknown, _m: string, action: string) => {
+      if (action === 'set-status') throw new h.AuthError('Insufficient permissions', 403);
+      return h.user;
+    });
+    await patch({ id: 'a1', action: 'CLOSE_MX' });
+    expect(h.syncIncidentStatus).toHaveBeenLastCalledWith('a1', { userId: 7 }, 'Register: CLOSE_MX', { allowClose: false });
+  });
+
+  it('Mark Billed never closes (QC survives it)', async () => {
+    caseIn('REPAIR DONE PENDING FOR BILLING');
+    await patch({ id: 'a1', action: 'MARK_BILLED' });
+    expect(h.syncIncidentStatus).toHaveBeenLastCalledWith('a1', { userId: 7 }, 'Register: MARK_BILLED', { allowClose: false });
   });
 
   it('a rejected edit never syncs', async () => {

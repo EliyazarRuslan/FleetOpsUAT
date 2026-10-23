@@ -55,6 +55,17 @@ export async function staffAccidentRoute(
   }
 }
 
+/** True when the staff user holds `action` (legacy fallback = the seed grants). */
+export async function staffMay(user: AuthUser, action: AccidentManagementAction): Promise<boolean> {
+  try {
+    await requirePrincipalAction(user, 'accidents', action, { legacyRoles: legacyRolesFor(action) });
+    return true;
+  } catch (error) {
+    if (error instanceof AuthError) return false;
+    throw error;
+  }
+}
+
 /** 429 with Retry-After when the staff user is over `rule` for `bucket`, else null. */
 export async function staffRateLimited(bucket: string, userId: number, rule: { max: number; windowMs: number }): Promise<NextResponse | null> {
   const limit = await checkRateLimit(`web-accident-${bucket}:${userId}`, rule);

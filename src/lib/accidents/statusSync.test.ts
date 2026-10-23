@@ -8,12 +8,20 @@ const PRE_WORKSHOP_BANDS = REGISTER_SECTIONS.BACKLOG
   .filter((k) => k !== 'In Workshop' && k !== 'REPAIR DONE PENDING FOR BILLING');
 
 describe('statusForSection', () => {
-  it.each(REGISTER_SECTIONS.REPAIR_DONE.map((s) => s.key))('a Repair Done band (%s) closes the case', (section) => {
-    for (const s of ACCIDENT_STATUSES) expect(statusForSection(s, section)).toBe('CLOSED');
+  const REPAIRED_BANDS = [...REGISTER_SECTIONS.REPAIR_DONE.map((s) => s.key), 'REPAIR DONE PENDING FOR BILLING'];
+  const OPEN = ACCIDENT_STATUSES.filter((s) => s !== 'CLOSED');
+
+  it.each(REPAIRED_BANDS)('a repaired band (%s) takes an open case at most to QC — never CLOSED', (section) => {
+    for (const s of OPEN) expect(statusForSection(s, section)).toBe('QC');
   });
 
-  it('"Repair done — pending billing" closes the case', () => {
-    for (const s of ACCIDENT_STATUSES) expect(statusForSection(s, 'REPAIR DONE PENDING FOR BILLING')).toBe('CLOSED');
+  it.each(REPAIRED_BANDS)('a repaired band (%s) leaves a closed case closed (a re-save never reopens it)', (section) => {
+    expect(statusForSection('CLOSED', section)).toBe('CLOSED');
+  });
+
+  it('only an explicit close (CLOSE_MX by a set-status holder) closes it', () => {
+    for (const s of OPEN) expect(statusForSection(s, 'Case done and MX Closed', { allowClose: true })).toBe('CLOSED');
+    expect(statusForSection('QC', 'In Workshop', { allowClose: true })).toBe('QC');
   });
 
   it.each([

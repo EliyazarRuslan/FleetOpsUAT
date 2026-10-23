@@ -3,30 +3,16 @@
 // need accidents:reveal-nric and share the reveal route's rate budget. The
 // caller then audits with recordNricAccess() before handing out any bytes.
 import type { NextResponse } from 'next/server';
-import { AuthError } from '@/lib/auth';
-import type { AccidentManagementAction } from '@/lib/accidents/permissions';
 import { isAccidentFileIn } from '@/lib/accidents/uploads';
 import { NRIC_DOCUMENT_KINDS, type AttachmentKind } from '@/lib/accidents/vocabulary';
-import { requirePrincipalAction } from '@/server/accessControl';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import type { AuthUser } from '@/types/auth';
 import { fileResponse } from '../mobile/routeParts';
 import { recordNricAccess } from '../reportLifecycle';
-import { fail, legacyRolesFor, staffActor, staffRateLimited } from './http';
+import { fail, staffActor, staffMay, staffRateLimited } from './http';
 
 /** Same budget as POST …/reveal: 10 clear-NRIC reads per 15 minutes per user. */
 export const REVEAL_LIMIT = { max: 10, windowMs: 15 * 60 * 1000 };
-
-/** True when the staff user holds `action` (legacy fallback = the seed grants). */
-export async function staffMay(user: AuthUser, action: AccidentManagementAction): Promise<boolean> {
-  try {
-    await requirePrincipalAction(user, 'accidents', action, { legacyRoles: legacyRolesFor(action) });
-    return true;
-  } catch (error) {
-    if (error instanceof AuthError) return false;
-    throw error;
-  }
-}
 
 /** 403 without accidents:reveal-nric, 429 over the reveal budget, else null (go ahead, then audit). */
 export async function nricGate(user: AuthUser): Promise<NextResponse | null> {

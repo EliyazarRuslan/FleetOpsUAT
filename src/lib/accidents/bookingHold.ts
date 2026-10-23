@@ -9,6 +9,7 @@
  * section says the repair is still open (pre-workshop or in the workshop).
  */
 import { z } from 'zod';
+import { isRepairedSection } from './statusSync';
 import {
   STATUS_LABELS, effectiveStatus, isAccidentStatus, type AccidentSeverity, type AccidentStatus,
 } from './vocabulary';
@@ -50,10 +51,22 @@ export const LEGACY_OPEN_SECTIONS: readonly string[] = [
 
 const isIncident = (r: HoldRow): boolean => Boolean(r.incident_no) && isAccidentStatus(r.status);
 
+/**
+ * The status the guard judges an incident case by. A register that says
+ * "repaired" while the status is still open (a status sync that failed) reads
+ * as QC — what the sync would have written — so it is held until the office
+ * clears it: never released early (NONE), never stuck on a stale stage.
+ */
+function holdStatus(r: HoldRow): AccidentStatus {
+  const status = effectiveStatus(r);
+  return isIncident(r) && status !== 'CLOSED' && isRepairedSection(r.section) ? 'QC' : status;
+}
+
 export function classifyHoldRow(r: HoldRow): HoldLevel {
   if (!isIncident(r)) return r.section && LEGACY_OPEN_SECTIONS.includes(r.section) ? 'WARN' : 'NONE';
-  if (r.status === 'CLOSED') return 'NONE';
-  if (r.severity === 'MAJOR' || BLOCKING_STATUSES.has(r.status ?? '')) return 'BLOCK';
+  const status = holdStatus(r);
+  if (status === 'CLOSED') return 'NONE';
+  if (r.severity === 'MAJOR' || BLOCKING_STATUSES.has(status)) return 'BLOCK';
   return 'WARN';
 }
 
@@ -77,7 +90,7 @@ export function worstHold(plate: string, rows: readonly HoldRow[]): AccidentHold
     plate,
     caseId: row.id,
     incidentNo: isIncident(row) ? row.incident_no : null,
-    status: effectiveStatus(row),
+    status: holdStatus(row),
     severity: row.severity === 'MAJOR' || row.severity === 'MINOR' ? row.severity : null,
   };
 }

@@ -39,20 +39,36 @@ describe('syncIncidentStatus', () => {
     expect(callsMatching(EVENT)).toHaveLength(0);
   });
 
-  it('closes an incident case the register moved to Repair Done, with stamps and a STATUS event', async () => {
+  it('a register move into Repair Done takes an incident case to QC, never CLOSED', async () => {
     caseRow('IN_WORKSHOP', 'Repair Completed');
-    expect(await syncIncidentStatus('a1', actor, 'Register: REPAIR_DONE')).toBe('CLOSED');
+    expect(await syncIncidentStatus('a1', actor, 'Register: REPAIR_DONE')).toBe('QC');
     const update = callsMatching(UPDATE)[0];
     expect(update.tx).toBe(true);
-    expect(update.inputs).toMatchObject({ id: 'a1', status: 'CLOSED' });
-    expect(update.sql).toContain('cleared_at = COALESCE(cleared_at, GETDATE())');
-    expect(update.sql).toContain('repair_done_at = COALESCE(repair_done_at, GETDATE())');
+    expect(update.inputs).toMatchObject({ id: 'a1', status: 'QC' });
+    expect(update.sql).not.toContain('cleared_at');
     expect(update.sql).not.toMatch(/section\s*=/);
     expect(callsMatching(EVENT)[0].inputs).toMatchObject({
-      kind: 'STATUS', from_value: 'IN_WORKSHOP', to_value: 'CLOSED', note: 'Register: REPAIR_DONE', actor_user_id: 9,
+      kind: 'STATUS', from_value: 'IN_WORKSHOP', to_value: 'QC', note: 'Register: REPAIR_DONE', actor_user_id: 9,
     });
     expect(callsMatching(LOCK)[0].tx).toBe(true);
     expect(db.commits).toBe(1);
+  });
+
+  it('QC survives Mark Billed and a section re-save (no write, no event)', async () => {
+    caseRow('QC', 'Case done and To Close MX');
+    expect(await syncIncidentStatus('a1', actor, 'Register: MARK_BILLED')).toBe('QC');
+    caseRow('QC', 'Claiming TP');
+    expect(await syncIncidentStatus('a1', actor, 'Register group: Claiming TP')).toBe('QC');
+    expect(callsMatching(UPDATE)).toHaveLength(0);
+    expect(callsMatching(EVENT)).toHaveLength(0);
+  });
+
+  it('CLOSE_MX by a set-status holder (allowClose) closes it, with the closure stamps', async () => {
+    caseRow('QC', 'Case done and MX Closed');
+    expect(await syncIncidentStatus('a1', actor, 'Register: CLOSE_MX', { allowClose: true })).toBe('CLOSED');
+    const update = callsMatching(UPDATE)[0];
+    expect(update.sql).toContain('cleared_at = COALESCE(cleared_at, GETDATE())');
+    expect(update.sql).toContain('repair_done_at = COALESCE(repair_done_at, GETDATE())');
   });
 
   it('a reopen clears the closure stamps', async () => {
@@ -117,32 +133,39 @@ describe('completeAccidentRepairForJob', () => {
     expect(legacy.inputs).toEqual({ vn: 'SBA1234A' });
   });
 
-  it('picks incident cases linked to this job, else unlinked ones of the plate — never another job’s', async () => {
+  it('picks incident cases linked to this job, else unlinked ones of the plate already in the workshop — never another job’s, never a new case', async () => {
     await completeAccidentRepairForJob('ws-1', 'SBA1234A', actor);
     const pick = callsMatching(PICK)[0];
     expect(pick.tx).toBe(true);
     expect(pick.inputs).toEqual({ job: 'ws-1', vn: 'SBA1234A' });
     expect(pick.sql).toMatch(/incident_no IS NOT NULL/);
-    expect(pick.sql).toMatch(/workshop_job_id = @job OR \(vehicle_number = @vn AND workshop_job_id IS NULL\)/);
-    expect(pick.sql).toMatch(/status NOT IN \('QC', 'CLOSED'\)/);
+    expect(pick.sql).toMatch(/workshop_job_id = @job AND status NOT IN \('QC', 'CLOSED'\)/);
+    expect(pick.sql).toMatch(/vehicle_number = @vn AND workshop_job_id IS NULL AND status IN \('IN_WORKSHOP', 'UNDER_REPAIR'\)/);
   });
 
-  it('moves each picked incident case to QC (register section Repair Completed) with a STATUS event — the office clears it', async () => {
-    onSql(PICK, [{ id: 'i1', status: 'UNDER_REPAIR' }, { id: 'i2', status: 'IN_WORKSHOP' }]);
+  it('moves each picked case to QC through the allowed pipeline steps (register section Repair Completed)', async () => {
+    onSql(PICK, [{ id: 'i1', status: 'UNDER_REPAIR' }, { id: 'i2', status: 'IN_WORKSHOP' }, { id: 'i3', status: 'REPORTED' }]);
     await completeAccidentRepairForJob('ws-1', 'SBA1234A', actor);
     const moves = callsMatching(/UPDATE fc_accident_cases SET section = @section, status = @status/);
     expect(moves.map((c) => c.inputs)).toEqual([
       { id: 'i1', section: 'Repair Completed', status: 'QC' },
+      { id: 'i2', section: 'Repair Completed', status: 'UNDER_REPAIR' },
       { id: 'i2', section: 'Repair Completed', status: 'QC' },
+      { id: 'i3', section: 'Repair Completed', status: 'IN_WORKSHOP' },
+      { id: 'i3', section: 'Repair Completed', status: 'UNDER_REPAIR' },
+      { id: 'i3', section: 'Repair Completed', status: 'QC' },
     ]);
     for (const m of moves) {
       expect(m.sql).not.toContain('cleared_at');
       expect(m.sql).not.toContain('repair_done_at');
     }
-    expect(callsMatching(EVENT).map((e) => e.inputs)).toEqual([
-      expect.objectContaining({ case_id: 'i1', from_value: 'UNDER_REPAIR', to_value: 'QC', note: 'Workshop job ws-1 completed', actor_user_id: 9 }),
-      expect.objectContaining({ case_id: 'i2', from_value: 'IN_WORKSHOP', to_value: 'QC' }),
+    const events = callsMatching(EVENT).map((e) => e.inputs);
+    expect(events.map((e) => [e.case_id, e.from_value, e.to_value])).toEqual([
+      ['i1', 'UNDER_REPAIR', 'QC'],
+      ['i2', 'IN_WORKSHOP', 'UNDER_REPAIR'], ['i2', 'UNDER_REPAIR', 'QC'],
+      ['i3', 'REPORTED', 'IN_WORKSHOP'], ['i3', 'IN_WORKSHOP', 'UNDER_REPAIR'], ['i3', 'UNDER_REPAIR', 'QC'],
     ]);
+    expect(events[0]).toMatchObject({ note: 'Workshop job ws-1 completed', actor_user_id: 9 });
     expect(db.commits).toBe(1);
   });
 

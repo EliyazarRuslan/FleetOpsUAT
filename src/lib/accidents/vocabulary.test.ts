@@ -94,3 +94,14 @@ describe('statusStamps', () => {
     });
   });
 });
+
+describe('transitionPath', () => {
+  it('walks the allowed moves one step at a time', async () => {
+    const { transitionPath } = await import('./vocabulary');
+    expect(transitionPath('UNDER_REPAIR', 'QC')).toEqual(['QC']);
+    expect(transitionPath('IN_WORKSHOP', 'QC')).toEqual(['UNDER_REPAIR', 'QC']);
+    expect(transitionPath('REPORTED', 'QC')).toEqual(['IN_WORKSHOP', 'UNDER_REPAIR', 'QC']);
+    expect(transitionPath('TOWED', 'QC')).toEqual(['IN_WORKSHOP', 'UNDER_REPAIR', 'QC']);
+    expect(transitionPath('QC', 'QC')).toEqual([]);
+  });
+});

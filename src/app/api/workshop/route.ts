@@ -243,6 +243,7 @@ export async function PATCH(request: NextRequest) {
       .catch((e) => console.error('[workshop PATCH] audit failed:', e));
 
     // If completed, transition vehicle back to PENDING_QC
+    let statusSyncFailed = false;
     if (parsed.data.status === 'COMPLETED') {
       await changeVehicleStatus({
         vehicleId: existing.vehicleId,
@@ -261,12 +262,15 @@ export async function PATCH(request: NextRequest) {
           const vn = vehicle?.vehicleNumber;
           if (vn) await completeAccidentRepairForJob(id, vn, { userId: user.userId });
         } catch (err) {
-          console.warn('Accident case section sync failed:', err);
+          // Reported, not swallowed: the booking guard reads the repaired band
+          // as QC meanwhile, so the vehicle stays held until the office clears it.
+          statusSyncFailed = true;
+          console.error('[workshop PATCH] accident case sync failed:', err);
         }
       }
     }
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({ success: true, data: updated, ...(statusSyncFailed ? { statusSync: 'failed' } : {}) });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

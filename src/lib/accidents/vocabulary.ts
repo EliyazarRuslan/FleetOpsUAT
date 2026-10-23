@@ -43,6 +43,35 @@ export function canTransition(from: AccidentStatus, to: AccidentStatus): boolean
   return isAccidentStatus(from) && nextStatuses(from).includes(to);
 }
 
+/**
+ * Shortest chain of allowed moves from `from` to `to` (excluding `from`), or
+ * null when `to` cannot be reached. Lets an automatic move (workshop
+ * completion) go through canTransition one step at a time.
+ */
+export function transitionPath(from: AccidentStatus, to: AccidentStatus): AccidentStatus[] | null {
+  if (from === to) return [];
+  const seen = new Set<AccidentStatus>([from]);
+  let frontier: AccidentStatus[][] = [[]];
+  let heads: AccidentStatus[] = [from];
+  while (heads.length > 0) {
+    const nextFrontier: AccidentStatus[][] = [];
+    const nextHeads: AccidentStatus[] = [];
+    for (const [i, head] of heads.entries()) {
+      for (const step of nextStatuses(head)) {
+        if (seen.has(step)) continue;
+        const path = [...frontier[i], step];
+        if (step === to) return path;
+        seen.add(step);
+        nextFrontier.push(path);
+        nextHeads.push(step);
+      }
+    }
+    frontier = nextFrontier;
+    heads = nextHeads;
+  }
+  return null;
+}
+
 const ACTIVE_BACKLOG = 'Active Backlog';
 const IN_WORKSHOP_SECTION = 'In Workshop';
 const REPAIR_COMPLETED = 'Repair Completed';

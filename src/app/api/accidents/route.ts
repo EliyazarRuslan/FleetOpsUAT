@@ -20,6 +20,7 @@ import { logPatchAudit } from '@/server/audit';
 import { loadCceNormalizer } from '@/server/imports/nameNormalization';
 import { requireAccidentActions } from '@/server/accidents/lifecyclePermissions';
 import { syncIncidentStatus } from '@/server/accidents/statusSync';
+import { staffMay } from '@/server/accidents/web/http';
 import { accidentCreateSchema } from './createSchema';
 import type { ConnectionPool } from 'mssql';
 
@@ -498,11 +499,19 @@ export async function PATCH(request: NextRequest) {
       .catch((e) => console.error('[accidents PATCH] audit failed:', e));
 
     // Incident cases (status NOT NULL) follow the section move; legacy rows
-    // and a pre-M1 database are left alone. Best-effort like the cascade below.
+    // and a pre-M1 database are left alone. A repaired band takes a case at
+    // most to QC; only CLOSE_MX by an accidents:set-status holder closes it.
+    // The sync runs before the response; a failure is logged and reported
+    // (`statusSync: 'failed'`) — the booking guard then reads the repaired
+    // band as QC, so a stale status never releases or strands the vehicle.
+    let statusSyncFailed = false;
     if (effectiveAction || section) {
       const note = effectiveAction ? `Register: ${effectiveAction}` : `Register group: ${section}`;
-      await syncIncidentStatus(id, { userId: user.userId }, note)
-        .catch((e) => console.error('[accidents PATCH] incident status sync failed:', e));
+      const allowClose = effectiveAction === 'CLOSE_MX' && (await staffMay(user, 'set-status'));
+      await syncIncidentStatus(id, { userId: user.userId }, note, { allowClose }).catch((e) => {
+        statusSyncFailed = true;
+        console.error('[accidents PATCH] incident status sync failed:', e);
+      });
     }
 
     // Cascade: fleet-listing accident_repair summary — best-effort.
@@ -511,7 +520,7 @@ export async function PATCH(request: NextRequest) {
         .catch((e) => console.error('[accidents PATCH] fleet-listing sync failed:', e));
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ...(statusSyncFailed ? { statusSync: 'failed' } : {}) });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ success: false, error: err.message }, { status: err.status });

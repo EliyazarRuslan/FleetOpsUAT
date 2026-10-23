@@ -5,7 +5,7 @@
 // before — every helper here no-ops / runs the old SQL in that case.
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { statusForSection } from '@/lib/accidents/statusSync';
-import { isAccidentStatus, statusStamps, type AccidentStatus } from '@/lib/accidents/vocabulary';
+import { isAccidentStatus, statusStamps, transitionPath, type AccidentStatus } from '@/lib/accidents/vocabulary';
 import { lockCase } from './cases';
 import { recordEvent } from './events';
 import { hasAccidentManagementSchema } from './schema';
@@ -29,16 +29,20 @@ function statusSetSql(from: AccidentStatus, to: AccidentStatus, extra: string[] 
 
 /**
  * After a legacy path wrote `section`, move an incident case's status to
- * match (section itself is left as written). Returns the case's status, or
- * null for a legacy row / missing schema. Idempotent.
+ * match (section itself is left as written). A repaired band takes it at most
+ * to QC; `allowClose` (the register's CLOSE_MX by an accidents:set-status
+ * holder) lets it close. Returns the case's status, or null for a legacy row /
+ * missing schema. Idempotent.
  */
-export async function syncIncidentStatus(caseId: string, actor: Actor, note: string): Promise<AccidentStatus | null> {
+export async function syncIncidentStatus(
+  caseId: string, actor: Actor, note: string, opts: { allowClose?: boolean } = {},
+): Promise<AccidentStatus | null> {
   if (!(await schemaReady())) return null;
   return inAccidentTransaction(async (exec) => {
     const row = await lockCase(exec, caseId);
     if (!isAccidentStatus(row.status)) return null;
     const from = row.status;
-    const to = statusForSection(from, row.section ?? '');
+    const to = statusForSection(from, row.section ?? '', opts);
     if (to === from) return from;
     await exec()
       .input('id', sql.NVarChar(100), caseId)
@@ -73,9 +77,12 @@ async function completeLegacyCases(plate: string, legacyOnly: boolean): Promise<
 }
 
 /**
- * Incident cases this job repaired go to QC: linked to it, else unlinked ones
- * of the plate. The register section still becomes Repair Completed; the
- * office closes the case ("Repaired & cleared"), which clears the booking hold.
+ * Incident cases this job repaired go to QC: those linked to it (any open
+ * stage), else unlinked ones of the plate that are already IN_WORKSHOP /
+ * UNDER_REPAIR — a case reported after the car went in is left alone. Each
+ * moves through the allowed pipeline steps (canTransition), one STATUS event
+ * per step. The register section still becomes Repair Completed; the office
+ * closes the case ("Repaired & cleared"), which clears the booking hold.
  */
 async function moveIncidentCasesToQc(exec: Exec, jobId: string, plate: string, actor: Actor): Promise<void> {
   const picked = await exec()
@@ -83,18 +90,21 @@ async function moveIncidentCasesToQc(exec: Exec, jobId: string, plate: string, a
     .input('vn', sql.VarChar(50), plate)
     .query<{ id: string; status: string }>(`
       SELECT id, status FROM fc_accident_cases WITH (UPDLOCK, HOLDLOCK)
-      WHERE incident_no IS NOT NULL AND status IS NOT NULL AND status NOT IN ('QC', 'CLOSED')
-        AND (workshop_job_id = @job OR (vehicle_number = @vn AND workshop_job_id IS NULL))`);
+      WHERE incident_no IS NOT NULL AND status IS NOT NULL
+        AND ((workshop_job_id = @job AND status NOT IN ('QC', 'CLOSED'))
+          OR (vehicle_number = @vn AND workshop_job_id IS NULL AND status IN ('IN_WORKSHOP', 'UNDER_REPAIR')))`);
   for (const row of picked.recordset) {
     if (!isAccidentStatus(row.status)) continue;
-    await exec()
-      .input('id', sql.NVarChar(100), row.id)
-      .input('section', sql.NVarChar(200), REPAIR_COMPLETED)
-      .input('status', sql.NVarChar(20), 'QC')
-      .query(`UPDATE fc_accident_cases SET ${statusSetSql(row.status, 'QC', ['section = @section'])} WHERE id = @id`);
-    await recordEvent(exec, row.id, {
-      kind: 'STATUS', from: row.status, to: 'QC', note: `Workshop job ${jobId} completed`,
-    }, actor);
+    let from: AccidentStatus = row.status;
+    for (const to of transitionPath(from, 'QC') ?? []) {
+      await exec()
+        .input('id', sql.NVarChar(100), row.id)
+        .input('section', sql.NVarChar(200), REPAIR_COMPLETED)
+        .input('status', sql.NVarChar(20), to)
+        .query(`UPDATE fc_accident_cases SET ${statusSetSql(from, to, ['section = @section'])} WHERE id = @id`);
+      await recordEvent(exec, row.id, { kind: 'STATUS', from, to, note: `Workshop job ${jobId} completed` }, actor);
+      from = to;
+    }
   }
 }
 

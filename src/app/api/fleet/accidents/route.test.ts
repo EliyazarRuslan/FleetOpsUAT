@@ -166,11 +166,12 @@ describe('PATCH /api/fleet/accidents → In Workshop', () => {
     expect(String(h.inputs.id)).toMatch(/^c[a-z0-9]+$/);
   });
 
-  it('a failed sync is logged and the edit still succeeds', async () => {
+  it('a failed sync is logged and reported (statusSync: failed); the edit still succeeds', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     h.syncIncidentStatus.mockRejectedValueOnce(new Error('busy'));
     const res = await patch({ id: 'acc-1', section: 'Repair Completed' });
     expect(res.status).toBe(200);
+    expect((await res.json()).statusSync).toBe('failed');
     expect(log).toHaveBeenCalledWith('[fleet accidents PATCH] incident status sync failed:', expect.any(Error));
     log.mockRestore();
   });

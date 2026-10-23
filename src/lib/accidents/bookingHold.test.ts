@@ -110,3 +110,13 @@ describe('client helpers', () => {
     expect(parseHoldConflict(409, null)).toBeNull();
   });
 });
+
+describe('drift: the register says repaired but the incident status never followed (M2)', () => {
+  it('an open incident case in a Repair Done band is held as QC (BLOCK) — never NONE', () => {
+    const row = { id: 'c9', incident_no: 'ACC-2026-00009', status: 'UNDER_REPAIR', severity: 'MINOR', section: 'Repair Completed' };
+    expect(classifyHoldRow(row)).toBe('BLOCK');
+    expect(worstHold('SBA1234A', [row])).toMatchObject({ level: 'BLOCK', status: 'QC' });
+    expect(classifyHoldRow({ ...row, status: 'REPORTED', section: 'REPAIR DONE PENDING FOR BILLING' })).toBe('BLOCK');
+    expect(classifyHoldRow({ ...row, status: 'CLOSED' })).toBe('NONE');
+  });
+});

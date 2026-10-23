@@ -245,11 +245,16 @@ export async function PATCH(request: NextRequest) {
         .query(`UPDATE fc_fleet_listing SET accident_repair = @val, updated_at = GETDATE() WHERE vehicle_no = @vn`);
     }
 
-    // Incident cases (status NOT NULL) follow the group write; legacy rows
-    // and a pre-M1 database are left alone. Non-blocking.
+    // Incident cases (status NOT NULL) follow the group write (a repaired
+    // group takes a case at most to QC — group moves never close one); legacy
+    // rows and a pre-M1 database are left alone. A failure is logged and
+    // reported as `statusSync: 'failed'`; the edit stands.
+    let statusSyncFailed = false;
     if (incomingSection !== undefined) {
-      await syncIncidentStatus(id, { userId: user.userId }, `Fleet Accidents group: ${incomingSection}`)
-        .catch((e) => console.error('[fleet accidents PATCH] incident status sync failed:', e));
+      await syncIncidentStatus(id, { userId: user.userId }, `Fleet Accidents group: ${incomingSection}`).catch((e) => {
+        statusSyncFailed = true;
+        console.error('[fleet accidents PATCH] incident status sync failed:', e);
+      });
     }
 
     // Side effect: when an accident moves to 'In Workshop', ensure the vehicle
@@ -264,7 +269,7 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({ success: true, data: updated, ...(statusSyncFailed ? { statusSync: 'failed' } : {}) });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ success: false, error: err.message }, { status: err.status });
