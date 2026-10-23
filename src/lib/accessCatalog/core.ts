@@ -147,6 +147,14 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'mark-billed', label: 'Mark Billed', sensitive: true },
     { key: 'close-mx', label: 'Close MX', sensitive: true },
     { key: 'reopen', label: 'Reopen', sensitive: true },
+    // Accident management (spec 2026-10-23 §9) — grants: scripts/seed-accident-management-permissions.ts
+    { key: 'report-create', label: 'Create / Sign Accident Statement' },
+    { key: 'report-void', label: 'Void Accident Statement' },
+    { key: 'set-status', label: 'Change Incident Status' },
+    { key: 'edit-costs', label: 'Edit Accident Costs' },
+    { key: 'reveal-nric', label: 'Reveal NRIC', sensitive: true },
+    { key: 'override-hold', label: 'Override Accident Booking Hold', sensitive: true },
+    { key: 'email-report', label: 'Email Accident Statement' },
   ]},
   // Union of api/vehicle-availability and api/fleet/replacements EDITABLE_FIELDS.
   { module: 'vehicle-availability', label: 'Vehicle Availability & Replacement', group: 'core', navHref: '/replacements', fields: [
