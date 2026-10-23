@@ -2,7 +2,7 @@
  * Browser side of the booking guard: turn a 409 ACCIDENT_HOLD response into a
  * typed error the screens can catch, and add the override to a retried body.
  */
-import { parseHoldConflict, type HoldConflict } from './bookingHold';
+import { ACCIDENT_HOLD_CODE, parseHoldConflict, type HoldConflict } from './bookingHold';
 
 export class AccidentHoldError extends Error {
   readonly conflict: HoldConflict;
@@ -23,4 +23,14 @@ export function throwIfHoldConflict(res: Pick<Response, 'status'>, body: unknown
 /** Body fields for a retry after a manager gave an override reason. */
 export function holdOverrideFields(reason: string | null | undefined): { accidentHoldOverride?: { reason: string } } {
   return reason ? { accidentHoldOverride: { reason } } : {};
+}
+
+/**
+ * /m: the server's block message when a mobile call was refused by the
+ * accident booking guard (MobileApiError with code ACCIDENT_HOLD), else null.
+ * Duck-typed so this module stays free of the mobile client.
+ */
+export function mobileHoldBlock(error: unknown): string | null {
+  if (!(error instanceof Error)) return null;
+  return (error as Error & { code?: unknown }).code === ACCIDENT_HOLD_CODE ? error.message : null;
 }

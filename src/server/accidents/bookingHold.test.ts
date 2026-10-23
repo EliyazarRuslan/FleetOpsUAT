@@ -32,7 +32,7 @@ vi.mock('@/server/accessControl', () => ({ requirePrincipalAction: m.requirePrin
 vi.mock('@/lib/auth', () => ({ AuthError: class AuthError extends Error { constructor(msg: string, public status = 403) { super(msg); } } }));
 
 import { AuthError } from '@/lib/auth';
-import { guardBooking, holdResponseExtra, recordBookingOverride, vehicleAccidentHold } from './bookingHold';
+import { guardBooking, guardMobileBooking, holdResponseExtra, recordBookingOverride, vehicleAccidentHold } from './bookingHold';
 
 const USER = { userId: 7, email: 'mgr@x', role: 'manager', roles: ['manager'], branchId: null } as never;
 const TOWED = { id: 'c1', incident_no: 'ACC-2026-00003', status: 'TOWED', severity: null, section: 'Active Backlog' };
@@ -194,5 +194,33 @@ describe('recordBookingOverride', () => {
     await expect(recordBookingOverride(g, USER, { where: 'x' })).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalledWith(expect.stringContaining('BOOKING_OVERRIDE'), expect.any(Error));
     spy.mockRestore();
+  });
+});
+
+describe('guardMobileBooking (field staff — no override)', () => {
+  it('flag off: clear without a read', async () => {
+    vi.stubEnv('ACCIDENT_SAS_ENABLED', '');
+    m.rows = [TOWED];
+    expect(await guardMobileBooking(['SBA1234A'])).toEqual({ ok: true, hold: null, override: null });
+    expect(m.getReadPool).not.toHaveBeenCalled();
+  });
+
+  it('WARN: proceeds with the hold', async () => {
+    m.rows = [MINOR];
+    expect(await guardMobileBooking(['SBA1234A'])).toMatchObject({ ok: true, hold: { level: 'WARN' }, override: null });
+  });
+
+  it('BLOCK: 409 with the incident no. and "ask the office", never overridable, no permission lookup', async () => {
+    m.rows = [TOWED];
+    const g = await guardMobileBooking(['SBA1234A']);
+    if (g.ok) throw new Error('expected a block');
+    expect(g.response.status).toBe(409);
+    expect(await g.response.json()).toEqual({
+      success: false,
+      error: 'SBA1234A is on accident hold: case ACC-2026-00003 is Towed. Ask the office to clear the case or release the vehicle.',
+      code: 'ACCIDENT_HOLD', plate: 'SBA1234A', caseId: 'c1', incidentNo: 'ACC-2026-00003', status: 'TOWED', severity: null,
+      canOverride: false,
+    });
+    expect(m.requirePrincipalAction).not.toHaveBeenCalled();
   });
 });

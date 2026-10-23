@@ -72,17 +72,19 @@ async function mayOverrideHold(user: AuthUser): Promise<boolean> {
   }
 }
 
-function holdMessage(hold: AccidentHold): string {
+const OFFICE_NEXT_STEP = 'Clear the case or ask a manager to override.';
+const FIELD_NEXT_STEP = 'Ask the office to clear the case or release the vehicle.';
+
+function holdMessage(hold: AccidentHold, nextStep = OFFICE_NEXT_STEP): string {
   const stage = hold.status ? STATUS_LABELS[hold.status] : 'open';
   const severity = hold.severity === 'MAJOR' ? ' (major)' : '';
-  return `${hold.plate} is on accident hold: case ${hold.incidentNo ?? hold.caseId} is ${stage}${severity}. `
-    + 'Clear the case or ask a manager to override.';
+  return `${hold.plate} is on accident hold: case ${hold.incidentNo ?? hold.caseId} is ${stage}${severity}. ${nextStep}`;
 }
 
-function blockedResponse(hold: AccidentHold, canOverride: boolean): NextResponse {
+function blockedResponse(hold: AccidentHold, canOverride: boolean, nextStep?: string): NextResponse {
   const { plate, caseId, incidentNo, status, severity } = hold;
   return NextResponse.json(
-    { success: false, error: holdMessage(hold), code: ACCIDENT_HOLD_CODE, plate, caseId, incidentNo, status, severity, canOverride },
+    { success: false, error: holdMessage(hold, nextStep), code: ACCIDENT_HOLD_CODE, plate, caseId, incidentNo, status, severity, canOverride },
     { status: 409 },
   );
 }
@@ -96,13 +98,16 @@ const failure = (status: number, error: string, code: string): BookingGuard => (
  * the hold attached; BLOCK → 409 unless `rawOverride` carries a reason and the
  * caller holds accidents:override-hold.
  */
+async function platesHolds(plates: ReadonlyArray<string | null | undefined>): Promise<AccidentHold[]> {
+  const unique = [...new Set(plates.map((p) => normalizeVehiclePlate(p ?? '')).filter(Boolean))];
+  return Promise.all(unique.map(vehicleAccidentHold));
+}
+
 export async function guardBooking(
   user: AuthUser, plates: ReadonlyArray<string | null | undefined>, rawOverride: unknown,
 ): Promise<BookingGuard> {
   if (!accidentSasEnabled()) return BOOKING_CLEAR;
-  const unique = [...new Set(plates.map((p) => normalizeVehiclePlate(p ?? '')).filter(Boolean))];
-  if (unique.length === 0) return BOOKING_CLEAR;
-  const holds = await Promise.all(unique.map(vehicleAccidentHold));
+  const holds = await platesHolds(plates);
   const blocked = holds.filter((h) => h.level === 'BLOCK');
   if (blocked.length === 0) return { ok: true, hold: worstOf(holds), override: null };
 
@@ -112,6 +117,18 @@ export async function guardBooking(
   if (!parsed.success) return failure(400, parsed.error.issues[0]?.message ?? 'Invalid override', 'INVALID_OVERRIDE');
   if (!canOverride) return failure(403, 'You cannot override an accident hold — ask a manager', 'OVERRIDE_DENIED');
   return { ok: true, hold: blocked[0], override: { reason: parsed.data.reason, holds: blocked } };
+}
+
+/**
+ * Field-staff variant (mobile /m): same rules, but there is no override on
+ * the phone — a BLOCK is a 409 telling the CCR to ask the office.
+ */
+export async function guardMobileBooking(plates: ReadonlyArray<string | null | undefined>): Promise<BookingGuard> {
+  if (!accidentSasEnabled()) return BOOKING_CLEAR;
+  const holds = await platesHolds(plates);
+  const blocked = holds.find((h) => h.level === 'BLOCK');
+  if (blocked) return { ok: false, response: blockedResponse(blocked, false, FIELD_NEXT_STEP) };
+  return { ok: true, hold: worstOf(holds), override: null };
 }
 
 /** Extra response fields: `accidentHold` when a hold applied (WARN, or an overridden BLOCK). */

@@ -25,3 +25,14 @@ describe('holdClient', () => {
     expect(holdOverrideFields('')).toEqual({});
   });
 });
+
+describe('mobileHoldBlock', () => {
+  it('returns the server message for an ACCIDENT_HOLD error, else null', async () => {
+    const { mobileHoldBlock } = await import('./holdClient');
+    const err = Object.assign(new Error('SBA1A is on accident hold: case ACC-2026-00001 is Towed. Ask the office to clear the case or release the vehicle.'), { status: 409, code: 'ACCIDENT_HOLD' });
+    expect(mobileHoldBlock(err)).toBe(err.message);
+    expect(mobileHoldBlock(Object.assign(new Error('x'), { status: 409, code: 'DUPLICATE_JOB' }))).toBeNull();
+    expect(mobileHoldBlock(new Error('plain'))).toBeNull();
+    expect(mobileHoldBlock('nope')).toBeNull();
+  });
+});
