@@ -48,9 +48,9 @@ function DeltaLine({ delta }: { delta: StatDelta }) {
 function StatBody({ label, value, sub, delta, toneClass }: { label: string; value: string; sub?: React.ReactNode; delta?: StatDelta; toneClass: string }) {
   return (
     <>
-      <p className="text-xs font-medium text-neutral-500">{label}</p>
-      <p className={cn('mt-1 text-xl font-semibold leading-tight tabular-nums', toneClass)}>{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-neutral-500">{sub}</p>}
+      <p className="signature-label text-xs font-medium text-neutral-500">{label}</p>
+      <p className={cn('signature-value mt-1 text-xl font-semibold leading-tight tabular-nums', toneClass)}>{value}</p>
+      {sub && <p className="signature-detail mt-0.5 text-xs text-neutral-500">{sub}</p>}
       {delta && <DeltaLine delta={delta} />}
     </>
   );
@@ -69,7 +69,7 @@ export default function StatCard(props: StatCardProps) {
   const semantic = LEGACY_TONE[tone] ?? 'neutral';
   const toneClass = loading ? 'text-neutral-300' : isZeroValue(value) ? VALUE_TONE_CLASS.neutral : VALUE_TONE_CLASS[semantic];
   const body = <StatBody label={label} value={loading ? '—' : formatStatValue(value)} sub={sub} delta={resolvedDelta} toneClass={toneClass} />;
-  const shell = 'min-w-0 rounded-lg border bg-white px-4 py-3 text-left';
+  const shell = 'signature-stat min-w-0 rounded-lg border bg-white px-4 py-3 text-left';
 
   if (!onClick) return <div className={cn(shell, 'border-neutral-200')}>{body}</div>;
   return (

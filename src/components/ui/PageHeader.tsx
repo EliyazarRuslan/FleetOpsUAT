@@ -19,7 +19,7 @@ interface PageHeaderProps {
  */
 export default function PageHeader({ title, description, actions, className }: PageHeaderProps) {
   return (
-    <header className={cn('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between', className)}>
+    <header className={cn('signature-page-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between', className)}>
       <div className="min-w-0">
         <h1 className="page-title truncate">{title}</h1>
         {description && <p className="mt-0.5 truncate text-base text-neutral-500">{description}</p>}
