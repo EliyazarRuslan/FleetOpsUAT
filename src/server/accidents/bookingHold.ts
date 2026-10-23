@@ -1,0 +1,150 @@
+// Booking guard (spec 2026-10-23 §6): may this vehicle be dispatched while it
+// has an open accident case? Every hooked endpoint calls guardBooking() before
+// its first write and recordBookingOverride() after it. Flag off (or no
+// schema) = no read, no hold, no change to the endpoint's behaviour or body.
+import { NextResponse } from 'next/server';
+import { AuthError } from '@/lib/auth';
+import { getPool, getReadPool, sql } from '@/lib/db';
+import { accidentSasEnabled } from '@/lib/accidents/flag';
+import {
+  ACCIDENT_HOLD_CODE, LEGACY_OPEN_SECTIONS, holdOverrideSchema, worstHold, worstOf, type AccidentHold, type HoldRow,
+} from '@/lib/accidents/bookingHold';
+import { ACCIDENT_MANAGEMENT_GRANTS } from '@/lib/accidents/permissions';
+import { STATUS_LABELS } from '@/lib/accidents/vocabulary';
+import { normalizeVehiclePlate } from '@/lib/vehiclePlate';
+import { requirePrincipalAction } from '@/server/accessControl';
+import type { AuthUser, Role } from '@/types/auth';
+import { recordEvent } from './events';
+import { hasAccidentManagementSchema } from './schema';
+
+const OVERRIDE_ACTION = 'override-hold';
+const OVERRIDE_LEGACY_ROLES: Role[] = [
+  'super_admin', ...ACCIDENT_MANAGEMENT_GRANTS.filter((g) => g.action === OVERRIDE_ACTION).map((g) => g.role),
+];
+
+const SECTION_PARAMS = LEGACY_OPEN_SECTIONS.map((_, i) => `@s${i}`).join(', ');
+
+async function surfaceOn(): Promise<boolean> {
+  return accidentSasEnabled() && hasAccidentManagementSchema(await getReadPool());
+}
+
+const noHold = (plate: string): AccidentHold => worstHold(plate, []);
+
+/**
+ * The plate's worst open accident hold. One read on
+ * IX_fc_accident_cases_vehicle_status: open incident cases, plus legacy rows
+ * still in an open-repair band.
+ */
+export async function vehicleAccidentHold(rawPlate: string): Promise<AccidentHold> {
+  const plate = normalizeVehiclePlate(rawPlate);
+  if (!plate || !(await surfaceOn())) return noHold(plate);
+  const req = (await getReadPool()).request().input('vn', sql.NVarChar(50), plate);
+  LEGACY_OPEN_SECTIONS.forEach((s, i) => req.input(`s${i}`, sql.NVarChar(200), s));
+  const r = await req.query<HoldRow>(`
+    SELECT id, incident_no, status, severity, section
+    FROM fc_accident_cases
+    WHERE vehicle_number = @vn
+      AND ((incident_no IS NOT NULL AND status IS NOT NULL AND status <> 'CLOSED')
+        OR (incident_no IS NULL AND section IN (${SECTION_PARAMS})))
+    ORDER BY created_at DESC`);
+  return worstHold(plate, r.recordset);
+}
+
+export interface BookingOverride {
+  reason: string;
+  holds: AccidentHold[];
+}
+
+export type BookingGuard =
+  | { ok: true; hold: AccidentHold | null; override: BookingOverride | null }
+  | { ok: false; response: NextResponse };
+
+const CLEAR: BookingGuard = { ok: true, hold: null, override: null };
+
+async function mayOverrideHold(user: AuthUser): Promise<boolean> {
+  try {
+    await requirePrincipalAction(user, 'accidents', OVERRIDE_ACTION, { legacyRoles: OVERRIDE_LEGACY_ROLES });
+    return true;
+  } catch (error) {
+    if (error instanceof AuthError) return false;
+    throw error;
+  }
+}
+
+function holdMessage(hold: AccidentHold): string {
+  const stage = hold.status ? STATUS_LABELS[hold.status] : 'open';
+  const severity = hold.severity === 'MAJOR' ? ' (major)' : '';
+  return `${hold.plate} is on accident hold: case ${hold.incidentNo ?? hold.caseId} is ${stage}${severity}. `
+    + 'Clear the case or ask a manager to override.';
+}
+
+function blockedResponse(hold: AccidentHold, canOverride: boolean): NextResponse {
+  const { plate, caseId, incidentNo, status, severity } = hold;
+  return NextResponse.json(
+    { success: false, error: holdMessage(hold), code: ACCIDENT_HOLD_CODE, plate, caseId, incidentNo, status, severity, canOverride },
+    { status: 409 },
+  );
+}
+
+const failure = (status: number, error: string, code: string): BookingGuard => ({
+  ok: false, response: NextResponse.json({ success: false, error, code }, { status }),
+});
+
+/**
+ * Hold check for the plates a booking puts into service. WARN → proceed with
+ * the hold attached; BLOCK → 409 unless `rawOverride` carries a reason and the
+ * caller holds accidents:override-hold.
+ */
+export async function guardBooking(
+  user: AuthUser, plates: ReadonlyArray<string | null | undefined>, rawOverride: unknown,
+): Promise<BookingGuard> {
+  if (!accidentSasEnabled()) return CLEAR;
+  const unique = [...new Set(plates.map((p) => normalizeVehiclePlate(p ?? '')).filter(Boolean))];
+  if (unique.length === 0) return CLEAR;
+  const holds = await Promise.all(unique.map(vehicleAccidentHold));
+  const blocked = holds.filter((h) => h.level === 'BLOCK');
+  if (blocked.length === 0) return { ok: true, hold: worstOf(holds), override: null };
+
+  const canOverride = await mayOverrideHold(user);
+  if (rawOverride == null) return { ok: false, response: blockedResponse(blocked[0], canOverride) };
+  const parsed = holdOverrideSchema.safeParse(rawOverride);
+  if (!parsed.success) return failure(400, parsed.error.issues[0]?.message ?? 'Invalid override', 'INVALID_OVERRIDE');
+  if (!canOverride) return failure(403, 'You cannot override an accident hold — ask a manager', 'OVERRIDE_DENIED');
+  return { ok: true, hold: blocked[0], override: { reason: parsed.data.reason, holds: blocked } };
+}
+
+/** Extra response fields: `accidentHold` when a hold applied (WARN, or an overridden BLOCK). */
+export function holdResponseExtra(guard: BookingGuard): { accidentHold?: AccidentHold } {
+  return guard.ok && guard.hold ? { accidentHold: guard.hold } : {};
+}
+
+export interface OverrideContext {
+  /** Screen / endpoint the booking came through, e.g. "Rental check-out". */
+  where: string;
+  /** Job id, rental event, exchange ref… */
+  ref?: string | null;
+}
+
+/**
+ * Audit an override (BOOKING_OVERRIDE on every blocked case). None of the
+ * hooked endpoints writes in a transaction, so this runs right after the
+ * booking succeeded; a failure is logged, never thrown — the booking stands.
+ */
+export async function recordBookingOverride(guard: BookingGuard, user: AuthUser, ctx: OverrideContext): Promise<void> {
+  if (!guard.ok || !guard.override) return;
+  const { reason, holds } = guard.override;
+  try {
+    const pool = await getPool();
+    for (const hold of holds) {
+      if (!hold.caseId) continue;
+      await recordEvent(() => pool.request(), hold.caseId, {
+        kind: 'BOOKING_OVERRIDE',
+        from: hold.status,
+        to: [ctx.where, ctx.ref, hold.plate].filter(Boolean).join(' · '),
+        note: `${reason} (by ${user.email})`,
+      }, { userId: user.userId });
+    }
+  } catch (error) {
+    console.error(`[accidents] BOOKING_OVERRIDE audit failed (${ctx.where} ${ctx.ref ?? ''}):`, error);
+  }
+}
