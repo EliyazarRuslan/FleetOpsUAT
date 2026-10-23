@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { accidentSasEnabledInBrowserBundle } from '@/lib/accidents/flag';
 
 interface NavItem {
   href: string;
@@ -35,8 +36,19 @@ const PRIMARY_ITEMS: NavItem[] = [
   },
 ];
 
+/** Accident report (SAS) — only while the accident flag is on. */
+const ACCIDENT_ITEM: NavItem = {
+  href: '/m/accidents',
+  label: 'Accident report',
+  icon: (
+    <svg className={ICON_CLS} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m0 3.75h.008M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+    </svg>
+  ),
+};
+
 /** Secondary destinations surfaced through the "More" sheet. */
-const OVERFLOW_ITEMS: NavItem[] = [
+const BASE_OVERFLOW_ITEMS: NavItem[] = [
   {
     href: '/m/job-statement',
     label: 'Job Statement',
@@ -83,6 +95,8 @@ const OVERFLOW_ITEMS: NavItem[] = [
     ),
   },
 ];
+
+const OVERFLOW_ITEMS: NavItem[] = accidentSasEnabledInBrowserBundle() ? [ACCIDENT_ITEM, ...BASE_OVERFLOW_ITEMS] : BASE_OVERFLOW_ITEMS;
 
 /** The "More" trigger glyph (horizontal ellipsis). */
 const MORE_ICON = (

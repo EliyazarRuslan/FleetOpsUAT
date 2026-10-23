@@ -54,6 +54,7 @@ import { captureContext, countPhotos, detailingReceiptBase, uploadEvidence, type
 import { sendDetailingReport } from './_lib/sendDetailingReport';
 import { deriveDetailingView } from './_lib/detailingView';
 import VisitActionArea from './_components/DetailingActionBar';
+import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import DetailingFormBody from './_components/DetailingFormBody';
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
 import { useVisitDepart } from './_lib/useEarlyJobDepart';
@@ -866,7 +867,7 @@ export default function DetailingFormPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <MobileHeader title={view.formTitle} leading={backButton} />
+      <MobileHeader title={view.formTitle} leading={backButton} trailing={<StartAccidentButton variant="header" origin={{ jobId: assignmentId }} />} />
 
       <form onSubmit={submitGuarded} className="flex-1 overflow-y-auto pb-32" noValidate>
         <DetailingFormBody
