@@ -16,7 +16,8 @@
  *     converges; only different bytes are refused.
  *
  * Signatures recorded before this change carry no hash and are not checked
- * (guard 2 still protects them).
+ * (guard 2 still protects them). Accident statement signatures get the same
+ * overwrite guard (guard 2).
  */
 import { createHash } from 'node:crypto';
 import { getReadPool, sql } from '@/lib/db';
@@ -66,16 +67,22 @@ export function verifyingSignatureLoader(
   return { loader, mismatches: () => [...bad] };
 }
 
+// CHARINDEX, not LIKE: the URL carries `_`, a LIKE wildcard. Accident
+// statements (spec 2026-10-23) sign with the same pad; that table may not
+// exist yet on an environment, hence the guarded batch (no recordset when skipped).
+const REFERENCED_BY = [
+  'SELECT TOP 1 1 AS hit FROM fc_vehicle_voucher_forms WHERE CHARINDEX(@url, signatures) > 0',
+  `IF OBJECT_ID('fc_accident_reports') IS NOT NULL
+     SELECT TOP 1 1 AS hit FROM fc_accident_reports WHERE CHARINDEX(@url, signatures) > 0`,
+];
+
 async function isReferencedSignatureUrl(url: string): Promise<boolean> {
   const pool = await getReadPool();
-  // CHARINDEX, not LIKE: the URL carries `_`, a LIKE wildcard.
-  const r = await pool
-    .request()
-    .input('url', sql.NVarChar(500), url)
-    .query<{ hit: number }>(
-      `SELECT TOP 1 1 AS hit FROM fc_vehicle_voucher_forms WHERE CHARINDEX(@url, signatures) > 0`,
-    );
-  return r.recordset.length > 0;
+  for (const query of REFERENCED_BY) {
+    const r = await pool.request().input('url', sql.NVarChar(500), url).query<{ hit: number }>(query);
+    if ((r.recordset?.length ?? 0) > 0) return true;
+  }
+  return false;
 }
 
 export type OverwriteVerdict = 'write' | 'unchanged' | 'refuse';

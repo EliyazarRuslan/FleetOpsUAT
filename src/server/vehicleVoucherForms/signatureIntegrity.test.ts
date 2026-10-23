@@ -87,3 +87,18 @@ describe('signatureOverwriteVerdict', () => {
     expect(m.query).not.toHaveBeenCalled();
   });
 });
+
+describe('signatureOverwriteVerdict — accident statement signatures', () => {
+  it('refuses different bytes over a key an accident statement signature references', async () => {
+    m.query.mockImplementation(async (q: string) => ({ recordset: q.includes('fc_accident_reports') ? [{ hit: 1 }] : [] }));
+    m.read.mockResolvedValue({ buffer: signed, contentType: 'image/png' });
+    expect(await signatureOverwriteVerdict(SIG_URL, swapped)).toBe('refuse');
+    const accidentSql = m.query.mock.calls.map((c) => c[0] as string).find((q) => q.includes('fc_accident_reports'));
+    expect(accidentSql).toContain("OBJECT_ID('fc_accident_reports') IS NOT NULL");
+  });
+
+  it('a missing accident table (IF skipped → no recordset) reads as not referenced', async () => {
+    m.query.mockImplementation(async (q: string) => (q.includes('fc_accident_reports') ? {} : { recordset: [] }));
+    expect(await signatureOverwriteVerdict(SIG_URL, swapped)).toBe('write');
+  });
+});

@@ -225,14 +225,19 @@ export function toView(row: ReportRow): ReportView {
   };
 }
 
-export async function getReport(reportId: string): Promise<ReportView> {
+/** The stored row (sealed form + ciphertext) — server-side renderers only. */
+export async function getReportRow(reportId: string): Promise<ReportRow> {
   await requireAccidentSchema();
   const pool = await getReadPool();
   const r = await pool.request().input('id', sql.NVarChar(100), reportId)
     .query<ReportRow>(`SELECT ${REPORT_COLUMNS} FROM fc_accident_reports WHERE id = @id`);
   const row = r.recordset[0];
   if (!row) throw new AccidentError('NOT_FOUND', 'Accident statement not found');
-  return toView(row);
+  return row;
+}
+
+export async function getReport(reportId: string): Promise<ReportView> {
+  return toView(await getReportRow(reportId));
 }
 
 export async function listReports(caseId: string): Promise<ReportView[]> {

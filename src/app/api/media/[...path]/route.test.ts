@@ -40,3 +40,16 @@ describe('GET /api/media/[...path] — condition originals', () => {
     expect((await get(['photos', 'original-car.jpg'])).status).toBe(200);
   });
 });
+
+describe('GET /api/media/[...path] — accident statement files', () => {
+  it.each([
+    ['accident-reports', 'a1', 'r1', '0f8fad5b.pdf'],
+    ['accident-reports', 'r1', 'mu-1', 'ic.jpg'],
+    ['Accident-Reports', 'r1', 'mu-1', 'sketch.png'],
+  ])('404s without reading the file: %s/…', async (...segments) => {
+    const res = await get(segments);
+    expect(res.status).toBe(404);
+    expect(m.served).not.toHaveBeenCalled();
+    expect(m.mapped).not.toHaveBeenCalled();
+  });
+});

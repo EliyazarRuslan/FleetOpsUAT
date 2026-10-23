@@ -44,6 +44,13 @@ const nextConfig: NextConfig = {
       // the media route then answers 404 (or 400 if the slashes arrive encoded).
       beforeFiles: [
         { source: '/uploads/vehicle-condition/:path*', destination: '/api/media/vehicle-condition/:path*' },
+        // Accident statement files (NRIC, IC copies, the signed PDF) are never
+        // served from disk or the media route — access-checked routes only.
+        // Case-insensitive: Windows / macOS disks would serve /uploads/Accident-Reports/… otherwise.
+        {
+          source: '/uploads/:bucket([aA][cC][cC][iI][dD][eE][nN][tT]-[rR][eE][pP][oO][rR][tT][sS])/:path*',
+          destination: '/api/media/:bucket/:path*',
+        },
         { source: '/uploads/:path(.*\\.[oO][rR][iI][gG]\\.[A-Za-z0-9]+)', destination: '/api/media/:path' },
       ],
       fallback: [],

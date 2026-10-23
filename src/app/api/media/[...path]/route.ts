@@ -7,6 +7,7 @@ import { findSharePointByAppUrl } from '@/server/sharepoint/mapping';
 import { isVideoMime, isVideoUrl, mimeForExtension } from '@/lib/mediaKind';
 import { streamLocalFile, streamSharePointFile } from '@/server/media/rangeServe';
 import { isOriginalUploadPath } from '@/lib/vehicleCondition/originals';
+import { isAccidentUploadPath } from '@/lib/accidents/uploads';
 
 /**
  * GET /api/media/[...path]
@@ -27,8 +28,9 @@ export async function GET(
     if (segments.some((s) => !s || s === '.' || s === '..' || s.includes('\0') || /[\\/]/.test(s))) {
       return NextResponse.json({ success: false, error: 'Invalid path' }, { status: 400 });
     }
-    // Condition-photo originals carry full EXIF — staff route only.
-    if (isOriginalUploadPath(segments)) {
+    // Condition-photo originals carry full EXIF; accident statement files
+    // carry NRIC / IC copies — access-checked routes only.
+    if (isOriginalUploadPath(segments) || isAccidentUploadPath(segments)) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
 
