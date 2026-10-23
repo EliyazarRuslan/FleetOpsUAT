@@ -62,6 +62,10 @@ vi.mock('@/server/accidents/bookingHold', async (importOriginal) => {
     recordBookingOverride: vi.fn(async () => {}),
   };
 });
+vi.mock('@/server/accidents/jobReplacementGuard', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/server/accidents/jobReplacementGuard')>();
+  return { guardReplacementPlateChange: vi.fn(actual.guardReplacementPlateChange) };
+});
 vi.mock('@/server/events', () => ({
   pushDetailingAdded: m.pushDetailingAdded,
   pushBreakdownNew: vi.fn(),
@@ -69,8 +73,9 @@ vi.mock('@/server/events', () => ({
 }));
 
 import { NextResponse } from 'next/server';
-import { POST } from './route';
+import { PATCH, POST } from './route';
 import { guardBooking, recordBookingOverride } from '@/server/accidents/bookingHold';
+import { guardReplacementPlateChange } from '@/server/accidents/jobReplacementGuard';
 
 function recordingPool(rowsList: unknown[][] = []) {
   let i = 0;
@@ -148,5 +153,63 @@ describe('POST /api/detailing — accident booking guard', () => {
     const body = await res.json();
     expect(body.accidentHold).toEqual(WARN_HOLD);
     expect(recordBookingOverride).toHaveBeenCalledWith(guard, USER, { where: 'Command Center job', ref: body.data.id });
+  });
+});
+
+const patchReq = (body: unknown) => new NextRequest('http://localhost/api/detailing', {
+  method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+});
+
+describe('PATCH /api/detailing — replacement plate typed onto a job', () => {
+  beforeEach(() => {
+    m.filterEditableFields.mockImplementation(async (_r: unknown, _m: unknown, fields: Record<string, unknown>) => ({ allowed: fields, denied: [] }));
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.logActionAudit.mockResolvedValue(undefined);
+  });
+
+  it('flag off: inert — guard clear without a read, same { success: true } body', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    const res = await PATCH(patchReq({ id: 'job-1', replacementVehicle: 'snew2b' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(m.getReadPool).not.toHaveBeenCalled();
+    expect(await vi.mocked(guardReplacementPlateChange).mock.results[0].value).toEqual({ ok: true, hold: null, override: null });
+  });
+
+  it('guards the normalised new plate with the override; the override never reaches the SET list', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    const override = { reason: 'Manager approved, minor dent' };
+    await PATCH(patchReq({ id: 'job-1', replacementVehicle: ' snew2b ', accidentHoldOverride: override }));
+    expect(guardReplacementPlateChange).toHaveBeenCalledWith(USER, 'job-1', 'SNEW2B', override);
+    expect(pool.queries.some((q) => q.includes('accident'))).toBe(false);
+  });
+
+  it('no replacementVehicle in the body: guard not consulted', async () => {
+    m.getPool.mockResolvedValue(recordingPool());
+    await PATCH(patchReq({ id: 'job-1', remarks: 'x' }));
+    expect(guardReplacementPlateChange).not.toHaveBeenCalled();
+  });
+
+  it('BLOCK: 409 before the UPDATE', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    vi.mocked(guardReplacementPlateChange).mockResolvedValueOnce({
+      ok: false, response: NextResponse.json({ success: false, code: 'ACCIDENT_HOLD' }, { status: 409 }),
+    });
+    const res = await PATCH(patchReq({ id: 'job-1', replacementVehicle: 'SNEW2B' }));
+    expect(res.status).toBe(409);
+    expect(pool.queries.some((q) => q.includes('UPDATE fc_detailing_jobs'))).toBe(false);
+  });
+
+  it('WARN / override: saves, reports the hold, audits against the job', async () => {
+    m.getPool.mockResolvedValue(recordingPool());
+    const guard = { ok: true as const, hold: { ...WARN_HOLD, plate: 'SNEW2B' }, override: null };
+    vi.mocked(guardReplacementPlateChange).mockResolvedValueOnce(guard);
+    const res = await PATCH(patchReq({ id: 'job-1', replacementVehicle: 'SNEW2B' }));
+    expect((await res.json()).accidentHold).toEqual(guard.hold);
+    expect(recordBookingOverride).toHaveBeenCalledWith(guard, USER, { where: 'Command Center job (replacement plate)', ref: 'job-1' });
   });
 });

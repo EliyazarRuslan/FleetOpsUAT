@@ -33,7 +33,10 @@ import { nextJobRef } from '@/server/detailing/jobRef';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
 import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
 import { dispatchedJobPlates } from '@/lib/accidents/dispatchPlates';
-import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
+import {
+  BOOKING_CLEAR, guardBooking, holdResponseExtra, recordBookingOverride, type BookingGuard,
+} from '@/server/accidents/bookingHold';
+import { guardReplacementPlateChange } from '@/server/accidents/jobReplacementGuard';
 
 /** Untimed rail lanes that stay visible on every board from their job_date
  *  onward (see the GET condition below). WAITLIST is absent on purpose — it is
@@ -653,6 +656,9 @@ export async function PATCH(request: NextRequest) {
     const overrideReason = typeof rawFields.overrideReason === 'string' ? rawFields.overrideReason.trim() : '';
     delete rawFields.overrideCutoff;
     delete rawFields.overrideReason;
+    // Accident booking guard override — a request flag, never a column.
+    const accidentHoldOverride: unknown = rawFields.accidentHoldOverride;
+    delete rawFields.accidentHoldOverride;
 
     // Only three states are valid: '' / null (undecided), 'NONE' (no replacement
     // needed), 'NEEDED' (replacement needed, awaiting assign). Reject anything else.
@@ -739,6 +745,14 @@ export async function PATCH(request: NextRequest) {
         );
       }
       fields.replacementVehicle = rv;
+    }
+
+    // Accident booking guard (flag-gated): a new or changed replacement plate
+    // hands that vehicle to the customer — same rules + override as Add job.
+    let holdGuard: BookingGuard = BOOKING_CLEAR;
+    if (typeof fields.replacementVehicle === 'string' && fields.replacementVehicle) {
+      holdGuard = await guardReplacementPlateChange(user, id, fields.replacementVehicle, accidentHoldOverride);
+      if (!holdGuard.ok) return holdGuard.response;
     }
 
     const vehReplErr = checkVehReplRemarks(fields);
@@ -913,6 +927,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
+    await recordBookingOverride(holdGuard, user, { where: 'Command Center job (replacement plate)', ref: id });
 
     // Completing from the web closes the replicated breakdown case too —
     // breakdown_cases is what the mobile Recoveries pool reads, so without
@@ -1095,7 +1110,7 @@ export async function PATCH(request: NextRequest) {
       await autoTagAfterSave(id, { userId: user.userId, email: user.email });
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ...holdResponseExtra(holdGuard) });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
