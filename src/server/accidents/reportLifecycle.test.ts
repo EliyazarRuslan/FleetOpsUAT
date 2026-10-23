@@ -47,6 +47,7 @@ describe('signReport', () => {
     const upd = callsMatching(/UPDATE fc_accident_reports SET status = 'SIGNED'/)[0];
     const env = JSON.parse(String(upd.inputs.signatures));
     expect(env.formSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(env.reportId).toBe('r1');
     expect(env.entries.map((e: { role: string }) => e.role)).toEqual(['DRIVER', 'WITNESS']);
     expect(env.entries[1]).toMatchObject({ name: 'CCR Ahmad', mobileUserId: 'mu-1' });
     const kase = callsMatching(/UPDATE fc_accident_cases SET report_filed_at = COALESCE/)[0];
@@ -71,6 +72,15 @@ describe('signReport', () => {
     readUpload.mockResolvedValueOnce(null as never);
     expect(await code(signReport('r1', { driver: sig, witness: { name: 'A' } }, staff, { readUpload }))).toBe('INVALID');
     expect(db.begins).toBe(0);
+  });
+
+  it('refuses a signature image another statement already used (no reuse across reports)', async () => {
+    onSql(LOCK, [row()]);
+    onSql(/CHARINDEX\(@url, signatures\)/, (i) => (i.url === sig.url ? [{ id: 'r2' }] : []));
+    expect(await code(signReport('r1', { driver: sig, witness: { name: 'A' } }, staff, { readUpload }))).toBe('CONFLICT');
+    expect(callsMatching(/UPDATE fc_accident_reports SET status = 'SIGNED'/)).toHaveLength(0);
+    const q = callsMatching(/CHARINDEX\(@url, signatures\)/)[0];
+    expect(q.sql).toContain('id <> @id');
   });
 
   it('only a draft can be signed', async () => {

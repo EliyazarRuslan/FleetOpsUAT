@@ -1,7 +1,9 @@
 // SAS statement lifecycle (spec 2026-10-23 §3.3, §4 step 7, §3.6):
 //   sign   — strict validation of the opened form, signature images verified
 //            against the SHA-256 recorded by the pad (same integrity rule as
-//            vouchers), statement locked, case's report_filed_at stamped.
+//            vouchers) and never already used by another statement, envelope
+//            bound to this report + its form digest, statement locked, case's
+//            report_filed_at stamped.
 //   void   — with a reason, from DRAFT or SIGNED.
 //   reveal — audited clear NRIC for staff (never a mobile session); the
 //            NRIC_REVEAL event names the person, never the number.
@@ -16,7 +18,7 @@ import { readUploadByAppUrl } from '@/server/sharepoint/store';
 import { AccidentError } from './errors';
 import { recordEvent } from './events';
 import { openForm, revealTarget } from './reportCodec';
-import { decodeRow, lockReport, type ReportRow, type SignatureEntry, type SignatureEnvelope } from './reports';
+import { decodeRow, formDigest, lockReport, type ReportRow, type SignatureEntry, type SignatureEnvelope } from './reports';
 import { inAccidentTransaction, requireAccidentSchema, type Actor, type Exec } from './txn';
 
 const sha256Hex = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
@@ -60,8 +62,20 @@ function envelope(row: ReportRow, input: SignReportInput, actor: Actor, signedAt
     entries.push({ role: 'POLICYHOLDER', url: input.policyholder.url, sha256: input.policyholder.sha256.toLowerCase(), signedAt });
   }
   entries.push({ role: 'WITNESS', name: input.witness.name, userId: actor.userId ?? null, mobileUserId: actor.mobileUserId ?? null, signedAt });
-  const formSha256 = sha256Hex(`${row.form_data}\n${row.driver_nric_enc ? Buffer.from(row.driver_nric_enc).toString('hex') : ''}`);
-  return { formSha256, entries };
+  return { reportId: row.id, formSha256: formDigest(row), entries };
+}
+
+/** A signature image belongs to one statement: refuse one another report already carries. */
+async function assertSignaturesUnused(exec: Exec, reportId: string, input: SignReportInput): Promise<void> {
+  const urls = input.policyholder ? [input.driver.url, input.policyholder.url] : [input.driver.url];
+  if (new Set(urls).size !== urls.length) throw new AccidentError('INVALID', 'The driver and the policyholder must each sign');
+  for (const url of urls) {
+    const r = await exec()
+      .input('id', sql.NVarChar(100), reportId)
+      .input('url', sql.NVarChar(500), url)
+      .query<{ id: string }>('SELECT TOP 1 id FROM fc_accident_reports WHERE id <> @id AND signatures IS NOT NULL AND CHARINDEX(@url, signatures) > 0');
+    if (r.recordset.length > 0) throw new AccidentError('CONFLICT', 'That signature belongs to another statement — sign again');
+  }
 }
 
 async function stampCase(exec: Exec, caseId: string, form: ReturnType<typeof signedForm>): Promise<void> {
@@ -86,6 +100,7 @@ export async function signReport(
     const row = await lockReport(exec, reportId);
     if (row.status !== 'DRAFT') throw new AccidentError('NOT_DRAFT', 'Only a draft statement can be signed');
     const form = signedForm(row);
+    await assertSignaturesUnused(exec, reportId, input);
     const signedAt = new Date().toISOString();
     await exec()
       .input('id', sql.NVarChar(100), reportId)

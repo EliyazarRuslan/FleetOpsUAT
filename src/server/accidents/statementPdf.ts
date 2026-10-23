@@ -17,7 +17,7 @@ import { buildSasLayout, maskSasNrics, type PdfVariant } from './pdf/layout';
 import { renderSasPdf } from './pdf/render';
 import { openForm } from './reportCodec';
 import { listReportAttachments, setReportPdf, type ReportAttachment } from './reportFiles';
-import { decodeRow, getReportRow, type ReportRow, type SignatureEnvelope } from './reports';
+import { decodeRow, formDigest, getReportRow, type ReportRow, type SignatureEnvelope } from './reports';
 
 export interface PdfDeps {
   load: (url: string) => Promise<Buffer | null>;
@@ -60,11 +60,20 @@ function counts(attachments: readonly ReportAttachment[]): Record<string, number
 
 type Header = { incidentNo: string | null; vehicleNo: string | null };
 
+/** The envelope must name this statement and still match its stored form (no copied or stale envelope). */
+function verifiedEnvelope(row: ReportRow): SignatureEnvelope {
+  const env = row.signatures ? (JSON.parse(row.signatures) as SignatureEnvelope) : null;
+  if (!env || env.reportId !== row.id || env.formSha256 !== formDigest(row)) {
+    throw new AccidentError('CONFLICT', 'This statement no longer matches what was signed — ask the office to review it');
+  }
+  return env;
+}
+
 async function render(row: ReportRow, header: Header, deps: PdfDeps, variant: PdfVariant) {
+  const env = verifiedEnvelope(row);
   const { form: stored, driver } = decodeRow(row);
   const opened = openForm(stored, driver, row.id);
   const form = variant === 'MASKED' ? maskSasNrics(opened) : opened;
-  const env = row.signatures ? (JSON.parse(row.signatures) as SignatureEnvelope) : null;
   const attachments = await listReportAttachments(row.id);
   const sketchUrl = stored.sketch?.url;
   const [signatures, photos, sketch] = await Promise.all([

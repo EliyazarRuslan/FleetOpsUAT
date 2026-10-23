@@ -19,9 +19,11 @@ const code = (p: Promise<unknown>) => p.then(() => 'ok', (e) => (e instanceof Ac
 
 function row(over: Record<string, unknown> = {}) {
   const { form, driver } = mergeAndSeal(EMPTY_STORED, null, sasDraftSchema.parse(fullForm()), 'r1');
+  const formData = JSON.stringify(form);
+  const formSha256 = sha(Buffer.from(`${formData}\n${driver ? driver.blob.toString('hex') : ''}`));
   return {
-    id: 'r1', case_id: 'a1', status: 'SIGNED', form_data: JSON.stringify(form), driver_nric_enc: driver?.blob, nric_key_id: driver?.keyId,
-    signatures: JSON.stringify({ formSha256: 'f', entries: [
+    id: 'r1', case_id: 'a1', status: 'SIGNED', form_data: formData, driver_nric_enc: driver?.blob, nric_key_id: driver?.keyId,
+    signatures: JSON.stringify({ reportId: 'r1', formSha256, entries: [
       { role: 'DRIVER', url: '/uploads/breakdown-photos/unlinked/mu/d.png', sha256: sha(SIG), signedAt: '2026-10-23T01:00:00.000Z' },
       { role: 'WITNESS', name: 'Ahmad', signedAt: '2026-10-23T01:00:00.000Z' },
     ] }),
@@ -71,7 +73,10 @@ describe('ensureStatementPdf — only this statement\'s own files are read', () 
     const base = row();
     const form = JSON.parse(base.form_data as string);
     form.sketch = { ...form.sketch, url: '/uploads/accident-reports/r2/mu/ic.jpg' };
-    await setRowSelect({ ...base, form_data: JSON.stringify(form) });
+    const formData = JSON.stringify(form);
+    const env = JSON.parse(base.signatures as string);
+    const formSha256 = sha(Buffer.from(`${formData}\n${(base.driver_nric_enc as Buffer).toString('hex')}`));
+    await setRowSelect({ ...base, form_data: formData, signatures: JSON.stringify({ ...env, formSha256 }) });
     onSql(/FROM fc_accident_attachments/, [
       { id: 'x1', kind: 'PHOTO', url: '/uploads/accident-reports/r2/mu/p.jpg', created_at: new Date(0) },
       { id: 'x2', kind: 'PHOTO', url: '/uploads/accident-reports/r1/mu/p.jpg', created_at: new Date(0) },
@@ -106,6 +111,20 @@ describe('maskedStatementPdf (everyone without reveal-nric, mobile, the driver)'
 
   it('refuses an unsigned statement', async () => {
     expect(await code(maskedStatementPdf({ ...rep, status: 'DRAFT' as const }, header, deps))).toBe('NOT_DRAFT');
+  });
+});
+
+describe('the signature envelope is bound to this statement and its signed form (M3)', () => {
+  it('refuses an envelope from another report, or a form changed after signing', async () => {
+    const good = row();
+    const env = JSON.parse(good.signatures as string);
+    await setRowSelect({ ...good, signatures: JSON.stringify({ ...env, reportId: 'r2' }) });
+    expect(await code(ensureStatementPdf('r1', header, deps))).toBe('CONFLICT');
+    await setRowSelect({ ...good, form_data: (good.form_data as string).replace('Tan Ah Kow', 'Someone Else') });
+    expect(await code(ensureStatementPdf('r1', header, deps))).toBe('CONFLICT');
+    await setRowSelect({ ...good, signatures: JSON.stringify({ formSha256: env.formSha256, entries: env.entries }) });
+    expect(await code(ensureStatementPdf('r1', header, deps))).toBe('CONFLICT');
+    expect(r.render).not.toHaveBeenCalled();
   });
 });
 

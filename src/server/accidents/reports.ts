@@ -3,6 +3,7 @@
 // Clear NRICs are sealed (./reportCodec.ts) before any INSERT/UPDATE and no
 // read here ever returns one. Callers enforce accidents:report-create and
 // mobile job ownership; the store enforces state, revision and idempotency.
+import { createHash } from 'node:crypto';
 import { getReadPool, sql } from '@/lib/db';
 import { reportCreateSchema, reportUpdateSchema, type ReportCreateInput, type ReportUpdateInput } from '@/lib/accidents/schemas';
 import type { ReportStatus } from '@/lib/accidents/vocabulary';
@@ -184,9 +185,17 @@ export interface SignatureEntry {
 }
 
 export interface SignatureEnvelope {
+  /** The statement this envelope was written for (a copied envelope fails verification). */
+  reportId?: string;
   /** SHA-256 of the stored form + driver ciphertext at signing (tamper evidence). */
   formSha256: string;
   entries: SignatureEntry[];
+}
+
+/** SHA-256 of the stored form + driver ciphertext — what the envelope's formSha256 pins. */
+export function formDigest(row: Pick<ReportRow, 'form_data' | 'driver_nric_enc'>): string {
+  const cipher = row.driver_nric_enc ? Buffer.from(row.driver_nric_enc).toString('hex') : '';
+  return createHash('sha256').update(`${row.form_data}\n${cipher}`).digest('hex');
 }
 
 export interface ReportView {
