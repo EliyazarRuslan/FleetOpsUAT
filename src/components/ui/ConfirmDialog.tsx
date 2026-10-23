@@ -17,6 +17,8 @@ interface ReasonField {
   placeholder?: string;
   /** Default true: the action stays disabled until a reason is entered. */
   required?: boolean;
+  /** Minimum trimmed length (e.g. an audited override reason); shown as a hint. */
+  minLength?: number;
 }
 
 interface ConfirmDialogProps {
@@ -83,7 +85,7 @@ function ConfirmBody({
 }: BodyProps) {
   const [reasonText, setReasonText] = useState('');
   const [typed, setTyped] = useState('');
-  const reasonMissing = Boolean(reason && reason.required !== false && reasonText.trim() === '');
+  const reasonMissing = Boolean(reason && reason.required !== false && reasonText.trim().length < Math.max(1, reason.minLength ?? 1));
   const phraseMissing = Boolean(typedConfirmation && typed !== typedConfirmation);
 
   return (
@@ -106,6 +108,7 @@ function ConfirmBody({
             placeholder={reason.placeholder}
             className={FIELD_CLASS}
           />
+          {reason.minLength ? <span className="block text-xs font-normal text-neutral-500">At least {reason.minLength} characters</span> : null}
         </label>
       )}
       {typedConfirmation && (

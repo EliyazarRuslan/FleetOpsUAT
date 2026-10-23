@@ -11,6 +11,11 @@ import ModalFooter from '@/components/ui/ModalFooter';
 import { modalTitle } from '@/components/ui/dialogClose';
 import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import { toast } from '@/components/ui/Toast';
+import AccidentHoldAlert from '@/components/accidents/hold/AccidentHoldAlert';
+import AccidentHoldDialog from '@/components/accidents/hold/AccidentHoldDialog';
+import { useAccidentHold } from '@/components/accidents/hold/useAccidentHold';
+import { useHoldOverride } from '@/components/accidents/hold/useHoldOverride';
+import { holdOverrideFields, throwIfHoldConflict } from '@/lib/accidents/holdClient';
 
 /**
  * ExchangeButton — Module D self-contained widget for the Open Rentals page.
@@ -68,32 +73,32 @@ export default function ExchangeButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        variant="command"
-        size={size}
-        className={className}
-        onClick={() => setOpen(true)}
-        disabled={disabled}
-        title={disabled ? 'Not permitted for your role' : undefined}
-      >
-        Exchange vehicle
-      </Button>
-      {open && (
-        <ExchangeDialog
-          initial={{
-            outgoing: defaultOutgoingVehicle ?? '',
-            incoming: '',
-            customerCode: defaultCustomerCode ?? '',
-            customerName: defaultCustomerName ?? '',
-            mileage: '',
-            fuelLevel: '',
-            reason: '',
-            notes: '',
-            issueVoucher: false,
-          }}
-          onClose={() => setOpen(false)}
-        />
-      )}
+        <Button
+          variant="command"
+          size={size}
+          className={className}
+          onClick={() => setOpen(true)}
+          disabled={disabled}
+          title={disabled ? 'Not permitted for your role' : undefined}
+        >
+          Exchange vehicle
+        </Button>
+        {open && (
+          <ExchangeDialog
+            initial={{
+              outgoing: defaultOutgoingVehicle ?? '',
+              incoming: '',
+              customerCode: defaultCustomerCode ?? '',
+              customerName: defaultCustomerName ?? '',
+              mileage: '',
+              fuelLevel: '',
+              reason: '',
+              notes: '',
+              issueVoucher: false,
+            }}
+            onClose={() => setOpen(false)}
+          />
+        )}
     </>
   );
 }
@@ -116,14 +121,15 @@ function exchangeBody(f: ExchangeForm) {
   };
 }
 
-async function postExchange(f: ExchangeForm): Promise<NonNullable<ExchangeResponse['data']>> {
+async function postExchange(f: ExchangeForm, overrideReason?: string): Promise<NonNullable<ExchangeResponse['data']>> {
   const res = await fetch('/api/rentals/exchange', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(exchangeBody(f)),
+    body: JSON.stringify({ ...exchangeBody(f), ...holdOverrideFields(overrideReason) }),
   });
   if (!res.ok) {
     const j = await res.json().catch(() => ({}));
+    throwIfHoldConflict(res, j);
     throw new Error((j as { error?: string }).error || 'Could not record exchange');
   }
   const json: ExchangeResponse = await res.json().catch(() => ({ success: false }));
@@ -143,18 +149,22 @@ function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: 
   const differ = form.outgoing.trim() !== form.incoming.trim();
   const canSubmit = bothPlates && differ && !submitting;
   const dirty = (Object.keys(initial) as (keyof ExchangeForm)[]).some((k) => form[k] !== initial[k]);
+  // Booking guard: the incoming vehicle is the one handed to the customer.
+  const accidentHold = useAccidentHold(form.incoming);
+  const holdFlow = useHoldOverride();
 
-  async function handleSubmit() {
+  async function handleSubmit(overrideReason?: string) {
     if (!canSubmit) return;
     setSubmitting(true);
     setError('');
     try {
-      const { exchangeRef, voucherRef } = await postExchange(form);
+      const { exchangeRef, voucherRef } = await postExchange(form, overrideReason);
       toast.success(voucherRef ? `Exchange ${exchangeRef} recorded · Voucher ${voucherRef}` : `Exchange ${exchangeRef} recorded`);
       queryClient.invalidateQueries({ queryKey: ['open-rentals'] });
       queryClient.invalidateQueries({ queryKey: ['rental-events'] });
       onClose();
     } catch (err) {
+      if (holdFlow.catchHold(err, (reason) => void handleSubmit(reason))) return;
       const msg = err instanceof Error ? err.message : 'Failed to record exchange';
       setError(msg);
       toast.error(msg);
@@ -164,6 +174,7 @@ function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: 
   }
 
   return (
+    <>
     <Modal
       open
       onClose={onClose}
@@ -181,12 +192,15 @@ function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: 
       }
     >
       <ExchangeFields form={form} set={set} disabled={submitting} showMismatch={bothPlates && !differ} />
+      <AccidentHoldAlert hold={accidentHold} className="mt-4" />
       {error && (
         <p role="alert" className="mt-4 rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
           {error}
         </p>
       )}
     </Modal>
+    <AccidentHoldDialog state={holdFlow.dialog} loading={submitting} />
+    </>
   );
 }
 

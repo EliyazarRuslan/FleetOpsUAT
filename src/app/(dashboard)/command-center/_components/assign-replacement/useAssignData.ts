@@ -3,6 +3,8 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
+import { holdHeadline, type AccidentHold } from '@/lib/accidents/bookingHold';
+import { AccidentHoldError, holdOverrideFields, throwIfHoldConflict } from '@/lib/accidents/holdClient';
 import type {
   AvailabilityResponse,
   AvailabilityVehicle,
@@ -137,11 +139,15 @@ interface AssignRequest {
   releasedStatus: string;
   onClose: () => void;
   onAssigned?: OnAssigned;
+  /** Booking-guard 409 handler: return true when it took the error (no toast). */
+  onHold?: (error: unknown, retry: (reason: string) => void) => boolean;
 }
 
 interface AssignArgs {
   id: string | number;
   coverMode?: CoverMode;
+  /** Manager's reason for overriding an accident hold on the picked vehicle. */
+  overrideReason?: string;
 }
 
 /** Pool + availability assign mutations behind one `assign(row)` entry point. */
@@ -153,7 +159,11 @@ export function useAssignReplacement({
   releasedStatus,
   onClose,
   onAssigned,
-}: AssignRequest): { assign: (row: Candidate, coverMode?: CoverMode) => void; assigning: boolean } {
+  onHold,
+}: AssignRequest): {
+  assign: (row: Candidate, coverMode?: CoverMode, overrideReason?: string) => void;
+  assigning: boolean;
+} {
   const queryClient = useQueryClient();
 
   const invalidateAll = () => {
@@ -163,7 +173,7 @@ export function useAssignReplacement({
     queryClient.invalidateQueries({ queryKey: ['detailing'] });
   };
 
-  const postAssign = async (url: string, method: string, { id, coverMode }: AssignArgs) => {
+  const postAssign = async (url: string, method: string, { id, coverMode, overrideReason }: AssignArgs) => {
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
@@ -174,10 +184,12 @@ export function useAssignReplacement({
         ...reasonPayload,
         ...(coverMode ? { coverMode } : {}),
         ...((isSwap || coverMode === 'swap') && { releasedStatus }),
+        ...holdOverrideFields(overrideReason),
       }),
     });
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
+      throwIfHoldConflict(res, errJson);
       throw new Error((errJson as { error?: string }).error || 'Assign failed');
     }
     const json = await res.json();
@@ -185,39 +197,49 @@ export function useAssignReplacement({
     return json;
   };
 
-  const onAssignSuccess = () => {
+  // A booking-guard 409 goes to the per-call handler in assign() instead.
+  const toastUnlessHeld = (err: Error) => {
+    if (!(onHold && err instanceof AccidentHoldError)) toast.error(err.message);
+  };
+
+  const onAssignSuccess = (json: { accidentHold?: AccidentHold }) => {
     invalidateAll();
     toast.success(`Assigned replacement to ${sourceVehicleNumber}`);
+    if (json.accidentHold?.level === 'WARN') toast.warning(holdHeadline(json.accidentHold));
     onClose();
   };
 
   const assignPoolMutation = useMutation({
     mutationFn: (args: AssignArgs) => postAssign('/api/fleet/replacements', 'PATCH', args),
-    onSuccess: () => {
+    onSuccess: (json) => {
       queryClient.invalidateQueries({ queryKey: ['replacements'] });
-      onAssignSuccess();
+      onAssignSuccess(json);
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: toastUnlessHeld,
   });
 
   const assignAvailabilityMutation = useMutation({
     mutationFn: (args: AssignArgs) =>
       postAssign('/api/vehicle-availability/assign-replacement', 'POST', args),
-    onSuccess: () => {
+    onSuccess: (json) => {
       queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
-      onAssignSuccess();
+      onAssignSuccess(json);
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: toastUnlessHeld,
   });
 
-  const assign = (row: Candidate, coverMode?: CoverMode) => {
+  const assign = (row: Candidate, coverMode?: CoverMode, overrideReason?: string) => {
     const notify = () => {
       if (row.vehicle) onAssigned?.(row.vehicle, { makeModel: row.makeModel, location: row.location });
     };
+    const callbacks = {
+      onSuccess: notify,
+      onError: (err: Error) => onHold?.(err, (reason) => assign(row, coverMode, reason)),
+    };
     if (row.source === 'pool') {
-      assignPoolMutation.mutate({ id: String(row.assignId), coverMode }, { onSuccess: notify });
+      assignPoolMutation.mutate({ id: String(row.assignId), coverMode, overrideReason }, callbacks);
     } else {
-      assignAvailabilityMutation.mutate({ id: Number(row.assignId), coverMode }, { onSuccess: notify });
+      assignAvailabilityMutation.mutate({ id: Number(row.assignId), coverMode, overrideReason }, callbacks);
     }
   };
 
