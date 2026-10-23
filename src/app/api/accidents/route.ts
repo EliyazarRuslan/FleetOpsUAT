@@ -19,6 +19,7 @@ import {
 import { logPatchAudit } from '@/server/audit';
 import { loadCceNormalizer } from '@/server/imports/nameNormalization';
 import { requireAccidentActions } from '@/server/accidents/lifecyclePermissions';
+import { syncIncidentStatus } from '@/server/accidents/statusSync';
 import { accidentCreateSchema } from './createSchema';
 import type { ConnectionPool } from 'mssql';
 
@@ -495,6 +496,14 @@ export async function PATCH(request: NextRequest) {
 
     logPatchAudit(user, 'accidents', 'fc_accident_cases', id, audited, AUDIT_FIELD_MAP)
       .catch((e) => console.error('[accidents PATCH] audit failed:', e));
+
+    // Incident cases (status NOT NULL) follow the section move; legacy rows
+    // and a pre-M1 database are left alone. Best-effort like the cascade below.
+    if (effectiveAction || section) {
+      const note = effectiveAction ? `Register: ${effectiveAction}` : `Register group: ${section}`;
+      await syncIncidentStatus(id, { userId: user.userId }, note)
+        .catch((e) => console.error('[accidents PATCH] incident status sync failed:', e));
+    }
 
     // Cascade: fleet-listing accident_repair summary — best-effort.
     if (row.vehicle_number) {

@@ -23,7 +23,10 @@ const h = vi.hoisted(() => {
     return req;
   };
   const user = { userId: 7, email: 'cce@x.com', role: 'cce', roles: ['cce'] };
-  return { AuthError, sqlText, rows, user, getPool: vi.fn(async () => ({ request })), requirePrincipalAction: vi.fn() };
+  return {
+    AuthError, sqlText, rows, user, getPool: vi.fn(async () => ({ request })), requirePrincipalAction: vi.fn(),
+    syncIncidentStatus: vi.fn(),
+  };
 });
 
 vi.mock('@/lib/auth', () => ({
@@ -38,6 +41,7 @@ vi.mock('@/server/fieldPermissions', () => ({
   canCreateInModule: vi.fn(async () => true),
   filterEditableFields: vi.fn(async (_r: unknown, _m: unknown, raw: Record<string, unknown>) => ({ allowed: raw, denied: [] })),
 }));
+vi.mock('@/server/accidents/statusSync', () => ({ syncIncidentStatus: h.syncIncidentStatus }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: vi.fn(async () => undefined) }));
 vi.mock('@/server/imports/nameNormalization', () => ({ loadCceNormalizer: vi.fn(async () => (v: string) => v) }));
 vi.mock('@/lib/db', () => ({
@@ -63,6 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.sqlText.length = 0;
   h.requirePrincipalAction.mockResolvedValue(h.user);
+  h.syncIncidentStatus.mockResolvedValue(null);
   caseIn('In Workshop');
 });
 
@@ -115,5 +120,48 @@ describe('PATCH /api/accidents lifecycle permissions', () => {
     expect(res.status).toBe(200);
     expect(h.requirePrincipalAction).not.toHaveBeenCalled();
     expect(updated()).toBe(true);
+  });
+});
+
+describe('PATCH /api/accidents keeps incident status in step', () => {
+  it('syncs after an explicit lifecycle action, once the row is written', async () => {
+    let writtenFirst = false;
+    h.syncIncidentStatus.mockImplementationOnce(async () => { writtenFirst = updated(); return 'CLOSED'; });
+    const res = await patch({ id: 'a1', action: 'REPAIR_DONE' });
+    expect(res.status).toBe(200);
+    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register: REPAIR_DONE');
+    expect(writtenFirst).toBe(true);
+  });
+
+  it('syncs after a remark-implied action', async () => {
+    caseIn('Repair Completed');
+    await patch({ id: 'a1', remarks: 'Repair not done' });
+    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register: REOPEN');
+  });
+
+  it('syncs after a group move', async () => {
+    await patch({ id: 'a1', section: 'Active Backlog' });
+    expect(h.syncIncidentStatus).toHaveBeenCalledWith('a1', { userId: 7 }, 'Register group: Active Backlog');
+  });
+
+  it('does not sync plain field edits', async () => {
+    const res = await patch({ id: 'a1', workshop: 'WS-A' });
+    expect(res.status).toBe(200);
+    expect(h.syncIncidentStatus).not.toHaveBeenCalled();
+  });
+
+  it('a failed sync is logged and the edit still succeeds', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    h.syncIncidentStatus.mockRejectedValueOnce(new Error('busy'));
+    const res = await patch({ id: 'a1', action: 'REPAIR_DONE' });
+    expect(res.status).toBe(200);
+    expect(log).toHaveBeenCalledWith('[accidents PATCH] incident status sync failed:', expect.any(Error));
+    log.mockRestore();
+  });
+
+  it('a rejected edit never syncs', async () => {
+    deny();
+    await patch({ id: 'a1', action: 'REPAIR_DONE' });
+    expect(h.syncIncidentStatus).not.toHaveBeenCalled();
   });
 });

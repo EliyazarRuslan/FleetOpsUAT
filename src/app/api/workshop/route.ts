@@ -3,10 +3,10 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView, requireModuleAction } from '@/server/accessControl';
 import { WORKSHOP_WRITE_ROLES } from './access';
 import { db } from '@/server/db';
-import { getPool, sql } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { logActionAudit, logRowDiffAudit } from '@/server/audit';
 import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
+import { completeAccidentRepairForJob } from '@/server/accidents/statusSync';
 import { z } from 'zod';
 
 const REPAIR_TYPES = ['SERVICING', 'ACCIDENT_REPAIR', 'LTA_INSPECTION', 'GENERAL_REPAIR', 'BODY_WORK'] as const;
@@ -252,22 +252,14 @@ export async function PATCH(request: NextRequest) {
         notes: `Workshop completed: ${existing.workshopName}`,
       }).catch(() => {});
 
-      // For accident repairs, flip matching fc_accident_cases.section to
-      // 'Repair Completed' so the case flows into the Repair Completed module.
+      // For accident repairs, flip the plate's legacy fc_accident_cases to
+      // 'Repair Completed' (Repair Completed module) and close the incident
+      // cases this job repaired — see completeAccidentRepairForJob.
       if (existing.repairType === 'ACCIDENT_REPAIR') {
         try {
           const vehicle = await db.vehicle.findUnique({ where: { id: existing.vehicleId }, select: { vehicleNumber: true } });
           const vn = vehicle?.vehicleNumber;
-          if (vn) {
-            const pool = await getPool();
-            await pool.request()
-              .input('vn', sql.VarChar(50), vn)
-              .query(`
-                UPDATE fc_accident_cases
-                SET section = 'Repair Completed', updated_at = GETDATE()
-                WHERE vehicle_number = @vn AND (section IS NULL OR section <> 'Repair Completed')
-              `);
-          }
+          if (vn) await completeAccidentRepairForJob(id, vn, { userId: user.userId });
         } catch (err) {
           console.warn('Accident case section sync failed:', err);
         }

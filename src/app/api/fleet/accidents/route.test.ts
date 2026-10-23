@@ -33,6 +33,8 @@ const h = vi.hoisted(() => {
     requireRole: vi.fn(),
     requirePrincipalAction: vi.fn(),
     filterEditableFields: vi.fn(),
+    syncIncidentStatus: vi.fn(),
+    linkIncidentWorkshopJob: vi.fn(),
   };
 });
 
@@ -50,6 +52,10 @@ vi.mock('@/server/fieldPermissions', () => ({
 }));
 vi.mock('@/server/workshop/findActiveWorkshopJob', () => ({ findActiveWorkshopJob: h.findActive }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: vi.fn() }));
+vi.mock('@/server/accidents/statusSync', () => ({
+  syncIncidentStatus: h.syncIncidentStatus,
+  linkIncidentWorkshopJob: h.linkIncidentWorkshopJob,
+}));
 vi.mock('@/lib/db', () => ({
   getPool: h.getPool,
   getReadPool: h.getPool,
@@ -67,6 +73,8 @@ beforeEach(() => {
   h.sqlText.length = 0;
   h.rows.length = 0;
   h.findActive.mockReset();
+  h.syncIncidentStatus.mockReset().mockResolvedValue(null);
+  h.linkIncidentWorkshopJob.mockReset().mockResolvedValue(undefined);
   h.requireRole.mockReset().mockResolvedValue(h.user);
   h.requirePrincipalAction.mockReset().mockResolvedValue(h.user);
   h.filterEditableFields.mockReset().mockImplementation(
@@ -140,6 +148,36 @@ describe('PATCH /api/fleet/accidents → In Workshop', () => {
     await patch({ id: 'acc-1', section: 'Repair Done' });
     expect(h.findActive).not.toHaveBeenCalled();
     expect(inserted()).toBe(false);
+    expect(h.linkIncidentWorkshopJob).not.toHaveBeenCalled();
+  });
+
+  it('syncs the incident status after the group write, then links the reused job', async () => {
+    h.findActive.mockResolvedValueOnce({ id: 'ws-1', jobId: null, status: 'ONGOING', workshopName: 'WS-B' });
+    await patch({ id: 'acc-1', section: 'In Workshop' });
+    expect(h.syncIncidentStatus).toHaveBeenCalledWith('acc-1', { userId: 1 }, 'Fleet Accidents group: In Workshop');
+    expect(h.linkIncidentWorkshopJob).toHaveBeenCalledWith('acc-1', 'ws-1');
+    expect(h.syncIncidentStatus.mock.invocationCallOrder[0]).toBeLessThan(h.linkIncidentWorkshopJob.mock.invocationCallOrder[0]);
+  });
+
+  it('links a newly opened job', async () => {
+    h.findActive.mockResolvedValueOnce(null);
+    await patch({ id: 'acc-1', section: 'In Workshop' });
+    expect(h.linkIncidentWorkshopJob).toHaveBeenCalledWith('acc-1', h.inputs.id);
+    expect(String(h.inputs.id)).toMatch(/^c[a-z0-9]+$/);
+  });
+
+  it('a failed sync is logged and the edit still succeeds', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    h.syncIncidentStatus.mockRejectedValueOnce(new Error('busy'));
+    const res = await patch({ id: 'acc-1', section: 'Repair Completed' });
+    expect(res.status).toBe(200);
+    expect(log).toHaveBeenCalledWith('[fleet accidents PATCH] incident status sync failed:', expect.any(Error));
+    log.mockRestore();
+  });
+
+  it('plain field edits do not sync', async () => {
+    await patch({ id: 'acc-1', remarks: 'waiting parts' });
+    expect(h.syncIncidentStatus).not.toHaveBeenCalled();
   });
 });
 

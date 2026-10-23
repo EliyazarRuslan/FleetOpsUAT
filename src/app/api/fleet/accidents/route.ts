@@ -9,6 +9,7 @@ import { filterEditableFields, canViewModule, canCreateInModule } from '@/server
 import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
 import { ACCIDENT_ROLES, requireAccidentActions } from '@/server/accidents/lifecyclePermissions';
 import { sectionMoveActions } from '@/lib/accidentCases';
+import { linkIncidentWorkshopJob, syncIncidentStatus } from '@/server/accidents/statusSync';
 
 export async function GET(request: NextRequest) {
   try {
@@ -121,10 +122,11 @@ type WritePool = Awaited<ReturnType<typeof getPool>>;
 /**
  * One active workshop job per vehicle (see findActiveWorkshopJob): when the
  * vehicle already has any non-terminal job — whatever its status or workshop —
- * reuse it instead of opening a second row on /workshop. Accident cases carry
- * no FleetOps job id, so there is nothing to link onto the reused job.
+ * reuse it instead of opening a second row on /workshop. Returns the created
+ * or reused job id (null when the plate has no vehicles row) so an incident
+ * case can record it in workshop_job_id.
  */
-async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string, unknown>, caseId: string): Promise<void> {
+async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string, unknown>, caseId: string): Promise<string | null> {
   const workshopNameRaw = updated.workshop != null ? String(updated.workshop).trim() : '';
   const workshopName = workshopNameRaw.length > 0 ? workshopNameRaw : 'Unassigned';
   const mxAccidentNo = updated.mx_accident_no != null ? String(updated.mx_accident_no) : '';
@@ -134,10 +136,10 @@ async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string
     .input('vn', sql.VarChar(50), String(updated.vehicle_number))
     .query('SELECT id FROM vehicles WHERE vehicle_number = @vn');
   const vehicleId = vehLookup.recordset[0]?.id;
-  if (!vehicleId) return;
+  if (!vehicleId) return null;
 
   const active = await findActiveWorkshopJob(String(vehicleId));
-  if (active) return;
+  if (active) return active.id;
 
   const wsJobId = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
   await pool.request()
@@ -155,6 +157,7 @@ async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string
         (@id, @vid, @wsName, @repair, @status, @notes,
          GETDATE(), GETDATE(), GETDATE())
     `);
+  return wsJobId;
 }
 
 export async function PATCH(request: NextRequest) {
@@ -242,11 +245,20 @@ export async function PATCH(request: NextRequest) {
         .query(`UPDATE fc_fleet_listing SET accident_repair = @val, updated_at = GETDATE() WHERE vehicle_no = @vn`);
     }
 
+    // Incident cases (status NOT NULL) follow the group write; legacy rows
+    // and a pre-M1 database are left alone. Non-blocking.
+    if (incomingSection !== undefined) {
+      await syncIncidentStatus(id, { userId: user.userId }, `Fleet Accidents group: ${incomingSection}`)
+        .catch((e) => console.error('[fleet accidents PATCH] incident status sync failed:', e));
+    }
+
     // Side effect: when an accident moves to 'In Workshop', ensure the vehicle
-    // has a workshop job so the case surfaces on /workshop. Non-blocking.
+    // has a workshop job so the case surfaces on /workshop (an incident case
+    // also records the job it went into). Non-blocking.
     if (incomingSection === 'In Workshop' && updated?.vehicle_number) {
       try {
-        await ensureAccidentWorkshopJob(pool, updated, String(id));
+        const jobId = await ensureAccidentWorkshopJob(pool, updated, String(id));
+        if (jobId) await linkIncidentWorkshopJob(id, jobId);
       } catch (err) {
         console.warn('Workshop job creation failed:', err);
       }
