@@ -66,7 +66,13 @@ describe('vehicleAccidentHold', () => {
     expect(m.calls).toHaveLength(0);
   });
 
-  it('one indexed query on the normalised plate, open incident or open legacy band only', async () => {
+  it('one query matching the plate normalised on BOTH sides (a stored "SBA 1234-A" still holds)', async () => {
+    m.rows = [TOWED];
+    await vehicleAccidentHold('sba1234a');
+    expect(m.calls[0].sql).toContain("UPPER(REPLACE(REPLACE(vehicle_number, ' ', ''), '-', '')) = @vn");
+  });
+
+  it('one query on the normalised plate, open incident or open legacy band only', async () => {
     m.rows = [TOWED];
     const hold = await vehicleAccidentHold(' sba 1234-a ');
     expect(hold).toEqual({
@@ -74,7 +80,6 @@ describe('vehicleAccidentHold', () => {
     });
     expect(m.calls).toHaveLength(1);
     expect(m.calls[0].inputs.vn).toBe('SBA1234A');
-    expect(m.calls[0].sql).toContain('vehicle_number = @vn');
     expect(m.calls[0].sql).toContain("status <> 'CLOSED'");
     expect(m.calls[0].sql).toContain('incident_no IS NULL AND section IN (@s0, @s1, @s2, @s3, @s4)');
     expect(m.calls[0].inputs.s0).toBe('Active Backlog');

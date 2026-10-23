@@ -33,9 +33,12 @@ async function surfaceOn(): Promise<boolean> {
 const noHold = (plate: string): AccidentHold => worstHold(plate, []);
 
 /**
- * The plate's worst open accident hold. One read on
- * IX_fc_accident_cases_vehicle_status: open incident cases, plus legacy rows
- * still in an open-repair band.
+ * The plate's worst open accident hold. One read: open incident cases, plus
+ * legacy rows still in an open-repair band. The plate is normalised on BOTH
+ * sides (upper-case, no spaces / hyphens), so a register row typed as
+ * "SBA 1234-A" still holds the car. That expression is not sargable — the read
+ * scans fc_accident_cases instead of seeking IX_fc_accident_cases_vehicle_status
+ * (small table; a persisted normalised-plate column would restore the seek).
  */
 export async function vehicleAccidentHold(rawPlate: string): Promise<AccidentHold> {
   const plate = normalizeVehiclePlate(rawPlate);
@@ -45,7 +48,7 @@ export async function vehicleAccidentHold(rawPlate: string): Promise<AccidentHol
   const r = await req.query<HoldRow>(`
     SELECT id, incident_no, status, severity, section
     FROM fc_accident_cases
-    WHERE vehicle_number = @vn
+    WHERE UPPER(REPLACE(REPLACE(vehicle_number, ' ', ''), '-', '')) = @vn
       AND ((incident_no IS NOT NULL AND status IS NOT NULL AND status <> 'CLOSED')
         OR (incident_no IS NULL AND section IN (${SECTION_PARAMS})))
     ORDER BY created_at DESC`);

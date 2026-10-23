@@ -64,6 +64,24 @@ describe('saveDraft', () => {
     expect(live).toBeGreaterThan(queued);
   });
 
+  it('a 503 BUSY (case locked by another write) is retried before giving up', async () => {
+    vi.useFakeTimers();
+    try {
+      m.request.mockRejectedValueOnce(new MobileApiError('The case is busy — try again', 503, 'BUSY')).mockResolvedValueOnce({ revision: 5 });
+      const pending = saveDraft(REF, FORM, { createQueued: false });
+      await vi.runAllTimersAsync();
+      expect((await pending).status).toBe('saved');
+      expect(m.request).toHaveBeenCalledTimes(2);
+      m.request.mockReset().mockRejectedValue(new MobileApiError('The case is busy — try again', 503, 'BUSY'));
+      const failing = saveDraft(REF, FORM, { createQueued: false }).catch((e: unknown) => e);
+      await vi.runAllTimersAsync();
+      expect(await failing).toBeInstanceOf(MobileApiError);
+      expect(m.request).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('retries removing the stale queued twin after a live save', async () => {
     m.request.mockResolvedValue({ revision: 4 });
     m.remove.mockRejectedValueOnce(new Error('idb busy')).mockRejectedValueOnce(new Error('idb busy')).mockResolvedValue(true);

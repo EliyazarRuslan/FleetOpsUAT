@@ -63,4 +63,9 @@ describe('toFacts', () => {
     );
     expect(f).toMatchObject({ severity: null, endedOn: null, downtimeDays: null, costs: { OD: 3.25 } });
   });
+
+  it('negative downtime (ended before it started) is no downtime at all', () => {
+    const [f] = toFacts([{ ...CASE, ended_on: '2026-09-28', downtime_days: -3 }], []);
+    expect(f.downtimeDays).toBeNull();
+  });
 });

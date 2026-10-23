@@ -51,7 +51,8 @@ export function toFacts(cases: readonly CaseRow[], costs: readonly CostRow[]): I
     driver: c.driver_name,
     startedOn: c.started_on,
     endedOn: c.ended_on,
-    downtimeDays: c.ended_on === null || c.downtime_days === null ? null : Number(c.downtime_days),
+    // Ended before it started (bad dates) = no downtime figure at all.
+    downtimeDays: c.ended_on === null || c.downtime_days === null || Number(c.downtime_days) < 0 ? null : Number(c.downtime_days),
     location: c.location,
     costs: byCase.get(c.id) ?? {},
   }));

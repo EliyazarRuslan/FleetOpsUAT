@@ -66,7 +66,7 @@ export async function vehicleAccidentSummary(rawPlate: string): Promise<VehicleA
         (SELECT COUNT(*) FROM inc) AS incidents_all,
         (SELECT COUNT(*) FROM inc WHERE started_at >= DATEADD(MONTH, -12, GETDATE())) AS incidents_12m,
         (SELECT COUNT(*) FROM fc_accident_cases WHERE vehicle_number = @plate AND incident_no IS NULL) AS legacy_cases,
-        (SELECT SUM(DATEDIFF(DAY, started_at, ended_at)) FROM inc WHERE ended_at IS NOT NULL AND started_at IS NOT NULL) AS downtime_days,
+        (SELECT SUM(DATEDIFF(DAY, started_at, ended_at)) FROM inc WHERE ended_at IS NOT NULL AND started_at IS NOT NULL AND ended_at >= started_at) AS downtime_days,
         (SELECT MAX(CASE severity WHEN 'MAJOR' THEN 2 WHEN 'MINOR' THEN 1 ELSE 0 END) FROM inc) AS worst,
         (SELECT SUM(k.amount) FROM fc_accident_costs k JOIN inc ON inc.id = k.case_id WHERE k.deleted_at IS NULL) AS repair_cost`);
   return toVehicleAccidentSummary(r.recordset[0]);

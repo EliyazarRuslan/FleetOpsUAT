@@ -47,6 +47,12 @@ describe('vehicleAccidentSummary', () => {
     expect(m.calls[0].sql).toContain('k.deleted_at IS NULL');
     expect(m.calls[0].sql).toContain("status IN ('TOWED', 'IN_WORKSHOP', 'UNDER_REPAIR', 'QC') THEN GETDATE()");
   });
+
+  it('a case that ended before it started never subtracts from the total', async () => {
+    m.rows = [{ incidents_all: 1, incidents_12m: 1, legacy_cases: 0, downtime_days: 3, worst: 1, repair_cost: null }];
+    await vehicleAccidentSummary('SBA1A');
+    expect(m.calls[0].sql).toContain('ended_at >= started_at');
+  });
 });
 
 describe('toVehicleAccidentSummary', () => {

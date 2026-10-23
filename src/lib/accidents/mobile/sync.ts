@@ -39,9 +39,9 @@ const isBrowserOffline = () => typeof navigator !== 'undefined' && navigator.onL
 /** Start a statement now or in the queue; either way the screen opens on `cr-<id>`. */
 export async function startStatement(origin: StartOrigin): Promise<{ ref: string; queued: boolean }> {
   const clientReportId = genId();
-  const out = await submitOrQueue({
+  const out = await withBusyRetry(() => submitOrQueue({
     id: createQueueId(clientReportId), url: '/api/mobile/accidents', body: { clientReportId, origin }, kind: ACCIDENT_KIND.create,
-  });
+  }));
   return { ref: `cr-${clientReportId}`, queued: out.status === 'queued' };
 }
 
@@ -87,6 +87,23 @@ export type SaveResult =
   | { status: 'queued' }
   | { status: 'conflict'; message: string };
 
+const BUSY_RETRY_MS = [400, 1200] as const;
+const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+const isBusy = (error: unknown): boolean => error instanceof MobileApiError && error.status === 503 && error.code === 'BUSY';
+
+/** A live write the server answered 503 BUSY (case row locked by another write) is retried twice before failing. */
+async function withBusyRetry<T>(send: () => Promise<T>): Promise<T> {
+  for (const wait of BUSY_RETRY_MS) {
+    try {
+      return await send();
+    } catch (error) {
+      if (!isBusy(error)) throw error;
+      await sleep(wait);
+    }
+  }
+  return send();
+}
+
 /**
  * Edit stamp for every draft save (ms, strictly increasing on this phone). The
  * server ignores a draft no newer than the newest it applied, so a queued
@@ -128,10 +145,8 @@ export async function saveDraft(ref: string, form: DraftForm, opts: { revision?:
   const sentNrics = typedNrics(form);
   markInFlight(id);
   try {
-    const out = await mobileRequest<{ revision: number }>(statementPath(ref), {
-      method: 'PATCH',
-      body: { form: patchForm(form, true), ...(opts.revision ? { expectedRevision: opts.revision } : {}), clientSeq: nextClientSeq() },
-    });
+    const body = { form: patchForm(form, true), ...(opts.revision ? { expectedRevision: opts.revision } : {}), clientSeq: nextClientSeq() };
+    const out = await withBusyRetry(() => mobileRequest<{ revision: number }>(statementPath(ref), { method: 'PATCH', body }));
     await removeStaleDraft(id);
     return { status: 'saved', revision: out.revision, sentNrics };
   } catch (error) {
@@ -163,7 +178,7 @@ async function sendFile(url: string, file: Blob, fileName: string, fields: Recor
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
   fd.append('file', file, fileName);
-  return mobileRequest<unknown>(url, { method: 'POST', formData: fd, timeoutMs: 90_000 });
+  return withBusyRetry(() => mobileRequest<unknown>(url, { method: 'POST', formData: fd, timeoutMs: 90_000 }));
 }
 
 /**
@@ -243,10 +258,10 @@ export async function signStatement(ref: string, input: SignInput): Promise<Sign
   const holder = input.policyholder ? await placeSignature(input.policyholder, token) : null;
   const body = { driver: { clientPhotoId: driver.id }, ...(holder ? { policyholder: { clientPhotoId: holder.id } } : {}) };
   const waitsFor = predecessor(ref, input.facts) ?? (!driver.landed ? driver.id : undefined);
-  const send = (queueOnly: boolean) => submitOrQueue({
+  const send = (queueOnly: boolean) => withBusyRetry(() => submitOrQueue({
     id: signQueueId(ref), url: `${statementPath(ref)}/sign`, body, kind: ACCIDENT_KIND.sign, conflictOn409: true,
     ...(queueOnly ? { forceQueue: true } : {}), ...(waitsFor ? { waitsFor } : {}),
-  });
+  }));
   const out = await send(Boolean(waitsFor) || !driver.landed || (holder !== null && !holder.landed));
   if (out.status === 'sent') return { status: 'signed' };
   if (out.status === 'conflict' && out.code !== 'SIGNATURE_PENDING') throw new Error('This statement can no longer be signed — reload it.');
@@ -256,10 +271,10 @@ export async function signStatement(ref: string, input: SignInput): Promise<Sign
 
 /** Make the PDF now, or queue it behind a queued sign (409 SIGNATURE_PENDING retries). */
 export async function generatePdf(ref: string, signQueued: boolean): Promise<'ready' | 'queued'> {
-  const send = (queueOnly: boolean) => submitOrQueue({
+  const send = (queueOnly: boolean) => withBusyRetry(() => submitOrQueue({
     id: ownerScopedKey(`accident:${ref}:pdf`), url: `${statementPath(ref)}/pdf`, body: {}, kind: ACCIDENT_KIND.pdf, conflictOn409: true,
     ...(queueOnly ? { forceQueue: true } : {}), ...(signQueued ? { waitsFor: signQueueId(ref) } : {}),
-  });
+  }));
   const out = await send(signQueued);
   if (out.status === 'sent') return 'ready';
   if (out.status === 'conflict' && out.code !== 'SIGNATURE_PENDING') throw new Error('This statement was voided — no PDF can be made.');

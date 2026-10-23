@@ -101,6 +101,15 @@ describe('downtime', () => {
     expect(averageDowntime(rows)).toBe(9);
     expect(averageDowntime([])).toBe(0);
   });
+
+  it('a repair that "ended" before it started (bad dates) is excluded, not counted as 0 days', () => {
+    const rows = downtimeRows([
+      fact({ incidentNo: 'A', endedOn: '2026-10-20', downtimeDays: 10 }),
+      fact({ incidentNo: 'X', endedOn: '2026-10-01', downtimeDays: -4 }),
+    ], OCT);
+    expect(rows.map((r) => r.incidentNo)).toEqual(['A']);
+    expect(averageDowntime(rows)).toBe(10);
+  });
 });
 
 describe('costTrend / kpis', () => {

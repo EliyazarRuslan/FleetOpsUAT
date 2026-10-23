@@ -176,14 +176,15 @@ export interface DowntimeRow {
 /** Repairs that finished (vehicle back or case cleared) and started in range. */
 export function downtimeRows(facts: readonly IncidentFact[], range: MonthRange): DowntimeRow[] {
   return facts
-    .filter((f) => inRange(f, range) && f.endedOn !== null && f.downtimeDays !== null)
+    // A repair that "ended" before it started is a data error: excluded, not averaged in as 0.
+    .filter((f) => inRange(f, range) && f.endedOn !== null && f.downtimeDays !== null && f.downtimeDays >= 0)
     .map((f) => ({
       incidentNo: f.incidentNo,
       vehicle: f.vehicle,
       severity: f.severity ?? '',
       startedOn: f.startedOn,
       endedOn: f.endedOn ?? '',
-      days: Math.max(0, f.downtimeDays ?? 0),
+      days: f.downtimeDays ?? 0,
     }))
     .sort((a, b) => b.days - a.days || a.incidentNo.localeCompare(b.incidentNo));
 }
