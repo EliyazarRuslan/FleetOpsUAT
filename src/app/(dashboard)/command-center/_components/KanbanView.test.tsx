@@ -8,7 +8,7 @@ import type { DetailingJob } from '../_lib/types';
 
 afterEach(cleanup);
 
-// jsdom has no ResizeObserver; the board's sticky scrollbar measures with one.
+// jsdom has no ResizeObserver; the board's proxy scrollbar measures with one.
 vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 
 const LIVE = [
@@ -42,8 +42,10 @@ describe('Board capacity = Table capacity', () => {
     const bars = screen.getAllByRole('progressbar').map((b) => b.getAttribute('aria-label'));
     expect(bars).toEqual(['0 of 15 booked', '0 of 15 booked', '2 of 15 booked']);
     expect(screen.getByText('Open breakdown cases')).toBeTruthy();
-    // Sideways scrollbar pinned under the board, not only at the bottom of the page.
-    expect(document.querySelector('[aria-label="Scroll the board sideways"]')).toBeTruthy();
+    // The bar must stay below the lanes rather than floating over their cards.
+    const scrollbar = document.querySelector('[aria-label="Scroll the board sideways"]')!;
+    expect(scrollbar.classList.contains("sticky")).toBe(false);
+    expect(scrollbar.classList.contains("relative")).toBe(true);
   });
 
   it('breakdown cards drop the planner boilerplate prefix', () => {
