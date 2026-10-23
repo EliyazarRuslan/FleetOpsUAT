@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentInputSchema, caseCreateSchema, statusChangeSchema, voidReportSchema } from './schemas';
+import {
+  attachmentInputSchema, caseCreateSchema, reportCreateSchema, revealRequestSchema, statusChangeSchema, voidReportSchema,
+} from './schemas';
 
 describe('caseCreateSchema', () => {
   it('normalises the plate and accepts the optional links', () => {
@@ -43,5 +45,23 @@ describe('voidReportSchema', () => {
   it('requires a reason', () => {
     expect(voidReportSchema.safeParse({ reason: '  ' }).success).toBe(false);
     expect(voidReportSchema.parse({ reason: 'Duplicate' }).reason).toBe('Duplicate');
+  });
+});
+
+describe('reportCreateSchema', () => {
+  it('needs a case or a vehicle', () => {
+    expect(reportCreateSchema.safeParse({}).success).toBe(false);
+    expect(reportCreateSchema.safeParse({ caseId: 'a1' }).success).toBe(true);
+    expect(reportCreateSchema.parse({ vehicleNo: 'sba1234a' }).vehicleNo).toBe('SBA1234A');
+    expect(reportCreateSchema.safeParse({ form: { accident: { vehicleNo: 'SBA1234A' } } }).success).toBe(true);
+  });
+});
+
+describe('revealRequestSchema', () => {
+  it('names the person and needs a reason', () => {
+    expect(revealRequestSchema.safeParse({ target: { who: 'driver' }, reason: 'Insurer asked' }).success).toBe(true);
+    expect(revealRequestSchema.safeParse({ target: { who: 'thirdParty', id: 't1' }, reason: 'x' }).success).toBe(true);
+    expect(revealRequestSchema.safeParse({ target: { who: 'thirdParty' }, reason: 'x' }).success).toBe(false);
+    expect(revealRequestSchema.safeParse({ target: { who: 'driver' }, reason: ' ' }).success).toBe(false);
   });
 });

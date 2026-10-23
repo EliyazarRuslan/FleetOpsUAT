@@ -4,7 +4,8 @@
  * cost lines in ./costs.ts.
  */
 import { z } from 'zod';
-import { httpsUrl, isoDateTime, plate, uploadUrl } from './sasFields';
+import { httpsUrl, isoDateTime, personId, plate, uploadUrl } from './sasFields';
+import { sasDraftSchema } from './sasForm';
 import { ACCIDENT_STATUSES, ATTACHMENT_KINDS, SEVERITIES } from './vocabulary';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional();
@@ -41,3 +42,41 @@ export const attachmentInputSchema = z.strictObject({
 export type AttachmentInput = z.infer<typeof attachmentInputSchema>;
 
 export const voidReportSchema = z.strictObject({ reason: z.string().trim().min(1).max(500) });
+
+const gps = z.strictObject({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
+
+/**
+ * Start a statement: on an existing incident case, or by plate (attaches to
+ * the plate's open incident case, else opens one). `clientReportId` makes a
+ * mobile retry return the same draft.
+ */
+export const reportCreateSchema = z.strictObject({
+  caseId: optionalText(100),
+  vehicleNo: plate.optional(),
+  clientReportId: optionalText(100),
+  form: sasDraftSchema.optional(),
+  gps: gps.optional(),
+}).refine(
+  (r) => !!(r.caseId || r.vehicleNo || r.form?.accident?.vehicleNo),
+  'Pick the case or the vehicle',
+);
+export type ReportCreateInput = z.input<typeof reportCreateSchema>;
+
+export const reportUpdateSchema = z.strictObject({
+  form: sasDraftSchema,
+  expectedRevision: z.number().int().min(1).optional(),
+  gps: gps.optional(),
+});
+export type ReportUpdateInput = z.input<typeof reportUpdateSchema>;
+
+/** Whose NRIC an audited reveal opens. */
+export const revealTargetSchema = z.discriminatedUnion('who', [
+  z.strictObject({ who: z.literal('driver') }),
+  z.strictObject({ who: z.enum(['thirdParty', 'passenger', 'injured']), id: personId }),
+]);
+
+export const revealRequestSchema = z.strictObject({
+  target: revealTargetSchema,
+  reason: z.string().trim().min(1).max(500),
+});
+export type RevealRequest = z.input<typeof revealRequestSchema>;

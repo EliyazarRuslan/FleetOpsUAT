@@ -28,7 +28,7 @@ export const plate = z.string().max(20).transform(normalizeVehiclePlate)
 export const personId = z.string().trim().min(1).max(64);
 
 export type Need<M extends SasMode, T extends z.ZodType> = M extends 'sign' ? T : z.ZodOptional<T>;
-type Blankable<T extends z.ZodType> = z.ZodOptional<z.ZodUnion<[z.ZodLiteral<''>, T]>>;
+type Blankable<T extends z.ZodType> = z.ZodOptional<z.ZodUnion<readonly [z.ZodLiteral<''>, T]>>;
 
 /** Required when signing; optional in a draft. */
 export function need<M extends SasMode, T extends z.ZodType>(mode: M, schema: T): Need<M, T> {
@@ -41,7 +41,7 @@ export function str<M extends SasMode, T extends z.ZodType<string>>(mode: M, sch
 }
 
 /** Optional in both modes, blank allowed. */
-export function optional(schema: z.ZodType<string>) {
+export function optional<T extends z.ZodType<string, string>>(schema: T): Blankable<T> {
   return z.union([z.literal(''), schema]).optional();
 }
 
@@ -52,7 +52,10 @@ export const text = (max: number) => z.string().trim().min(1).max(max);
  * signing requires a valid checksum when `required`, else blank or valid.
  * The server encrypts it before storage and only ever returns it masked.
  */
-export function nricField(mode: SasMode, required: boolean) {
+type Nric = z.ZodType<string, string>;
+export function nricField<M extends SasMode>(mode: M, required: true): M extends 'sign' ? Nric : z.ZodOptional<Nric>;
+export function nricField(mode: SasMode, required: false): z.ZodOptional<Nric>;
+export function nricField(mode: SasMode, required: boolean): Nric | z.ZodOptional<Nric> {
   const typed = z.string().max(20).transform(normalizeNric);
   if (mode === 'draft') return typed.pipe(z.string().regex(/^[A-Z0-9]{0,9}$/, 'Letters and digits only')).optional();
   const valid = typed.refine((v) => (!required && v === '') || isValidNric(v), 'Enter a valid NRIC / FIN');
