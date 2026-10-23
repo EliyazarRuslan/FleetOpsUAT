@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   resolveVehicle: vi.fn(),
   suggestVehicles: vi.fn(),
   sourcesFor: vi.fn(),
+  accidentSummary: vi.fn(async (): Promise<unknown> => null),
 }));
 
 vi.mock('./vehicle', () => ({
@@ -19,6 +20,7 @@ vi.mock('./vehicle', () => ({
   suggestVehicles: m.suggestVehicles,
 }));
 vi.mock('./sources', () => ({ sourcesFor: m.sourcesFor }));
+vi.mock('@/server/accidents/vehicleSummary', () => ({ vehicleAccidentSummary: m.accidentSummary }));
 
 import {
   EXPORT_EVENT_CAP, getVehicleHistory, getVehicleHistoryExport, getVehicleHistorySummary,
@@ -322,5 +324,28 @@ describe('getVehicleHistorySummary', () => {
 
     expect(summary.totalEvents).toBe(0);
     expect(summary.firstEventAt).toBeNull();
+  });
+
+  it('adds no accident block while accident management is off', async () => {
+    m.sourcesFor.mockReturnValue([stubSource('job', [])]);
+    const summary = await getVehicleHistorySummary('SGX1234A');
+    expect(summary).not.toHaveProperty('accidents');
+    expect(m.accidentSummary).toHaveBeenCalledWith('SGX1234A');
+  });
+
+  it('carries the accident block when there is one', async () => {
+    const block = { incidents12m: 1, incidentsAll: 2, legacyCases: 0, downtimeDays: 9, repairCost: 800, worstSeverity: 'MAJOR' };
+    m.accidentSummary.mockResolvedValueOnce(block);
+    m.sourcesFor.mockReturnValue([stubSource('job', [])]);
+    expect((await getVehicleHistorySummary('SGX1234A')).accidents).toEqual(block);
+  });
+
+  it('a failed accident block is logged and dropped, the summary still answers', async () => {
+    m.accidentSummary.mockRejectedValueOnce(new Error('timeout'));
+    m.sourcesFor.mockReturnValue([stubSource('job', [ev('j1', 1)])]);
+    const summary = await getVehicleHistorySummary('SGX1234A');
+    expect(summary.totalEvents).toBe(1);
+    expect(summary).not.toHaveProperty('accidents');
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('accident summary failed'), expect.any(Error));
   });
 });
