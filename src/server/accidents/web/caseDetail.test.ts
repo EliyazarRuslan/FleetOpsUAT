@@ -35,9 +35,9 @@ describe('updateIncidentCase', () => {
     const changed = await updateIncidentCase('c1', { insurer: 'NTUC', claimStatus: 'SUBMITTED', surveyorAt: '2026-10-22T09:30' }, ACTOR);
     expect(changed).toEqual(['surveyorAt', 'claimStatus']);
     const update = callsMatching(/UPDATE fc_accident_cases SET/)[0];
-    expect(update.sql).toContain('surveyor_at = @surveyorAt, claim_status = @claimStatus, updated_at = GETDATE()');
+    expect(update.sql).toContain('surveyor_at = CONVERT(DATETIME2, @surveyorAt, 126), claim_status = @claimStatus, updated_at = GETDATE()');
     expect(update.sql).not.toContain('insurer');
-    expect(update.inputs.surveyorAt).toEqual(new Date('2026-10-22T01:30:00.000Z'));
+    expect(update.inputs.surveyorAt).toBe('2026-10-22T09:30:00.000'); // SGT wall time, whatever the process TZ
     const events = callsMatching(/INSERT INTO fc_accident_events/).map((c) => c.inputs);
     expect(events).toEqual([
       expect.objectContaining({ kind: 'FIELD', from_value: null, to_value: '2026-10-22T01:30:00.000Z', note: 'Surveyor', actor_user_id: 7 }),

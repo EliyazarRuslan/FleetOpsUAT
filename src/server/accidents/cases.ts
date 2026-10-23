@@ -11,6 +11,7 @@ import {
 import { AccidentError } from './errors';
 import { recordEvent } from './events';
 import { allocateIncidentNo } from './incidentNo';
+import { sgWallSql, sgWallTime } from './sqlTime';
 import { inAccidentTransaction, newId, requireAccidentSchema, type Actor, type Exec } from './txn';
 
 const SGT_PARTS = new Intl.DateTimeFormat('en-GB', {
@@ -41,7 +42,7 @@ export async function insertCase(exec: Exec, input: CaseCreateInput, actor: Acto
     .input('incident_no', sql.NVarChar(20), incidentNo)
     .input('status', sql.NVarChar(20), 'REPORTED')
     .input('severity', sql.NVarChar(10), input.severity ?? null)
-    .input('accident_at', sql.DateTime2, input.accidentAt ? new Date(input.accidentAt) : null)
+    .input('accident_at', sql.VarChar(30), input.accidentAt ? sgWallTime(new Date(input.accidentAt)) : null)
     .input('doa', sql.NVarChar(100), input.accidentAt ? registerDateText(input.accidentAt) : null)
     .input('agreement', sql.NVarChar(50), input.rentalAgreementNo || null)
     .input('driver', sql.NVarChar(200), input.driverName || null)
@@ -53,7 +54,7 @@ export async function insertCase(exec: Exec, input: CaseCreateInput, actor: Acto
         id, vehicle_id, vehicle_number, section, incident_no, status, severity, accident_at, notified_at,
         date_of_accident, rental_agreement_no, driver_name, customer_id, description, remarks
       ) VALUES (
-        @id, @vid, @veh, @section, @incident_no, @status, @severity, @accident_at, GETDATE(),
+        @id, @vid, @veh, @section, @incident_no, @status, @severity, ${sgWallSql('accident_at')}, GETDATE(),
         @doa, @agreement, @driver, @customer_id, @descr, @remarks
       )`);
   await recordEvent(exec, id, { kind: 'STATUS', from: null, to: 'REPORTED', note: `Case opened ${incidentNo}` }, actor);

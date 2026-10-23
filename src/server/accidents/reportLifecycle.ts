@@ -18,6 +18,7 @@ import { readUploadByAppUrl } from '@/server/sharepoint/store';
 import { AccidentError } from './errors';
 import { recordEvent } from './events';
 import { openForm, revealTarget } from './reportCodec';
+import { DB_NOW_SQL, sgIsoFromWall, sgWallSql, sgWallTime } from './sqlTime';
 import { decodeRow, formDigest, lockReport, type ReportRow, type SignatureEntry, type SignatureEnvelope } from './reports';
 import { inAccidentTransaction, requireAccidentSchema, type Actor, type Exec } from './txn';
 
@@ -78,14 +79,20 @@ async function assertSignaturesUnused(exec: Exec, reportId: string, input: SignR
   }
 }
 
+/** GETDATE() as SGT wall-time text; the app clock (pinned to SGT) only if the DB gives none back. */
+async function dbNow(exec: Exec): Promise<string> {
+  const r = await exec().query<{ now: string | null }>(DB_NOW_SQL);
+  return r.recordset[0]?.now ?? sgWallTime(new Date());
+}
+
 async function stampCase(exec: Exec, caseId: string, form: ReturnType<typeof signedForm>): Promise<void> {
   await exec()
     .input('case_id', sql.NVarChar(100), caseId)
-    .input('accident_at', sql.DateTime2, new Date(form.accident.occurredAt))
+    .input('accident_at', sql.VarChar(30), sgWallTime(new Date(form.accident.occurredAt)))
     .input('driver_name', sql.NVarChar(200), form.driver.name)
     .query(`
       UPDATE fc_accident_cases SET report_filed_at = COALESCE(report_filed_at, GETDATE()),
-        accident_at = COALESCE(accident_at, @accident_at), driver_name = COALESCE(driver_name, @driver_name),
+        accident_at = COALESCE(accident_at, ${sgWallSql('accident_at')}), driver_name = COALESCE(driver_name, @driver_name),
         updated_at = GETDATE()
       WHERE id = @case_id`);
 }
@@ -101,11 +108,14 @@ export async function signReport(
     if (row.status !== 'DRAFT') throw new AccidentError('NOT_DRAFT', 'Only a draft statement can be signed');
     const form = signedForm(row);
     await assertSignaturesUnused(exec, reportId, input);
-    const signedAt = new Date().toISOString();
+    // One time base: the DB clock (SGT wall) for signed_at AND the envelope.
+    const now = await dbNow(exec);
+    const signedAt = sgIsoFromWall(now);
     await exec()
       .input('id', sql.NVarChar(100), reportId)
+      .input('signed_at', sql.VarChar(30), now)
       .input('signatures', sql.NVarChar(sql.MAX), JSON.stringify(envelope(row, input, actor, signedAt)))
-      .query(`UPDATE fc_accident_reports SET status = 'SIGNED', signed_at = GETDATE(), signatures = @signatures,
+      .query(`UPDATE fc_accident_reports SET status = 'SIGNED', signed_at = ${sgWallSql('signed_at')}, signatures = @signatures,
         revision = revision + 1, updated_at = GETDATE() WHERE id = @id`);
     await stampCase(exec, row.case_id, form);
     await recordEvent(exec, row.case_id, { kind: 'REPORT', from: 'DRAFT', to: 'SIGNED', note: `Witnessed by ${input.witness.name}` }, actor);

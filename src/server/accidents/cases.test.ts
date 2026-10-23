@@ -52,6 +52,13 @@ describe('createCase', () => {
     expect(callsMatching(INSERT_CASE)[0].inputs.doa).toBe('22/10/2026 0815HRS');
   });
 
+  it('pins accident_at to Singapore wall time regardless of the process TZ (M5)', async () => {
+    await createCase({ vehicleNo: 'SBA1234A', accidentAt: '2026-10-22T00:15:00Z' }, actor);
+    const ins = callsMatching(INSERT_CASE)[0];
+    expect(ins.inputs.accident_at).toBe('2026-10-22T08:15:00.000');
+    expect(ins.sql).toContain('CONVERT(DATETIME2, @accident_at, 126)');
+  });
+
   it('a failed insert rolls the counter back with it (no gap)', async () => {
     onSql(INSERT_CASE, sqlError(2627));
     await expect(createCase({ vehicleNo: 'SBA1234A' }, actor)).rejects.toThrow();

@@ -3,10 +3,11 @@
 // go through the casePatch table (constant column names, bound values), run
 // in one transaction with a FIELD event per changed field (old → new).
 import { getReadPool, sql } from '@/lib/db';
-import { casePatchSchema, datetimeValue, patchEntries, type CaseFieldDef, type CasePatch } from '@/lib/accidents/casePatch';
+import { casePatchSchema, datetimeValue, patchEntries, type CaseFieldDef, type CasePatch, type PatchEntry } from '@/lib/accidents/casePatch';
 import type { IncidentCaseDto } from '@/lib/accidents/web/types';
 import { AccidentError } from '../errors';
 import { recordEvent } from '../events';
+import { sgWallSql, sgWallTime } from '../sqlTime';
 import { inAccidentTransaction, requireAccidentSchema, type Actor, type Exec } from '../txn';
 
 const notFound = () => new AccidentError('NOT_FOUND', 'Accident case not found');
@@ -81,10 +82,19 @@ export async function incidentHeader(caseId: string): Promise<{ incidentNo: stri
   return { incidentNo: row.incident_no, vehicleNo: row.vehicle_number };
 }
 
+const isTime = (def: CaseFieldDef): boolean => def.kind === 'datetime' || def.kind === 'date';
+
 function bindType(def: CaseFieldDef) {
-  if (def.kind === 'datetime' || def.kind === 'date') return sql.DateTime2;
-  return sql.NVarChar(def.max ?? 20);
+  return isTime(def) ? sql.VarChar(30) : sql.NVarChar(def.max ?? 20);
 }
+
+/** What is bound: dates / times as Singapore wall-time text (CONVERTed in SQL), whatever the process TZ. */
+function sqlValue(def: CaseFieldDef, value: string | null): unknown {
+  const v = bindValue(def, value);
+  return v instanceof Date ? sgWallTime(v) : v;
+}
+
+const setClause = (e: PatchEntry): string => `${e.def.column} = ${isTime(e.def) ? sgWallSql(e.key) : `@${e.key}`}`;
 
 function bindValue(def: CaseFieldDef, value: string | null): unknown {
   if (value === null) return null;
@@ -127,8 +137,8 @@ export async function updateIncidentCase(caseId: string, raw: unknown, actor: Ac
     if (changed.length === 0) return [];
     if (changed.some((e) => e.key === 'reportFiledAt' && e.value !== null)) await assertFiledStatement(exec, caseId);
     const req = exec().input('id', sql.NVarChar(100), caseId);
-    for (const e of changed) req.input(e.key, bindType(e.def), bindValue(e.def, e.value));
-    await req.query(`UPDATE fc_accident_cases SET ${changed.map((e) => `${e.def.column} = @${e.key}`).join(', ')}, updated_at = GETDATE() WHERE id = @id`);
+    for (const e of changed) req.input(e.key, bindType(e.def), sqlValue(e.def, e.value));
+    await req.query(`UPDATE fc_accident_cases SET ${changed.map(setClause).join(', ')}, updated_at = GETDATE() WHERE id = @id`);
     for (const e of changed) {
       await recordEvent(exec, caseId, { kind: 'FIELD', from: e.from, to: e.to, note: e.def.label }, actor);
     }

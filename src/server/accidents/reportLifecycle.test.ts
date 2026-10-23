@@ -40,6 +40,20 @@ beforeEach(() => {
 });
 
 describe('signReport', () => {
+  it('signedAt comes from the DB clock (SGT wall time, explicit +08:00) and accident_at is pinned to SGT (M5)', async () => {
+    onSql(LOCK, [row()]);
+    onSql(/CONVERT\(varchar\(23\), GETDATE\(\), 126\)/, [{ now: '2026-10-23T09:00:01.250' }]);
+    const out = await signReport('r1', { driver: sig, witness: { name: 'CCR Ahmad' } }, { mobileUserId: 'mu-1' }, { readUpload });
+    expect(out.signedAt).toBe('2026-10-23T09:00:01.250+08:00');
+    const upd = callsMatching(/UPDATE fc_accident_reports SET status = 'SIGNED'/)[0];
+    expect(upd.sql).toContain('signed_at = CONVERT(DATETIME2, @signed_at, 126)');
+    expect(upd.inputs.signed_at).toBe('2026-10-23T09:00:01.250');
+    expect(JSON.parse(String(upd.inputs.signatures)).entries[0].signedAt).toBe('2026-10-23T09:00:01.250+08:00');
+    const kase = callsMatching(/UPDATE fc_accident_cases SET report_filed_at = COALESCE/)[0];
+    expect(kase.sql).toContain('CONVERT(DATETIME2, @accident_at, 126)');
+    expect(kase.inputs.accident_at).toBe('2026-10-22T08:15:00.000');
+  });
+
   it('validates strictly, verifies signature bytes, locks the statement and stamps the case', async () => {
     onSql(LOCK, [row()]);
     await signReport('r1', { driver: sig, witness: { name: 'CCR Ahmad' } }, { mobileUserId: 'mu-1' }, { readUpload });
