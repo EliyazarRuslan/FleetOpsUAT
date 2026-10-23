@@ -59,7 +59,7 @@ vi.mock('@/server/accidents/bookingHold', async (importOriginal) => {
   return {
     ...actual,
     guardBooking: vi.fn(actual.guardBooking),
-    recordBookingOverride: vi.fn(async () => {}),
+    recordBookingOverride: vi.fn(async () => null),
   };
 });
 vi.mock('@/server/accidents/jobReplacementGuard', async (importOriginal) => {
@@ -154,6 +154,16 @@ describe('POST /api/detailing — accident booking guard', () => {
     expect(body.accidentHold).toEqual(WARN_HOLD);
     expect(recordBookingOverride).toHaveBeenCalledWith(guard, USER, { where: 'Command Center job', ref: body.data.id });
   });
+
+  it('an override whose audit cannot be written fails the create before the INSERT', async () => {
+    const pool = HAPPY();
+    m.getPool.mockResolvedValue(pool);
+    vi.mocked(guardBooking).mockResolvedValueOnce({ ok: true, hold: WARN_HOLD, override: { reason: 'Manager approved, minor dent', holds: [WARN_HOLD] } });
+    vi.mocked(recordBookingOverride).mockResolvedValueOnce(NextResponse.json({ success: false, code: 'OVERRIDE_AUDIT_FAILED' }, { status: 503 }));
+    const res = await POST(postReq({ date: '2099-01-01', timeSlot: 'OPEN_RENTAL', vehicleNumber: 'SBA1234X' }));
+    expect(res.status).toBe(503);
+    expect(pool.queries.some((q) => q.includes('INSERT INTO fc_detailing_jobs'))).toBe(false);
+  });
 });
 
 const patchReq = (body: unknown) => new NextRequest('http://localhost/api/detailing', {
@@ -211,5 +221,16 @@ describe('PATCH /api/detailing — replacement plate typed onto a job', () => {
     const res = await PATCH(patchReq({ id: 'job-1', replacementVehicle: 'SNEW2B' }));
     expect((await res.json()).accidentHold).toEqual(guard.hold);
     expect(recordBookingOverride).toHaveBeenCalledWith(guard, USER, { where: 'Command Center job (replacement plate)', ref: 'job-1' });
+  });
+
+  it('an override whose audit cannot be written fails the PATCH before the UPDATE', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    const hold = { ...WARN_HOLD, plate: 'SNEW2B' };
+    vi.mocked(guardReplacementPlateChange).mockResolvedValueOnce({ ok: true, hold, override: { reason: 'Manager approved, minor dent', holds: [hold] } });
+    vi.mocked(recordBookingOverride).mockResolvedValueOnce(NextResponse.json({ success: false, code: 'OVERRIDE_AUDIT_FAILED' }, { status: 503 }));
+    const res = await PATCH(patchReq({ id: 'job-1', replacementVehicle: 'SNEW2B' }));
+    expect(res.status).toBe(503);
+    expect(pool.queries.some((q) => q.includes('UPDATE fc_detailing_jobs'))).toBe(false);
   });
 });

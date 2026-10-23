@@ -18,7 +18,7 @@ vi.mock('@/server/voucherIssue', () => ({ issueVoucher: vi.fn() }));
 vi.mock('@/server/audit', () => ({ logActionAudit: vi.fn(async () => {}) }));
 vi.mock('@/server/accidents/bookingHold', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/server/accidents/bookingHold')>();
-  return { ...actual, guardBooking: vi.fn(actual.guardBooking), recordBookingOverride: vi.fn(async () => {}) };
+  return { ...actual, guardBooking: vi.fn(actual.guardBooking), recordBookingOverride: vi.fn(async () => null) };
 });
 
 import { guardBooking, recordBookingOverride } from '@/server/accidents/bookingHold';
@@ -63,12 +63,22 @@ describe('POST /api/rentals/check-out — accident booking guard', () => {
     expect(m.changeVehicleStatus).not.toHaveBeenCalled();
   });
 
-  it('WARN / override: checks out, reports the hold, audits with the event id', async () => {
+  it('WARN / override: audits BEFORE the hand-out is recorded, then checks out and reports the hold', async () => {
     const guard = { ok: true as const, hold: HOLD, override: null };
     vi.mocked(guardBooking).mockResolvedValueOnce(guard);
-    const res = await checkOut(post('check-out', { vehicleNumber: 'SBB2B' }));
+    const res = await checkOut(post('check-out', { vehicleNumber: 'SBB2B', bookingId: 'BK-9' }));
     expect((await res.json()).accidentHold).toEqual(HOLD);
-    expect(recordBookingOverride).toHaveBeenCalledWith(guard, USER, { where: 'Rental check-out', ref: 'event 41' });
+    expect(recordBookingOverride).toHaveBeenCalledWith(guard, USER, { where: 'Rental check-out', ref: 'booking BK-9' });
+    expect(vi.mocked(recordBookingOverride).mock.invocationCallOrder[0]).toBeLessThan(m.recordRentalEvent.mock.invocationCallOrder[0]);
+  });
+
+  it('an override whose audit cannot be written fails the check-out before any write', async () => {
+    vi.mocked(guardBooking).mockResolvedValueOnce({ ok: true, hold: HOLD, override: { reason: 'Manager approved, minor dent', holds: [HOLD] } });
+    vi.mocked(recordBookingOverride).mockResolvedValueOnce(NextResponse.json({ success: false, code: 'OVERRIDE_AUDIT_FAILED' }, { status: 503 }));
+    const res = await checkOut(post('check-out', { vehicleNumber: 'SBB2B' }));
+    expect(res.status).toBe(503);
+    expect(m.recordRentalEvent).not.toHaveBeenCalled();
+    expect(m.changeVehicleStatus).not.toHaveBeenCalled();
   });
 });
 
@@ -102,5 +112,13 @@ describe('POST /api/rentals/exchange — accident booking guard', () => {
     const json = await res.json();
     expect(json.accidentHold).toEqual(HOLD);
     expect(recordBookingOverride).toHaveBeenCalledWith(guard, USER, { where: 'Rental exchange', ref: json.data.exchangeRef });
+    expect(vi.mocked(recordBookingOverride).mock.invocationCallOrder[0]).toBeLessThan(m.recordRentalEvent.mock.invocationCallOrder[0]);
+  });
+
+  it('an override whose audit cannot be written fails the exchange before either event', async () => {
+    vi.mocked(guardBooking).mockResolvedValueOnce({ ok: true, hold: HOLD, override: { reason: 'Manager approved, minor dent', holds: [HOLD] } });
+    vi.mocked(recordBookingOverride).mockResolvedValueOnce(NextResponse.json({ success: false, code: 'OVERRIDE_AUDIT_FAILED' }, { status: 503 }));
+    expect((await exchange(post('exchange', body))).status).toBe(503);
+    expect(m.recordRentalEvent).not.toHaveBeenCalled();
   });
 });

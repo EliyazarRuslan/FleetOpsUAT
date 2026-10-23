@@ -69,7 +69,7 @@ vi.mock('@/server/detailing/rentalState', () => ({
 
 vi.mock('@/server/accidents/bookingHold', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/server/accidents/bookingHold')>();
-  return { ...actual, guardBooking: vi.fn(actual.guardBooking), recordBookingOverride: vi.fn(async () => {}) };
+  return { ...actual, guardBooking: vi.fn(actual.guardBooking), recordBookingOverride: vi.fn(async () => null) };
 });
 
 import { NextResponse } from 'next/server';
@@ -155,5 +155,15 @@ describe('PATCH /api/fleet/replacements — accident booking guard', () => {
     const res = await PATCH(patchReq({ id: 'p1', replacementFor: 'SGB2B' }));
     expect((await res.json()).accidentHold).toEqual(HOLD);
     expect(recordBookingOverride).toHaveBeenCalledWith(guard, USER, { where: 'Replacement assign (pool)', ref: 'cover for SGB2B' });
+  });
+
+  it('an override whose audit cannot be written fails the assign before any write', async () => {
+    const pool = makePool([[{ vehicle: 'SGZ9Z' }], [], [{ vehicle: 'SGZ9Z' }], []]);
+    m.getPool.mockResolvedValue(pool);
+    vi.mocked(guardBooking).mockResolvedValueOnce({ ok: true as const, hold: HOLD, override: { reason: 'Manager approved, minor dent', holds: [HOLD] } });
+    vi.mocked(recordBookingOverride).mockResolvedValueOnce(NextResponse.json({ success: false, code: 'OVERRIDE_AUDIT_FAILED' }, { status: 503 }));
+    expect((await PATCH(patchReq({ id: 'p1', replacementFor: 'SGB2B' }))).status).toBe(503);
+    expect(sqlsOf(pool).some((q) => /UPDATE/.test(q))).toBe(false);
+    expect(chain.recordAssignment).not.toHaveBeenCalled();
   });
 });

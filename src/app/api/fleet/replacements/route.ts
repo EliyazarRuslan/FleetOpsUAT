@@ -374,6 +374,10 @@ export async function PATCH(request: NextRequest) {
       const otherRoots = selfOpen.map((o) => o.rootVehicle);
       const mode: 'swap' | 'extend' | 'none' = otherRoots.length > 0 ? (coverMode ?? 'extend') : 'none';
 
+      // An override is audited before the first write of the assign (every mode).
+      const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Replacement assign (pool)', ref: `cover for ${root}` });
+      if (overrideAuditFailed) return overrideAuditFailed;
+
       if (mode === 'swap' && self) {
         await closeCoverEvents(pool, self, otherRoots, actorName, typeof releasedStatus === 'string' ? releasedStatus : null);
       }
@@ -416,7 +420,6 @@ export async function PATCH(request: NextRequest) {
       setClauses.push('updated_at = GETDATE()');
       await req.query(`UPDATE fc_replacement_pool SET ${setClauses.join(', ')} WHERE id = @id`);
     }
-    if (chainHop) await recordBookingOverride(holdGuard, user, { where: 'Replacement assign (pool)', ref: `cover for ${chainHop.root}` });
 
     // Audit log — best-effort, non-blocking.
     logPatchAudit(

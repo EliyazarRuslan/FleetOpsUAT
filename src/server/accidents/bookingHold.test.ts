@@ -28,6 +28,7 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('./schema', () => ({ hasAccidentManagementSchema: m.hasSchema }));
 vi.mock('./events', () => ({ recordEvent: m.recordEvent }));
+vi.mock('./txn', () => ({ inAccidentTransaction: (work: (exec: () => unknown) => Promise<unknown>) => work(() => pool.request()) }));
 vi.mock('@/server/accessControl', () => ({ requirePrincipalAction: m.requirePrincipalAction }));
 vi.mock('@/lib/auth', () => ({ AuthError: class AuthError extends Error { constructor(msg: string, public status = 403) { super(msg); } } }));
 
@@ -165,7 +166,7 @@ describe('recordBookingOverride', () => {
     m.rows = [TOWED];
     const g = await guardBooking(USER, ['SBA1234A'], { reason: 'Customer accepted the dent, drivable' });
     if (!g.ok) throw new Error('expected ok');
-    await recordBookingOverride(g, USER, { where: 'Rental check-out', ref: 'event 42' });
+    expect(await recordBookingOverride(g, USER, { where: 'Rental check-out', ref: 'event 42' })).toBeNull();
     expect(m.recordEvent).toHaveBeenCalledTimes(1);
     const [, caseId, event, actor] = m.recordEvent.mock.calls[0];
     expect(caseId).toBe('c1');
@@ -185,13 +186,15 @@ describe('recordBookingOverride', () => {
     expect(m.recordEvent).not.toHaveBeenCalled();
   });
 
-  it('a failed audit write is logged, never thrown (the booking already happened)', async () => {
+  it('a failed audit write fails the booking: 503 for the caller to return BEFORE it writes anything', async () => {
     m.rows = [TOWED];
     m.recordEvent.mockRejectedValue(new Error('db down'));
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const g = await guardBooking(USER, ['SBA1234A'], { reason: 'Customer accepted the dent, drivable' });
     if (!g.ok) throw new Error('expected ok');
-    await expect(recordBookingOverride(g, USER, { where: 'x' })).resolves.toBeUndefined();
+    const res = await recordBookingOverride(g, USER, { where: 'x' });
+    expect(res?.status).toBe(503);
+    expect((await res?.json()).code).toBe('OVERRIDE_AUDIT_FAILED');
     expect(spy).toHaveBeenCalledWith(expect.stringContaining('BOOKING_OVERRIDE'), expect.any(Error));
     spy.mockRestore();
   });

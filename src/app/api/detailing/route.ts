@@ -926,8 +926,9 @@ export async function PATCH(request: NextRequest) {
       if (row) preMove = { date: row.d, slot: row.time_slot ?? null };
     }
 
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Command Center job (replacement plate)', ref: id });
+    if (overrideAuditFailed) return overrideAuditFailed;
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
-    await recordBookingOverride(holdGuard, user, { where: 'Command Center job (replacement plate)', ref: id });
 
     // Completing from the web closes the replicated breakdown case too —
     // breakdown_cases is what the mobile Recoveries pool reads, so without
@@ -1364,8 +1365,9 @@ export async function POST(request: NextRequest) {
       req.input('rdec', sql.NVarChar, replacementDecision);
     }
 
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Command Center job', ref: id });
+    if (overrideAuditFailed) return overrideAuditFailed;
     await req.query(`INSERT INTO fc_detailing_jobs (${columns.join(', ')}) VALUES (${values.join(', ')})`);
-    await recordBookingOverride(holdGuard, user, { where: 'Command Center job', ref: id });
 
     // First History entry — who created the job, from the system login.
     // Best-effort: a missing history row must never fail the create.

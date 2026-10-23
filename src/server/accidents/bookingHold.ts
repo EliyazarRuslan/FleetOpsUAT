@@ -1,10 +1,11 @@
 // Booking guard (spec 2026-10-23 §6): may this vehicle be dispatched while it
-// has an open accident case? Every hooked endpoint calls guardBooking() before
-// its first write and recordBookingOverride() after it. Flag off (or no
-// schema) = no read, no hold, no change to the endpoint's behaviour or body.
+// has an open accident case? Every hooked endpoint calls guardBooking() and
+// then recordBookingOverride() BEFORE its first write — an override that
+// cannot be audited is a failed booking. Flag off (or no schema) = no read,
+// no hold, no change to the endpoint's behaviour or body.
 import { NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
-import { getPool, getReadPool, sql } from '@/lib/db';
+import { getReadPool, sql } from '@/lib/db';
 import { accidentSasEnabled } from '@/lib/accidents/flag';
 import {
   ACCIDENT_HOLD_CODE, LEGACY_OPEN_SECTIONS, holdOverrideSchema, worstHold, worstOf, type AccidentHold, type HoldRow,
@@ -16,6 +17,7 @@ import { requirePrincipalAction } from '@/server/accessControl';
 import type { AuthUser, Role } from '@/types/auth';
 import { recordEvent } from './events';
 import { hasAccidentManagementSchema } from './schema';
+import { inAccidentTransaction } from './txn';
 
 const OVERRIDE_ACTION = 'override-hold';
 const OVERRIDE_LEGACY_ROLES: Role[] = [
@@ -144,25 +146,33 @@ export interface OverrideContext {
 }
 
 /**
- * Audit an override (BOOKING_OVERRIDE on every blocked case). None of the
- * hooked endpoints writes in a transaction, so this runs right after the
- * booking succeeded; a failure is logged, never thrown — the booking stands.
+ * Audit an override: one BOOKING_OVERRIDE event per blocked case, in one
+ * transaction. Call it AFTER the guard and BEFORE the booking's first write.
+ * Returns null when there is nothing to record or it was recorded; when the
+ * audit cannot be written it returns a 503 the caller must return as is — the
+ * booking does not happen without its audit trail.
  */
-export async function recordBookingOverride(guard: BookingGuard, user: AuthUser, ctx: OverrideContext): Promise<void> {
-  if (!guard.ok || !guard.override) return;
+export async function recordBookingOverride(guard: BookingGuard, user: AuthUser, ctx: OverrideContext): Promise<NextResponse | null> {
+  if (!guard.ok || !guard.override) return null;
   const { reason, holds } = guard.override;
   try {
-    const pool = await getPool();
-    for (const hold of holds) {
-      if (!hold.caseId) continue;
-      await recordEvent(() => pool.request(), hold.caseId, {
-        kind: 'BOOKING_OVERRIDE',
-        from: hold.status,
-        to: [ctx.where, ctx.ref, hold.plate].filter(Boolean).join(' · '),
-        note: `${reason} (by ${user.email})`,
-      }, { userId: user.userId });
-    }
+    await inAccidentTransaction(async (exec) => {
+      for (const hold of holds) {
+        if (!hold.caseId) continue;
+        await recordEvent(exec, hold.caseId, {
+          kind: 'BOOKING_OVERRIDE',
+          from: hold.status,
+          to: [ctx.where, ctx.ref, hold.plate].filter(Boolean).join(' · '),
+          note: `${reason} (by ${user.email})`,
+        }, { userId: user.userId });
+      }
+    }, 'recordBookingOverride');
+    return null;
   } catch (error) {
-    console.error(`[accidents] BOOKING_OVERRIDE audit failed (${ctx.where} ${ctx.ref ?? ''}):`, error);
+    console.error(`[accidents] BOOKING_OVERRIDE audit failed (${ctx.where} ${ctx.ref ?? ''}) — booking refused:`, error);
+    return NextResponse.json(
+      { success: false, error: 'The override could not be recorded, so nothing was booked. Try again.', code: 'OVERRIDE_AUDIT_FAILED' },
+      { status: 503 },
+    );
   }
 }

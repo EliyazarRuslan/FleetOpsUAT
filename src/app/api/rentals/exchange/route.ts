@@ -94,6 +94,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!holdGuard.ok) return holdGuard.response;
 
     const exchangeRef = newExchangeRef();
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Rental exchange', ref: exchangeRef });
+    if (overrideAuditFailed) return overrideAuditFailed;
     const linkNote = (label: string): string => {
       const reason = data.reason ? ` — ${data.reason}` : '';
       const extra = data.notes ? ` (${data.notes})` : '';
@@ -126,8 +128,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       notes: linkNote('Exchange out'),
       performedBy: user.userId,
     });
-
-    await recordBookingOverride(holdGuard, user, { where: 'Rental exchange', ref: exchangeRef });
 
     logActionAudit(user, {
       action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(outgoingEventId),

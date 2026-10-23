@@ -130,6 +130,8 @@ export async function POST(request: NextRequest) {
     }
     const otherRoots = selfOpen.map((o) => o.rootVehicle);
     const mode: 'swap' | 'extend' | 'none' = otherRoots.length > 0 ? (coverMode ?? 'extend') : 'none';
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Replacement assign (availability)', ref: `cover for ${replacementFor}` });
+    if (overrideAuditFailed) return overrideAuditFailed;
     if (mode === 'swap') {
       await closeCoverEvents(pool, vehicleNo, otherRoots, user.email, releasedStatus ?? null);
     }
@@ -293,8 +295,6 @@ export async function POST(request: NextRequest) {
     } catch (statusSyncErr) {
       console.error('[availability assign] canonical status sync failed:', statusSyncErr);
     }
-
-    await recordBookingOverride(holdGuard, user, { where: 'Replacement assign (availability)', ref: `cover for ${replacementFor}` });
 
     return NextResponse.json({ success: true, data: { coverMode: mode, root: replacementFor }, ...holdResponseExtra(holdGuard) });
   } catch (err) {

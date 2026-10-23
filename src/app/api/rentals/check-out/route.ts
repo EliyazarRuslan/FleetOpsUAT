@@ -52,6 +52,10 @@ export async function POST(request: NextRequest) {
     // Accident booking guard (flag-gated): the vehicle is being handed out.
     const holdGuard = await guardBooking(user, [data.vehicleNumber], body.accidentHoldOverride);
     if (!holdGuard.ok) return holdGuard.response;
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, {
+      where: 'Rental check-out', ref: data.bookingId ? `booking ${data.bookingId}` : null,
+    });
+    if (overrideAuditFailed) return overrideAuditFailed;
 
     // Record the movement event (vehicle handed to customer).
     const eventId = await recordRentalEvent({
@@ -67,8 +71,6 @@ export async function POST(request: NextRequest) {
       notes: data.notes ?? null,
       performedBy: user.userId,
     });
-
-    await recordBookingOverride(holdGuard, user, { where: 'Rental check-out', ref: `event ${eventId}` });
 
     // Transition vehicle to SHORT_TERM (on rent). Non-blocking — the vehicle
     // may already be in a non-transition-compatible state.
