@@ -10,7 +10,7 @@ describe('accident management catalog actions', () => {
     const keys = getAccessModule('accidents')?.actions.map((a) => a.key) ?? [];
     for (const key of ACCIDENT_MANAGEMENT_ACTIONS) expect(keys).toContain(key);
     expect(ACCIDENT_MANAGEMENT_ACTIONS).toEqual([
-      'report-create', 'report-void', 'set-status', 'edit-costs', 'reveal-nric', 'override-hold', 'email-report', 'edit-case',
+      'report-create', 'report-void', 'set-status', 'edit-costs', 'reveal-nric', 'override-hold', 'email-report', 'edit-case', 'export',
     ]);
   });
 
@@ -20,6 +20,7 @@ describe('accident management catalog actions', () => {
     }
     expect(isSensitiveAction('accidents', 'report-create')).toBe(false);
     expect(isSensitiveAction('accidents', 'email-report')).toBe(false);
+    expect(isSensitiveAction('accidents', 'export')).toBe(false);
   });
 });
 
@@ -36,6 +37,10 @@ describe('ACCIDENT_MANAGEMENT_GRANTS', () => {
     for (const a of ['report-void', 'set-status', 'edit-costs', 'email-report', 'edit-case']) {
       expect(rolesFor(a)).toEqual(['admin_team', 'cce']);
     }
+  });
+
+  it('export: cce, admin_team and manager', () => {
+    expect(rolesFor('export')).toEqual(['admin_team', 'cce', 'manager']);
   });
 
   it('report-create also reaches the mobile CCR / SRT', () => {

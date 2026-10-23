@@ -146,9 +146,16 @@ describe('register', () => {
     expect((await list(req('?status=MAYBE'))).status).toBe(400);
   });
 
+  it('export needs accidents:export', async () => {
+    m.action.mockRejectedValueOnce(new AuthError('Insufficient permissions', 403));
+    expect((await exportXlsx(req('/export'))).status).toBe(403);
+    expect(m.exportRows).not.toHaveBeenCalled();
+  });
+
   it('exports .xlsx, no-store', async () => {
     m.exportRows.mockResolvedValue([{ id: 'c1', incidentNo: 'ACC-2026-00001', vehicleNo: 'SBA1234A', status: 'TOWED', severity: null, daysDown: 2, claimStatus: null, insurer: null, workshop: null, accidentAt: null, updatedAt: new Date(0).toISOString() }]);
     const res = await exportXlsx(req('/export?status=TOWED'));
+    expect(lastAction()).toBe('export');
     expect(res.headers.get('content-type')).toContain('spreadsheetml');
     expect(res.headers.get('cache-control')).toContain('no-store');
   });

@@ -52,6 +52,8 @@ export default function IncidentsView() {
           <ExportButton
             items={[{ type: 'accident-incidents', label: 'Accident incidents', path: `${INCIDENTS_BASE}/export`, params: incidentExportParams(list.filters) }]}
             rowCount={data?.total}
+            disabled={!canDo('export')}
+            title={canDo('export') ? undefined : 'Your role cannot export incidents'}
           />
           {canDo('report-create') && <Button variant="primary" onClick={() => setCreating(true)}>New incident</Button>}
         </div>

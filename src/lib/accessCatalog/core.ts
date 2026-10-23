@@ -156,6 +156,7 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'override-hold', label: 'Override Accident Booking Hold', sensitive: true },
     { key: 'email-report', label: 'Email Accident Statement' },
     { key: 'edit-case', label: 'Edit Incident Case Details', sensitive: true },
+    { key: 'export', label: 'Export Accident Incidents' },
   ]},
   // Union of api/vehicle-availability and api/fleet/replacements EDITABLE_FIELDS.
   { module: 'vehicle-availability', label: 'Vehicle Availability & Replacement', group: 'core', navHref: '/replacements', fields: [

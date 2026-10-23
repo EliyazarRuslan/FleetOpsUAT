@@ -8,11 +8,11 @@ import { fail, staffAccidentRoute } from '@/server/accidents/web/http';
 
 /**
  * GET /api/accidents/incidents/export — the filtered Incidents register as
- * .xlsx (same filters as the list, no paging, capped). Module view only, like
- * the register itself; no NRIC or statement content is exported.
+ * .xlsx (same filters as the list, no paging, capped). Needs accidents:export;
+ * no NRIC or statement content is exported.
  */
 export async function GET(request: NextRequest) {
-  return staffAccidentRoute(request, 'incidents-export', null, async () => {
+  return staffAccidentRoute(request, 'incidents-export', 'export', async () => {
     const parsed = incidentQuerySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
     if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? 'Invalid filters', { code: 'INVALID' });
     const rows = await exportIncidents(parsed.data);

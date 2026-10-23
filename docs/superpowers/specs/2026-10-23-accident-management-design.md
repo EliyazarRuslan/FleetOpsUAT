@@ -160,7 +160,7 @@ A compact Accidents tab on the management dashboard reuses the chart theme.
 Catalog `accidents` gains actions: `report-create`, `report-void` (sensitive), `set-status`
 (sensitive), `edit-costs` (sensitive), `reveal-nric` (sensitive), `override-hold` (sensitive),
 `email-report`, `edit-case` (sensitive — office edits of case fields and case attachments; cce,
-admin_team). Sensitive = denied under Access Control v2 unless granted, like the four existing
+admin_team), `export` (Incidents .xlsx; cce, admin_team, manager). Sensitive = denied under Access Control v2 unless granted, like the four existing
 lifecycle actions. Mobile: CCR/SRT may create
 and sign reports for jobs they can access; no NRIC reveal on mobile. Seed script with dry run,
 `--apply`, `--no-flip`.

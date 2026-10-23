@@ -8,7 +8,7 @@
 import type { Role } from '@/types/auth';
 
 export const ACCIDENT_MANAGEMENT_ACTIONS = [
-  'report-create', 'report-void', 'set-status', 'edit-costs', 'reveal-nric', 'override-hold', 'email-report', 'edit-case',
+  'report-create', 'report-void', 'set-status', 'edit-costs', 'reveal-nric', 'override-hold', 'email-report', 'edit-case', 'export',
 ] as const;
 export type AccidentManagementAction = (typeof ACCIDENT_MANAGEMENT_ACTIONS)[number];
 
@@ -23,6 +23,7 @@ const GRANTS_BY_ACTION: Record<AccidentManagementAction, Role[]> = {
   'override-hold': ['manager'],
   'email-report': OFFICE,
   'edit-case': OFFICE,
+  export: [...OFFICE, 'manager'],
 };
 
 export const ACCIDENT_MANAGEMENT_GRANTS: ReadonlyArray<{ role: Role; action: AccidentManagementAction }> =
