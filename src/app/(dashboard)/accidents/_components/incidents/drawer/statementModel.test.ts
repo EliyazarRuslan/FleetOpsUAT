@@ -52,15 +52,20 @@ describe('statementActions', () => {
   it('a draft can be continued and voided but not emailed', () => {
     expect(statementActions({ status: 'DRAFT', hasPdf: false }, all)).toMatchObject({ continueDraft: true, void: true, email: false, openPdf: false, makePdf: false });
   });
-  it('a signed statement without a PDF offers Make PDF', () => {
-    expect(statementActions({ status: 'SIGNED', hasPdf: false }, all)).toMatchObject({ makePdf: true, openPdf: false, email: false });
+  it('a signed statement without the insurer copy offers Make PDF; the masked PDF and email work regardless', () => {
+    expect(statementActions({ status: 'SIGNED', hasPdf: false }, all)).toMatchObject({ makePdf: true, openPdf: true, email: true });
   });
-  it('a signed statement with a PDF can be opened and emailed', () => {
-    expect(statementActions({ status: 'SIGNED', hasPdf: true }, all)).toMatchObject({ openPdf: true, email: true, continueDraft: false });
+  it('a signed statement can be opened (masked) and emailed', () => {
+    expect(statementActions({ status: 'SIGNED', hasPdf: true }, all)).toMatchObject({ openPdf: true, openFullPdf: true, email: true, emailFull: true, continueDraft: false });
   });
   it('void statements cannot be voided again; permissions gate actions', () => {
     expect(statementActions({ status: 'VOID', hasPdf: false }, all).void).toBe(false);
-    expect(statementActions({ status: 'SIGNED', hasPdf: true }, () => false)).toMatchObject({ email: false, void: false, reveal: false, openPdf: true });
+    expect(statementActions({ status: 'SIGNED', hasPdf: true }, () => false))
+      .toMatchObject({ email: false, void: false, reveal: false, openPdf: true, openFullPdf: false, emailFull: false });
+  });
+  it('the full-NRIC PDF and its email need reveal-nric', () => {
+    const noReveal = (a: string) => a !== 'reveal-nric';
+    expect(statementActions({ status: 'SIGNED', hasPdf: true }, noReveal)).toMatchObject({ openPdf: true, openFullPdf: false, email: true, emailFull: false });
   });
 });
 

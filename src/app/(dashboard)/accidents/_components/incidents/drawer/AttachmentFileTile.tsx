@@ -34,12 +34,14 @@ function Preview({ file, slotLabel, onEnlarge }: Pick<AttachmentFileTileProps, '
       </button>
     );
   }
-  if (view.kind === 'missing') {
-    return <span className={`${THUMB} flex items-center justify-center p-1 text-center text-xs text-neutral-500`}>Not available</span>;
+  if (view.kind === 'missing' || view.kind === 'restricted') {
+    const text = view.kind === 'restricted' ? 'NRIC access only' : 'Not available';
+    return <span className={`${THUMB} flex items-center justify-center p-1 text-center text-xs text-neutral-500`}>{text}</span>;
   }
   const label = view.kind === 'link' ? 'Video' : 'Open';
+  const audited = view.kind === 'nric' ? ' (shows an NRIC, recorded in History)' : '';
   return (
-    <a href={view.href} target="_blank" rel="noopener noreferrer" className={`${THUMB} flex flex-col items-center justify-center gap-1 text-neutral-600`} aria-label={`Open ${view.name} in a new tab`}>
+    <a href={view.href} target="_blank" rel="noopener noreferrer" className={`${THUMB} flex flex-col items-center justify-center gap-1 text-neutral-600`} aria-label={`Open ${view.name} in a new tab${audited}`}>
       <DocIcon />
       <span className="text-xs font-semibold">{label}</span>
     </a>

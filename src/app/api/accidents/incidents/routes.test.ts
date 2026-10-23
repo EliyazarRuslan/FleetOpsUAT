@@ -7,7 +7,8 @@ const m = vi.hoisted(() => ({
   addCost: vi.fn(), updateCost: vi.fn(), deleteCost: vi.fn(), costOnCase: vi.fn(), caseAttachment: vi.fn(),
   addAttachment: vi.fn(), removeAttachment: vi.fn(), storeFile: vi.fn(), storeSig: vi.fn(), loadBytes: vi.fn(),
   getReport: vi.fn(), createDraft: vi.fn(), updateDraft: vi.fn(), listFiles: vi.fn(), getFile: vi.fn(), attachSketch: vi.fn(),
-  sign: vi.fn(), voidIt: vi.fn(), reveal: vi.fn(), ensurePdf: vi.fn(), readPdf: vi.fn(), mailer: vi.fn(), sendMail: vi.fn(),
+  sign: vi.fn(), voidIt: vi.fn(), reveal: vi.fn(), nricAccess: vi.fn(), ensurePdf: vi.fn(), readPdf: vi.fn(), maskedPdf: vi.fn(),
+  mailer: vi.fn(), sendMail: vi.fn(),
 }));
 
 vi.mock('@/lib/db', async () => (await import('@/server/accidents/__fixtures__/fakeDb')).dbModule);
@@ -27,8 +28,8 @@ vi.mock('@/server/accidents/web/files', () => ({ storeStaffFile: m.storeFile, st
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.loadBytes }));
 vi.mock('@/server/accidents/reports', () => ({ getReport: m.getReport, createDraft: m.createDraft, updateDraft: m.updateDraft }));
 vi.mock('@/server/accidents/reportFiles', () => ({ listReportAttachments: m.listFiles, getReportAttachment: m.getFile, attachSketch: m.attachSketch }));
-vi.mock('@/server/accidents/reportLifecycle', () => ({ signReport: m.sign, voidReport: m.voidIt, revealNric: m.reveal }));
-vi.mock('@/server/accidents/statementPdf', () => ({ ensureStatementPdf: m.ensurePdf, readStatementPdf: m.readPdf }));
+vi.mock('@/server/accidents/reportLifecycle', () => ({ signReport: m.sign, voidReport: m.voidIt, revealNric: m.reveal, recordNricAccess: m.nricAccess }));
+vi.mock('@/server/accidents/statementPdf', () => ({ ensureStatementPdf: m.ensurePdf, readStatementPdf: m.readPdf, maskedStatementPdf: m.maskedPdf }));
 vi.mock('@/lib/mailer', () => ({
   getMailerStatus: m.mailer, sendMail: m.sendMail, MAX_ATTACHMENT_BYTES: 10 * 1024 * 1024, MailAttachmentTooLarge: class extends Error {},
 }));
@@ -50,6 +51,7 @@ import { POST as voidRoute } from './[id]/statements/[reportId]/void/route';
 import { POST as revealRoute } from './[id]/statements/[reportId]/reveal/route';
 import { GET as pdf } from './[id]/statements/[reportId]/pdf/route';
 import { POST as email } from './[id]/statements/[reportId]/email/route';
+import { GET as getStatementFile } from './[id]/statements/[reportId]/files/[fileId]/route';
 
 const STAFF = { userId: 7, email: 'cce@goldbellcorp.com', role: 'cce', branchId: null, fullName: 'Shirleen' };
 const CASE = 'cmh2x9k0a1b2c3d4e5f6a7b8';
@@ -75,6 +77,12 @@ const c = (id = CASE) => ({ params: Promise.resolve({ id }) });
 const r = (reportId = REPORT, id = CASE) => ({ params: Promise.resolve({ id, reportId }) });
 const json = (res: Response) => res.json();
 const lastAction = () => m.action.mock.calls.at(-1)?.[2];
+/** Staff with every action except accidents:reveal-nric. */
+const withoutReveal = () => m.action.mockImplementation(async (_u: unknown, _mod: string, action: string) => {
+  if (action === 'reveal-nric') throw new AuthError('Insufficient permissions', 403);
+  return STAFF;
+});
+const SIGNED_PDF = `/uploads/accident-reports/${CASE}/${REPORT}/x.pdf`;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -281,24 +289,84 @@ describe('statements', () => {
     expect(m.reveal).not.toHaveBeenCalled();
   });
 
-  it('email: only the driver or company addresses (M2 rule)', async () => {
-    m.getReport.mockResolvedValue(report({ status: 'SIGNED', pdfUrl: '/uploads/accident-reports/c/r/x.pdf' }));
+  it('email: a MASKED copy by default, to the driver or company addresses only', async () => {
+    m.getReport.mockResolvedValue(report({ status: 'SIGNED', pdfUrl: SIGNED_PDF }));
     m.mailer.mockReturnValue({ enabled: true });
-    const bad = await email(req('', 'POST', { to: ['someone@gmail.com'] }), r());
-    expect(bad.status).toBe(400);
-    m.readPdf.mockResolvedValue(Buffer.from('%PDF-'));
+    expect((await email(req('', 'POST', { to: ['someone@gmail.com'] }), r())).status).toBe(400);
+    m.maskedPdf.mockResolvedValue(Buffer.from('%PDF-masked'));
     m.sendMail.mockResolvedValue({ accepted: ['tan@example.com'], rejected: [] });
     const good = await email(req('', 'POST', { to: ['tan@example.com'] }), r());
     expect(good.status).toBe(200);
-    expect(m.sendMail).toHaveBeenCalledTimes(1);
+    expect(m.sendMail.mock.calls[0][0].attachments[0].content).toEqual(Buffer.from('%PDF-masked'));
+    expect(m.readPdf).not.toHaveBeenCalled();
+    expect(m.nricAccess).not.toHaveBeenCalled();
   });
 
-  it('pdf streams only for a signed statement, private no-store', async () => {
+  it('email FULL: needs reveal-nric, company domains only (never the driver), audited before it is sent', async () => {
+    m.getReport.mockResolvedValue(report({ status: 'SIGNED', pdfUrl: SIGNED_PDF }));
+    m.mailer.mockReturnValue({ enabled: true });
+    withoutReveal();
+    expect((await email(req('', 'POST', { to: ['ops@goldbellcorp.com'], variant: 'FULL' }), r())).status).toBe(403);
+    m.action.mockResolvedValue(STAFF);
+    expect((await email(req('', 'POST', { to: ['tan@example.com'], variant: 'FULL' }), r())).status).toBe(400);
+    m.readPdf.mockResolvedValue(Buffer.from('%PDF-full'));
+    m.sendMail.mockResolvedValue({ accepted: ['ops@goldbellcorp.com'], rejected: [] });
+    const res = await email(req('', 'POST', { to: ['ops@goldbellcorp.com'], variant: 'FULL' }), r());
+    expect(res.status).toBe(200);
+    expect(m.nricAccess).toHaveBeenCalledWith(CASE, 'PDF_EMAIL_FULL', expect.stringContaining('ops@goldbellcorp.com'), { userId: 7 });
+    expect(m.nricAccess.mock.invocationCallOrder[0]).toBeLessThan(m.sendMail.mock.invocationCallOrder[0]);
+  });
+
+  it('pdf: the MASKED copy for anyone with module view; nothing audited', async () => {
     expect((await pdf(req(''), r())).status).toBe(404);
-    m.getReport.mockResolvedValue(report({ status: 'SIGNED', pdfUrl: '/uploads/accident-reports/c/r/x.pdf' }));
-    m.readPdf.mockResolvedValue(Buffer.from('%PDF-'));
+    withoutReveal();
+    m.getReport.mockResolvedValue(report({ status: 'SIGNED', pdfUrl: SIGNED_PDF }));
+    m.maskedPdf.mockResolvedValue(Buffer.from('%PDF-masked'));
     const res = await pdf(req(''), r());
     expect(res.headers.get('content-type')).toBe('application/pdf');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-masked');
+    expect(m.readPdf).not.toHaveBeenCalled();
+    expect(m.nricAccess).not.toHaveBeenCalled();
+  });
+
+  it('pdf ?variant=full: reveal-nric only, rate-limited like reveal, every fetch audited', async () => {
+    m.getReport.mockResolvedValue(report({ status: 'SIGNED', pdfUrl: SIGNED_PDF }));
+    withoutReveal();
+    expect((await pdf(req('?variant=full'), r())).status).toBe(403);
+    expect(m.readPdf).not.toHaveBeenCalled();
+    m.action.mockResolvedValue(STAFF);
+    m.readPdf.mockResolvedValue(Buffer.from('%PDF-full'));
+    const res = await pdf(req('?variant=full'), r());
+    expect(res.status).toBe(200);
+    expect(m.nricAccess).toHaveBeenCalledWith(CASE, 'PDF_FULL', expect.any(String), { userId: 7 });
+    expect(m.limit.mock.calls.at(-1)?.[0]).toBe('web-accident-reveal:7');
+    m.nricAccess.mockRejectedValueOnce(new Error('audit down'));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await pdf(req('?variant=full'), r())).status).toBe(500);
+    err.mockRestore();
+    m.limit.mockResolvedValue({ allowed: false, resetIn: 5000 });
+    expect((await pdf(req('?variant=full'), r())).status).toBe(429);
+  });
+
+  it('NRIC documents (IC / DL, police report, insurance cert, stamp) need reveal-nric and are audited; photos are not', async () => {
+    m.getFile.mockResolvedValue({ id: OTHER, kind: 'IC_DL', url: `/uploads/accident-reports/${REPORT}/u7/ic.jpg`, contentType: 'image/jpeg', fileName: 'ic.jpg' });
+    m.loadBytes.mockResolvedValue(Buffer.from('jpg'));
+    const fp = { params: Promise.resolve({ id: CASE, reportId: REPORT, fileId: OTHER }) };
+    withoutReveal();
+    expect((await getStatementFile(req(''), fp)).status).toBe(403);
+    expect(m.loadBytes).not.toHaveBeenCalled();
+    m.action.mockResolvedValue(STAFF);
+    expect((await getStatementFile(req(''), fp)).status).toBe(200);
+    expect(m.nricAccess).toHaveBeenCalledWith(CASE, 'FILE:IC_DL', 'ic.jpg', { userId: 7 });
+
+    m.nricAccess.mockClear();
+    withoutReveal();
+    m.getFile.mockResolvedValue({ id: OTHER, kind: 'PHOTO', url: `/uploads/accident-reports/${REPORT}/u7/p.jpg`, contentType: 'image/jpeg', fileName: 'p.jpg' });
+    expect((await getStatementFile(req(''), fp)).status).toBe(200);
+    expect(m.nricAccess).not.toHaveBeenCalled();
+
+    m.caseAttachment.mockResolvedValue({ id: OTHER, reportId: null, kind: 'POLICE_REPORT', url: `/uploads/accident-reports/${CASE}/u7/pr.pdf`, contentType: 'application/pdf', fileName: 'pr.pdf' });
+    expect((await getCaseFile(req(''), { params: Promise.resolve({ id: CASE, attachmentId: OTHER }) })).status).toBe(403);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fullForm } from '@/lib/accidents/__fixtures__/sasForm';
 import { sasSignSchema } from '@/lib/accidents/sasForm';
-import { buildSasLayout, type LayoutInput } from './layout';
+import { buildSasLayout, maskSasNrics, type LayoutInput } from './layout';
 
 const input = (over: Partial<LayoutInput> = {}): LayoutInput => ({
   form: sasSignSchema.parse({
@@ -54,5 +54,18 @@ describe('buildSasLayout', () => {
     expect(l.signatures.map((x) => [x.url !== null, x.name])).toEqual([[false, ''], [true, ''], [false, 'Ahmad']]);
     expect(l.integrity).toContain('f'.repeat(64));
     expect(l.ref).toBe('ACC-2026-00007');
+  });
+});
+
+describe('masked variant', () => {
+  it('masks the driver, passengers, third parties and injured; says so on the subline', () => {
+    const base = input();
+    const l = buildSasLayout({ ...base, form: maskSasNrics(base.form), variant: 'MASKED' });
+    const r = rows(l);
+    expect(r['Information of driver|NRIC of driver']).toBe('S****567D');
+    expect(r['Details of third party (1)|NRIC of driver']).toBe('T****567J');
+    expect(JSON.stringify(l)).not.toContain('S1234567D');
+    expect(JSON.stringify(l)).not.toContain('T1234567J');
+    expect(l.subline).toMatch(/NRICs masked/);
   });
 });

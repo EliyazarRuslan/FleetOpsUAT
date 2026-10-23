@@ -1,14 +1,13 @@
 import type { NextRequest } from 'next/server';
-import { isAccidentFileIn } from '@/lib/accidents/uploads';
 import { removeAttachment } from '@/server/accidents/attachments';
 import { getReportAttachment } from '@/server/accidents/reportFiles';
-import { fileResponse } from '@/server/accidents/mobile/routeParts';
 import { assertServerId, fail, ok, staffAccidentRoute, staffActor } from '@/server/accidents/web/http';
+import { serveStaffFile } from '@/server/accidents/web/nricGate';
 import { loadCaseStatement, requireDraft } from '@/server/accidents/web/statements';
-import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 
 /**
- * GET    /api/accidents/incidents/[id]/statements/[reportId]/files/[fileId] — the file (module view).
+ * GET    /api/accidents/incidents/[id]/statements/[reportId]/files/[fileId] — the file (module view;
+ *        NRIC documents need accidents:reveal-nric and are audited — see serveStaffFile).
  * DELETE — remove it while the statement is a draft (accidents:report-create).
  */
 type Params = { params: Promise<{ id: string; reportId: string; fileId: string }> };
@@ -21,12 +20,10 @@ async function resolve(params: Params['params']) {
 }
 
 export async function GET(request: NextRequest, { params }: Params) {
-  return staffAccidentRoute(request, 'statement-file-get', null, async () => {
+  return staffAccidentRoute(request, 'statement-file-get', null, async (user) => {
     const { view, file } = await resolve(params);
-    if (!file || !isAccidentFileIn(file.url, view.id)) return fail(404, 'File not found');
-    const bytes = await loadUploadBytes(file.url);
-    if (!bytes) return fail(404, 'File not found on this server');
-    return fileResponse(bytes, file.contentType ?? 'application/octet-stream', file.fileName ?? 'file');
+    if (!file) return fail(404, 'File not found');
+    return serveStaffFile(user, view.caseId, file, view.id);
   });
 }
 

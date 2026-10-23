@@ -7,7 +7,7 @@ const m = vi.hoisted(() => ({
   jobAccess: vi.fn(), resolveOrigin: vi.fn(), caseHeader: vi.fn(), listMine: vi.fn(),
   listAttachments: vi.fn(), attachSketch: vi.fn(), getAttachment: vi.fn(), addAttachment: vi.fn(), removeAttachment: vi.fn(),
   signReport: vi.fn(), voidReport: vi.fn(), sigBytes: vi.fn(), store: vi.fn(), loadBytes: vi.fn(),
-  ensurePdf: vi.fn(), readPdf: vi.fn(), sendMail: vi.fn(), mailer: vi.fn(),
+  ensurePdf: vi.fn(), readPdf: vi.fn(), maskedPdf: vi.fn(), sendMail: vi.fn(), mailer: vi.fn(),
 }));
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
 vi.mock('@/lib/db', async () => (await import('@/server/accidents/__fixtures__/fakeDb')).dbModule);
@@ -32,7 +32,7 @@ vi.mock('@/server/vehicleVoucherForms/signatureFile', async (orig) => ({
 }));
 vi.mock('@/server/accidents/mobile/files', () => ({ storeAccidentFile: m.store }));
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.loadBytes }));
-vi.mock('@/server/accidents/statementPdf', () => ({ ensureStatementPdf: m.ensurePdf, readStatementPdf: m.readPdf }));
+vi.mock('@/server/accidents/statementPdf', () => ({ ensureStatementPdf: m.ensurePdf, readStatementPdf: m.readPdf, maskedStatementPdf: m.maskedPdf }));
 vi.mock('@/lib/mailer', () => ({
   getMailerStatus: m.mailer, sendMail: m.sendMail, MAX_ATTACHMENT_BYTES: 10 * 1024 * 1024, MailAttachmentTooLarge: class extends Error {},
 }));
@@ -56,7 +56,7 @@ const HEADER = { incidentNo: 'ACC-2026-00001', vehicleNo: 'SBA1234A' };
 
 const view = (over: Record<string, unknown> = {}) => ({
   id: ID, caseId: 'a1', status: 'DRAFT', revision: 3, form: { driver: { name: 'Tan', nricMasked: 'S****567D', email: 'driver@example.com' } },
-  signatures: null, pdfUrl: null, signedAt: null, voidedAt: null, voidReason: null,
+  signatures: null, pdfUrl: null, signedAt: over.status && over.status !== 'DRAFT' ? new Date() : null, voidedAt: null, voidReason: null,
   createdByUserId: null, createdByMobileUserId: 'mu-1', createdAt: new Date(0), updatedAt: new Date(0), ...over,
 });
 
@@ -292,26 +292,47 @@ describe('pdf + email', () => {
     expect(m.ensurePdf).not.toHaveBeenCalled();
   });
 
-  it('GET streams the PDF inline with no-store; 404 before it exists', async () => {
+  it('GET streams the MASKED PDF inline with no-store — the phone never gets the full-NRIC copy', async () => {
     m.getReport.mockResolvedValue(view({ status: 'SIGNED', pdfUrl: '/uploads/accident-reports/a1/r/x.pdf' }));
-    m.readPdf.mockResolvedValue(Buffer.from('%PDF'));
+    m.maskedPdf.mockResolvedValue(Buffer.from('%PDF-masked'));
     const res = await getPdf(json(`/${ID}/pdf`, 'GET'), p());
     expect(res.headers.get('Content-Type')).toBe('application/pdf');
     expect(res.headers.get('Content-Disposition')).toContain('ACC-2026-00001.pdf');
-    m.readPdf.mockResolvedValue(null);
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-masked');
+    expect(m.readPdf).not.toHaveBeenCalled();
+    m.getReport.mockResolvedValue(view({ status: 'DRAFT' }));
     expect((await getPdf(json(`/${ID}/pdf`, 'GET'), p())).status).toBe(404);
   });
 
-  it('email: driver or company addresses only, signed statements only', async () => {
+  it('email: the masked copy, to the driver or company addresses only, signed statements only', async () => {
     m.mailer.mockReturnValue({ enabled: true });
     m.sendMail.mockResolvedValue({ accepted: ['driver@example.com'], rejected: [] });
-    m.readPdf.mockResolvedValue(Buffer.from('%PDF'));
+    m.maskedPdf.mockResolvedValue(Buffer.from('%PDF-masked'));
     expect((await email(json(`/${ID}/email`, 'POST', { to: ['driver@example.com'] }), p())).status).toBe(409);
     m.getReport.mockResolvedValue(view({ status: 'SIGNED', pdfUrl: '/uploads/accident-reports/a1/r/x.pdf' }));
     expect((await email(json(`/${ID}/email`, 'POST', { to: ['someone@gmail.com'] }), p())).status).toBe(400);
     const res = await email(json(`/${ID}/email`, 'POST', { to: ['Driver@Example.com'] }), p());
     expect(res.status).toBe(200);
     expect(m.sendMail.mock.calls[0][0].to).toEqual(['driver@example.com']);
+    expect(m.sendMail.mock.calls[0][0].attachments[0].content).toEqual(Buffer.from('%PDF-masked'));
+    expect(m.readPdf).not.toHaveBeenCalled();
+  });
+
+  it('email: a full-NRIC copy is never sent from the phone', async () => {
+    m.mailer.mockReturnValue({ enabled: true });
+    m.getReport.mockResolvedValue(view({ status: 'SIGNED', pdfUrl: '/uploads/accident-reports/a1/r/x.pdf' }));
+    expect((await email(json(`/${ID}/email`, 'POST', { to: ['ops@goldbellcorp.com'], variant: 'FULL' }), p())).status).toBe(403);
+    expect(m.sendMail).not.toHaveBeenCalled();
+  });
+});
+
+describe('NRIC documents on the phone', () => {
+  it('an IC / DL (or other NRIC document) is readable only while the statement is a draft', async () => {
+    m.getAttachment.mockResolvedValue({ id: 'x1', kind: 'IC_DL', url: `/uploads/accident-reports/${ID}/mu-1/ic.jpg`, contentType: 'image/jpeg', fileName: 'ic.jpg' });
+    m.loadBytes.mockResolvedValue(Buffer.from('jpg'));
+    expect((await getFile(json(`/${ID}/files/x1`, 'GET'), pf('x1'))).status).toBe(200);
+    m.getReport.mockResolvedValue(view({ status: 'SIGNED', signedAt: new Date() }));
+    expect((await getFile(json(`/${ID}/files/x1`, 'GET'), pf('x1'))).status).toBe(404);
   });
 });
 

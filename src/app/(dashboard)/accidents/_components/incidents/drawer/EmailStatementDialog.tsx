@@ -14,6 +14,8 @@ interface EmailStatementDialogProps {
   reportId: string;
   /** The driver's address on the statement, prefilled when present. */
   driverEmail: string | null;
+  /** The user holds reveal-nric: may send the full-NRIC copy to company addresses. */
+  canSendFull: boolean;
   onClose: () => void;
   onSent: (sentTo: string[]) => void;
   refresh: () => Promise<void>;
@@ -22,9 +24,10 @@ interface EmailStatementDialogProps {
 const NOTE_MAX = 500;
 
 /** Email the signed statement PDF to 1–3 allowed addresses. Mounted only while open. */
-export default function EmailStatementDialog({ caseId, reportId, driverEmail, onClose, onSent, refresh }: EmailStatementDialogProps) {
+export default function EmailStatementDialog({ caseId, reportId, driverEmail, canSendFull, onClose, onSent, refresh }: EmailStatementDialogProps) {
   const formId = useId();
   const [to, setTo] = useState(driverEmail ?? '');
+  const [full, setFull] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +39,7 @@ export default function EmailStatementDialog({ caseId, reportId, driverEmail, on
     setBusy(true);
     setError(null);
     try {
-      const result = await incidentApi.email(caseId, reportId, parsed.to, note.trim() || undefined);
+      const result = await incidentApi.email(caseId, reportId, parsed.to, note.trim() || undefined, full);
       await refresh();
       onSent(result.sentTo);
     } catch (err) {
@@ -51,8 +54,8 @@ export default function EmailStatementDialog({ caseId, reportId, driverEmail, on
       open
       onClose={onClose}
       title="Email statement PDF"
-      description="The PDF shows full NRICs, so it can only go to approved addresses."
-      dirty={note.trim() !== '' || to !== (driverEmail ?? '')}
+      description={full ? 'This copy shows full NRICs: company addresses only, and the send is recorded in History.' : 'NRICs are masked on this copy.'}
+      dirty={note.trim() !== '' || full || to !== (driverEmail ?? '')}
       footer={<ModalFooter primaryLabel="Send" form={formId} loading={busy} />}
     >
       <form id={formId} onSubmit={submit} noValidate className="space-y-4">
@@ -65,8 +68,16 @@ export default function EmailStatementDialog({ caseId, reportId, driverEmail, on
           autoComplete="off"
           value={to}
           onChange={(e) => setTo(e.target.value)}
-          hint={`Up to ${MAX_RECIPIENTS} addresses, separated by commas. Only the driver's address on this statement or a company address is accepted.`}
+          hint={full
+            ? `Up to ${MAX_RECIPIENTS} company addresses, separated by commas.`
+            : `Up to ${MAX_RECIPIENTS} addresses, separated by commas. Only the driver's address on this statement or a company address is accepted.`}
         />
+        {canSendFull && (
+          <label htmlFor={`${formId}-full`} className="flex items-start gap-2 text-sm text-charcoal">
+            <input id={`${formId}-full`} type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-primary)]" />
+            <span>Send the copy with full NRICs (insurer copy) — company addresses only</span>
+          </label>
+        )}
         <Textarea id={`${formId}-note`} label="Note" rows={3} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional message in the email" />
         {error && <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
       </form>

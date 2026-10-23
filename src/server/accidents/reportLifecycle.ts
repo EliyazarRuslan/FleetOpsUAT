@@ -5,6 +5,8 @@
 //   void   — with a reason, from DRAFT or SIGNED.
 //   reveal — audited clear NRIC for staff (never a mobile session); the
 //            NRIC_REVEAL event names the person, never the number.
+//   recordNricAccess — the same audit for every other clear-NRIC read (the
+//            full PDF, its email, an IC / DL file); fails closed.
 // Callers enforce accidents:report-create / report-void / reveal-nric.
 import { createHash } from 'crypto';
 import { sql } from '@/lib/db';
@@ -125,4 +127,18 @@ export async function revealNric(reportId: string, raw: RevealRequest, actor: Ac
     await recordEvent(exec, row.case_id, { kind: 'NRIC_REVEAL', from: null, to: who, note: reason }, actor);
     return clear;
   }, 'revealNric');
+}
+
+/**
+ * Audit a clear-NRIC read other than the reveal (`PDF_FULL`, `PDF_EMAIL_FULL`,
+ * `FILE:<kind>`) as an NRIC_REVEAL event. Fails closed: callers write this
+ * BEFORE handing out the bytes and must not hand them out if it throws.
+ */
+export async function recordNricAccess(caseId: string, what: string, note: string, actor: Actor): Promise<void> {
+  if (actor.userId == null) throw new AccidentError('INVALID', 'Full NRIC copies are available to office staff only');
+  await requireAccidentSchema();
+  await inAccidentTransaction(
+    (exec) => recordEvent(exec, caseId, { kind: 'NRIC_REVEAL', from: null, to: what, note }, actor),
+    'recordNricAccess',
+  );
 }

@@ -7,16 +7,18 @@ import { requireAccidentSchema } from '../txn';
 export interface CaseHeader {
   incidentNo: string | null;
   vehicleNo: string | null;
+  /** Incident status (NULL on a legacy row) — mobile access ends at CLOSED. */
+  status?: string | null;
 }
 
 export async function caseHeader(caseId: string): Promise<CaseHeader> {
   const pool = await getReadPool();
   const r = await pool.request().input('id', sql.NVarChar(100), caseId)
-    .query<{ incident_no: string | null; vehicle_number: string | null }>(
-      'SELECT incident_no, vehicle_number FROM fc_accident_cases WHERE id = @id',
+    .query<{ incident_no: string | null; vehicle_number: string | null; status: string | null }>(
+      'SELECT incident_no, vehicle_number, status FROM fc_accident_cases WHERE id = @id',
     );
   const row = r.recordset[0];
-  return { incidentNo: row?.incident_no ?? null, vehicleNo: row?.vehicle_number ?? null };
+  return { incidentNo: row?.incident_no ?? null, vehicleNo: row?.vehicle_number ?? null, status: row?.status ?? null };
 }
 
 export interface MyStatementRow {

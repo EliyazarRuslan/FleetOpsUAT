@@ -23,6 +23,11 @@ describe('checkRecipients', () => {
     expect(() => checkRecipients(['x@goldbellcorp.com.evil.io'], undefined)).toThrow(/cannot receive/);
   });
 
+  it('a full-NRIC copy goes to company domains only — never the driver', () => {
+    expect(() => checkRecipients(['driver@example.com'], 'driver@example.com', { full: true })).toThrow(/company address/);
+    expect(checkRecipients(['ops@goldbellcorp.com'], 'driver@example.com', { full: true })).toEqual(['ops@goldbellcorp.com']);
+  });
+
   it('domains come from ACCIDENT_EMAIL_DOMAINS', () => {
     vi.stubEnv('ACCIDENT_EMAIL_DOMAINS', 'gbcr.com.sg, msig.com.sg');
     expect(checkRecipients(['claims@msig.com.sg'], undefined)).toEqual(['claims@msig.com.sg']);
@@ -37,14 +42,19 @@ describe('composeStatementEmail', () => {
     expect(mail.html).toContain('&lt;b&gt;hi&lt;/b&gt;');
     expect(mail.text).toContain('PDPA');
   });
+
+  it('says whether NRICs are masked', () => {
+    expect(composeStatementEmail('ACC-1', 'SBA1234A', undefined, 'MASKED').text).toMatch(/NRIC numbers are masked/);
+    expect(composeStatementEmail('ACC-1', 'SBA1234A', undefined, 'FULL').text).toMatch(/including NRIC numbers/);
+  });
 });
 
 describe('emailStatementCopy', () => {
   it('sends the PDF and audits recipients only', async () => {
-    await emailStatementCopy({ caseId: 'a1', ref: 'ACC-2026-00001', plate: 'SBA1234A', pdf: Buffer.from('%PDF-secret'), to: ['ops@goldbellcorp.com'], actor: { mobileUserId: 'mu-1' } });
+    await emailStatementCopy({ caseId: 'a1', ref: 'ACC-2026-00001', plate: 'SBA1234A', pdf: Buffer.from('%PDF-secret'), to: ['ops@goldbellcorp.com'], actor: { mobileUserId: 'mu-1' }, variant: 'MASKED' });
     expect(m.sendMail.mock.calls[0][0].attachments[0]).toMatchObject({ filename: 'ACC-2026-00001.pdf', contentType: 'application/pdf' });
     const ev = callsMatching(/INSERT INTO fc_accident_events/)[0].inputs;
-    expect(ev).toMatchObject({ kind: 'REPORT', to_value: 'EMAILED', note: 'Emailed to ops@goldbellcorp.com', actor_mobile_user_id: 'mu-1' });
+    expect(ev).toMatchObject({ kind: 'REPORT', to_value: 'EMAILED', note: 'Emailed (NRICs masked) to ops@goldbellcorp.com', actor_mobile_user_id: 'mu-1' });
     expect(JSON.stringify(ev)).not.toContain('secret');
   });
 });

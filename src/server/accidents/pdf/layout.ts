@@ -1,7 +1,9 @@
 // Pure print model of a signed SAS statement (spec 2026-10-23 §2.2, §4): every
-// field of the GIA paper form in its order, in FleetOps house style. The PDF
-// carries full NRICs (it goes to the insurer — user decision 2026-10-23), so
-// this model is only ever built server-side from the opened form.
+// field of the GIA paper form in its order, in FleetOps house style. Two
+// variants: FULL (the insurer copy — reveal-nric staff only, audited) and
+// MASKED (everyone else: mobile, the driver, staff without reveal-nric), whose
+// form went through maskSasNrics() first. Built server-side only.
+import { maskNric } from '@/lib/pii/nric';
 import type { SasDraft } from '@/lib/accidents/sasForm';
 import { formatStamp } from '@/server/pdf/houseStyle';
 import type { SignatureEnvelope } from '../reports';
@@ -40,6 +42,33 @@ export interface LayoutInput {
   signatures: SignatureEnvelope | null;
   signedAt: Date | null;
   attachmentCounts: Partial<Record<string, number>>;
+  /** FULL = insurer copy with clear NRICs; MASKED = `S****567A` everywhere. Default FULL. */
+  variant?: PdfVariant;
+}
+
+export type PdfVariant = 'FULL' | 'MASKED';
+
+const NRIC_SHAPE = /^[STFGM]\d{7}[A-Z]$/i;
+const masked = (v: string | undefined): string | undefined => (v ? maskNric(v) : v);
+
+/** The opened form with every NRIC masked (an owner ROC that is an NRIC included). */
+export function maskSasNrics(form: SasDraft): SasDraft {
+  const roc = form.insured?.roc;
+  return {
+    ...form,
+    ...(form.driver ? { driver: { ...form.driver, nric: masked(form.driver.nric) } } : {}),
+    ...(form.insured ? { insured: { ...form.insured, roc: roc && NRIC_SHAPE.test(roc.trim()) ? maskNric(roc) : roc } } : {}),
+    ...(form.conditions ? {
+      conditions: { ...form.conditions, passengers: form.conditions.passengers?.map((p) => ({ ...p, nric: masked(p.nric) })) },
+    } : {}),
+    ...(form.parties ? {
+      parties: {
+        ...form.parties,
+        thirdParties: form.parties.thirdParties?.map((t) => ({ ...t, driverNric: masked(t.driverNric) })),
+        injured: form.parties.injured?.map((p) => ({ ...p, nric: masked(p.nric) })),
+      },
+    } : {}),
+  };
 }
 
 type Clear = SasDraft;
@@ -218,7 +247,7 @@ export function buildSasLayout(input: LayoutInput): SasPdfLayout {
   return {
     title: 'SINGAPORE ACCIDENT STATEMENT',
     ref,
-    subline: input.signedAt ? `Signed ${formatStamp(input.signedAt.toISOString())} SGT` : 'Draft — not signed',
+    subline: `${input.signedAt ? `Signed ${formatStamp(input.signedAt.toISOString())} SGT` : 'Draft — not signed'}${input.variant === 'MASKED' ? ' · NRICs masked' : ''}`,
     identity: [s(input.vehicleNo ?? form.accident?.vehicleNo), form.accident?.occurredAt ? formatStamp(form.accident.occurredAt) : '', s(form.driver?.name)].filter(Boolean),
     blocks: [
       accidentBlock(form), insuredBlock(form), driverBlock(form), conditionsBlock(form),

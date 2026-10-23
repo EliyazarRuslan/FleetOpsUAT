@@ -22,6 +22,11 @@ export default function StatementActionBar({ caseId, reportId, actions, makingPd
   return (
     <div className="flex flex-wrap items-center gap-2">
       {actions.openPdf && <a href={fileHref.pdf(caseId, reportId)} target="_blank" rel="noopener noreferrer" className={LINK}>Open PDF</a>}
+      {actions.openFullPdf && (
+        <a href={fileHref.fullPdf(caseId, reportId)} target="_blank" rel="noopener noreferrer" className={LINK} title="Shows full NRICs — each open is recorded in History">
+          PDF with NRIC
+        </a>
+      )}
       {actions.makePdf && <Button variant="command" size="sm" loading={makingPdf} onClick={onMakePdf}>Make PDF</Button>}
       {actions.continueDraft && <Link href={statementEditorHref(caseId, reportId)} className={LINK}>Continue in office</Link>}
       {actions.email && <Button variant="command" size="sm" onClick={onEmail}>Email</Button>}

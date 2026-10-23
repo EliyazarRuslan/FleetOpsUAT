@@ -1,23 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
-  getReport: vi.fn(), findReportIdByClientId: vi.fn(), callerJobAccess: vi.fn(),
+  getReport: vi.fn(), findReportIdByClientId: vi.fn(), callerJobAccess: vi.fn(), caseHeader: vi.fn(),
 }));
+vi.mock('./reads', () => ({ caseHeader: m.caseHeader }));
 vi.mock('@/server/accidents/reports', () => ({ getReport: m.getReport, findReportIdByClientId: m.findReportIdByClientId }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: m.callerJobAccess }));
 vi.mock('@/lib/db', () => ({ getReadPool: async () => ({ request: () => ({}) }) }));
 
 import { AccidentError } from '../errors';
-import { loadMobileReport, mobileMayAccess, parseReportRef } from './access';
+import { CREATOR_ACCESS_DAYS, loadMobileReport, mobileAccessOpen, mobileMayAccess, parseReportRef } from './access';
 
 const me = { id: 'mu-1', email: 'a@x.com', fullName: 'Ahmad', role: 'ccr' };
-const view = (over: Record<string, unknown> = {}) => ({ id: 'cabc12345', createdByMobileUserId: 'mu-1', form: {}, ...over });
+const view = (over: Record<string, unknown> = {}) => ({ id: 'cabc12345', caseId: 'a1', status: 'DRAFT', signedAt: null, voidedAt: null, createdByMobileUserId: 'mu-1', form: {}, ...over });
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e) => (e instanceof AccidentError ? e.code : String(e)));
 
 beforeEach(() => {
   vi.clearAllMocks();
   m.getReport.mockResolvedValue(view());
   m.callerJobAccess.mockResolvedValue('OK');
+  m.caseHeader.mockResolvedValue({ incidentNo: 'ACC-2026-00001', vehicleNo: 'SBA1234A', status: 'REPORTED' });
 });
 
 describe('parseReportRef', () => {
@@ -65,6 +67,29 @@ describe('loadMobileReport', () => {
     expect((await loadMobileReport('cabc12345', me))?.id).toBe('cabc12345');
     expect(m.callerJobAccess).toHaveBeenCalledWith(expect.anything(), 'j1', me);
     m.callerJobAccess.mockResolvedValue('NOT_ASSIGNED');
+    expect(await code(loadMobileReport('cabc12345', me))).toBe('NOT_FOUND');
+  });
+});
+
+describe('creator / teammate access window (M2)', () => {
+  const now = new Date('2026-11-30T00:00:00Z');
+  const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
+
+  it('a draft stays reachable; a signed or void statement for 30 days after it was signed / voided', () => {
+    expect(CREATOR_ACCESS_DAYS).toBe(30);
+    expect(mobileAccessOpen({ status: 'DRAFT', signedAt: null, voidedAt: null }, 'REPORTED', now)).toBe(true);
+    expect(mobileAccessOpen({ status: 'SIGNED', signedAt: daysAgo(29), voidedAt: null }, 'UNDER_REPAIR', now)).toBe(true);
+    expect(mobileAccessOpen({ status: 'SIGNED', signedAt: daysAgo(31), voidedAt: null }, 'UNDER_REPAIR', now)).toBe(false);
+    expect(mobileAccessOpen({ status: 'VOID', signedAt: null, voidedAt: daysAgo(31) }, 'REPORTED', now)).toBe(false);
+  });
+
+  it('ends as soon as the case is closed', () => {
+    expect(mobileAccessOpen({ status: 'DRAFT', signedAt: null, voidedAt: null }, 'CLOSED', now)).toBe(false);
+    expect(mobileAccessOpen({ status: 'SIGNED', signedAt: daysAgo(1), voidedAt: null }, 'CLOSED', now)).toBe(false);
+  });
+
+  it('loadMobileReport answers NOT_FOUND once the window has closed — even for the creator', async () => {
+    m.caseHeader.mockResolvedValue({ incidentNo: 'ACC-2026-00001', vehicleNo: 'SBA1234A', status: 'CLOSED' });
     expect(await code(loadMobileReport('cabc12345', me))).toBe('NOT_FOUND');
   });
 });

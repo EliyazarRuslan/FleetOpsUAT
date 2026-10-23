@@ -13,7 +13,7 @@ export default function AttachmentsTab({ detail, caseId, canDo, refresh }: Incid
   const canEdit = canDo('edit-case');
   const write = useTabWrite(refresh);
   const [removing, setRemoving] = useState<SlotFile | null>(null);
-  const slots = attachmentSlots(caseId, detail.attachments);
+  const slots = attachmentSlots(caseId, detail.attachments, canDo('reveal-nric'));
 
   const actions = canEdit ? {
     busyKey: write.busy,

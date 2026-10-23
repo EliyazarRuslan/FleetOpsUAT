@@ -70,13 +70,13 @@ export default function StatementCard({ caseId, statement, canDo, refresh }: Sta
       {statement.status === 'VOID' && statement.voidReason && <p className="text-sm text-neutral-600">Void: {statement.voidReason}</p>}
       <StatementFactsView facts={facts} onReveal={actions.reveal ? (person) => open({ kind: 'reveal', person }) : undefined} />
       <Signatures signatures={statement.signatures} />
-      <StatementFiles caseId={caseId} statement={statement} />
+      <StatementFiles caseId={caseId} statement={statement} canReveal={actions.reveal} />
       <StatementActionBar caseId={caseId} reportId={statement.id} actions={actions} makingPdf={write.busy === 'pdf'} onMakePdf={makePdf} onEmail={() => open({ kind: 'email' })} onVoid={() => open({ kind: 'void' })} />
       {notice && <p role="status" className="text-sm text-[var(--color-success)]">{notice}</p>}
       {write.error && dialog?.kind !== 'void' && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
       {dialog?.kind === 'reveal' && <RevealNricDialog caseId={caseId} reportId={statement.id} person={dialog.person} onClose={() => setDialog(null)} refresh={refresh} />}
       {dialog?.kind === 'email' && (
-        <EmailStatementDialog caseId={caseId} reportId={statement.id} driverEmail={facts.driverEmail} refresh={refresh} onClose={() => setDialog(null)} onSent={(to) => { setDialog(null); setNotice(`PDF sent to ${to.join(', ')}.`); }} />
+        <EmailStatementDialog caseId={caseId} reportId={statement.id} driverEmail={facts.driverEmail} canSendFull={actions.emailFull} refresh={refresh} onClose={() => setDialog(null)} onSent={(to) => { setDialog(null); setNotice(`PDF sent to ${to.join(', ')}.`); }} />
       )}
       <ConfirmDialog
         open={dialog?.kind === 'void'}

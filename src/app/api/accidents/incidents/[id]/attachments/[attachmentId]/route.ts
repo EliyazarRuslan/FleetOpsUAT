@@ -1,17 +1,16 @@
 import type { NextRequest } from 'next/server';
-import { isAccidentFileIn } from '@/lib/accidents/uploads';
 import { removeAttachment } from '@/server/accidents/attachments';
-import { fileResponse } from '@/server/accidents/mobile/routeParts';
 import { incidentHeader } from '@/server/accidents/web/caseDetail';
 import { caseAttachment } from '@/server/accidents/web/costLines';
-import { assertServerId, fail, ok, staffAccidentRoute, staffActor } from '@/server/accidents/web/http';
-import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
+import { assertServerId, ok, staffAccidentRoute, staffActor } from '@/server/accidents/web/http';
+import { serveStaffFile } from '@/server/accidents/web/nricGate';
 
 /**
  * GET    /api/accidents/incidents/[id]/attachments/[attachmentId] — the file's bytes
  *        (private, no-store, nosniff). Any live attachment of the case, statement files included.
  * DELETE — remove a case-level file (statement files follow their statement's lock).
- * Module view to read; accidents:edit-case to remove. Another case's id is 404.
+ * Module view to read (NRIC documents: accidents:reveal-nric, audited); accidents:edit-case
+ * to remove. Another case's id is 404.
  */
 type Params = { params: Promise<{ id: string; attachmentId: string }> };
 
@@ -23,13 +22,10 @@ async function resolve(params: Params['params']) {
 }
 
 export async function GET(request: NextRequest, { params }: Params) {
-  return staffAccidentRoute(request, 'case-attachment-get', null, async () => {
+  return staffAccidentRoute(request, 'case-attachment-get', null, async (user) => {
     const { caseId, file } = await resolve(params);
     // Statement files live in the statement's folder, case files in the case's.
-    if (!isAccidentFileIn(file.url, file.reportId ?? caseId)) return fail(404, 'File not found');
-    const bytes = await loadUploadBytes(file.url);
-    if (!bytes) return fail(404, 'File not found on this server');
-    return fileResponse(bytes, file.contentType ?? 'application/octet-stream', file.fileName ?? 'file');
+    return serveStaffFile(user, caseId, file, file.reportId ?? caseId);
   });
 }
 

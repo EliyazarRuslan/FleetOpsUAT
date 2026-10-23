@@ -53,7 +53,10 @@ export const fileHref = {
   caseAttachment: (caseId: string, id: string) => `${INCIDENTS_BASE}${caseUrl(caseId)}/attachments/${encodeURIComponent(id)}`,
   statementFile: (caseId: string, reportId: string, id: string) => `${INCIDENTS_BASE}${statementUrl(caseId, reportId)}/files/${encodeURIComponent(id)}`,
   sketch: (caseId: string, reportId: string) => `${INCIDENTS_BASE}${statementUrl(caseId, reportId)}/sketch`,
+  /** The masked PDF (NRICs as S****567A). */
   pdf: (caseId: string, reportId: string) => `${INCIDENTS_BASE}${statementUrl(caseId, reportId)}/pdf`,
+  /** The insurer copy with clear NRICs — reveal-nric only, every open audited. */
+  fullPdf: (caseId: string, reportId: string) => `${INCIDENTS_BASE}${statementUrl(caseId, reportId)}/pdf?variant=full`,
 };
 
 export const incidentApi = {
@@ -82,8 +85,8 @@ export const incidentApi = {
   voidStatement: (caseId: string, reportId: string, reason: string) => call<{ status: string }>(`${statementUrl(caseId, reportId)}/void`, jsonInit('POST', { reason })),
   reveal: (caseId: string, reportId: string, target: { who: string; id?: string }, reason: string) =>
     call<{ nric: string }>(`${statementUrl(caseId, reportId)}/reveal`, jsonInit('POST', { target, reason })),
-  email: (caseId: string, reportId: string, to: string[], note?: string) =>
-    call<{ sentTo: string[] }>(`${statementUrl(caseId, reportId)}/email`, jsonInit('POST', { to, ...(note ? { note } : {}) })),
+  email: (caseId: string, reportId: string, to: string[], note?: string, full = false) =>
+    call<{ sentTo: string[] }>(`${statementUrl(caseId, reportId)}/email`, jsonInit('POST', { to, ...(note ? { note } : {}), ...(full ? { variant: 'FULL' } : {}) })),
 };
 
 export const incidentKeys = {

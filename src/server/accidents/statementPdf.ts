@@ -1,15 +1,19 @@
-// Generate / read the signed statement PDF (spec 2026-10-23 §4, §11 M2).
-// Server-side only: the form is opened (full NRIC — the PDF goes to the
-// insurer), every signature image must still hash to what was signed, and the
-// file lands in the refused accident bucket under an unguessable name. Only
-// access-checked routes ever read it back. Idempotent: a stored PDF is reused.
+// Generate / read the signed statement PDF (spec 2026-10-23 §4, §11 M2, §3.6).
+// Server-side only; every signature image must still hash to what was signed.
+// Two variants, both in the statement's own folder of the private accident
+// bucket, read back only through access-checked routes:
+//   FULL   — clear NRICs, the insurer copy (`pdf_url`, unguessable name, made
+//            once). Only staff holding accidents:reveal-nric fetch it, audited.
+//   MASKED — `S****567A` for every person; what mobile, the driver's email and
+//            staff without reveal-nric get. Rendered on first use and cached
+//            at `<case>/<report>/masked.pdf` (a signed statement never changes).
 import { randomUUID } from 'node:crypto';
 import { isAccidentFileIn, ACCIDENT_UPLOAD_BUCKET } from '@/lib/accidents/uploads';
 import { putUpload } from '@/server/sharepoint/store';
 import { sha256Hex } from '@/server/vehicleVoucherForms/signatureIntegrity';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { AccidentError } from './errors';
-import { buildSasLayout } from './pdf/layout';
+import { buildSasLayout, maskSasNrics, type PdfVariant } from './pdf/layout';
 import { renderSasPdf } from './pdf/render';
 import { openForm } from './reportCodec';
 import { listReportAttachments, setReportPdf, type ReportAttachment } from './reportFiles';
@@ -54,9 +58,12 @@ function counts(attachments: readonly ReportAttachment[]): Record<string, number
   return out;
 }
 
-async function render(row: ReportRow, header: { incidentNo: string | null; vehicleNo: string | null }, deps: PdfDeps) {
+type Header = { incidentNo: string | null; vehicleNo: string | null };
+
+async function render(row: ReportRow, header: Header, deps: PdfDeps, variant: PdfVariant) {
   const { form: stored, driver } = decodeRow(row);
-  const form = openForm(stored, driver, row.id);
+  const opened = openForm(stored, driver, row.id);
+  const form = variant === 'MASKED' ? maskSasNrics(opened) : opened;
   const env = row.signatures ? (JSON.parse(row.signatures) as SignatureEnvelope) : null;
   const attachments = await listReportAttachments(row.id);
   const sketchUrl = stored.sketch?.url;
@@ -66,19 +73,19 @@ async function render(row: ReportRow, header: { incidentNo: string | null; vehic
   ]);
   const layout = buildSasLayout({
     form, incidentNo: header.incidentNo, vehicleNo: header.vehicleNo, reportId: row.id,
-    signatures: env, signedAt: row.signed_at, attachmentCounts: counts(attachments),
+    signatures: env, signedAt: row.signed_at, attachmentCounts: counts(attachments), variant,
   });
   return renderSasPdf(layout, { sketch, signatures, photos });
 }
 
 /** The signed statement's PDF url, rendering + storing it on first call. */
 export async function ensureStatementPdf(
-  reportId: string, header: { incidentNo: string | null; vehicleNo: string | null }, deps: PdfDeps = defaultDeps,
+  reportId: string, header: Header, deps: PdfDeps = defaultDeps,
 ): Promise<string> {
   const row = await getReportRow(reportId);
   if (row.status !== 'SIGNED') throw new AccidentError('NOT_DRAFT', 'Sign the statement before its PDF can be made');
   if (row.pdf_url) return row.pdf_url;
-  const bytes = await render(row, header, deps);
+  const bytes = await render(row, header, deps, 'FULL');
   const url = await deps.store(`${ACCIDENT_UPLOAD_BUCKET}/${row.case_id}/${row.id}/${randomUUID()}.pdf`, Buffer.from(bytes), header.vehicleNo);
   if (!isAccidentFileIn(url, row.case_id, row.id)) throw new Error(`[accidents] PDF stored at an unexpected url: ${url}`);
   return (await setReportPdf(row.id, url)) ?? url;
@@ -91,4 +98,22 @@ export async function readStatementPdf(
   const { pdfUrl } = report;
   if (!isAccidentFileIn(pdfUrl, report.caseId, report.id) || !pdfUrl.endsWith('.pdf')) return null;
   return deps.load(pdfUrl);
+}
+
+const maskedKey = (caseId: string, reportId: string) => `${ACCIDENT_UPLOAD_BUCKET}/${caseId}/${reportId}/masked.pdf`;
+
+/** The masked PDF of a signed statement (no clear NRIC), rendering + caching it on first use. */
+export async function maskedStatementPdf(
+  report: { id: string; caseId: string; status: string }, header: Header, deps: PdfDeps = defaultDeps,
+): Promise<Buffer> {
+  if (report.status !== 'SIGNED') throw new AccidentError('NOT_DRAFT', 'Sign the statement before its PDF can be made');
+  const key = maskedKey(report.caseId, report.id);
+  const cached = await deps.load(`/uploads/${key}`);
+  if (cached) return cached;
+  const row = await getReportRow(report.id);
+  if (row.status !== 'SIGNED' || row.case_id !== report.caseId) throw new AccidentError('NOT_DRAFT', 'Sign the statement before its PDF can be made');
+  const bytes = Buffer.from(await render(row, header, deps, 'MASKED'));
+  const url = await deps.store(key, bytes, header.vehicleNo);
+  if (!isAccidentFileIn(url, report.caseId, report.id)) throw new Error(`[accidents] masked PDF stored at an unexpected url: ${url}`);
+  return bytes;
 }

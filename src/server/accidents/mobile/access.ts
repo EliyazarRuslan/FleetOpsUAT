@@ -1,8 +1,10 @@
 // Mobile ownership of SAS statements. A statement is reachable by its creator,
 // and — for one started from a detailing job — by a CCR still assigned to that
 // job (same rule as the job's other mobile routes). Standalone and recovery
-// statements are creator-only. Everything else reads as 404, never 403, so a
-// guessed id leaks nothing.
+// statements are creator-only. Access is time-boxed: it ends when the case is
+// CLOSED, and CREATOR_ACCESS_DAYS after the statement was signed (or voided) —
+// a draft stays reachable until then. Everything else reads as 404, never 403,
+// so a guessed id leaks nothing.
 //
 // Refs: a server id (`c<time36><hex>`) or `cr-<uuid>`, the client report id a
 // statement started offline is known by until its create has synced.
@@ -12,6 +14,7 @@ import type { JobAccessCaller } from '@/server/mobile/jobAccessRule';
 import { AccidentError } from '../errors';
 import type { ReportOrigin } from '../reportCodec';
 import { findReportIdByClientId, getReport, type ReportView } from '../reports';
+import { caseHeader } from './reads';
 
 const SERVER_ID = /^c[a-z0-9]{8,60}$/;
 const CLIENT_REF = /^cr-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -36,6 +39,19 @@ export function mobileMayAccess(
   return report.origin?.kind === 'JOB' && jobAccess === 'OK';
 }
 
+/** Days a signed / void statement stays on the phone after it was signed (then: the office). */
+export const CREATOR_ACCESS_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+export function mobileAccessOpen(
+  report: { status: string; signedAt: Date | null; voidedAt: Date | null }, caseStatus: string | null | undefined, now = new Date(),
+): boolean {
+  if (caseStatus === 'CLOSED') return false;
+  if (report.status === 'DRAFT') return true;
+  const since = report.signedAt ?? report.voidedAt;
+  return since !== null && now.getTime() - new Date(since).getTime() <= CREATOR_ACCESS_DAYS * DAY_MS;
+}
+
 const notFound = () => new AccidentError('NOT_FOUND', 'Accident statement not found');
 
 async function resolveId(ref: ReportRef, caller: JobAccessCaller): Promise<string | null> {
@@ -53,5 +69,7 @@ export async function loadMobileReport(rawRef: string, caller: JobAccessCaller):
   const needsJob = createdBy !== caller.id && origin?.kind === 'JOB';
   const jobAccess = needsJob ? await callerJobAccess(await getReadPool(), origin.id, caller) : null;
   if (!mobileMayAccess({ createdBy, origin }, caller.id, jobAccess)) throw notFound();
+  const { status: caseStatus } = await caseHeader(view.caseId);
+  if (!mobileAccessOpen(view, caseStatus)) throw notFound();
   return view;
 }

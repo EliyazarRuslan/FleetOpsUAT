@@ -105,5 +105,14 @@ export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export const ATTACHMENT_KINDS = ['PHOTO', 'IC_DL', 'COMPANY_STAMP', 'INSURANCE_CERT', 'POLICE_REPORT', 'VIDEO_LINK', 'OTHER'] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
+/**
+ * Checklist files that show a clear NRIC (IC / DL copies, police reports,
+ * insurance certificates, the company stamp page). Staff need
+ * accidents:reveal-nric to open them and every open is audited; on the phone
+ * they are readable only while the statement is a draft. Damage photos, the
+ * sketch, OTHER and video links stay at module view.
+ */
+export const NRIC_DOCUMENT_KINDS: ReadonlySet<AttachmentKind> = new Set(['IC_DL', 'POLICE_REPORT', 'INSURANCE_CERT', 'COMPANY_STAMP']);
+
 export const SIGNATURE_ROLES = ['DRIVER', 'POLICYHOLDER', 'WITNESS'] as const;
 export type SignatureRole = (typeof SIGNATURE_ROLES)[number];

@@ -28,8 +28,16 @@ describe('fileView', () => {
   });
 
   it('PDFs and unknown types become document links', () => {
-    expect(fileView('C1', { ...base, kind: 'POLICE_REPORT', contentType: 'application/pdf', fileName: null }))
-      .toMatchObject({ kind: 'document', name: 'Police report' });
+    expect(fileView('C1', { ...base, kind: 'OTHER', contentType: 'application/pdf', fileName: null }))
+      .toMatchObject({ kind: 'document', name: 'Other' });
+  });
+
+  it('NRIC documents never auto-load a thumbnail: an audited link with reveal-nric, else restricted', () => {
+    const ic = { ...base, kind: 'IC_DL' as const, fileName: 'ic.jpg' };
+    expect(fileView('C1', ic, true)).toEqual({ kind: 'nric', href: '/api/accidents/incidents/C1/attachments/a1', name: 'ic.jpg' });
+    expect(fileView('C1', ic)).toEqual({ kind: 'restricted', name: 'ic.jpg' });
+    expect(fileView('C1', { ...base, kind: 'POLICE_REPORT', contentType: 'application/pdf', fileName: null }, false))
+      .toEqual({ kind: 'restricted', name: 'Police report' });
   });
 
   it('video links only render when https', () => {
@@ -75,7 +83,11 @@ describe('acceptFor', () => {
 describe('statementFileView', () => {
   const file = { id: 'f1', kind: 'IC_DL' as const, fileName: null, contentType: 'image/png', linkUrl: null, createdAt: '2026-10-20T00:00:00Z' };
   it('serves statement files from the statement route', () => {
-    expect(statementFileView('C1', 'R1', file)).toEqual({ kind: 'image', href: '/api/accidents/incidents/C1/statements/R1/files/f1', name: 'IC / driving licence' });
+    expect(statementFileView('C1', 'R1', { ...file, kind: 'PHOTO' })).toEqual({ kind: 'image', href: '/api/accidents/incidents/C1/statements/R1/files/f1', name: 'Damage photos' });
+  });
+  it('an IC / DL is an audited link with reveal-nric, else restricted', () => {
+    expect(statementFileView('C1', 'R1', file, true)).toEqual({ kind: 'nric', href: '/api/accidents/incidents/C1/statements/R1/files/f1', name: 'IC / driving licence' });
+    expect(statementFileView('C1', 'R1', file)).toEqual({ kind: 'restricted', name: 'IC / driving licence' });
   });
   it('drops unsafe links', () => {
     expect(statementFileView('C1', 'R1', { ...file, kind: 'VIDEO_LINK', linkUrl: 'http://x' }).kind).toBe('missing');

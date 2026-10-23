@@ -98,10 +98,15 @@ const ROLE_LABELS: Record<string, string> = { DRIVER: 'Driver', POLICYHOLDER: 'P
 export const signatureRole = (role: string): string => ROLE_LABELS[role] ?? role;
 
 export interface StatementActions {
+  /** The masked PDF (NRICs as S****567A) — rendered on demand. */
   openPdf: boolean;
+  /** The insurer copy with clear NRICs (reveal-nric; every open audited). */
+  openFullPdf: boolean;
   makePdf: boolean;
   continueDraft: boolean;
   email: boolean;
+  /** May choose the full-NRIC copy in the email dialog (company addresses only). */
+  emailFull: boolean;
   void: boolean;
   reveal: boolean;
 }
@@ -109,13 +114,17 @@ export interface StatementActions {
 /** Which actions a statement offers this user. The server re-checks every one. */
 export function statementActions(s: Pick<StaffStatementDto, 'status' | 'hasPdf'>, canDo: (action: string) => boolean): StatementActions {
   const signed = s.status === 'SIGNED';
+  const reveal = canDo('reveal-nric');
+  const email = signed && canDo('email-report');
   return {
-    openPdf: signed && s.hasPdf,
+    openPdf: signed,
+    openFullPdf: signed && reveal,
     makePdf: signed && !s.hasPdf,
     continueDraft: s.status === 'DRAFT' && canDo('report-create'),
-    email: signed && s.hasPdf && canDo('email-report'),
+    email,
+    emailFull: email && reveal,
     void: s.status !== 'VOID' && canDo('report-void'),
-    reveal: canDo('reveal-nric'),
+    reveal,
   };
 }
 

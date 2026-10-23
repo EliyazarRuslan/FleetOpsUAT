@@ -11,7 +11,7 @@ import { sasDraftSchema } from '@/lib/accidents/sasForm';
 import { onSql, resetDb } from './__fixtures__/fakeDb';
 import { AccidentError } from './errors';
 import { EMPTY_STORED, mergeAndSeal } from './reportCodec';
-import { ensureStatementPdf, readStatementPdf, type PdfDeps } from './statementPdf';
+import { ensureStatementPdf, maskedStatementPdf, readStatementPdf, type PdfDeps } from './statementPdf';
 
 const SIG = Buffer.from('png-bytes');
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -80,6 +80,32 @@ describe('ensureStatementPdf — only this statement\'s own files are read', () 
     const loaded = (deps.load as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
     expect(loaded).toContain('/uploads/accident-reports/r1/mu/p.jpg');
     expect(loaded.some((u: string) => u.includes('/r2/'))).toBe(false);
+  });
+});
+
+describe('maskedStatementPdf (everyone without reveal-nric, mobile, the driver)', () => {
+  const rep = { id: 'r1', caseId: 'a1', status: 'SIGNED' as const };
+
+  it('renders with masked NRICs, caches it in the statement folder and never prints a clear NRIC', async () => {
+    await setRowSelect(row());
+    deps.load = vi.fn(async (u: string) => (u.endsWith('d.png') ? SIG : null));
+    const bytes = await maskedStatementPdf(rep, header, deps);
+    expect(bytes).toEqual(Buffer.from([37, 80, 68, 70]));
+    const [layout] = r.render.mock.calls[0] as unknown as [unknown];
+    expect(JSON.stringify(layout)).not.toContain('S1234567D');
+    expect(JSON.stringify(layout)).toContain('S****567D');
+    expect((deps.store as ReturnType<typeof vi.fn>).mock.calls[0][0]).toBe('accident-reports/a1/r1/masked.pdf');
+  });
+
+  it('reuses the cached masked copy', async () => {
+    r.render.mockClear();
+    deps.load = vi.fn(async (u: string) => (u === '/uploads/accident-reports/a1/r1/masked.pdf' ? Buffer.from('%PDF-masked') : null));
+    expect(await maskedStatementPdf(rep, header, deps)).toEqual(Buffer.from('%PDF-masked'));
+    expect(r.render).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unsigned statement', async () => {
+    expect(await code(maskedStatementPdf({ ...rep, status: 'DRAFT' as const }, header, deps))).toBe('NOT_DRAFT');
   });
 });
 
