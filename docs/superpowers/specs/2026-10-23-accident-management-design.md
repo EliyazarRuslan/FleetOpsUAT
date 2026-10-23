@@ -54,7 +54,7 @@ New tables (idempotent DDL in `src/server/accidents/schema.ts`, runner
   (OWN/THIRD_PARTY/RECORD_ONLY), `claim_status` (NOT_FILED/SUBMITTED/SURVEYED/APPROVED/DISPUTED/
   REJECTED/SETTLED), `claim_outcome` (OD/TP/SPLIT/NONE), `dispute_reason NVARCHAR(1000)`.
 - Links: `rental_agreement_no`, `driver_name`, `customer_id` (nullable soft links),
-  `workshop_job_id INT NULL` (the ACCIDENT_REPAIR workshop job — replaces "every case for that
+  `workshop_job_id NVARCHAR(100) NULL` (`workshop_jobs.id` is NVARCHAR(100) on every env, so not INT; the ACCIDENT_REPAIR workshop job — replaces "every case for that
   plate" on completion when set).
 - `override_*` not here — booking overrides live in their own audit table.
 
@@ -69,8 +69,12 @@ One row per statement (a case can have more than one, e.g. driver + policyholder
 `id, case_id, status (DRAFT/SIGNED/VOID), form_data NVARCHAR(MAX) JSON (validated by zod per
 section), driver_nric_enc VARBINARY, sketch_url, signatures JSON (url + sha256 + signedAt + role),
 pdf_url, gps_lat/lng, created_by_mobile_user_id / created_by_user_id, signed_at, revision`.
-Repeating groups inside `form_data`: third parties (1..n), passengers (0..n), injured (0..n).
-Third-party NRICs are encrypted the same way inside an `enc` sub-object.
+Repeating groups inside `form_data`: third parties (0..n, at least 1 when 2+ vehicles are involved),
+passengers (0..n), injured (0..n). Third-party, passenger and injured NRICs are encrypted the same way
+inside an `enc` sub-object, bound to the report and the person.
+Signing re-hashes each stored signature PNG against the SHA-256 the pad recorded (voucher rule) and
+the `signatures` JSON also carries a SHA-256 of the stored form + driver ciphertext. Draft autosaves
+write no event (they fire every 800 ms); create, sign and void do.
 
 ### 3.4 `fc_accident_events` (timeline + audit)
 `id, case_id, kind (STATUS/FIELD/COST/REPORT/NRIC_REVEAL/BOOKING_OVERRIDE/ATTACHMENT), from, to,
@@ -111,7 +115,8 @@ Steps (one screen each, progress bar, autosave 800 ms, offline queue):
    signature, CCR "witnessed by". Signing locks the report (same SHA-256 integrity as vouchers).
 
 Insured block (registered owner, ROC, insurer, coverage, policy) is **prefilled by the office**
-from settings/vehicle and not asked on mobile; the CCR can see it read-only.
+from settings/vehicle and not asked on mobile; the CCR can see it read-only. It is never required to
+sign (a blank block prints blank on the PDF).
 
 ## 5. Web — case management (`/accidents`)
 
@@ -152,8 +157,10 @@ A compact Accidents tab on the management dashboard reuses the chart theme.
 
 ## 9. Permissions
 
-Catalog `accidents` gains actions: `report-create`, `report-void`, `set-status`, `edit-costs`,
-`reveal-nric` (sensitive), `override-hold` (sensitive), `email-report`. Mobile: CCR/SRT may create
+Catalog `accidents` gains actions: `report-create`, `report-void` (sensitive), `set-status`
+(sensitive), `edit-costs` (sensitive), `reveal-nric` (sensitive), `override-hold` (sensitive),
+`email-report`. Sensitive = denied under Access Control v2 unless granted, like the four existing
+lifecycle actions. Mobile: CCR/SRT may create
 and sign reports for jobs they can access; no NRIC reveal on mobile. Seed script with dry run,
 `--apply`, `--no-flip`.
 
@@ -171,7 +178,10 @@ enforcement. Runbook `docs/ops/accident-management-rollout.md`.
 - **M2 Mobile SAS** — steps 1–7, repeating groups, sketch canvas, photos/attachments, signatures,
   offline, PDF (house style) + email.
 - **M3 Web case management** — Incidents view, case drawer tabs, costs, timeline, status
-  pipeline, reveal, office SAS entry, workshop job link.
+  pipeline, reveal, office SAS entry, workshop job link. Keep `status` in step on incident cases when
+  the legacy paths move `section` (register actions REPAIR_DONE / MARK_BILLED / CLOSE_MX / REOPEN,
+  group moves, and the Workshop board's "Repair Completed" sync in `api/workshop`); M1 refuses status
+  changes on legacy rows (status NULL).
 - **M4 Guard, history, analytics** — `vehicleAccidentHold` + 3 hook points + override, vehicle
   history/fleet summary, reports + dashboard tab.
 - **M5 Hardening** — security review (PII, IDOR, mobile ownership), axe + keyboard, widths
