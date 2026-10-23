@@ -73,13 +73,15 @@ lifecycle actions is **not** behind the flag.
    override → job created, BOOKING_OVERRIDE on the case History.
 4. Replacement assign the same plate from the pool: refused with the same dialog.
 5. Open Rentals → check-out and exchange (incoming = test plate): alert, 409, override path.
-6. Set the case MINOR / Reported: the same screens show the amber warning and let the booking through.
-7. Close the case (QC → Repaired & cleared): no alert anywhere.
-8. Vehicle History for the plate: incident rows link to the drawer; the Accidents band shows counts, days
+6. `/m` → Rentals → Hand out the same plate as a CCR: refused with the "Vehicle on accident hold" card
+   naming the incident and "ask the office" (no override on the phone).
+7. Set the case MINOR / Reported: the same screens show the amber warning and let the booking through.
+8. Close the case (QC → Repaired & cleared): no alert anywhere.
+9. Vehicle History for the plate: incident rows link to the drawer; the Accidents band shows counts, days
    down, cost and worst severity.
-9. `/reports`: the five Accident reports download and open as dashboards. Management dashboard →
+10. `/reports`: the five Accident reports download and open as dashboards. Management dashboard →
    Accidents tab renders for a manager.
-10. Void / delete the test statement and close the case, or note its incident number for cleanup.
+11. Void / delete the test statement and close the case, or note its incident number for cleanup.
 
 ## 5. Rollback
 

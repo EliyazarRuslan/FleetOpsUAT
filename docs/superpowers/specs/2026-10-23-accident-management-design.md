@@ -154,8 +154,14 @@ Hooked endpoints — only the plate(s) the booking **hands to a customer** are g
   `PATCH /api/fleet/replacements` when it sets `replacementFor` (the pool vehicle).
 - Rentals: `POST /api/rentals/check-out` (the vehicle) and `POST /api/rentals/exchange` (the incoming
   vehicle only). Pickup and check-in take a vehicle back and are not guarded.
-- Not hooked in M4 (decision pending): the mobile twins `/api/mobile/rentals/{check-out,exchange}` and a
-  replacement plate typed straight into a job row (`PATCH /api/detailing` `replacementVehicle`).
+- Mobile twins `/api/mobile/rentals/{check-out,exchange}` (`guardMobileBooking`): same rules, **no
+  override on the phone** — BLOCK is 409 ACCIDENT_HOLD (`canOverride: false`) whose message names the
+  incident and says "Ask the office to clear the case or release the vehicle"; `/m` shows a blocked card
+  by the confirm button. WARN proceeds with `accidentHold` in the response.
+- A replacement plate typed straight onto a job (`PATCH /api/detailing` `replacementVehicle`): guarded
+  only when the plate is new or changed (clearing it, or re-saving the plate already on the job, is not a
+  dispatch); same 409 / override contract as Add job, event "Command Center job (replacement plate)".
+  No current web screen edits that field directly (Assign / Remove go through the replacement routes).
 
 Responses: BLOCK → 409 `{code:'ACCIDENT_HOLD', error, plate, caseId, incidentNo, status, severity,
 canOverride}` before any write. The caller retries with `accidentHoldOverride: {reason}` (trimmed, 10–500
@@ -191,7 +197,7 @@ The Vehicle History header gains an **Accidents** band (`vehicleAccidentSummary`
 only drops the band): incidents in the last 12 months / all time, days off the road, accident cost (all
 live cost lines on the plate's incident cases) and worst severity. Incident cases only; legacy register
 rows are counted separately ("+ N register cases from before incident numbers") because their created_at
-is the sheet-import time. Days off the road per case = `accident_at` (else `notified_at`) →
+is the sheet-import time (accepted 2026-10-23). Days off the road per case = `accident_at` (else `notified_at`) →
 `vehicle_returned_at` (else `cleared_at`); an open case counts to today only while the vehicle is off the
 road (TOWED / IN_WORKSHOP / UNDER_REPAIR / QC). A Fleet-table badge is not built (M5 candidate).
 

@@ -70,6 +70,19 @@ which the CCR fills with the driver on `/m` (spec `docs/superpowers/specs/2026-1
 | **Retention** | Case closure + 7 years (see §3), then purged with the statement. |
 | **Erasure requests** | Handled by the DPO against the insurer's claim retention obligations; a void statement keeps its ciphertext until the retention purge. |
 
+### 2.2 Driver names in accident reports (since 2026-10-23)
+
+The **High-Risk Drivers** report (`accident-high-risk-drivers` on `/reports`, and its dashboard) and the
+"Repeat drivers" panel of the management dashboard's Accidents tab list `fc_accident_cases.driver_name`
+(Confidential, §2) with incident counts over 12 months.
+
+| Aspect | Rule |
+|--------|------|
+| **Purpose** | Fleet-safety follow-up with the customer / driver's employer. Not for any other purpose. |
+| **Access** | Reports module gate (`reports` view + `export` for the workbook; legacy fallback `super_admin`, `branch_manager`, `finance`); the dashboard tab needs the `accidents` module view. Only shown while accident management is on. |
+| **Content** | Name as typed on the case, incident counts, plates, last incident date. No NRIC, contact or statement data. |
+| **Downloads** | Exported workbooks are Confidential: keep them on company storage, do not forward outside Goldbell. |
+
 ---
 
 ## 3. Retention Matrix
