@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { addAttachment } from '@/server/accidents/attachments';
-import { readUploadForm } from '@/server/accidents/mobile/routeParts';
+import { readUploadForm, UPLOAD_CAP } from '@/server/accidents/mobile/routeParts';
 import { storeStaffFile } from '@/server/accidents/web/files';
 import { fail, ok, staffAccidentRoute, staffActor, staffRateLimited } from '@/server/accidents/web/http';
 import { loadCaseStatement, requireDraft } from '@/server/accidents/web/statements';
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     requireDraft(view);
     const limited = await staffRateLimited('upload', user.userId, UPLOAD_LIMIT);
     if (limited) return limited;
-    const upload = await readUploadForm(request);
+    const upload = await readUploadForm(request, UPLOAD_CAP.file);
     if (upload instanceof Response) return upload;
     const kind = z.enum(KINDS).safeParse(upload.fields('kind'));
     if (!kind.success) return fail(400, 'Pick what the file is', { code: 'INVALID' });

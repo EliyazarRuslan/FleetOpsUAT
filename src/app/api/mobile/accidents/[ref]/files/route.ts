@@ -6,7 +6,7 @@ import { loadMobileReport } from '@/server/accidents/mobile/access';
 import { storeAccidentFile } from '@/server/accidents/mobile/files';
 import { fail, mobileAccidentRoute, ok, rateLimited } from '@/server/accidents/mobile/http';
 import { caseHeader } from '@/server/accidents/mobile/reads';
-import { actorOf, clientIdSchema, readUploadForm, stampLabel } from '@/server/accidents/mobile/routeParts';
+import { actorOf, clientIdSchema, readUploadForm, stampLabel, UPLOAD_CAP } from '@/server/accidents/mobile/routeParts';
 
 /**
  * POST /api/mobile/accidents/[ref]/files — multipart { file, kind, clientFileId (uuid), lat?, lng?, accuracyM? }.
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   return mobileAccidentRoute(request, 'upload', async (user) => {
     const limited = await rateLimited('upload', user.id, UPLOAD_LIMIT);
     if (limited) return limited;
-    const upload = await readUploadForm(request);
+    const upload = await readUploadForm(request, UPLOAD_CAP.file);
     if (upload instanceof Response) return upload;
     const fields = fieldsSchema.safeParse({ kind: upload.fields('kind'), clientFileId: upload.fields('clientFileId') });
     if (!fields.success) return fail(400, 'Invalid file fields', { code: 'INVALID' });

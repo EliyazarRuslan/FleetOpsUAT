@@ -63,11 +63,17 @@ const view = (over: Record<string, unknown> = {}) => ({
 const url = (path: string) => `http://x/api/mobile/accidents${path}`;
 const json = (path: string, method: string, body?: unknown) =>
   new NextRequest(url(path), { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-const multipart = (path: string, fields: Record<string, string>, file?: File) => {
+/** A multipart request the way a browser sends it: serialised, with its Content-Length. */
+const multipart = async (path: string, fields: Record<string, string>, file?: File) => {
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
   if (file) fd.append('file', file);
-  return new NextRequest(url(path), { method: 'POST', body: fd });
+  const probe = new Request(url(path), { method: 'POST', body: fd });
+  const bytes = new Uint8Array(await probe.arrayBuffer());
+  return new NextRequest(url(path), {
+    method: 'POST', body: bytes,
+    headers: { 'content-type': probe.headers.get('content-type') ?? '', 'content-length': String(bytes.byteLength) },
+  });
 };
 const p = (ref = ID) => ({ params: Promise.resolve({ ref }) });
 const pf = (fileId: string) => ({ params: Promise.resolve({ ref: ID, fileId }) });
@@ -190,7 +196,7 @@ describe('files', () => {
   it('stores a stamped photo and records the attachment', async () => {
     m.store.mockResolvedValue({ url: `/uploads/accident-reports/${ID}/mu-1/${UUID}.jpg`, contentType: 'image/jpeg', extension: 'jpg' });
     m.addAttachment.mockResolvedValue({ id: 'x1' });
-    const res = await upload(multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID, lat: '1.3', lng: '103.8' }, photo()), p());
+    const res = await upload(await multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID, lat: '1.3', lng: '103.8' }, photo()), p());
     expect(res.status).toBe(201);
     expect(m.store.mock.calls[0][0]).toMatchObject({ reportId: ID, ownerId: 'mu-1', clientFileId: UUID, kind: 'PHOTO', plate: 'SBA1234A', inspector: 'Ahmad (CCR)' });
     expect(m.addAttachment.mock.calls[0][1]).toMatchObject({ kind: 'PHOTO', reportId: ID, contentType: 'image/jpeg' });
@@ -198,18 +204,18 @@ describe('files', () => {
 
   it('a replayed clientFileId returns the existing attachment without storing again', async () => {
     m.listAttachments.mockResolvedValue([{ id: 'x1', kind: 'IC_DL', url: `/uploads/accident-reports/${ID}/mu-1/${UUID}.jpg` }]);
-    const res = await upload(multipart(`/${ID}/files`, { kind: 'IC_DL', clientFileId: UUID }, photo()), p());
+    const res = await upload(await multipart(`/${ID}/files`, { kind: 'IC_DL', clientFileId: UUID }, photo()), p());
     expect(res.status).toBe(200);
     expect(m.store).not.toHaveBeenCalled();
   });
 
   it('refuses a video, a PDF as a damage photo, and a signed statement', async () => {
     const video = new File([new Uint8Array([1])], 'v.mp4', { type: 'video/mp4' });
-    expect((await upload(multipart(`/${ID}/files`, { kind: 'OTHER', clientFileId: UUID }, video), p())).status).toBe(415);
+    expect((await upload(await multipart(`/${ID}/files`, { kind: 'OTHER', clientFileId: UUID }, video), p())).status).toBe(415);
     const pdf = new File([new Uint8Array([1])], 'x.pdf', { type: 'application/pdf' });
-    expect((await upload(multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID }, pdf), p())).status).toBe(415);
+    expect((await upload(await multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID }, pdf), p())).status).toBe(415);
     m.getReport.mockResolvedValue(view({ status: 'SIGNED' }));
-    expect((await upload(multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID2 }, photo()), p())).status).toBe(409);
+    expect((await upload(await multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID2 }, photo()), p())).status).toBe(409);
   });
 
   it('GET streams only this statement’s file, no-store; DELETE only on a draft', async () => {
@@ -232,7 +238,7 @@ describe('sketch', () => {
     m.store.mockResolvedValue({ url: `/uploads/accident-reports/${ID}/mu-1/${UUID}.png`, contentType: 'image/png', extension: 'png' });
     m.attachSketch.mockResolvedValue({ revision: 5 });
     const png = new File([new Uint8Array([137, 80])], 's.png', { type: 'image/png' });
-    const res = await sketch(multipart(`/${ID}/sketch`, { mode: 'DRAWN', clientFileId: UUID }, png), p());
+    const res = await sketch(await multipart(`/${ID}/sketch`, { mode: 'DRAWN', clientFileId: UUID }, png), p());
     expect((await body(res)).data).toEqual({ id: ID, revision: 5 });
     expect(m.attachSketch).toHaveBeenCalledWith(ID, { url: `/uploads/accident-reports/${ID}/mu-1/${UUID}.png`, mode: 'DRAWN' });
   });
@@ -359,9 +365,9 @@ describe('catalog actions on every mobile write (M1)', () => {
     m.can.mockResolvedValue(false);
     const calls: Array<[string, Promise<Response>]> = [
       ['autosave', autosave(json(`/${ID}`, 'PATCH', { form: {} }), p())],
-      ['upload', upload(multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID }, photo()), p())],
+      ['upload', upload(await multipart(`/${ID}/files`, { kind: 'PHOTO', clientFileId: UUID }, photo()), p())],
       ['remove', removeFile(json(`/${ID}/files/x1`, 'DELETE'), pf('x1'))],
-      ['sketch', sketch(multipart(`/${ID}/sketch`, { mode: 'DRAWN', clientFileId: UUID }, photo()), p())],
+      ['sketch', sketch(await multipart(`/${ID}/sketch`, { mode: 'DRAWN', clientFileId: UUID }, photo()), p())],
       ['sign', sign(json(`/${ID}/sign`, 'POST', { driver: { clientPhotoId: UUID } }), p())],
       ['pdf', makePdf(json(`/${ID}/pdf`, 'POST'), p())],
       ['email', email(json(`/${ID}/email`, 'POST', { to: ['driver@example.com'] }), p())],
@@ -377,5 +383,16 @@ describe('catalog actions on every mobile write (M1)', () => {
   it('reads stay ownership-only (no catalog action)', async () => {
     m.can.mockResolvedValue(false);
     expect((await getOne(json(`/${ID}`, 'GET'), p())).status).not.toBe(403);
+  });
+});
+
+describe('upload size is checked from Content-Length before the body is read (M5)', () => {
+  it('a statement file or sketch over its cap is 413 and nothing is stored', async () => {
+    const big = (path: string) => new NextRequest(url(path), {
+      method: 'POST', body: 'x', headers: { 'content-type': 'multipart/form-data; boundary=x', 'content-length': String(50 * 1024 * 1024) },
+    });
+    expect((await upload(big(`/${ID}/files`), p())).status).toBe(413);
+    expect((await sketch(big(`/${ID}/sketch`), p())).status).toBe(413);
+    expect(m.store).not.toHaveBeenCalled();
   });
 });

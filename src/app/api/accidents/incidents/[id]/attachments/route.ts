@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { httpsUrl } from '@/lib/accidents/sasFields';
 import { addAttachment } from '@/server/accidents/attachments';
-import { readUploadForm } from '@/server/accidents/mobile/routeParts';
+import { readUploadForm, UPLOAD_CAP } from '@/server/accidents/mobile/routeParts';
 import { incidentHeader } from '@/server/accidents/web/caseDetail';
 import { storeStaffFile } from '@/server/accidents/web/files';
 import { assertServerId, fail, jsonBody, ok, staffAccidentRoute, staffActor, staffRateLimited } from '@/server/accidents/web/http';
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!link.success) return fail(400, 'Give an https link to the video', { code: 'INVALID' });
       return ok(await addAttachment(id, link.data, staffActor(user)), 201);
     }
-    const upload = await readUploadForm(request);
+    const upload = await readUploadForm(request, UPLOAD_CAP.file);
     if (upload instanceof Response) return upload;
     const kind = z.enum(FILE_KINDS).safeParse(upload.fields('kind'));
     if (!kind.success) return fail(400, 'Pick what the file is', { code: 'INVALID' });

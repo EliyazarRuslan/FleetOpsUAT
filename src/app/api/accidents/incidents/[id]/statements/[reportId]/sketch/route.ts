@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { isAccidentFileIn } from '@/lib/accidents/uploads';
 import { attachSketch } from '@/server/accidents/reportFiles';
-import { fileResponse, readUploadForm } from '@/server/accidents/mobile/routeParts';
+import { fileResponse, readUploadForm, UPLOAD_CAP } from '@/server/accidents/mobile/routeParts';
 import { storeStaffFile } from '@/server/accidents/web/files';
 import { fail, ok, staffAccidentRoute, staffRateLimited } from '@/server/accidents/web/http';
 import { loadCaseStatement, requireDraft } from '@/server/accidents/web/statements';
@@ -24,7 +24,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     requireDraft(view);
     const limited = await staffRateLimited('sketch', user.userId, SKETCH_LIMIT);
     if (limited) return limited;
-    const upload = await readUploadForm(request);
+    const upload = await readUploadForm(request, UPLOAD_CAP.file);
     if (upload instanceof Response) return upload;
     const mode = modeSchema.safeParse(upload.fields('mode'));
     if (!mode.success) return fail(400, 'Say whether the sketch was drawn or photographed', { code: 'INVALID' });

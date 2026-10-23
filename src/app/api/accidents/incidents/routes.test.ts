@@ -68,10 +68,16 @@ const report = (over: Record<string, unknown> = {}) => ({
 const base = 'http://x/api/accidents/incidents';
 const req = (path: string, method = 'GET', body?: unknown) =>
   new NextRequest(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-const multipart = (path: string, parts: Record<string, string | Blob>) => {
+/** A multipart request the way a browser sends it: serialised, with its Content-Length. */
+const multipart = async (path: string, parts: Record<string, string | Blob>) => {
   const fd = new FormData();
   for (const [k, v] of Object.entries(parts)) fd.append(k, v);
-  return new NextRequest(`${base}${path}`, { method: 'POST', body: fd });
+  const probe = new Request(`${base}${path}`, { method: 'POST', body: fd });
+  const bytes = new Uint8Array(await probe.arrayBuffer());
+  return new NextRequest(`${base}${path}`, {
+    method: 'POST', body: bytes,
+    headers: { 'content-type': probe.headers.get('content-type') ?? '', 'content-length': String(bytes.byteLength) },
+  });
 };
 const c = (id = CASE) => ({ params: Promise.resolve({ id }) });
 const r = (reportId = REPORT, id = CASE) => ({ params: Promise.resolve({ id, reportId }) });
@@ -202,10 +208,10 @@ describe('case drawer writes', () => {
   });
 
   it('case files: kind checked, stored in the accident bucket, served no-store', async () => {
-    expect((await uploadCaseFile(multipart(`/${CASE}/attachments`, { kind: 'SELFIE', file: new File(['x'], 'a.jpg', { type: 'image/jpeg' }) }), c())).status).toBe(400);
+    expect((await uploadCaseFile(await multipart(`/${CASE}/attachments`, { kind: 'SELFIE', file: new File(['x'], 'a.jpg', { type: 'image/jpeg' }) }), c())).status).toBe(400);
     m.storeFile.mockResolvedValue({ url: '/uploads/accident-reports/c1/u7/f.jpg', contentType: 'image/jpeg' });
     m.addAttachment.mockResolvedValue({ id: OTHER });
-    const res = await uploadCaseFile(multipart(`/${CASE}/attachments`, { kind: 'POLICE_REPORT', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }) }), c());
+    const res = await uploadCaseFile(await multipart(`/${CASE}/attachments`, { kind: 'POLICE_REPORT', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }) }), c());
     expect(res.status).toBe(201);
     expect(m.storeFile).toHaveBeenCalledWith(expect.objectContaining({ scopeId: CASE, userId: 7, kind: 'DOCUMENT', plate: 'SBA1234A' }));
 
@@ -256,7 +262,7 @@ describe('statements', () => {
     m.sign.mockResolvedValue({ signedAt: '2026-10-23T01:00:00.000Z' });
     m.ensurePdf.mockRejectedValue(new Error('disk full'));
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await sign(multipart('', { driver: new Blob([new Uint8Array([0x89, 0x50])], { type: 'image/png' }) }), r());
+    const res = await sign(await multipart('', { driver: new Blob([new Uint8Array([0x89, 0x50])], { type: 'image/png' }) }), r());
     expect(res.status).toBe(200);
     expect((await json(res)).data).toMatchObject({ pdfReady: false });
     expect(m.sign).toHaveBeenCalledWith(REPORT, {
@@ -266,9 +272,9 @@ describe('statements', () => {
   });
 
   it('sign needs the driver signature and a draft', async () => {
-    expect((await sign(multipart('', {}), r())).status).toBe(400);
+    expect((await sign(await multipart('', {}), r())).status).toBe(400);
     m.getReport.mockResolvedValue(report({ status: 'SIGNED' }));
-    expect((await sign(multipart('', { driver: new Blob(['x']) }), r())).status).toBe(409);
+    expect((await sign(await multipart('', { driver: new Blob(['x']) }), r())).status).toBe(409);
     expect(m.sign).not.toHaveBeenCalled();
   });
 
@@ -368,5 +374,17 @@ describe('statements', () => {
 
     m.caseAttachment.mockResolvedValue({ id: OTHER, reportId: null, kind: 'POLICE_REPORT', url: `/uploads/accident-reports/${CASE}/u7/pr.pdf`, contentType: 'application/pdf', fileName: 'pr.pdf' });
     expect((await getCaseFile(req(''), { params: Promise.resolve({ id: CASE, attachmentId: OTHER }) })).status).toBe(403);
+  });
+});
+
+describe('upload size is checked from Content-Length before the body is read (M5)', () => {
+  it('a case file or office sign over its cap is 413 and nothing is stored', async () => {
+    const big = (path: string) => new NextRequest(`${base}${path}`, {
+      method: 'POST', body: 'x', headers: { 'content-type': 'multipart/form-data; boundary=x', 'content-length': String(50 * 1024 * 1024) },
+    });
+    expect((await uploadCaseFile(big(`/${CASE}/attachments`), c())).status).toBe(413);
+    expect((await sign(big(''), r())).status).toBe(413);
+    expect(m.storeFile).not.toHaveBeenCalled();
+    expect(m.storeSig).not.toHaveBeenCalled();
   });
 });

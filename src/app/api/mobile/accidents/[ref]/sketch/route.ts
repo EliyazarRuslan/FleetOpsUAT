@@ -7,7 +7,7 @@ import { loadMobileReport } from '@/server/accidents/mobile/access';
 import { storeAccidentFile } from '@/server/accidents/mobile/files';
 import { fail, mobileAccidentRoute, ok, rateLimited } from '@/server/accidents/mobile/http';
 import { caseHeader } from '@/server/accidents/mobile/reads';
-import { clientIdSchema, fileResponse, readUploadForm, stampLabel } from '@/server/accidents/mobile/routeParts';
+import { clientIdSchema, fileResponse, readUploadForm, stampLabel, UPLOAD_CAP } from '@/server/accidents/mobile/routeParts';
 
 /**
  * POST /api/mobile/accidents/[ref]/sketch — multipart { file, mode: DRAWN | PHOTO, clientFileId }.
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   return mobileAccidentRoute(request, 'sketch', async (user) => {
     const limited = await rateLimited('sketch', user.id, SKETCH_LIMIT);
     if (limited) return limited;
-    const upload = await readUploadForm(request);
+    const upload = await readUploadForm(request, UPLOAD_CAP.file);
     if (upload instanceof Response) return upload;
     const fields = fieldsSchema.safeParse({ mode: upload.fields('mode'), clientFileId: upload.fields('clientFileId') });
     if (!fields.success) return fail(400, 'Invalid sketch fields', { code: 'INVALID' });

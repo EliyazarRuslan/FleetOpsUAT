@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { signReport } from '@/server/accidents/reportLifecycle';
 import { ensureStatementPdf } from '@/server/accidents/statementPdf';
+import { declaredLengthError, UPLOAD_CAP } from '@/server/accidents/mobile/routeParts';
 import { storeSignaturePng } from '@/server/accidents/web/files';
 import { fail, ok, staffAccidentRoute, staffActor, staffRateLimited } from '@/server/accidents/web/http';
 import { loadCaseStatement, requireDraft } from '@/server/accidents/web/statements';
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     requireDraft(view);
     const limited = await staffRateLimited('sign', user.userId, SIGN_LIMIT);
     if (limited) return limited;
+    const tooBig = declaredLengthError(request, UPLOAD_CAP.signatures);
+    if (tooBig) return tooBig;
     const form = await request.formData().catch(() => null);
     const driverPng = form ? await pngPart(form, 'driver') : null;
     if (!form || !driverPng) return fail(400, 'The driver must sign', { code: 'INVALID' });
