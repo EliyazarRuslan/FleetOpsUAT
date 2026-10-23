@@ -131,29 +131,88 @@ sign (a blank block prints blank on the PDF).
 
 ## 6. Booking alerts & blocks
 
-Single server helper `vehicleAccidentHold(plate)` → `{level: NONE|WARN|BLOCK, caseId, incidentNo,
-status, severity}`. Used by:
-- Command Center Add job / New job (`/api/detailing` POST) and the plate hint in `VehicleSection`.
-- Replacement assign (`/api/vehicle-availability/assign-replacement`, `/api/fleet/replacements`).
-- Rental check-out / exchange (`/api/rentals/*`).
-BLOCK returns 409 `ACCIDENT_HOLD` unless the caller has `accidents:override-hold` and gives a
-reason (audited event BOOKING_OVERRIDE). UI shows the alert inline with a link to the case.
-The guard ships behind the flag and respects schema presence; legacy cases without status/severity
-never block (WARN only when section is an active backlog section).
+Single server helper `vehicleAccidentHold(plate)` (`src/server/accidents/bookingHold.ts`) →
+`{level: NONE|WARN|BLOCK, plate, caseId, incidentNo, status, severity}`. One read on
+`IX_fc_accident_cases_vehicle_status` (plate normalised with `normalizeVehiclePlate`); the worst hold
+across the plate's open cases wins (newest first on ties).
+
+Rules (`src/lib/accidents/bookingHold.ts`):
+- **Incident case** (incident_no set): BLOCK when severity MAJOR or status TOWED / IN_WORKSHOP /
+  UNDER_REPAIR / QC; WARN when MINOR or REPORTED (severity not yet set counts as WARN); CLOSED = NONE.
+- **Legacy case** (no incident no.): never BLOCK. WARN only while its section is an open-repair band —
+  Active Backlog, In Workshop, AETOS / CERTIS pending arrangement, arrange at next servicing. "Repair done —
+  pending billing", the two bill-on-close-rental bands and every Repair Done band are NONE (money
+  follow-ups on a repaired car); a NULL or unknown section is NONE.
+
+Hooked endpoints — only the plate(s) the booking **hands to a customer** are guarded:
+- Command Center create `POST /api/detailing`: the `replacementVehicle` plate when the create sets one,
+  and the job's `vehicleNumber` only on an Open Rental job (lane OPEN_RENTAL, or the merged RETURNS lane
+  while it has no replacement plate). Every other lane (servicing / detailing slots, Breakdown, Close
+  Rental, Safekeeping, Waitlist) carries the customer's own vehicle coming in for work — often the
+  damaged car itself — and is never guarded (`src/lib/accidents/dispatchPlates.ts`).
+- Replacement assign: `POST /api/vehicle-availability/assign-replacement` (the availability vehicle) and
+  `PATCH /api/fleet/replacements` when it sets `replacementFor` (the pool vehicle).
+- Rentals: `POST /api/rentals/check-out` (the vehicle) and `POST /api/rentals/exchange` (the incoming
+  vehicle only). Pickup and check-in take a vehicle back and are not guarded.
+- Not hooked in M4 (decision pending): the mobile twins `/api/mobile/rentals/{check-out,exchange}` and a
+  replacement plate typed straight into a job row (`PATCH /api/detailing` `replacementVehicle`).
+
+Responses: BLOCK → 409 `{code:'ACCIDENT_HOLD', error, plate, caseId, incidentNo, status, severity,
+canOverride}` before any write. The caller retries with `accidentHoldOverride: {reason}` (trimmed, 10–500
+chars; else 400 `INVALID_OVERRIDE`); without `accidents:override-hold` (legacy fallback: super_admin,
+manager) it is 403 `OVERRIDE_DENIED`. An accepted override proceeds and writes one BOOKING_OVERRIDE event
+per blocked case: `from` = case status, `to` = "where · ref · plate" (e.g. "Rental exchange ·
+EXC-20261023-AB12CD · SBA1234A"), `note` = reason + "(by email)", actor = the user. None of the hooked
+endpoints writes in a transaction, so the event is written right after the booking; a failure is logged and
+never undoes the booking. WARN (and an overridden BLOCK) proceed and add `accidentHold` to the response.
+
+Plate lookup `GET /api/accidents/hold?plate=` for UI hints: any signed-in staff who can create Command
+Center jobs or view the replacement or Open Rentals registers; returns the hold object only (level, case
+id for the drawer link, incident no., status, severity — no driver, customer or statement data);
+rate-limited 120/min per user. UI: inline alert (amber WARN, red BLOCK, "Open case" link to
+`/accidents?tab=incidents&case=<id>`) on Add job (Open Rental lanes), rental check-out and exchange
+(incoming plate); replacement assign shows it after a refused pick. A 409 opens a dialog: with the
+override permission, a reason field (10+ characters) that retries the booking; without it, a blocked
+message naming the incident and "ask a manager".
+
+Flag off (or no schema): no read, no hold, request and response bodies unchanged on every endpoint; the
+lookup route is 404.
 
 ## 7. Vehicle history & fleet
 
-`src/server/vehicleHistory/sources/accident.ts` gains incident events (reported, each status
-change, cleared) with typed dates and links to the case drawer. Fleet row / vehicle profile get an
-accident summary: incidents (12 months / all), total downtime days, total repair cost, worst
-severity.
+`src/server/vehicleHistory/sources/accident.ts` keeps the legacy treatment for register rows and, while
+the flag is on and the schema exists, emits incident cases from `fc_accident_events` instead
+(`./accidentIncidents.ts`): the accident itself at `accident_at`, "Accident reported", every status move
+("Accident case: <status>", "Accident repaired & cleared" for CLOSED) and "Accident hold overridden".
+FIELD / COST / REPORT events stay on the case. Each row links to the case drawer
+(`/accidents?tab=incidents&case=<id>`) and carries the incident no. and severity.
+
+The Vehicle History header gains an **Accidents** band (`vehicleAccidentSummary`, flag-gated, a failure
+only drops the band): incidents in the last 12 months / all time, days off the road, accident cost (all
+live cost lines on the plate's incident cases) and worst severity. Incident cases only; legacy register
+rows are counted separately ("+ N register cases from before incident numbers") because their created_at
+is the sheet-import time. Days off the road per case = `accident_at` (else `notified_at`) →
+`vehicle_returned_at` (else `cleared_at`); an open case counts to today only while the vehicle is off the
+road (TOWED / IN_WORKSHOP / UNDER_REPAIR / QC). A Fleet-table badge is not built (M5 candidate).
 
 ## 8. Analytics
 
-New report defs in `src/server/reports/defs/accidents.ts` (xlsx + dashboard via existing registry):
-accident frequency by month, high-risk drivers (incidents per driver, 12 months), hotspots (by
-location text / GPS cluster), average downtime per repair, repair cost trend by claim type.
-A compact Accidents tab on the management dashboard reuses the chart theme.
+`src/server/reports/defs/accidents.ts`, registered by `activeReports()` in `src/server/reports/index.ts`
+only while the flag is on (group Higher Management, xlsx + dashboard): `accident-frequency` (per month by
+severity), `accident-high-risk-drivers` (incidents per driver name — case-insensitive, spaces collapsed —
+over the 12 calendar months ending on the range end), `accident-hotspots` (location text of the latest
+signed statement, grouped after upper-casing, dropping punctuation, "Singapore" and postcodes, and unifying
+St/Ave/Rd/Dr/Cres/Expwy; the commonest spelling names the group; GPS clustering not built),
+`accident-repair-downtime` (finished repairs only, same day maths as §7) and
+`accident-cost-by-claim-type` (live cost lines, all cost types, by accident month). Incident cases only;
+a case is placed by `accident_at`, else `notified_at`, as an SGT date. Folds are pure
+(`src/lib/accidents/analytics.ts`) and shared with the dashboard.
+
+Management dashboard **Accidents** tab: KPI strip (incidents / major, still open, average days down,
+accident cost), incidents by month (stacked by severity), repeat drivers, hotspots and cost by month
+(stacked by claim type), on the shared chart theme. Gated on the flag and the `accidents` module view
+(legacy fallback: the dashboard roles plus the accident roles); no Excel export on the tab — the Accident
+reports carry the workbooks.
 
 ## 9. Permissions
 
