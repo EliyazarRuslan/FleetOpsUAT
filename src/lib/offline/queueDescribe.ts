@@ -24,6 +24,12 @@ const KIND_LABELS: Record<string, string> = {
   'job-start': 'Start job',
   'job-depart': 'Depart',
   'vehicle-reading': 'Dashboard check',
+  'accident-create': 'Accident statement',
+  'accident-draft': 'Accident statement draft',
+  'accident-file': 'Accident photo',
+  'accident-sketch': 'Accident sketch',
+  'accident-sign': 'Accident statement signature',
+  'accident-pdf': 'Accident statement PDF',
 };
 
 function str(v: unknown): string | null {

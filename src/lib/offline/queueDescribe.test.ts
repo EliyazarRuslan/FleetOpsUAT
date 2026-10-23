@@ -275,3 +275,12 @@ describe('describeQueuedItem — offline voucher signing', () => {
       .toEqual({ label: 'Vehicle condition', target: 'voucher 42 · close' });
   });
 });
+
+describe('describeQueuedItem — accident statements', () => {
+  it('labels every accident queue kind in plain words', () => {
+    const base = { id: 'i', url: '/api/mobile/accidents/cr-x', method: 'POST', body: {}, createdAt: 0 };
+    expect(describeQueuedItem({ ...base, kind: 'accident-draft' }).label).toBe('Accident statement draft');
+    expect(describeQueuedItem({ ...base, kind: 'accident-sign' }).label).toBe('Accident statement signature');
+    expect(describeQueuedItem({ ...base, kind: 'accident-file' }).label).toBe('Accident photo');
+  });
+});
