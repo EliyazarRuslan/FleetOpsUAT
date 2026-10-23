@@ -4,7 +4,7 @@
  *   reveal-nric   → cce, manager            (sensitive)
  *   override-hold → manager                  (sensitive)
  *   report-create → cce, admin_team, ccr, srt (mobile CCR/SRT create + sign)
- *   report-void, set-status, edit-costs → cce, admin_team (sensitive)
+ *   report-void, set-status, edit-costs, edit-case → cce, admin_team (sensitive)
  *   email-report  → cce, admin_team
  * Sensitive actions are denied under Access Control v2 unless a row grants
  * them, so on a v2 database these grants are what enables the office path.

@@ -21,7 +21,7 @@ export default function SummaryTab({ detail, caseId, canDo, refresh }: IncidentT
   return (
     <div className="space-y-6">
       <StatusPipeline caseId={caseId} status={c.status} canMove={canDo('set-status')} refresh={refresh} />
-      <IncidentFieldsSection title="Case" kase={c} keys={SUMMARY_KEYS} canEdit={canDo('set-status')} refresh={refresh} extra={extra} />
+      <IncidentFieldsSection title="Case" kase={c} keys={SUMMARY_KEYS} canEdit={canDo('edit-case')} refresh={refresh} extra={extra} />
     </div>
   );
 }

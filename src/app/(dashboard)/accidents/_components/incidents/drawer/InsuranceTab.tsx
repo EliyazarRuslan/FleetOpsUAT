@@ -7,5 +7,5 @@ const INSURANCE_KEYS = ['insurer', 'policyNo', 'coverage', 'claiming', 'claimSta
 
 /** Insurance & claim: insurer, policy, coverage, who is claimed, claim state and outcome. */
 export default function InsuranceTab({ detail, canDo, refresh }: IncidentTabProps) {
-  return <IncidentFieldsSection title="Insurance & claim" kase={detail.case} keys={INSURANCE_KEYS} canEdit={canDo('set-status')} refresh={refresh} />;
+  return <IncidentFieldsSection title="Insurance & claim" kase={detail.case} keys={INSURANCE_KEYS} canEdit={canDo('edit-case')} refresh={refresh} />;
 }

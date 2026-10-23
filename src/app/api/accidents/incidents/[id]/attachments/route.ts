@@ -12,7 +12,7 @@ import { assertServerId, fail, jsonBody, ok, staffAccidentRoute, staffActor, sta
  *   multipart { file, kind } (PHOTO stamped; IC_DL / INSURANCE_CERT / POLICE_REPORT /
  *   COMPANY_STAMP / OTHER as image or PDF), or JSON { kind: 'VIDEO_LINK', linkUrl } (https).
  * Stored in the refused accident bucket; read back only through ./[attachmentId].
- * Needs accidents:set-status (case management). 60 uploads / 15 min.
+ * Needs accidents:edit-case. 60 uploads / 15 min.
  */
 const FILE_KINDS = ['PHOTO', 'IC_DL', 'COMPANY_STAMP', 'INSURANCE_CERT', 'POLICE_REPORT', 'OTHER'] as const;
 const IMAGE_OR_PDF = /^(image\/(jpeg|jpg|png|webp|heic|heif)|application\/pdf)$/;
@@ -20,7 +20,7 @@ const UPLOAD_LIMIT = { max: 60, windowMs: 15 * 60 * 1000 };
 const linkSchema = z.strictObject({ kind: z.literal('VIDEO_LINK'), linkUrl: httpsUrl });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  return staffAccidentRoute(request, 'case-attachment', 'set-status', async (user) => {
+  return staffAccidentRoute(request, 'case-attachment', 'edit-case', async (user) => {
     const { id } = await params;
     assertServerId(id);
     const limited = await staffRateLimited('upload', user.userId, UPLOAD_LIMIT);

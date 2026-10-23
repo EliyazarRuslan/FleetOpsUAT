@@ -115,6 +115,11 @@ describe('gates', () => {
     expect(lastAction()).toBe('set-status');
     await addCostRoute(req(`/${CASE}/costs`, 'POST', {}), c());
     expect(lastAction()).toBe('edit-costs');
+    await edit(req(`/${CASE}`, 'PATCH', { insurer: 'AIG' }), c());
+    expect(lastAction()).toBe('edit-case');
+    expect(m.action.mock.calls.at(-1)?.[3].legacyRoles).toEqual(['super_admin', 'cce', 'admin_team']);
+    await uploadCaseFile(req(`/${CASE}/attachments`, 'POST', { kind: 'VIDEO_LINK', linkUrl: 'https://x.example.com/v' }), c());
+    expect(lastAction()).toBe('edit-case');
     await voidRoute(req(`/${CASE}/statements/${REPORT}/void`, 'POST', { reason: 'dup' }), r());
     expect(lastAction()).toBe('report-void');
     await revealRoute(req(`/${CASE}/statements/${REPORT}/reveal`, 'POST', { target: { who: 'driver' }, reason: 'insurer' }), r());

@@ -11,7 +11,7 @@ import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
  * GET    /api/accidents/incidents/[id]/attachments/[attachmentId] — the file's bytes
  *        (private, no-store, nosniff). Any live attachment of the case, statement files included.
  * DELETE — remove a case-level file (statement files follow their statement's lock).
- * Module view to read; accidents:set-status to remove. Another case's id is 404.
+ * Module view to read; accidents:edit-case to remove. Another case's id is 404.
  */
 type Params = { params: Promise<{ id: string; attachmentId: string }> };
 
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 }
 
 export async function DELETE(request: NextRequest, { params }: Params) {
-  return staffAccidentRoute(request, 'case-attachment-remove', 'set-status', async (user) => {
+  return staffAccidentRoute(request, 'case-attachment-remove', 'edit-case', async (user) => {
     const file = await resolve(params);
     await removeAttachment(file.id, staffActor(user));
     return ok({ id: file.id });

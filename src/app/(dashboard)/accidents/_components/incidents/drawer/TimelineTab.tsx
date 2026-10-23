@@ -14,7 +14,7 @@ export default function TimelineTab({ detail, canDo, refresh }: IncidentTabProps
   const statusEvents = historyEvents(detail.events.filter((e) => e.kind === 'STATUS'));
   return (
     <div className="space-y-6">
-      <IncidentFieldsSection title="Key dates" kase={c} keys={TIMELINE_KEYS} canEdit={canDo('set-status')} refresh={refresh} extra={cleared} />
+      <IncidentFieldsSection title="Key dates" kase={c} keys={TIMELINE_KEYS} canEdit={canDo('edit-case')} refresh={refresh} extra={cleared} />
       <CaseHistory title="Status changes" events={statusEvents} emptyText="No status changes yet." />
     </div>
   );

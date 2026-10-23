@@ -9,8 +9,8 @@ import { assertServerId, jsonBody, ok, staffAccidentRoute, staffActor } from '@/
  *       attachments (handles) and the event timeline. Legacy rows are 404.
  * PATCH /api/accidents/incidents/[id] — office edits (summary, typed timeline,
  *       insurance & claim, repair): only the keys in lib/accidents/casePatch.ts,
- *       '' clears. Each changed field writes a FIELD event. Needs accidents:set-status
- *       (the case-management grant); status itself moves through ./status.
+ *       '' clears. Each changed field writes a FIELD event. Needs accidents:edit-case;
+ *       status itself moves through ./status (accidents:set-status).
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 }
 
 export async function PATCH(request: NextRequest, { params }: Params) {
-  return staffAccidentRoute(request, 'incident-edit', 'set-status', async (user) => {
+  return staffAccidentRoute(request, 'incident-edit', 'edit-case', async (user) => {
     const { id } = await params;
     assertServerId(id);
     const changed = await updateIncidentCase(id, await jsonBody(request), staffActor(user));

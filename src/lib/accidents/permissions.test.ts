@@ -10,12 +10,12 @@ describe('accident management catalog actions', () => {
     const keys = getAccessModule('accidents')?.actions.map((a) => a.key) ?? [];
     for (const key of ACCIDENT_MANAGEMENT_ACTIONS) expect(keys).toContain(key);
     expect(ACCIDENT_MANAGEMENT_ACTIONS).toEqual([
-      'report-create', 'report-void', 'set-status', 'edit-costs', 'reveal-nric', 'override-hold', 'email-report',
+      'report-create', 'report-void', 'set-status', 'edit-costs', 'reveal-nric', 'override-hold', 'email-report', 'edit-case',
     ]);
   });
 
   it('everything but create / email is sensitive (deny unless granted), like the lifecycle actions', () => {
-    for (const a of ['reveal-nric', 'override-hold', 'set-status', 'edit-costs', 'report-void']) {
+    for (const a of ['reveal-nric', 'override-hold', 'set-status', 'edit-costs', 'report-void', 'edit-case']) {
       expect(isSensitiveAction('accidents', a)).toBe(true);
     }
     expect(isSensitiveAction('accidents', 'report-create')).toBe(false);
@@ -33,7 +33,7 @@ describe('ACCIDENT_MANAGEMENT_GRANTS', () => {
   });
 
   it('office actions: cce and admin_team', () => {
-    for (const a of ['report-void', 'set-status', 'edit-costs', 'email-report']) {
+    for (const a of ['report-void', 'set-status', 'edit-costs', 'email-report', 'edit-case']) {
       expect(rolesFor(a)).toEqual(['admin_team', 'cce']);
     }
   });

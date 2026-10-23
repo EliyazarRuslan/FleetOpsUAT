@@ -5,7 +5,8 @@
  * this table only, so a column name never comes from the request.
  *
  * Status is not here — it moves through the server-enforced pipeline
- * (accidents:set-status). `cleared_at` is stamped by that pipeline too.
+ * (accidents:set-status). `cleared_at` is stamped by that pipeline too. These
+ * edits need accidents:edit-case.
  */
 import { z } from 'zod';
 import { CLAIM_OUTCOMES, CLAIM_STATUSES, CLAIMING, COVERAGES, SEVERITIES } from './vocabulary';

@@ -10,7 +10,7 @@ import { useTabWrite } from './useTabWrite';
 
 /** Attachments tab: the SAS checklist slots with case-level and statement files. */
 export default function AttachmentsTab({ detail, caseId, canDo, refresh }: IncidentTabProps) {
-  const canEdit = canDo('set-status');
+  const canEdit = canDo('edit-case');
   const write = useTabWrite(refresh);
   const [removing, setRemoving] = useState<SlotFile | null>(null);
   const slots = attachmentSlots(caseId, detail.attachments);
