@@ -1,12 +1,14 @@
 import { rolesOf } from '@/types/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError, getUserFromRequest, requireRole } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
 import { VEHICLE_PLATE_MESSAGE, parseVehiclePlate } from '@/lib/vehiclePlate';
 import { filterEditableFields, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
+import { ACCIDENT_ROLES, requireAccidentActions } from '@/server/accidents/lifecyclePermissions';
+import { sectionMoveActions } from '@/lib/accidentCases';
 
 export async function GET(request: NextRequest) {
   try {
@@ -157,24 +159,40 @@ async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string
 
 export async function PATCH(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Same gate as PATCH /api/accidents — this route used to admit any
+    // signed-in user and save the permitted subset of a partly denied edit.
+    const user = await requireRole(request, ACCIDENT_ROLES);
 
-    const body = await request.json();
-    const { id, ...rawFields } = body;
-    if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    // Values are bound as NVARCHAR below, as before; only `id` is checked here.
+    const { id, ...rawFields } = (body ?? {}) as { id?: unknown } & Record<string, string>;
+    if (typeof id !== 'string' || !id.trim() || id.length > 100) {
+      return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+    }
 
     // Capture incoming section value (used below to trigger workshop_jobs side effect)
     const incomingSection = rawFields.section != null ? String(rawFields.section) : undefined;
 
-    // Filter fields by role permissions
+    // Filter fields by role permissions — strict: any denied field rejects the PATCH.
     const { allowed: fields, denied } = await filterEditableFields(rolesOf(user), 'accidents', rawFields, EDITABLE_FIELDS);
-    if (denied.length > 0 && Object.keys(fields).length === 0) {
+    if (denied.length > 0) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
     }
 
-    const setClauses: string[] = [];
     const pool = await getPool();
+
+    // A raw group write that crosses the lifecycle (e.g. straight to MX
+    // Closed) needs the same catalog action as the /accidents buttons.
+    if (incomingSection !== undefined) {
+      const current = await pool.request()
+        .input('id', sql.VarChar(100), id)
+        .query('SELECT section FROM fc_accident_cases WHERE id = @id');
+      const found = current.recordset[0] as { section: string | null } | undefined;
+      if (!found) return NextResponse.json({ success: false, error: 'Row not found' }, { status: 404 });
+      await requireAccidentActions(user, sectionMoveActions(found.section ?? null, incomingSection));
+    }
+
+    const setClauses: string[] = [];
     const req = pool.request();
     req.input('id', sql.VarChar(100), id);
 
@@ -236,6 +254,9 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ success: true, data: updated });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

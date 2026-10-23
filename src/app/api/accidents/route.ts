@@ -8,16 +8,17 @@ import { filterEditableFields, canEditField, canViewModule, canCreateInModule } 
 import {
   ACCIDENT_ACTIONS,
   applyAccidentAction,
-  isRepairDoneRemark,
-  isRepairNotDoneRemark,
   isValidSection,
   registerOfSection,
+  remarkImpliedAction,
   REGISTER_SECTIONS,
   REGISTER_TABS,
+  sectionMoveActions,
   type AccidentRegister,
 } from '@/lib/accidentCases';
 import { logPatchAudit } from '@/server/audit';
 import { loadCceNormalizer } from '@/server/imports/nameNormalization';
+import { requireAccidentActions } from '@/server/accidents/lifecyclePermissions';
 import { accidentCreateSchema } from './createSchema';
 import type { ConnectionPool } from 'mssql';
 
@@ -429,15 +430,13 @@ export async function PATCH(request: NextRequest) {
     // Editing the repair-status remark IS the lifecycle trigger: "Repair
     // done" on a Backlog case completes it (→ Repair Completed) and "Repair
     // not done" on a completed case reopens it. Explicit `action` wins.
-    let effectiveAction = action;
-    if (!effectiveAction && typeof rawFields.remarks === 'string') {
-      const register = registerOfSection(currentSection);
-      if (isRepairDoneRemark(rawFields.remarks) && register === 'BACKLOG') {
-        effectiveAction = 'REPAIR_DONE';
-      } else if (isRepairNotDoneRemark(rawFields.remarks) && register === 'REPAIR_DONE') {
-        effectiveAction = 'REOPEN';
-      }
-    }
+    const effectiveAction = action ?? remarkImpliedAction(rawFields.remarks, currentSection) ?? undefined;
+
+    // Lifecycle permissions are enforced HERE — the drawer only disables its
+    // buttons. A remark shortcut or a group move that amounts to a transition
+    // needs the same catalog action as the button.
+    const lifecycle = effectiveAction ? [effectiveAction] : section ? sectionMoveActions(currentSection, section) : [];
+    await requireAccidentActions(user, lifecycle);
 
     // 1. Lifecycle action through the shared state machine.
     if (effectiveAction) {

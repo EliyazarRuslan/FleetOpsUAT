@@ -18,15 +18,35 @@ const h = vi.hoisted(() => {
     };
     return req;
   };
-  return { inputs, sqlText, rows, getPool: vi.fn(async () => ({ request })), findActive: vi.fn() };
+  class AuthError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
+  const user = { userId: 1, roles: ['super_admin'] };
+  return {
+    inputs, sqlText, rows, user, AuthError,
+    getPool: vi.fn(async () => ({ request })),
+    findActive: vi.fn(),
+    requireRole: vi.fn(),
+    requirePrincipalAction: vi.fn(),
+    filterEditableFields: vi.fn(),
+  };
 });
 
-vi.mock('@/lib/auth', () => ({ getUserFromRequest: vi.fn(async () => ({ userId: 1, roles: ['super_admin'] })) }));
+vi.mock('@/lib/auth', () => ({
+  AuthError: h.AuthError,
+  getUserFromRequest: vi.fn(async () => h.user),
+  requireRole: h.requireRole,
+}));
 vi.mock('@/types/auth', () => ({ rolesOf: () => ['super_admin'] }));
+vi.mock('@/server/accessControl', () => ({ requirePrincipalAction: h.requirePrincipalAction }));
 vi.mock('@/server/fieldPermissions', () => ({
   canCreateInModule: vi.fn(async () => true),
   canViewModule: vi.fn(async () => true),
-  filterEditableFields: vi.fn(async (_roles: unknown, _mod: unknown, raw: Record<string, unknown>) => ({ allowed: raw, denied: [] })),
+  filterEditableFields: h.filterEditableFields,
 }));
 vi.mock('@/server/workshop/findActiveWorkshopJob', () => ({ findActiveWorkshopJob: h.findActive }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: vi.fn() }));
@@ -47,6 +67,11 @@ beforeEach(() => {
   h.sqlText.length = 0;
   h.rows.length = 0;
   h.findActive.mockReset();
+  h.requireRole.mockReset().mockResolvedValue(h.user);
+  h.requirePrincipalAction.mockReset().mockResolvedValue(h.user);
+  h.filterEditableFields.mockReset().mockImplementation(
+    async (_roles: unknown, _mod: unknown, raw: Record<string, unknown>) => ({ allowed: raw, denied: [] }),
+  );
 });
 
 describe('POST /api/fleet/accidents vehicleNumber', () => {
@@ -115,5 +140,53 @@ describe('PATCH /api/fleet/accidents → In Workshop', () => {
     await patch({ id: 'acc-1', section: 'Repair Done' });
     expect(h.findActive).not.toHaveBeenCalled();
     expect(inserted()).toBe(false);
+  });
+});
+
+describe('PATCH /api/fleet/accidents permissions', () => {
+  const patch = (body: unknown) =>
+    PATCH(new NextRequest('http://localhost/api/fleet/accidents', { method: 'PATCH', body: JSON.stringify(body) }));
+  const updated = () => h.sqlText.some((text) => /UPDATE fc_accident_cases/.test(text));
+  const caseIn = (section: string | null) =>
+    h.rows.push([/FROM fc_accident_cases WHERE id = @id/, [{ id: 'acc-1', section, vehicle_number: 'SBA1234A' }]]);
+
+  it('uses the same role gate as /api/accidents', async () => {
+    h.requireRole.mockRejectedValueOnce(new h.AuthError('Insufficient permissions', 403));
+    const res = await patch({ id: 'acc-1', remarks: 'x' });
+    expect(res.status).toBe(403);
+    expect(h.requireRole.mock.calls[0][1]).toEqual(['super_admin', 'branch_manager', 'rental_officer', 'customer_service', 'cce']);
+    expect(updated()).toBe(false);
+  });
+
+  it('rejects the whole edit when any field is denied (no partial saves)', async () => {
+    h.filterEditableFields.mockResolvedValueOnce({ allowed: { remarks: 'x' }, denied: ['tmExcess'] });
+    const res = await patch({ id: 'acc-1', remarks: 'x', tmExcess: '50' });
+    expect(res.status).toBe(403);
+    expect(updated()).toBe(false);
+  });
+
+  it('a group write straight to MX Closed needs mark-repair-done and close-mx', async () => {
+    caseIn('In Workshop');
+    await patch({ id: 'acc-1', section: 'Case done and MX Closed' });
+    expect(h.requirePrincipalAction.mock.calls.map((c) => c[2])).toEqual(['mark-repair-done', 'close-mx']);
+  });
+
+  it('a denied lifecycle move returns 403 and writes nothing', async () => {
+    caseIn('Repair Completed');
+    h.requirePrincipalAction.mockRejectedValueOnce(new h.AuthError('Insufficient permissions', 403));
+    const res = await patch({ id: 'acc-1', section: 'Active Backlog' });
+    expect(res.status).toBe(403);
+    expect(h.requirePrincipalAction.mock.calls[0][2]).toBe('reopen');
+    expect(updated()).toBe(false);
+  });
+
+  it('plain edits need no lifecycle action', async () => {
+    const res = await patch({ id: 'acc-1', remarks: 'waiting parts' });
+    expect(res.status).toBe(200);
+    expect(h.requirePrincipalAction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing id with 400', async () => {
+    expect((await patch({ remarks: 'x' })).status).toBe(400);
   });
 });
