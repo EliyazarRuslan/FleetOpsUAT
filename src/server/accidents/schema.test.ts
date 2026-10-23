@@ -127,22 +127,22 @@ describe('hasAccidentManagementSchema', () => {
   it('false (and warns once) while the migration has not run', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { exec: e } = exec(0);
-    expect(await hasAccidentManagementSchema(e)).toBe(false);
-    expect(await hasAccidentManagementSchema(e)).toBe(false);
+    expect(await hasAccidentManagementSchema(e as never)).toBe(false);
+    expect(await hasAccidentManagementSchema(e as never)).toBe(false);
     expect(err).toHaveBeenCalledTimes(1);
     err.mockRestore();
   });
 
   it('true is cached', async () => {
     const { exec: e, query } = exec(1);
-    expect(await hasAccidentManagementSchema(e)).toBe(true);
-    expect(await hasAccidentManagementSchema(e)).toBe(true);
+    expect(await hasAccidentManagementSchema(e as never)).toBe(true);
+    expect(await hasAccidentManagementSchema(e as never)).toBe(true);
     expect(query).toHaveBeenCalledTimes(1);
   });
 
   it('probes every table, the last added column and the last index', async () => {
     const { exec: e, query } = exec(1);
-    await hasAccidentManagementSchema(e);
+    await hasAccidentManagementSchema(e as never);
     const probe = query.mock.calls[0][0] as string;
     for (const t of ['fc_accident_costs', 'fc_accident_reports', 'fc_accident_events', 'fc_accident_attachments', 'fc_accident_incident_counters']) {
       expect(probe).toContain(`OBJECT_ID('${t}')`);
