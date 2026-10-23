@@ -253,8 +253,8 @@ export async function PATCH(request: NextRequest) {
       }).catch(() => {});
 
       // For accident repairs, flip the plate's legacy fc_accident_cases to
-      // 'Repair Completed' (Repair Completed module) and close the incident
-      // cases this job repaired — see completeAccidentRepairForJob.
+      // 'Repair Completed' (Repair Completed module) and move the incident
+      // cases this job repaired to QC — see completeAccidentRepairForJob.
       if (existing.repairType === 'ACCIDENT_REPAIR') {
         try {
           const vehicle = await db.vehicle.findUnique({ where: { id: existing.vehicleId }, select: { vehicleNumber: true } });

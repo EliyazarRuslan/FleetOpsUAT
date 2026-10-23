@@ -72,32 +72,36 @@ async function completeLegacyCases(plate: string, legacyOnly: boolean): Promise<
       WHERE vehicle_number = @vn${legacyOnly ? ' AND incident_no IS NULL' : ''} AND (section IS NULL OR section <> 'Repair Completed')`);
 }
 
-/** Close the open incident cases this job repaired: linked to it, else unlinked ones of the plate. */
-async function closeIncidentCases(exec: Exec, jobId: string, plate: string, actor: Actor): Promise<void> {
+/**
+ * Incident cases this job repaired go to QC: linked to it, else unlinked ones
+ * of the plate. The register section still becomes Repair Completed; the
+ * office closes the case ("Repaired & cleared"), which clears the booking hold.
+ */
+async function moveIncidentCasesToQc(exec: Exec, jobId: string, plate: string, actor: Actor): Promise<void> {
   const picked = await exec()
     .input('job', sql.NVarChar(100), jobId)
     .input('vn', sql.VarChar(50), plate)
     .query<{ id: string; status: string }>(`
       SELECT id, status FROM fc_accident_cases WITH (UPDLOCK, HOLDLOCK)
-      WHERE incident_no IS NOT NULL AND status IS NOT NULL AND status <> 'CLOSED'
+      WHERE incident_no IS NOT NULL AND status IS NOT NULL AND status NOT IN ('QC', 'CLOSED')
         AND (workshop_job_id = @job OR (vehicle_number = @vn AND workshop_job_id IS NULL))`);
   for (const row of picked.recordset) {
     if (!isAccidentStatus(row.status)) continue;
     await exec()
       .input('id', sql.NVarChar(100), row.id)
       .input('section', sql.NVarChar(200), REPAIR_COMPLETED)
-      .input('status', sql.NVarChar(20), 'CLOSED')
-      .query(`UPDATE fc_accident_cases SET ${statusSetSql(row.status, 'CLOSED', ['section = @section'])} WHERE id = @id`);
+      .input('status', sql.NVarChar(20), 'QC')
+      .query(`UPDATE fc_accident_cases SET ${statusSetSql(row.status, 'QC', ['section = @section'])} WHERE id = @id`);
     await recordEvent(exec, row.id, {
-      kind: 'STATUS', from: row.status, to: 'CLOSED', note: `Workshop job ${jobId} completed`,
+      kind: 'STATUS', from: row.status, to: 'QC', note: `Workshop job ${jobId} completed`,
     }, actor);
   }
 }
 
 /**
  * An ACCIDENT_REPAIR workshop job completed. Legacy rows move by plate as
- * they always did; incident cases close only when they belong to this job
- * (a case linked to a different job is left alone).
+ * they always did; incident cases move to QC only when they belong to this
+ * job (a case linked to a different job is left alone).
  */
 export async function completeAccidentRepairForJob(jobId: string, plate: string, actor: Actor): Promise<void> {
   if (!(await schemaReady())) {
@@ -105,5 +109,5 @@ export async function completeAccidentRepairForJob(jobId: string, plate: string,
     return;
   }
   await completeLegacyCases(plate, true);
-  await inAccidentTransaction((exec) => closeIncidentCases(exec, jobId, plate, actor), 'completeAccidentRepairForJob');
+  await inAccidentTransaction((exec) => moveIncidentCasesToQc(exec, jobId, plate, actor), 'completeAccidentRepairForJob');
 }

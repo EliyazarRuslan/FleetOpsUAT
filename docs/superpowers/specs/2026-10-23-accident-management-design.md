@@ -182,7 +182,10 @@ enforcement. Runbook `docs/ops/accident-management-rollout.md`.
   pipeline, reveal, office SAS entry, workshop job link. Keep `status` in step on incident cases when
   the legacy paths move `section` (register actions REPAIR_DONE / MARK_BILLED / CLOSE_MX / REOPEN,
   group moves, and the Workshop board's "Repair Completed" sync in `api/workshop`); M1 refuses status
-  changes on legacy rows (status NULL).
+  changes on legacy rows (status NULL). Workshop completion of the ACCIDENT_REPAIR job (the case's
+  `workshop_job_id`, else unlinked incident cases of the plate) moves the case to **QC**, still
+  writing section "Repair Completed" for the register; the office closes it with "Repaired &
+  cleared" (CLOSED), the booking-hold clear point (§6). Legacy rows keep the plate-wide section move.
 - **M4 Guard, history, analytics** — `vehicleAccidentHold` + 3 hook points + override, vehicle
   history/fleet summary, reports + dashboard tab.
 - **M5 Hardening** — security review (PII, IDOR, mobile ownership), axe + keyboard, widths

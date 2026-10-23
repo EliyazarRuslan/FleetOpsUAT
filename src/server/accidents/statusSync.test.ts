@@ -124,22 +124,24 @@ describe('completeAccidentRepairForJob', () => {
     expect(pick.inputs).toEqual({ job: 'ws-1', vn: 'SBA1234A' });
     expect(pick.sql).toMatch(/incident_no IS NOT NULL/);
     expect(pick.sql).toMatch(/workshop_job_id = @job OR \(vehicle_number = @vn AND workshop_job_id IS NULL\)/);
-    expect(pick.sql).toMatch(/status <> 'CLOSED'/);
+    expect(pick.sql).toMatch(/status NOT IN \('QC', 'CLOSED'\)/);
   });
 
-  it('closes each picked incident case: section, status, stamps and a STATUS event', async () => {
-    onSql(PICK, [{ id: 'i1', status: 'QC' }, { id: 'i2', status: 'IN_WORKSHOP' }]);
+  it('moves each picked incident case to QC (register section Repair Completed) with a STATUS event — the office clears it', async () => {
+    onSql(PICK, [{ id: 'i1', status: 'UNDER_REPAIR' }, { id: 'i2', status: 'IN_WORKSHOP' }]);
     await completeAccidentRepairForJob('ws-1', 'SBA1234A', actor);
-    const closes = callsMatching(/UPDATE fc_accident_cases SET section = @section, status = @status/);
-    expect(closes.map((c) => c.inputs)).toEqual([
-      { id: 'i1', section: 'Repair Completed', status: 'CLOSED' },
-      { id: 'i2', section: 'Repair Completed', status: 'CLOSED' },
+    const moves = callsMatching(/UPDATE fc_accident_cases SET section = @section, status = @status/);
+    expect(moves.map((c) => c.inputs)).toEqual([
+      { id: 'i1', section: 'Repair Completed', status: 'QC' },
+      { id: 'i2', section: 'Repair Completed', status: 'QC' },
     ]);
-    expect(closes[0].sql).toContain('cleared_at = COALESCE(cleared_at, GETDATE())');
-    expect(closes[0].sql).toContain('repair_done_at = COALESCE(repair_done_at, GETDATE())');
+    for (const m of moves) {
+      expect(m.sql).not.toContain('cleared_at');
+      expect(m.sql).not.toContain('repair_done_at');
+    }
     expect(callsMatching(EVENT).map((e) => e.inputs)).toEqual([
-      expect.objectContaining({ case_id: 'i1', from_value: 'QC', to_value: 'CLOSED', note: 'Workshop job ws-1 completed', actor_user_id: 9 }),
-      expect.objectContaining({ case_id: 'i2', from_value: 'IN_WORKSHOP', to_value: 'CLOSED' }),
+      expect.objectContaining({ case_id: 'i1', from_value: 'UNDER_REPAIR', to_value: 'QC', note: 'Workshop job ws-1 completed', actor_user_id: 9 }),
+      expect.objectContaining({ case_id: 'i2', from_value: 'IN_WORKSHOP', to_value: 'QC' }),
     ]);
     expect(db.commits).toBe(1);
   });

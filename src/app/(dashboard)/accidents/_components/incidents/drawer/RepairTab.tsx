@@ -19,7 +19,7 @@ export default function RepairTab({ detail, canDo, refresh }: IncidentTabProps) 
   return (
     <IncidentFieldsSection title="Repair" kase={detail.case} keys={REPAIR_KEYS} canEdit={canDo('edit-case')} refresh={refresh} extra={extra}>
       <p className="text-xs text-neutral-600">
-        Completing the linked accident-repair job on the workshop board closes this case and moves it to Repair done.
+        Completing the linked accident-repair job on the workshop board moves this case to quality check; close it here with “Repaired & cleared”.
       </p>
     </IncidentFieldsSection>
   );
