@@ -43,7 +43,7 @@ import { POST as setStatus } from './[id]/status/route';
 import { POST as addCostRoute } from './[id]/costs/route';
 import { DELETE as removeCost, PATCH as editCost } from './[id]/costs/[costId]/route';
 import { POST as uploadCaseFile } from './[id]/attachments/route';
-import { GET as getCaseFile } from './[id]/attachments/[attachmentId]/route';
+import { DELETE as removeCaseFile, GET as getCaseFile } from './[id]/attachments/[attachmentId]/route';
 import { POST as startStatement } from './[id]/statements/route';
 import { GET as getStatement, PATCH as autosave } from './[id]/statements/[reportId]/route';
 import { POST as sign } from './[id]/statements/[reportId]/sign/route';
@@ -51,7 +51,7 @@ import { POST as voidRoute } from './[id]/statements/[reportId]/void/route';
 import { POST as revealRoute } from './[id]/statements/[reportId]/reveal/route';
 import { GET as pdf } from './[id]/statements/[reportId]/pdf/route';
 import { POST as email } from './[id]/statements/[reportId]/email/route';
-import { GET as getStatementFile } from './[id]/statements/[reportId]/files/[fileId]/route';
+import { DELETE as removeStatementFile, GET as getStatementFile } from './[id]/statements/[reportId]/files/[fileId]/route';
 
 const STAFF = { userId: 7, email: 'cce@goldbellcorp.com', role: 'cce', branchId: null, fullName: 'Shirleen' };
 const CASE = 'cmh2x9k0a1b2c3d4e5f6a7b8';
@@ -386,5 +386,28 @@ describe('upload size is checked from Content-Length before the body is read (M5
     expect((await sign(big(''), r())).status).toBe(413);
     expect(m.storeFile).not.toHaveBeenCalled();
     expect(m.storeSig).not.toHaveBeenCalled();
+  });
+});
+
+describe('file removal follows the statement lock (L3)', () => {
+  it("a statement's file cannot be removed through the case route (edit-case); case files can", async () => {
+    const at = { params: Promise.resolve({ id: CASE, attachmentId: OTHER }) };
+    m.caseAttachment.mockResolvedValue({ id: OTHER, reportId: REPORT, kind: 'PHOTO', url: null });
+    const res = await removeCaseFile(req('', 'DELETE'), at);
+    expect(res.status).toBe(409);
+    expect(m.removeAttachment).not.toHaveBeenCalled();
+    m.caseAttachment.mockResolvedValue({ id: OTHER, reportId: null, kind: 'PHOTO', url: null });
+    expect((await removeCaseFile(req('', 'DELETE'), at)).status).toBe(200);
+    expect(lastAction()).toBe('edit-case');
+  });
+
+  it('statement files: report-create, and only while the statement is a draft', async () => {
+    const fp = { params: Promise.resolve({ id: CASE, reportId: REPORT, fileId: OTHER }) };
+    m.getFile.mockResolvedValue({ id: OTHER, kind: 'PHOTO', url: null });
+    m.getReport.mockResolvedValue(report({ status: 'VOID' }));
+    expect((await removeStatementFile(req('', 'DELETE'), fp)).status).toBe(409);
+    m.getReport.mockResolvedValue(report());
+    expect((await removeStatementFile(req('', 'DELETE'), fp)).status).toBe(200);
+    expect(lastAction()).toBe('report-create');
   });
 });

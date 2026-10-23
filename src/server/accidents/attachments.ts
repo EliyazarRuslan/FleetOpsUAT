@@ -64,7 +64,9 @@ export async function removeAttachment(attachmentId: string, actor: Actor): Prom
       WHERE a.id = @id AND a.deleted_at IS NULL`);
     const row = r.recordset[0];
     if (!row) throw new AccidentError('NOT_FOUND', 'Attachment not found');
-    if (row.report_status === 'SIGNED') throw new AccidentError('NOT_DRAFT', 'Attachments of a signed statement cannot be removed');
+    if (row.report_status !== null && row.report_status !== 'DRAFT') {
+      throw new AccidentError('NOT_DRAFT', 'Attachments of a signed or void statement cannot be removed');
+    }
     await exec().input('id', sql.NVarChar(100), attachmentId).query('UPDATE fc_accident_attachments SET deleted_at = GETDATE() WHERE id = @id');
     await recordEvent(exec, row.case_id, { kind: 'ATTACHMENT', from: row.kind, to: null, note: 'Removed' }, actor);
   }, 'removeAttachment');

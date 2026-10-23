@@ -49,9 +49,12 @@ describe('removeAttachment', () => {
     expect(callsMatching(/INSERT INTO fc_accident_events/)[0].inputs).toMatchObject({ kind: 'ATTACHMENT', from_value: 'PHOTO', to_value: null });
   });
 
-  it('a signed statement keeps its attachments', async () => {
+  it('a signed or void statement keeps its attachments', async () => {
     onSql(ATT, [{ case_id: 'a1', kind: 'PHOTO', report_status: 'SIGNED' }]);
     expect(await code(removeAttachment('t1', actor))).toBe('NOT_DRAFT');
+    onSql(ATT, [{ case_id: 'a1', kind: 'IC_DL', report_status: 'VOID' }]);
+    expect(await code(removeAttachment('t1', actor))).toBe('NOT_DRAFT');
+    expect(callsMatching(/UPDATE fc_accident_attachments SET deleted_at/)).toHaveLength(0);
     onSql(ATT, []);
     expect(await code(removeAttachment('t1', actor))).toBe('NOT_FOUND');
   });
