@@ -65,10 +65,15 @@ which the CCR fills with the driver on `/m` (spec `docs/superpowers/specs/2026-1
 | **Purpose** | Completing and submitting the accident statement / insurance claim for the incident. Not used for any other purpose. |
 | **Collection** | The driver acknowledges the PDPA notice and declaration (reproduced verbatim) before signing on the CCR's phone. |
 | **Storage** | AES-256-GCM, random IV per value, ciphertext bound to the report and the person (AAD). Key `ACCIDENT_PII_KEY` (32 bytes, base64) lives in the server environment, never in the database; `nric_key_id` supports rotation (`ACCIDENT_PII_OLD_KEYS` decrypt-only). The feature fails closed when the key is missing. |
-| **Display** | Masked everywhere (`S****567D`). Clear values appear only in the generated statement PDF and through the audited reveal. No API response carries a ciphertext. |
-| **Access** | Reveal requires catalog action `accidents:reveal-nric` (roles `cce`, `manager`; `super_admin`). Office staff only — never a mobile session. Every reveal writes an `NRIC_REVEAL` row to `fc_accident_events` (who, when, whose NRIC, reason) — the number itself is never logged. |
+| **Display** | Masked everywhere (`S****567D`). No API response carries a ciphertext. Two statement PDFs exist: the **masked** copy (every NRIC masked — what the phone, the driver's email and staff without reveal rights get) and the **full** insurer copy (clear NRICs). |
+| **Access** | Clear NRIC — the reveal, the full PDF (open or email), and NRIC documents (IC / DL, police report, insurance certificate, company stamp page) — requires catalog action `accidents:reveal-nric` (roles `cce`, `manager`; `super_admin`), office staff only, never a mobile session. They share one rate budget (10 per 15 min per user) and **every** read writes an `NRIC_REVEAL` row to `fc_accident_events` before the data leaves (`driver` / `thirdParty:<id>` for a reveal, `PDF_FULL`, `PDF_EMAIL_FULL`, `FILE:<kind>`; who, when, reason / recipients) — the number itself is never logged. If the audit row cannot be written, nothing is returned. The full PDF may be emailed only to company domains (`ACCIDENT_EMAIL_DOMAINS`), by staff holding both `email-report` and `reveal-nric`; the driver's own address may receive the masked copy only. On the phone, NRIC documents are readable only while the statement is a draft, and the creator's access ends when the case is closed or 30 days after signing. |
+| **Files** | Statement files (the phone signature pads excepted — see §2.1 note) live in a **private** uploads root outside `public/` (`PRIVATE_UPLOADS_ROOT`, default `<app>/private-uploads`, or SharePoint) and are served only by access-checked routes; each read is limited to the statement's (or case's) own folder. |
 | **Retention** | Case closure + 7 years (see §3), then purged with the statement. |
 | **Erasure requests** | Handled by the DPO against the insurer's claim retention obligations; a void statement keeps its ciphertext until the retention purge. |
+
+Note: the driver / policyholder signature PNGs drawn on the phone are uploaded through the shared mobile photo pipeline
+(`breakdown-photos/unlinked/<owner>/…`, same as vouchers) and are not in the private accident bucket; each is bound to one
+statement (a signature already used by another statement is refused) and re-hashed on every PDF render.
 
 ### 2.2 Driver names in accident reports (since 2026-10-23)
 

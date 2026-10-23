@@ -21,8 +21,11 @@ User (2026-10-23):
 2. PDF in FleetOps house style (not a GIA replica). The PDPA notice and declaration text are
    reproduced verbatim because the driver signs against them.
 3. Sketch plan: finger-draw on a grid canvas OR upload a photo of a paper sketch.
-4. NRIC stored in full, displayed masked (`S****567A`) everywhere except the generated PDF and an
-   audited restricted reveal.
+4. NRIC stored in full, displayed masked (`S****567A`) everywhere except the audited restricted reveal
+   and the **full** statement PDF. Review 2026-10-23 (lead): two PDFs — the **masked** copy (driver,
+   third parties, passengers, injured all masked) for the phone, the driver's email and staff without
+   `reveal-nric`; the **full** insurer copy only for staff holding `accidents:reveal-nric`, every fetch
+   or email audited (§3.6). Mobile never receives the full copy.
 
 Defaults taken (from the 2026-10-19 recommendations, user said "resume the build"; changeable):
 5. Booking guard: **block** when the vehicle has an open case with severity MAJOR, or status
@@ -73,8 +76,18 @@ Repeating groups inside `form_data`: third parties (0..n, at least 1 when 2+ veh
 passengers (0..n), injured (0..n). Third-party, passenger and injured NRICs are encrypted the same way
 inside an `enc` sub-object, bound to the report and the person.
 Signing re-hashes each stored signature PNG against the SHA-256 the pad recorded (voucher rule) and
-the `signatures` JSON also carries a SHA-256 of the stored form + driver ciphertext. Draft autosaves
-write no event (they fire every 800 ms); create, sign and void do.
+refuses a signature url another statement already carries (and the same image for driver and
+policyholder). The `signatures` JSON carries `reportId` and a SHA-256 of the stored form + driver
+ciphertext (`formSha256`); rendering either PDF verifies both against the row and refuses a copied or
+stale envelope. `signed_at` and the envelope's `signedAt` come from one DB clock read (GETDATE(), SGT
+wall time; the envelope writes it with an explicit `+08:00`). `accident_at` and the drawer's typed
+timeline are bound as SGT wall-time text and CONVERTed in SQL, so a server process in UTC cannot shift
+them. The sketch file (`form_data.sketch.url`, `sketch_url`) is set **only** by the sketch upload route
+and only to a file in the statement's own folder — a draft patch's `url` is dropped. Phone drafts carry
+`clientSeq` (an increasing edit stamp); the newest applied stamp is kept in `form_data` (bookkeeping,
+never signed or returned) and a draft no newer than it is ignored (200 `ignored: true`), so an offline
+copy replayed after a live save cannot overwrite it. Draft autosaves write no event (they fire every
+800 ms); create, sign and void do.
 
 ### 3.4 `fc_accident_events` (timeline + audit)
 `id, case_id, kind (STATUS/FIELD/COST/REPORT/NRIC_REVEAL/BOOKING_OVERRIDE/ATTACHMENT), from, to,
@@ -83,13 +96,34 @@ note, actor_user_id / actor_mobile_user_id, at`. Drives the case history, downti
 ### 3.5 `fc_accident_attachments`
 Checklist slots from page 2 of the SAS: PHOTO, IC_DL, COMPANY_STAMP, INSURANCE_CERT,
 POLICE_REPORT, VIDEO_LINK, OTHER. Photos reuse the condition-photo pipeline (server stamp,
-originals staff-only).
+originals staff-only). Every image is sniffed with sharp (JPEG, PNG, WebP, HEIF only — else 415
+UNSUPPORTED); upload routes check the declared Content-Length against a per-route cap (411 / 413)
+before reading the body. **NRIC documents** (IC_DL, POLICE_REPORT, INSURANCE_CERT, COMPANY_STAMP):
+staff need `reveal-nric` and every open is audited (`FILE:<kind>`); on the phone they are readable
+only while the statement is a draft; the drawer shows them as on-click links (never auto-loading
+thumbnails) or "NRIC access only". A statement's files are removed only from that statement
+(`report-create`, draft only); the case attachment route (`edit-case`) refuses them (409
+STATEMENT_FILE), and no file of a signed or VOID statement can be removed.
+
+Storage: the `accident-reports` bucket lives in a **private uploads root** outside `public/`
+(`PRIVATE_UPLOADS_ROOT`, default `<repo>/private-uploads`; SharePoint when enabled) so static serving
+cannot reach it whatever the URL's casing or encoding. The DB keeps the `/uploads/accident-reports/…`
+URL convention. The `next.config.ts` rewrite and the media route's refusal (now on the percent-decoded,
+lower-cased path) stay as defence in depth. Every read requires the url to sit in the statement's own
+folder (`<reportId>/`), the case's (`<caseId>/`) for case files, or `<caseId>/<reportId>/` for PDFs.
 
 ### 3.6 NRIC protection
 - AES-256-GCM with `ACCIDENT_PII_KEY` (32-byte base64, required when the flag is on); random IV per
   value; key id stored for rotation.
 - Masking helper `maskNric()` in `src/lib/pii/nric.ts`; APIs never return clear NRIC except the
-  reveal endpoint and the PDF renderer (server-side).
+  reveal endpoint and the full PDF (server-rendered).
+- Clear-NRIC reads — reveal, full PDF (`GET …/pdf?variant=full`), full-PDF email (`variant: 'FULL'`),
+  NRIC documents — need `accidents:reveal-nric`, share the reveal rate budget (10 / 15 min) and write an
+  `NRIC_REVEAL` event (`PDF_FULL`, `PDF_EMAIL_FULL`, `FILE:<kind>`) **before** the bytes leave; a failed
+  audit returns nothing. The full copy may be emailed to company domains only and needs
+  `email-report` + `reveal-nric`; the masked copy may go to the driver's address on the statement or a
+  company domain. The masked PDF is rendered on first use and cached at
+  `<caseId>/<reportId>/masked.pdf`.
 - `docs/DATA_GOVERNANCE.md` updated (FleetOps now stores NRIC for insurer accident statements;
   purpose, access, retention 7 years after case closure).
 
@@ -114,6 +148,13 @@ Steps (one screen each, progress bar, autosave 800 ms, offline queue):
 7. Review & sign — summary, PDPA notice + declaration, driver signature, optional policyholder
    signature, CCR "witnessed by". Signing locks the report (same SHA-256 integrity as vouchers).
 
+Every mobile write (create, autosave, file upload / removal, sketch, sign, PDF, email, void) needs
+`accidents:report-create` (checked in `mobileAccidentRoute`); void keeps the creator + draft rule on
+top. Reads stay ownership-only. Access (creator, or a teammate on the job) ends when the case is CLOSED
+or 30 days after the statement was signed / voided (`CREATOR_ACCESS_DAYS`); a draft stays reachable.
+The phone's PDF and its email are always the **masked** copy. A live write answered 503 BUSY (row lock)
+is retried twice before failing.
+
 Insured block (registered owner, ROC, insurer, coverage, policy) is **prefilled by the office**
 from settings/vehicle and not asked on mobile; the CCR can see it read-only. It is never required to
 sign (a blank block prints blank on the PDF).
@@ -128,6 +169,10 @@ sign (a blank block prints blank on the PDF).
 - Web can also create a case and fill/complete an SAS (office path) using the same zod schemas.
 - Status pipeline buttons are **server-enforced** with catalog actions (fixes the existing gap
   where lifecycle actions were only checked on the client).
+- Statement actions: "Open PDF" (masked, module view), "PDF with NRIC" (reveal-nric, audited), Email
+  (masked by default; a "full NRICs" option for reveal-nric holders, company addresses only).
+- "Statement filed" (`report_filed_at`) can be set in the drawer only once the case has a SIGNED
+  statement (signing stamps it).
 
 ## 6. Booking alerts & blocks
 
@@ -163,14 +208,21 @@ Hooked endpoints — only the plate(s) the booking **hands to a customer** are g
   dispatch); same 409 / override contract as Add job, event "Command Center job (replacement plate)".
   No current web screen edits that field directly (Assign / Remove go through the replacement routes).
 
+The read matches the plate normalised on both sides (UPPER, spaces and hyphens removed on the column),
+which scans instead of seeking the index (small table; a persisted normalised-plate column would restore
+the seek — not added). An incident case whose register band says repaired (Repair Done register or
+"pending billing") while its status is still open is judged as **QC** (BLOCK) — what the status sync
+would have written — so a failed sync never releases the hold.
+
 Responses: BLOCK → 409 `{code:'ACCIDENT_HOLD', error, plate, caseId, incidentNo, status, severity,
 canOverride}` before any write. The caller retries with `accidentHoldOverride: {reason}` (trimmed, 10–500
 chars; else 400 `INVALID_OVERRIDE`); without `accidents:override-hold` (legacy fallback: super_admin,
 manager) it is 403 `OVERRIDE_DENIED`. An accepted override proceeds and writes one BOOKING_OVERRIDE event
 per blocked case: `from` = case status, `to` = "where · ref · plate" (e.g. "Rental exchange ·
-EXC-20261023-AB12CD · SBA1234A"), `note` = reason + "(by email)", actor = the user. None of the hooked
-endpoints writes in a transaction, so the event is written right after the booking; a failure is logged and
-never undoes the booking. WARN (and an overridden BLOCK) proceed and add `accidentHold` to the response.
+EXC-20261023-AB12CD · SBA1234A"), `note` = reason + "(by email)", actor = the user. The events are written
+in one transaction **before** the booking's first write (after the guard; every replacement cover mode
+included); if they cannot be written the endpoint answers 503 `OVERRIDE_AUDIT_FAILED` and books nothing.
+Check-out's ref is the booking id (the rental event id does not exist yet). WARN (and an overridden BLOCK) proceed and add `accidentHold` to the response.
 
 Plate lookup `GET /api/accidents/hold?plate=` for UI hints: any signed-in staff who can create Command
 Center jobs or view the replacement or Open Rentals registers; returns the hold object only (level, case
@@ -199,7 +251,9 @@ live cost lines on the plate's incident cases) and worst severity. Incident case
 rows are counted separately ("+ N register cases from before incident numbers") because their created_at
 is the sheet-import time (accepted 2026-10-23). Days off the road per case = `accident_at` (else `notified_at`) →
 `vehicle_returned_at` (else `cleared_at`); an open case counts to today only while the vehicle is off the
-road (TOWED / IN_WORKSHOP / UNDER_REPAIR / QC). A Fleet-table badge is not built (M5 candidate).
+road (TOWED / IN_WORKSHOP / UNDER_REPAIR / QC). A case whose end is before its start (bad dates) is
+excluded from the total and from the downtime report / average. A Fleet-table badge is not built (M5
+candidate).
 
 ## 8. Analytics
 
@@ -248,9 +302,17 @@ enforcement. Runbook `docs/ops/accident-management-rollout.md`.
   the legacy paths move `section` (register actions REPAIR_DONE / MARK_BILLED / CLOSE_MX / REOPEN,
   group moves, and the Workshop board's "Repair Completed" sync in `api/workshop`); M1 refuses status
   changes on legacy rows (status NULL). Workshop completion of the ACCIDENT_REPAIR job (the case's
-  `workshop_job_id`, else unlinked incident cases of the plate) moves the case to **QC**, still
-  writing section "Repair Completed" for the register; the office closes it with "Repaired &
-  cleared" (CLOSED), the booking-hold clear point (§6). Legacy rows keep the plate-wide section move.
+  `workshop_job_id`, else unlinked incident cases of the plate already IN_WORKSHOP / UNDER_REPAIR — a
+  case reported after the car went in is left alone) moves the case to **QC** through the allowed
+  pipeline steps (one STATUS event per step), still writing section "Repair Completed" for the
+  register; the office closes it with "Repaired & cleared" (CLOSED), the booking-hold clear point
+  (§6). Legacy rows keep the plate-wide section move.
+  **QC-max rule (review 2026-10-23):** a legacy register / Fleet Accidents move into a repaired band
+  (Repair Done register, "pending billing") takes an open incident case **at most to QC**; a closed
+  case stays closed. Only "Repaired & cleared" (`set-status`) or the register's CLOSE_MX action by a
+  user who also holds `set-status` closes it. QC survives Mark Billed and section re-saves. The sync
+  runs before the route answers; a failure is logged and reported as `statusSync: 'failed'` (the edit
+  stands; the guard's repaired-band-as-QC rule covers the drift).
 - **M4 Guard, history, analytics** — `vehicleAccidentHold` + 3 hook points + override, vehicle
   history/fleet summary, reports + dashboard tab.
 - **M5 Hardening** — security review (PII, IDOR, mobile ownership), axe + keyboard, widths

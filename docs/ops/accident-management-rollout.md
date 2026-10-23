@@ -52,9 +52,24 @@ npx tsx scripts/seed-accident-management-permissions.ts --apply --no-flip
 | `NEXT_PUBLIC_ACCIDENT_SAS_ENABLED` | client flag, inlined at **build** time — set the same value and **rebuild** |
 | `ACCIDENT_PII_KEY` | required when the flag is on: 32 random bytes, base64 (`openssl rand -base64 32`); never commit |
 | `ACCIDENT_PII_KEY_ID` / `ACCIDENT_PII_OLD_KEYS` | key id (`k1`) and decrypt-only previous keys for rotation |
-| `ACCIDENT_EMAIL_DOMAINS` | company domains a statement PDF may be emailed to |
+| `ACCIDENT_EMAIL_DOMAINS` | company domains a statement PDF may be emailed to (the full-NRIC copy goes **only** here) |
+| `PRIVATE_UPLOADS_ROOT` | where accident statement files live when SharePoint is off. Default `<app>/private-uploads`. Must be **outside** `public/` and outside `FILE_STORAGE_ROOT` (`/api/files` serves that). Back it up with the uploads; on IIS / Docker it must survive a rebuild (same as `public/uploads`). |
 
 Order: migration → seed → env → **rebuild** (`npm run build`, then restart). Pushing alone does not deploy.
+
+### Existing accident files (dev / UAT only)
+
+Before the review fixes, statement files were written under `public/uploads/accident-reports/`. They are
+no longer read from there. On any host that already has some, move them once (no DB change — the stored
+`/uploads/accident-reports/…` URLs stay valid):
+
+```bash
+mkdir -p private-uploads && mv public/uploads/accident-reports private-uploads/
+```
+
+Statements signed before the review fixes have no `reportId` in their signature envelope; their PDF is
+refused (409, "ask the office to review") until re-signed. Only test data exists on dev / UAT; PROD has
+none.
 
 ## 3. Flag off
 
@@ -65,9 +80,14 @@ lifecycle actions is **not** behind the flag.
 
 ## 4. Smoke test (after rebuild, flag on)
 
-1. `/m` → More → Accident report: create a statement for a test plate, sign it, download the PDF.
+1. `/m` → More → Accident report: create a statement for a test plate, sign it, download the PDF —
+   every NRIC on it is masked (`S****567A`).
 2. `/accidents?tab=incidents`: the case shows with its `ACC-` number; open the drawer; reveal NRIC as a
-   cce (an NRIC_REVEAL event appears in History).
+   cce (an NRIC_REVEAL event appears in History). "Open PDF" is masked; "PDF with NRIC" (cce / manager)
+   shows full NRICs and adds an NRIC_REVEAL `PDF_FULL` event. As a user without `reveal-nric`, the IC / DL
+   tile reads "NRIC access only" and `…/pdf?variant=full` is 403.
+2a. `curl -I https://<host>/uploads/accident-reports/<any>/<path>` (and `/uploads/%61ccident-reports/…`):
+   404 — never the file.
 3. Set the case **Towed**. Command Center → Add job → lane Open Rental, same plate: red alert under
    Vehicle. Submit as a cce → "Vehicle on accident hold" with no override. As a manager → reason field;
    override → job created, BOOKING_OVERRIDE on the case History.
@@ -76,7 +96,8 @@ lifecycle actions is **not** behind the flag.
 6. `/m` → Rentals → Hand out the same plate as a CCR: refused with the "Vehicle on accident hold" card
    naming the incident and "ask the office" (no override on the phone).
 7. Set the case MINOR / Reported: the same screens show the amber warning and let the booking through.
-8. Close the case (QC → Repaired & cleared): no alert anywhere.
+8. Register: move the case to Repair Completed, then Mark Billed — the incident stays **QC** (still
+   blocked). Close the case (QC → Repaired & cleared): no alert anywhere.
 9. Vehicle History for the plate: incident rows link to the drawer; the Accidents band shows counts, days
    down, cost and worst severity.
 10. `/reports`: the five Accident reports download and open as dashboards. Management dashboard →
