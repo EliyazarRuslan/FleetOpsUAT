@@ -38,10 +38,13 @@ export const costInputSchema = z.strictObject({
   note: optionalText(500),
 });
 export type CostInput = z.infer<typeof costInputSchema>;
+/** What callers may send (amount as text or number). */
+export type CostInputRaw = z.input<typeof costInputSchema>;
 
 export const costPatchSchema = costInputSchema.partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 export type CostPatch = z.infer<typeof costPatchSchema>;
+export type CostPatchRaw = z.input<typeof costPatchSchema>;
 
 /** Pre-module excess columns, shown read-only as legacy lines. */
 const LEGACY_EXCESS: ReadonlyArray<[column: string, label: string]> = [
