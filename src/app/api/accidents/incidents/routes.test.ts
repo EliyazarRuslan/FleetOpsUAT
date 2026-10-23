@@ -1,0 +1,285 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const m = vi.hoisted(() => ({
+  view: vi.fn(), action: vi.fn(), schema: vi.fn(), limit: vi.fn(),
+  list: vi.fn(), exportRows: vi.fn(), createCase: vi.fn(), transition: vi.fn(), detail: vi.fn(), update: vi.fn(), header: vi.fn(),
+  addCost: vi.fn(), updateCost: vi.fn(), deleteCost: vi.fn(), costOnCase: vi.fn(), caseAttachment: vi.fn(),
+  addAttachment: vi.fn(), removeAttachment: vi.fn(), storeFile: vi.fn(), storeSig: vi.fn(), loadBytes: vi.fn(),
+  getReport: vi.fn(), createDraft: vi.fn(), updateDraft: vi.fn(), listFiles: vi.fn(), getFile: vi.fn(), attachSketch: vi.fn(),
+  sign: vi.fn(), voidIt: vi.fn(), reveal: vi.fn(), ensurePdf: vi.fn(), readPdf: vi.fn(), mailer: vi.fn(), sendMail: vi.fn(),
+}));
+
+vi.mock('@/lib/db', async () => (await import('@/server/accidents/__fixtures__/fakeDb')).dbModule);
+vi.mock('@/server/accessControl', () => ({ requireModuleView: m.view, requirePrincipalAction: m.action }));
+vi.mock('@/server/accidents/schema', () => ({ hasAccidentManagementSchema: m.schema }));
+vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.limit }));
+vi.mock('@/server/accidents/web/incidents', () => ({ listIncidents: m.list, exportIncidents: m.exportRows }));
+vi.mock('@/server/accidents/cases', () => ({ createCase: m.createCase, transitionStatus: m.transition }));
+vi.mock('@/server/accidents/web/caseDetail', () => ({ updateIncidentCase: m.update, incidentHeader: m.header }));
+vi.mock('@/server/accidents/web/detail', async (orig) => ({
+  ...(await orig<typeof import('@/server/accidents/web/detail')>()), incidentDetail: m.detail,
+}));
+vi.mock('@/server/accidents/costs', () => ({ addCost: m.addCost, updateCost: m.updateCost, deleteCost: m.deleteCost }));
+vi.mock('@/server/accidents/web/costLines', () => ({ assertCostOnCase: m.costOnCase, caseAttachment: m.caseAttachment }));
+vi.mock('@/server/accidents/attachments', () => ({ addAttachment: m.addAttachment, removeAttachment: m.removeAttachment }));
+vi.mock('@/server/accidents/web/files', () => ({ storeStaffFile: m.storeFile, storeSignaturePng: m.storeSig }));
+vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.loadBytes }));
+vi.mock('@/server/accidents/reports', () => ({ getReport: m.getReport, createDraft: m.createDraft, updateDraft: m.updateDraft }));
+vi.mock('@/server/accidents/reportFiles', () => ({ listReportAttachments: m.listFiles, getReportAttachment: m.getFile, attachSketch: m.attachSketch }));
+vi.mock('@/server/accidents/reportLifecycle', () => ({ signReport: m.sign, voidReport: m.voidIt, revealNric: m.reveal }));
+vi.mock('@/server/accidents/statementPdf', () => ({ ensureStatementPdf: m.ensurePdf, readStatementPdf: m.readPdf }));
+vi.mock('@/lib/mailer', () => ({
+  getMailerStatus: m.mailer, sendMail: m.sendMail, MAX_ATTACHMENT_BYTES: 10 * 1024 * 1024, MailAttachmentTooLarge: class extends Error {},
+}));
+
+import { AuthError } from '@/lib/auth';
+import { AccidentError } from '@/server/accidents/errors';
+import { GET as list, POST as createIncident } from './route';
+import { GET as exportXlsx } from './export/route';
+import { GET as detail, PATCH as edit } from './[id]/route';
+import { POST as setStatus } from './[id]/status/route';
+import { POST as addCostRoute } from './[id]/costs/route';
+import { DELETE as removeCost, PATCH as editCost } from './[id]/costs/[costId]/route';
+import { POST as uploadCaseFile } from './[id]/attachments/route';
+import { GET as getCaseFile } from './[id]/attachments/[attachmentId]/route';
+import { POST as startStatement } from './[id]/statements/route';
+import { GET as getStatement, PATCH as autosave } from './[id]/statements/[reportId]/route';
+import { POST as sign } from './[id]/statements/[reportId]/sign/route';
+import { POST as voidRoute } from './[id]/statements/[reportId]/void/route';
+import { POST as revealRoute } from './[id]/statements/[reportId]/reveal/route';
+import { GET as pdf } from './[id]/statements/[reportId]/pdf/route';
+import { POST as email } from './[id]/statements/[reportId]/email/route';
+
+const STAFF = { userId: 7, email: 'cce@goldbellcorp.com', role: 'cce', branchId: null, fullName: 'Shirleen' };
+const CASE = 'cmh2x9k0a1b2c3d4e5f6a7b8';
+const REPORT = 'cmh2x9k0a1b2c3d4e5f6ffff';
+const OTHER = 'cmh2x9k0a1b2c3d4e5f60000';
+const HEADER = { incidentNo: 'ACC-2026-00001', vehicleNo: 'SBA1234A' };
+
+const report = (over: Record<string, unknown> = {}) => ({
+  id: REPORT, caseId: CASE, status: 'DRAFT', revision: 2, form: { driver: { name: 'Tan', nricMasked: 'S****567D', email: 'tan@example.com' } },
+  signatures: null, pdfUrl: null, signedAt: null, voidedAt: null, voidReason: null, createdByUserId: 7, createdByMobileUserId: null,
+  createdAt: new Date(0), updatedAt: new Date(0), ...over,
+});
+
+const base = 'http://x/api/accidents/incidents';
+const req = (path: string, method = 'GET', body?: unknown) =>
+  new NextRequest(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+const multipart = (path: string, parts: Record<string, string | Blob>) => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(parts)) fd.append(k, v);
+  return new NextRequest(`${base}${path}`, { method: 'POST', body: fd });
+};
+const c = (id = CASE) => ({ params: Promise.resolve({ id }) });
+const r = (reportId = REPORT, id = CASE) => ({ params: Promise.resolve({ id, reportId }) });
+const json = (res: Response) => res.json();
+const lastAction = () => m.action.mock.calls.at(-1)?.[2];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('ACCIDENT_SAS_ENABLED', 'true');
+  m.view.mockResolvedValue(STAFF);
+  m.action.mockResolvedValue(STAFF);
+  m.schema.mockResolvedValue(true);
+  m.limit.mockResolvedValue({ allowed: true, resetIn: 0 });
+  m.header.mockResolvedValue(HEADER);
+  m.getReport.mockResolvedValue(report());
+  m.listFiles.mockResolvedValue([]);
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('gates', () => {
+  it('flag off or schema missing: 404 and nothing read', async () => {
+    vi.stubEnv('ACCIDENT_SAS_ENABLED', 'false');
+    expect((await list(req(''))).status).toBe(404);
+    vi.stubEnv('ACCIDENT_SAS_ENABLED', 'true');
+    m.schema.mockResolvedValue(false);
+    expect((await detail(req(`/${CASE}`), c())).status).toBe(404);
+    expect(m.list).not.toHaveBeenCalled();
+    expect(m.detail).not.toHaveBeenCalled();
+  });
+
+  it('no session 401, no module view 403, missing catalog action 403', async () => {
+    m.view.mockRejectedValueOnce(new AuthError('Not authenticated', 401));
+    expect((await list(req(''))).status).toBe(401);
+    m.view.mockRejectedValueOnce(new AuthError('Insufficient permissions', 403));
+    expect((await list(req(''))).status).toBe(403);
+    m.action.mockRejectedValueOnce(new AuthError('Insufficient permissions', 403));
+    expect((await setStatus(req(`/${CASE}/status`, 'POST', { to: 'TOWED' }), c())).status).toBe(403);
+    expect(m.transition).not.toHaveBeenCalled();
+  });
+
+  it('each write asks for its own catalog action (legacy fallback = the seed grants)', async () => {
+    await setStatus(req(`/${CASE}/status`, 'POST', { to: 'TOWED' }), c());
+    expect(lastAction()).toBe('set-status');
+    await addCostRoute(req(`/${CASE}/costs`, 'POST', {}), c());
+    expect(lastAction()).toBe('edit-costs');
+    await voidRoute(req(`/${CASE}/statements/${REPORT}/void`, 'POST', { reason: 'dup' }), r());
+    expect(lastAction()).toBe('report-void');
+    await revealRoute(req(`/${CASE}/statements/${REPORT}/reveal`, 'POST', { target: { who: 'driver' }, reason: 'insurer' }), r());
+    expect(lastAction()).toBe('reveal-nric');
+    expect(m.action.mock.calls.at(-1)?.[3].legacyRoles).toEqual(['super_admin', 'cce', 'manager']);
+    await email(req(`/${CASE}/statements/${REPORT}/email`, 'POST', { to: ['a@goldbellcorp.com'] }), r());
+    expect(lastAction()).toBe('email-report');
+    await startStatement(req(`/${CASE}/statements`, 'POST', {}), c());
+    expect(lastAction()).toBe('report-create');
+  });
+
+  it('a malformed id is 404 before any read', async () => {
+    expect((await detail(req('/x'), c('../etc'))).status).toBe(404);
+    expect(m.detail).not.toHaveBeenCalled();
+  });
+});
+
+describe('register', () => {
+  it('lists with parsed filters; bad filters are 400', async () => {
+    m.list.mockResolvedValue({ rows: [], total: 0, page: 2, pageSize: 25, counts: {} });
+    const res = await list(req('?status=OPEN&severity=MAJOR&page=2&q=SBA'));
+    expect(res.status).toBe(200);
+    expect(m.list).toHaveBeenCalledWith({ status: 'OPEN', severity: 'MAJOR', page: 2, q: 'SBA' });
+    expect((await list(req('?status=MAYBE'))).status).toBe(400);
+  });
+
+  it('exports .xlsx, no-store', async () => {
+    m.exportRows.mockResolvedValue([{ id: 'c1', incidentNo: 'ACC-2026-00001', vehicleNo: 'SBA1234A', status: 'TOWED', severity: null, daysDown: 2, claimStatus: null, insurer: null, workshop: null, accidentAt: null, updatedAt: new Date(0).toISOString() }]);
+    const res = await exportXlsx(req('/export?status=TOWED'));
+    expect(res.headers.get('content-type')).toContain('spreadsheetml');
+    expect(res.headers.get('cache-control')).toContain('no-store');
+  });
+
+  it('office create opens an incident case as the staff actor', async () => {
+    m.createCase.mockResolvedValue({ id: CASE, incidentNo: 'ACC-2026-00002' });
+    const res = await createIncident(req('', 'POST', { vehicleNo: 'sba 1234 a', severity: 'MINOR' }));
+    expect(res.status).toBe(201);
+    expect(m.createCase).toHaveBeenCalledWith(expect.objectContaining({ vehicleNo: 'SBA1234A', severity: 'MINOR' }), { userId: 7 });
+    expect((await createIncident(req('', 'POST', { severity: 'MINOR' }))).status).toBe(400);
+  });
+});
+
+describe('case drawer writes', () => {
+  it('status: store errors map to their HTTP answer', async () => {
+    m.transition.mockRejectedValue(new AccidentError('BAD_TRANSITION', 'Cannot move a case from TOWED to QC'));
+    const res = await setStatus(req(`/${CASE}/status`, 'POST', { to: 'QC' }), c());
+    expect(res.status).toBe(409);
+    expect((await json(res)).code).toBe('BAD_TRANSITION');
+  });
+
+  it('edit passes the raw patch to the store (it validates) as the staff actor', async () => {
+    m.update.mockResolvedValue(['insurer']);
+    const res = await edit(req(`/${CASE}`, 'PATCH', { insurer: 'AIG' }), c());
+    expect((await json(res)).data).toEqual({ id: CASE, changed: ['insurer'] });
+    expect(m.update).toHaveBeenCalledWith(CASE, { insurer: 'AIG' }, { userId: 7 });
+  });
+
+  it('a cost line from another case is 404 and untouched', async () => {
+    m.costOnCase.mockRejectedValue(new AccidentError('NOT_FOUND', 'Cost line not found'));
+    const p = { params: Promise.resolve({ id: CASE, costId: OTHER }) };
+    expect((await editCost(req('', 'PATCH', { amount: '1' }), p)).status).toBe(404);
+    expect((await removeCost(req('', 'DELETE'), p)).status).toBe(404);
+    expect(m.updateCost).not.toHaveBeenCalled();
+    expect(m.deleteCost).not.toHaveBeenCalled();
+  });
+
+  it('case files: kind checked, stored in the accident bucket, served no-store', async () => {
+    expect((await uploadCaseFile(multipart(`/${CASE}/attachments`, { kind: 'SELFIE', file: new File(['x'], 'a.jpg', { type: 'image/jpeg' }) }), c())).status).toBe(400);
+    m.storeFile.mockResolvedValue({ url: '/uploads/accident-reports/c1/u7/f.jpg', contentType: 'image/jpeg' });
+    m.addAttachment.mockResolvedValue({ id: OTHER });
+    const res = await uploadCaseFile(multipart(`/${CASE}/attachments`, { kind: 'POLICE_REPORT', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }) }), c());
+    expect(res.status).toBe(201);
+    expect(m.storeFile).toHaveBeenCalledWith(expect.objectContaining({ scopeId: CASE, userId: 7, kind: 'DOCUMENT', plate: 'SBA1234A' }));
+
+    m.caseAttachment.mockResolvedValue({ id: OTHER, url: '/uploads/accident-reports/c1/u7/f.jpg', contentType: 'image/jpeg', fileName: 'r.jpg' });
+    m.loadBytes.mockResolvedValue(Buffer.from('jpg'));
+    const file = await getCaseFile(req(''), { params: Promise.resolve({ id: CASE, attachmentId: OTHER }) });
+    expect(file.headers.get('cache-control')).toBe('private, no-store');
+    expect(file.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+});
+
+describe('statements', () => {
+  it('a statement of another case is 404', async () => {
+    m.getReport.mockResolvedValue(report({ caseId: OTHER }));
+    expect((await getStatement(req(''), r())).status).toBe(404);
+    expect((await pdf(req(''), r())).status).toBe(404);
+  });
+
+  it('office draft starts on the case with its plate pinned; autosave keeps the plate too', async () => {
+    m.createDraft.mockResolvedValue({ id: REPORT, caseId: CASE, incidentNo: HEADER.incidentNo, created: true });
+    await startStatement(req(`/${CASE}/statements`, 'POST', { form: { accident: { vehicleNo: 'SZZ9Z', location: 'PIE' } } }), c());
+    expect(m.createDraft).toHaveBeenCalledWith(
+      { caseId: CASE, form: { accident: { vehicleNo: 'SBA1234A', location: 'PIE' } } }, { userId: 7 }, { origin: { kind: 'STANDALONE' } },
+    );
+    m.updateDraft.mockResolvedValue({ revision: 3 });
+    const res = await autosave(req('', 'PATCH', { form: { accident: { vehicleNo: 'X' } }, expectedRevision: 2 }), r());
+    expect((await json(res)).data).toEqual({ id: REPORT, revision: 3 });
+    expect(m.updateDraft).toHaveBeenCalledWith(REPORT, { form: { accident: { vehicleNo: 'SBA1234A' } }, expectedRevision: 2 });
+  });
+
+  it('GET returns masks only', async () => {
+    const res = await getStatement(req(''), r());
+    const body = await json(res);
+    expect(body.data.form.driver).toEqual({ name: 'Tan', nricMasked: 'S****567D', email: 'tan@example.com' });
+    expect(body.data.startedBy).toBe('OFFICE');
+    expect(JSON.stringify(body)).not.toMatch(/S\d{7}[A-Z]/);
+  });
+
+  it('sign stores the pad PNGs, signs with the staff witness, then makes the PDF', async () => {
+    m.storeSig.mockResolvedValueOnce({ url: '/uploads/accident-reports/r/u7/d.png', sha256: 'a'.repeat(64) });
+    m.sign.mockResolvedValue({ signedAt: '2026-10-23T01:00:00.000Z' });
+    m.ensurePdf.mockRejectedValue(new Error('disk full'));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await sign(multipart('', { driver: new Blob([new Uint8Array([0x89, 0x50])], { type: 'image/png' }) }), r());
+    expect(res.status).toBe(200);
+    expect((await json(res)).data).toMatchObject({ pdfReady: false });
+    expect(m.sign).toHaveBeenCalledWith(REPORT, {
+      driver: { url: '/uploads/accident-reports/r/u7/d.png', sha256: 'a'.repeat(64) }, witness: { name: 'Shirleen' },
+    }, { userId: 7 });
+    err.mockRestore();
+  });
+
+  it('sign needs the driver signature and a draft', async () => {
+    expect((await sign(multipart('', {}), r())).status).toBe(400);
+    m.getReport.mockResolvedValue(report({ status: 'SIGNED' }));
+    expect((await sign(multipart('', { driver: new Blob(['x']) }), r())).status).toBe(409);
+    expect(m.sign).not.toHaveBeenCalled();
+  });
+
+  it('reveal answers the clear NRIC once, no-store; rate-limited', async () => {
+    m.reveal.mockResolvedValue('S1234567D');
+    const res = await revealRoute(req('', 'POST', { target: { who: 'driver' }, reason: 'Insurer asked' }), r());
+    expect((await json(res)).data).toEqual({ nric: 'S1234567D' });
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    expect(m.reveal).toHaveBeenCalledWith(REPORT, { target: { who: 'driver' }, reason: 'Insurer asked' }, { userId: 7 });
+    m.limit.mockResolvedValue({ allowed: false, resetIn: 5000 });
+    const limited = await revealRoute(req('', 'POST', { target: { who: 'driver' }, reason: 'again' }), r());
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('cache-control')).toContain('no-store');
+  });
+
+  it('reveal needs a reason', async () => {
+    expect((await revealRoute(req('', 'POST', { target: { who: 'driver' } }), r())).status).toBe(400);
+    expect(m.reveal).not.toHaveBeenCalled();
+  });
+
+  it('email: only the driver or company addresses (M2 rule)', async () => {
+    m.getReport.mockResolvedValue(report({ status: 'SIGNED', pdfUrl: '/uploads/accident-reports/c/r/x.pdf' }));
+    m.mailer.mockReturnValue({ enabled: true });
+    const bad = await email(req('', 'POST', { to: ['someone@gmail.com'] }), r());
+    expect(bad.status).toBe(400);
+    m.readPdf.mockResolvedValue(Buffer.from('%PDF-'));
+    m.sendMail.mockResolvedValue({ accepted: ['tan@example.com'], rejected: [] });
+    const good = await email(req('', 'POST', { to: ['tan@example.com'] }), r());
+    expect(good.status).toBe(200);
+    expect(m.sendMail).toHaveBeenCalledTimes(1);
+  });
+
+  it('pdf streams only for a signed statement, private no-store', async () => {
+    expect((await pdf(req(''), r())).status).toBe(404);
+    m.getReport.mockResolvedValue(report({ status: 'SIGNED', pdfUrl: '/uploads/accident-reports/c/r/x.pdf' }));
+    m.readPdf.mockResolvedValue(Buffer.from('%PDF-'));
+    const res = await pdf(req(''), r());
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+});
