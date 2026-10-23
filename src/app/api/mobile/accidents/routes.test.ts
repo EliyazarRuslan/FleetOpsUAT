@@ -43,7 +43,7 @@ import { GET as getOne, PATCH as autosave } from './[ref]/route';
 import { POST as voidIt } from './[ref]/void/route';
 import { POST as upload } from './[ref]/files/route';
 import { DELETE as removeFile, GET as getFile } from './[ref]/files/[fileId]/route';
-import { POST as sketch } from './[ref]/sketch/route';
+import { GET as getSketch, POST as sketch } from './[ref]/sketch/route';
 import { POST as sign } from './[ref]/sign/route';
 import { GET as getPdf, POST as makePdf } from './[ref]/pdf/route';
 import { POST as email } from './[ref]/email/route';
@@ -312,5 +312,21 @@ describe('pdf + email', () => {
     const res = await email(json(`/${ID}/email`, 'POST', { to: ['Driver@Example.com'] }), p());
     expect(res.status).toBe(200);
     expect(m.sendMail.mock.calls[0][0].to).toEqual(['driver@example.com']);
+  });
+});
+
+describe('reads stay inside the statement folder (H1)', () => {
+  it("a sketch or file url pointing at another report's folder is 404 and never read", async () => {
+    m.getReport.mockResolvedValue(view({ form: { sketch: { mode: 'PHOTO', url: '/uploads/accident-reports/cother000001/mu-1/ic.jpg' } } }));
+    expect((await getSketch(json(`/${ID}/sketch`, 'GET'), p())).status).toBe(404);
+    m.getAttachment.mockResolvedValue({ id: 'x1', kind: 'PHOTO', url: '/uploads/accident-reports/cother000001/mu-1/p.jpg', contentType: 'image/jpeg', fileName: 'p.jpg' });
+    expect((await getFile(json(`/${ID}/files/x1`, 'GET'), pf('x1'))).status).toBe(404);
+    expect(m.loadBytes).not.toHaveBeenCalled();
+  });
+
+  it('a file in its own folder is served', async () => {
+    m.getAttachment.mockResolvedValue({ id: 'x1', kind: 'PHOTO', url: `/uploads/accident-reports/${ID}/mu-1/p.jpg`, contentType: 'image/jpeg', fileName: 'p.jpg' });
+    m.loadBytes.mockResolvedValue(Buffer.from('jpg'));
+    expect((await getFile(json(`/${ID}/files/x1`, 'GET'), pf('x1'))).status).toBe(200);
   });
 });

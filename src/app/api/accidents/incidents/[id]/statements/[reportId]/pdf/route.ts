@@ -17,7 +17,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   return staffAccidentRoute(request, 'statement-pdf', null, async () => {
     const { id, reportId } = await params;
     const { header, view } = await loadCaseStatement(id, reportId);
-    const bytes = view.status === 'SIGNED' ? await readStatementPdf(view.pdfUrl) : null;
+    const bytes = view.status === 'SIGNED' ? await readStatementPdf(view) : null;
     if (!bytes) return fail(404, 'This statement has no PDF yet');
     return fileResponse(bytes, 'application/pdf', `${header.incidentNo}.pdf`);
   });

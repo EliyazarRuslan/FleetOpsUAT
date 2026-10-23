@@ -31,7 +31,9 @@ describe('mergeAndSeal', () => {
     const clear = openForm(form, driver, 'r1');
     expect(clear.driver?.nric).toBe('S1234567D');
     expect(clear.parties?.thirdParties?.[0].driverNric).toBe('T1234567J');
-    expect(clear).toEqual(draft());
+    const sketch = { ...draft().sketch };
+    delete sketch.url;
+    expect(clear).toEqual({ ...draft(), sketch });
   });
 
   it('a section without an NRIC keeps the stored one (clients only ever see masks)', () => {
@@ -107,12 +109,16 @@ describe('mergeAndSeal — M2 additions', () => {
     expect(form.parties?.notes).toBe('TP 3: SLA1A');
   });
 
-  it('a sketch section without a url keeps the stored file (the upload route set it); "" clears it', () => {
-    const first = mergeAndSeal(EMPTY_STORED, null, draft(), 'r1');
-    const kept = mergeAndSeal(first.form, first.driver, sasDraftSchema.parse({ sketch: { mode: 'DRAWN', circumstances: 'Edited' } }), 'r1');
-    expect(kept.form.sketch).toEqual({ mode: 'DRAWN', url: '/uploads/accidents/sketch-1.png', circumstances: 'Edited' });
-    const cleared = mergeAndSeal(first.form, first.driver, sasDraftSchema.parse({ sketch: { url: '', circumstances: 'Edited' } }), 'r1');
-    expect(cleared.form.sketch?.url).toBe('');
+  it('a client patch never sets the sketch url — only the upload route (attachSketch) does', () => {
+    const created = mergeAndSeal(EMPTY_STORED, null, draft(), 'r1');
+    expect(created.form.sketch?.url).toBeUndefined();
+    const stored = { ...created.form, sketch: { ...created.form.sketch, url: '/uploads/accident-reports/r1/mu/s1.png' } };
+    const kept = mergeAndSeal(stored, created.driver, sasDraftSchema.parse({ sketch: { mode: 'DRAWN', circumstances: 'Edited' } }), 'r1');
+    expect(kept.form.sketch).toEqual({ mode: 'DRAWN', url: '/uploads/accident-reports/r1/mu/s1.png', circumstances: 'Edited' });
+    const forged = mergeAndSeal(stored, created.driver, sasDraftSchema.parse({ sketch: { url: '/uploads/accident-reports/r2/mu/nric.jpg', circumstances: 'x' } }), 'r1');
+    expect(forged.form.sketch?.url).toBe('/uploads/accident-reports/r1/mu/s1.png');
+    const cleared = mergeAndSeal(stored, created.driver, sasDraftSchema.parse({ sketch: { url: '', circumstances: 'x' } }), 'r1');
+    expect(cleared.form.sketch?.url).toBe('/uploads/accident-reports/r1/mu/s1.png');
   });
 
   it('carries the server-set origin through every merge and never into openForm output', () => {

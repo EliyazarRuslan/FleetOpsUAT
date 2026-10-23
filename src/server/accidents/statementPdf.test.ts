@@ -66,11 +66,30 @@ describe('ensureStatementPdf', () => {
   });
 });
 
+describe('ensureStatementPdf — only this statement\'s own files are read', () => {
+  it('skips a sketch or photo outside the report folder', async () => {
+    const base = row();
+    const form = JSON.parse(base.form_data as string);
+    form.sketch = { ...form.sketch, url: '/uploads/accident-reports/r2/mu/ic.jpg' };
+    await setRowSelect({ ...base, form_data: JSON.stringify(form) });
+    onSql(/FROM fc_accident_attachments/, [
+      { id: 'x1', kind: 'PHOTO', url: '/uploads/accident-reports/r2/mu/p.jpg', created_at: new Date(0) },
+      { id: 'x2', kind: 'PHOTO', url: '/uploads/accident-reports/r1/mu/p.jpg', created_at: new Date(0) },
+    ]);
+    await ensureStatementPdf('r1', header, deps);
+    const loaded = (deps.load as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
+    expect(loaded).toContain('/uploads/accident-reports/r1/mu/p.jpg');
+    expect(loaded.some((u: string) => u.includes('/r2/'))).toBe(false);
+  });
+});
+
 describe('readStatementPdf', () => {
-  it('only reads server-issued accident PDF urls', async () => {
-    expect(await readStatementPdf('/uploads/voucher-forms/1/x.pdf', deps)).toBeNull();
-    expect(await readStatementPdf(null, deps)).toBeNull();
-    expect(await readStatementPdf('/uploads/accident-reports/a1/r1/x.pdf', deps)).toEqual(Buffer.from('img'));
+  const rep = (pdfUrl: string | null) => ({ id: 'r1', caseId: 'a1', pdfUrl });
+  it("only reads a server-issued PDF in the statement's own folder", async () => {
+    expect(await readStatementPdf(rep('/uploads/voucher-forms/1/x.pdf'), deps)).toBeNull();
+    expect(await readStatementPdf(rep(null), deps)).toBeNull();
+    expect(await readStatementPdf(rep('/uploads/accident-reports/a1/r2/x.pdf'), deps)).toBeNull();
+    expect(await readStatementPdf(rep('/uploads/accident-reports/a1/r1/x.pdf'), deps)).toEqual(Buffer.from('img'));
   });
 });
 

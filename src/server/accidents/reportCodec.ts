@@ -77,9 +77,14 @@ function sealDriver(
 /** Sections with no NRIC: a patch replaces the stored section whole. */
 const PLAIN_SECTIONS = ['accident', 'checklist', 'declaration', 'insured'] as const;
 
-/** The sketch file is set by its upload route, so a patch without `url` keeps it ('' clears). */
+/**
+ * The sketch file is set ONLY by its upload route (attachSketch): a client
+ * patch's `url` is dropped and the stored one kept, so a draft can never point
+ * its sketch (and the PDF) at another file.
+ */
 function mergeSketch(prev: StoredForm['sketch'], patch: NonNullable<SasDraft['sketch']>): StoredForm['sketch'] {
-  return patch.url === undefined && prev?.url !== undefined ? { ...patch, url: prev.url } : patch;
+  const rest = omitKeys(patch, 'url');
+  return prev?.url ? { ...rest, url: prev.url } : rest;
 }
 
 /** Apply a draft patch (whole sections) to the stored form, sealing every NRIC. */

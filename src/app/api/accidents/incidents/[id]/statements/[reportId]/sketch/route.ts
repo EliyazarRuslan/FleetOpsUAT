@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { isAccidentUploadUrl } from '@/lib/accidents/uploads';
+import { isAccidentFileIn } from '@/lib/accidents/uploads';
 import { attachSketch } from '@/server/accidents/reportFiles';
 import { fileResponse, readUploadForm } from '@/server/accidents/mobile/routeParts';
 import { storeStaffFile } from '@/server/accidents/web/files';
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     const { id, reportId } = await params;
     const { view } = await loadCaseStatement(id, reportId);
     const url = view.form.sketch?.url;
-    if (!isAccidentUploadUrl(url)) return fail(404, 'No sketch yet');
+    if (!isAccidentFileIn(url, view.id)) return fail(404, 'No sketch yet');
     const bytes = await loadUploadBytes(url);
     if (!bytes) return fail(404, 'Sketch not found on this server');
     return fileResponse(bytes, url.endsWith('.png') ? 'image/png' : 'image/jpeg', 'sketch');

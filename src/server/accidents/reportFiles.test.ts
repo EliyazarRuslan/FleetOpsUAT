@@ -26,8 +26,14 @@ describe('attachSketch', () => {
 
   it('refuses a signed statement and a non-upload url', async () => {
     onSql(LOCK, [row({ status: 'SIGNED' })]);
-    expect(await code(attachSketch('r1', { url: '/uploads/accident-reports/a.png', mode: 'PHOTO' }))).toBe('NOT_DRAFT');
+    expect(await code(attachSketch('r1', { url: '/uploads/accident-reports/r1/mu/a.png', mode: 'PHOTO' }))).toBe('NOT_DRAFT');
     expect(await code(attachSketch('r1', { url: 'https://evil/x.png', mode: 'PHOTO' }))).toBe('INVALID');
+  });
+
+  it("refuses a file outside this statement's own folder", async () => {
+    onSql(LOCK, [row()]);
+    expect(await code(attachSketch('r1', { url: '/uploads/accident-reports/r2/mu/ic.jpg', mode: 'PHOTO' }))).toBe('INVALID');
+    expect(await code(attachSketch('r1', { url: '/uploads/accident-reports/a1/r1/x.pdf', mode: 'PHOTO' }))).toBe('INVALID');
   });
 });
 

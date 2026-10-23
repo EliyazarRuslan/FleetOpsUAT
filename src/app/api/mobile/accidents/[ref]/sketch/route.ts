@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { isAccidentUploadUrl } from '@/lib/accidents/uploads';
+import { isAccidentFileIn } from '@/lib/accidents/uploads';
 import { attachSketch } from '@/server/accidents/reportFiles';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { loadMobileReport } from '@/server/accidents/mobile/access';
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   return mobileAccidentRoute(request, 'sketch-get', async (user) => {
     const view = await loadMobileReport((await params).ref, user);
     const url = view.form.sketch?.url;
-    if (!isAccidentUploadUrl(url)) return fail(404, 'No sketch yet');
+    if (!isAccidentFileIn(url, view.id)) return fail(404, 'No sketch yet');
     const bytes = await loadUploadBytes(url);
     if (!bytes) return fail(404, 'Sketch not found on this server');
     return fileResponse(bytes, url.endsWith('.png') ? 'image/png' : 'image/jpeg', 'sketch');

@@ -4,6 +4,7 @@
 // checklist attachments. Callers enforce mobile ownership / staff permission.
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { uploadUrl } from '@/lib/accidents/sasFields';
+import { isAccidentFileIn } from '@/lib/accidents/uploads';
 import { SKETCH_MODES } from '@/lib/accidents/sasForm';
 import type { AttachmentKind } from '@/lib/accidents/vocabulary';
 import { AccidentError } from './errors';
@@ -14,7 +15,7 @@ type SketchMode = (typeof SKETCH_MODES)[number];
 
 /** Point the draft's sketch at a stored file (the story text stays as typed). */
 export async function attachSketch(reportId: string, file: { url: string; mode: SketchMode }): Promise<{ revision: number }> {
-  if (!uploadUrl.safeParse(file.url).success || !SKETCH_MODES.includes(file.mode)) {
+  if (!isAccidentFileIn(file.url, reportId) || !SKETCH_MODES.includes(file.mode)) {
     throw new AccidentError('INVALID', 'Invalid sketch file');
   }
   await requireAccidentSchema();

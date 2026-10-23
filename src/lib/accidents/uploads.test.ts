@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAccidentUploadPath, isAccidentUploadUrl } from './uploads';
+import { isAccidentFileIn, isAccidentUploadPath, isAccidentUploadUrl } from './uploads';
 
 describe('accident uploads', () => {
   it('recognises the bucket however it is cased', () => {
@@ -24,5 +24,17 @@ describe('accident bucket — decoded check (defence in depth behind the private
     expect(isAccidentUploadPath(['ACCIDENT%2DREPORTS', 'x.pdf'])).toBe(true);
     expect(isAccidentUploadPath(['accident-reports%2Fr1%2Fx.pdf'])).toBe(true);
     expect(isAccidentUploadPath(['%2561ccident-reports', 'x.pdf'])).toBe(true);
+  });
+});
+
+describe('isAccidentFileIn — a report / case may only read its own folder', () => {
+  it('accepts a file under the scope folder only', () => {
+    expect(isAccidentFileIn('/uploads/accident-reports/r1/mu/s.png', 'r1')).toBe(true);
+    expect(isAccidentFileIn('/uploads/accident-reports/a1/r1/x.pdf', 'a1', 'r1')).toBe(true);
+    expect(isAccidentFileIn('/uploads/accident-reports/r2/mu/s.png', 'r1')).toBe(false);
+    expect(isAccidentFileIn('/uploads/accident-reports/r10/mu/s.png', 'r1')).toBe(false);
+    expect(isAccidentFileIn('/uploads/accident-reports/a1/r2/x.pdf', 'a1', 'r1')).toBe(false);
+    expect(isAccidentFileIn('/uploads/breakdown-photos/r1/s.png', 'r1')).toBe(false);
+    expect(isAccidentFileIn(null, 'r1')).toBe(false);
   });
 });

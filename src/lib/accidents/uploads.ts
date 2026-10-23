@@ -22,3 +22,14 @@ export const ACCIDENT_UPLOAD_URL = /^\/uploads\/accident-reports\/[A-Za-z0-9_-]{
 export function isAccidentUploadUrl(url: string | null | undefined): url is string {
   return typeof url === 'string' && ACCIDENT_UPLOAD_URL.test(url) && !url.includes('..');
 }
+
+/**
+ * A server-issued accident url inside one scope folder — `<reportId>/` for a
+ * statement's files, `<caseId>/` for case files, `<caseId>/<reportId>/` for
+ * its PDFs. Every read checks this first, so a url that names another
+ * report's file (a forged or stale reference) is never opened.
+ */
+export function isAccidentFileIn(url: string | null | undefined, ...scope: string[]): url is string {
+  if (!isAccidentUploadUrl(url) || scope.length === 0 || scope.some((s) => !/^[A-Za-z0-9_-]{1,120}$/.test(s))) return false;
+  return url.startsWith(`/uploads/${ACCIDENT_UPLOAD_BUCKET}/${scope.join('/')}/`);
+}

@@ -34,7 +34,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 export async function GET(request: NextRequest, { params }: Params) {
   return mobileAccidentRoute(request, 'pdf-get', async (user) => {
     const view = await loadMobileReport((await params).ref, user);
-    const bytes = view.status === 'SIGNED' ? await readStatementPdf(view.pdfUrl) : null;
+    const bytes = view.status === 'SIGNED' ? await readStatementPdf(view) : null;
     if (!bytes) return fail(404, 'This statement has no PDF yet');
     const { incidentNo } = await caseHeader(view.caseId);
     return fileResponse(bytes, 'application/pdf', `${incidentNo ?? 'accident-statement'}.pdf`);

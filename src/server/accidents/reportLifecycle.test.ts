@@ -22,8 +22,10 @@ const code = async (p: Promise<unknown>) => (await caught(p))?.code ?? 'ok';
 
 function row(form = sasDraftSchema.parse(fullForm()), status = 'DRAFT') {
   const sealed = mergeAndSeal(EMPTY_STORED, null, form, 'r1');
+  // The sketch file is set by its upload route (attachSketch), never by a patch.
+  const stored = form.sketch?.url ? { ...sealed.form, sketch: { ...sealed.form.sketch, url: form.sketch.url } } : sealed.form;
   return {
-    id: 'r1', case_id: 'a1', status, form_data: JSON.stringify(sealed.form),
+    id: 'r1', case_id: 'a1', status, form_data: JSON.stringify(stored),
     driver_nric_enc: sealed.driver?.blob ?? null, nric_key_id: sealed.driver?.keyId ?? null,
     signatures: null, pdf_url: null, signed_at: null, voided_at: null, void_reason: null, revision: 3,
     created_by_user_id: null, created_by_mobile_user_id: 'mu-1', created_at: new Date(0), updated_at: new Date(0),

@@ -45,7 +45,8 @@ describe('createDraft', () => {
     expect(JSON.stringify(ins)).not.toContain('S1234567D');
     expect(JSON.stringify(ins)).not.toContain('T1234567J');
     expect(Buffer.isBuffer(ins.nric)).toBe(true);
-    expect(ins).toMatchObject({ key_id: 'k1', client_id: 'cr-1', mobile: 'mu-1', sketch: '/uploads/accidents/sketch-1.png' });
+    expect(ins).toMatchObject({ key_id: 'k1', client_id: 'cr-1', mobile: 'mu-1', sketch: null });
+    expect(JSON.parse(String(ins.form)).sketch.url).toBeUndefined(); // only attachSketch sets the file
     expect(callsMatching(/INSERT INTO fc_accident_events/).map((c) => c.inputs.kind)).toEqual(['REPORT']);
   });
 

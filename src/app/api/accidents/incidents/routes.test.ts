@@ -201,11 +201,18 @@ describe('case drawer writes', () => {
     expect(res.status).toBe(201);
     expect(m.storeFile).toHaveBeenCalledWith(expect.objectContaining({ scopeId: CASE, userId: 7, kind: 'DOCUMENT', plate: 'SBA1234A' }));
 
-    m.caseAttachment.mockResolvedValue({ id: OTHER, url: '/uploads/accident-reports/c1/u7/f.jpg', contentType: 'image/jpeg', fileName: 'r.jpg' });
+    m.caseAttachment.mockResolvedValue({ id: OTHER, reportId: null, url: `/uploads/accident-reports/${CASE}/u7/f.jpg`, contentType: 'image/jpeg', fileName: 'r.jpg' });
     m.loadBytes.mockResolvedValue(Buffer.from('jpg'));
     const file = await getCaseFile(req(''), { params: Promise.resolve({ id: CASE, attachmentId: OTHER }) });
     expect(file.headers.get('cache-control')).toBe('private, no-store');
     expect(file.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it("a case file whose url points outside the case's (or its statement's) folder is 404, unread", async () => {
+    m.caseAttachment.mockResolvedValue({ id: OTHER, reportId: null, url: `/uploads/accident-reports/${OTHER}/u7/f.jpg`, contentType: 'image/jpeg', fileName: 'r.jpg' });
+    const res = await getCaseFile(req(''), { params: Promise.resolve({ id: CASE, attachmentId: OTHER }) });
+    expect(res.status).toBe(404);
+    expect(m.loadBytes).not.toHaveBeenCalled();
   });
 });
 

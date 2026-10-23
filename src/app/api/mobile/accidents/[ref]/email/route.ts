@@ -26,7 +26,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (limited) return limited;
     if (!getMailerStatus().enabled) return fail(503, 'Email is not set up');
 
-    const pdf = await readStatementPdf(view.pdfUrl);
+    const pdf = await readStatementPdf(view);
     if (!pdf) return fail(404, 'PDF file not found on this server');
     if (pdf.byteLength > MAX_ATTACHMENT_BYTES) return fail(413, 'The PDF is too large to email');
     const { incidentNo, vehicleNo } = await caseHeader(view.caseId);
