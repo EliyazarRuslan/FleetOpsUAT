@@ -188,7 +188,7 @@ interface NricFieldProps {
  * mask; typing replaces it. A typed value stays in memory until it is saved.
  */
 export function NricField({ label, value, mask, onChange, required, error, disabled }: NricFieldProps) {
-  const hint = mask && !value ? `On file: ${mask}. Type to replace it.` : 'Kept on this phone only until it is saved.';
+  const hint = mask && !value ? `On file: ${mask}. Type to replace it.` : 'Kept on this device only until it is saved.';
   return (
     <TextField
       label={label}

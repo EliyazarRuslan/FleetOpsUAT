@@ -5,6 +5,7 @@ import Dialog from '@/components/ui/Dialog';
 import QueryState from '@/components/ui/QueryState';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Tabs from '@/components/ui/tabs';
+import CaseDetail from '@/components/ui/case/CaseDetail';
 import CaseHeader from '@/components/ui/case/CaseHeader';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { useUrlEnum } from '@/hooks/useUrlState';
@@ -67,12 +68,12 @@ function Body({ caseId, detail, refresh }: { caseId: string; detail: IncidentDet
     count: t.id === 'statements' ? detail.statements.length : t.id === 'attachments' ? detail.attachments.length : undefined,
   }));
   return (
-    <div className="space-y-5">
+    <CaseDetail className="space-y-5">
       <Tabs items={items} value={tab} onChange={setTab} ariaLabel="Case sections" />
       <div role="tabpanel" aria-label={DRAWER_TABS.find((t) => t.id === tab)?.label}>
         <View detail={detail} caseId={caseId} canDo={canDo} refresh={refresh} />
       </div>
-    </div>
+    </CaseDetail>
   );
 }
 

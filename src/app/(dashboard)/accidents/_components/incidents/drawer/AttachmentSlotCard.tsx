@@ -22,10 +22,10 @@ function SlotHeader({ slot, actions }: AttachmentSlotCardProps) {
   const showUpload = actions && slot.kind !== 'VIDEO_LINK';
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h4 className="text-sm font-semibold text-charcoal">
+      <h3 className="text-sm font-semibold text-charcoal">
         {slot.label}
         <span className="ml-1.5 font-normal text-neutral-500">{count > 0 ? `· ${count}` : '· none yet'}</span>
-      </h4>
+      </h3>
       {showUpload && <SlotUploadButton kind={slot.kind} label={slot.label} busy={actions.busyKey === `upload:${slot.kind}`} onUpload={actions.upload} />}
     </div>
   );
