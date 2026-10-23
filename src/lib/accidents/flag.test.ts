@@ -19,3 +19,14 @@ describe('accidentSasEnabled', () => {
     expect(accidentSasEnabled()).toBe(false);
   });
 });
+
+describe('accidentSasEnabledInBrowserBundle', () => {
+  it('reads only the public flag (same answer on server and client)', async () => {
+    const { accidentSasEnabledInBrowserBundle } = await import('./flag');
+    vi.stubEnv('ACCIDENT_SAS_ENABLED', 'true');
+    vi.stubEnv('NEXT_PUBLIC_ACCIDENT_SAS_ENABLED', '');
+    expect(accidentSasEnabledInBrowserBundle()).toBe(false);
+    vi.stubEnv('NEXT_PUBLIC_ACCIDENT_SAS_ENABLED', 'on');
+    expect(accidentSasEnabledInBrowserBundle()).toBe(true);
+  });
+});

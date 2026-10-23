@@ -13,3 +13,11 @@ export function accidentSasEnabled(): boolean {
   if (typeof window === 'undefined') return truthy(process.env.ACCIDENT_SAS_ENABLED);
   return truthy(process.env.NEXT_PUBLIC_ACCIDENT_SAS_ENABLED);
 }
+
+/**
+ * Client components: the inlined public flag only, with no window branch, so
+ * the server render and the hydrating client always agree.
+ */
+export function accidentSasEnabledInBrowserBundle(): boolean {
+  return truthy(process.env.NEXT_PUBLIC_ACCIDENT_SAS_ENABLED);
+}
