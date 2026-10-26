@@ -38,9 +38,9 @@ export default function WizardChrome({ stepIndex, incidentNo, draft }: WizardChr
       </div>
       <VisitProgress compact workflow={buildWorkflow('Accident statement progress', STEPS, stepIndex)} />
       {draft.save.state === 'conflict' && (
-        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-[var(--color-cream)] p-3 text-mobile-support text-charcoal">
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-md bg-[var(--color-cream)] p-3 text-mobile-support text-charcoal">
           <span>{draft.save.message}</span>
-          <button type="button" onClick={draft.reload} className="interactive min-h-11 rounded-lg px-3 font-semibold underline">Reload</button>
+          <button type="button" onClick={draft.reload} className="interactive min-h-11 rounded-md px-3 font-semibold underline">Reload</button>
         </div>
       )}
       {draft.nricPending && draft.save.state === 'on-phone' && (

@@ -36,7 +36,7 @@ function SlotFiles({ files, statementRef, onRemove, disabled }: { files: MobileA
         <li key={f.id} className="flex flex-col gap-1">
           <AuthedImage path={attachmentPath(statementRef, f.id)} alt={f.fileName ?? 'Attachment'} className="aspect-square w-full rounded-lg object-cover" />
           {!disabled && (
-            <button type="button" onClick={() => onRemove(f.id)} className="interactive min-h-11 rounded-lg text-mobile-label font-semibold text-red-700">
+            <button type="button" onClick={() => onRemove(f.id)} className="interactive min-h-11 rounded-md text-mobile-label font-semibold text-red-700">
               Remove
             </button>
           )}
@@ -92,7 +92,7 @@ export default function StepPhotos({ form, set, disabled, statementRef, attachme
           <h3 className="m-0 text-mobile-body font-semibold text-charcoal">{slot.label}</h3>
           <p className="m-0 text-mobile-support text-neutral-600">{slot.kind === 'PHOTO' && queuedPhotos ? `${queuedPhotos} waiting to send. ` : ''}{slot.hint}</p>
           <SlotFiles files={attachments.filter((a) => a.kind === slot.kind)} statementRef={statementRef} onRemove={(id) => void uploads.remove(id)} disabled={disabled} />
-          <label className="interactive flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--color-warm-border)] bg-white px-4 text-mobile-support font-semibold text-charcoal">
+          <label className="interactive flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[var(--color-warm-border)] bg-white px-4 text-mobile-support font-semibold text-charcoal">
             {uploads.busy === slot.kind ? 'Adding…' : `Add ${slot.label.toLowerCase()}`}
             <input
               type="file"

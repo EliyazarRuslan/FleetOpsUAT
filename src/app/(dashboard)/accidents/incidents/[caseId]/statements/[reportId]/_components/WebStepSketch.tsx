@@ -33,7 +33,7 @@ function DrawPanel({ disabled, busy, hasSketch, onSave }: { disabled: boolean; b
 
 function PhotoPanel({ disabled, busy, onPick }: { disabled: boolean; busy: boolean; onPick: (file: File | undefined) => void }) {
   return (
-    <label className="interactive flex min-h-11 w-fit cursor-pointer items-center rounded-lg border border-[var(--color-warm-border)] bg-white px-4 text-sm font-semibold text-charcoal focus-within:ring-2 focus-within:ring-charcoal">
+    <label className="interactive flex min-h-11 w-fit cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-white px-4 text-sm font-semibold text-charcoal focus-within:ring-2 focus-within:ring-charcoal">
       {busy ? 'Saving…' : 'Choose a photo of the sketch'}
       <input type="file" accept="image/*" className="sr-only" disabled={disabled || busy} onChange={(ev) => onPick(ev.target.files?.[0])} />
     </label>

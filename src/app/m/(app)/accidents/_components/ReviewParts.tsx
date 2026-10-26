@@ -43,7 +43,7 @@ export function MissingList({ issues, onGo }: { issues: readonly Issue[]; onGo: 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {steps.map((s) => (
           <li key={s.id}>
-            <button type="button" onClick={() => onGo(s.id)} className="interactive flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-left text-mobile-support">
+            <button type="button" onClick={() => onGo(s.id)} className="interactive flex min-h-11 w-full items-center justify-between rounded-md px-2 text-left text-mobile-support">
               <span className="font-semibold text-charcoal">{s.label}</span>
               <span className="text-[var(--color-warning)]">{issues.filter((i) => i.step === s.id).length} to fix</span>
             </button>

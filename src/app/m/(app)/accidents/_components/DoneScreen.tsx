@@ -38,7 +38,7 @@ function EmailCopy({ statementRef, driverEmail }: { statementRef: string; driver
     <section aria-labelledby="email-heading" className="card flex flex-col gap-3 p-4">
       <h3 id="email-heading" className="m-0 text-mobile-body font-semibold text-charcoal">Email a copy</h3>
       <TextField label="To" type="email" inputMode="email" value={to} onChange={setTo} hint="The driver's email on the form, or a Goldbell address. Up to 3, comma separated. NRICs are masked on this copy." />
-      <button type="button" onClick={() => void send()} disabled={busy || !to.trim()} className="interactive min-h-11 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 text-mobile-body font-semibold text-charcoal disabled:opacity-50">
+      <button type="button" onClick={() => void send()} disabled={busy || !to.trim()} className="interactive min-h-11 rounded-md border border-[var(--color-warm-border)] bg-white px-4 text-mobile-body font-semibold text-charcoal disabled:opacity-50">
         {busy ? 'Sending…' : 'Send PDF'}
       </button>
       <p role="status" className="m-0 min-h-5 text-mobile-support text-neutral-700">{message}</p>
@@ -70,14 +70,14 @@ export default function DoneScreen({ statementRef, incidentNo, queued, driverEma
       </section>
       {!queued && (
         <>
-          <button type="button" onClick={() => void openPdf()} className="interactive min-h-12 rounded-lg bg-charcoal px-4 text-mobile-body font-semibold text-white">
+          <button type="button" onClick={() => void openPdf()} className="interactive min-h-12 rounded-md bg-charcoal px-4 text-mobile-body font-semibold text-white">
             Open the PDF
           </button>
           <p role="status" className="m-0 min-h-5 text-mobile-support text-neutral-700">{message}</p>
           <EmailCopy statementRef={statementRef} driverEmail={driverEmail} />
         </>
       )}
-      <Link href="/m/accidents" className="interactive flex min-h-11 items-center justify-center rounded-lg text-mobile-body font-semibold text-charcoal underline-offset-4 hover:underline">
+      <Link href="/m/accidents" className="interactive flex min-h-11 items-center justify-center rounded-md text-mobile-body font-semibold text-charcoal underline-offset-4 hover:underline">
         Back to accident reports
       </Link>
     </div>

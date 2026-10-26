@@ -15,7 +15,7 @@ interface StatementActionBarProps {
   onVoid: () => void;
 }
 
-const LINK = 'interactive inline-flex h-8 items-center rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
+const LINK = 'interactive inline-flex h-8 items-center rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
 
 /** The statement's actions; each shows only when the statement state and role allow it. */
 export default function StatementActionBar({ caseId, reportId, actions, makingPdf, onMakePdf, onEmail, onVoid }: StatementActionBarProps) {

@@ -37,7 +37,7 @@ function SignaturesPanel({ disabled, flow, blocked }: { disabled: boolean; flow:
         type="button"
         disabled={disabled || flow.busy || Boolean(reason)}
         onClick={() => driver && void flow.sign(driver, holderHere ? holder : null)}
-        className="interactive min-h-12 rounded-lg bg-[var(--color-primary)] px-4 text-mobile-body font-semibold text-charcoal disabled:opacity-50"
+        className="interactive min-h-12 rounded-md bg-[var(--color-primary)] px-4 text-mobile-body font-semibold text-charcoal disabled:opacity-50"
       >
         {flow.busy ? 'Signing…' : 'Sign and lock the statement'}
       </button>

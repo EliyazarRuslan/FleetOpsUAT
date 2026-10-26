@@ -24,7 +24,7 @@ const TOOLS: ReadonlyArray<{ id: Tool; label: string }> = [
 const BLANK: SketchModel = emptySketch();
 
 const BUTTON =
-  'interactive min-h-11 min-w-11 rounded-lg border px-3 text-mobile-label font-semibold disabled:opacity-40';
+  'interactive min-h-11 min-w-11 rounded-md border px-3 text-mobile-label font-semibold disabled:opacity-40';
 
 /** Canvas 2D can't read CSS variables — resolve the design tokens at paint time. */
 function tokenColours(): SketchColours {

@@ -25,7 +25,7 @@ function Steps({ status }: { status: AccidentStatus }) {
           key={s}
           aria-current={s === status ? 'step' : undefined}
           className={cn(
-            'rounded-lg border px-2 py-1.5 text-center text-xs font-semibold',
+            'rounded-sm border px-2 py-1.5 text-center text-xs font-semibold',
             s === status && 'border-charcoal bg-charcoal text-white',
             s !== status && i < at && 'border-[var(--color-warm-border)] bg-[var(--color-cream)] text-neutral-700',
             s !== status && i > at && 'border-dashed border-[var(--color-warm-border)] text-neutral-600',

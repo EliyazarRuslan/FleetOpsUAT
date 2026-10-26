@@ -45,7 +45,7 @@ export default function NewStatementForm() {
         type="button"
         onClick={() => void start()}
         disabled={busy || Boolean(reason)}
-        className="interactive min-h-12 rounded-lg bg-[var(--color-primary)] px-4 text-mobile-body font-semibold text-charcoal disabled:opacity-50"
+        className="interactive min-h-12 rounded-md bg-[var(--color-primary)] px-4 text-mobile-body font-semibold text-charcoal disabled:opacity-50"
       >
         {busy ? 'Starting…' : 'Start the statement'}
       </button>

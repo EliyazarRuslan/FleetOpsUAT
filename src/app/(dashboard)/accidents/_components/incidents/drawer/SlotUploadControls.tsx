@@ -5,7 +5,7 @@ import Button from '@/components/ui/Button';
 import type { AttachmentKind } from '@/lib/accidents/vocabulary';
 import { acceptFor, videoLinkError } from './attachmentModel';
 
-const PICKER = 'interactive inline-flex h-8 cursor-pointer items-center rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal focus-within:ring-2 focus-within:ring-[var(--color-primary)] focus-within:ring-offset-2';
+const PICKER = 'interactive inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal focus-within:ring-2 focus-within:ring-[var(--color-primary)] focus-within:ring-offset-2';
 
 /** "Upload file" picker for one checklist slot; uploads as soon as a file is chosen. */
 export function SlotUploadButton({ kind, label, busy, onUpload }: { kind: AttachmentKind; label: string; busy: boolean; onUpload: (file: File) => void }) {
@@ -47,7 +47,7 @@ export function VideoLinkForm({ busy, onAdd }: { busy: boolean; onAdd: (url: str
           onChange={(e) => setValue(e.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="dashboard-control h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+          className="dashboard-control h-8 w-full rounded-md border border-neutral-200 bg-white px-3 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
         />
       </div>
       <Button type="submit" variant="command" size="sm" loading={busy}>Add link</Button>

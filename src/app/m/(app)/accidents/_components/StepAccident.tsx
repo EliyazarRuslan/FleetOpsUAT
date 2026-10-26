@@ -35,7 +35,7 @@ function GpsButton({ onFix, disabled }: { onFix: (gps: { lat: number; lng: numbe
         type="button"
         onClick={() => void locate()}
         disabled={disabled || pending}
-        className="interactive min-h-11 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 text-mobile-support font-semibold text-charcoal disabled:opacity-50"
+        className="interactive min-h-11 rounded-md border border-[var(--color-warm-border)] bg-white px-4 text-mobile-support font-semibold text-charcoal disabled:opacity-50"
       >
         {pending ? 'Finding you…' : 'Use my location'}
       </button>

@@ -43,7 +43,7 @@ function Thumb({ file, href, disabled, onRemove }: ThumbProps) {
         )}
       </a>
       {!disabled && (
-        <button type="button" onClick={() => onRemove(file)} className="interactive min-h-9 rounded-lg text-xs font-semibold text-[var(--color-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal" aria-label={`Remove ${name}`}>
+        <button type="button" onClick={() => onRemove(file)} className="interactive min-h-9 rounded-md text-xs font-semibold text-[var(--color-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal" aria-label={`Remove ${name}`}>
           Remove
         </button>
       )}
@@ -71,7 +71,7 @@ function Slot({ slot, files, hrefFor, disabled, busy, onAdd, onRemove }: SlotPro
         </ul>
       )}
       {!disabled && (
-        <label className="interactive flex min-h-11 w-fit cursor-pointer items-center rounded-lg border border-[var(--color-warm-border)] bg-white px-4 text-sm font-semibold text-charcoal focus-within:ring-2 focus-within:ring-charcoal">
+        <label className="interactive flex min-h-11 w-fit cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-white px-4 text-sm font-semibold text-charcoal focus-within:ring-2 focus-within:ring-charcoal">
           {busy ? 'Adding…' : `Add ${slot.label.toLowerCase()}`}
           <input
             type="file"

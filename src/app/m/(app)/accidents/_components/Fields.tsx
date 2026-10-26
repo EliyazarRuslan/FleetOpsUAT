@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 const LABEL = 'text-mobile-label font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-600';
 const CONTROL =
-  'w-full rounded-lg border bg-white px-3 text-mobile-body text-charcoal placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1 disabled:bg-neutral-50 disabled:text-neutral-600';
+  'w-full rounded-md border bg-white px-3 text-mobile-body text-charcoal placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1 disabled:bg-neutral-50 disabled:text-neutral-600';
 const borderFor = (error?: string) =>
   error ? 'border-[color-mix(in_srgb,var(--color-danger)_60%,white)]' : 'border-[var(--color-warm-border)]';
 
@@ -139,7 +139,7 @@ export function ChoiceField<T extends string | boolean>({ label, options, value,
               disabled={disabled}
               onClick={() => onChange(opt.value)}
               className={cn(
-                'interactive min-h-11 min-w-[4.5rem] flex-1 rounded-lg border px-3 text-mobile-support font-semibold',
+                'interactive min-h-11 min-w-[4.5rem] flex-1 rounded-md border px-3 text-mobile-support font-semibold',
                 selected
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-charcoal'
                   : 'border-[var(--color-warm-border)] bg-white text-neutral-700',
@@ -224,7 +224,7 @@ export function PersonCard({ title, onRemove, removeLabel, children }: CardProps
             type="button"
             onClick={onRemove}
             aria-label={removeLabel}
-            className="interactive min-h-11 rounded-lg px-3 text-mobile-support font-semibold text-red-700"
+            className="interactive min-h-11 rounded-md px-3 text-mobile-support font-semibold text-red-700"
           >
             Remove
           </button>
@@ -247,7 +247,7 @@ export function AddButton({ label, onClick, disabled }: AddButtonProps) {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="interactive min-h-11 w-full rounded-lg border border-dashed border-[var(--color-warm-border)] bg-white px-4 text-mobile-support font-semibold text-charcoal disabled:opacity-50"
+      className="interactive min-h-11 w-full rounded-md border border-dashed border-[var(--color-warm-border)] bg-white px-4 text-mobile-support font-semibold text-charcoal disabled:opacity-50"
     >
       + {label}
     </button>
