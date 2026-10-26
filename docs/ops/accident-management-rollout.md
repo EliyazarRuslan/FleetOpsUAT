@@ -53,7 +53,7 @@ npx tsx scripts/seed-accident-management-permissions.ts --apply --no-flip
 | `ACCIDENT_PII_KEY` | required when the flag is on: 32 random bytes, base64 (`openssl rand -base64 32`); never commit |
 | `ACCIDENT_PII_KEY_ID` / `ACCIDENT_PII_OLD_KEYS` | key id (`k1`) and decrypt-only previous keys for rotation |
 | `ACCIDENT_EMAIL_DOMAINS` | company domains a statement PDF may be emailed to (the full-NRIC copy goes **only** here) |
-| `PRIVATE_UPLOADS_ROOT` | where accident statement files live when SharePoint is off. Default `<app>/private-uploads`. Must be **outside** `public/` and outside `FILE_STORAGE_ROOT` (`/api/files` serves that). Back it up with the uploads; on IIS / Docker it must survive a rebuild (same as `public/uploads`). |
+| `PRIVATE_UPLOADS_ROOT` | where accident statement files live — **always**, even with `SHAREPOINT_ENABLED=true` (a SharePoint copy would be readable by anyone on the site, outside reveal-nric and its audit). Default `<app>/private-uploads`; set a folder outside the app folder. Must be **outside** `public/` and outside `FILE_STORAGE_ROOT` (`/api/files` serves that). Back it up with the uploads; on IIS / Docker it must survive a rebuild (same as `public/uploads`). |
 
 Order: migration → seed → env → **rebuild** (`npm run build`, then restart). Pushing alone does not deploy.
 

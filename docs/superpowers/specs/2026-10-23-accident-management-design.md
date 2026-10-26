@@ -106,7 +106,7 @@ thumbnails) or "NRIC access only". A statement's files are removed only from tha
 STATEMENT_FILE), and no file of a signed or VOID statement can be removed.
 
 Storage: the `accident-reports` bucket lives in a **private uploads root** outside `public/`
-(`PRIVATE_UPLOADS_ROOT`, default `<repo>/private-uploads`; SharePoint when enabled) so static serving
+(`PRIVATE_UPLOADS_ROOT`, default `<repo>/private-uploads`; never SharePoint, even when enabled) so static serving
 cannot reach it whatever the URL's casing or encoding. The DB keeps the `/uploads/accident-reports/…`
 URL convention. The `next.config.ts` rewrite and the media route's refusal (now on the percent-decoded,
 lower-cased path) stay as defence in depth. Every read requires the url to sit in the statement's own
