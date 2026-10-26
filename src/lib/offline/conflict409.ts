@@ -22,6 +22,13 @@ export const RETRYABLE_409_CODES: ReadonlySet<string> = new Set(['SIGNATURE_PEND
 /** The sync-screen line for a set-aside 409 — specific for a signed (locked) voucher leg. */
 export const SECTION_LOCKED_QUEUE_MESSAGE = 'Not saved — that part of the voucher was signed and is locked';
 export const GENERIC_CONFLICT_MESSAGE = 'Conflict — changed elsewhere';
+/** A queued sign of a check-in leg the server refused for missing walk-around photos (damage billing). */
+export const WALKAROUND_INCOMPLETE_QUEUE_MESSAGE = 'Not signed — walk-around photos are missing. Open the voucher, take them and sign again';
+
+const SET_ASIDE_MESSAGE: Readonly<Record<string, string>> = {
+  SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE,
+  WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE,
+};
 
 export type Conflict409 =
   | { action: 'retry' }
@@ -50,7 +57,7 @@ export function classify409(item: QueuedItem, body: Record<string, unknown>): Co
   const jsonBody = item.body !== null && typeof item.body === 'object' && !Array.isArray(item.body);
   if (code === 'ID_CONFLICT' && existingId && item.adoptExistingIdOnce && jsonBody) return { action: 'adopt', existingId };
   if (!optsIntoConflicts(item)) return { action: 'drop' };
-  return { action: 'set-aside', message: code === 'SECTION_LOCKED' ? SECTION_LOCKED_QUEUE_MESSAGE : GENERIC_CONFLICT_MESSAGE };
+  return { action: 'set-aside', message: SET_ASIDE_MESSAGE[code] ?? GENERIC_CONFLICT_MESSAGE };
 }
 
 /** How long a queued item may keep hearing SIGNATURE_PENDING before it is set aside. */

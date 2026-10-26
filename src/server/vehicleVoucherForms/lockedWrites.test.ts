@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 
 type Inputs = Record<string, unknown>;
 type R = Record<string, unknown>;
@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   conditionAudit: vi.fn(),
   voucher: null as R | null,
   conds: [] as R[],
+  walkaround: [] as R[],
 }));
 
 function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[] } {
@@ -19,6 +20,15 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
   if (q.includes('baseline_condition_id FROM fc_vehicle_conditions')) {
     m.events.push(`carry-lookup:${i.section_key}`);
     return out([], 0); // the locked leg has no condition row here → nothing to carry
+  }
+  if (q.includes(`p.kind = 'WALKAROUND'`)) {
+    const ids = m.conds.filter((x) => x.voucher_id === i.voucher_id && x.section_key === i.section_key).map((x) => x.id);
+    return out(m.walkaround.filter((p) => ids.includes(p.condition_id)));
+  }
+  if (q.includes('UPDATE fc_vehicle_conditions SET cleanliness')) {
+    const c = m.conds.find((x) => x.voucher_id === i.voucher_id && x.section_key === i.section_key && x.locked_at == null);
+    if (c) c.cleanliness = i.cleanliness;
+    return out([], c ? 1 : 0);
   }
   if (q.includes('IF OBJECT_ID')) {
     const c = m.conds.find((x) => x.voucher_id === i.voucher_id && x.section_key === i.section_key && x.locked_at == null);
@@ -58,7 +68,7 @@ vi.mock('@/lib/db', () => {
   const T = (n?: number) => `T(${n})`;
   return {
     getPool: vi.fn(async () => ({ request: () => new Request(false) })),
-    sql: { Transaction, Request, Int: 'Int', MAX: -1, NVarChar: T },
+    sql: { Transaction, Request, Int: 'Int', MAX: -1, NVarChar: T, VarChar: T },
   };
 });
 vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: m.schema }));
@@ -70,6 +80,7 @@ vi.mock('@/server/vehicleCondition/audit', () => ({
 }));
 
 import { addSignature, SectionLockedError, updateVoucherFormDataGuarded } from './lockedWrites';
+import { WalkaroundIncompleteError } from './walkaroundGate';
 
 const SIG = (slotKey: string) => ({ slotKey, name: 'Tan', url: '/uploads/sig/a.png', signedAt: '2026-10-21T01:00:00.000Z' });
 const ACTOR = { mobileUserId: 'mu-1', name: 'CCR Tan' };
@@ -91,6 +102,80 @@ beforeEach(() => {
   m.schema.mockResolvedValue(true);
   m.voucher = voucher();
   m.conds = [{ id: 'cond-open', voucher_id: 7, section_key: 'open', locked_at: null }];
+  m.walkaround = [];
+});
+
+const ANGLES = ['FRONT', 'REAR', 'LEFT', 'RIGHT', 'DASHBOARD', 'FUEL_GAUGE', 'INTERIOR', 'BOOT'];
+
+describe('addSignature — walk-around set required on a check-in (damage billing)', () => {
+  beforeEach(() => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    m.conds.push({ id: 'cond-close', voucher_id: 7, section_key: 'close', locked_at: null });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('refuses to sign the close leg while angles are missing, listing them; nothing is written', async () => {
+    m.walkaround = ANGLES.slice(0, 6).map((angle) => ({ condition_id: 'cond-close', angle }));
+    const e = await addSignature(7, SIG('close-hirer'), ACTOR).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(WalkaroundIncompleteError);
+    expect(e).toMatchObject({ sectionKey: 'close', missing: ['INTERIOR', 'BOOT'], message: 'Walk-around photos missing: Interior cabin and Boot / cargo' });
+    expect(m.events).toContain('rollback');
+    expect(JSON.parse(String(m.voucher!.signatures))).toEqual([]);
+  });
+
+  it('no condition row on the check-in leg = every angle missing', async () => {
+    m.conds = m.conds.filter((c) => c.section_key !== 'close');
+    await expect(addSignature(7, SIG('close-hirer'), ACTOR)).rejects.toMatchObject({ missing: ANGLES });
+  });
+
+  it('signs once all eight are present; the check-out leg never needs them', async () => {
+    expect((await addSignature(7, SIG('open-hirer'), ACTOR))?.sectionLocks).toHaveProperty('open');
+    m.walkaround = ANGLES.map((angle) => ({ condition_id: 'cond-close', angle }));
+    expect(await addSignature(7, SIG('close-hirer'), ACTOR)).not.toBeNull();
+  });
+
+  it('a replay of a sign that already landed is answered without the check', async () => {
+    m.voucher = voucher({ signatures: JSON.stringify([{ ...SIG('close-hirer'), clientSignatureId: 'cs-1' }]) });
+    expect(await addSignature(7, { ...SIG('close-hirer'), clientSignatureId: 'cs-1' }, ACTOR)).not.toBeNull();
+    expect(m.calls.some((c) => c.sql.includes('WALKAROUND'))).toBe(false);
+  });
+
+  it('flag off (either flag): no check, no extra SQL — unchanged', async () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    expect(await addSignature(7, SIG('close-hirer'), ACTOR)).not.toBeNull();
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', '');
+    m.voucher = voucher();
+    expect(await addSignature(7, SIG('close-hirer'), ACTOR)).not.toBeNull();
+    expect(m.calls.some((c) => c.sql.includes('WALKAROUND'))).toBe(false);
+  });
+});
+
+describe('updateVoucherFormDataGuarded — cleanliness write-through (damage billing)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('flag on: YES / NO lands on each unlocked condition row as CLEAN / DIRTY, on the save transaction', async () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    m.conds.push({ id: 'cond-close', voucher_id: 7, section_key: 'close', locked_at: null });
+    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'YES', 'close.cleanliness': 'NO' });
+    expect(m.conds.map((c) => [c.section_key, c.cleanliness])).toEqual([['open', 'CLEAN'], ['close', 'DIRTY']]);
+    const writes = m.calls.filter((c) => c.sql.includes('SET cleanliness'));
+    expect(writes.every((c) => c.tx)).toBe(true);
+    expect(writes[0].sql).toContain('locked_at IS NULL');
+  });
+
+  it('flag on: a locked (signed) leg keeps its cleanliness', async () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    m.conds[0].locked_at = 'then';
+    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'NO' });
+    expect(m.conds[0].cleanliness).toBeUndefined();
+  });
+
+  it('flag off: no condition write', async () => {
+    await updateVoucherFormDataGuarded(7, { 'open.cleanliness': 'NO' });
+    expect(m.calls.some((c) => c.sql.includes('SET cleanliness'))).toBe(false);
+  });
 });
 
 describe('addSignature — per-leg lock', () => {

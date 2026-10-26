@@ -57,4 +57,5 @@ export const MSG = {
   badBaseline: 'Baseline must be a locked condition of the same vehicle, and baseline marks must belong to it',
   owner: 'A mobile user is required',
   pending: 'The vehicle condition has not synced yet — the photo will retry',
+  badAngle: 'A walk-around photo needs a known angle and no mark',
 } as const;

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { conditionInputSchema, LIMITS } from '@/lib/vehicleCondition/schemas';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 
@@ -50,6 +50,18 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
     m.conds.set(String(i.id), { ...condOf(i.id), ...i, inspector_mobile_user_id: i.inspector_id });
     return out();
   }
+  if (q.includes('DELETE FROM fc_vehicle_condition_photos') && q.includes(`kind = 'WALKAROUND' AND angle = @angle`)) {
+    for (const [id, p] of m.photos) {
+      if (p.condition_id === i.condition_id && p.kind === 'WALKAROUND' && p.angle === i.angle && id !== i.id) m.photos.delete(id);
+    }
+    return out();
+  }
+  if (q.includes('UPDATE fc_vehicle_condition_photos')) {
+    const p = m.photos.get(String(i.id));
+    const hit = p?.condition_id === i.condition_id && p?.kind === 'WALKAROUND';
+    if (hit) m.photos.set(String(i.id), { ...p, ...i });
+    return out([], hit ? 1 : 0);
+  }
   if (q.includes('DELETE FROM fc_vehicle_condition_photos')) {
     const keep = kept(i);
     const doomed = new Set(marksOf(i.condition_id).filter((x) => !keep.includes(String(x.id))).map((x) => x.id));
@@ -85,7 +97,8 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
     return out(mk ? [{ condition_id: mk.condition_id }] : []);
   }
   if (q.includes('COUNT(*) AS n FROM fc_vehicle_condition_photos')) {
-    return out([{ n: [...m.photos.values()].filter((p) => p.condition_id === i.condition_id).length }]);
+    const inBudget = (p: R) => (q.includes(`kind = 'WALKAROUND'`) ? p.kind === 'WALKAROUND' : q.includes(`kind <> 'WALKAROUND'`) ? p.kind !== 'WALKAROUND' : true);
+    return out([{ n: [...m.photos.values()].filter((p) => p.condition_id === i.condition_id && inBudget(p)).length }]);
   }
   if (q.includes('INSERT INTO fc_vehicle_condition_photos')) {
     if (m.photos.has(String(i.id))) throw dup();
@@ -325,6 +338,38 @@ describe('upsertCondition — writes', () => {
   });
 });
 
+describe('upsertCondition — cleanliness write-through (damage billing)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const withAnswer = (v: string) => { m.voucher = { ...m.voucher!, form_data: JSON.stringify({ 'close.cleanliness': v }) }; };
+
+  it('flag on: a payload without cleanliness takes the voucher answer (YES → CLEAN, NO → DIRTY)', async () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    withAnswer('NO');
+    await upsert(payload(), 'close');
+    expect(m.conds.get(CID)!.cleanliness).toBe('DIRTY');
+    withAnswer('YES');
+    await upsert(payload(), 'close');
+    expect(m.conds.get(CID)!.cleanliness).toBe('CLEAN');
+  });
+
+  it('flag on: an explicit payload value still wins; bad form_data reads as unanswered', async () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    withAnswer('NO');
+    await upsert(conditionInputSchema.parse({ ...payload(), cleanliness: 'ACCEPTABLE' }), 'close');
+    expect(m.conds.get(CID)!.cleanliness).toBe('ACCEPTABLE');
+    m.voucher = { ...m.voucher!, form_data: '{not json' };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await upsert(payload(), 'close');
+    expect(m.conds.get(CID)!.cleanliness).toBeNull();
+  });
+
+  it('flag off: unchanged — no payload value means NULL', async () => {
+    withAnswer('NO');
+    await upsert(payload(), 'close');
+    expect(m.conds.get(CID)!.cleanliness).toBeNull();
+  });
+});
+
 describe('lockSection', () => {
   it('sets locked_at on the caller tx request, schema-guarded in-batch, idempotent', async () => {
     m.conds.set(CID, { id: CID, voucher_id: 7, section_key: 'open', locked_at: null });
@@ -418,6 +463,58 @@ describe('linkConditionPhoto', () => {
     expect(await err(linkConditionPhoto('u1', photo({ conditionId: OTHER })))).toMatchObject({ code: 'PENDING', status: 503 });
     expect(await err(linkConditionPhoto('u1', photo({ markId: MB })))).toMatchObject({ code: 'PENDING', status: 503 });
     expect(await err(linkConditionPhotoAsStaff(photo({ conditionId: OTHER })))).toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('linkConditionPhoto — walk-around set (damage billing)', () => {
+  const shot = (extra: Partial<LinkPhotoInput> = {}): LinkPhotoInput => ({
+    photoId: 'wa-front', conditionId: CID, markId: null, kind: 'WALKAROUND', angle: 'FRONT', url: '/uploads/w1.jpg',
+    originalUrl: '/uploads/w1o.jpg', takenAt: '2026-10-26T01:00:00.000Z', gpsLat: null, gpsLng: null, ...extra,
+  });
+  beforeEach(async () => { await upsert(); m.calls = []; vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true'); });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('a retake under the same id replaces the stored image while the leg is open', async () => {
+    expect(await linkConditionPhoto('u1', shot())).toEqual({ created: true });
+    expect(await linkConditionPhoto('u1', shot({ url: '/uploads/w2.jpg', originalUrl: '/uploads/w2o.jpg' }))).toEqual({ created: false, replaced: true });
+    expect(m.photos.get('wa-front')).toMatchObject({ url: '/uploads/w2.jpg', original_url: '/uploads/w2o.jpg', kind: 'WALKAROUND' });
+    expect(count('INSERT INTO fc_vehicle_condition_photos')).toBe(1);
+  });
+
+  it('after the lock a replay of the same id is a no-op (never replaces signed evidence)', async () => {
+    await linkConditionPhoto('u1', shot());
+    m.conds.get(CID)!.locked_at = '2026-10-21T03:00:00Z';
+    expect(await linkConditionPhoto('u1', shot({ url: '/uploads/w2.jpg' }))).toEqual({ created: false });
+    expect(m.photos.get('wa-front')).toMatchObject({ url: '/uploads/w1.jpg' });
+  });
+
+  it('keeps one photo per angle: another id for the same angle supersedes the old one', async () => {
+    await linkConditionPhoto('u1', shot());
+    await linkConditionPhoto('u1', shot({ photoId: 'wa-front-2', url: '/uploads/w3.jpg' }));
+    const fronts = [...m.photos.values()].filter((p) => p.angle === 'FRONT');
+    expect(fronts.map((p) => p.id)).toEqual(['wa-front-2']);
+  });
+
+  it('walk-around photos do not eat the 40 mark-photo budget, and have their own 8', async () => {
+    for (let n = 0; n < LIMITS.MAX_PHOTOS; n++) m.photos.set(`x${n}`, { id: `x${n}`, condition_id: CID, kind: 'MARK' });
+    expect(await linkConditionPhoto('u1', shot())).toEqual({ created: true });
+    expect(await err(linkConditionPhoto('u1', { ...shot(), photoId: 'mk', kind: 'MARK', angle: null, markId: MA }))).toMatchObject({ code: 'LIMIT' });
+    for (let n = 0; n < 8; n++) m.photos.set(`w${n}`, { id: `w${n}`, condition_id: CID, kind: 'WALKAROUND', angle: `OLD${n}` });
+    expect(await err(linkConditionPhoto('u1', shot({ photoId: 'wa-rear', angle: 'REAR' })))).toMatchObject({ code: 'LIMIT' });
+  });
+
+  it('400 for an unknown angle or a walk-around photo tied to a mark', async () => {
+    expect(await err(linkConditionPhoto('u1', shot({ angle: 'ROOF' })))).toMatchObject({ code: 'INVALID', status: 400 });
+    expect(await err(linkConditionPhoto('u1', shot({ markId: MA })))).toMatchObject({ code: 'INVALID' });
+  });
+
+  it('flag off: WALKAROUND behaves as before (same id = no-op, one shared budget, any angle)', async () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    expect(await linkConditionPhoto('u1', shot({ angle: 'ROOF' }))).toEqual({ created: true });
+    expect(await linkConditionPhoto('u1', shot({ angle: 'ROOF', url: '/uploads/w2.jpg' }))).toEqual({ created: false });
+    expect(m.photos.get('wa-front')).toMatchObject({ url: '/uploads/w1.jpg' });
+    expect(count('UPDATE fc_vehicle_condition_photos')).toBe(0);
+    expect(m.calls.find((c) => c.sql.includes('COUNT(*)'))!.sql).not.toContain('WALKAROUND');
   });
 });
 

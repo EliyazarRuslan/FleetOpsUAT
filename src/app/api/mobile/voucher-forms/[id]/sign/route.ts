@@ -6,6 +6,7 @@ import { ConditionError } from '@/server/vehicleCondition/errors';
 import { parseVoucherId, signVoucherSchema } from '@/server/vehicleVoucherForms/schemas';
 import { isOwnSignatureUrl, signatureUrlFor, storedSignatureBytes } from '@/server/vehicleVoucherForms/signatureFile';
 import { sha256Hex } from '@/server/vehicleVoucherForms/signatureIntegrity';
+import { WALKAROUND_INCOMPLETE_CODE, WalkaroundIncompleteError } from '@/server/vehicleVoucherForms/walkaroundGate';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/sign — attach one signature.
@@ -20,7 +21,9 @@ import { sha256Hex } from '@/server/vehicleVoucherForms/signatureIntegrity';
  * recorded on the signature entry (security review M1).
  * The same `clientSignatureId` replayed returns the voucher unchanged.
  * Re-signing a slot replaces it until the slot's leg locks, after which it is
- * 409 SECTION_LOCKED.
+ * 409 SECTION_LOCKED. With damage billing on, a check-in leg whose
+ * walk-around set is incomplete is 409 WALKAROUND_INCOMPLETE (`missing`
+ * angle codes) — a queued sign is set aside for the sync screen.
  */
 
 const fail = (error: string, status: number, extra: Record<string, unknown> = {}) =>
@@ -79,6 +82,9 @@ export async function POST(
     } catch (error) {
       if (error instanceof SectionLockedError) {
         return fail(error.message, 409, { code: SECTION_LOCKED_CODE, sections: error.sections });
+      }
+      if (error instanceof WalkaroundIncompleteError) {
+        return fail(error.message, 409, { code: WALKAROUND_INCOMPLETE_CODE, sectionKey: error.sectionKey, missing: error.missing });
       }
       if (error instanceof ConditionError && error.code === 'BUSY') return fail(error.message, 503, { code: 'BUSY' });
       // Unknown slot key / rejected URL — a client bug, not a server fault.

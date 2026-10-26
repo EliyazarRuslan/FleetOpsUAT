@@ -1,5 +1,6 @@
 // Pure: may this section be signed yet, and what to tell the CCR if not.
 import type { PositionResult } from '@/lib/mobile/currentPosition';
+import { walkaroundAngleList } from '@/lib/damageBilling/walkaround';
 import type { ConditionPayload } from '@/lib/offline/vehicleCondition';
 import type { ConditionGate } from './conditionGate';
 import { readingsComplete, type Readings } from './readingsModel';
@@ -9,11 +10,16 @@ export function computeGate(args: {
   confirmed: boolean;
   missingPhotoIds: readonly string[];
   numbers: ReadonlyMap<string, number>;
+  /** Walk-around angles still needed (damage billing, CHECK_IN); undefined = the set is not required here. */
+  missingAngles?: readonly string[];
 }): ConditionGate {
-  const { readings, confirmed, missingPhotoIds, numbers } = args;
+  const { readings, confirmed, missingPhotoIds, numbers, missingAngles } = args;
   const readingsOk = confirmed && readingsComplete(readings);
   const photosOk = missingPhotoIds.length === 0;
-  const progress = { filled: Number(readingsOk) + Number(photosOk), total: 2 };
+  const walkaroundOk = (missingAngles?.length ?? 0) === 0;
+  const progress = missingAngles
+    ? { filled: Number(readingsOk) + Number(photosOk) + Number(walkaroundOk), total: 3 }
+    : { filled: Number(readingsOk) + Number(photosOk), total: 2 };
   if (!readingsOk) {
     return {
       ready: false,
@@ -26,6 +32,10 @@ export function computeGate(args: {
     const n = missingPhotoIds.map((id) => numbers.get(id)).filter((v): v is number => v !== undefined).sort((a, b) => a - b);
     const which = n.length === 1 ? `mark ${n[0]}` : `marks ${n.join(', ')}`;
     return { ready: false, reason: `Major damage needs a photo — ${which}.`, markId: missingPhotoIds[0], progress };
+  }
+  if (!walkaroundOk) {
+    const which = walkaroundAngleList(missingAngles ?? []);
+    return { ready: false, reason: `Take the walk-around photos before signing — ${which} still needed.`, markId: null, progress };
   }
   return { ready: true, reason: null, markId: null, progress };
 }

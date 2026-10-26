@@ -18,9 +18,11 @@ interface VoucherSignaturesProps {
   onConfirm: (entry: SlotEntry, name: string, blob: Blob) => Promise<void>;
 }
 
-/** Scroll to (and focus) the mark or condition block a gate points at. */
-function showTarget(sectionKey: string, markId: string | null) {
-  const el = (markId && document.getElementById(`mark-${markId}`)) || document.getElementById(`condition-${sectionKey}`);
+/** Scroll to (and focus) the mark, field section or condition block a gate points at. */
+function showTarget(sectionKey: string, gate: ConditionGate) {
+  const el = (gate.markId && document.getElementById(`mark-${gate.markId}`))
+    || (gate.targetId && document.getElementById(gate.targetId))
+    || document.getElementById(`condition-${sectionKey}`);
   if (!el) return;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
@@ -34,7 +36,7 @@ function GateNote({ sectionKey, gate }: { sectionKey: string; gate: ConditionGat
       <span className="flex-1">{gate.reason}</span>
       <button
         type="button"
-        onClick={() => showTarget(sectionKey, gate.markId)}
+        onClick={() => showTarget(sectionKey, gate)}
         className="interactive h-11 shrink-0 rounded-md px-3 text-mobile-support font-semibold underline underline-offset-2"
       >
         Show

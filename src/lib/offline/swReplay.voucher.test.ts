@@ -128,6 +128,15 @@ describe('sw-replay: offline voucher signing', () => {
     expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: 'Not saved — that part of the voucher was signed and is locked' });
   });
 
+  it('a sign refused WALKAROUND_INCOMPLETE is set aside with the same message as the page (worker mirror)', async () => {
+    const { WALKAROUND_INCOMPLETE_QUEUE_MESSAGE } = await import('./conflict409');
+    await enqueue({ ...sign, waitsFor: undefined }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'WALKAROUND_INCOMPLETE' }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE });
+  });
+
   it('caps SIGNATURE_PENDING: PNG set aside → sign + generate set aside; 24 h pending → set aside', async () => {
     await enqueue({ ...png, failed: true, lastStatus: 413 }, { requestSync: false });
     await enqueue(sign, { requestSync: false });

@@ -5,6 +5,8 @@ import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
 import { useCapturePosition } from '@/lib/mobile/currentPosition';
 import { WORK_STATUS, type StatusWord } from '@/lib/mobile/statusLanguage';
 import { compareConditions } from '@/lib/vehicleCondition/compare';
+import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
+import { walkaroundOffered } from '@/lib/damageBilling/walkaround';
 import type { ConditionRole, DiagramType } from '@/lib/vehicleCondition/types';
 import ConditionMarksEditor, { useConditionEditor } from './ConditionMarksEditor';
 import ReadingsCard from './ReadingsCard';
@@ -15,11 +17,15 @@ import { computeGate, gpsPayload } from './gateModel';
 import type { Readings } from './readingsModel';
 import { saveReadingsConfirm } from './readingsConfirm';
 import { useConditionAutosave, type AutosaveStatus } from './useConditionAutosave';
+import { useWalkaroundPhotos, type QueuedWalkaroundShot, type ServerWalkaroundPhoto } from './useWalkaroundPhotos';
+import WalkaroundCard from './WalkaroundCard';
 
 export interface VehicleConditionCardProps {
   voucherId: string;
   sectionKey: string;
   role: ConditionRole;
+  /** The close-rental leg: the walk-around set must be complete before signing. */
+  walkaroundRequired: boolean;
   conditionId: string;
   diagramType: DiagramType;
   vehicleNumber: string | null;
@@ -34,6 +40,10 @@ export interface VehicleConditionCardProps {
   serverMarks?: readonly ApiMark[];
   /** CHECK_IN opened without the GET (offline, nothing cached): the check-out damage is unknown. */
   baselineUnavailable?: boolean;
+  /** This section's server photos (the walk-around set is picked out of them). */
+  serverPhotos?: readonly ServerWalkaroundPhoto[];
+  /** Walk-around shots of this condition still in the phone's queue. */
+  queuedWalkaround?: readonly QueuedWalkaroundShot[];
 }
 
 const SAVE_WORD: Readonly<Record<AutosaveStatus, StatusWord | null>> = {
@@ -71,6 +81,11 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
     if (!readOnly) void capture();
   }, [capture, readOnly]);
 
+  // Damage billing: the walk-around set (required on CHECK_IN, optional on CHECK_OUT).
+  const walkaroundOn = damageBillingEnabledInBrowserBundle() && walkaroundOffered(role);
+  const walkaround = useWalkaroundPhotos({ conditionId, initial: props.serverPhotos, queued: props.queuedWalkaround });
+  const walkaroundGate = walkaroundOn && props.walkaroundRequired ? walkaround.missing : undefined;
+
   const marks = editor.marks.marks;
   const carried = useCarriedMarks({ marks, reconcile: editor.marks.reconcile, serverMarks: props.serverMarks, baseline });
   const payload = buildPayload({ id: conditionId, readings, marks: carried.outgoing, gps: gpsPayload(position.last), capturedAt });
@@ -83,7 +98,9 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
   );
 
   const key = gateKey(voucherId, sectionKey);
-  const gate = computeGate({ readings, confirmed, missingPhotoIds: editor.missingPhotoIds, numbers: editor.marks.numbers });
+  const gate = computeGate({
+    readings, confirmed, missingPhotoIds: editor.missingPhotoIds, numbers: editor.marks.numbers, missingAngles: walkaroundGate,
+  });
   useEffect(() => {
     if (readOnly) clearConditionGate(key);
     else setConditionGate(key, gate);
@@ -131,6 +148,15 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
         readOnly={readOnly}
         compare={compare}
       />
+      {walkaroundOn && (
+        <WalkaroundCard
+          shots={walkaround.shots}
+          missing={walkaround.missing}
+          required={props.walkaroundRequired}
+          readOnly={readOnly}
+          onCapture={walkaround.capture}
+        />
+      )}
       <ConditionMarksEditor diagramType={diagramType} editor={editor} readOnly={readOnly} />
     </section>
   );

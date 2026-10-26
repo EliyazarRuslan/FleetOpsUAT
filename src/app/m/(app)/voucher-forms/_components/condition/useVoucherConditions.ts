@@ -7,11 +7,14 @@
 // blocks still open for manual entry.
 import { useQuery } from '@tanstack/react-query';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
+import { listQueued } from '@/lib/offline/queue';
 import { loadConditionDraft } from '@/lib/offline/vehicleCondition';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import type { ConditionsSection, LocalDraft, PrefillSection } from './conditionApi';
 import { loadReadingsConfirm, type StoredConfirm } from './readingsConfirm';
+import { queuedWalkaroundShots, type QueuedWalkaroundShot } from './useWalkaroundPhotos';
 
 async function orEmpty<T>(load: () => Promise<T>, empty: T): Promise<T> {
   try {
@@ -43,6 +46,25 @@ export interface VoucherConditions {
   drafts: ReadonlyMap<string, LocalDraft>;
   /** "Confirm readings" kept on the phone, per section. */
   confirms: ReadonlyMap<string, StoredConfirm>;
+  /** Damage billing: walk-around shots still in the offline queue, per condition id. */
+  walkaroundQueued?: ReadonlyMap<string, readonly QueuedWalkaroundShot[]>;
+}
+
+/** Walk-around uploads still on the phone (damage billing only). Never fatal: an unreadable queue = none. */
+async function loadQueuedWalkaround(): Promise<QueuedWalkaroundShot[]> {
+  if (!damageBillingEnabledInBrowserBundle()) return [];
+  try {
+    return queuedWalkaroundShots(await listQueued());
+  } catch (err) {
+    console.error('[vehicle-condition] could not read queued walk-around shots', err);
+    return [];
+  }
+}
+
+function byCondition(shots: readonly QueuedWalkaroundShot[]): Map<string, QueuedWalkaroundShot[]> {
+  const out = new Map<string, QueuedWalkaroundShot[]>();
+  for (const s of shots) out.set(s.conditionId, [...(out.get(s.conditionId) ?? []), s]);
+  return out;
 }
 
 export function conditionSectionKeys(template: VoucherTemplate | null): string[] {
@@ -72,10 +94,12 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
     enabled,
     staleTime: Infinity,
     queryFn: async () => {
-      const found = await Promise.all(
-        keys.map(async (k) => ({ key: k, draft: await loadConditionDraft(voucherId, k), confirm: await loadReadingsConfirm(voucherId, k) })),
-      );
+      const [found, walkaround] = await Promise.all([
+        Promise.all(keys.map(async (k) => ({ key: k, draft: await loadConditionDraft(voucherId, k), confirm: await loadReadingsConfirm(voucherId, k) }))),
+        loadQueuedWalkaround(),
+      ]);
       return {
+        walkaround,
         drafts: found.flatMap((e): [string, LocalDraft][] => (e.draft ? [[e.key, e.draft]] : [])),
         confirms: found.flatMap((e): [string, StoredConfirm][] => (e.confirm ? [[e.key, e.confirm]] : [])),
       };
@@ -90,5 +114,6 @@ export function useVoucherConditions(voucherId: string, template: VoucherTemplat
     prefill: new Map((prefill.data ?? []).map((s) => [s.sectionKey, s])),
     drafts: new Map(drafts.data?.drafts ?? []),
     confirms: new Map(drafts.data?.confirms ?? []),
+    walkaroundQueued: byCondition(drafts.data?.walkaround ?? []),
   };
 }

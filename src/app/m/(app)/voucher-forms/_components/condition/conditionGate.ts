@@ -14,6 +14,8 @@ export interface ConditionGate {
   reason: string | null;
   /** The mark to jump to ("Show"), when the reason is a mark. */
   markId: string | null;
+  /** Element id "Show" jumps to when the reason is not a mark (e.g. a voucher field's section). */
+  targetId?: string;
   /** Condition items counted into the section's progress ring. */
   progress: { filled: number; total: number };
 }

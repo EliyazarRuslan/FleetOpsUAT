@@ -31,6 +31,8 @@ import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
 import { carryBaselineMarks, lockSection, parseSectionLocks } from '@/server/vehicleCondition/store.write';
 import { inConditionTransaction, txExec, type Exec } from '@/server/vehicleCondition/txn';
 import { findTemplate, mapRow, RETURNING, UPLOAD_PATH, type VoucherRow } from './voucherRows';
+import { assertWalkaroundComplete } from './walkaroundGate';
+import { writeCleanlinessThrough } from './cleanlinessThrough';
 
 /** A write touched a signed (locked) leg. Routes answer 409 SECTION_LOCKED with `sections`. */
 export class SectionLockedError extends Error {
@@ -166,6 +168,7 @@ async function signLocked(exec: Exec, id: number, input: AddSignatureInput): Pro
   const locks: SectionLocks = parseSectionLocks(row.section_locks);
   const alreadySigned = form.signatures.some((s) => s.slotKey === input.slotKey);
   if (Object.hasOwn(locks, sectionKey) && alreadySigned) throw new SectionLockedError([sectionKey]);
+  if (!Object.hasOwn(locks, sectionKey)) await assertWalkaroundComplete(exec, templateFor(form), id, sectionKey);
 
   const merged = mergeSignature(form.signatures, input);
   const newlyLocked = completedSignatureSections(templateFor(form), merged).filter((k) => !Object.hasOwn(locks, k));
@@ -301,8 +304,9 @@ export async function updateVoucherFormDataGuarded(
         ${RETURNING.select}
       `);
     const updated = result.recordset[0];
-    return updated
-      ? ({ status: 'ok', form: mapRow(updated), droppedSections: changed } as const)
-      : ({ status: 'not-draft' } as const);
+    if (!updated) return { status: 'not-draft' } as const;
+    const saved = mapRow(updated);
+    await writeCleanlinessThrough(exec, templateFor(saved), saved.id, saved.formData);
+    return { status: 'ok', form: saved, droppedSections: changed } as const;
   }, 'form-data');
 }

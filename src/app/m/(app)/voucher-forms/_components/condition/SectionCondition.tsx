@@ -2,6 +2,7 @@
 
 import { genId } from '@/lib/mobile/client';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
+import { walkaroundRequired } from '@/lib/damageBilling/walkaround';
 import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import VehicleConditionCard, { type VehicleConditionCardProps } from './VehicleConditionCard';
 import { startState } from './conditionApi';
@@ -30,11 +31,13 @@ function cardProps(p: SectionConditionProps, mintedId: string): VehicleCondition
   const draft = data.drafts.get(sectionKey) ?? null;
   const server = section?.condition ?? null;
   const start = startState(section, prefill, draft, genId);
+  const conditionId = server?.id ?? draft?.payload.id ?? mintedId;
   return {
     voucherId,
     sectionKey,
     role: spec.role,
-    conditionId: server?.id ?? draft?.payload.id ?? mintedId,
+    walkaroundRequired: walkaroundRequired(spec),
+    conditionId,
     diagramType: server?.diagramType ?? prefill?.diagramType ?? 'GENERIC',
     vehicleNumber: server?.vehicleNumber ?? prefill?.vehicleNumber ?? null,
     vehicleModel: prefill?.vehicleModel ?? null,
@@ -44,6 +47,8 @@ function cardProps(p: SectionConditionProps, mintedId: string): VehicleCondition
     readOnly: readOnly || Boolean(section?.locked),
     serverMarks: server?.marks,
     baselineUnavailable: spec.role === 'CHECK_IN' && data.error && !section,
+    serverPhotos: server?.photos,
+    queuedWalkaround: data.walkaroundQueued?.get(conditionId),
   };
 }
 

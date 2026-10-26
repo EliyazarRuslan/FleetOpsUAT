@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { VOUCHER_TEMPLATES, getVoucherTemplate, voucherFieldValueKey } from './registry';
+import { VOUCHER_TEMPLATES, getVoucherTemplate, voucherFieldValueKey, withDamageBillingFields } from './registry';
 import { VOUCHER_TYPE_IDS, type VoucherTypeId } from './types';
 
 describe('VOUCHER_TEMPLATES', () => {
@@ -118,5 +118,29 @@ describe('section condition specs (spec §4)', () => {
       const keys = new Set(t.sections.map((s) => s.key));
       for (const s of t.sections) if (s.condition?.baselineFrom) expect(keys.has(s.condition.baselineFrom)).toBe(true);
     }
+  });
+});
+
+describe('withDamageBillingFields (warning lights, damage billing)', () => {
+  it('off: the very same template object — nothing changes', () => {
+    for (const t of VOUCHER_TEMPLATES) expect(withDamageBillingFields(t, false)).toBe(t);
+  });
+
+  it('on: a rental Close leg gains "Warning Lights on Dashboard" NONE / ON with a note, appended last', () => {
+    const base = getVoucherTemplate('ccr-st-rental-commercial');
+    const t = withDamageBillingFields(base, true);
+    const close = t.sections.find((s) => s.key === 'close')!;
+    const baseClose = base.sections.find((s) => s.key === 'close')!;
+    expect(close.fields.slice(0, -1)).toEqual(baseClose.fields);
+    expect(close.fields.at(-1)).toEqual({
+      key: 'warningLights', label: 'Warning Lights on Dashboard', kind: 'selectDetail', options: ['NONE', 'ON'], detailLabel: 'Which lights',
+    });
+    expect(t.sections.find((s) => s.key === 'open')!.fields).toEqual(base.sections.find((s) => s.key === 'open')!.fields);
+    expect(baseClose.fields.some((f) => f.key === 'warningLights')).toBe(false);
+    expect(withDamageBillingFields(t, true)).toEqual(t);
+  });
+
+  it('on: non-rental templates are untouched', () => {
+    for (const t of VOUCHER_TEMPLATES.filter((x) => x.category !== 'RENTAL')) expect(withDamageBillingFields(t, true)).toBe(t);
   });
 });

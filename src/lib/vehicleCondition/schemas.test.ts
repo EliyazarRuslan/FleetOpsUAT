@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { conditionInputSchema, markInputSchema, marksMissingPhotos, photoInputSchema, assertPhotoLimit, LIMITS } from './schemas';
+import { conditionInputSchema, markInputSchema, marksMissingPhotos, photoInputSchema, assertPhotoLimit, LIMITS, photoBudget, withinPhotoLimit } from './schemas';
+import { walkaroundPhotoId } from '@/lib/damageBilling/walkaround';
 
 const U1 = '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b';
 const U2 = '4a3b9c2f-6b5e-4f70-9bac-1d2e3f4a5b6c';
@@ -129,6 +130,21 @@ describe('photoInputSchema', () => {
   it('assertPhotoLimit', () => {
     expect(() => assertPhotoLimit(LIMITS.MAX_PHOTOS)).not.toThrow();
     expect(() => assertPhotoLimit(LIMITS.MAX_PHOTOS + 1)).toThrow();
+  });
+  it('one shared budget of 40 when the walk-around set is off (unchanged)', () => {
+    expect(photoBudget('WALKAROUND', false)).toEqual({ max: 40, scope: 'ALL' });
+    expect(photoBudget('MARK', false)).toEqual({ max: 40, scope: 'ALL' });
+  });
+  it('walk-around photos get their own 8 and never eat the 40 mark photos', () => {
+    expect(photoBudget('WALKAROUND', true)).toEqual({ max: LIMITS.MAX_WALKAROUND_PHOTOS, scope: 'WALKAROUND' });
+    expect(photoBudget('MARK', true)).toEqual({ max: 40, scope: 'NOT_WALKAROUND' });
+    expect(photoBudget('DASHBOARD', true).scope).toBe('NOT_WALKAROUND');
+    expect(withinPhotoLimit(8, photoBudget('WALKAROUND', true))).toBe(true);
+    expect(withinPhotoLimit(9, photoBudget('WALKAROUND', true))).toBe(false);
+    expect(() => assertPhotoLimit(9, photoBudget('WALKAROUND', true))).toThrow('max 8');
+  });
+  it('accepts the deterministic walk-around photo id', () => {
+    expect(photoInputSchema.safeParse(photo({ id: walkaroundPhotoId(U2, 'FUEL_GAUGE'), kind: 'WALKAROUND', angle: 'FUEL_GAUGE' })).success).toBe(true);
   });
 });
 

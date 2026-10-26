@@ -5,9 +5,9 @@
 // so deleting a mark that still has photos fails.
 import { z } from 'zod';
 import { stripControlChars } from '@/lib/text/sanitize';
-import { DIAGRAM_VIEWS, DAMAGE_TYPES, SEVERITIES, MARK_STATUSES, PHOTO_KINDS, ENERGY_KINDS, GPS_STATUSES } from './types';
+import { DIAGRAM_VIEWS, DAMAGE_TYPES, SEVERITIES, MARK_STATUSES, PHOTO_KINDS, ENERGY_KINDS, GPS_STATUSES, type PhotoKind } from './types';
 
-export const LIMITS = { MAX_MARKS: 60, MAX_PHOTOS: 40, NOTE_MAX: 300, REMARKS_MAX: 1000 } as const;
+export const LIMITS = { MAX_MARKS: 60, MAX_PHOTOS: 40, MAX_WALKAROUND_PHOTOS: 8, NOTE_MAX: 300, REMARKS_MAX: 1000 } as const;
 
 const uuid4 = z.uuid({ version: 'v4' });
 const roundTo = (dp: number) => (n: number): number => Math.round(n * 10 ** dp) / 10 ** dp;
@@ -90,10 +90,29 @@ export const photoInputSchema = z.strictObject({
 });
 export type PhotoInput = z.infer<typeof photoInputSchema>;
 
-/** True when adding `count` photos to a condition stays within LIMITS.MAX_PHOTOS. */
-export const withinPhotoLimit = (count: number): boolean => count <= LIMITS.MAX_PHOTOS;
+/**
+ * Which photos a new photo of `kind` is counted with, and the cap. With the
+ * walk-around set on (damage billing), WALKAROUND photos have their own
+ * budget of 8 (one per angle) and never eat the 40 mark / other photos;
+ * otherwise every kind shares one budget of 40 (unchanged).
+ */
+export interface PhotoBudget {
+  max: number;
+  scope: 'ALL' | 'WALKAROUND' | 'NOT_WALKAROUND';
+}
 
-/** Throws when a condition would hold more than LIMITS.MAX_PHOTOS photos. */
-export function assertPhotoLimit(count: number): void {
-  if (!withinPhotoLimit(count)) throw new Error(`Too many photos (max ${LIMITS.MAX_PHOTOS})`);
+export function photoBudget(kind: PhotoKind, separateWalkaround: boolean): PhotoBudget {
+  if (!separateWalkaround) return { max: LIMITS.MAX_PHOTOS, scope: 'ALL' };
+  return kind === 'WALKAROUND'
+    ? { max: LIMITS.MAX_WALKAROUND_PHOTOS, scope: 'WALKAROUND' }
+    : { max: LIMITS.MAX_PHOTOS, scope: 'NOT_WALKAROUND' };
+}
+
+/** True when `count` photos in one budget stay within it (default: the shared 40). */
+export const withinPhotoLimit = (count: number, budget: PhotoBudget = photoBudget('MARK', false)): boolean =>
+  count <= budget.max;
+
+/** Throws when a budget would hold more than its cap. */
+export function assertPhotoLimit(count: number, budget: PhotoBudget = photoBudget('MARK', false)): void {
+  if (!withinPhotoLimit(count, budget)) throw new Error(`Too many photos (max ${budget.max})`);
 }

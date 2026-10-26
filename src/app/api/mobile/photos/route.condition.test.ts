@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import sharp from 'sharp';
 import { ConditionError } from '@/server/vehicleCondition/errors';
@@ -173,5 +173,49 @@ describe('POST /api/mobile/photos — vehicle-condition', () => {
     m.link.mockRejectedValue(new ConditionError('SECTION_LOCKED', 'locked'));
     const res = await POST(upload({}));
     expect(res.status).toBe(409);
+  });
+});
+
+describe('POST /api/mobile/photos — walk-around set (damage billing)', () => {
+  const existing = { conditionId: COND_ID, url: `/uploads/vehicle-condition/${COND_ID}/mu-1/${PHOTO_ID}.jpg`, originalUrl: '/uploads/o.jpg' };
+  const walk = (extra: Record<string, string> = {}) => upload({ kind: 'WALKAROUND', angle: 'FRONT', ...extra });
+  beforeEach(() => vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true'));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('stores a first shot at the deterministic key with its angle', async () => {
+    expect((await POST(walk())).status).toBe(201);
+    expect(m.putUpload.mock.calls[0][0].relativeKey).toBe(`vehicle-condition/${COND_ID}/mu-1/${PHOTO_ID}.jpg`);
+    expect(m.link.mock.calls[0][1]).toMatchObject({ kind: 'WALKAROUND', angle: 'FRONT', markId: null });
+  });
+
+  it('a retake of a linked id on an open leg re-stamps under a new key and relinks (replace)', async () => {
+    m.getContext.mockResolvedValue(ctx({ existing }));
+    m.link.mockResolvedValue({ created: false, replaced: true });
+    const res = await POST(walk());
+    expect(res.status).toBe(200);
+    const key = m.putUpload.mock.calls[0][0].relativeKey as string;
+    expect(key).toMatch(new RegExp(`/mu-1/${PHOTO_ID}-r\\d+\\.jpg$`));
+    expect((await res.json()).data).toBe(`/uploads/${key}`);
+    expect(m.link.mock.calls[0][1]).toMatchObject({ photoId: PHOTO_ID, url: `/uploads/${key}` });
+  });
+
+  it('after the lock a known id is a plain replay (never replaces signed evidence)', async () => {
+    m.getContext.mockResolvedValue(ctx({ existing, locked: true }));
+    const res = await POST(walk());
+    expect(await res.json()).toEqual({ success: true, data: existing.url });
+    expect(m.putUpload).not.toHaveBeenCalled();
+  });
+
+  it('400 for an unknown angle or a walk-around shot tied to a mark', async () => {
+    expect((await POST(walk({ angle: 'ROOF' }))).status).toBe(400);
+    expect((await POST(walk({ markId: MARK_ID }))).status).toBe(400);
+    expect(m.putUpload).not.toHaveBeenCalled();
+  });
+
+  it('flag off: a WALKAROUND upload is deduped and any angle is accepted, as before', async () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    m.getContext.mockResolvedValue(ctx({ existing }));
+    expect(await (await POST(walk({ angle: 'ROOF' }))).json()).toEqual({ success: true, data: existing.url });
+    expect(m.putUpload).not.toHaveBeenCalled();
   });
 });

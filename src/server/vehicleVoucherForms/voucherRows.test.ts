@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { mapRow, parseSentTo, parseSignatures, type VoucherRow } from './voucherRows';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { findTemplate, mapRow, parseSentTo, parseSignatures, type VoucherRow } from './voucherRows';
 
 const row: VoucherRow = {
   id: 42, voucher_type: 'ccr-st-rental-passenger', status: 'SIGNED', job_id: null, vehicle_number: 'SNB4821K', company: null,
@@ -31,5 +32,20 @@ describe('parseSignatures — sign-time hash (M1)', () => {
     const [a, b] = parseSignatures(raw);
     expect(a.sha256).toBe(good);
     expect(b).not.toHaveProperty('sha256');
+  });
+});
+
+describe('findTemplate — damage billing fields', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const closeKeys = (t: ReturnType<typeof findTemplate>) => t!.sections.find((s) => s.key === 'close')!.fields.map((f) => f.key);
+
+  it('flag off: the registry template itself (no warning-lights question)', () => {
+    expect(findTemplate('ccr-st-rental-passenger')).toBe(getVoucherTemplate('ccr-st-rental-passenger'));
+  });
+
+  it('flag on: the rental Close leg carries the warning-lights question; unknown ids are still null', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    expect(closeKeys(findTemplate('ccr-st-rental-passenger')).at(-1)).toBe('warningLights');
+    expect(findTemplate('nope')).toBeNull();
   });
 });

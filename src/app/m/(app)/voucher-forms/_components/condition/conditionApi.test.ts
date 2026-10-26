@@ -53,6 +53,16 @@ describe('gateModel', () => {
     expect(computeGate({ readings, confirmed: true, missingPhotoIds: [uuid(2), uuid(1)], numbers })).toMatchObject({ ready: false, reason: 'Major damage needs a photo — marks 3, 5.', markId: uuid(2) });
     expect(computeGate({ readings, confirmed: true, missingPhotoIds: [], numbers })).toMatchObject({ ready: true, progress: { filled: 2, total: 2 } });
   });
+  it('walk-around set (damage billing): a third gate item naming the missing angles; absent = unchanged', () => {
+    const readings = { odometerKm: 41500, energy: 'FUEL' as const, fuelEighths: 5, batteryPct: null };
+    const base = { readings, confirmed: true, missingPhotoIds: [], numbers: new Map<string, number>() };
+    expect(computeGate({ ...base, missingAngles: ['INTERIOR', 'BOOT'] })).toEqual({
+      ready: false, reason: 'Take the walk-around photos before signing — Interior cabin and Boot / cargo still needed.', markId: null, progress: { filled: 2, total: 3 },
+    });
+    expect(computeGate({ ...base, missingAngles: [] })).toMatchObject({ ready: true, progress: { filled: 3, total: 3 } });
+    expect(computeGate({ ...base, confirmed: false, missingAngles: ['BOOT'] })).toMatchObject({ reason: 'Confirm the vehicle readings before signing.', progress: { filled: 1, total: 3 } });
+    expect(computeGate(base)).toMatchObject({ ready: true, progress: { filled: 2, total: 2 } });
+  });
   it('maps GPS results to the payload', () => {
     expect(gpsPayload(null)).toEqual({ status: 'UNAVAILABLE' });
     expect(gpsPayload({ status: 'DENIED' })).toEqual({ status: 'DENIED' });

@@ -1,6 +1,7 @@
 import { todaySg, fmtSgTime } from '@/lib/sgTime';
 import type { DetailingCard } from '@/lib/mobile/types';
-import { VOUCHER_TEMPLATES, voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
+import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
+import { VOUCHER_TEMPLATES, voucherFieldValueKey, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import type {
   PrefillKey,
   VoucherFormData,
@@ -16,7 +17,9 @@ import type {
  * know must degrade to a message, not take the whole list down with it.
  */
 export function findVoucherTemplate(id: VoucherTypeId): VoucherTemplate | null {
-  return VOUCHER_TEMPLATES.find((template) => template.id === id) ?? null;
+  const template = VOUCHER_TEMPLATES.find((t) => t.id === id);
+  if (!template) return null;
+  return damageBillingEnabledInBrowserBundle() ? withDamageBillingFields(template, true) : template;
 }
 
 /**

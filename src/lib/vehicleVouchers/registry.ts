@@ -622,6 +622,37 @@ export function getVoucherTemplate(id: VoucherTypeId): VoucherTemplate {
   return template;
 }
 
+/* ── Damage billing additions (spec 2026-10-26 §4) ─────────────────────── */
+
+export const WARNING_LIGHTS_FIELD_KEY = 'warningLights';
+export const WARNING_LIGHTS_ON = 'ON';
+
+/**
+ * Close-rental question. "ON" needs a note (which lights) before the leg is
+ * signed — enforced by the mobile sign gate; there is no photo field kind, so
+ * the photo is the walk-around Dashboard shot (or a mark photo).
+ */
+const warningLightsField = (): VoucherField =>
+  selD(WARNING_LIGHTS_FIELD_KEY, 'Warning Lights on Dashboard', ['NONE', WARNING_LIGHTS_ON], 'Which lights');
+
+/**
+ * The template as damage billing sees it: with `enabled`, a rental's Close
+ * leg gains the warning-lights question (appended, so existing keys and
+ * order are untouched). Off → the very same object. VOUCHER_TEMPLATES itself
+ * never changes; issued PDFs are stored files and are never re-rendered.
+ */
+export function withDamageBillingFields(template: VoucherTemplate, enabled: boolean): VoucherTemplate {
+  if (!enabled || template.category !== 'RENTAL') return template;
+  return {
+    ...template,
+    sections: template.sections.map((s) =>
+      s.key === 'close' && !s.fields.some((f) => f.key === WARNING_LIGHTS_FIELD_KEY)
+        ? { ...s, fields: [...s.fields, warningLightsField()] }
+        : s,
+    ),
+  };
+}
+
 /** Form-data key for a field value: `${sectionKey}.${fieldKey}`. */
 export function voucherFieldValueKey(sectionKey: string, fieldKey: string): string {
   return `${sectionKey}.${fieldKey}`;

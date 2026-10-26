@@ -286,6 +286,8 @@ function withoutClaim(item) {
 /** Mirrors src/lib/offline/conflict409.ts — keep the two in step. */
 const RETRYABLE_409_CODES = ['SIGNATURE_PENDING'];
 const SECTION_LOCKED_QUEUE_MESSAGE = 'Not saved — that part of the voucher was signed and is locked';
+const WALKAROUND_INCOMPLETE_QUEUE_MESSAGE = 'Not signed — walk-around photos are missing. Open the voucher, take them and sign again';
+const SET_ASIDE_MESSAGE = { SECTION_LOCKED: SECTION_LOCKED_QUEUE_MESSAGE, WALKAROUND_INCOMPLETE: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE };
 
 async function read409Body(res) {
   try {
@@ -315,7 +317,7 @@ function classify409(item, body) {
   const jsonBody = item.body !== null && typeof item.body === 'object' && !Array.isArray(item.body);
   if (code === 'ID_CONFLICT' && existingId && item.adoptExistingIdOnce && jsonBody) return { action: 'adopt', existingId };
   if (!(item.conflictOn409 || item.url === '/api/mobile/detailing-reports')) return { action: 'drop' };
-  return { action: 'set-aside', message: code === 'SECTION_LOCKED' ? SECTION_LOCKED_QUEUE_MESSAGE : 'Conflict — changed elsewhere' };
+  return { action: 'set-aside', message: Object.prototype.hasOwnProperty.call(SET_ASIDE_MESSAGE, code) ? SET_ASIDE_MESSAGE[code] : 'Conflict — changed elsewhere' };
 }
 
 function recordAttempt(item, status, error) {

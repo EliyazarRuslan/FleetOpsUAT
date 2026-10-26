@@ -12,8 +12,11 @@
 // the payload is deleted together with its photo ROWS (photos first, FK
 // order); the stamped files stay in storage for audit.
 import { getPool, sql } from '@/lib/db';
+import { conditionCleanlinessFrom } from '@/lib/damageBilling/cleanliness';
+import { damageBillingEnabled } from '@/lib/damageBilling/flag';
 import type { ConditionInput, MarkInput } from '@/lib/vehicleCondition/schemas';
 import type { DiagramType, SectionConditionSpec } from '@/lib/vehicleCondition/types';
+import type { VoucherFormData } from '@/lib/vehicleVouchers/types';
 import { rows } from '@/server/vendorPortal/sqlRows';
 import { auditCondition } from './audit';
 import { ConditionError, MSG } from './errors';
@@ -67,8 +70,8 @@ export async function upsertCondition(
 
   const { dto, created } = await inConditionTransaction(async (tx) => {
     const exec = txExec(tx);
-    const w: RowWrite = { caller, voucherId, sectionKey, payload, ctx, spec };
-    await lockOwnedDraftVoucher(exec, voucherId, caller.mobileUserId, sectionKey);
+    const formData = await lockOwnedDraftVoucher(exec, voucherId, caller.mobileUserId, sectionKey);
+    const w: RowWrite = { caller, voucherId, sectionKey, payload, ctx, spec, cleanliness: cleanlinessFor(payload, formData, sectionKey) };
     const existing = await lockConditionRow(exec, voucherId, sectionKey);
     if (existing) {
       if (existing.id !== payload.id) {
@@ -132,15 +135,34 @@ async function withCarriedBaseline(exec: Exec, w: RowWrite): Promise<MarkInput[]
   return [...w.payload.marks, ...missingBaselineMarks(w.payload.id, w.payload.marks, await baselineMarksOf(exec, baselineId))];
 }
 
-/** Step 1 of the lock order. Foreign / missing → 404 (no existence leak). */
-async function lockOwnedDraftVoucher(exec: Exec, voucherId: number, mobileUserId: string, sectionKey: string): Promise<void> {
+/** Step 1 of the lock order. Foreign / missing → 404 (no existence leak). Returns the raw form_data. */
+async function lockOwnedDraftVoucher(exec: Exec, voucherId: number, mobileUserId: string, sectionKey: string): Promise<unknown> {
   const v = rows(await exec().input('voucher_id', sql.Int, voucherId).query(
-    `SELECT id, status, created_by_mobile_user, section_locks
+    `SELECT id, status, created_by_mobile_user, section_locks, form_data
      FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK) WHERE id = @voucher_id`,
   ))[0];
   if (!v || String(v.created_by_mobile_user ?? '') !== mobileUserId) throw new ConditionError('NOT_FOUND', MSG.notFound);
   if (v.status !== 'DRAFT') throw new ConditionError('NOT_DRAFT', MSG.notDraft);
   if (Object.hasOwn(parseSectionLocks(v.section_locks), sectionKey)) throw new ConditionError('SECTION_LOCKED', MSG.locked);
+  return v.form_data;
+}
+
+/**
+ * The row's cleanliness: the payload's when it sends one; else, with damage
+ * billing on, the voucher's own YES / NO answer for this section (the phone
+ * never sends cleanliness, so an autosave must not wipe the write-through —
+ * cleanlinessThrough.ts); else NULL (unchanged behaviour).
+ */
+function cleanlinessFor(payload: ConditionInput, rawFormData: unknown, sectionKey: string): string | null {
+  if (payload.cleanliness !== undefined) return payload.cleanliness;
+  if (!damageBillingEnabled()) return null;
+  try {
+    const data: unknown = typeof rawFormData === 'string' ? JSON.parse(rawFormData) : null;
+    return data && typeof data === 'object' ? conditionCleanlinessFrom(data as VoucherFormData, sectionKey) : null;
+  } catch (error) {
+    console.error('[vehicle-condition] voucher form_data unreadable for cleanliness', error);
+    return null;
+  }
 }
 
 /** Step 2: the (voucher, section) row — seeks UX_vc_voucher_section; HOLDLOCK covers the empty key too. */
@@ -168,6 +190,7 @@ interface RowWrite {
   payload: ConditionInput;
   ctx: UpsertConditionContext;
   spec: SectionConditionSpec;
+  cleanliness: string | null;
 }
 
 function bindCondition(exec: Exec, w: RowWrite): sql.Request {
@@ -187,7 +210,7 @@ function bindCondition(exec: Exec, w: RowWrite): sql.Request {
     .input('energy', sql.VarChar(8), p.energy)
     .input('fuel_eighths', sql.TinyInt, p.fuelEighths)
     .input('battery_pct', sql.TinyInt, p.batteryPct)
-    .input('cleanliness', sql.VarChar(16), p.cleanliness ?? null)
+    .input('cleanliness', sql.VarChar(16), w.cleanliness)
     .input('remarks', sql.NVarChar(1000), p.remarks)
     .input('gps_lat', sql.Decimal(9, 6), p.gps.lat ?? null)
     .input('gps_lng', sql.Decimal(9, 6), p.gps.lng ?? null)

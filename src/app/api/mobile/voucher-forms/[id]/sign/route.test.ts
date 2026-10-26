@@ -16,6 +16,7 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
 vi.mock('@/server/vehicleVoucherForms/uploadBytes', () => ({ loadUploadBytes: m.bytes }));
 
 import { POST } from './route';
+import { WalkaroundIncompleteError } from '@/server/vehicleVoucherForms/walkaroundGate';
 
 const CSID = '11111111-1111-4111-8111-111111111111';
 const PHOTO = '22222222-2222-4222-8222-222222222222';
@@ -81,5 +82,17 @@ describe('sign — offline-capable path', () => {
     expect((await sign({ slotKey: 'a', name: 'b', clientSignatureId: 'nope', signatureClientPhotoId: PHOTO })).status).toBe(400);
     expect((await sign({ slotKey: 'a', name: 'b', signatureClientPhotoId: '../../etc' })).status).toBe(400);
     expect((await sign({ slotKey: 'a', name: 'b' })).status).toBe(400);
+  });
+});
+
+describe('sign — walk-around set (damage billing)', () => {
+  it('409 WALKAROUND_INCOMPLETE with the missing angles and the leg', async () => {
+    m.addSignature.mockRejectedValueOnce(new WalkaroundIncompleteError('close', ['INTERIOR', 'BOOT']));
+    const res = await sign({ slotKey: 'close-hirer', name: 'Tan', clientSignatureId: CSID, signatureClientPhotoId: PHOTO });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      success: false, error: 'Walk-around photos missing: Interior cabin and Boot / cargo',
+      code: 'WALKAROUND_INCOMPLETE', sectionKey: 'close', missing: ['INTERIOR', 'BOOT'],
+    });
   });
 });

@@ -3,7 +3,9 @@
 // client's clientPhotoId), so an offline replay of an already-linked photo is
 // a no-op even after the section locked or the voucher was signed.
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { LIMITS } from '@/lib/vehicleCondition/schemas';
+import { damageBillingEnabled } from '@/lib/damageBilling/flag';
+import { isWalkaroundAngle } from '@/lib/damageBilling/walkaround';
+import { photoBudget, type PhotoBudget } from '@/lib/vehicleCondition/schemas';
 import type { PhotoKind } from '@/lib/vehicleCondition/types';
 import { rows } from '@/server/vendorPortal/sqlRows';
 import { ConditionError, MSG } from './errors';
@@ -33,8 +35,22 @@ export interface LinkPhotoInput {
 export type PhotoAccess = { kind: 'MOBILE'; mobileUserId: string } | { kind: 'STAFF' };
 
 export interface LinkPhotoResult {
-  /** false = the photo id was already linked to this condition (replay). */
+  /** false = the photo id was already linked to this condition (replay or retake). */
   created: boolean;
+  /** true = a walk-around retake replaced the stored image of an existing id. */
+  replaced?: boolean;
+}
+
+/**
+ * Damage billing's walk-around set (spec 2026-10-26 §4): one photo per angle,
+ * a retake replaces it. Flag off → WALKAROUND photos behave exactly as before.
+ */
+const walkaroundSet = (input: Pick<LinkPhotoInput, 'kind'>): boolean =>
+  input.kind === 'WALKAROUND' && damageBillingEnabled();
+
+function assertWalkaroundShape(input: LinkPhotoInput): void {
+  if (!walkaroundSet(input)) return;
+  if (!isWalkaroundAngle(input.angle) || input.markId) throw new ConditionError('INVALID', MSG.badAngle);
 }
 
 /**
@@ -46,6 +62,7 @@ export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput, acce
   if (!UPLOAD_PATH.test(input.url) || (input.originalUrl !== null && !UPLOAD_PATH.test(input.originalUrl))) {
     throw new ConditionError('INVALID', MSG.badUrl);
   }
+  assertWalkaroundShape(input);
   const exec = txExec(tx);
   const voucherId = await conditionVoucherId(exec, input.conditionId, access);
   const voucherStatus = await lockVoucher(exec, voucherId, access.kind === 'MOBILE' ? access.mobileUserId : null);
@@ -54,14 +71,20 @@ export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput, acce
   const prior = rows(await exec().input('id', sql.NVarChar(100), input.photoId).query(
     `SELECT condition_id FROM fc_vehicle_condition_photos WHERE id = @id`,
   ))[0];
+  const open = voucherStatus === 'DRAFT' && !locked;
   if (prior) {
-    if (String(prior.condition_id) === input.conditionId) return { created: false };
-    throw new ConditionError('ID_CONFLICT', MSG.idConflict);
+    if (String(prior.condition_id) !== input.conditionId) throw new ConditionError('ID_CONFLICT', MSG.idConflict);
+    // A retake of a walk-around angle replaces the image while the leg is open;
+    // anything else (and any replay after the lock) is a no-op.
+    if (!walkaroundSet(input) || !open) return { created: false };
+    await replacePhoto(exec, input);
+    return { created: false, replaced: true };
   }
   if (voucherStatus !== 'DRAFT') throw new ConditionError('NOT_DRAFT', MSG.notDraft);
   if (locked) throw new ConditionError('SECTION_LOCKED', MSG.locked);
   if (input.markId) await assertMarkOnCondition(exec, input.markId, input.conditionId);
-  await assertRoomForPhoto(exec, input.conditionId);
+  if (walkaroundSet(input)) await dropOtherShotsOfAngle(exec, input);
+  await assertRoomForPhoto(exec, input.conditionId, photoBudget(input.kind, damageBillingEnabled()));
   await insertPhoto(exec, input);
   return { created: true };
 }
@@ -128,14 +151,51 @@ async function assertMarkOnCondition(exec: Exec, markId: string, conditionId: st
   if (String(r.condition_id) !== conditionId) throw new ConditionError('NOT_FOUND', MSG.notFound);
 }
 
+const BUDGET_FILTER: Readonly<Record<PhotoBudget['scope'], string>> = {
+  ALL: '',
+  WALKAROUND: ` AND kind = 'WALKAROUND'`,
+  NOT_WALKAROUND: ` AND kind <> 'WALKAROUND'`,
+};
+
 /** The condition row lock serialises inserts per condition, so a plain count is exact. */
-async function assertRoomForPhoto(exec: Exec, conditionId: string): Promise<void> {
+async function assertRoomForPhoto(exec: Exec, conditionId: string, budget: PhotoBudget): Promise<void> {
   const r = rows(await exec().input('condition_id', sql.NVarChar(100), conditionId).query(
-    `SELECT COUNT(*) AS n FROM fc_vehicle_condition_photos WHERE condition_id = @condition_id`,
+    `SELECT COUNT(*) AS n FROM fc_vehicle_condition_photos WHERE condition_id = @condition_id${BUDGET_FILTER[budget.scope]}`,
   ))[0];
-  if (Number(r?.n ?? 0) + 1 > LIMITS.MAX_PHOTOS) {
-    throw new ConditionError('LIMIT', `Too many photos (max ${LIMITS.MAX_PHOTOS})`);
+  if (Number(r?.n ?? 0) + 1 > budget.max) {
+    throw new ConditionError('LIMIT', `Too many photos (max ${budget.max})`);
   }
+}
+
+/**
+ * One photo per walk-around angle: a shot of the same angle under another id
+ * (a second phone, a cleared queue) is superseded by this one. Photo rows have
+ * no dependants, and the leg is open (checked by the caller under its locks).
+ */
+async function dropOtherShotsOfAngle(exec: Exec, p: LinkPhotoInput): Promise<void> {
+  await exec()
+    .input('condition_id', sql.NVarChar(100), p.conditionId)
+    .input('angle', sql.NVarChar(30), p.angle)
+    .input('id', sql.NVarChar(100), p.photoId)
+    .query(`DELETE FROM fc_vehicle_condition_photos
+      WHERE condition_id = @condition_id AND kind = 'WALKAROUND' AND angle = @angle AND id <> @id`);
+}
+
+/** A walk-around retake: the same id now points at the new stamped image. */
+async function replacePhoto(exec: Exec, p: LinkPhotoInput): Promise<void> {
+  await exec()
+    .input('id', sql.NVarChar(100), p.photoId)
+    .input('condition_id', sql.NVarChar(100), p.conditionId)
+    .input('angle', sql.NVarChar(30), p.angle)
+    .input('url', sql.NVarChar(500), p.url)
+    .input('original_url', sql.NVarChar(500), p.originalUrl)
+    .input('taken_at', sql.DateTime2, p.takenAt ? new Date(p.takenAt) : null)
+    .input('gps_lat', sql.Decimal(9, 6), p.gpsLat)
+    .input('gps_lng', sql.Decimal(9, 6), p.gpsLng)
+    .query(`UPDATE fc_vehicle_condition_photos
+      SET angle = @angle, url = @url, original_url = @original_url, taken_at = @taken_at,
+          gps_lat = @gps_lat, gps_lng = @gps_lng
+      WHERE id = @id AND condition_id = @condition_id AND kind = 'WALKAROUND'`);
 }
 
 async function insertPhoto(exec: Exec, p: LinkPhotoInput): Promise<void> {

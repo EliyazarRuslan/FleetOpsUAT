@@ -6,7 +6,8 @@
  * migration) is read when present without breaking an environment that has
  * not run it yet. Writes return their row trigger-safely (see RETURNING).
  */
-import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
+import { damageBillingEnabled } from '@/lib/damageBilling/flag';
+import { getVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import {
   voucherNoFromId,
   type VehicleVoucherForm,
@@ -145,10 +146,11 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
   };
 }
 
-/** Template lookup that answers null instead of throwing for unknown ids. */
+/** Template lookup that answers null instead of throwing for unknown ids (damage billing fields per flag). */
 export function findTemplate(voucherType: string) {
   try {
-    return getVoucherTemplate(voucherType as VoucherTypeId) ?? null;
+    const template = getVoucherTemplate(voucherType as VoucherTypeId);
+    return damageBillingEnabled() ? withDamageBillingFields(template, true) : template;
   } catch {
     return null;
   }

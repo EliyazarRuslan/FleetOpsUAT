@@ -13,12 +13,20 @@
  * `waitsFor`; if a predecessor is released early (stuck past its retry
  * budget) the server answers 409 SIGNATURE_PENDING, which both replayers
  * treat as "not yet" — back off and retry, never drop or set aside.
+ *
+ * Damage billing: a check-in leg needs its walk-around set on the server
+ * before the sign lands. A sign whose PNG went live while walk-around shots
+ * are still queued is queued too, `waitsFor` the newest of them (oldest-first
+ * replay sends the rest before it); a queued PNG already sits behind them.
+ * If the server still lacks angles when the sign replays it answers 409
+ * WALKAROUND_INCOMPLETE and the sign is set aside for /m/sync.
  */
 import { genId, getMobileToken } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
+import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
-import type { QueuedItem } from '@/lib/offline/queue';
+import { listQueued, type QueuedItem } from '@/lib/offline/queue';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 
 export const VOUCHER_SIGN_KIND = 'voucher-sign';
@@ -48,6 +56,27 @@ async function placeSignaturePng(blob: Blob, token: string, clientPhotoId: strin
   }
 }
 
+/** Queue id of the newest walk-around shot still waiting to upload, or null. Pure. */
+export function newestQueuedWalkaround(items: readonly QueuedItem[]): string | null {
+  const shots = items.filter((i) => {
+    const fields = (i.body as { fields?: Record<string, unknown> } | null)?.fields;
+    return !i.failed && fields?.category === 'vehicle-condition' && fields.kind === 'WALKAROUND';
+  });
+  return shots.toSorted((a, b) => a.createdAt - b.createdAt).at(-1)?.id ?? null;
+}
+
+async function walkaroundPredecessor(): Promise<string | null> {
+  if (!damageBillingEnabledInBrowserBundle()) return null;
+  try {
+    return newestQueuedWalkaround(await listQueued());
+  } catch (err) {
+    console.error('[voucher sign] could not read the queue for walk-around shots', err);
+    return null;
+  }
+}
+
+export const WALKAROUND_INCOMPLETE_SIGN_MESSAGE = 'Walk-around photos are missing for this leg — take all eight, then sign.';
+
 export interface SignSlotInput {
   voucherId: string;
   slotKey: string;
@@ -61,6 +90,7 @@ export async function signVoucherSlot({ voucherId, slotKey, name, blob }: SignSl
   const clientSignatureId = genId();
   const signatureClientPhotoId = genId();
   const png = await placeSignaturePng(blob, token, signatureClientPhotoId);
+  const waitsFor = png.url ? await walkaroundPredecessor() : signatureClientPhotoId;
 
   const queueId = ownerScopedKey(`voucher-sign:${clientSignatureId}`);
   const send = (queueOnly: boolean) =>
@@ -72,11 +102,11 @@ export async function signVoucherSlot({ voucherId, slotKey, name, blob }: SignSl
       kind: VOUCHER_SIGN_KIND,
       conflictOn409: true,
       ...(queueOnly ? { forceQueue: true } : {}),
-      // The PNG's queue item id IS its clientPhotoId (photoUpload.ts).
-      ...(png.url ? {} : { waitsFor: signatureClientPhotoId }),
+      // The PNG's queue item id IS its clientPhotoId (photoUpload.ts); else a queued walk-around shot.
+      ...(waitsFor ? { waitsFor } : {}),
     });
 
-  const outcome = await send(!png.url);
+  const outcome = await send(waitsFor !== null);
   if (outcome.status === 'sent') return { status: 'signed', voucher: outcome.data };
   if (outcome.status === 'queued') return { status: 'queued', queueId };
   // The image landed but is not readable yet (storage lag) — let the queue retry it.
@@ -85,6 +115,7 @@ export async function signVoucherSlot({ voucherId, slotKey, name, blob }: SignSl
     return { status: 'queued', queueId };
   }
   if (outcome.code === 'SECTION_LOCKED') throw new Error('This part of the voucher is already signed and locked.');
+  if (outcome.code === 'WALKAROUND_INCOMPLETE') throw new Error(WALKAROUND_INCOMPLETE_SIGN_MESSAGE);
   throw new Error('This voucher changed elsewhere and can no longer be signed — reload it.');
 }
 

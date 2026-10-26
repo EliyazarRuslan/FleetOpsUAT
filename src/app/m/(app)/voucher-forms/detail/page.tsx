@@ -10,6 +10,7 @@ import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type {
   VehicleVoucherForm,
+  VoucherFormData,
   VoucherSignature,
   VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
@@ -36,6 +37,7 @@ import GeneratedScreen from '../_components/GeneratedScreen';
 import { useVoucherSync } from '../_components/useVoucherSync';
 import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
+import { voucherFieldGate } from '../_components/damageBillingGate';
 
 /** Why the editor can't render — API failure, unknown template, or nothing. */
 function loadErrorMessage(
@@ -221,7 +223,7 @@ export default function VoucherFormEditorPage() {
           pendingSlots={sync.pendingSlots}
           staffName={user?.fullName ?? ''}
           disabled={readOnly}
-          gateFor={conditionGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly })}
+          gateFor={signGateFor({ template, voucherId, gates, signedLegs, active: conditions.enabled && !readOnly, data: draft.formData, editing: !readOnly })}
           onConfirm={async (entry, name, blob) => {
             await runBeforeSign(gateKey(voucherId, entry.sectionKey));
             await sync.confirmSignature(entry.slot.key, name, blob);
@@ -251,7 +253,16 @@ export default function VoucherFormEditorPage() {
   );
 }
 
-/** Signature gate per section: only sections with a condition, on an unsigned leg, while editing. */
+/** Signature gate per section: a voucher-field rule first (damage billing), then the condition gate. */
+function signGateFor(args: Parameters<typeof conditionGateFor>[0] & { data: VoucherFormData; editing: boolean }) {
+  const conditionGate = conditionGateFor(args);
+  return (sectionKey: string): ConditionGate | undefined => {
+    const field = args.editing && !args.signedLegs.has(sectionKey) ? voucherFieldGate(args.template, sectionKey, args.data) : undefined;
+    return field ?? conditionGate(sectionKey);
+  };
+}
+
+/** Condition gate per section: only sections with a condition, on an unsigned leg, while editing. */
 function conditionGateFor(args: {
   template: VoucherTemplate;
   voucherId: string;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildConditionModel, gpsLine, MAX_CONDITION_PHOTOS, pinStyle } from './conditionModel';
 import { condition, conditionPair, mark, photo } from './__fixtures__/condition';
 
@@ -115,5 +115,40 @@ describe('buildConditionModel — photos', () => {
     const m = buildConditionModel(condition({ role: 'CHECKLIST', diagramType: 'VAN' }), null);
     expect(m.title).toBe('Vehicle condition - Checklist');
     expect(m.vehicleLine).toBe('SNB4821K  ·  Van');
+  });
+});
+
+describe('buildConditionModel — walk-around set (damage billing)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const c = () => condition({
+    marks: [mark('m-1')],
+    photos: [
+      photo('d', { kind: 'DASHBOARD' }),
+      photo('w-boot', { kind: 'WALKAROUND', angle: 'BOOT' }),
+      photo('mk', { markId: 'm-1' }),
+      photo('w-front', { kind: 'WALKAROUND', angle: 'FRONT' }),
+      photo('w-gauge', { kind: 'WALKAROUND', angle: 'FUEL_GAUGE' }),
+    ],
+  });
+
+  it('flag on: mark photos, then the set in capture order labelled by angle, then the rest', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    expect(buildConditionModel(c(), null).photos.map((p) => p.caption)).toEqual([
+      'Mark 1', 'Walk-around - Front', 'Walk-around - Fuel / EV gauge', 'Walk-around - Boot / cargo', 'Dashboard',
+    ]);
+  });
+
+  it('flag on: still inside the photo cap — the overflow is summarised', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    const marks = Array.from({ length: 24 }, (_, i) => photo(`mk${i}`, { markId: 'm-1' }));
+    const m = buildConditionModel(condition({ marks: [mark('m-1')], photos: [...marks, photo('w', { kind: 'WALKAROUND', angle: 'FRONT' })] }), null);
+    expect(m.photos).toHaveLength(MAX_CONDITION_PHOTOS);
+    expect(m.hiddenPhotos).toBe(1);
+  });
+
+  it('flag off: unchanged order and captions', () => {
+    expect(buildConditionModel(c(), null).photos.map((p) => p.caption)).toEqual([
+      'Mark 1', 'Dashboard', 'Walkaround - BOOT', 'Walkaround - FRONT', 'Walkaround - FUEL_GAUGE',
+    ]);
   });
 });

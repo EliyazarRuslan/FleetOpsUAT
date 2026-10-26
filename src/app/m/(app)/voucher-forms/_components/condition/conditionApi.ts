@@ -32,7 +32,7 @@ export interface ApiCondition {
   capturedAt: string | null;
   lockedAt: string | null;
   marks: ApiMark[];
-  photos?: { id: string; markId: string | null; kind: string; url: string }[];
+  photos?: { id: string; markId: string | null; kind: string; angle?: string | null; url: string }[];
 }
 
 export interface ApiBaseline extends Omit<ApiCondition, 'vehicleNumber' | 'remarks' | 'capturedAt' | 'photos'> {

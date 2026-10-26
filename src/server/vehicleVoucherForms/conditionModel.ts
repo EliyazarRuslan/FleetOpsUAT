@@ -8,6 +8,8 @@ import { FALLBACK_ZONES, getDiagram, resolveZone, type DiagramViewDef } from '@/
 import type { ConditionRole, DiagramView, MarkStatus, Severity } from '@/lib/vehicleCondition/types';
 import type { ConditionDetailDto, ConditionDto, ConditionMarkDto, ConditionPhotoDto } from '@/server/vehicleCondition/rows';
 import { formatStamp } from '@/server/pdf/houseStyle';
+import { damageBillingEnabled } from '@/lib/damageBilling/flag';
+import { WALKAROUND_ANGLES, walkaroundAngleLabel } from '@/lib/damageBilling/walkaround';
 
 /** A voucher is not an album: photos past this are summarised. */
 export const MAX_CONDITION_PHOTOS = 24;
@@ -141,22 +143,34 @@ function buildReadings(c: ConditionDto, baseline: ConditionDto | null): string[]
   ].filter((line): line is string => line !== null);
 }
 
-function photoCaption(p: ConditionPhotoDto, numbers: Map<string, number>): string {
+function photoCaption(p: ConditionPhotoDto, numbers: Map<string, number>, walkaroundSet: boolean): string {
   if (p.kind === 'MARK' && p.markId && numbers.has(p.markId)) return `Mark ${numbers.get(p.markId)}`;
+  if (p.kind === 'WALKAROUND' && walkaroundSet) return p.angle ? `Walk-around - ${walkaroundAngleLabel(p.angle)}` : 'Walk-around';
   if (p.kind === 'WALKAROUND') return p.angle ? `Walkaround - ${p.angle}` : 'Walkaround';
   if (p.kind === 'DASHBOARD') return 'Dashboard';
   return p.angle ? `Photo - ${p.angle}` : 'Photo';
 }
 
-/** Mark photos first (by mark number), then walkaround / dashboard / other — stamped urls only. */
+const ANGLE_ORDER: ReadonlyMap<string, number> = new Map(WALKAROUND_ANGLES.map((a, i) => [a.code, i]));
+const angleRank = (p: ConditionPhotoDto): number => ANGLE_ORDER.get(p.angle ?? '') ?? ANGLE_ORDER.size;
+
+/**
+ * Mark photos first (by mark number), then the rest — stamped urls only.
+ * With damage billing on, the walk-around set follows the mark photos in
+ * capture order (labelled by angle), ahead of dashboard / other photos; all
+ * within the same MAX_CONDITION_PHOTOS cap.
+ */
 function buildPhotos(c: ConditionDetailDto, numbers: Map<string, number>): { photos: ModelPhoto[]; hidden: number } {
+  const walkaroundSet = damageBillingEnabled();
   const isMark = (p: ConditionPhotoDto) => p.kind === 'MARK' && p.markId !== null && numbers.has(p.markId);
+  const isSetShot = (p: ConditionPhotoDto) => walkaroundSet && p.kind === 'WALKAROUND';
   const ordered = [
     ...c.photos.filter(isMark).sort((a, b) => (numbers.get(a.markId!) ?? 0) - (numbers.get(b.markId!) ?? 0)),
-    ...c.photos.filter((p) => !isMark(p)),
+    ...c.photos.filter(isSetShot).sort((a, b) => angleRank(a) - angleRank(b)),
+    ...c.photos.filter((p) => !isMark(p) && !isSetShot(p)),
   ].filter((p) => /^\/(api\/)?uploads\//.test(p.url));
   return {
-    photos: ordered.slice(0, MAX_CONDITION_PHOTOS).map((p) => ({ url: p.url, caption: photoCaption(p, numbers) })),
+    photos: ordered.slice(0, MAX_CONDITION_PHOTOS).map((p) => ({ url: p.url, caption: photoCaption(p, numbers, walkaroundSet) })),
     hidden: Math.max(0, ordered.length - MAX_CONDITION_PHOTOS),
   };
 }

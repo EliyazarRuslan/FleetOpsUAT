@@ -4,13 +4,14 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedItem } from '@/lib/offline/queue';
 
-const m = vi.hoisted(() => ({ upload: vi.fn(), submit: vi.fn(), ids: [] as string[] }));
+const m = vi.hoisted(() => ({ upload: vi.fn(), submit: vi.fn(), ids: [] as string[], listQueued: vi.fn(async (): Promise<unknown[]> => []) }));
+vi.mock('@/lib/offline/queue', async (orig) => ({ ...(await orig<object>()), listQueued: m.listQueued }));
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: m.upload }));
 vi.mock('@/lib/offline/submitOrQueue', () => ({ submitOrQueue: m.submit }));
 vi.mock('@/lib/mobile/client', () => ({ genId: () => m.ids.shift() ?? 'x', getMobileToken: () => 'tok' }));
 vi.mock('@/lib/mobile/sessionOwner', () => ({ ownerScopedKey: (k: string) => `me:${k}` }));
 
-import { generateOrQueue, signVoucherSlot, voucherQueueState } from './voucherOfflineSign';
+import { generateOrQueue, newestQueuedWalkaround, signVoucherSlot, voucherQueueState, WALKAROUND_INCOMPLETE_SIGN_MESSAGE } from './voucherOfflineSign';
 import SignatureSlotCard from './SignatureSlotCard';
 import VoucherEditorHeader from './VoucherEditorHeader';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
@@ -55,6 +56,47 @@ describe('signVoucherSlot', () => {
     m.submit.mockResolvedValueOnce({ status: 'conflict', code: 'SIGNATURE_PENDING' }).mockResolvedValueOnce({ status: 'queued' });
     expect((await signVoucherSlot({ voucherId: '42', slotKey: 'a', name: 'b', blob })).status).toBe('queued');
     expect(m.submit.mock.calls[1][0]).toMatchObject({ id: m.submit.mock.calls[0][0].id, forceQueue: true });
+  });
+
+  describe('walk-around set (damage billing)', () => {
+    const shot = (id: string, createdAt: number, over: Partial<QueuedItem> = {}): QueuedItem => ({
+      id, url: '/api/mobile/photos', method: 'POST', kind: 'mobile-photo', createdAt,
+      body: { blob, fields: { category: 'vehicle-condition', kind: 'WALKAROUND', angle: 'FRONT' } }, ...over,
+    });
+    const live = () => {
+      m.upload.mockResolvedValue({ urls: ['/uploads/x.png'], queued: 0, rejected: [] });
+      m.submit.mockResolvedValue({ status: 'queued' });
+    };
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('picks the newest walk-around shot still queued (not set aside, not a mark photo)', () => {
+      const mark = shot('mk', 9, { body: { blob, fields: { category: 'vehicle-condition', kind: 'MARK' } } });
+      expect(newestQueuedWalkaround([shot('w1', 1), shot('w2', 3), shot('w3', 5, { failed: true }), mark])).toBe('w2');
+      expect(newestQueuedWalkaround([mark])).toBeNull();
+    });
+
+    it('PNG live but walk-around shots still queued → the sign is queued behind the newest one', async () => {
+      vi.stubEnv('NEXT_PUBLIC_DAMAGE_BILLING_ENABLED', 'true');
+      live();
+      m.listQueued.mockResolvedValueOnce([shot('w1', 1), shot('w2', 2)]);
+      expect((await signVoucherSlot({ voucherId: '42', slotKey: 'close-hirer', name: 'Tan', blob })).status).toBe('queued');
+      expect(m.submit.mock.calls[0][0]).toMatchObject({ forceQueue: true, waitsFor: 'w2' });
+    });
+
+    it('a live 409 WALKAROUND_INCOMPLETE explains what to do', async () => {
+      vi.stubEnv('NEXT_PUBLIC_DAMAGE_BILLING_ENABLED', 'true');
+      live();
+      m.submit.mockResolvedValueOnce({ status: 'conflict', code: 'WALKAROUND_INCOMPLETE' });
+      await expect(signVoucherSlot({ voucherId: '42', slotKey: 'close-hirer', name: 'Tan', blob })).rejects.toThrow(WALKAROUND_INCOMPLETE_SIGN_MESSAGE);
+    });
+
+    it('flag off: the queue is not read and a live sign stays live', async () => {
+      live();
+      m.submit.mockResolvedValue({ status: 'sent', data: { id: 42 } });
+      await signVoucherSlot({ voucherId: '42', slotKey: 'close-hirer', name: 'Tan', blob });
+      expect(m.listQueued).not.toHaveBeenCalled();
+      expect(m.submit.mock.calls[0][0].waitsFor).toBeUndefined();
+    });
   });
 
   it('a PNG that could not even be parked fails the sign', async () => {

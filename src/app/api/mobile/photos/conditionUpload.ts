@@ -13,6 +13,8 @@
 // after a partial failure converge on the same urls.
 import { NextResponse } from 'next/server';
 import { getReadPool } from '@/lib/db';
+import { damageBillingEnabled } from '@/lib/damageBilling/flag';
+import { isWalkaroundAngle } from '@/lib/damageBilling/walkaround';
 import { IMAGE_MAX_BYTES, isVideoMime } from '@/lib/mediaKind';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
@@ -81,6 +83,8 @@ async function storeBoth(
   stamp: Awaited<ReturnType<typeof stampConditionPhoto>>,
 ): Promise<{ url: string; originalUrl: string }> {
   const bucket = `vehicle-condition/${conditionId}`;
+  // `photoId` is the clientPhotoId, or `{id}-r{ms}` for a walk-around retake
+  // (a new url, so no cache keeps showing the replaced shot).
   const stampedKey = storageKeyFor(bucket, ownerId, photoId, 'jpg');
   const origKey = storageKeyFor(bucket, ownerId, photoId, `orig.${stamp.originalExtension}`);
   const common = { category: CONDITION_CATEGORY, vehicleNumber: plate || null };
@@ -103,6 +107,28 @@ async function storeBoth(
 /** Retry-After for PENDING: the editor's autosave debounce is ~1.2 s. */
 export const PENDING_RETRY_AFTER_S = 2;
 
+type Input = NonNullable<ReturnType<typeof parseFields>['data']>;
+type Context = Awaited<ReturnType<typeof getConditionPhotoContext>>;
+
+/** Damage billing's walk-around set (spec 2026-10-26 §4); flag off → WALKAROUND is untouched. */
+const isWalkaroundSet = (input: Input): boolean => input.kind === 'WALKAROUND' && damageBillingEnabled();
+
+const badWalkaround = (input: Input): boolean =>
+  isWalkaroundSet(input) && (!isWalkaroundAngle(input.angle) || Boolean(input.markId));
+
+/** A walk-around retake on an open leg re-stamps and replaces; any other known id is a replay. */
+const isRetake = (input: Input, ctx: Context): boolean =>
+  isWalkaroundSet(input) && ctx.voucherStatus === 'DRAFT' && !ctx.locked;
+
+/** The early answer for an already-linked id, or null to go on and (re)store it. */
+function existingAnswer(input: Input, ctx: Context): NextResponse | null {
+  if (!ctx.existing) return null;
+  if (ctx.existing.conditionId !== input.conditionId) return fail(409, 'Photo id already used', 'ID_CONFLICT');
+  if (isRetake(input, ctx)) return null;
+  console.warn('[mobile-photos] duplicate condition upload deduped', { clientPhotoId: input.id });
+  return NextResponse.json({ success: true, data: ctx.existing.url }, { status: 200 });
+}
+
 function conditionErrorResponse(error: ConditionError): NextResponse {
   const res = fail(error.status, error.message, error.code);
   if (error.code === 'PENDING') res.headers.set('Retry-After', String(PENDING_RETRY_AFTER_S));
@@ -120,18 +146,15 @@ export async function handleConditionPhoto({ form, file, mime, user }: Condition
   }
 
   const parsed = parseFields(form);
-  if (!parsed.success) return fail(400, 'Invalid condition photo fields');
+  if (!parsed.success || badWalkaround(parsed.data)) return fail(400, 'Invalid condition photo fields');
   const input = parsed.data;
   const badFile = fileProblem(file, mime);
   if (badFile) return badFile;
 
   try {
     const ctx = await getConditionPhotoContext(user.id, input.conditionId, input.id);
-    if (ctx.existing) {
-      if (ctx.existing.conditionId !== input.conditionId) return fail(409, 'Photo id already used', 'ID_CONFLICT');
-      console.warn('[mobile-photos] duplicate condition upload deduped', { clientPhotoId: input.id });
-      return NextResponse.json({ success: true, data: ctx.existing.url }, { status: 200 });
-    }
+    const early = existingAnswer(input, ctx);
+    if (early) return early;
     if (ctx.voucherStatus !== 'DRAFT') return fail(409, 'Voucher is no longer a draft', 'NOT_DRAFT');
     if (ctx.locked) return fail(409, 'This section is locked because it has been signed', 'SECTION_LOCKED');
 
@@ -140,7 +163,8 @@ export async function handleConditionPhoto({ form, file, mime, user }: Condition
     const stamp = await stampConditionPhoto(Buffer.from(await file.arrayBuffer()), {
       at, gps, plate: ctx.vehicleNumber, inspector: inspectorLabel(ctx.inspectorName ?? user.fullName, user.role),
     });
-    const stored = await storeBoth(input.conditionId, user.id, input.id, ctx.vehicleNumber, stamp);
+    const key = ctx.existing ? `${input.id}-r${at.getTime()}` : input.id;
+    const stored = await storeBoth(input.conditionId, user.id, key, ctx.vehicleNumber, stamp);
     const linked = await linkConditionPhoto(user.id, {
       photoId: input.id, conditionId: input.conditionId, markId: input.markId ?? null, kind: input.kind,
       angle: input.angle ?? null, url: stored.url, originalUrl: stored.originalUrl, takenAt: at.toISOString(),

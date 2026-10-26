@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearQueue, enqueue, flushQueue, listQueued, resetBackoff, retryQueued, shouldWaitBeforeRetry } from './queue';
 import {
   GENERATE_STALLED_MESSAGE, SECTION_LOCKED_QUEUE_MESSAGE, SIGNATURE_LOST_MESSAGE, SIGNATURE_PENDING_MAX_MS,
+  WALKAROUND_INCOMPLETE_QUEUE_MESSAGE,
 } from './conflict409';
 
 vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner', ownerFromToken: () => 'test-owner' }));
@@ -86,6 +87,14 @@ describe('photo → sign → generate', () => {
     await flushQueue(getToken);
     const [kept] = await listQueued();
     expect(kept).toMatchObject({ failed: true, lastError: SECTION_LOCKED_QUEUE_MESSAGE });
+  });
+
+  it('a sign replayed while the server still lacks walk-around angles is set aside with its own message', async () => {
+    await enqueue({ ...sign, waitsFor: undefined });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'WALKAROUND_INCOMPLETE', missing: ['BOOT'] }));
+    await flushQueue(getToken);
+    const [kept] = await listQueued();
+    expect(kept).toMatchObject({ failed: true, lastStatus: 409, lastError: WALKAROUND_INCOMPLETE_QUEUE_MESSAGE });
   });
 
   it('replaying the same sign ×3 (lost responses) sends one stable body — the server dedupes on clientSignatureId', async () => {
