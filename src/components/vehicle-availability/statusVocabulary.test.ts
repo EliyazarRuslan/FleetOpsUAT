@@ -30,6 +30,7 @@ describe('statusDisplay', () => {
     expect(statusDisplay('Reserved For Replacement')).toBe('Reserved for replacement');
     expect(statusDisplay('Reserved  for Short Term')).toBe('Reserved for short term');
     expect(statusDisplay('Pending QC')).toBe('Pending QC');
+    expect(statusDisplay('PENDING REPAIR')).toBe('Pending repair');
   });
   it('shows LT and Long Term as one label', () => {
     expect(statusDisplay('LT')).toBe('Long term');
@@ -50,6 +51,7 @@ describe('status lists', () => {
     const labels = STATUS_OPTIONS.map(statusDisplay);
     expect(new Set(labels).size).toBe(labels.length);
     expect(STATUS_OPTIONS).not.toContain('LT');
+    expect(STATUS_OPTIONS).toContain('Pending Repair');
   });
   it('every pool status is in the shared list', () => {
     const keys = new Set(STATUS_OPTIONS.map(statusKey));

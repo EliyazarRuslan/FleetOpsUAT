@@ -196,7 +196,14 @@ export const CORE_MODULES: AccessModule[] = [
   // Vehicle checks (src/app/api/vehicle-checks) — read-only admin search over
   // mobile condition captures (check-out / check-in / checklist). Rows are
   // written only by the mobile voucher flow, so no editable fields.
-  { module: 'vehicle-checks', label: 'Vehicle Checks', group: 'core', navHref: '/vehicle-checks', fields: [], actions: [] },
+  // damage:* = close-rental damage billing (src/lib/damageBilling/permissions.ts).
+  { module: 'vehicle-checks', label: 'Vehicle Checks', group: 'core', navHref: '/vehicle-checks', fields: [], actions: [
+    { key: 'damage:assess', label: 'Assess close-rental damage' },
+    // Raising a line above the engine price needs a manager.
+    { key: 'damage:approve-raise', label: 'Approve raised damage charges', sensitive: true },
+    { key: 'damage:send', label: 'Sign & send damage settlement' },
+    { key: 'damage:outcome', label: 'Record damage settlement outcome' },
+  ]},
   // Breakdown Roster (src/app/api/breakdown-roster/*) — Main / Standby 2 /
   // Standby 3 per day, the duty-allowance rate card and the monthly payout.
   // Cells are edited as whole-day rows, so writes are actions, not fields.

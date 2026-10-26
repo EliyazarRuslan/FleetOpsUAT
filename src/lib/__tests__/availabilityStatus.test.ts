@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   AVAILABILITY_STATUS_META,
+  AVAILABILITY_STATUS_OPTIONS,
   AVAILABILITY_TABS,
+  canonicalAvailabilityStatus,
   SOURCE_TAB_DB,
   availabilityStatusTone,
 } from '../availabilityStatus';
@@ -33,6 +35,12 @@ describe('availabilityStatusTone', () => {
     expect(availabilityStatusTone('Pending Close Rental')).toBe('warning');
     expect(availabilityStatusTone('Pending QC')).toBe('warning');
     expect(availabilityStatusTone('Workshop')).toBe('warning');
+  });
+
+  it('maps Pending Repair (damage billing, spec 2026-10-26 A5) to the Workshop tone', () => {
+    expect(availabilityStatusTone('Pending Repair')).toBe('warning');
+    expect(availabilityStatusTone('Pending Repair')).toBe(availabilityStatusTone('Workshop'));
+    expect(availabilityStatusTone('pending  repair')).toBe('warning');
   });
 
   it('maps disposal/off-fleet statuses to danger', () => {
@@ -100,6 +108,14 @@ describe('AVAILABILITY_STATUS_META', () => {
   it('uses the canonical double-space key for Reserved  for Short Term', () => {
     expect(AVAILABILITY_STATUS_META['Reserved  for Short Term']).toBeDefined();
     expect(AVAILABILITY_STATUS_META['Reserved  for Short Term'].tone).toBe('neutral');
+  });
+});
+
+describe('AVAILABILITY_STATUS_OPTIONS', () => {
+  it('offers Pending Repair right after Pending QC and resolves its spellings', () => {
+    const i = AVAILABILITY_STATUS_OPTIONS.indexOf('Pending Repair');
+    expect(i).toBe(AVAILABILITY_STATUS_OPTIONS.indexOf('Pending QC') + 1);
+    expect(canonicalAvailabilityStatus(' pending repair ')).toBe('Pending Repair');
   });
 });
 

@@ -13,6 +13,7 @@ describe('statusTone', () => {
     ['Interim', 'info'],
     ['Pending', 'warning'],
     ['PENDING_QC', 'warning'],
+    ['Pending Repair', 'warning'],
     ['Overdue', 'danger'],
     ['Needs data', 'warning'],
     ['NOT CONFIGURED', 'neutral'],

@@ -35,6 +35,7 @@ const EXACT: Record<string, StatusToneName> = {
   'TEST DRIVE': 'info',
   'PENDING CLOSE RENTAL': 'warning',
   'PENDING QC': 'warning',
+  'PENDING REPAIR': 'warning',
   'CONFIRMED TO DISPOSE': 'danger',
   'PENDING DEALER COLLECTION': 'danger',
   'LAID UP': 'danger',

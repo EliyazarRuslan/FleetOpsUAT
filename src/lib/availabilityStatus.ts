@@ -24,6 +24,10 @@ const AVAILABILITY_STATUS_SOURCE: Record<string, { description?: string }> = {
   LT: {},
   'Pending Close Rental': {},
   'Pending QC': {},
+  // Damage billing (spec 2026-10-26 A5): back from rental with bodywork to fix.
+  'Pending Repair': {
+    description: 'Returned with damage, awaiting bodywork',
+  },
   'Reserved for Consignment': {},
   'Reserved for Disposal': {
     description: 'Mark for Dispose still can use',
