@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { priceTableForModel } from './brands';
+import { priceTableForModel, priceTableForVehicle } from './brands';
 
 describe('priceTableForModel', () => {
   it.each([
@@ -41,5 +41,35 @@ describe('priceTableForModel', () => {
   });
   it.each([[''], ['   '], [null], [undefined], ['Tesla Model 3'], ['XYZ 123']])('unknown %s → ASIAN, unrecognised', (text) => {
     expect(priceTableForModel(text)).toEqual({ priceTable: 'ASIAN', make: null, recognised: false });
+  });
+});
+
+// Price list heading "Japanese/Asian/Van/Lorry": vans and lorries always bill
+// on the Asian table, whatever the make (user, 2026-10-26).
+describe('priceTableForVehicle', () => {
+  it.each([
+    ['MERCEDES-BENZ SPRINTER 316', 'VAN'],
+    ['VW Crafter', 'VAN'],
+    ['IVECO DAILY', 'TRUCK_PICKUP'],
+    ['Ford Ranger', 'TRUCK_PICKUP'],
+  ] as const)('%s on a %s bills on the Asian table', (model, diagramType) => {
+    const guess = priceTableForVehicle(model, diagramType);
+    expect(guess.priceTable).toBe('ASIAN');
+    expect(guess.vanOrLorry).toBe(true);
+  });
+
+  it('still reports the make it recognised', () => {
+    expect(priceTableForVehicle('MERCEDES-BENZ SPRINTER', 'VAN')).toMatchObject({ make: 'MERCEDES-BENZ', recognised: true });
+  });
+
+  it.each([
+    ['BMW 216i', 'CAR', 'CONTINENTAL'],
+    ['Volvo XC60', 'SUV_MPV', 'CONTINENTAL'],
+    ['Toyota Corolla', 'CAR', 'ASIAN'],
+    ['MERCEDES-BENZ CITARO', 'GENERIC', 'CONTINENTAL'],
+  ] as const)('%s on a %s follows the make (%s)', (model, diagramType, table) => {
+    const guess = priceTableForVehicle(model, diagramType);
+    expect(guess.priceTable).toBe(table);
+    expect(guess.vanOrLorry).toBe(false);
   });
 });

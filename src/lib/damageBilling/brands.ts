@@ -1,7 +1,10 @@
 // Make → price table (spec 2026-10-26 §2: Japanese/Asian vs Continental).
-// Parses free-text `fc_fleet_listing.model` ("MERCEDES-BENZ C180"). The CCE
-// can switch the table per assessment; unknown makes default to ASIAN and are
-// flagged `recognised: false` so the screen can prompt a check.
+// Parses free-text `fc_fleet_listing.model` ("MERCEDES-BENZ C180"). Vans and
+// lorries always bill on the Asian table ("Japanese/Asian/Van/Lorry" on the
+// price list). The CCE can switch the table per assessment; unknown makes
+// default to ASIAN and are flagged `recognised: false` so the screen can
+// prompt a check.
+import type { DiagramType } from '@/lib/vehicleCondition/types';
 import type { PriceTable } from './engineTypes';
 
 export interface PriceTableGuess {
@@ -80,4 +83,18 @@ export function priceTableForModel(modelText: string | null | undefined): PriceT
     if (pos >= 0 && (best === null || pos < best.pos)) best = { pos, hit };
   }
   return best ? { priceTable: best.hit.table, make: best.hit.make, recognised: true } : UNKNOWN;
+}
+
+export interface VehiclePriceTableGuess extends PriceTableGuess {
+  /** True when the Asian table was forced because the vehicle is a van or lorry. */
+  vanOrLorry: boolean;
+}
+
+const VAN_OR_LORRY: ReadonlySet<DiagramType> = new Set(['VAN', 'TRUCK_PICKUP']);
+
+/** Price table for a vehicle: vans and lorries are always ASIAN, everything else follows the make. */
+export function priceTableForVehicle(modelText: string | null | undefined, diagramType: DiagramType): VehiclePriceTableGuess {
+  const guess = priceTableForModel(modelText);
+  if (!VAN_OR_LORRY.has(diagramType)) return { ...guess, vanOrLorry: false };
+  return { ...guess, priceTable: 'ASIAN', vanOrLorry: true };
 }

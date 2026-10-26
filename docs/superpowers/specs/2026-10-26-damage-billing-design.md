@@ -29,7 +29,8 @@ Earlier (2026-10-23), unchanged:
 - Whole-car cap: charge = lower of panels × rate vs whole-car price (dent whole-car price if any dent);
   more than 6 panels → whole car.
 - Worst damage per panel counts; check-out marks (PRE_EXISTING) are never charged.
-- Make → Japanese/Asian vs Continental table, editable by the CCE per assessment.
+- Make → Japanese/Asian vs Continental table, editable by the CCE per assessment. **Vans and
+  lorries (diagram VAN / TRUCK_PICKUP) always use the Asian table, whatever the make** (user, 2026-10-26).
 - Continental panel beating and rims → workshop quote (vendor portal) + 50 % markup, not the rate card.
 - Deposit stays in AX; FleetOps only raises the charge.
 
