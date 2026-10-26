@@ -127,6 +127,46 @@ describe('useReplacementChecks', () => {
     expect(result.current.sheet.isOpen).toBe(false);
   });
 
+  // Field feedback 2026-10-26: on a swap the CCR reads the replacement on
+  // arrival, while still sitting in it — not at Completed Job, by which time
+  // they are in the customer's car and the replacement is with the customer.
+  it('offers the HANDOVER check on arrival; filing it there clears Delivered and Completed Job', async () => {
+    const { result } = renderHook(() => useReplacementChecks({ ...BASE, card: { ...BASE.card, replacementReadAtStartThisVisit: true } }));
+    expect(result.current.arrival.due).toBe(true);
+    act(() => result.current.arrival.open());
+    expect(result.current.sheet).toMatchObject({ isOpen: true, eyebrow: 'Replacement · Handover', confirmLabel: 'Confirm handover' });
+    await act(async () => result.current.sheet.onSubmit(CHECK));
+    await waitFor(() => expect(result.current.sheet.isOpen).toBe(false));
+    expect(m.submit).toHaveBeenCalledWith('job-1', 'HANDOVER', CHECK.reading);
+    expect(result.current.arrival.due).toBe(false);
+    const completed = vi.fn();
+    act(() => result.current.guard(completed)());
+    expect(completed).toHaveBeenCalledTimes(1);
+    const delivered = vi.fn();
+    act(() => result.current.guardDelivery(delivered)());
+    expect(delivered).toHaveBeenCalledTimes(1);
+  });
+
+  it('closing the arrival check without filing leaves Completed Job still asking (safety net)', () => {
+    const { result } = renderHook(() => useReplacementChecks(BASE));
+    act(() => result.current.arrival.open());
+    act(() => result.current.sheet.onClose());
+    expect(result.current.arrival.due).toBe(true);
+    const completed = vi.fn();
+    act(() => result.current.guard(completed)());
+    expect(completed).not.toHaveBeenCalled();
+    expect(result.current.sheet.isOpen).toBe(true);
+  });
+
+  it('does not offer the arrival check once a handover is on the card, on the RETURN leg, or for an untracked job', () => {
+    const filed = renderHook(() => useReplacementChecks({ ...BASE, card: { ...BASE.card, replacementHandoverKm: 5000 } }));
+    expect(filed.result.current.arrival.due).toBe(false);
+    const returning = renderHook(() => useReplacementChecks({ ...BASE, isReadyReturn: true }));
+    expect(returning.result.current.arrival.due).toBe(false);
+    const recovery = renderHook(() => useReplacementChecks({ ...BASE, isRecoveryLane: true }));
+    expect(recovery.result.current.arrival.due).toBe(false);
+  });
+
   it('keeps the sheet open with the error when saving fails', async () => {
     m.submit.mockRejectedValue(new Error('boom'));
     const action = vi.fn();
