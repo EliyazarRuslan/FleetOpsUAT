@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
   useRouter: () => ({ push: nav.push, replace: nav.push }),
 }));
-vi.mock('@/hooks/useModulePermissions', () => ({ useModulePermissions: () => ({ loaded: true, canView: true }) }));
+vi.mock('@/hooks/useModulePermissions', () => ({ useModulePermissions: () => ({ loaded: true, canView: true, canDo: () => false }) }));
 
 import VehicleChecksPage from '../page';
 import ReadOnlyDiagram from './ReadOnlyDiagram';

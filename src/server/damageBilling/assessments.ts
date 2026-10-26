@@ -209,6 +209,10 @@ function validatePanelChoices(inputs: AssessmentInputs, input: SaveAssessmentInp
     ]),
     ...input.panelBeatingPanelIds.flatMap((p, i) =>
       isBodyPanel(inputs.diagramType, p) ? [] : [{ path: `panelBeatingPanelIds.${i}`, message: `Unknown panel ${p}` }]),
+    // Vans and lorries always bill on the Asian table, whatever the make (spec §2).
+    ...(inputs.vehicle.vanOrLorry && input.priceTable !== 'ASIAN'
+      ? [{ path: 'priceTable', message: 'Vans and lorries are always priced on the Asian table' }]
+      : []),
   ];
   if (issues.length) throw new DamageBillingError('INVALID', issues[0].message, issues);
 }
@@ -357,11 +361,11 @@ async function transition(pool: Pool, id: string, rowVersion: string, actor: Act
 /**
  * The adjustment key of each stored line. Lines are stored in
  * applyAdjustments order — engine lines, then the CCE's manual lines in
- * options order — so the last `manualCount` rows are `manual:<index>`.
+ * options order — so the last rows are the manual lines, keyed by their ids.
  */
-function storedLineKeys(lines: readonly StoredLine[], manualCount: number): string[] {
-  const firstManual = lines.length - manualCount;
-  return lines.map((l, i) => (i >= firstManual ? manualLineKey(i - firstManual) : lineKeyOf(l)));
+function storedLineKeys(lines: readonly StoredLine[], manualIds: readonly string[]): string[] {
+  const firstManual = lines.length - manualIds.length;
+  return lines.map((l, i) => (i >= firstManual ? manualLineKey(manualIds[i - firstManual]) : lineKeyOf(l)));
 }
 
 /** Manager: approve the raised lines → READY; the approved amounts are remembered. */
@@ -371,7 +375,7 @@ export function approveRaise(pool: Pool, id: string, rowVersion: string, actor: 
     from: ['PENDING_MANAGER'],
     apply: async (exec, header) => {
       const stored = await readLines(exec, id);
-      const keys = storedLineKeys(stored, header.options.manualLines.length);
+      const keys = storedLineKeys(stored, header.options.manualLines.map((m) => m.id));
       const raised = stored.flatMap((l, i) => (l.raised && l.amount !== null ? [[keys[i], l.amount] as const] : []));
       const approvedRaises = { ...header.options.approvedRaises, ...Object.fromEntries(raised) };
       return {

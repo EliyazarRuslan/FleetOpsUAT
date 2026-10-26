@@ -6,6 +6,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
+import AssessmentSection from './_components/assessment/AssessmentSection';
 import ChecksFilterBar from './_components/ChecksFilterBar';
 import ChecksResults from './_components/ChecksResults';
 import CheckDrawer from './_components/CheckDrawer';
@@ -32,6 +34,19 @@ export default function VehicleChecksPage() {
     [router],
   );
 
+  const checks = (
+    <>
+      <ChecksFilterBar value={filters} onChange={(next) => go({ ...next, page: 1 }, null)} />
+      <ChecksResults
+        filters={filters}
+        selectedId={selectedId}
+        onPage={(page) => go({ ...filters, page }, null)}
+        onOpen={(id) => go(filters, id)}
+      />
+      <CheckDrawer id={selectedId} onClose={() => go(filters, null)} onOpenCheck={(id) => go(filters, id)} />
+    </>
+  );
+
   if (permissions.loaded && !permissions.canView) {
     return (
       <Page>
@@ -47,14 +62,7 @@ export default function VehicleChecksPage() {
         title="Vehicle checks"
         description="Check-outs, check-ins and checklists captured on vehicle vouchers — damage, readings and the signed record."
       />
-      <ChecksFilterBar value={filters} onChange={(next) => go({ ...next, page: 1 }, null)} />
-      <ChecksResults
-        filters={filters}
-        selectedId={selectedId}
-        onPage={(page) => go({ ...filters, page }, null)}
-        onOpen={(id) => go(filters, id)}
-      />
-      <CheckDrawer id={selectedId} onClose={() => go(filters, null)} onOpenCheck={(id) => go(filters, id)} />
+      {damageBillingEnabledInBrowserBundle() ? <AssessmentSection checks={checks} permissions={permissions} /> : checks}
     </Page>
   );
 }

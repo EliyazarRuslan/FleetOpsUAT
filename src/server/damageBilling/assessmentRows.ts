@@ -53,7 +53,7 @@ const optionsSchema = z.object({
   panelBeatingPanelIds: z.array(z.string()).catch([]),
   panelOverrides: z.record(z.string(), z.string()).catch({}),
   lineEdits: z.array(z.object({ lineKey: z.string(), amount: z.number().nullable(), reason: z.string().nullish() })).catch([]),
-  manualLines: z.array(z.object({ label: z.string(), amount: z.number(), reason: z.string() })).catch([]),
+  manualLines: z.array(z.object({ id: z.string(), label: z.string(), amount: z.number(), reason: z.string() })).catch([]),
   removedLines: z.array(z.object({ lineKey: z.string(), reason: z.string() })).catch([]),
   approvedRaises: z.record(z.string(), z.number()).catch({}),
   managerNote: z.string().nullable().catch(null),

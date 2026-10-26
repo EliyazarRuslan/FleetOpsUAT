@@ -25,10 +25,12 @@ export const saveAssessmentSchema = z.strictObject({
     .refine((o) => Object.keys(o).length <= 200, 'Too many panel overrides'),
   lineEdits: z.array(z.strictObject({ lineKey, amount: money.nullable(), reason: reason.optional() })).max(100).default([]),
   manualLines: z.array(z.strictObject({
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, 'Invalid line'),
     label: z.string().trim().min(1, 'Describe the charge').max(200, 'Description too long'),
     amount: money,
     reason: reason.min(1, 'Give a reason'),
-  })).max(30).default([]),
+  })).max(30).default([])
+    .refine((lines) => new Set(lines.map((l) => l.id)).size === lines.length, 'Duplicate manual line'),
   removedLines: z.array(z.strictObject({ lineKey, reason: reason.min(1, 'Give a reason') })).max(100).default([]),
 });
 export type SaveAssessmentInput = z.infer<typeof saveAssessmentSchema>;

@@ -157,6 +157,14 @@ describe('saveAssessment', () => {
 
   const update = () => callsMatching(/UPDATE fc_damage_assessments\s+SET price_table/)[0];
 
+  it('a van or lorry cannot be priced on the Continental table (a car can)', async () => {
+    standardScenario({ cond: condRow({ diagram_type: 'VAN' }), model: 'MERCEDES-BENZ SPRINTER 316' });
+    expect(await code(save({ priceTable: 'CONTINENTAL' }))).toBe('INVALID');
+    expect(db.begins).toBe(0);
+    standardScenario({ model: 'BMW 216I' });
+    expect(await code(save({ priceTable: 'CONTINENTAL' }))).toBe('ok');
+  });
+
   it('lowering without a reason is INVALID; with a reason stays DRAFT and audits old → new', async () => {
     expect(await code(save({ lineEdits: [{ lineKey: 'SCRATCH', amount: 200 }] }))).toBe('INVALID');
     expect(db.begins).toBe(0);
@@ -177,7 +185,7 @@ describe('saveAssessment', () => {
   });
 
   it('a manual line above $0 goes to a manager', async () => {
-    await save({ manualLines: [{ label: 'Towing', amount: 500, reason: 'tow to yard' }] });
+    await save({ manualLines: [{ id: 'ml1', label: 'Towing', amount: 500, reason: 'tow to yard' }] });
     expect(update().inputs).toMatchObject({ status: 'PENDING_MANAGER', needs_manager: true });
   });
 
@@ -260,11 +268,11 @@ describe('approveRaise / sendBack / markReady', () => {
   });
 
   it('approve remembers a manual line under its manual key, so a later save keeps it approved', async () => {
-    state.header = headerRow({ status: 'PENDING_MANAGER', needs_manager: 1 }, { manualLines: [{ label: 'Towing', amount: 500, reason: 'tow to yard' }] });
+    state.header = headerRow({ status: 'PENDING_MANAGER', needs_manager: 1 }, { manualLines: [{ id: 'ml1', label: 'Towing', amount: 500, reason: 'tow to yard' }] });
     state.lines = [storedLine({ amount: '225.00', raised: 0 }), storedLine({ kind: 'MANUAL', label: 'Towing', amount: '500.00', engine_amount: null, raised: 1 })];
     await approveRaise(P, ASSESSMENT_ID, RV, actor);
     const options = JSON.parse(String(callsMatching(/fc_damage_assessment_options SET/)[0].inputs.options));
-    expect(options.approvedRaises).toEqual({ 'manual:0': 500 });
+    expect(options.approvedRaises).toEqual({ 'manual:ml1': 500 });
   });
 
   it('approve needs PENDING_MANAGER and the current version', async () => {

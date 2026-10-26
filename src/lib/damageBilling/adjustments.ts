@@ -17,7 +17,8 @@ import { isValidRate } from './rateCard';
 import type { AssessmentStatus, LineKind } from './types';
 
 export interface LineEdit { lineKey: string; amount: number | null; reason?: string | null }
-export interface ManualLine { label: string; amount: number; reason: string }
+/** `id` is minted by the client once and kept, so an approval follows its own line (never a neighbour's after a removal). */
+export interface ManualLine { id: string; label: string; amount: number; reason: string }
 export interface RemovedLine { lineKey: string; reason: string }
 
 /** Everything the CCE chose, stored as JSON beside the assessment. */
@@ -79,7 +80,7 @@ export function lineKeyOf(line: Pick<EngineLine, 'kind' | 'label' | 'markIds'>):
   return `${line.kind}:${line.label}`;
 }
 
-export const manualLineKey = (index: number): string => `manual:${index}`;
+export const manualLineKey = (id: string): string => `manual:${id}`;
 
 const clean = (s: string | null | undefined): string | null => {
   const t = (s ?? '').trim();
@@ -128,7 +129,8 @@ function manualLines(opts: AssessmentOptions, issues: AdjustIssue[]): AdjustedLi
     const path = `manualLines.${i}`;
     const amount = isValidRate(m.amount) ? m.amount : null;
     const raised = amount !== null && amount > 0;
-    const approvedAt = opts.approvedRaises[manualLineKey(i)];
+    const key = manualLineKey(m.id);
+    const approvedAt = opts.approvedRaises[key];
     const label = clean(m.label);
     const reason = clean(m.reason);
     if (!label) issues.push({ path, message: 'Manual line needs a description' });
@@ -137,7 +139,7 @@ function manualLines(opts: AssessmentOptions, issues: AdjustIssue[]): AdjustedLi
     return {
       kind: 'MANUAL', label: label ?? 'Manual charge', markIds: [], panelIds: [], quantity: 1,
       unitRate: null, amount,
-      lineKey: manualLineKey(i), engineAmount: null, adjustReason: reason,
+      lineKey: key, engineAmount: null, adjustReason: reason,
       raised, approved: raised && approvedAt !== undefined && amount <= approvedAt, manual: true,
     };
   });

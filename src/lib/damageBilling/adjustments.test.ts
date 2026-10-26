@@ -57,17 +57,25 @@ describe('applyAdjustments', () => {
   });
 
   it('a manual line above $0 is a raise (else remove + re-add by hand skips the manager); it needs a label and a reason', () => {
-    const r = applyAdjustments([], opts({ manualLines: [{ label: 'Towing', amount: 300, reason: 'tow to yard' }] }));
+    const r = applyAdjustments([], opts({ manualLines: [{ id: 'ml1', label: 'Towing', amount: 300, reason: 'tow to yard' }] }));
     expect(r.issues).toEqual([]);
-    expect(r.lines[0]).toMatchObject({ kind: 'MANUAL', lineKey: 'manual:0', amount: 300, raised: true, approved: false, manual: true });
-    expect(applyAdjustments([], opts({ manualLines: [{ label: 'Note', amount: 0, reason: 'no charge' }] })).lines[0]).toMatchObject({ raised: false });
-    expect(applyAdjustments([], opts({ manualLines: [{ label: 'Towing', amount: 300, reason: ' ' }] })).issues).toHaveLength(1);
+    expect(r.lines[0]).toMatchObject({ kind: 'MANUAL', lineKey: 'manual:ml1', amount: 300, raised: true, approved: false, manual: true });
+    expect(applyAdjustments([], opts({ manualLines: [{ id: 'ml1', label: 'Note', amount: 0, reason: 'no charge' }] })).lines[0]).toMatchObject({ raised: false });
+    expect(applyAdjustments([], opts({ manualLines: [{ id: 'ml1', label: 'Towing', amount: 300, reason: ' ' }] })).issues).toHaveLength(1);
   });
 
   it('an approved manual line stays approved up to the approved amount', () => {
-    const withAmount = (amount: number) => opts({ manualLines: [{ label: 'Towing', amount, reason: 'tow' }], approvedRaises: { 'manual:0': 300 } });
+    const withAmount = (amount: number) => opts({ manualLines: [{ id: 'ml1', label: 'Towing', amount, reason: 'tow' }], approvedRaises: { 'manual:ml1': 300 } });
     expect(applyAdjustments([], withAmount(300)).lines[0]).toMatchObject({ raised: true, approved: true });
     expect(applyAdjustments([], withAmount(350)).lines[0]).toMatchObject({ raised: true, approved: false });
+  });
+
+  it("removing an approved manual line never hands its approval to the next one", () => {
+    const r = applyAdjustments([], opts({
+      manualLines: [{ id: 'ml2', label: 'Wheel cap', amount: 400, reason: 'missing' }],
+      approvedRaises: { 'manual:ml1': 500 },
+    }));
+    expect(r.lines[0]).toMatchObject({ lineKey: 'manual:ml2', raised: true, approved: false });
   });
 
   it('removing an engine line needs a reason; removed lines leave the totals', () => {

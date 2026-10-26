@@ -48,12 +48,19 @@ function photoCaption(p: CheckPhoto, numbers: Numbers): string {
   return p.kind === 'DASHBOARD' ? 'Dashboard' : 'Photo';
 }
 
-export function PhotoGrid({ photos, numbers }: { photos: readonly CheckPhoto[]; numbers: Numbers }) {
+interface PhotoGridProps {
+  photos: readonly CheckPhoto[];
+  numbers: Numbers;
+  /** Caption override (the damage assessment labels walk-around angles). */
+  captionOf?: (p: CheckPhoto, numbers: Numbers) => string;
+}
+
+export function PhotoGrid({ photos, numbers, captionOf = photoCaption }: PhotoGridProps) {
   if (photos.length === 0) return <EmptyState compact bare title="No photos" />;
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {photos.map((p) => {
-        const caption = photoCaption(p, numbers);
+        const caption = captionOf(p, numbers);
         return (
           <li key={p.id} className="flex flex-col gap-1">
             <a href={p.url} target="_blank" rel="noopener noreferrer" className="interactive block aspect-[4/3] overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
