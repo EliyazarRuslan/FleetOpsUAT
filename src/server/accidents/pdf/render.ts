@@ -178,9 +178,10 @@ async function drawSignatures(ctx: Ctx, images: Array<Buffer | null>): Promise<v
   const colW = (CONTENT_W - 16) / 3;
   ensure(ctx, 110);
   const top = ctx.y;
+  const embedded = await Promise.all(ctx.layout.signatures.map((_, i) => embed(ctx.doc, images[i] ?? null)));
   for (const [i, slot] of ctx.layout.signatures.entries()) {
     const x = MARGIN + i * (colW + 8);
-    const img = await embed(ctx.doc, images[i] ?? null);
+    const img = embedded[i];
     ctx.y = top;
     if (img) drawImageFit(ctx, img, x, colW, 54);
     else if (slot.name) ctx.page.drawText(safeLine(slot.name), { x, y: top - 34, size: 10, font: ctx.fonts.bold, color: INK });
@@ -201,10 +202,10 @@ async function drawPhotos(ctx: Ctx, photos: Buffer[]): Promise<void> {
   ctx.y -= 8;
   const cellW = (CONTENT_W - 10) / 2;
   const cellH = 170;
-  for (let i = 0; i < list.length; i += 2) {
+  const embedded = await Promise.all(list.map((bytes) => embed(ctx.doc, bytes)));
+  for (let i = 0; i < embedded.length; i += 2) {
     ensure(ctx, cellH + 10);
-    for (const [j, bytes] of list.slice(i, i + 2).entries()) {
-      const img = await embed(ctx.doc, bytes);
+    for (const [j, img] of embedded.slice(i, i + 2).entries()) {
       if (img) drawImageFit(ctx, img, MARGIN + j * (cellW + 10), cellW, cellH);
     }
     ctx.y -= cellH + 10;

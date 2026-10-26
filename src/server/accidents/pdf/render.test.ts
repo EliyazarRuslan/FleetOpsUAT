@@ -28,4 +28,21 @@ describe('renderSasPdf', () => {
     const bytes = await renderSasPdf(layout(story), { sketch: Buffer.from('not an image'), signatures: [null, null, null], photos: [] });
     expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThanOrEqual(2);
   });
+
+  it('skips a broken signature or photo and still embeds every good image', async () => {
+    const png = await sharp({ create: { width: 40, height: 20, channels: 4, background: '#fff' } }).png().toBuffer();
+    const jpg = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#888' } }).jpeg().toBuffer();
+    const broken = Buffer.from('not an image');
+    // Image objects include PNG alpha masks and the brand mark, so compare
+    // against the same render with the broken files simply absent.
+    const imageCount = async (signatures: Array<Buffer | null>, photos: Buffer[]) =>
+      (await PDFDocument.load(await renderSasPdf(layout(), { sketch: null, signatures, photos })))
+        .context.enumerateIndirectObjects()
+        .filter(([, obj]) => obj.toString().includes('/Subtype /Image')).length;
+    const withBroken = await imageCount([png, broken, png], [jpg, broken, jpg, jpg]);
+    const withoutBroken = await imageCount([png, null, png], [jpg, jpg, jpg]);
+    const none = await imageCount([null, null, null], []);
+    expect(withBroken).toBe(withoutBroken);
+    expect(withBroken).toBeGreaterThan(none);
+  });
 });
