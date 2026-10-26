@@ -333,7 +333,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
             rows={3}
             maxLength={500}
             placeholder="Anything dispatch should know — late, blocked, damage, etc."
-            className="mt-3 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:border-[var(--color-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+            className="mt-3 w-full resize-y rounded-md border border-neutral-200 bg-white p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:border-[var(--color-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
           />
           <p className="mt-1 text-right text-2xs tabular-nums text-neutral-400">{remarks.length} / 500</p>
         </section>
@@ -355,7 +355,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
               <button
                 type="button"
                 onClick={clearPhoto}
-                className="interactive inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
+                className="interactive inline-flex h-9 items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
               >
                 Remove photo
               </button>
@@ -388,7 +388,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
 
         {/* Submit */}
         {submitError && (
-          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
             {submitError}
           </div>
         )}

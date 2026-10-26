@@ -47,7 +47,7 @@ export default function RecipientFields({ rows, note, disabled, showErrors, onEm
                 onChange={(e) => onEmail(i, e.target.value)}
                 placeholder="name@company.com"
                 className={cn(
-                  'h-12 w-full min-w-0 rounded-lg border bg-white px-3 text-mobile-body text-charcoal placeholder:text-neutral-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]',
+                  'h-12 w-full min-w-0 rounded-md border bg-white px-3 text-mobile-body text-charcoal placeholder:text-neutral-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]',
                   err ? 'border-[var(--color-danger)]' : 'border-[var(--color-warm-border)]',
                 )}
               />
@@ -78,7 +78,7 @@ export default function RecipientFields({ rows, note, disabled, showErrors, onEm
           type="button"
           onClick={onAdd}
           disabled={disabled}
-          className="interactive self-start rounded-full px-1 py-2 text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline"
+          className="interactive self-start rounded-md px-1 py-2 text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline"
         >
           + Add another
         </button>
@@ -94,7 +94,7 @@ export default function RecipientFields({ rows, note, disabled, showErrors, onEm
           value={note}
           disabled={disabled}
           onChange={(e) => onNote(e.target.value)}
-          className="w-full resize-none rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-mobile-body text-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+          className="w-full resize-none rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2 text-mobile-body text-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
         />
       </div>
     </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import StatStrip from '@/components/ui/stat/StatStrip';
 import type { StatStripItem } from '@/components/ui/stat/StatStrip';
 import { slotBooked } from '../_lib/boardCounts';
@@ -40,6 +41,7 @@ function slotItems(
 /** The day's KPIs; each tile filters the table view to its section (pressed
  *  while selected); "Total jobs" clears the filter. */
 export default function SummaryStrip({ summary, detail, timedSlots, waitlistCount, breakdownCount, readyReturnCount, selected = null, onTileClick }: SummaryStripProps) {
+  const totalScopeId = useId();
   const tile = (key: string): Pick<StatStripItem, 'onClick' | 'selected'> => ({
     onClick: onTileClick ? () => onTileClick(key) : undefined,
     selected: key === 'total' ? selected === null : selected === key,
@@ -48,14 +50,47 @@ export default function SummaryStrip({ summary, detail, timedSlots, waitlistCoun
   const openRentalCount = rentalLaneBuckets(
     (detail?.slots ?? {}) as Record<string, { replacementVehicle?: string | null }[]>,
   ).OPEN_RENTAL.length;
+  const completionPercent = summary.total > 0
+    ? Math.min(100, Math.max(0, Math.round((summary.completed / summary.total) * 100)))
+    : 0;
   const items: StatStripItem[] = [
-    // Every non-cancelled job dated today, all lanes — the calendar's day number.
-    { key: 'total', label: 'Total jobs', sub: 'Excl. cancelled', value: summary.total, ...tile('total') },
     ...slotItems(detail, timedSlots, tile),
     { key: 'ready-return', label: 'Ready to return', value: readyReturnCount, ...tile('ready-return') },
     { key: 'waitlist', label: 'Wait list', value: waitlistCount, ...tile('waitlist') },
     { key: 'open-rental', label: 'Open rental', value: openRentalCount, ...tile('open-rental') },
     { key: 'breakdown', label: 'Open breakdown cases', sub: 'All dates', value: breakdownCount, tone: 'danger', ...tile('breakdown') },
   ];
-  return <StatStrip items={items} />;
+  return (
+    <section aria-label="Daily job summary" className="space-y-4">
+      <div className="card planner-summary">
+        <p className="planner-summary-caption text-xs tracking-label">
+          <span aria-hidden="true" />Daily operations
+        </p>
+        <div className="planner-summary-grid">
+          <button type="button" onClick={() => onTileClick?.('total')} aria-pressed={selected === null} className="interactive planner-summary-total" aria-label={`Total Jobs: ${summary.total}`} aria-describedby={totalScopeId}>
+            <dl className="flex flex-col gap-1">
+              <dt className="planner-summary-label">Total jobs</dt>
+              <dd className="planner-summary-value planner-summary-lead">{summary.total}</dd>
+              <dd id={totalScopeId} className="planner-summary-detail text-xs">Excl. cancelled</dd>
+            </dl>
+          </button>
+          <div className="planner-summary-completion">
+            <dl>
+              <dt className="planner-summary-label">Completed</dt>
+              <dd className="planner-summary-value">{summary.completed}</dd>
+            </dl>
+            <progress className="planner-summary-progress" aria-label="Job completion" max={100} value={completionPercent} />
+            <p className="planner-summary-detail text-xs tabular-nums">{summary.completed} of {summary.total} jobs · {completionPercent}%</p>
+          </div>
+          <div className="planner-summary-crew">
+            <dl className="flex flex-col gap-1">
+              <dt className="planner-summary-label">CCEs</dt>
+              <dd className="planner-summary-value">{summary.picCount}</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+      <StatStrip items={items} />
+    </section>
+  );
 }

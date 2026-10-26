@@ -2,6 +2,7 @@
 
 import { useRouter, usePathname } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
+import Avatar from '@/components/ui/Avatar';
 import MobileNav from './MobileNav';
 import { NAV_ITEMS } from './nav-config';
 import { useOverlay } from '@/components/providers/useOverlay';
@@ -50,22 +51,14 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
     router.push('/login');
   }
 
-  const initials = user.full_name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
   const roleLabel = user.role.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
 
   return (
     <>
       <header
-        className="dashboard-shell relative flex h-16 shrink-0 items-center justify-between border-b px-4 sm:px-6"
+        className="dashboard-header relative flex h-16 shrink-0 items-center justify-between border-b px-4 sm:px-6"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <span className="absolute bottom-0 left-0 h-[2px] w-full bg-linear-to-r from-[var(--color-primary)] via-[var(--color-primary)]/30 to-transparent" aria-hidden />
         <div className="flex items-center gap-3">
           {/* Mobile/tablet nav toggle (hidden at lg+) */}
           <button
@@ -105,11 +98,9 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
             aria-expanded={menuOpen}
             className="shell-control flex min-h-[44px] items-center gap-3 px-3 py-2 transition-colors"
           >
-            <div className="flex size-8 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white ring-1 ring-[var(--color-primary)]/40">
-              {initials}
-            </div>
+            <Avatar name={user.full_name} size="sm" />
             <div className="hidden sm:block text-left">
-              <p className="text-sm font-semibold text-[var(--color-surface-raised)]">{user.full_name}</p>
+              <p className="text-sm font-semibold text-charcoal">{user.full_name}</p>
               <p className="shell-muted text-xs">{roleLabel}</p>
             </div>
           </button>
@@ -122,7 +113,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
                 role="menu"
                 tabIndex={-1}
                 aria-label="Account"
-                className="account-menu absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-warm-border py-1"
+                className="account-menu absolute right-0 top-full z-50 mt-1 w-48 rounded-md border border-warm-border py-1"
               >
                 <div className="border-b border-neutral-50 px-4 py-2">
                   <p className="text-xs text-neutral-600 truncate">{user.email}</p>

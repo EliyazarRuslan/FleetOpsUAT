@@ -15,7 +15,7 @@ interface Props {
 }
 
 const INPUT =
-  'h-8 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-xs text-neutral-900 focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+  'h-8 w-full rounded-md border border-neutral-200 bg-white px-2.5 text-xs text-neutral-900 focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
 
 const DAY_TYPE_OPTIONS = DAY_TYPES.map((d) => ({ value: d, label: DAY_TYPE_LABEL[d] }));
 

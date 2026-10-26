@@ -66,7 +66,7 @@ export default function MarkList({ diagramType, marks, numbers, selectedId, need
                 </span>
               </span>
               {needsPhoto && (
-                <span aria-hidden className="shrink-0 rounded-full bg-[var(--status-danger-bg)] px-2 py-0.5 text-mobile-label font-semibold text-[var(--status-danger-fg)]">
+                <span aria-hidden className="shrink-0 rounded-sm bg-[var(--status-danger-bg)] px-2 py-0.5 text-mobile-label font-semibold text-[var(--status-danger-fg)]">
                   Needs photo
                 </span>
               )}

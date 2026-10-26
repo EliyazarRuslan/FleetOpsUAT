@@ -23,7 +23,7 @@ interface CompletedFilterBarProps {
 export default function CompletedFilterBar({ filter, onChange, shown, total }: CompletedFilterBarProps) {
   const active = hasActiveFilter(filter);
   const fieldCls =
-    'h-11 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-charcoal ' +
+    'h-11 w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm text-charcoal ' +
     'placeholder:text-neutral-400 focus:border-charcoal focus:outline-none';
 
   return (
@@ -68,7 +68,7 @@ export default function CompletedFilterBar({ filter, onChange, shown, total }: C
           <button
             type="button"
             onClick={() => onChange(EMPTY_COMPLETED_FILTER)}
-            className="interactive h-11 shrink-0 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-semibold text-neutral-600 hover:border-charcoal hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+            className="interactive h-11 shrink-0 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-xs font-semibold text-neutral-600 hover:border-charcoal hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
           >
             Clear
           </button>

@@ -64,7 +64,7 @@ export default function TabsMoreMenu({ items, value, onChange }: TabsMoreMenuPro
         <Chevron open={open} />
       </button>
       {open && (
-        <div role="menu" aria-label="More tabs" className="absolute right-0 top-full z-50 mt-1 min-w-48 rounded-xl border border-neutral-200 bg-white py-1 shadow-[var(--shadow-raised)]">
+        <div role="menu" aria-label="More tabs" className="absolute right-0 top-full z-50 mt-1 min-w-48 rounded-md border border-neutral-200 bg-white py-1 shadow-[var(--shadow-raised)]">
           {items.map((item) => (
             <button
               key={item.id}

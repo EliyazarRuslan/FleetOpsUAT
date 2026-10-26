@@ -50,7 +50,7 @@ export default function GeneratedScreen({
               setPdfError(err instanceof MobileApiError ? err.message : 'Could not open the PDF.');
             });
           }}
-          className="interactive flex min-h-12 w-full items-center justify-center rounded-lg border border-[var(--color-primary)] bg-[var(--color-primary)] text-mobile-body font-semibold text-[var(--color-charcoal)]"
+          className="interactive flex min-h-12 w-full items-center justify-center rounded-md border border-[var(--color-primary)] bg-[var(--color-primary)] text-mobile-body font-semibold text-[var(--color-charcoal)]"
         >
           View PDF
         </button>

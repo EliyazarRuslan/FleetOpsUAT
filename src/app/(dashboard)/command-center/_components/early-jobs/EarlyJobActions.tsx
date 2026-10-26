@@ -5,7 +5,7 @@ import Button from '@/components/ui/Button';
 import type { EarlyJobAction, EarlyJobState } from '@/lib/claims/earlyStart';
 import type { EarlyJobItem } from '../../_lib/earlyJobs';
 
-const PILL = 'rounded-full px-2 py-0.5 text-2xs font-semibold';
+const PILL = 'rounded-sm px-2 py-0.5 text-2xs font-semibold';
 const NEUTRAL = `${PILL} border border-[var(--color-warm-border)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]`;
 
 /** Colour plus words — the label alone carries the state. */

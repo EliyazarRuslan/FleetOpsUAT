@@ -119,7 +119,7 @@ export default function LeadActionsSheet({
     >
       <div className="flex flex-col gap-4 px-6 py-4 pb-6">
         {serverError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {serverError}
           </div>
         )}
@@ -154,7 +154,7 @@ export default function LeadActionsSheet({
                 maxLength={500}
                 autoFocus
                 placeholder={REASON_PLACEHOLDER[reasonFor]}
-                className="mt-1.5 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-neutral-800 focus:border-[var(--color-primary)] focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-neutral-800 focus:border-[var(--color-primary)] focus:outline-none"
               />
             </label>
             <div className="flex gap-3">

@@ -74,7 +74,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
           {chain.sourceMakeModel && (
             <span className="text-xs text-neutral-500 truncate">· {chain.sourceMakeModel}</span>
           )}
-          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-semibold">
+          <span className="ml-auto inline-flex items-center gap-1 rounded-sm bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-semibold">
             {total} replacement{total === 1 ? '' : 's'}
           </span>
         </div>
@@ -115,13 +115,13 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <span className="text-xs text-neutral-500 truncate">· {ev.makeModel}</span>
                   )}
                   {ev.isActive && (
-                    <span className="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-xs font-semibold">
+                    <span className="inline-block rounded-sm bg-emerald-100 text-emerald-700 px-2 py-0.5 text-xs font-semibold">
                       Active
                     </span>
                   )}
                   {ev.isLegacy && (
                     <span
-                      className="inline-block rounded-full bg-neutral-100 text-neutral-600 px-2 py-0.5 text-xs font-semibold"
+                      className="inline-block rounded-sm bg-neutral-100 text-neutral-600 px-2 py-0.5 text-xs font-semibold"
                       title="Pre-audit record — timestamp derived from Date Out"
                     >
                       Legacy
@@ -248,7 +248,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
 
         {/* Summary */}
         {hasQuery && !isLoading && !isError && chains.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-amber-50 border border-amber-100 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-amber-50 border border-amber-100 px-4 py-3">
             <div>
               <p className="label-section text-amber-700">Vehicles tracked</p>
               <p className="text-lg font-bold text-amber-900">{chains.length}</p>

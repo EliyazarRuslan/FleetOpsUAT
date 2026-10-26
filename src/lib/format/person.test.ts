@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPeopleDirectory, displayPerson, humanisePeopleInText, nameFromEmail, resolvePerson } from './person';
+import { buildPeopleDirectory, displayPerson, humanisePeopleInText, initialsOf, nameFromEmail, resolvePerson } from './person';
 
 describe('displayPerson', () => {
   it('prefers the first non-empty candidate', () => {
@@ -47,5 +47,21 @@ describe('humanisePeopleInText', () => {
     expect(humanisePeopleInText('Edited by ahmad@goldbellcorp.com', directory)).toBe('Edited by Ahmad Rizal');
     expect(humanisePeopleInText('Moved to 9 Oct by tan.ah.kow@x.com (reason)', directory)).toBe('Moved to 9 Oct by Tan Ah Kow (reason)');
     expect(humanisePeopleInText('No people here', directory)).toBe('No people here');
+  });
+});
+
+describe('initialsOf', () => {
+  it('takes the first and last word', () => {
+    expect(initialsOf('Tan Ah Kow')).toBe('TK');
+    expect(initialsOf('  shirleen   chiu ')).toBe('SC');
+  });
+  it('uses the first two letters of a single word', () => {
+    expect(initialsOf('Rizal')).toBe('RI');
+    expect(initialsOf('J')).toBe('J');
+  });
+  it('falls back to a question mark when blank', () => {
+    expect(initialsOf('')).toBe('?');
+    expect(initialsOf('   ')).toBe('?');
+    expect(initialsOf(null)).toBe('?');
   });
 });

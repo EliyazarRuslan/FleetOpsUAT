@@ -41,7 +41,7 @@ export default function MarkSheet(props: MarkSheetProps) {
   const zone = zoneLabel(diagramType, mark);
   return (
     <Dialog isOpen onClose={onClose} variant="sheet-bottom" size="sm" ariaLabelledBy={titleId} className="max-h-[92dvh] overflow-hidden">
-      <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--color-neutral-300)] sm:hidden" aria-hidden />
+      <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-xs bg-[var(--color-neutral-300)] sm:hidden" aria-hidden />
       <header className="flex items-start gap-3 border-b border-[var(--color-warm-border)] px-5 pb-3 pt-3">
         <span aria-hidden className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-charcoal font-mono text-mobile-support font-bold text-white">
           {number}
@@ -118,7 +118,7 @@ function MarkForm({ mark, number, photos, onAddPhotos, onRemovePhoto, onSave, on
         <button
           type="button"
           onClick={() => onDelete(mark.id)}
-          className="interactive flex h-12 items-center gap-1.5 rounded-full px-3 text-mobile-support font-semibold text-[var(--status-danger-fg)]"
+          className="interactive flex h-12 items-center gap-1.5 rounded-md px-3 text-mobile-support font-semibold text-[var(--status-danger-fg)]"
         >
           <svg aria-hidden className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12M9 7V5h6v2m-8 0l1 12h8l1-12" />
@@ -130,7 +130,7 @@ function MarkForm({ mark, number, photos, onAddPhotos, onRemovePhoto, onSave, on
           onClick={() => {
             onSave(mark.id, { damageType, severity, note: note.trim() });
           }}
-          className="interactive ml-auto h-12 flex-1 rounded-full bg-[var(--color-primary)] px-6 text-mobile-body font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
+          className="interactive ml-auto h-12 flex-1 rounded-md bg-[var(--color-primary)] px-6 text-mobile-body font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
         >
           {needsPhoto ? 'Save · needs photo' : 'Save mark'}
         </button>

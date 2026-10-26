@@ -71,7 +71,7 @@ const variantIcons: Record<ConfirmVariant, React.ReactNode> = {
 };
 
 const FIELD_CLASS =
-  'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal';
+  'w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal';
 
 type BodyProps = Omit<ConfirmDialogProps, 'open'> & { titleId: string };
 

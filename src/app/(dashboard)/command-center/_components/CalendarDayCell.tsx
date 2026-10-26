@@ -122,10 +122,10 @@ function LaneFillBars({
         return (
           <span
             key={sm.key}
-            className="h-[3px] w-full overflow-hidden rounded-full bg-[var(--color-warm-border)]"
+            className="h-[3px] w-full overflow-hidden rounded-sm bg-[var(--color-warm-border)]"
           >
             <span
-              className={cn('block h-full rounded-full', FILL_CLASS[slotFill(count, capacity)])}
+              className={cn('block h-full rounded-xs', FILL_CLASS[slotFill(count, capacity)])}
               style={{ width: `${slotFillPct(count, capacity)}%` }}
             />
           </span>
@@ -150,7 +150,7 @@ function DayStatusSummary({ completed, outstanding }: { completed: number; outst
 function PastOpenFlag({ count }: { count: number }) {
   return (
     <span
-      className="chip-danger inline-flex w-fit items-center gap-1 rounded-full px-1.5 text-xs leading-4 font-semibold text-tabular"
+      className="chip-danger inline-flex w-fit items-center gap-1 rounded-sm px-1.5 text-xs leading-4 font-semibold text-tabular"
       aria-hidden
       title={`${count} still open`}
     >

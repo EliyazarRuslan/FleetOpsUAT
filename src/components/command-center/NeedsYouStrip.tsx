@@ -44,7 +44,7 @@ export default function NeedsYouStrip({
       <button
         type="button"
         onClick={() => onFilter?.(active ? null : cat)}
-        className={`interactive inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+        className={`interactive inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors ${
           active
             ? 'border-red-400 bg-red-500 text-white'
             : 'border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50'
@@ -60,7 +60,7 @@ export default function NeedsYouStrip({
   return (
     <section
       aria-label={`${total} jobs need attention`}
-      className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50/60 px-3 py-2"
+      className="flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50/60 px-3 py-2"
     >
       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-red-700">
         <span className="relative flex size-2">

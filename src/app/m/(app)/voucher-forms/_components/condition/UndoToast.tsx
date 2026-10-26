@@ -29,7 +29,7 @@ export default function UndoToast({ message, onUndo, onExpire }: { message: stri
         <button
           type="button"
           onClick={onUndo}
-          className="interactive h-11 shrink-0 rounded-full px-4 text-mobile-support font-semibold text-[var(--color-primary)]"
+          className="interactive h-11 shrink-0 rounded-md px-4 text-mobile-support font-semibold text-[var(--color-primary)]"
         >
           Undo
         </button>

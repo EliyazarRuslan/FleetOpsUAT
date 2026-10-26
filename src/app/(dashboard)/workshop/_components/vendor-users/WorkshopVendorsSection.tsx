@@ -32,7 +32,7 @@ export default function WorkshopVendorsSection() {
 
   return (
     <details className="card p-4" onToggle={(e) => setExpanded(e.currentTarget.open)}>
-      <summary className="interactive cursor-pointer rounded-lg text-sm font-semibold">
+      <summary className="interactive cursor-pointer rounded-md text-sm font-semibold">
         Vendors <span className="font-normal text-neutral-500">· Workshop vendor portal logins</span>
       </summary>
       <div className="mt-4">

@@ -84,7 +84,7 @@ export function ReasonPicker({
           options={REASON_OPTIONS}
         />
         {breakdownCaseId && (
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600">
+          <span className="rounded-sm bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600">
             Linked to breakdown case
           </span>
         )}
@@ -100,7 +100,7 @@ export function ReasonPicker({
             onChange={(e) => onReasonNote(e.target.value)}
             placeholder="Say why — e.g. aircon fault on the cover"
             aria-invalid={noteMissing}
-            className={`h-8 w-full rounded-lg border bg-white px-2.5 text-xs focus:outline-none focus-visible:ring-2 ${
+            className={`h-8 w-full rounded-md border bg-white px-2.5 text-xs focus:outline-none focus-visible:ring-2 ${
               noteMissing
                 ? 'border-[var(--color-danger)] focus-visible:ring-[var(--color-danger)]/40'
                 : 'border-neutral-200 focus-visible:ring-[var(--color-primary)]/40'
@@ -176,7 +176,7 @@ export function CandidateList({
                 <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600">{v.tag}</span>
               )}
               <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                className={`rounded-sm px-2 py-0.5 text-xs font-semibold ${
                   v.badge === 'Available'
                     ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
                     : 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]'

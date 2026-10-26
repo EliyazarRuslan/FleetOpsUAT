@@ -118,7 +118,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
         {word && <EvidenceWord word={word} />}
       </header>
       {props.baselineUnavailable && !readOnly && (
-        <p role="status" className="rounded-lg bg-[var(--status-warning-bg)] px-3 py-2 text-mobile-support text-[var(--status-warning-fg)]">
+        <p role="status" className="rounded-md bg-[var(--status-warning-bg)] px-3 py-2 text-mobile-support text-[var(--status-warning-fg)]">
           Check-out damage couldn’t load on this phone. It shows here once you’re back online — mark only new damage for now.
         </p>
       )}

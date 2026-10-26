@@ -39,7 +39,7 @@ export default function LastServicingField({ v }: { v: FleetVehicle }) {
           </button>
         )}
       </div>
-      <div className="mt-0.5 min-h-8 w-full rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600 whitespace-pre-wrap break-words">{value || '—'}</div>
+      <div className="mt-0.5 min-h-8 w-full rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600 whitespace-pre-wrap break-words">{value || '—'}</div>
       {manual && (
         <p className="mt-1 text-xs leading-snug text-neutral-500" data-testid="last-servicing-provenance">
           Corrected by {s(v.lastServicingEditedBy) ? name(s(v.lastServicingEditedBy)) : 'unknown'}

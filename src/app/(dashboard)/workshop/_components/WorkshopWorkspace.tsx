@@ -106,7 +106,7 @@ export default function WorkshopWorkspace() {
       />
 
       <details className="card p-4">
-        <summary className="interactive cursor-pointer rounded-lg text-sm font-semibold">Workshop overview <span className="font-normal text-neutral-500">· All workshops, not affected by list filters</span></summary>
+        <summary className="interactive cursor-pointer rounded-md text-sm font-semibold">Workshop overview <span className="font-normal text-neutral-500">· All workshops, not affected by list filters</span></summary>
         <div className="mt-4"><WorkshopSummary /></div>
       </details>
 

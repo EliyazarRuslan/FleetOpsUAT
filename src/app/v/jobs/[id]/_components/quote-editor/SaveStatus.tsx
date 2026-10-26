@@ -15,7 +15,7 @@ export default function SaveStatus({ status }: { status: DraftStatus }) {
   return (
     <p role="status" aria-live="polite" className="min-h-8 text-right">
       {text && (
-        <span className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 font-mono text-mobile-label tabular-nums ${tone}`}>
+        <span className={`inline-flex h-8 items-center gap-2 rounded-sm border px-3 font-mono text-mobile-label tabular-nums ${tone}`}>
           {status.kind === 'saving' && <span aria-hidden className={`${styles.spinner} size-3`} />}
           {status.kind === 'saved' && <span aria-hidden className="size-1.5 rounded-full bg-success" />}
           {text}
@@ -28,7 +28,7 @@ export default function SaveStatus({ status }: { status: DraftStatus }) {
 /** Stop-the-line banner when the quote moved on elsewhere (409). */
 export function ConflictBanner({ message, onReload }: { message: string; onReload: () => void }) {
   return (
-    <div role="alert" className="flex flex-col gap-3 rounded-lg border-l-4 border-danger bg-[var(--status-danger-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div role="alert" className="flex flex-col gap-3 rounded-md border-l-4 border-danger bg-[var(--status-danger-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="text-[var(--status-danger-fg)]">
         <p className="text-mobile-support font-semibold">This quote changed elsewhere — reload</p>
         <p className="text-mobile-label">{message}. Autosave has stopped; what you typed is still on this screen.</p>

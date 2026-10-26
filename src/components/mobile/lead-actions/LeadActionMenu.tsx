@@ -80,7 +80,7 @@ function ActionRow({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'interactive flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-left disabled:opacity-60',
+        'interactive flex min-h-12 w-full items-center justify-between gap-3 rounded-md border px-3.5 py-2 text-left disabled:opacity-60',
         tone === 'danger'
           ? 'border-red-200 bg-red-50/60 text-red-700 hover:bg-red-50'
           : 'border-neutral-200 bg-white text-neutral-800 hover:border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]',

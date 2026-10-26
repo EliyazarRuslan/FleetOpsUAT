@@ -261,7 +261,7 @@ export default function BreakdownForm({
                   type="button"
                   onClick={() => setIncidentType(opt.value)}
                   aria-pressed={active}
-                  className={`interactive rounded-lg border px-2 py-2.5 text-sm font-semibold transition-colors ${
+                  className={`interactive rounded-md border px-2 py-2.5 text-sm font-semibold transition-colors ${
                     active
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-neutral-800)] ring-2 ring-[var(--color-primary)]'
                       : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
@@ -380,7 +380,7 @@ export default function BreakdownForm({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+          className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
         >
           {error}
         </div>

@@ -30,12 +30,12 @@ function showTarget(sectionKey: string, markId: string | null) {
 /** "Confirm the readings…" + Show — why this section's signatures wait. */
 function GateNote({ sectionKey, gate }: { sectionKey: string; gate: ConditionGate }) {
   return (
-    <p role="status" className="flex items-center gap-3 rounded-lg border border-[var(--color-warning)]/40 bg-[var(--status-warning-bg)] px-3 py-2 text-mobile-support text-[var(--status-warning-fg)]">
+    <p role="status" className="flex items-center gap-3 rounded-md border border-[var(--color-warning)]/40 bg-[var(--status-warning-bg)] px-3 py-2 text-mobile-support text-[var(--status-warning-fg)]">
       <span className="flex-1">{gate.reason}</span>
       <button
         type="button"
         onClick={() => showTarget(sectionKey, gate.markId)}
-        className="interactive h-11 shrink-0 rounded-full px-3 text-mobile-support font-semibold underline underline-offset-2"
+        className="interactive h-11 shrink-0 rounded-md px-3 text-mobile-support font-semibold underline underline-offset-2"
       >
         Show
       </button>

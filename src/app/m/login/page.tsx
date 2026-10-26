@@ -130,7 +130,7 @@ export default function MobileLoginPage() {
         {error && (
           <p
             role="alert"
-            className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]"
+            className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]"
           >
             {error}
           </p>

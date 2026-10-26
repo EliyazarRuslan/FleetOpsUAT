@@ -217,7 +217,7 @@ function ReceivedHeader({ label, count }: { label: string; count: number }) {
 /** Compact plate + visit, pinned while scrolling the capture area. */
 function CaptureContextChip({ context }: { context: CaptureContext }) {
   return (
-    <p className="sticky top-0 z-10 -mx-1 mb-3 flex items-center gap-2 rounded-full border border-[var(--color-warm-border)] bg-white/95 px-3 py-1.5 backdrop-blur">
+    <p className="sticky top-0 z-10 -mx-1 mb-3 flex items-center gap-2 rounded-sm border border-[var(--color-warm-border)] bg-white/95 px-3 py-1.5 backdrop-blur">
       <span className="font-bold tabular-nums tracking-label text-charcoal">{context.plate || '—'}</span>
       {context.visitLabel && <span className="text-mobile-label text-neutral-600">· {context.visitLabel}</span>}
     </p>

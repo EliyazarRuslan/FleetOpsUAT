@@ -49,9 +49,9 @@ export default function ContextCard({ ctx }: { ctx: ApproverContext }) {
           value={Math.min(ctx.threshold.basis, ctx.threshold.threshold)}
           className="sr-only"
         />
-        <div aria-hidden className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--color-muted-bg)] ring-1 ring-inset ring-[var(--color-warm-border)]">
+        <div aria-hidden className="mt-2 h-2.5 overflow-hidden rounded-xs bg-[var(--color-muted-bg)] ring-1 ring-inset ring-[var(--color-warm-border)]">
           <div
-            className={`h-full rounded-full ${meter.over ? 'bg-[var(--color-warning)]' : 'bg-[var(--color-primary)]'}`}
+            className={`h-full rounded-xs ${meter.over ? 'bg-[var(--color-warning)]' : 'bg-[var(--color-primary)]'}`}
             style={{ width: `${meter.percent}%` }}
           />
         </div>

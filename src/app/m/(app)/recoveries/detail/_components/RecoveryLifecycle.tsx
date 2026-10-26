@@ -22,7 +22,7 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 function MyNextStep({ current, updating, onStatus }: { current: string; updating: boolean; onStatus: RecoveryLifecycleProps['onStatus'] }) {
   if (current === 'RECOVERED') {
     return (
-      <p className="rounded-lg bg-emerald-50 px-3 py-2 text-mobile-support text-emerald-800">
+      <p className="rounded-md bg-emerald-50 px-3 py-2 text-mobile-support text-emerald-800">
         Recovered — incentive claimed automatically. File the Recoveries Form below to add
         details, photos and claims.
       </p>

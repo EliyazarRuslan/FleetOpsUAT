@@ -36,7 +36,7 @@ export default function JobTypeRows({
             onChange={(e) => onChangeAt(index, e.target.value)}
             disabled={locked}
             className={cn(
-              'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
+              'h-11 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
               'appearance-none transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
               locked && 'bg-neutral-50 text-neutral-600',
@@ -53,7 +53,7 @@ export default function JobTypeRows({
               onClick={() => onRemoveRow(index)}
               aria-label={`Remove job type ${index + 1}`}
               className={cn(
-                'flex size-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200',
+                'flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-200',
                 'text-neutral-500 transition-colors hover:bg-red-50 hover:text-red-600',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
               )}

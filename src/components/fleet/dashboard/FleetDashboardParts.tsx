@@ -62,7 +62,7 @@ export function AlertBar({ label, levels }: { label: string; levels: { name: str
         <span className="text-sm font-medium text-charcoal">{label}</span>
         <span className="text-xs tabular-nums text-neutral-500">{total.toLocaleString('en-SG')} total</span>
       </div>
-      <div className="flex h-5 w-full overflow-hidden rounded-full bg-neutral-100">
+      <div className="flex h-5 w-full overflow-hidden rounded-sm bg-neutral-100">
         {levels.map((l) => {
           const pct = (l.value / total) * 100;
           if (pct === 0) return null;

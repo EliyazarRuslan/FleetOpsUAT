@@ -92,9 +92,9 @@ export default function SearchToolbar({
       {isLoading && !hasDetail && (
         <output
           aria-label="Loading detailing data"
-          className="block h-0.5 w-full overflow-hidden rounded-full bg-neutral-100"
+          className="block h-0.5 w-full overflow-hidden rounded-xs bg-neutral-100"
         >
-          <div className="h-full w-1/3 animate-pulse rounded-full bg-charcoal/60" />
+          <div className="h-full w-1/3 animate-pulse rounded-xs bg-charcoal/60" />
         </output>
       )}
 

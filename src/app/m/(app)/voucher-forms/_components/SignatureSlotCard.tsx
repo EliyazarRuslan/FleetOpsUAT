@@ -106,7 +106,7 @@ export default function SignatureSlotCard({
 /** Signed on this phone, waiting for the connection — no image URL exists yet. */
 function PendingView({ name }: { name: string }) {
   return (
-    <p className="rounded-lg border border-dashed border-[var(--color-warning)] bg-[var(--status-warning-bg)] px-3 py-3 text-mobile-support text-[var(--status-warning-fg)]">
+    <p className="rounded-md border border-dashed border-[var(--color-warning)] bg-[var(--status-warning-bg)] px-3 py-3 text-mobile-support text-[var(--status-warning-fg)]">
       <strong className="font-semibold">Signed — will sync.</strong> {name ? `${name} signed on this phone; ` : ''}it is sent as
       soon as the phone is back online.
     </p>
@@ -176,7 +176,7 @@ function SignatureCapture({
           onChange={(e) => onNameChange(e.target.value)}
           disabled={locked}
           placeholder={isCustomer ? 'Customer name' : 'Your name'}
-          className="interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:outline-none"
+          className="interactive min-h-[44px] w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:outline-none"
         />
       </div>
 

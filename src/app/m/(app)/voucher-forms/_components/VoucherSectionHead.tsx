@@ -70,7 +70,7 @@ export default function SectionHead({ section, index, progress, stage, open, onT
             {section.title}
           </h3>
           {tag && (
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-mobile-label font-bold uppercase tracking-label ${tag.cls}`}>{tag.text}</span>
+            <span className={`shrink-0 rounded-sm px-2 py-0.5 text-mobile-label font-bold uppercase tracking-label ${tag.cls}`}>{tag.text}</span>
           )}
         </span>
         <span className="block font-mono text-mobile-label tabular-nums text-neutral-500">{subline(section, progress)}</span>

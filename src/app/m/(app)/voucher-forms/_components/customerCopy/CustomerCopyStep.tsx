@@ -14,7 +14,7 @@ interface CustomerCopyStepProps {
   className?: string;
 }
 
-const BTN = 'interactive flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-4 text-mobile-body font-semibold disabled:cursor-not-allowed disabled:opacity-50';
+const BTN = 'interactive flex min-h-12 w-full items-center justify-center gap-2 rounded-md px-4 text-mobile-body font-semibold disabled:cursor-not-allowed disabled:opacity-50';
 
 function ShareIcon() {
   return (
@@ -45,7 +45,7 @@ export default function CustomerCopyStep({ voucherId, voucherNo, initialSent = n
       </header>
 
       {copy.sent && !copy.editing && (
-        <div role="status" className="flex items-start gap-3 rounded-lg bg-[var(--status-success-bg)] px-3 py-3 text-[var(--status-success-fg)]">
+        <div role="status" className="flex items-start gap-3 rounded-md bg-[var(--status-success-bg)] px-3 py-3 text-[var(--status-success-fg)]">
           <svg aria-hidden className="mt-0.5 size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
           </svg>
@@ -59,7 +59,7 @@ export default function CustomerCopyStep({ voucherId, voucherNo, initialSent = n
       )}
 
       {copy.skipped && (
-        <p role="status" className="flex items-center justify-between gap-3 rounded-lg bg-[var(--color-muted-bg)] px-3 py-3 text-mobile-support text-neutral-600">
+        <p role="status" className="flex items-center justify-between gap-3 rounded-md bg-[var(--color-muted-bg)] px-3 py-3 text-mobile-support text-neutral-600">
           <span>Not sent — {copy.skipped.toLowerCase()}.</span>
           <button type="button" onClick={() => copy.setSkipped(null)} className="interactive font-semibold text-charcoal underline underline-offset-2">
             Send anyway
@@ -80,7 +80,7 @@ export default function CustomerCopyStep({ voucherId, voucherNo, initialSent = n
             onNote={copy.setNote}
           />
           {copy.error && (
-            <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support font-medium text-[var(--status-danger-fg)]">
+            <p role="alert" className="rounded-md bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support font-medium text-[var(--status-danger-fg)]">
               {copy.error}
             </p>
           )}
@@ -114,7 +114,7 @@ export default function CustomerCopyStep({ voucherId, voucherNo, initialSent = n
 function SkipChooser({ open, onOpen, onPick }: { open: boolean; onOpen: () => void; onPick: (r: (typeof SKIP_REASONS)[number]) => void }) {
   if (!open) {
     return (
-      <button type="button" onClick={onOpen} className="interactive self-center rounded-full px-3 py-2 text-mobile-support font-semibold text-neutral-600">
+      <button type="button" onClick={onOpen} className="interactive self-center rounded-md px-3 py-2 text-mobile-support font-semibold text-neutral-600">
         Skip
       </button>
     );
@@ -124,7 +124,7 @@ function SkipChooser({ open, onOpen, onPick }: { open: boolean; onOpen: () => vo
       <legend className="pb-1 text-mobile-label font-semibold text-neutral-600">Why not send it?</legend>
       <div className="flex flex-wrap gap-2">
         {SKIP_REASONS.map((r) => (
-          <button key={r} type="button" onClick={() => onPick(r)} className="interactive min-h-11 rounded-full border border-[var(--color-warm-border)] bg-white px-3 text-mobile-support font-semibold text-charcoal">
+          <button key={r} type="button" onClick={() => onPick(r)} className="interactive min-h-11 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-mobile-support font-semibold text-charcoal">
             {r}
           </button>
         ))}

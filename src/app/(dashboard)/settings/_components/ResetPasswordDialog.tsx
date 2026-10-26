@@ -62,7 +62,7 @@ export default function ResetPasswordDialog({ target, onClose, onSubmit, isPendi
       footer={footer}
     >
       {done ? (
-        <p className="rounded-lg bg-[var(--status-success-bg)] px-3 py-2 text-xs font-medium text-[var(--status-success-fg)]">
+        <p className="rounded-md bg-[var(--status-success-bg)] px-3 py-2 text-xs font-medium text-[var(--status-success-fg)]">
           Password updated. Share it with the user securely.
         </p>
       ) : (

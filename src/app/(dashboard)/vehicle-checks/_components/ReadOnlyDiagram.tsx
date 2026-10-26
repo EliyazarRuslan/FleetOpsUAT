@@ -60,7 +60,7 @@ export default function ReadOnlyDiagram({ diagramType, marks, numbers }: ReadOnl
               aria-controls={`${tabsId}-panel`}
               onClick={() => setView(v)}
               className={cn(
-                'dashboard-control interactive inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium',
+                'dashboard-control interactive inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium',
                 active ? 'bg-[var(--color-charcoal)] text-white' : 'text-neutral-600 hover:bg-[var(--color-muted-bg)]',
               )}
             >

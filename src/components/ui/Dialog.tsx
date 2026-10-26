@@ -79,7 +79,7 @@ function DialogHeader({ header, onClose }: { header: React.ReactNode; onClose: (
       <button
         type="button"
         onClick={onClose}
-        className="shrink-0 text-neutral-500 hover:text-charcoal transition-colors p-1 rounded-lg hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="shrink-0 text-neutral-500 hover:text-charcoal transition-colors p-1 rounded-md hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
         aria-label="Close"
       >
         <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

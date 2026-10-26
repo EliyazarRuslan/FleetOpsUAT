@@ -48,7 +48,7 @@ export default function ReadingsCard({ readings, source, confirmed, onChange, on
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor={ids.odo} className="text-mobile-label font-semibold text-neutral-600">Odometer</label>
-        <div className="flex h-14 items-center rounded-lg border-2 border-[var(--color-charcoal)] bg-[var(--color-charcoal)] px-4 focus-within:ring-2 focus-within:ring-[var(--color-primary)]">
+        <div className="flex h-14 items-center rounded-md border-2 border-[var(--color-charcoal)] bg-[var(--color-charcoal)] px-4 focus-within:ring-2 focus-within:ring-[var(--color-primary)]">
           <input
             id={ids.odo}
             type="text"

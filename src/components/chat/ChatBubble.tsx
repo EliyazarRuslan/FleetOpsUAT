@@ -242,7 +242,7 @@ export default function ChatBubble() {
             )}
 
             {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                 {error}
               </div>
             )}
@@ -267,7 +267,7 @@ export default function ChatBubble() {
                 rows={1}
                 disabled={isSending}
                 maxLength={4000}
-                className="flex-1 resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/25 disabled:opacity-60"
+                className="flex-1 resize-none rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/25 disabled:opacity-60"
                 style={{ maxHeight: '120px' }}
               />
               <button
@@ -275,7 +275,7 @@ export default function ChatBubble() {
                 onClick={() => void send()}
                 disabled={isSending || input.trim().length === 0}
                 aria-label="Send message"
-                className="interactive flex size-10 shrink-0 items-center justify-center rounded-xl bg-charcoal text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="interactive flex size-10 shrink-0 items-center justify-center rounded-md bg-charcoal text-white transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />

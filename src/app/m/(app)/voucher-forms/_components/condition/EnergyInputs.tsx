@@ -56,7 +56,7 @@ export function EvBattery({ value, onChange, disabled, labelId }: { value: numbe
           className="h-12 w-full cursor-pointer accent-[var(--color-success)] disabled:cursor-default"
         />
       </div>
-      <label className="flex h-12 w-24 items-center rounded-lg border border-[var(--color-warm-border)] bg-white px-3 focus-within:border-charcoal">
+      <label className="flex h-12 w-24 items-center rounded-md border border-[var(--color-warm-border)] bg-white px-3 focus-within:border-charcoal">
         <input
           aria-label="Battery percent"
           type="text"
