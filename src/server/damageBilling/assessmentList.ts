@@ -1,0 +1,176 @@
+// "To assess" list (spec 2026-10-26 §7): locked close-rental CHECK_IN
+// conditions with something billable and no assessment yet, plus existing
+// assessments by status. One paged query + one badge-count query, read pool.
+//
+// Billable = a NEW mark, a fuel shortfall, an EV battery drop, dirty
+// (condition column or the Close voucher's cleanliness = NO), a missing key /
+// accessory, or warning lights ON. Mileage needs a typed allowance, so it
+// never puts a check-in on the list by itself.
+import { sql } from '@/lib/db';
+import type { AssessmentListFilter } from '@/lib/damageBilling/assessmentSchemas';
+import type { AssessmentStatus } from '@/lib/damageBilling/types';
+import { WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON } from '@/lib/vehicleVouchers/registry';
+import { intOrNull, iso, rows, strOrNull, type Row } from '@/server/vendorPortal/sqlRows';
+import { CLOSE_SECTION_KEY, MISSING_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
+import { DamageBillingError } from './errors';
+import { hasDamageBillingSchema } from './schema';
+
+type Pool = { request: () => sql.Request };
+
+export const ASSESS_PAGE_SIZE = 50;
+
+export interface AssessListRow {
+  conditionId: string;
+  voucherId: number;
+  plate: string;
+  agreementNo: string | null;
+  capturedAt: string | null;
+  lockedAt: string | null;
+  newMarks: number;
+  fuelShortfallEighths: number | null;
+  evDropPct: number | null;
+  dirty: boolean;
+  missingItems: boolean;
+  warningLights: boolean;
+  assessment: {
+    id: string;
+    ref: string;
+    status: AssessmentStatus;
+    total: number;
+    needsManager: boolean;
+    customerName: string | null;
+    createdAt: string | null;
+  } | null;
+}
+
+export interface AssessListPage {
+  rows: AssessListRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: { toAssess: number; needsManager: number; open: number };
+}
+
+const KEY = /^[A-Za-z][A-Za-z0-9]*$/;
+/** JSON path for a voucher value key (`close.remoteKeySet`); keys come from the registry, never from input. */
+function jsonPath(fieldKey: string): string {
+  if (!KEY.test(fieldKey)) throw new Error(`Bad voucher field key: ${fieldKey}`);
+  return `'$."${CLOSE_SECTION_KEY}.${fieldKey}"'`;
+}
+
+const jv = (fieldKey: string) => `JSON_VALUE(j.fd, ${jsonPath(fieldKey)})`;
+
+interface Bound { types: string; missing: string; bind: (req: sql.Request) => void }
+
+/** Voucher types + missing answers as bound parameters. */
+function boundLists(): Bound {
+  const binds: ((req: sql.Request) => void)[] = [];
+  const types = RENTAL_VOUCHER_TYPES.map((t, i) => {
+    binds.push((r) => r.input(`vt${i}`, sql.VarChar(50), t));
+    return `@vt${i}`;
+  });
+  const missing = Object.entries(MISSING_ANSWERS).filter(([, answers]) => answers.length > 0).map(([key, answers], k) => {
+    const params = answers.map((a, i) => {
+      binds.push((r) => r.input(`mi${k}_${i}`, sql.VarChar(20), a));
+      return `@mi${k}_${i}`;
+    });
+    return `${jv(key)} IN (${params.join(', ')})`;
+  });
+  binds.push((r) => r.input('lights_on', sql.VarChar(10), WARNING_LIGHTS_ON));
+  return {
+    types: types.join(', '),
+    missing: missing.length ? missing.join(' OR ') : '1 = 0',
+    bind: (req) => binds.forEach((b) => b(req)),
+  };
+}
+
+function fromSql({ types, missing }: Bound): string {
+  return `
+  FROM fc_vehicle_conditions c
+  JOIN fc_vehicle_voucher_forms v ON v.id = c.voucher_id
+  LEFT JOIN fc_vehicle_conditions b ON b.id = c.baseline_condition_id
+  LEFT JOIN fc_damage_assessments a ON a.condition_id = c.id
+  CROSS APPLY (SELECT CASE WHEN ISJSON(v.form_data) = 1 THEN v.form_data END AS fd) j
+  OUTER APPLY (SELECT COUNT(*) AS new_marks FROM fc_vehicle_condition_marks m
+               WHERE m.condition_id = c.id AND m.status = 'NEW') mk
+  CROSS APPLY (SELECT
+    CASE WHEN b.energy = 'FUEL' AND c.energy = 'FUEL' THEN b.fuel_eighths - c.fuel_eighths END AS fuel_short,
+    CASE WHEN b.energy = 'EV' AND c.energy = 'EV' THEN b.battery_pct - c.battery_pct END AS ev_drop,
+    CASE WHEN c.cleanliness = 'DIRTY' OR ${jv('cleanliness')} = 'NO' THEN 1 ELSE 0 END AS dirty,
+    CASE WHEN ${missing} THEN 1 ELSE 0 END AS missing_items,
+    CASE WHEN ${jv(WARNING_LIGHTS_FIELD_KEY)} = @lights_on THEN 1 ELSE 0 END AS warning_lights) f
+  WHERE c.role = 'CHECK_IN' AND c.section_key = '${CLOSE_SECTION_KEY}' AND c.locked_at IS NOT NULL
+    AND v.voucher_type IN (${types})
+    AND (a.id IS NOT NULL OR mk.new_marks > 0 OR f.fuel_short > 0 OR f.ev_drop > 0
+         OR f.dirty = 1 OR f.missing_items = 1 OR f.warning_lights = 1)`;
+}
+
+const FILTER_SQL: Record<AssessmentListFilter, string> = {
+  'to-assess': 'AND a.id IS NULL',
+  'needs-manager': `AND a.status = 'PENDING_MANAGER'`,
+  open: `AND a.status IN ('DRAFT', 'PENDING_MANAGER', 'READY')`,
+  all: '',
+};
+
+function mapRow(r: Row): AssessListRow {
+  return {
+    conditionId: String(r.condition_id),
+    voucherId: Number(r.voucher_id),
+    plate: String(r.vehicle_number ?? ''),
+    agreementNo: strOrNull(r.agreement_no),
+    capturedAt: iso(r.captured_at),
+    lockedAt: iso(r.locked_at),
+    newMarks: Number(r.new_marks) || 0,
+    fuelShortfallEighths: intOrNull(r.fuel_short),
+    evDropPct: intOrNull(r.ev_drop),
+    dirty: Number(r.dirty) === 1,
+    missingItems: Number(r.missing_items) === 1,
+    warningLights: Number(r.warning_lights) === 1,
+    assessment: r.assessment_id == null ? null : {
+      id: String(r.assessment_id),
+      ref: String(r.ref),
+      status: String(r.status) as AssessmentStatus,
+      total: Math.round(Number(r.total ?? 0) * 100) / 100,
+      needsManager: Boolean(r.needs_manager),
+      customerName: strOrNull(r.customer_name),
+      createdAt: iso(r.created_at),
+    },
+  };
+}
+
+export async function listToAssess(pool: Pool, q: { filter: AssessmentListFilter; page: number }): Promise<AssessListPage> {
+  if (!(await hasDamageBillingSchema(pool))) throw new DamageBillingError('NOT_READY', 'Damage billing is not set up yet');
+  const exec = () => pool.request();
+  const lists = boundLists();
+  const from = fromSql(lists);
+  const listReq = exec()
+    .input('offset', sql.Int, (q.page - 1) * ASSESS_PAGE_SIZE)
+    .input('page_size', sql.Int, ASSESS_PAGE_SIZE);
+  lists.bind(listReq);
+  const countReq = exec();
+  lists.bind(countReq);
+  const [data, counts] = await Promise.all([
+    listReq.query(`
+      SELECT c.id AS condition_id, c.voucher_id, c.vehicle_number, c.agreement_no, c.captured_at, c.locked_at,
+             mk.new_marks, f.fuel_short, f.ev_drop, f.dirty, f.missing_items, f.warning_lights,
+             a.id AS assessment_id, a.ref, a.status, a.total, a.needs_manager, a.customer_name, a.created_at,
+             COUNT(*) OVER () AS total_count
+      ${from} ${FILTER_SQL[q.filter]}
+      ORDER BY c.locked_at DESC, c.id DESC
+      OFFSET @offset ROWS FETCH NEXT @page_size ROWS ONLY`),
+    countReq.query(`
+      SELECT SUM(CASE WHEN a.id IS NULL THEN 1 ELSE 0 END) AS to_assess,
+             SUM(CASE WHEN a.status = 'PENDING_MANAGER' THEN 1 ELSE 0 END) AS needs_manager,
+             SUM(CASE WHEN a.status IN ('DRAFT', 'PENDING_MANAGER', 'READY') THEN 1 ELSE 0 END) AS open_count
+      ${from}`),
+  ]);
+  const page = rows(data);
+  const c = rows(counts)[0] ?? {};
+  return {
+    rows: page.map(mapRow),
+    total: page.length ? Number(page[0].total_count) : 0,
+    page: q.page,
+    pageSize: ASSESS_PAGE_SIZE,
+    counts: { toAssess: Number(c.to_assess) || 0, needsManager: Number(c.needs_manager) || 0, open: Number(c.open_count) || 0 },
+  };
+}

@@ -1,7 +1,7 @@
 // Close-rental damage billing storage (spec 2026-10-26 §5). The app never runs
 // this DDL; scripts/add-damage-billing.ts does. Every damage-billing path
 // no-ops until hasDamageBillingSchema() is true (cached true-only, like the
-// accident management / vehicle condition guards). Purely additive: four new
+// accident management / vehicle condition guards). Purely additive: five new
 // tables, nothing existing is altered.
 //
 // Key types match the live tables: fc_vehicle_conditions.id,
@@ -134,6 +134,19 @@ export const DAMAGE_BILLING_DDL: readonly string[] = [
    )`,
   `${indexGuard('IX_fc_damage_assessment_lines_assessment')}
    CREATE INDEX IX_fc_damage_assessment_lines_assessment ON fc_damage_assessment_lines (assessment_id, sort)`,
+  // The CCE's choices behind an assessment (M3): panel-beating toggles, panel
+  // overrides for coarse marks, line edits / removals with reasons, manual
+  // lines and the raises a manager approved. JSON, one row per assessment; the
+  // server recomputes the engine from source data and replays these on every
+  // save, so lines are always reproducible.
+  `IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'fc_damage_assessment_options')
+   CREATE TABLE fc_damage_assessment_options (
+     assessment_id NVARCHAR(100) NOT NULL PRIMARY KEY,
+     options NVARCHAR(MAX) NOT NULL,
+     updated_at DATETIME2 NOT NULL CONSTRAINT DF_fc_damage_options_updated DEFAULT GETDATE(),
+     CONSTRAINT CK_fc_damage_assessment_options_json CHECK (ISJSON(options) = 1),
+     CONSTRAINT FK_fc_damage_assessment_options_assessment FOREIGN KEY (assessment_id) REFERENCES fc_damage_assessments(id)
+   )`,
 ];
 
 let schemaReady = false;
@@ -152,6 +165,7 @@ export async function hasDamageBillingSchema(executor: Executor): Promise<boolea
        AND OBJECT_ID('fc_damage_assessments') IS NOT NULL
        AND OBJECT_ID('fc_damage_assessment_lines') IS NOT NULL
        AND OBJECT_ID('fc_damage_assessment_counters') IS NOT NULL
+       AND OBJECT_ID('fc_damage_assessment_options') IS NOT NULL
        AND EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fc_damage_assessments_vehicle')
        AND EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_fc_damage_assessment_lines_assessment')
       THEN 1 ELSE 0 END AS ready`);

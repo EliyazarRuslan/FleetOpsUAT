@@ -102,6 +102,13 @@ describe('DAMAGE_BILLING_DDL', () => {
     expect(idx).toContain(cols);
   });
 
+  it('CCE options: one JSON row per assessment', () => {
+    const o = find('CREATE TABLE fc_damage_assessment_options');
+    expect(o).toContain('assessment_id NVARCHAR(100) NOT NULL PRIMARY KEY');
+    expect(o).toContain('ISJSON(options) = 1');
+    expect(o).toContain('REFERENCES fc_damage_assessments(id)');
+  });
+
   it('ref counter (DMG-YYYY-NNNNN) is keyed per year and capped at 5 digits', () => {
     const c = find('CREATE TABLE fc_damage_assessment_counters');
     expect(c).toContain('yr SMALLINT NOT NULL PRIMARY KEY');
@@ -144,7 +151,7 @@ describe('hasDamageBillingSchema', () => {
     const { exec: e, query } = exec(1);
     await hasDamageBillingSchema(e as never);
     const probe = query.mock.calls[0][0] as string;
-    for (const t of ['fc_damage_rates', 'fc_damage_assessments', 'fc_damage_assessment_lines', 'fc_damage_assessment_counters']) {
+    for (const t of ['fc_damage_rates', 'fc_damage_assessments', 'fc_damage_assessment_lines', 'fc_damage_assessment_counters', 'fc_damage_assessment_options']) {
       expect(probe).toContain(`OBJECT_ID('${t}')`);
     }
     expect(probe).toContain('IX_fc_damage_assessment_lines_assessment');
