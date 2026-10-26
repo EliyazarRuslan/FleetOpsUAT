@@ -269,7 +269,7 @@ const CLAIM_EFFECT = {
 function ClaimFooterStatus({ error, offlineFlash }: { error: string; offlineFlash: boolean }) {
   if (error) {
     return (
-      <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--color-danger)]">
+      <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--color-danger)]">
         {error}
       </p>
     );

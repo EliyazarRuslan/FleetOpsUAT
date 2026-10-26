@@ -144,7 +144,7 @@ function CompletedList({
             <h2 className="m-0 text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
               {dayLabel(g.day)}
             </h2>
-            <span className="rounded-full bg-[var(--color-warm-border)]/60 px-2 py-0.5 text-mobile-label font-semibold tabular-nums text-neutral-600">
+            <span className="rounded-sm bg-[var(--color-warm-border)]/60 px-2 py-0.5 text-mobile-label font-semibold tabular-nums text-neutral-600">
               {g.cards.length}
             </span>
           </div>

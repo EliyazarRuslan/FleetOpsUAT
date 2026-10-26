@@ -191,16 +191,16 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
 
         {/* ── Inline error messages ─────────────────────────────────────── */}
         {sendMutation.isError && (
-          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{sendMutation.error.message}</p>
+          <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{sendMutation.error.message}</p>
         )}
         {paidMutation.isError && (
-          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{paidMutation.error.message}</p>
+          <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{paidMutation.error.message}</p>
         )}
         {waiveMutation.isError && (
-          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{waiveMutation.error.message}</p>
+          <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{waiveMutation.error.message}</p>
         )}
         {disputeMutation.isError && (
-          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{disputeMutation.error.message}</p>
+          <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{disputeMutation.error.message}</p>
         )}
       </div>
 

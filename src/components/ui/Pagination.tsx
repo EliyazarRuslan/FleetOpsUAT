@@ -28,7 +28,7 @@ export interface PaginationProps {
 }
 
 const cellBase =
-  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
 
 function Chevron({ d }: { d: string }) {
   return (

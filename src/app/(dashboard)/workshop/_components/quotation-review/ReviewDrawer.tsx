@@ -60,7 +60,7 @@ export default function ReviewDrawer({ quotationId, onClose, knownAssignee = fal
           <div className="flex justify-center py-16"><Spinner size="lg" /></div>
         )}
         {context.isError && (
-          <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-fg)]">
+          <p role="alert" className="rounded-md bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-fg)]">
             {context.error instanceof Error ? context.error.message : 'Could not load this quotation.'}
           </p>
         )}

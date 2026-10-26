@@ -72,7 +72,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
         <div>
           <span className="label-th text-neutral-400">On Hand</span>
           {/* Computed (total − handed) — read-only grey box, matches InfoCell. */}
-          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 tabular-nums text-sm font-semibold text-neutral-800">{onHand}</div>
+          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 tabular-nums text-sm font-semibold text-neutral-800">{onHand}</div>
         </div>
         <div />
         <div>

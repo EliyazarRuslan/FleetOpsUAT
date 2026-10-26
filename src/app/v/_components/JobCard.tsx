@@ -68,7 +68,7 @@ export function JobCardSkeleton() {
         <span className={`${BAR} h-5 w-24`} />
       </div>
       <div className="flex flex-1 flex-col gap-1">
-        <span className={`${BAR} h-5 w-28 rounded-full`} />
+        <span className={`${BAR} h-5 w-28 rounded-sm`} />
         <span className={`${BAR} h-4 w-40`} />
       </div>
       <span className={`${BAR} h-11 w-full rounded-md sm:w-28`} />

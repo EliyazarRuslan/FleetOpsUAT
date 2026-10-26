@@ -12,10 +12,10 @@ export default function Loading() {
         ))}
       </div>
       <div className="flex flex-wrap gap-2" aria-hidden>
-        <div className="h-9 w-44 animate-pulse rounded-lg bg-[var(--color-warm-border)]" />
-        <div className="h-9 w-44 animate-pulse rounded-lg bg-[var(--color-warm-border)]" />
-        <div className="h-9 w-40 animate-pulse rounded-lg bg-[var(--color-warm-border)]" />
-        <div className="h-9 w-40 animate-pulse rounded-lg bg-[var(--color-warm-border)]" />
+        <div className="h-9 w-44 animate-pulse rounded-md bg-[var(--color-warm-border)]" />
+        <div className="h-9 w-44 animate-pulse rounded-md bg-[var(--color-warm-border)]" />
+        <div className="h-9 w-40 animate-pulse rounded-md bg-[var(--color-warm-border)]" />
+        <div className="h-9 w-40 animate-pulse rounded-md bg-[var(--color-warm-border)]" />
       </div>
       <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-96" />
       <span className="sr-only">Loading customer bills</span>

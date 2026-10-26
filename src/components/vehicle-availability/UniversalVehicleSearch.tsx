@@ -91,11 +91,11 @@ function TabHitChip({ group, isCurrent, onJump }: { group: LocateGroup; isCurren
       onClick={() => onJump(group.tab)}
       aria-current={isCurrent ? 'true' : undefined}
       title={isCurrent ? 'Showing this tab' : `Open ${group.label}`}
-      className={`interactive flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${tone}`}
+      className={`interactive flex items-center gap-2 rounded-md border px-3 py-1 text-xs ${tone}`}
     >
       <span className="font-semibold">{group.label}</span>
       <span className={isCurrent ? 'text-white/80' : 'text-neutral-500'}>{hitSummary(group.hits)}</span>
-      <span className={`rounded-full px-1.5 text-xs font-bold tabular-nums ${isCurrent ? 'bg-white/20' : 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)]'}`}>
+      <span className={`rounded-sm px-1.5 text-xs font-bold tabular-nums ${isCurrent ? 'bg-white/20' : 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)]'}`}>
         {group.hits.length}
       </span>
     </button>

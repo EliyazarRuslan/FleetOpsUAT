@@ -130,7 +130,7 @@ export default function DispatchTowSheet({
     >
       <div className="flex flex-col gap-4 px-6 py-4">
         {serverError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {serverError}
           </div>
         )}
@@ -151,7 +151,7 @@ export default function DispatchTowSheet({
                     type="button"
                     onClick={() => setSelectedVendorId(vendor.id)}
                     className={cn(
-                      'flex w-full items-start justify-between rounded-lg border px-3 py-2.5 text-left transition-colors',
+                      'flex w-full items-start justify-between rounded-md border px-3 py-2.5 text-left transition-colors',
                       selected
                         ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-neutral-900'
                         : 'border-neutral-200 bg-white text-neutral-700 hover:border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]',

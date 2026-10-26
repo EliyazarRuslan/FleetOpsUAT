@@ -77,7 +77,7 @@ export function EditCell({
         aria-label={readOnlyFieldLabel(field)}
         title={NO_EDIT_TITLE}
         className={variant === 'box'
-          ? `flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
+          ? `flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
           : `inline-block cursor-not-allowed rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
       >
         {current || <span className="text-neutral-300">—</span>}
@@ -95,7 +95,7 @@ export function EditCell({
           setEditing(true);
         }}
         className={variant === 'box'
-          ? `interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
+          ? `interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
           : `interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
         aria-label={editFieldLabel(field)}
         title="Click to edit"

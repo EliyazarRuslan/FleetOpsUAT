@@ -82,7 +82,7 @@ export default function ReportsPage() {
       />
 
       {downloadError && (
-        <p role="alert" className="rounded-lg border border-[var(--color-danger)] bg-white px-4 py-3 text-sm text-[var(--color-danger)]">
+        <p role="alert" className="rounded-md border border-[var(--color-danger)] bg-white px-4 py-3 text-sm text-[var(--color-danger)]">
           {downloadError}
         </p>
       )}

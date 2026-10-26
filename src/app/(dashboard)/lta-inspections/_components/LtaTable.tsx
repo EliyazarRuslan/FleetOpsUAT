@@ -182,7 +182,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
           onClick={() => onOpenDocs(row)}
           aria-label={`Documents for ${row.vehicleNumber}`}
           className={cn(
-            'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+            'inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
             'text-charcoal hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
           )}
         >

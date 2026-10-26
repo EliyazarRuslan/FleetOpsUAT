@@ -22,7 +22,7 @@ const FIELDS: { key: keyof CceForm; label: string; type?: string; required?: boo
   { key: 'workPhone', label: 'Work phone', type: 'tel', placeholder: '+65 6xxx xxxx' },
 ];
 
-const inputClass = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+const inputClass = 'h-9 w-full rounded-md border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
 
 type FieldChange = (k: keyof CceForm, v: string) => void;
 

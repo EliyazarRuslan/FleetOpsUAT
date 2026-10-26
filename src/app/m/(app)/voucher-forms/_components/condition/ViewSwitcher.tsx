@@ -65,7 +65,7 @@ export default function ViewSwitcher({ value, counts, onChange, panelId }: ViewS
             <span className="max-w-full truncate tracking-tight">{VIEW_LABEL[view]}</span>
             <span
               className={cn(
-                'min-w-5 rounded-full px-1 font-mono text-3xs leading-4 tabular-nums',
+                'min-w-5 rounded-sm px-1 font-mono text-3xs leading-4 tabular-nums',
                 n === 0 && 'text-neutral-400',
                 n > 0 && active && 'bg-charcoal text-white',
                 n > 0 && !active && 'bg-[var(--color-warm-border)] text-charcoal',
@@ -74,7 +74,7 @@ export default function ViewSwitcher({ value, counts, onChange, panelId }: ViewS
               {n}
               <span className="sr-only">{n === 1 ? ' mark' : ' marks'}</span>
             </span>
-            {active && <span aria-hidden className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-[var(--color-primary)]" />}
+            {active && <span aria-hidden className="absolute inset-x-3 -bottom-px h-0.5 rounded-xs bg-[var(--color-primary)]" />}
           </button>
         );
       })}

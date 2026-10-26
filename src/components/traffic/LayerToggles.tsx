@@ -37,7 +37,7 @@ function LayerChip({ on, label, onClick }: { on: boolean; label: string; onClick
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
         on
           ? 'border-[var(--color-charcoal)] bg-[var(--color-charcoal)] text-white hover:opacity-90'

@@ -156,7 +156,7 @@ export function DeductionRow({ deduction, canEdit, onDelete }: { deduction: Ledg
     <tr className="text-xs">
       <td className="border-t border-dashed border-red-100 bg-red-50/40 px-2 py-1 pl-6 text-[var(--color-danger)]" colSpan={RECEIPT_COLUMNS - 2}>
         <span className="mr-2 font-semibold tabular-nums">−${fmtMoney(deduction.amount)}</span>
-        <span className="rounded-full border border-red-200 bg-white px-2 py-px text-xs font-semibold text-[var(--color-danger)]">{deduction.remarks}</span>
+        <span className="rounded-sm border border-red-200 bg-white px-2 py-px text-xs font-semibold text-[var(--color-danger)]">{deduction.remarks}</span>
         <span className="ml-2 text-neutral-500">
           {deduction.byName ? `by ${deduction.byName}` : ''}{deduction.at ? ` · ${fmtDate(deduction.at)}` : ''}
         </span>

@@ -44,14 +44,14 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-center gap-2">
           <Link
             href="/command-center"
-            className="min-h-[40px] inline-flex items-center justify-center rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            className="min-h-[40px] inline-flex items-center justify-center rounded-md border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           >
             Back to Command Center
           </Link>
           <button
             type="button"
             onClick={handleRetry}
-            className="min-h-[40px] inline-flex items-center justify-center rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            className="min-h-[40px] inline-flex items-center justify-center rounded-md bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           >
             {staleBundle ? 'Refresh now' : 'Try again'}
           </button>

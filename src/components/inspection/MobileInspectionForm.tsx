@@ -36,7 +36,7 @@ export default function MobileInspectionForm({ children }: MobileInspectionFormP
         {Array.from({ length: totalSteps }).map((_, i) => (
           <div
             key={i}
-            className={`flex-1 h-1 rounded-full transition-colors ${
+            className={`flex-1 h-1 rounded-xs transition-colors ${
               i <= currentStep ? 'bg-primary' : 'bg-neutral-200'
             }`}
           />

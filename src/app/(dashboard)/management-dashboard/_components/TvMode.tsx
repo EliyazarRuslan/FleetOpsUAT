@@ -84,7 +84,7 @@ export default function TvMode({ tabs, initialTab, render, onExit }: TvModeProps
     >
       <TvHeader title={active?.label ?? 'Management Dashboard'} paused={paused} onExit={handleExit} />
       <div
-        className="mt-4 h-0.5 shrink-0 w-full overflow-hidden rounded-full bg-white/10"
+        className="mt-4 h-0.5 shrink-0 w-full overflow-hidden rounded-xs bg-white/10"
         role="progressbar"
         aria-label="Time until the next band"
         aria-valuemin={0}
@@ -123,7 +123,7 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
       <h1 className="text-2xl font-bold text-white">{title}</h1>
       <div className="flex items-center gap-3">
         <span
-          className={`inline-block h-2 w-2 rounded-full bg-[var(--color-primary)] ${paused ? '' : 'animate-pulse'}`}
+          className={`inline-block h-2 w-2 rounded-xs bg-[var(--color-primary)] ${paused ? '' : 'animate-pulse'}`}
           aria-hidden="true"
         />
         <span className="text-sm text-white/60">{paused ? 'Paused' : 'Live'}</span>
@@ -131,7 +131,7 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
         <button
           type="button"
           onClick={onExit}
-          className="interactive ml-2 rounded-lg border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+          className="interactive ml-2 rounded-md border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
         >
           Exit
         </button>

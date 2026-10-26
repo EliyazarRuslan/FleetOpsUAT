@@ -110,7 +110,7 @@ export default function DataSyncSection() {
               type="button"
               disabled={syncing !== null}
               onClick={runWorkshopBackfill}
-              className="h-8 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+              className="h-8 rounded-md bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
             >
               {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
             </button>
@@ -172,7 +172,7 @@ export default function DataSyncSection() {
                   type="button"
                   disabled={syncing !== null}
                   onClick={runImport}
-                  className="mt-3 h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
+                  className="mt-3 h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
                 >
                   {syncing === item.id ? 'Syncing…' : 'Run Import'}
                 </button>
@@ -184,7 +184,7 @@ export default function DataSyncSection() {
       {result && (
         <p
           role={result.ok ? 'status' : 'alert'}
-          className={`rounded-lg px-3 py-2 text-xs ${result.ok ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]' : 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]'}`}
+          className={`rounded-md px-3 py-2 text-xs ${result.ok ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]' : 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]'}`}
         >
           {result.msg}
         </p>

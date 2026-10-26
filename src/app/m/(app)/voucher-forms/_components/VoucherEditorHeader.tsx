@@ -24,7 +24,7 @@ interface VoucherEditorHeaderProps {
 function WaitingChip({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <span role="status" className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-mobile-label font-semibold text-[var(--status-warning-fg)]">
+    <span role="status" className="flex shrink-0 items-center gap-1.5 rounded-sm bg-[var(--status-warning-bg)] px-2 py-0.5 text-mobile-label font-semibold text-[var(--status-warning-fg)]">
       <span aria-hidden className="size-2 rounded-full bg-[var(--color-warning)]" />
       Waiting to sync ({count})
     </span>
@@ -101,7 +101,7 @@ export default function VoucherEditorHeader({
               onClick={() => jump(section.key)}
               aria-current={stage === 'active' ? 'step' : undefined}
               aria-label={`${i + 1}. ${section.title} — ${state}`}
-              className={`interactive flex min-h-11 shrink-0 items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-3 text-left ${STAGE_RING[stage]} ${
+              className={`interactive flex min-h-11 shrink-0 items-center gap-2 rounded-md border bg-white py-1 pl-1 pr-3 text-left ${STAGE_RING[stage]} ${
                 stage === 'upcoming' ? 'opacity-70' : ''
               }`}
             >

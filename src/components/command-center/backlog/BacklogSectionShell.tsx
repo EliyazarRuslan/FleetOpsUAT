@@ -28,7 +28,7 @@ export default function BacklogSectionShell({ id, title, subtitle, count, badges
         onClick={onToggle}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive flex w-full items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${collapsed ? '' : 'rounded-b-none border-b border-[var(--color-warm-border)]'}`}
+        className={`interactive flex w-full items-center justify-between gap-3 rounded-md px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${collapsed ? '' : 'rounded-b-none border-b border-[var(--color-warm-border)]'}`}
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           <svg className={`size-4 shrink-0 text-neutral-500 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">

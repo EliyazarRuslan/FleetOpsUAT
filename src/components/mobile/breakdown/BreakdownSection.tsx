@@ -183,7 +183,7 @@ export default function BreakdownSection({ state, errors, rules, onChange, disab
                 disabled={disabled}
                 aria-label="Pick a replacement vehicle from the pool"
                 title="Pick from Replacement Pool / Vehicle Availability"
-                className="interactive shrink-0 rounded-lg border border-neutral-200 bg-white px-3 text-lg font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                className="interactive shrink-0 rounded-md border border-neutral-200 bg-white px-3 text-lg font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
               >
                 +
               </button>

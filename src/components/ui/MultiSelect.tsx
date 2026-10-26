@@ -161,7 +161,7 @@ export default function MultiSelect({
         ref={boxRef}
         htmlFor={inputId}
         className={cn(
-          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border bg-white px-2 py-1.5 transition-colors',
+          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border bg-white px-2 py-1.5 transition-colors',
           disabled && 'cursor-not-allowed bg-[var(--color-muted-bg)]',
           open
             ? 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]'
@@ -173,7 +173,7 @@ export default function MultiSelect({
           return (
             <span
               key={v}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,white)] px-2.5 py-1 text-xs font-medium text-charcoal"
+              className="inline-flex items-center gap-1 rounded-sm border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,white)] px-2.5 py-1 text-xs font-medium text-charcoal"
             >
               {labelOf.get(v) ?? v}
               <button
@@ -233,7 +233,7 @@ export default function MultiSelect({
             ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
           }}
           className={cn(
-            'z-[80] overflow-y-auto rounded-lg bg-white p-1.5',
+            'z-[80] overflow-y-auto rounded-md bg-white p-1.5',
             'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
             'ring-1 ring-black/[0.04]',
           )}

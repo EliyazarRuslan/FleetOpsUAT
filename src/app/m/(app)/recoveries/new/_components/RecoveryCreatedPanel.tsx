@@ -64,7 +64,7 @@ export default function RecoveryCreatedPanel({
       {queued ? (
         <p
           role="status"
-          className="mt-5 w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+          className="mt-5 w-full rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
         >
           Saved on this phone — the job is created when you are back online. Track it under{' '}
           <Link href="/m/sync" className="font-medium underline">
@@ -76,7 +76,7 @@ export default function RecoveryCreatedPanel({
         !replicated && (
           <p
             role="status"
-            className="mt-5 w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+            className="mt-5 w-full rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
           >
             Job created but case sync failed — it may not appear in Recovery yet.
           </p>

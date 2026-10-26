@@ -54,7 +54,7 @@ function AllOkBar({ patch, onApply }: { patch: Record<string, string>; onApply: 
       <button
         type="button"
         onClick={() => onApply(patch)}
-        className="interactive rounded-full border border-[var(--color-primary)] bg-white px-3 py-1 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-accessible)] hover:bg-[var(--color-primary)] hover:text-[var(--color-charcoal)]"
+        className="interactive rounded-md border border-[var(--color-primary)] bg-white px-3 py-1 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-accessible)] hover:bg-[var(--color-primary)] hover:text-[var(--color-charcoal)]"
       >
         All OK
       </button>

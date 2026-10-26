@@ -102,7 +102,7 @@ function RosterTodayDialog({
           <Link
             href={ROSTER_HREF}
             onClick={onClose}
-            className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-charcoal hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            className="interactive shrink-0 rounded-md bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-charcoal hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           >
             Open Breakdown Roster
           </Link>
@@ -117,7 +117,7 @@ function RosterTodayDialog({
 function RosterTodayBody({ data, isError }: { data: RosterSlotsToday | undefined; isError: boolean }) {
   if (isError) {
     return (
-      <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+      <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
         Could not load today&apos;s roster.
       </p>
     );
@@ -142,7 +142,7 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
   const lead = slot === 1;
   return (
     <li
-      className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${
+      className={`flex items-center gap-3 rounded-md border px-3 py-2 ${
         lead
           ? 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/10'
           : 'border-[var(--color-warm-border)] bg-white'

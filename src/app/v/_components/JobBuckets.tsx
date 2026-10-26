@@ -81,7 +81,7 @@ function BucketTabs({ active, kpis }: { active: VendorBucket; kpis: VendorKpis |
 function JobList({ bucket, rows, isError }: { bucket: VendorBucket; rows: VendorJobSummary[] | undefined; isError: boolean }) {
   if (isError && !rows) {
     return (
-      <p role="alert" className="rounded-lg border border-danger/40 bg-[var(--status-danger-bg)] px-4 py-3 text-mobile-support text-[var(--status-danger-fg)]">
+      <p role="alert" className="rounded-md border border-danger/40 bg-[var(--status-danger-bg)] px-4 py-3 text-mobile-support text-[var(--status-danger-fg)]">
         Jobs could not load. Check your connection — this list refreshes when you come back to the tab.
       </p>
     );

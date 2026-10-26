@@ -21,7 +21,7 @@ export interface ExportButtonProps {
 }
 
 const TRIGGER_CLASS =
-  'interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 py-2 text-sm font-medium text-charcoal disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+  'interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-white px-4 py-2 text-sm font-medium text-charcoal disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
 
 function DownloadIcon() {
   return (
@@ -101,7 +101,7 @@ function ExportMenu({ items, label = 'Export (.xlsx)', disabled = false, title, 
         <svg className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
       </button>
       {open && (
-        <ul className="absolute right-0 top-full z-50 mt-1 w-56 rounded-lg border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
+        <ul className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
           {items.map((item) => (
             <li key={item.type}>
               <a href={exportHref(item)} download onClick={() => setOpen(false)}

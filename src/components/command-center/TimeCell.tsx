@@ -45,7 +45,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
-          ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs tabular-nums text-neutral-500'
+          ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs tabular-nums text-neutral-500'
           : 'inline-block cursor-not-allowed rounded px-1 text-xs tabular-nums text-neutral-500'}
       >
         {value || <span className="text-neutral-300">-</span>}
@@ -59,7 +59,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         type="button"
         aria-label={editFieldLabel(field)}
         className={variant === 'box'
-          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs tabular-nums hover:border-charcoal'
+          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs tabular-nums hover:border-charcoal'
           : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200'}
         onClick={() => setEditing(true)}
         title="Click to pick a time"

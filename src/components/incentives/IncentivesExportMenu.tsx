@@ -64,7 +64,7 @@ export default function IncentivesExportMenu({ items, disabled, title }: { items
         Export
       </Button>
       {open && (
-        <ul ref={panelRef} role="menu" aria-label="Export formats" className="absolute right-0 top-full z-50 mt-1 w-72 rounded-lg border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
+        <ul ref={panelRef} role="menu" aria-label="Export formats" className="absolute right-0 top-full z-50 mt-1 w-72 rounded-md border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
           {items.map((item) => (
             <li key={item.id} role="none">
               <button

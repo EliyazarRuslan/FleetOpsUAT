@@ -19,9 +19,9 @@ interface EarlyJobsSectionProps {
 function HeaderBadges({ late, closed, failed }: { late: number; closed: number; failed: boolean }) {
   return (
     <>
-      {failed && <span className="chip-danger rounded-full px-2 py-0.5 text-2xs font-semibold">Couldn&apos;t load</span>}
-      {late > 0 && <span className="chip-warning rounded-full px-2 py-0.5 text-2xs font-semibold">{late} late</span>}
-      {closed > 0 && <span className="chip-danger rounded-full px-2 py-0.5 text-2xs font-semibold">{closed} closed — Traffic decides</span>}
+      {failed && <span className="chip-danger rounded-sm px-2 py-0.5 text-2xs font-semibold">Couldn&apos;t load</span>}
+      {late > 0 && <span className="chip-warning rounded-sm px-2 py-0.5 text-2xs font-semibold">{late} late</span>}
+      {closed > 0 && <span className="chip-danger rounded-sm px-2 py-0.5 text-2xs font-semibold">{closed} closed — Traffic decides</span>}
     </>
   );
 }

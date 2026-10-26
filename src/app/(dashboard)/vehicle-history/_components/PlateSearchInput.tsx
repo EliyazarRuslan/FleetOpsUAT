@@ -132,7 +132,7 @@ export default function PlateSearchInput({
         aria-autocomplete="list"
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         className={cn(
-          'w-full rounded-lg border border-[var(--color-warm-border)] bg-white font-semibold tabular-nums text-charcoal placeholder:font-normal placeholder:text-neutral-400',
+          'w-full rounded-md border border-[var(--color-warm-border)] bg-white font-semibold tabular-nums text-charcoal placeholder:font-normal placeholder:text-neutral-400',
           'transition-shadow focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2',
           hero ? 'h-11 pl-12 pr-4 text-sm' : 'h-11 pl-10 pr-3 text-sm',
         )}
@@ -179,7 +179,7 @@ export default function PlateSearchInput({
 /** Under the box when the fleet register has no such plate (or suggestions are down). */
 function NoMatchNote({ error }: { error: boolean }) {
   return (
-    <p role="status" className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl border border-[var(--color-warm-border)] bg-white px-4 py-3 text-xs text-neutral-500">
+    <p role="status" className="absolute inset-x-0 top-full z-30 mt-2 rounded-md border border-[var(--color-warm-border)] bg-white px-4 py-3 text-xs text-neutral-500">
       {error
         ? 'Suggestions are unavailable. You can still search an exact vehicle number.'
         : <><span className="font-semibold text-charcoal">Not in fleet register.</span> Press Search to look up its history anyway.</>}

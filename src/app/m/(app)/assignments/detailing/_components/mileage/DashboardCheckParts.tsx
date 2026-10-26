@@ -53,7 +53,7 @@ export function MileageInput({
     <>
       <div
         className={cn(
-          'flex items-center rounded-xl border-2 bg-white px-4 transition-colors focus-within:border-[var(--color-primary)]',
+          'flex items-center rounded-md border-2 bg-white px-4 transition-colors focus-within:border-[var(--color-primary)]',
           showError ? 'border-[var(--color-gb-alert)]' : 'border-[var(--color-warm-border)]',
         )}
       >

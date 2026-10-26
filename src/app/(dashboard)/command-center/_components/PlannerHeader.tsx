@@ -47,7 +47,7 @@ function DateNav({ date, setDate }: { date: string; setDate: (d: string) => void
         type="date"
         value={date}
         onChange={(e) => setDate(e.target.value)}
-        className="h-9 min-w-0 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-charcoal focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="h-9 min-w-0 rounded-md border border-neutral-200 bg-white px-3 text-sm font-medium text-charcoal focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
       />
       <button type="button" onClick={() => setDate(addDaysIso(date, 1))} className={NAV_BTN} aria-label="Next day">
         <Chevron d="M8.25 4.5l7.5 7.5-7.5 7.5" />

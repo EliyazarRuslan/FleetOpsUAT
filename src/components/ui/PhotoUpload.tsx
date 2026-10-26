@@ -169,14 +169,14 @@ export default function PhotoUpload({
               type="button"
               onClick={handleUploadAll}
               disabled={upload.isPending}
-              className="min-h-[40px] flex-1 rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+              className="min-h-[40px] flex-1 rounded-md bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
             >
               {upload.isPending ? `Uploading...` : `Upload ${pending.length} photo${pending.length > 1 ? 's' : ''}`}
             </button>
             <button
               type="button"
               onClick={() => { setPending([]); if (inputRef.current) inputRef.current.value = ''; }}
-              className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50"
+              className="min-h-[40px] rounded-md border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50"
             >
               Clear
             </button>

@@ -25,7 +25,7 @@ export default function SectionJumpList({ sections }: { sections: readonly JumpT
             <a
               href={`#${s.id}`}
               onClick={() => requestSectionOpen(s.id)}
-              className="interactive flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--color-warm-border)] bg-white px-3 text-mobile-support text-charcoal"
+              className="interactive flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-mobile-support text-charcoal"
             >
               <span className="font-semibold">{s.title}</span>
               <span className="text-mobile-label text-neutral-500">· {SECTION_STATUS_TEXT[s.status]}</span>

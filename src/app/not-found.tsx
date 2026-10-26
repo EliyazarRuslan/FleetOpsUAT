@@ -15,7 +15,7 @@ export default function NotFound() {
         </p>
         <Link
           href="/command-center"
-          className="mt-6 inline-flex min-h-[40px] items-center justify-center rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="mt-6 inline-flex min-h-[40px] items-center justify-center rounded-md bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
         >
           Back to Command Center
         </Link>

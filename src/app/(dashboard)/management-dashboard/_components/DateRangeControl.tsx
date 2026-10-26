@@ -12,7 +12,7 @@ interface Props {
 }
 
 const DATE_INPUT_CLASS =
-  'h-8 rounded-lg border border-[var(--color-warm-border)] bg-white px-2 text-sm text-charcoal focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+  'h-8 rounded-md border border-[var(--color-warm-border)] bg-white px-2 text-sm text-charcoal focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
 
 /** One `<input type=date>` with its own visible label. */
 function DateField({ id, label, value, min, max, onChange }: {

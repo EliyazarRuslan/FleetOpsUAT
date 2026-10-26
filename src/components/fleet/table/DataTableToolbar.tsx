@@ -37,7 +37,7 @@ interface DataTableToolbarProps {
 }
 
 const COLUMNS_BUTTON =
-  'interactive inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+  'interactive inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
 
 /** Shared toolbar of every Fleet data tab: search · filters · count · columns · export · actions. */
 export default function DataTableToolbar({ search, filters, count, saving, exportItem, exportRows, columns, actions }: DataTableToolbarProps) {

@@ -145,7 +145,7 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
   return (
     <div
       className={cn(
-        'pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg',
+        'pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 shadow-lg',
         'transition-all duration-300',
         item.exiting ? 'toast-exit opacity-0' : 'toast-enter',
       )}

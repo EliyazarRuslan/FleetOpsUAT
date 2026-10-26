@@ -175,7 +175,7 @@ export default function VendorsSection() {
               onKeyDown={tablistKeyDown(TYPE_TABS.map((x) => x.value), activeType, setActiveType)}
               onClick={() => setActiveType(t.value)}
               className={cn(
-                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+                'rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
                 activeType === t.value
                   ? 'border-charcoal bg-charcoal text-white'
                   : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50',
@@ -304,7 +304,7 @@ export default function VendorsSection() {
   );
 }
 
-const inputCls = 'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const inputCls = 'w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
 
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (

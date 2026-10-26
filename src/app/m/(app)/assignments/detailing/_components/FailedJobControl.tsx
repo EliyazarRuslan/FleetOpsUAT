@@ -32,7 +32,7 @@ export default function FailedJobControl({ busy, failing, onFailed }: FailedJobC
     );
   }
   return (
-    <div className="chip-danger flex flex-col gap-2 rounded-lg px-3 py-3">
+    <div className="chip-danger flex flex-col gap-2 rounded-md px-3 py-3">
       <p className="text-mobile-support">
         Mark this job as FAILED? You are released from the job and the
         failure is logged permanently.
@@ -48,7 +48,7 @@ export default function FailedJobControl({ busy, failing, onFailed }: FailedJobC
         onChange={(e) => setFailReason(e.target.value)}
         placeholder="Reason — e.g. customer not around"
         disabled={failing}
-        className="min-h-12 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-mobile-body text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:outline-none"
+        className="min-h-12 w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-mobile-body text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:outline-none"
       />
       <div className="flex gap-2">
         <Button

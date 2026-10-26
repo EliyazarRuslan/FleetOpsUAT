@@ -142,7 +142,7 @@ export default function BottomNav() {
             aria-label="More destinations"
             className="animate-slide-up motion-reduce:animate-none absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-[var(--color-warm-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
           >
-            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-neutral-300" />
+            <div className="mx-auto mt-2.5 h-1 w-10 rounded-xs bg-neutral-300" />
             <p className="px-5 pt-3 pb-1 text-mobile-label font-semibold uppercase tracking-wide text-neutral-600">
               More
             </p>

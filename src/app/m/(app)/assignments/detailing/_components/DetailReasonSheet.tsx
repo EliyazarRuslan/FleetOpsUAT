@@ -77,7 +77,7 @@ export default function DetailReasonSheet({ open, count, initial, onCancel, onSa
           rows={3}
           placeholder="e.g. washed the replacement car and the customer's second vehicle"
           className={cn(
-            'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900',
+            'w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900',
             'placeholder:text-neutral-400 transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
           )}

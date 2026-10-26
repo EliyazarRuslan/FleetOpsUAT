@@ -133,7 +133,7 @@ export default function IssueVoucherSheet({
     >
       <div className="flex flex-col gap-4 px-6 py-4">
         {serverError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {serverError}
           </div>
         )}

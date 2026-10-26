@@ -84,7 +84,7 @@ function ReplacementVehicleValue({ plate, decision }: { plate: string; decision:
   if (plate) return <span className="text-xs text-neutral-700">{plate}</span>;
   if (decision === 'NEEDED') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+      <span className="inline-flex items-center gap-1 rounded-sm bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
         <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
         Yes — needed
       </span>

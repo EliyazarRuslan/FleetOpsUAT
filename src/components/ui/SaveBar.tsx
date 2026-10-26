@@ -20,7 +20,7 @@ interface SaveBarProps {
 }
 
 const FLOATING_CLS =
-  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20';
+  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-white/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20';
 const FLOATING_STYLE = { bottom: 'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))' };
 const INLINE_CLS = 'flex flex-wrap items-center gap-2';
 
@@ -93,7 +93,7 @@ function AutoSaveBar({ count, saving, error, onSave }: SaveBarProps) {
         {saving ? 'Saving…' : error || 'Auto-saving…'}
       </span>
       {error && !saving && onSave && (
-        <button type="button" onClick={onSave} className="interactive min-h-11 shrink-0 rounded-lg border border-[var(--color-warm-border)] px-3 text-xs font-semibold text-charcoal">
+        <button type="button" onClick={onSave} className="interactive min-h-11 shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 text-xs font-semibold text-charcoal">
           Retry
         </button>
       )}

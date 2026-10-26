@@ -6,7 +6,7 @@ import { DAMAGE_LABEL, SEVERITY_LABEL } from './markModel';
 
 const chip = (on: boolean) =>
   cn(
-    'interactive min-h-11 rounded-full border px-3 text-mobile-support font-semibold transition-colors motion-reduce:transition-none',
+    'interactive min-h-11 rounded-md border px-3 text-mobile-support font-semibold transition-colors motion-reduce:transition-none',
     on
       ? 'border-charcoal bg-charcoal text-white'
       : 'border-[var(--color-warm-border)] bg-white text-charcoal hover:border-[var(--color-neutral-400)]',
@@ -57,7 +57,7 @@ export function SeverityToggle({ value, onChange, labelId }: { value: Severity; 
             aria-checked={on}
             onClick={() => onChange(s)}
             className={cn(
-              'interactive flex min-h-14 flex-col items-start justify-center rounded-lg border-2 px-4 text-left transition-colors motion-reduce:transition-none',
+              'interactive flex min-h-14 flex-col items-start justify-center rounded-md border-2 px-4 text-left transition-colors motion-reduce:transition-none',
               on ? SEVERITY_ON[s] : 'border-[var(--color-warm-border)] bg-white text-charcoal',
             )}
           >
@@ -91,7 +91,7 @@ export function NoteField({ id, value, max, onChange }: { id: string; value: str
         aria-describedby={`${id}-count`}
         onChange={(e) => onChange(e.target.value.slice(0, max))}
         placeholder="e.g. 10 cm scratch below the handle"
-        className="w-full resize-none rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-mobile-body text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+        className="w-full resize-none rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2 text-mobile-body text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
       />
     </div>
   );

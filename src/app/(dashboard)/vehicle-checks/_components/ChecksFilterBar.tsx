@@ -18,7 +18,7 @@ const ROLE_CHIPS: readonly { key: ConditionRole | ''; label: string }[] = [
   ...CONDITION_ROLES.map((r) => ({ key: r, label: ROLE_LABEL[r] })),
 ];
 
-const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors';
+const CHIP = 'dashboard-control interactive inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium transition-colors';
 
 /**
  * Search band: plate + agreement are uncontrolled and apply on Search / Enter

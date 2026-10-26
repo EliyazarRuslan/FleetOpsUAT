@@ -40,7 +40,7 @@ export default function JobView({ id }: { id: string }) {
         <span aria-hidden>←</span> All jobs
       </Link>
       {job.isError && !job.data ? (
-        <p role="alert" className="rounded-lg border border-danger/40 bg-[var(--status-danger-bg)] px-4 py-3 text-mobile-support text-[var(--status-danger-fg)]">
+        <p role="alert" className="rounded-md border border-danger/40 bg-[var(--status-danger-bg)] px-4 py-3 text-mobile-support text-[var(--status-danger-fg)]">
           This job could not load. Check your connection and try again.
         </p>
       ) : job.data ? (

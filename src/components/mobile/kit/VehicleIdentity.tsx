@@ -52,7 +52,7 @@ function Plate({ plate, size, onOpen, openHint }: Pick<VehicleIdentityProps, 'pl
       onClick={onOpen}
       className={cn(
         text,
-        'interactive text-left after:absolute after:inset-0 after:rounded-lg after:content-[""]',
+        'interactive text-left after:absolute after:inset-0 after:rounded-md after:content-[""]',
         'focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-charcoal focus-visible:after:outline',
       )}
     >

@@ -34,7 +34,7 @@ export default function MarkPhotoTiles({ photos, markNumber, disabled, onRemove 
             {word && (
               <span
                 className={cn(
-                  'absolute inset-x-1 bottom-1 truncate rounded-full px-1.5 py-0.5 text-center text-3xs font-semibold',
+                  'absolute inset-x-1 bottom-1 truncate rounded-sm px-1.5 py-0.5 text-center text-3xs font-semibold',
                   word.className,
                   p.state === 'uploading' && 'animate-pulse motion-reduce:animate-none',
                 )}

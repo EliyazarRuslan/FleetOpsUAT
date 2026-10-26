@@ -39,7 +39,7 @@ export function ReadingsFields({ mileage, fuelLevel, onMileage, onFuel }: Readin
           value={fuelLevel}
           onChange={(e) => onFuel(e.target.value)}
           className={cn(
-            'min-h-12 w-full rounded-lg border border-neutral-300 bg-white px-3 text-mobile-body text-charcoal',
+            'min-h-12 w-full rounded-md border border-neutral-300 bg-white px-3 text-mobile-body text-charcoal',
             'appearance-none transition-colors motion-reduce:transition-none',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
           )}
@@ -75,7 +75,7 @@ export function ConditionChecklist({ checklist, onToggle }: { checklist: Checkli
           <label
             key={key}
             className={cn(
-              'interactive flex min-h-12 cursor-pointer select-none items-center gap-3 rounded-lg border px-3 py-2',
+              'interactive flex min-h-12 cursor-pointer select-none items-center gap-3 rounded-md border px-3 py-2',
               checklist[key]
                 ? 'border-charcoal bg-[var(--color-primary-50)]'
                 : 'border-[var(--color-warm-border)] bg-white hover:bg-[var(--color-muted-bg)]',
@@ -162,7 +162,7 @@ export function VehicleStep({ presetVehicle, presetDetailNo, vehicleNumber, vehi
 
 export function FormError({ message }: { message: string }) {
   return (
-    <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--color-danger)]">
+    <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--color-danger)]">
       {message}
     </p>
   );

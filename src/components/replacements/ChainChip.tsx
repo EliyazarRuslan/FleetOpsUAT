@@ -108,7 +108,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
         aria-expanded={open}
         aria-label={`${label} for ${root} — show cover history`}
         title={`${root} has been covered by ${hopCount} vehicles — click for the trail`}
-        className="interactive inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-xs font-semibold text-[var(--color-charcoal)] hover:bg-[var(--color-primary)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+        className="interactive inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-xs font-semibold text-[var(--color-charcoal)] hover:bg-[var(--color-primary)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
       >
         <svg className="size-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
@@ -126,7 +126,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
           open
           aria-label={`Cover history for ${root}`}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
-          className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
+          className="z-[70] m-0 rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
         >
           <p className="text-xs font-semibold text-charcoal">
             Cover history

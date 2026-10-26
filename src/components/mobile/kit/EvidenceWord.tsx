@@ -26,7 +26,7 @@ export default function EvidenceWord({ word, count, className }: EvidenceWordPro
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-mobile-label font-semibold',
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm px-2 py-0.5 text-mobile-label font-semibold',
         SEMANTIC_TONE_CLASSES[word.tone],
         className,
       )}

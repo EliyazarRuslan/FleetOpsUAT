@@ -45,7 +45,7 @@ export function CategoryGrid<T extends string>({ options, value, error, onPick }
               aria-pressed={active}
               onClick={() => onPick(opt.value)}
               className={cn(
-                'interactive flex min-h-14 items-center justify-center rounded-lg border px-4 text-mobile-body font-semibold transition-colors motion-reduce:transition-none',
+                'interactive flex min-h-14 items-center justify-center rounded-md border px-4 text-mobile-body font-semibold transition-colors motion-reduce:transition-none',
                 active
                   ? 'border-charcoal bg-[var(--color-primary-50)] text-charcoal ring-2 ring-[var(--color-primary)]'
                   : 'border-[var(--color-warm-border)] bg-white text-neutral-700 hover:border-[var(--color-primary)]',

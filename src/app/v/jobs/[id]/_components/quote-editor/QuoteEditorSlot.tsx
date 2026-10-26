@@ -45,7 +45,7 @@ export default function QuoteEditorSlot({ jobId, quotation, title, readOnly = fa
   return (
     <div className="flex flex-col gap-4">
       {quotation.status === 'REJECTED' && quotation.rejectionReason && (
-        <div className="rounded-lg border-l-4 border-primary bg-[var(--status-warning-bg)] px-4 py-3">
+        <div className="rounded-md border-l-4 border-primary bg-[var(--status-warning-bg)] px-4 py-3">
           <p className="text-mobile-label font-semibold uppercase tracking-label text-[var(--status-warning-fg)]">Goldbell asked for changes</p>
           <p className="mt-1 text-mobile-body text-charcoal">{quotation.rejectionReason}</p>
         </div>

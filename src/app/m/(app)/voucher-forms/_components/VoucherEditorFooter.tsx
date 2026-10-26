@@ -36,7 +36,7 @@ function generateReason(canGenerate: boolean, missing: readonly string[], saving
 function FooterStatus({ error, savedOffline, readOnly }: { error: string; savedOffline: boolean; readOnly: boolean }) {
   if (error) {
     return (
-      <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--color-danger)]">
+      <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--color-danger)]">
         {error}
       </p>
     );
@@ -70,7 +70,7 @@ export default function VoucherEditorFooter({
     return (
       <StickyActionBar
         status={
-          <p role="alert" className="rounded-lg border border-[var(--color-warning)]/40 bg-[var(--color-primary-50)] px-3 py-2 text-charcoal">
+          <p role="alert" className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-primary-50)] px-3 py-2 text-charcoal">
             Locked — this voucher was signed or changed on another device. Your copy can no longer be edited.
           </p>
         }

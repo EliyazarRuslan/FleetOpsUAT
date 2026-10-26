@@ -90,7 +90,7 @@ export default function DuplicateJobDialog({
             aria-checked={lane === l}
             onClick={() => setLane(l)}
             className={cn(
-              'interactive rounded-lg border px-3 py-2.5 text-left transition-colors',
+              'interactive rounded-md border px-3 py-2.5 text-left transition-colors',
               lane === l
                 ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)]'
                 : 'border-neutral-200 hover:border-[var(--color-primary)]/50',

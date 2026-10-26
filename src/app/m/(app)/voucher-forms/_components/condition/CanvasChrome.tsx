@@ -23,13 +23,13 @@ export function ZoomControls({ scale, onZoom, onReset }: ZoomControlsProps) {
         <button
           type="button"
           onClick={onReset}
-          className="interactive pointer-events-auto h-11 rounded-full border border-[var(--color-warm-border)] bg-white/95 px-3 text-mobile-label font-semibold text-charcoal shadow-[var(--shadow-raised)]"
+          className="interactive pointer-events-auto h-11 rounded-md border border-[var(--color-warm-border)] bg-white/95 px-3 text-mobile-label font-semibold text-charcoal shadow-[var(--shadow-raised)]"
         >
           Reset zoom
           <span className="ml-1 font-mono tabular-nums text-neutral-500">{scale.toFixed(1)}×</span>
         </button>
       )}
-      <div className="pointer-events-auto flex items-center overflow-hidden rounded-full border border-[var(--color-warm-border)] bg-white/95 shadow-[var(--shadow-raised)]">
+      <div className="pointer-events-auto flex items-center overflow-hidden rounded-md border border-[var(--color-warm-border)] bg-white/95 shadow-[var(--shadow-raised)]">
         <button type="button" aria-label="Zoom out" className={btn} disabled={!zoomed} onClick={() => onZoom(1 / ZOOM_STEP)}>
           <Glyph d="M5 12h14" />
         </button>
@@ -81,7 +81,7 @@ export function AddMarkButton({ view, onAdd }: { view: string; onAdd: () => void
     <button
       type="button"
       onClick={onAdd}
-      className="interactive flex min-h-11 items-center justify-center gap-2 self-start rounded-full border border-dashed border-[var(--color-neutral-400)] bg-white px-4 text-mobile-support font-semibold text-charcoal"
+      className="interactive flex min-h-11 items-center justify-center gap-2 self-start rounded-md border border-dashed border-[var(--color-neutral-400)] bg-white px-4 text-mobile-support font-semibold text-charcoal"
     >
       <Glyph d="M12 5v14M5 12h14" />
       Add mark on {view} view

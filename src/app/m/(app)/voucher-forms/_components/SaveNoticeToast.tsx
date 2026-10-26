@@ -23,7 +23,7 @@ export default function SaveNoticeToast({ message, onDismiss }: { message: strin
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border border-[var(--color-warm-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-mobile-support font-medium text-[var(--status-warning-fg)] shadow-lg"
+        className="pointer-events-auto flex max-w-md items-center gap-3 rounded-md border border-[var(--color-warm-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-mobile-support font-medium text-[var(--status-warning-fg)] shadow-lg"
       >
         <span className="flex-1">{message}</span>
         <button type="button" onClick={onDismiss} aria-label="Dismiss" className="interactive shrink-0 px-1 text-sm leading-none">

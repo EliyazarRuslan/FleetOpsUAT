@@ -138,7 +138,7 @@ export default function EmailSettingsSection() {
                 title="Mailer Status"
                 description="Current outbound transport and sender identity exposed by the server runtime."
               />
-              <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-sm shrink-0">
+              <span className="inline-flex items-center gap-2 rounded-sm border border-neutral-200 bg-white px-3 py-1.5 text-sm shrink-0">
                 <span className="text-xs font-semibold uppercase tracking-section text-neutral-400">State</span>
                 <StatusValue ok={cfg.enabled} label={cfg.enabled ? 'Enabled' : 'Disabled'} />
               </span>
@@ -197,12 +197,12 @@ export default function EmailSettingsSection() {
                 onChange={(e) => setTestTo(e.target.value)}
                 placeholder="recipient@example.com"
                 disabled={!cfg.enabled || testMutation.isPending}
-                className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:bg-neutral-50"
+                className="flex-1 rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:bg-neutral-50"
               />
               <button
                 type="submit"
                 disabled={!cfg.enabled || testMutation.isPending}
-                className="shrink-0 rounded-lg bg-charcoal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-charcoal/90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="shrink-0 rounded-md bg-charcoal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-charcoal/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {testMutation.isPending ? 'Sending…' : 'Send test email'}
               </button>

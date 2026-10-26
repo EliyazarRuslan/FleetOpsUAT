@@ -14,7 +14,7 @@ interface DateRangeBarProps {
 }
 
 const INPUT_CLASS =
-  'interactive h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-charcoal';
+  'interactive h-9 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm text-charcoal';
 
 /**
  * The one control the whole page shares. Sticky at the top of the scroll area
@@ -50,7 +50,7 @@ export default function DateRangeBar({ from, to, onChange, onResetToMonth, error
         <button
           type="button"
           onClick={onResetToMonth}
-          className="interactive h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-charcoal hover:bg-[var(--color-muted-bg)]"
+          className="interactive h-9 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-charcoal hover:bg-[var(--color-muted-bg)]"
         >
           This month
         </button>

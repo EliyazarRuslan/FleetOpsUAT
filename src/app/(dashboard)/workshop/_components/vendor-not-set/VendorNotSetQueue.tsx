@@ -91,7 +91,7 @@ export default function VendorNotSetQueue({ canAssign }: { canAssign: boolean })
           aria-pressed={open}
           aria-controls="vendor-not-set-queue"
           onClick={() => setQueue(open ? null : QUEUE_VALUE)}
-          className={`interactive inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${open ? 'border-charcoal bg-charcoal text-white' : 'border-[var(--color-warning)] bg-[var(--status-warning-bg)] text-[var(--color-warning)] hover:border-charcoal'}`}
+          className={`interactive inline-flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${open ? 'border-charcoal bg-charcoal text-white' : 'border-[var(--color-warning)] bg-[var(--status-warning-bg)] text-[var(--color-warning)] hover:border-charcoal'}`}
         >
           <span aria-hidden className={`size-1.5 rounded-full ${open ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-warning)]'}`} />
           Vendor not set ({jobs.length})

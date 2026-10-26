@@ -27,7 +27,7 @@ export default function LoadingSkeleton() {
             </div>
             <Skeleton className="h-3 w-40 rounded" />
             <Skeleton className="h-3 w-28 rounded" />
-            <Skeleton className="h-9 w-full rounded-xl mt-2" />
+            <Skeleton className="h-9 w-full rounded-md mt-2" />
           </div>
         ))}
       </div>

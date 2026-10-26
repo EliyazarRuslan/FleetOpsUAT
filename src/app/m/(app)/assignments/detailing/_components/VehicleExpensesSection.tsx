@@ -30,7 +30,7 @@ interface VehicleExpensesSectionProps {
 }
 
 const SELECT_CLASS = cn(
-  'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
+  'h-11 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
   'appearance-none transition-colors',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
 );

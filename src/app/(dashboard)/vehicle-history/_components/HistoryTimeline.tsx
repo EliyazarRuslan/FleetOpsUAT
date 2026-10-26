@@ -219,7 +219,7 @@ function PagerButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="interactive inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-semibold text-charcoal hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
+      className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-xs font-semibold text-charcoal hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
     >
       {loading && <Spinner size="sm" />}
       {label}

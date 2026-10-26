@@ -74,7 +74,7 @@ function CustomerPricing({ pricing, factors, onChange, editable, dirty, saving, 
         )}
       </div>
       {vendorChanged && (
-        <p role="status" className="mx-5 mb-3 rounded-lg border-l-2 border-[var(--color-warning)] bg-[var(--status-warning-bg)] px-3 py-2 text-sm text-[var(--color-warning)]">
+        <p role="status" className="mx-5 mb-3 rounded-md border-l-2 border-[var(--color-warning)] bg-[var(--status-warning-bg)] px-3 py-2 text-sm text-[var(--color-warning)]">
           The vendor changed this quote — set markup on the new or changed lines.
         </p>
       )}
