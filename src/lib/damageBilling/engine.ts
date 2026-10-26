@@ -249,12 +249,14 @@ function itemKind(code: string): LineKind {
   return 'MANUAL';
 }
 
+const ITEM_RATE_CODES: ReadonlySet<string> = new Set(Object.values(MISSING_ITEM_RATE_CODES));
+
 function checklistLines(c: EngineChecklist, rate: RateLookup): Priced[] {
   const out: Priced[] = [];
   if (c.cleanliness === 'DIRTY') out.push(priced('CLEANING', 'Cleaning', 1, rate(RATE_CODES.cleaning).cents));
   const seen = new Set<string>();
   for (const item of c.missingItems) {
-    const known = MISSING_ITEM_RATE_CODES[item] ?? (Object.values(MISSING_ITEM_RATE_CODES).includes(item) ? item : null);
+    const known = MISSING_ITEM_RATE_CODES[item] ?? (ITEM_RATE_CODES.has(item) ? item : null);
     const key = known ?? `?${item}`;
     if (seen.has(key)) continue;
     seen.add(key);

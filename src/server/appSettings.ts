@@ -4,6 +4,7 @@
 // scripts/add-vendor-portal.ts. While the table is absent every read returns
 // the default and writes are refused.
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { DEFAULT_GST_RATE } from '@/lib/damageBilling/engine';
 
 export const APP_SETTINGS = {
   /** Staff may still mint legacy login-less /q/<token> quotation links. */
@@ -11,6 +12,14 @@ export const APP_SETTINGS = {
 } as const satisfies Record<string, { default: boolean }>;
 
 export type BooleanSettingKey = keyof typeof APP_SETTINGS;
+
+/** Numeric settings: a stored value outside [min, max] reads as the default. */
+export const NUMBER_SETTINGS = {
+  /** GST on damage settlements (spec 2026-10-26 §2 decision 3). No editor yet — set in SQL. */
+  'damage_billing.gst_rate': { default: DEFAULT_GST_RATE, min: 0, max: 1 },
+} as const satisfies Record<string, { default: number; min: number; max: number }>;
+
+export type NumberSettingKey = keyof typeof NUMBER_SETTINGS;
 
 export class AppSettingsUnavailable extends Error {
   readonly status = 503;
@@ -33,6 +42,15 @@ export async function getBooleanSetting(key: BooleanSettingKey): Promise<boolean
   if (raw === 'true') return true;
   if (raw === 'false') return false;
   return fallback;
+}
+
+export async function getNumberSetting(key: NumberSettingKey): Promise<number> {
+  const { default: fallback, min, max } = NUMBER_SETTINGS[key];
+  const pool = await getReadPool();
+  const r = await pool.request().input('key', sql.NVarChar(100), key).query(READ_SQL);
+  const raw = (r.recordset as { value?: unknown }[] | undefined)?.[0]?.value;
+  const n = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : Number.NaN;
+  return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
 }
 
 const WRITE_SQL = `

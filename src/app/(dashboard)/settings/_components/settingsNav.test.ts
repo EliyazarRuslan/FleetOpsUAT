@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SETTINGS_NAV, matchesSettingsQuery } from './settingsNav';
 
 const item = (id: string) => SETTINGS_NAV.find((i) => i.id === id)!;
@@ -22,5 +22,17 @@ describe('matchesSettingsQuery', () => {
   });
   it('gives every section at least three keywords', () => {
     for (const nav of SETTINGS_NAV) expect(nav.keywords.length, nav.id).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('damage rate card entry', () => {
+  it.each([['true', true], ['', false]])('NEXT_PUBLIC_DAMAGE_BILLING_ENABLED=%j → listed %s (super_admin)', async (flag, listed) => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_DAMAGE_BILLING_ENABLED', flag);
+    const { SETTINGS_NAV: nav } = await import('./settingsNav');
+    const entry = nav.find((i) => i.id === 'damage-rates');
+    expect(Boolean(entry)).toBe(listed);
+    if (entry) expect(entry).toMatchObject({ role: 'super_admin', group: 'operations' });
+    vi.unstubAllEnvs();
   });
 });

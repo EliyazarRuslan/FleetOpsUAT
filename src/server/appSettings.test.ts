@@ -17,7 +17,7 @@ vi.mock('@/lib/db', () => {
   };
 });
 
-import { AppSettingsUnavailable, getBooleanSetting, setBooleanSetting } from './appSettings';
+import { AppSettingsUnavailable, getBooleanSetting, getNumberSetting, setBooleanSetting } from './appSettings';
 
 beforeEach(() => { m.read.mockReset(); m.write.mockReset(); m.inputs = []; });
 
@@ -49,4 +49,19 @@ describe('setBooleanSetting', () => {
     m.write.mockResolvedValue({ recordset: [{ ok: 0 }] });
     await expect(setBooleanSetting('quotation.legacy_link_enabled', true, 7)).rejects.toBeInstanceOf(AppSettingsUnavailable);
   });
+});
+
+describe('getNumberSetting', () => {
+  it('reads the stored JSON number', async () => {
+    m.read.mockResolvedValue({ recordset: [{ value: '0.08' }] });
+    expect(await getNumberSetting('damage_billing.gst_rate')).toBe(0.08);
+    expect(m.inputs[0]).toEqual({ key: 'damage_billing.gst_rate' });
+  });
+  it.each([[[]], [[{ value: null }]], [[{ value: 'abc' }]], [[{ value: '1.5' }]], [[{ value: '-0.1' }]]])(
+    'missing / table absent / out of range %j → default 0.09',
+    async (recordset) => {
+      m.read.mockResolvedValue({ recordset });
+      expect(await getNumberSetting('damage_billing.gst_rate')).toBe(0.09);
+    },
+  );
 });
