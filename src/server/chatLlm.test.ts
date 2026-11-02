@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const tools = vi.hoisted(() => {
+  const fast = { name: 'get_fleet_summary', description: 'synthetic', input_schema: { type: 'object' as const, properties: {} } };
+  const sql = { name: 'query_database', description: 'synthetic', input_schema: { type: 'object' as const, properties: {} } };
+  return { fast, sql, available: { fn: (): unknown[] => [fast, sql] } };
+});
+
 vi.mock('@/server/chatTools', () => ({
-  CHAT_TOOLS: [{ name: 'get_fleet_summary', description: 'synthetic', input_schema: { type: 'object', properties: {} } }],
+  CHAT_TOOLS: [tools.fast, tools.sql],
+  availableChatTools: () => tools.available.fn(),
   runChatTool: vi.fn(async () => '{}'),
 }));
 
@@ -102,6 +109,28 @@ describe('runAssistantChat request shape', () => {
     expect((err as Error).message).toBe('AI provider "Synthetic GPT" cannot be used: the configured AI provider\'s endpoint is not approved.');
     expect((err as Error).message).not.toMatch(/evil\.example\.org|FLEETOPS/);
     expect(captured).toHaveLength(0);
+  });
+});
+
+describe('tool list honours the SQL kill switch', () => {
+  afterEach(() => {
+    tools.available.fn = () => [tools.fast, tools.sql];
+  });
+
+  it('OpenAI-style requests offer only availableChatTools()', async () => {
+    tools.available.fn = () => [tools.fast];
+    stubFetch(() => json(completion));
+    await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'hi' }] }, target());
+    const names = (captured[0].body.tools as { function: { name: string } }[]).map((t) => t.function.name);
+    expect(names).toEqual(['get_fleet_summary']);
+  });
+
+  it('Anthropic requests offer only availableChatTools()', async () => {
+    tools.available.fn = () => [tools.fast];
+    stubFetch(() => json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+    await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'hi' }] }, target({ type: 'anthropic', endpoint: 'https://api.anthropic.com' }));
+    const names = (captured[0].body.tools as { name: string }[]).map((t) => t.name);
+    expect(names).toEqual(['get_fleet_summary']);
   });
 });
 

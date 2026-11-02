@@ -19,6 +19,28 @@ These are defence in depth. Only a database principal that **cannot read** the s
 tables closes the gap structurally, including for views, synonyms and collation tricks
 that nobody has thought of yet.
 
+## Kill switch until this is applied (implemented)
+
+`FLEETOPS_ASSISTANT_SQL_TOOL` controls the model-driven SQL tools
+(`list_tables`, `describe_table`, `query_database`). It accepts `on` or `off`:
+
+- **Unset or `on`:** current behaviour; the tools are offered to the model.
+- **`off`:** the tools are removed from the tool list sent to the model. The system prompt
+  stops describing them. Any call returns "disabled by administrator". The fixed fast-path
+  tools (`get_detailing_jobs`, `get_open_breakdowns`, `get_fleet_summary`, `lookup_vehicle`)
+  keep working.
+- **Any other value:** treated as `off`, with a warning in the log.
+
+**Recommendation:** set `FLEETOPS_ASSISTANT_SQL_TOOL=off` in production, on both PM2 processes
+and IIS, until the dedicated login below is applied. Only then switch the tools back on. The
+code-level guards stay in place whichever way the switch is set:
+
+- statement and keyword checks, including catalog, DMV, metadata functions and
+  `FOR JSON` / `FOR XML`;
+- the sensitive-table deny list;
+- the non-ASCII and identifier checks;
+- the result filter.
+
 ## Tables with credential or secret columns (found in the codebase)
 
 | Table | Sensitive columns | Source |

@@ -85,7 +85,12 @@ vi.mock('@/server/db', () => ({ db: m.prisma, getDb: () => m.prisma }));
 vi.mock('@/server/utilization', () => ({ buildUtilizationReport: vi.fn(async () => ({ rows: [] })) }));
 vi.mock('@/lib/fleet-stats', () => ({ fetchGbcrFleetSummary: vi.fn(async () => ({})) }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, resetIn: 0 })) }));
-vi.mock('@/server/chatTools', () => ({ CHAT_TOOLS: [], runChatTool: vi.fn(async () => ({})) }));
+vi.mock('@/server/chatTools', () => ({
+  CHAT_TOOLS: [],
+  availableChatTools: () => [],
+  assistantSqlToolEnabled: () => true,
+  runChatTool: vi.fn(async () => ({})),
+}));
 // Authenticated pass-cases would otherwise call the live LLM (Anthropic or
 // OpenAI fallback) and time out / spend tokens when a key is in local env.
 vi.mock('@/server/ai/providerResolver', () => ({

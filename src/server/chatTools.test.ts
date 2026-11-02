@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => {
   /** Tool queries (what the model asked for). */
@@ -22,7 +22,14 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('@/server/db', () => ({ db: {} }));
 
-import { AI_TOOL_DENIED_TABLES, resetSensitiveTableCache, runChatTool, STATIC_SENSITIVE_TABLES } from './chatTools';
+import {
+  AI_TOOL_DENIED_TABLES,
+  assistantSqlToolEnabled,
+  availableChatTools,
+  resetSensitiveTableCache,
+  runChatTool,
+  STATIC_SENSITIVE_TABLES,
+} from './chatTools';
 
 async function run(name: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
   return JSON.parse(await runChatTool(name, input)) as Record<string, unknown>;
@@ -33,7 +40,9 @@ beforeEach(() => {
   m.lookup.mockReset().mockResolvedValue({ recordset: [] });
   m.getReadPool.mockClear();
   resetSensitiveTableCache();
+  vi.stubEnv('FLEETOPS_ASSISTANT_SQL_TOOL', 'on');
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe('list_tables', () => {
   it('omits all fc_ai_* secret/config tables, in any case', async () => {
@@ -304,5 +313,109 @@ describe('sensitive-table deny list', () => {
     });
     const r = await run('list_tables', {});
     expect(r.tables).toEqual(['fc_fleet_listing', 'fc_cce_users']);
+  });
+});
+
+describe('round-3: catalog / statistics / metadata functions', () => {
+  it.each([
+    ['stats histogram with concatenated OBJECT_ID', "SELECT h.range_hi_key FROM sys.dm_db_stats_histogram(OBJECT_ID(N'dbo.fc_runner_t'+N'okens'), 1) h"],
+    ['bracketed sys schema', "SELECT * FROM [sys].[dm_db_stats_histogram](OBJECT_ID('x'), 1)"],
+    ['spaced sys schema', 'SELECT * FROM sys . dm_db_stats_histogram(1, 1)'],
+    ['quoted sys schema', 'SELECT * FROM "sys"."objects"'],
+    ['sys catalog view', 'SELECT name FROM sys.tables'],
+    ['dm_ function without schema', 'SELECT * FROM dm_db_stats_properties(1, 1)'],
+    ['fn_ function', "SELECT * FROM fn_dblog(NULL, NULL)"],
+    ['OBJECT_ID alone', "SELECT OBJECT_ID('fc_runner_' + 'tokens') AS x"],
+    ['OBJECT_NAME', 'SELECT OBJECT_NAME(1) AS x'],
+    ['OBJECT_DEFINITION', 'SELECT OBJECT_DEFINITION(1) AS x'],
+    ['STATS_DATE', 'SELECT STATS_DATE(1, 1) AS x'],
+    ['STATS keyword', 'SELECT * FROM x WITH (STATS)'],
+    ['DB_NAME', 'SELECT DB_NAME() AS d'],
+    ['DB_ID', 'SELECT DB_ID() AS d'],
+    ['COL_NAME', 'SELECT COL_NAME(1, 1) AS c'],
+    ['COL_LENGTH', "SELECT COL_LENGTH('t', 'c') AS c"],
+    ['INDEX_COL', "SELECT INDEX_COL('t', 1, 1) AS c"],
+    ['INDEXPROPERTY', "SELECT INDEXPROPERTY(1, 'i', 'IsUnique') AS c"],
+    ['OBJECTPROPERTYEX', "SELECT OBJECTPROPERTYEX(1, 'BaseType') AS c"],
+    ['COLUMNPROPERTY', "SELECT COLUMNPROPERTY(1, 'c', 'Precision') AS c"],
+    ['TYPEPROPERTY', "SELECT TYPEPROPERTY('int', 'Precision') AS c"],
+  ])('blocks %s before running anything', async (_label, sqlText) => {
+    const r = await run('query_database', { sql: sqlText });
+    expect(r.error).toBeDefined();
+    expect(m.query).not.toHaveBeenCalled();
+  });
+
+  it('keeps INFORMATION_SCHEMA queries working for discovery', async () => {
+    m.query.mockResolvedValue({ recordset: [{ TABLE_NAME: 'fc_fleet_listing' }] });
+    const r = await run('query_database', { sql: "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME LIKE 'fc[_]fleet%'" });
+    expect(r.error).toBeUndefined();
+    expect(m.query).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('round-3: control characters inside identifiers', () => {
+  it.each([
+    ['tab inside brackets', 'SELECT * FROM [mobile_us\tters]'],
+    ['newline inside brackets', 'SELECT * FROM [mobile_\nusers]'],
+    ['CR inside quoted identifier', 'SELECT * FROM "mobile_\rusers"'],
+  ])('rejects %s without running it', async (_label, sqlText) => {
+    const r = await run('query_database', { sql: sqlText });
+    expect(r.error).toBeDefined();
+    expect(m.query).not.toHaveBeenCalled();
+  });
+
+  it('runs the deny check again with whitespace removed inside brackets/quotes', async () => {
+    const r = await run('query_database', { sql: 'SELECT * FROM [mobile_ users]' });
+    expect(String(r.error)).toMatch(/not available/i);
+    expect(m.query).not.toHaveBeenCalled();
+  });
+
+  it('still allows ordinary spaced SQL and spaced literals', async () => {
+    m.query.mockResolvedValue({ recordset: [{ n: 1 }] });
+    const r = await run('query_database', { sql: "SELECT TOP 5\n  vehicle_no\tFROM fc_fleet_listing WHERE customer_name = 'Synthetic  Pte Ltd'" });
+    expect(r.error).toBeUndefined();
+  });
+});
+
+describe('round-3: FLEETOPS_ASSISTANT_SQL_TOOL kill switch', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('defaults to on: SQL tools offered and runnable', async () => {
+    vi.stubEnv('FLEETOPS_ASSISTANT_SQL_TOOL', '');
+    expect(assistantSqlToolEnabled()).toBe(true);
+    expect(availableChatTools().map((t) => t.name)).toEqual(expect.arrayContaining(['list_tables', 'describe_table', 'query_database']));
+    m.query.mockResolvedValue({ recordset: [{ n: 1 }] });
+    expect((await run('query_database', { sql: 'SELECT 1 AS n' })).error).toBeUndefined();
+  });
+
+  it('off: SQL tools are not offered and calls return "disabled by administrator"', async () => {
+    vi.stubEnv('FLEETOPS_ASSISTANT_SQL_TOOL', 'off');
+    expect(assistantSqlToolEnabled()).toBe(false);
+    const names = availableChatTools().map((t) => t.name);
+    expect(names).not.toEqual(expect.arrayContaining(['list_tables']));
+    expect(names).not.toContain('describe_table');
+    expect(names).not.toContain('query_database');
+    expect(names).toEqual(['get_detailing_jobs', 'get_open_breakdowns', 'get_fleet_summary', 'lookup_vehicle']);
+    for (const [tool, input] of [['query_database', { sql: 'SELECT 1 AS n' }], ['list_tables', {}], ['describe_table', { table: 'fc_fleet_listing' }]] as const) {
+      const r = await run(tool, input);
+      expect(String(r.error)).toMatch(/disabled by administrator/i);
+    }
+    expect(m.getReadPool).not.toHaveBeenCalled();
+  });
+
+  it('off: fast-path tools keep working', async () => {
+    vi.stubEnv('FLEETOPS_ASSISTANT_SQL_TOOL', 'off');
+    m.query.mockResolvedValue({ recordset: [] });
+    const r = await run('get_detailing_jobs', { date: '2026-11-02' });
+    expect(r).toMatchObject({ date: '2026-11-02', count: 0 });
+  });
+
+  it('any value other than on/off fails closed (off) with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubEnv('FLEETOPS_ASSISTANT_SQL_TOOL', 'maybe');
+    expect(assistantSqlToolEnabled()).toBe(false);
+    vi.stubEnv('FLEETOPS_ASSISTANT_SQL_TOOL', ' ON ');
+    expect(assistantSqlToolEnabled()).toBe(true);
+    warn.mockRestore();
   });
 });

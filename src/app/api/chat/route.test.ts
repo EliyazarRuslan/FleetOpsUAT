@@ -25,6 +25,32 @@ vi.mock('@/lib/auth', () => ({ getUserFromRequest: m.getUserFromRequest, AuthErr
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, resetIn: 0 })) }));
 vi.mock('@/server/ai/providerResolver', () => ({ resolveAiTarget: m.resolveAiTarget }));
 vi.mock('@/server/chatLlm', () => ({ AiProviderCallError: m.AiProviderCallError, runAssistantChat: m.runAssistantChat }));
+const sqlTool = vi.hoisted(() => ({ enabled: true }));
+vi.mock('@/server/chatTools', () => ({ assistantSqlToolEnabled: () => sqlTool.enabled }));
+
+describe('system prompt and the SQL kill switch', () => {
+  beforeEach(() => {
+    m.getUserFromRequest.mockResolvedValue({ userId: 7, email: 'u@example.com', role: 'driver' });
+    m.resolveAiTarget.mockResolvedValue({ kind: 'ok', target: { source: 'env' } });
+    m.runAssistantChat.mockResolvedValue({ reply: 'ok', usage: { input_tokens: 1, output_tokens: 1 } });
+  });
+
+  it('mentions the SQL tools when they are on', async () => {
+    sqlTool.enabled = true;
+    await post();
+    const system = m.runAssistantChat.mock.calls.at(-1)?.[0].system as string;
+    expect(system).toContain('query_database');
+  });
+
+  it('does not mention the SQL tools when they are off', async () => {
+    sqlTool.enabled = false;
+    await post();
+    const system = m.runAssistantChat.mock.calls.at(-1)?.[0].system as string;
+    expect(system).not.toMatch(/query_database|list_tables|describe_table/);
+    expect(system).toContain('get_detailing_jobs');
+    sqlTool.enabled = true;
+  });
+});
 
 import { POST } from './route';
 

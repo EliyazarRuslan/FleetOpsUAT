@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type OpenAI from 'openai';
-import { CHAT_TOOLS, runChatTool } from '@/server/chatTools';
+import { availableChatTools, runChatTool } from '@/server/chatTools';
 import { anthropicClient, openaiClient, tokenLimit } from '@/server/ai/providerClients';
 import { inspectProviderError } from '@/server/ai/providerErrors';
 import { envTarget } from '@/server/ai/providerResolver';
@@ -62,7 +62,7 @@ function wrapProviderError(err: unknown, target: AiTarget): AiProviderCallError 
 }
 
 function openaiTools(): OpenAI.Chat.ChatCompletionTool[] {
-  return CHAT_TOOLS.map((t) => ({
+  return availableChatTools().map((t) => ({
     type: 'function',
     function: {
       name: t.name,
@@ -157,8 +157,9 @@ async function runAnthropicAssistant(
 ): Promise<{ reply: string; usage: Usage }> {
   const client = anthropicClient(target);
   const convo: Anthropic.MessageParam[] = args.messages.map((m) => ({ role: m.role, content: m.content }));
+  const tools = availableChatTools();
   const request = () =>
-    client.messages.create({ model: target.model, max_tokens: TOOL_MAX_TOKENS, system: args.system, tools: CHAT_TOOLS, messages: convo });
+    client.messages.create({ model: target.model, max_tokens: TOOL_MAX_TOKENS, system: args.system, tools, messages: convo });
 
   let response = await request();
   let totalIn = response.usage.input_tokens;

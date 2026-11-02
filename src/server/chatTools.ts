@@ -74,6 +74,31 @@ export const CHAT_TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+/* Kill switch for the model-driven SQL tools (list_tables / describe_table /
+ * query_database). FLEETOPS_ASSISTANT_SQL_TOOL = on | off; unset means on.
+ * Any other value fails closed (off). The fast-path tools are unaffected. */
+const SQL_TOOL_ENV = 'FLEETOPS_ASSISTANT_SQL_TOOL';
+const SQL_TOOL_NAMES = new Set(['list_tables', 'describe_table', 'query_database']);
+const SQL_TOOLS_DISABLED =
+  'Database exploration tools are disabled by administrator. Answer with the fast-path tools only, or say the data is not available.';
+let warnedBadSqlToolValue = false;
+
+export function assistantSqlToolEnabled(): boolean {
+  const raw = (process.env[SQL_TOOL_ENV] ?? '').trim().toLowerCase();
+  if (raw === '' || raw === 'on') return true;
+  if (raw === 'off') return false;
+  if (!warnedBadSqlToolValue) {
+    warnedBadSqlToolValue = true;
+    console.warn(`[chat tool] ${SQL_TOOL_ENV} must be "on" or "off"; treating it as off.`);
+  }
+  return false;
+}
+
+/** The tools to offer the model right now (SQL tools omitted when switched off). */
+export function availableChatTools(): Anthropic.Tool[] {
+  return assistantSqlToolEnabled() ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !SQL_TOOL_NAMES.has(t.name));
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function getDetailingJobs(date: string): Promise<unknown> {
@@ -217,8 +242,22 @@ async function describeTable(table: string): Promise<unknown> {
 // FOR JSON / FOR XML / OPENJSON / OPENXML are blocked: they wrap whole rows into
 // one cell, which defeats the column-name result filter below.
 const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|openxml|openjson|backup|restore|shutdown|dbcc|bulk)\b|\bfor\s+(json|xml)\b|\bxp_|\bsp_(?!helptext)/i;
+// Catalog / DMV / metadata functions are blocked too: e.g. the statistics
+// histogram (sys.dm_db_stats_histogram + OBJECT_ID('…'+'…')) leaks indexed
+// values of denied tables without naming them. INFORMATION_SCHEMA stays allowed.
+const METADATA_SQL = /\bsys\b\s*\.|\[sys\]|"sys"|\bdm_\w+|\bfn_\w+|\bobject_(id|name|schema_name|definition)\b|\bstats(_date)?\b|\bdb_(name|id)\b|\bcol_(name|length)\b|\bindex_col\b|\bindexproperty\b|\bobjectproperty(ex)?\b|\bcolumnproperty\b|\btypeproperty\b/i;
 const SENSITIVE_SQL = /(password|pin_hash|token|secret|jwt|api_key|client_secret|ciphertext|key_hint|key_kid)/i;
 const MAX_QUERY_ROWS = 100;
+
+const QUOTED_IDENTIFIER_RE = /\[[^\]]*\]|"[^"]*"/g;
+
+function hasControlCharInIdentifier(text: string): boolean {
+  return (text.match(QUOTED_IDENTIFIER_RE) ?? []).some((ident) => /[\x00-\x1F\x7F]/.test(ident));
+}
+
+function compactIdentifiers(text: string): string {
+  return text.replace(QUOTED_IDENTIFIER_RE, (ident) => ident.replace(/[\s\x00-\x1F\x7F]/g, ''));
+}
 
 async function queryDatabase(rawSql: string): Promise<unknown> {
   // Strip comments so keywords can't hide inside them, then normalise.
@@ -228,6 +267,8 @@ async function queryDatabase(rawSql: string): Promise<unknown> {
   if (!/^select\b/i.test(cleaned)) return { error: 'SELECT statements only' };
   if (NON_ASCII_SQL.test(cleaned)) return { error: NON_ASCII_ERROR };
   if (FORBIDDEN_SQL.test(cleaned)) return { error: 'Query contains a forbidden keyword — read-only SELECTs only' };
+  if (METADATA_SQL.test(cleaned)) return { error: 'System catalog, statistics and metadata functions are blocked — use list_tables / describe_table' };
+  if (hasControlCharInIdentifier(cleaned)) return { error: 'Tabs or line breaks inside [bracketed] or "quoted" identifiers are not allowed' };
   // Checked on `cleaned` — the exact text that runs — so comment-split names collapse first.
   if (DENIED_TABLE_SQL.test(cleaned)) return { error: TABLE_UNAVAILABLE };
   // Table-level deny: positional renaming (`t(a,b,c)`) defeats any column filter.
@@ -235,6 +276,12 @@ async function queryDatabase(rawSql: string): Promise<unknown> {
   if (findSensitiveTable(cleaned, new Set<string>(STATIC_SENSITIVE_TABLES))) return { error: TABLE_UNAVAILABLE };
   if (SENSITIVE_SQL.test(cleaned)) return { error: 'Credential/security columns are blocked' };
   if (findSensitiveTable(cleaned, await sensitiveTables())) return { error: TABLE_UNAVAILABLE };
+  // Second pass with whitespace/control characters removed inside identifiers,
+  // so `[mobile_ users]`-style tricks cannot dodge the name match.
+  const compact = compactIdentifiers(cleaned);
+  if (DENIED_TABLE_SQL.test(compact) || findSensitiveTable(compact, await sensitiveTables())) {
+    return { error: TABLE_UNAVAILABLE };
+  }
 
   const pool = await getReadPool();
   const result = await pool.request().query(cleaned);
@@ -290,6 +337,9 @@ function filterSensitiveResult(rows: Record<string, unknown>[]): { rows: Record<
 
 export async function runChatTool(name: string, input: Record<string, unknown>): Promise<string> {
   try {
+    if (SQL_TOOL_NAMES.has(name) && !assistantSqlToolEnabled()) {
+      return JSON.stringify({ error: SQL_TOOLS_DISABLED });
+    }
     let result: unknown;
     switch (name) {
       case 'get_detailing_jobs':
