@@ -22,8 +22,9 @@ describe('TopBar', () => {
   it('renders breadcrumb, search, live pill, assistant, theme and account', () => {
     render(<OverlayProvider><TopBar user={user} /><OverlayProbe /></OverlayProvider>);
     expect(screen.getByText('Fleet')).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Search pages' })).toBeTruthy();
-    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Search pages and records' })).toBeTruthy();
+    // Two polite regions: the live pill and the search results announcer.
+    expect(screen.getAllByRole('status').some((el) => el.hasAttribute('data-status'))).toBe(true);
     expect(screen.getByRole('button', { name: 'Ask FleetOps Assistant' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Theme:/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
