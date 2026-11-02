@@ -1,0 +1,76 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Dark mode only works if dashboard UI routes colour through flipping tokens.
+ * These scans keep the codemods from regressing. Scope: the authenticated
+ * dashboard (src/app/(dashboard), src/components) minus the light-only field
+ * surfaces (src/components/mobile, src/components/runner). See DESIGN_SYSTEM.md
+ * §2 "Dark mode".
+ */
+const ROOTS = ['src/app/(dashboard)', 'src/components'];
+const EXCLUDED = ['src/components/mobile', 'src/components/runner'];
+
+function sourceFiles(dir: string): string[] {
+  if (EXCLUDED.includes(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(full);
+    return /\.tsx?$/.test(entry.name) ? [full] : [];
+  });
+}
+
+const FILES = ROOTS.flatMap(sourceFiles).map((file) => ({ file: relative('.', file), src: readFileSync(file, 'utf8') }));
+
+function offenders(pattern: RegExp, allow: (file: string, match: string) => boolean = () => false): string[] {
+  return FILES.flatMap(({ file, src }) =>
+    [...src.matchAll(pattern)].filter((m) => !allow(file, m[0])).map((m) => `${file}: ${m[0]}`),
+  );
+}
+
+// Utility prefix guard: a class token starts at a quote, whitespace, backtick or `:` (variant).
+const START = String.raw`(?<![\w\[/-])(?:[\w-]+:)*`;
+const END = String.raw`(?![\w-])`;
+
+describe('dark-mode source guards (dashboard scope)', () => {
+  it('scans a meaningful number of files', () => {
+    expect(FILES.length).toBeGreaterThan(500);
+  });
+
+  it('text uses text-ink, not the charcoal surface token', () => {
+    // The photo-lightbox button sits on a fixed-white circle over a photo.
+    const allow = (file: string) => file.endsWith('vehicle-history/_components/PhotoLightbox.tsx');
+    expect(offenders(new RegExp(`${START}text-(?:charcoal|\\[var\\(--color-charcoal\\)\\]|neutral-(?:800|900))(?:/\\d+)?${END}`, 'g'), allow)).toEqual([]);
+  });
+
+  it('interactive borders/rings/outlines on charcoal use ink', () => {
+    expect(offenders(new RegExp(`(?<![\\w\\[/-])(?:[\\w-]+:)+(?:border|ring|outline)-charcoal(?:/\\d+)?${END}`, 'g'))).toEqual([]);
+  });
+
+  it('surfaces use bg-surface-raised, not opaque bg-white', () => {
+    // bg-white/NN translucency on charcoal/colour fills is allowed; always-white
+    // surfaces (switch knobs, signature pad) use bg-[var(--color-white)].
+    expect(offenders(new RegExp(`${START}bg-white(?!/)${END}`, 'g'))).toEqual([]);
+  });
+
+  it('light translucent white overlays use bg-surface-raised/NN', () => {
+    const allow = (file: string) => file.endsWith('vehicle-history/_components/PhotoLightbox.tsx');
+    expect(offenders(new RegExp(`${START}bg-white/(?:[5-9]\\d)${END}`, 'g'), allow)).toEqual([]);
+  });
+
+  const HUES = 'red|rose|amber|yellow|orange|emerald|green|sky|blue';
+  it('status pastel fills go through --status-*-bg/-border', () => {
+    expect(offenders(new RegExp(`${START}bg-(?:${HUES})-(?:50|100|200)(?:/\\d+)?${END}`, 'g'))).toEqual([]);
+  });
+  it('status text goes through --status-*-fg', () => {
+    expect(offenders(new RegExp(`${START}text-(?:(?:${HUES})-(?:500|600|700|800|900)|danger|warning|success|\\[var\\(--color-(?:danger|warning|success|gb-alert|gb-ok)\\)\\])(?:/\\d+)?${END}`, 'g'))).toEqual([]);
+  });
+  it('status borders go through --status-*-border', () => {
+    expect(offenders(new RegExp(`${START}(?:border(?:-[trblxy])?|divide|outline)-(?:${HUES})-(?:100|200|300|400)(?:/\\d+)?${END}`, 'g'))).toEqual([]);
+  });
+
+  it('no hardcoded hex colours in Tailwind arbitrary classes', () => {
+    expect(offenders(new RegExp(`${START}[a-z-]+-\\[#[0-9A-Fa-f]{3,8}\\]`, 'g'))).toEqual([]);
+  });
+});

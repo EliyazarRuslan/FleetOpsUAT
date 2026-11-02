@@ -68,7 +68,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
       <button
         type="button"
         aria-label={`Edit ${field}`}
-        // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is the default-state color; on hover text shifts to amber-900 paired with bg-amber-50
+        // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is the default-state color; on hover text shifts to the --status-warning fg/bg pair
         className="interactive w-full min-h-[1.2rem] cursor-pointer rounded px-1 py-0.5 text-left text-xs text-neutral-700 hover:text-[var(--status-warning-fg)] whitespace-pre-wrap break-words transition-colors hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]"
         onClick={() => {
           setDraft(value);

@@ -109,7 +109,7 @@ export default function CreateQuotationForm({ onClose, onCreated }: { onClose: (
                 <p className="mt-1 py-2 text-sm font-bold text-neutral-700">{formatCurrency(item.quantity * item.unit_price)}</p>
               </div>
               <div className="col-span-1 flex items-end justify-center">
-                {/* react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-500 is default state; on hover text shifts to red-700 paired with bg-red-50 */}
+                {/* react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-500 is default state; on hover text shifts to the --status-danger fg/bg pair */}
                 <button type="button" onClick={() => removeItem(i)} disabled={items.length <= 1}
                   aria-label={`Remove line item ${i + 1}`}
                   className="p-2 rounded-lg text-neutral-500 hover:text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed">

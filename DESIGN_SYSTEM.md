@@ -3,7 +3,7 @@
 The visual + interaction standard for FleetOps. Binding for designers, developers, and AI
 agents. Source of truth for tokens: `src/app/globals.css`. Reject template UI; build with intent.
 
-_Last updated: 2026-10-23_
+_Last updated: 2026-11-02_
 
 ## 1. Design Direction
 
@@ -25,14 +25,15 @@ All defined as CSS variables in `globals.css`. **Never hardcode hex** — refere
 | `--color-primary-50` | `#FAF7F4` | pill / badge background |
 | `--color-primary-100` | `#FDEBC2` | subtle gold fill |
 | `--color-primary-accessible` | `#684300` | gold text/icon on light bg (≥7:1) |
-| `--color-charcoal` | `#1C1C1E` | headings, sidebar, dark bands |
+| `--color-ink` | `#1C1C1E` | heading/body **text** (`text-ink`) — flips light in dark mode |
+| `--color-charcoal` | `#1C1C1E` | dark **surfaces**: sidebar, `bg-charcoal` tiles, dark bands, TV mode |
 | `--color-cream` / `--color-surface` | `#F5F0EB` | page background |
 | `--color-surface-raised` | `#FFFFFF` | cards |
 | `--color-warm-border` | `#E8E0D8` | borders, dividers |
 | `--color-muted-bg` | `#FCFAF7` | card hover, alt row |
 | `--color-success` | `#15803D` | ok / completed |
 | `--color-warning` | `#92400E` | caution / pending |
-| `--color-danger` | `#DC2626` | alert / overdue / reject |
+| `--color-danger` | `#DC2626` | alert / overdue / reject (fills only; text uses `--status-danger-fg`) |
 
 Neutrals `--color-neutral-50…900` blend warm (cream/border) into cool slate for body text.
 A parallel `--color-gb-*` brand set mirrors these for the marketing/brand layer.
@@ -40,6 +41,27 @@ A parallel `--color-gb-*` brand set mirrors these for the marketing/brand layer.
 Caption/body neutrals use `--color-neutral-500` (`#404E63`) and `--color-neutral-600`
 (`#39465A`). Together with accessible gold, these meet ≥7:1 on white, cream, muted and
 subtle gold surfaces. Legacy muted-text aliases follow the same caption color.
+
+### Text vs surface: `text-ink`, never `text-charcoal`
+
+`--color-ink` is text; `--color-charcoal` is a surface. They share a value in light mode,
+but in dark mode ink turns light while charcoal surfaces stay dark. In dashboard code use
+`text-ink` (and `border-ink` / `ring-ink` / `outline-ink` for hover/focus states). Keep
+`text-charcoal` only on a surface that never flips: an opaque gold/amber fill or the white
+photo-lightbox button. `text-neutral-800/900` are banned for the same reason.
+`bg-surface-raised` replaces `bg-white`; translucent light overlays use
+`bg-surface-raised/NN`; `bg-white/10–20` stays for overlays on charcoal or colour fills.
+Something that must stay white in every mode (switch knobs, the signature pad) uses
+`bg-[var(--color-white)]`.
+
+### Status colours go through `--status-*`
+
+Status tints and status text never use raw Tailwind hues. Use
+`bg-[var(--status-{tone}-bg)]`, `text-[var(--status-{tone}-fg)]` and
+`border-[var(--status-{tone}-border)]` (tone: success / warning / danger / info; also
+violet / indigo / teal for fg+bg). Hue meaning is fixed: red → danger, amber/yellow/orange →
+warning, emerald/green → success, sky/blue → info. Saturated fills (`bg-red-500` dots, solid
+buttons) and focus rings may stay raw.
 
 ### When to use gold
 Primary CTA, the active nav item, key metric highlights, the dark band accent bar. **Not** for
@@ -76,6 +98,51 @@ Adding a palette: add the id to `palettes.ts`, a block + `.palette-swatch`
 rule to `palettes.css`, then run `npx vitest run tests/design/color-contrast.test.ts`
 — it enforces parity and 7:1 / 4.5:1 contrast for every palette.
 
+### Dark mode
+
+Users choose **Light / Dark / System** in the same theme picker (stored with the palette in
+`ui:theme` as `mode`). `ThemeProvider` resolves `system` with
+`matchMedia('(prefers-color-scheme: dark)')`, follows OS changes while `system` is selected,
+and sets `<html data-mode="dark">` before paint. The attribute is removed when the dashboard
+unmounts, so login, `/m`, `/q` and public runner pages are always light.
+
+Dark tokens live in `src/app/dark.css`, imported **after** `palettes.css`
+(`:root[data-mode="dark"]` and `:root[data-palette=…]` have equal specificity; source order
+wins). It overrides:
+
+| Token | Dark value | Notes |
+|---|---|---|
+| `--color-cream` / `--color-surface` / `--color-neutral-100` | `#111214` | canvas (palette canvas tints do not apply in dark) |
+| `--color-surface-raised` | `#1A1B1E` | cards, inputs, menus |
+| `--color-muted-bg` / `--color-neutral-50` | `#222327` | hover, alt rows, table headers |
+| `--color-warm-border` / `--color-neutral-200` | `#33353A` | borders, dividers |
+| `--color-ink` | `#ECEAE6` | text |
+| `--color-neutral-500` / `-600` / `-700` | `#B4BAC3` / `#C9CDD3` / `#D5D9DE` | caption / body / strong text |
+| `--color-primary-accessible` | `var(--color-primary-on-dark)` | accent text, per palette |
+| `--color-primary-50` / `-100` | `color-mix` 14% / 24% of the accent into the card | decorative tints only |
+| `--status-*-bg` / `-fg` / `-border` | deep tints / light tints / mid tints | same hues |
+| `--shadow-card` / `-raised` / `-overlay` | darker, tighter shadows | borders carry separation |
+
+Band, table-header, command-button and legacy `gb-*` text/surface aliases follow the same
+values. **Unchanged in dark:** `--color-charcoal` and the `--color-sidebar*` tokens (the
+sidebar at `#1C1C1E` sits a hair above the `#111214` canvas, so it stays distinct),
+`--color-neutral-300/400` (they double as text on charcoal and are already legible),
+`--color-on-primary`, `--color-primary-on-dark` and the accent fill ramp (per palette).
+Charts use `CHART.*` tokens from `chart-tokens.ts`; `CHART.charcoal` resolves to ink.
+Categorical series colours (`CAT_PALETTE`) are not re-tuned for dark.
+
+### Guard tests
+
+- `tests/design/color-contrast.test.ts` parses `dark.css`: ink and neutral-500/600/700 on
+  dark canvas, card and muted surfaces ≥ 7:1; every palette's `--color-primary-on-dark` on
+  dark card and canvas ≥ 7:1 (muted ≥ 4.5:1); every `--status-*-fg` on its dark `-bg` and on
+  dark cards ≥ 4.5:1. `color-mix` values are not parsed, so they may only drive decorative
+  fills.
+- `tests/design/dark-mode-guards.test.ts` scans `src/app/(dashboard)` and `src/components`
+  (excluding `mobile/` and `runner/`). It rejects `text-charcoal`, `text-neutral-800/900`,
+  state-variant `border/ring/outline-charcoal`, opaque `bg-white`, light `bg-white/50+`,
+  raw status pastels, raw status text and borders, and arbitrary hex classes.
+
 ## 3. Typography
 
 Five tiers, no free-floating sizes. Dense surfaces get two sanctioned tiers below `text-xs`:
@@ -96,13 +163,13 @@ values (`gap-2.5`, `px-3.5`). Dense tables use tighter row padding but keep colu
 ## 5. Buttons
 
 Primary = gold (`bg-[var(--color-primary)]` + `hover:bg-[var(--color-primary-dark)]`, black
-text). Secondary = white with warm border. Every interactive control carries the `.interactive`
+text). Secondary = surface-raised with warm border. Every interactive control carries the `.interactive`
 class for consistent hover/focus/active + `focus-visible` ring. Disabled = `opacity-50` +
 `cursor-not-allowed`. Always set `type="button"` on non-submit buttons.
 
 ## 6. Card / Panel Pattern
 
-`.card` shell = 16px radius + `border border-[var(--color-warm-border)] bg-white`. The 16px
+`.card` shell = 16px radius + `border border-[var(--color-warm-border)] bg-surface-raised`. The 16px
 card radius is `rounded-lg` (canonical) — `rounded-2xl` is a legacy alias of the same 1rem;
 prefer `rounded-lg` in new code. `rounded-xl` maps to 24px and is reserved for hero surfaces,
 never ordinary panels. Bare `rounded` (4px) is off the 8/12/16/24 ladder — banned in new code;
@@ -171,11 +238,11 @@ Inline SVG (stroke icons, `strokeWidth` 2–2.5) sized with `size-*`. `leaflet` 
 
 ## 12. What NOT to Do
 
-1. No hardcoded hex — use tokens.
+1. No hardcoded hex — use tokens. No `text-charcoal` for text (use `text-ink`), no `bg-white` for surfaces (use `bg-surface-raised`).
 2. No gold as a large fill or body color.
 3. No off-grid spacing (`gap-2.5`, `px-3.5`, `text-[13px]`).
 4. No default Tailwind/template card grids with uniform emphasis and no hierarchy.
-5. No inline status colors — go through `StatusBadge` + tone map.
+5. No inline status colors — go through `StatusBadge` + tone map, or the `--status-*` tokens.
 6. No interactive `<div>` without keyboard handling / focusable affordance.
 7. No custom modal where a labelled dialog pattern fits (give every dialog an accessible name).
 8. No form field added just because a DB column exists.
