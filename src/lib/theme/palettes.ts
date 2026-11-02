@@ -24,6 +24,8 @@ export const PALETTE_IDS = PALETTES.map((p) => p.id) as [PaletteId, ...PaletteId
 
 export const DEFAULT_PALETTE: PaletteId = 'paper-gold';
 
+const PALETTE_NAMES = Object.fromEntries(PALETTES.map((p) => [p.id, p.name])) as Record<PaletteId, string>;
+
 export function paletteName(id: PaletteId): string {
-  return PALETTES.find((p) => p.id === id)?.name ?? 'Paper gold';
+  return PALETTE_NAMES[id];
 }

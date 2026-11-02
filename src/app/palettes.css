@@ -7,7 +7,7 @@
  * parity and 7:1 text contrast.
  */
 :root[data-palette="graphite"] {
-  --color-primary: #4B5563; --color-primary-light: #616976; --color-primary-lighter: #767E88;
+  --color-primary: #4B5563; --color-primary-light: #47505D; --color-primary-lighter: #424B57;
   --color-primary-dark: #414955; --color-primary-hover: #414955;
   --color-primary-50: #F4F5F6; --color-primary-100: #E9EBEC;
   --color-primary-accessible: #454E5B; --color-primary-accessible-hover: #39404B;
@@ -17,7 +17,7 @@
   --color-muted-bg: #FAFAFB; --color-neutral-50: #FAFAFB;
 }
 :root[data-palette="copper-sand"] {
-  --color-primary: #B45F2C; --color-primary-light: #BD7245; --color-primary-lighter: #C6855F;
+  --color-primary: #B45F2C; --color-primary-light: #A95929; --color-primary-lighter: #9E5427;
   --color-primary-dark: #9B5226; --color-primary-hover: #9B5226;
   --color-primary-50: #FBF5F2; --color-primary-100: #F5E9E1;
   --color-primary-accessible: #773F1D; --color-primary-accessible-hover: #623418;
@@ -27,7 +27,7 @@
   --color-muted-bg: #FBF9F7; --color-neutral-50: #FBF9F7;
 }
 :root[data-palette="teal-slate"] {
-  --color-primary: #0E8579; --color-primary-light: #2B9489; --color-primary-lighter: #48A299;
+  --color-primary: #0E8579; --color-primary-light: #0D7D72; --color-primary-lighter: #0C756A;
   --color-primary-dark: #0C7268; --color-primary-hover: #0C7268;
   --color-primary-50: #F1F8F7; --color-primary-100: #DEEFED;
   --color-primary-accessible: #095850; --color-primary-accessible-hover: #074842;
@@ -37,7 +37,7 @@
   --color-muted-bg: #F8FBFA; --color-neutral-50: #F8FBFA;
 }
 :root[data-palette="royal-indigo"] {
-  --color-primary: #4F46E5; --color-primary-light: #645CE8; --color-primary-lighter: #7972EB;
+  --color-primary: #4F46E5; --color-primary-light: #4A42D7; --color-primary-lighter: #463ECA;
   --color-primary-dark: #443CC5; --color-primary-hover: #443CC5;
   --color-primary-50: #F4F4FD; --color-primary-100: #EAE9FC;
   --color-primary-accessible: #3F38B7; --color-primary-accessible-hover: #342E96;
@@ -47,7 +47,7 @@
   --color-muted-bg: #F9F9FD; --color-neutral-50: #F9F9FD;
 }
 :root[data-palette="ruby-wine"] {
-  --color-primary: #B4234A; --color-primary-light: #BD3D60; --color-primary-lighter: #C65875;
+  --color-primary: #B4234A; --color-primary-light: #A92146; --color-primary-lighter: #9E1F41;
   --color-primary-dark: #9B1E40; --color-primary-hover: #9B1E40;
   --color-primary-50: #FBF2F4; --color-primary-100: #F7E7EB;
   --color-primary-accessible: #941D3D; --color-primary-accessible-hover: #791832;
@@ -58,7 +58,7 @@
 }
 :root[data-palette="sunset-amber"] {
   --color-primary: #D97706; --color-primary-light: #DE8724; --color-primary-lighter: #E29842;
-  --color-primary-dark: #BB6605; --color-primary-hover: #BB6605;
+  --color-primary-dark: #C66D05; --color-primary-hover: #C66D05;
   --color-primary-50: #FDF7F0; --color-primary-100: #F9E9D7;
   --color-primary-accessible: #754003; --color-primary-accessible-hover: #603402;
   --color-on-primary: #1C1C1E; --color-primary-on-dark: #E29842;
@@ -67,7 +67,7 @@
   --color-muted-bg: #FDF9F5; --color-neutral-50: #FDF9F5;
 }
 :root[data-palette="midnight-navy"] {
-  --color-primary: #1D4ED8; --color-primary-light: #3863DD; --color-primary-lighter: #5378E1;
+  --color-primary: #1D4ED8; --color-primary-light: #1B49CB; --color-primary-lighter: #1A45BE;
   --color-primary-dark: #1943BA; --color-primary-hover: #1943BA;
   --color-primary-50: #F1F4FD; --color-primary-100: #E5EBFB;
   --color-primary-accessible: #1842B5; --color-primary-accessible-hover: #143694;
@@ -77,7 +77,7 @@
   --color-muted-bg: #F8FAFD; --color-neutral-50: #F8FAFD;
 }
 :root[data-palette="sage-olive"] {
-  --color-primary: #4D7C0F; --color-primary-light: #628C2C; --color-primary-lighter: #789B49;
+  --color-primary: #4D7C0F; --color-primary-light: #48750E; --color-primary-lighter: #446D0D;
   --color-primary-dark: #426B0D; --color-primary-hover: #426B0D;
   --color-primary-50: #F4F7F1; --color-primary-100: #E7EDDF;
   --color-primary-accessible: #34540A; --color-primary-accessible-hover: #2B4508;
@@ -87,8 +87,8 @@
   --color-muted-bg: #F9FBF7; --color-neutral-50: #F9FBF7;
 }
 :root[data-palette="rose-gold"] {
-  --color-primary: #B8717C; --color-primary-light: #C1828C; --color-primary-lighter: #C9939B;
-  --color-primary-dark: #9E616B; --color-primary-hover: #9E616B;
+  --color-primary: #BE7C86; --color-primary-light: #C58992; --color-primary-lighter: #CB969E;
+  --color-primary-dark: #B0737C; --color-primary-hover: #B0737C;
   --color-primary-50: #FBF6F7; --color-primary-100: #F4E8EA;
   --color-primary-accessible: #6B4248; --color-primary-accessible-hover: #58363B;
   --color-on-primary: #1C1C1E; --color-primary-on-dark: #CD9CA3;
@@ -97,8 +97,8 @@
   --color-muted-bg: #FCF9F9; --color-neutral-50: #FCF9F9;
 }
 :root[data-palette="clear-sky"] {
-  --color-primary: #0891B2; --color-primary-light: #269EBB; --color-primary-lighter: #43ABC4;
-  --color-primary-dark: #077D99; --color-primary-hover: #077D99;
+  --color-primary: #1C9AB8; --color-primary-light: #33A4BF; --color-primary-lighter: #49AEC6;
+  --color-primary-dark: #1A8FAB; --color-primary-hover: #1A8FAB;
   --color-primary-50: #F0F8FA; --color-primary-100: #DAEFF3;
   --color-primary-accessible: #055467; --color-primary-accessible-hover: #044554;
   --color-on-primary: #1C1C1E; --color-primary-on-dark: #57B4CB;
@@ -107,7 +107,7 @@
   --color-muted-bg: #F7FBFD; --color-neutral-50: #F7FBFD;
 }
 :root[data-palette="deep-forest"] {
-  --color-primary: #166534; --color-primary-light: #32774C; --color-primary-lighter: #4E8A65;
+  --color-primary: #166534; --color-primary-light: #155F31; --color-primary-lighter: #13592E;
   --color-primary-dark: #13572D; --color-primary-hover: #13572D;
   --color-primary-50: #F1F6F3; --color-primary-100: #E4EDE8;
   --color-primary-accessible: #13592E; --color-primary-accessible-hover: #104926;
@@ -129,6 +129,6 @@
 .palette-swatch[data-swatch="sunset-amber"]  { --swatch-canvas: #FBF1E6; --swatch-accent: #D97706; }
 .palette-swatch[data-swatch="midnight-navy"] { --swatch-canvas: #EEF2F9; --swatch-accent: #1D4ED8; }
 .palette-swatch[data-swatch="sage-olive"]    { --swatch-canvas: #F1F4EA; --swatch-accent: #4D7C0F; }
-.palette-swatch[data-swatch="rose-gold"]     { --swatch-canvas: #F8EFEF; --swatch-accent: #B8717C; }
-.palette-swatch[data-swatch="clear-sky"]     { --swatch-canvas: #ECF6FA; --swatch-accent: #0891B2; }
+.palette-swatch[data-swatch="rose-gold"]     { --swatch-canvas: #F8EFEF; --swatch-accent: #BE7C86; }
+.palette-swatch[data-swatch="clear-sky"]     { --swatch-canvas: #ECF6FA; --swatch-accent: #1C9AB8; }
 .palette-swatch[data-swatch="deep-forest"]   { --swatch-canvas: #EDF3EE; --swatch-accent: #166534; }

@@ -69,6 +69,23 @@ describe('palette registry ↔ palettes.css', () => {
   });
 });
 
+const PRIMARY_FILLS = ['--color-primary', '--color-primary-light', '--color-primary-lighter', '--color-primary-dark', '--color-primary-hover'];
+const REQUIRED_TOKENS = [
+  '--color-primary', '--color-primary-light', '--color-primary-lighter', '--color-primary-dark', '--color-primary-hover',
+  '--color-primary-50', '--color-primary-100', '--color-primary-accessible', '--color-primary-accessible-hover',
+  '--color-on-primary', '--color-primary-on-dark', '--color-cream', '--color-surface', '--color-neutral-100',
+  '--color-warm-border', '--color-neutral-200', '--color-muted-bg', '--color-neutral-50',
+];
+
+describe('every palette block defines every required token', () => {
+  for (const { id } of PALETTES.filter((p) => p.id !== 'paper-gold')) {
+    it(`${id} overrides all ${REQUIRED_TOKENS.length} tokens`, () => {
+      const block = paletteBlock(id);
+      for (const name of REQUIRED_TOKENS) expect(block, name).toMatch(new RegExp(`${name}:\\s*#[0-9A-Fa-f]{6};`));
+    });
+  }
+});
+
 describe('every palette keeps enhanced contrast', () => {
   const ink = ['--color-charcoal', '--color-primary-accessible', '--color-primary-accessible-hover', '--color-neutral-500', '--color-neutral-600'];
   const light = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-primary-50', '--color-primary-100'];
@@ -80,11 +97,18 @@ describe('every palette keeps enhanced contrast', () => {
         });
       }
     }
-    it(`${id}: on-primary label on primary fill meets 4.5:1`, () => {
-      expect(hexContrast(paletteToken(id, '--color-on-primary'), paletteToken(id, '--color-primary'))).toBeGreaterThanOrEqual(4.5);
-    });
+    for (const fill of PRIMARY_FILLS) {
+      it(`${id}: on-primary label on ${fill} meets 4.5:1`, () => {
+        expect(hexContrast(paletteToken(id, '--color-on-primary'), paletteToken(id, fill))).toBeGreaterThanOrEqual(4.5);
+      });
+    }
     it(`${id}: primary-on-dark on charcoal meets 7:1`, () => {
       expect(hexContrast(paletteToken(id, '--color-primary-on-dark'), token('--color-charcoal'))).toBeGreaterThanOrEqual(7);
+    });
+  }
+  for (const fill of PRIMARY_FILLS) {
+    it(`paper-gold: on-primary label on ${fill} meets 4.5:1`, () => {
+      expect(contrast('--color-on-primary', fill)).toBeGreaterThanOrEqual(4.5);
     });
   }
   it('paper-gold on-primary and on-dark defaults are legible', () => {
