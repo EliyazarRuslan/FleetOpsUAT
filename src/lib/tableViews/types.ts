@@ -33,7 +33,7 @@ export interface FilterSpec {
   /** '' = unset. */
   default: string;
   /** The value if still valid for this user now, else null (dropped and reported). */
-  validate: (value: string, ctx: { options?: readonly string[] }) => string | null;
+  validate: (value: string) => string | null;
 }
 
 export interface TableViewsConfig {

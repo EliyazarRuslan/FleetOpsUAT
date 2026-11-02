@@ -15,7 +15,7 @@ export const TEST_CONFIG: TableViewsConfig = {
   defaultSort: null,
   filters: {
     type: { default: '', validate: (v) => (['PV', 'CV'].includes(v) ? v : null) },
-    pic: { default: '', validate: (v, { options }) => (!options || options.includes(v) ? v : null) },
+    pic: { default: '', validate: (v) => { const t = v.trim(); return t && t.length <= 100 ? t : null; } },
   },
 };
 

@@ -68,11 +68,12 @@ describe('reconcileView: schema evolution', () => {
   });
 
   it('validates declared filters, drops invalid ones with a notice, ignores undeclared keys', () => {
-    const view = namedView({ filters: { type: 'XX', pic: 'Alice', secret: 'x' } });
-    const { state, notices } = reconcileView(view, CFG, { allowedKeys: ALL, filterOptions: { pic: ['Bob'] } });
+    const long = 'A'.repeat(101);
+    const view = namedView({ filters: { type: 'XX', pic: long, secret: 'x' } });
+    const { state, notices } = reconcileView(view, CFG, { allowedKeys: ALL });
     expect(state.filters).toEqual({ type: '', pic: '' });
-    expect(notices).toEqual(['Filter "XX" is no longer available and was removed.', 'Filter "Alice" is no longer available and was removed.']);
-    const ok = reconcileView(namedView({ filters: { pic: 'Bob' } }), CFG, { allowedKeys: ALL, filterOptions: { pic: ['Bob'] } });
+    expect(notices).toEqual(['Filter "XX" is no longer available and was removed.', `Filter "${long}" is no longer available and was removed.`]);
+    const ok = reconcileView(namedView({ filters: { pic: ' Bob ' } }), CFG, { allowedKeys: ALL });
     expect(ok.state.filters.pic).toBe('Bob');
   });
 });

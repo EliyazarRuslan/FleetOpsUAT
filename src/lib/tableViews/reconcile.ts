@@ -43,7 +43,6 @@ export function allowedColumnKeys(config: TableViewsConfig, permissions: TablePe
 
 export interface ReconcileContext {
   allowedKeys: ReadonlySet<string>;
-  filterOptions?: Record<string, readonly string[]>;
 }
 
 export interface ReconcileResult {
@@ -110,13 +109,13 @@ function reconcileSort(sort: ViewSort, config: TableViewsConfig, allowed: Readon
   return { sort: config.defaultSort, dropped: true };
 }
 
-function reconcileFilters(saved: Record<string, string>, config: TableViewsConfig, ctx: ReconcileContext) {
+function reconcileFilters(saved: Record<string, string>, config: TableViewsConfig) {
   const filters: Record<string, string> = {};
   const notices: string[] = [];
   for (const [key, spec] of Object.entries(config.filters)) {
     const raw = Object.prototype.hasOwnProperty.call(saved, key) ? saved[key] : undefined;
     if (raw === undefined || raw === '') { filters[key] = spec.default; continue; }
-    const valid = spec.validate(raw, { options: ctx.filterOptions?.[key] });
+    const valid = spec.validate(raw);
     if (valid === null) {
       filters[key] = spec.default;
       notices.push(`Filter "${raw}" is no longer available and was removed.`);
@@ -133,7 +132,7 @@ export function reconcileView(saved: SavedShape | null, config: TableViewsConfig
   const { kept, unknown } = keptSavedColumns(input.columns, config, ctx.allowedKeys);
   const columns = arrangeAndClamp(insertMissing(kept, config, ctx.allowedKeys), config);
   const sort = reconcileSort(input.sort, config, ctx.allowedKeys);
-  const filters = reconcileFilters(input.filters, config, ctx);
+  const filters = reconcileFilters(input.filters, config);
 
   const notices: string[] = [];
   if (saved && unknown > 0) {
