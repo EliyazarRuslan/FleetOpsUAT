@@ -124,4 +124,15 @@ describe('ThemeProvider', () => {
     const bodies = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body).value.palette);
     expect(bodies).toEqual(['teal-slate', 'ruby-wine']);
   });
+  it('treats a save timeout as a failure: reverts, toasts, and passes an abort signal', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
+    vi.stubGlobal('fetch', fetchMock);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ThemeProvider initial={{ palette: 'graphite', mode: 'light' }}><Probe /></ThemeProvider>);
+    await act(async () => screen.getByText('teal').click());
+    expect(fetchMock).toHaveBeenCalledWith('/api/user-preferences', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(screen.getByTestId('palette').textContent).toBe('graphite');
+    expect(toast).toHaveBeenCalledWith("Couldn't save theme. Try again.", 'error');
+    err.mockRestore();
+  });
 });

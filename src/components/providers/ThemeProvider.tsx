@@ -43,6 +43,8 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
       try {
         const res = await fetch('/api/user-preferences', {
           method: 'PUT',
+          // A hung request must not stall every later save in the chain.
+          signal: AbortSignal.timeout(10_000),
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ key: THEME_PREF_KEY, value: next }),
         });

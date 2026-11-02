@@ -211,7 +211,13 @@ describe('labels on accent fills use --color-on-primary', () => {
     const offenders: string[] = [];
     for (const file of [...tsxFiles('src/components'), ...tsxFiles('src/app/(dashboard)')]) {
       const src = readFileSync(file, 'utf8');
-      for (const [, literal] of src.matchAll(/(?:'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`)/g).map((m) => [m[0], m[1] ?? m[2] ?? m[3]])) {
+      // Pass 1: whole literals (backtick templates included). Pass 2: every quoted
+      // literal on its own, so strings nested inside `${...}` are still checked.
+      const literals = [
+        ...src.matchAll(/(?:'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`)/g),
+        ...src.matchAll(/(?:'([^'\n]*)'|"([^"\n]*)")/g),
+      ].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5] ?? '');
+      for (const literal of literals) {
         const tokens = literal.split(/\s+/);
         if (tokens.some((t) => ACCENT_FILLS.has(t)) && tokens.some((t) => CHARCOAL_TEXT.has(t))) {
           offenders.push(`${file}: ${literal.slice(0, 80)}`);
