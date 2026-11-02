@@ -62,7 +62,19 @@ export function normalizeSearchQuery(raw: string): string {
   return raw.normalize('NFKC').replace(/\s+/g, ' ').trim();
 }
 
-/** A relative in-app path: one leading slash, never protocol-relative. */
+const SAFE_ORIGIN = 'http://x';
+
+/**
+ * A relative in-app path: one leading slash, never protocol-relative, no
+ * control characters (the URL parser strips tab/CR/LF, so `/\t/evil.com`
+ * would otherwise become `//evil.com`), and it must resolve same-origin.
+ */
 export function isSafeInternalHref(href: unknown): href is string {
-  return typeof href === 'string' && /^\/(?![/\\])/.test(href);
+  if (typeof href !== 'string' || !/^\/(?![/\\])/.test(href)) return false;
+  if (/[\x00-\x1F\x7F]/.test(href)) return false;
+  try {
+    return new URL(href, SAFE_ORIGIN).origin === SAFE_ORIGIN;
+  } catch {
+    return false;
+  }
 }

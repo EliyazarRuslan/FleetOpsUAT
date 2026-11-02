@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useOverlay } from '@/components/providers/useOverlay';
+import { hasUnsavedChanges, UNSAVED_CHANGES_MESSAGE } from '@/hooks/useUnsavedGuard';
 import { SEARCH_MIN_CHARS, isSafeInternalHref, normalizeSearchQuery } from '@/lib/search/constants';
 import type { Role } from '@/types/auth';
 import { useVisibleNav } from '../useVisibleNav';
@@ -83,6 +84,10 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
       console.error('[record-search] refused unsafe href');
       return;
     }
+    // router.push bypasses useUnsavedGuard's anchor interception — ask here,
+    // with the same rule (a different page) and the same message.
+    const leavesPage = new URL(href, window.location.href).pathname !== window.location.pathname;
+    if (leavesPage && hasUnsavedChanges() && !window.confirm(UNSAVED_CHANGES_MESSAGE)) return;
     reset();
     inputRef.current?.blur();
     router.push(href);

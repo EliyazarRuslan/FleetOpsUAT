@@ -88,9 +88,11 @@ export function useRecordSearch(query: string): RecordSearchState {
 
   const retry = useCallback(() => setRetryNonce((n) => n + 1), []);
 
-  // Below the minimum nothing is searched: report idle without storing it,
-  // so the effect never has to set state synchronously.
+  // Below the minimum nothing is searched and the last results are dropped,
+  // so retyping a query never flashes stale groups. Adjusted during render
+  // (not in the effect) like useDateDeepLink.
   const below = normalized.length < SEARCH_MIN_CHARS;
+  if (below && settled !== IDLE) setSettled(IDLE);
   return useMemo(
     () => (below ? { ...IDLE, retry } : { ...settled, retry }),
     [below, settled, retry],

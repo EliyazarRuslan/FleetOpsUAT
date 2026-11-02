@@ -162,6 +162,22 @@ describe('useRecordSearch', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('dropping below the minimum clears the settled groups, so retyping never flashes old results', async () => {
+    const { result, rerender } = renderHook(({ q }) => useRecordSearch(q), { initialProps: { q: 'SBA' } });
+    await settle();
+    await act(async () => { calls[0].resolve(ok('SBA', 'OLD')); });
+    await flush();
+    expect(result.current.status).toBe('success');
+    rerender({ q: 'S' });
+    rerender({ q: 'SBA' });
+    // Before the new request's debounce fires: nothing settled for SBA.
+    expect(result.current.status).toBe('idle');
+    expect(result.current.groups).toEqual([]);
+    expect(result.current.settledQuery).toBe('');
+    await settle();
+    expect(calls).toHaveLength(2);
+  });
+
   it('dropping below the minimum aborts and reports idle', async () => {
     const { result, rerender } = renderHook(({ q }) => useRecordSearch(q), { initialProps: { q: 'SBA' } });
     await settle();

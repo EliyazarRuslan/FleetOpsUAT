@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import type { SearchGroup } from '@/lib/search/constants';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { PageSearch } from './PageSearch';
 import { RECORD_SEARCH_DEBOUNCE_MS } from './useRecordSearch';
 
@@ -56,7 +57,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const renderSearch = () => render(<OverlayProvider><PageSearch userRoles={[]} /></OverlayProvider>);
+/** Stand-in for any page with unsaved staged edits (it mounts the real guard). */
+function DirtySurface() {
+  useUnsavedGuard(true);
+  return null;
+}
+
+const renderSearch = (dirty = false) => render(
+  <OverlayProvider>{dirty && <DirtySurface />}<PageSearch userRoles={[]} /></OverlayProvider>,
+);
 const box = () => screen.getByRole('combobox', { name: 'Search pages and records' }) as HTMLInputElement;
 const live = () => screen.getByRole('status');
 const debounce = () => act(async () => { await vi.advanceTimersByTimeAsync(RECORD_SEARCH_DEBOUNCE_MS); });
@@ -275,5 +284,69 @@ describe('PageSearch — live region and errors', () => {
     await reply(0, ok('brea', [VEHICLES], ['job']));
     expect(optionTexts().at(-1)).toBe('Couldn’t search records — Retry');
     expect(live().textContent).toContain('Retry is available.');
+  });
+});
+
+describe('PageSearch — unsaved-edit guard', () => {
+  const MESSAGE = 'You have unsaved changes. Leave without saving?';
+
+  it('a page jump asks first and stays put when the user cancels', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderSearch(true);
+    type('brea');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(confirm).toHaveBeenCalledWith(MESSAGE);
+    expect(push).not.toHaveBeenCalled();
+    expect(box().value).toBe('brea');
+    confirm.mockRestore();
+  });
+
+  it('a page jump proceeds when the user confirms', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderSearch(true);
+    type('brea');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(push).toHaveBeenCalledWith('/breakdown-roster');
+    confirm.mockRestore();
+  });
+
+  it('a record jump asks first; cancel keeps the edits, confirm navigates', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderSearch(true);
+    type('brea');
+    await debounce();
+    await reply(0, ok('brea'));
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    fireEvent.keyDown(box(), { key: 'ArrowDown' });
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    fireEvent.mouseDown(screen.getAllByRole('option').find((o) => o.textContent?.startsWith('SBA9999Z'))!);
+    expect(push).toHaveBeenCalledWith('/vehicle-history?vehicle=SBA9999Z');
+    confirm.mockRestore();
+  });
+
+  it('does not ask when nothing is unsaved', () => {
+    const confirm = vi.spyOn(window, 'confirm');
+    renderSearch(false);
+    type('brea');
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith('/breakdown-roster');
+    confirm.mockRestore();
+  });
+
+  it('refuses an unsafe record href even if the server sent one', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderSearch();
+    type('zzz');
+    await debounce();
+    const evil = { ...VEHICLES, hits: [{ ...VEHICLES.hits[0], href: '/\t/evil.com' }] };
+    await reply(0, ok('zzz', [evil]));
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(push).not.toHaveBeenCalled();
+    err.mockRestore();
   });
 });
