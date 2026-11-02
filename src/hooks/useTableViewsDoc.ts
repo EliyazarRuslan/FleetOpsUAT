@@ -24,8 +24,12 @@ export function useConfirmedUserId(enabled: boolean): { userId: number | null; i
       if (!res.ok) throw new Error('Failed');
       return res.json();
     },
-    staleTime: 5 * 60_000,
+    // Always stale for this observer: it fetches on mount AND when it is
+    // enabled later (a warm cache from another component would otherwise
+    // suppress the fetch and leave the id unconfirmed forever).
+    staleTime: 0,
     refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
     enabled,
   });
   if (!enabled || !isFetchedAfterMount || isError) return { userId: null, isError: enabled && isError };
