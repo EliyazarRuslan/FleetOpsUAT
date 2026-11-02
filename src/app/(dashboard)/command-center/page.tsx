@@ -7,6 +7,7 @@ import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import TableViewManager from '@/components/table-views/TableViewManager';
 import NeedsYouStrip from '@/components/command-center/NeedsYouStrip';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import SlaBreachBanner from '@/components/dashboard/SlaBreachBanner';
@@ -21,6 +22,8 @@ import { useDateDeepLink } from './_lib/useDateDeepLink';
 import { useDetailingBoard } from './_lib/useDetailingBoard';
 import { useBoardSideData } from './_lib/useBoardSideData';
 import { useSearchAutoExpand } from './_lib/useSearchAutoExpand';
+import { useSlotTableViews } from './_lib/useSlotTableViews';
+import SlotColumnsToggle from './_components/slotTable/SlotColumnsToggle';
 import PlannerHeader, { PlannerFilters } from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
@@ -76,7 +79,8 @@ function reopenTitle(target: CancelledJob | null): string {
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 function CommandCenterPageInner() {
   const queryClient = useQueryClient();
-  const { canCreate, canDo } = useModulePermissions('detailing');
+  const detailingPermissions = useModulePermissions('detailing');
+  const { canCreate, canDo } = detailingPermissions;
   // Capacities as Traffic has them set; the SLOT_META numbers are the fallback
   // until the first fetch lands.
   const slotCapacities = useSlotCapacities();
@@ -107,6 +111,17 @@ function CommandCenterPageInner() {
   const { isLoading, isError, isFetching, refetch, detail, summary, pics, returned } =
     useDetailingBoard(date, picFilter, search);
   const { waitlist, breakdowns, tomorrowIso, tomorrowBoard } = useBoardSideData();
+
+  // Saved views for the Table view: columns/order/widths and the PIC filter
+  // are page-level; each slot panel keeps its own session sort.
+  const slotViews = useSlotTableViews({
+    permissions: detailingPermissions,
+    enabled: view === 'table',
+    boardLoading: isLoading,
+    pics: detail ? pics : undefined,
+    picFilter,
+    setPicFilter,
+  });
 
   // ── Staged inline edits ──────────────────────────────────
   // Buffer field edits locally (shown optimistically) and persist on Save.
@@ -278,7 +293,21 @@ function CommandCenterPageInner() {
         searchActive={searchActive}
         date={date}
         onGlobalHit={goToGlobalHit}
-        filters={<PlannerFilters pics={pics} picFilter={picFilter} setPicFilter={setPicFilter} view={view} setView={setViewPersist} />}
+        filters={(
+          <PlannerFilters
+            pics={pics}
+            picFilter={picFilter}
+            setPicFilter={setPicFilter}
+            view={view}
+            setView={setViewPersist}
+            tableControls={view === 'table' && (
+              <>
+                <SlotColumnsToggle views={slotViews.views} />
+                <TableViewManager views={slotViews.views} label="Command Center table" defaultSort={slotViews.defaultSort} />
+              </>
+            )}
+          />
+        )}
       />
       {detail && <NeedsYouStrip slots={detail.slots} activeFilter={needsYouFilter} onFilter={setNeedsYouFilter} />}
 
@@ -343,6 +372,9 @@ function CommandCenterPageInner() {
               handleSave={handleSave}
               setSendTarget={setSendTarget}
               invalidateDetailing={invalidateDetailing}
+              sort={slotViews.panelSort(sm.key)}
+              onSort={slotViews.sortPanel(sm.key)}
+              tableViews={slotViews.views}
             />
           ))}
 
@@ -406,6 +438,9 @@ function CommandCenterPageInner() {
               setSendTarget={setSendTarget}
               invalidateDetailing={invalidateDetailing}
               headerAction={<RosterTodayButton />}
+              sort={slotViews.panelSort('BREAKDOWN')}
+              onSort={slotViews.sortPanel('BREAKDOWN')}
+              tableViews={slotViews.views}
             />
           </div>
         </>

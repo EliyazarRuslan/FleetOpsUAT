@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { todaySg, addDaysIso } from '@/lib/sgTime';
 import type { PlannerView } from '../_lib/types';
 
@@ -17,6 +18,8 @@ interface PlannerFiltersProps {
   setPicFilter: (s: string) => void;
   view: PlannerView;
   setView: (v: PlannerView) => void;
+  /** Table-view controls (saved views, column shortcut); rendered after the view toggle. */
+  tableControls?: ReactNode;
 }
 
 /** The three planner surfaces, in toggle order. Icons stay in the header's
@@ -59,7 +62,7 @@ export default function PlannerHeader({ date, setDate, onAddJob, canCreate = tru
 }
 
 /** Job PIC and view controls belong beside the search field on the work surface. */
-export function PlannerFilters({ pics, picFilter, setPicFilter, view, setView }: PlannerFiltersProps) {
+export function PlannerFilters({ pics, picFilter, setPicFilter, view, setView, tableControls }: PlannerFiltersProps) {
   return (
     <div className="planner-commandbar flex min-w-0 max-w-full flex-wrap items-center gap-2">
       {pics.length > 0 && (
@@ -76,6 +79,7 @@ export function PlannerFilters({ pics, picFilter, setPicFilter, view, setView }:
           </button>
         ))}
       </div>
+      {tableControls}
     </div>
   );
 }
