@@ -1,8 +1,9 @@
 /**
  * Egress policy for AI provider endpoints.
  *
- * FLEETOPS_AI_ALLOWED_HOSTS is a comma list of `host`, `host:port` or
- * `*.suffix` (subdomains only, never the bare suffix). Default when unset:
+ * FLEETOPS_AI_ALLOWED_HOSTS is a comma list of exact `host` or `host:port`
+ * entries. Wildcards (`*.suffix`) are rejected: they would let the probe and
+ * a stored key reach any internal HTTPS host under a domain. Default when unset:
  * api.openai.com, api.anthropic.com. The policy is checked at save, at test
  * and on every runtime request (providerFetch).
  *
@@ -20,7 +21,6 @@ const LOCAL_HTTP_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 export interface HostPolicyEntry {
   host: string;
-  wildcard: boolean;
   /** Listed port; null means the https default (443). */
   port: number | null;
 }
@@ -52,7 +52,7 @@ function parseEntry(raw: string): HostPolicyEntry | null {
       port = Number(rest.slice(1));
     }
     if (isIP(host) !== 6) return null;
-    return { host, wildcard: false, port };
+    return { host, port };
   }
   const colon = value.lastIndexOf(':');
   if (colon >= 0) {
@@ -62,11 +62,10 @@ function parseEntry(raw: string): HostPolicyEntry | null {
     value = value.slice(0, colon);
   }
   if (port !== null && (port < 1 || port > 65535)) return null;
-  const wildcard = value.startsWith('*.');
-  host = stripDot(wildcard ? value.slice(2) : value);
+  // `*` is not in HOST_LABEL_RE, so wildcard entries are rejected here.
+  host = stripDot(value);
   if (!host || !HOST_LABEL_RE.test(host)) return null;
-  if (wildcard && isIP(host)) return null;
-  return { host, wildcard, port };
+  return { host, port };
 }
 
 export function parseHostList(list: string): HostPolicy {
@@ -90,7 +89,7 @@ export function loadHostPolicy(env: NodeJS.ProcessEnv = process.env): HostPolicy
 export function describeHostPolicy(policy: HostPolicy): string[] {
   return policy.entries.map((e) => {
     const host = e.host.includes(':') ? `[${e.host}]` : e.host;
-    return `${e.wildcard ? '*.' : ''}${host}${e.port !== null ? `:${e.port}` : ''}`;
+    return `${host}${e.port !== null ? `:${e.port}` : ''}`;
   });
 }
 
@@ -119,12 +118,8 @@ export function isUrlAllowed(url: URL, policy: HostPolicy): boolean {
   const host = urlHost(url);
   if (!protocolAllowed(url, host)) return false;
   const port = urlPort(url);
-  const literal = isIP(host) !== 0;
-  return policy.entries.some((entry) => {
-    if ((entry.port ?? 443) !== port) return false;
-    if (entry.wildcard) return !literal && host.endsWith(`.${entry.host}`);
-    return entry.host === host;
-  });
+  // Exact host match only; IP literals therefore only when listed literally.
+  return policy.entries.some((entry) => (entry.port ?? 443) === port && entry.host === host);
 }
 
 /** Syntax check and normalisation only; does not consult the allowlist. */

@@ -10,14 +10,18 @@ describe('loadHostPolicy', () => {
     expect(checkEndpoint('openai_compatible', 'https://gbai.goldbell.com.sg/api').ok).toBe(false);
   });
 
-  it('reads the env list at call time', () => {
-    vi.stubEnv('FLEETOPS_AI_ALLOWED_HOSTS', 'gbai.goldbell.com.sg, *.Example.com., llm.internal:8443');
-    expect(describeHostPolicy(loadHostPolicy())).toEqual(['gbai.goldbell.com.sg', '*.example.com', 'llm.internal:8443']);
+  it('reads the env list at call time and ignores wildcard entries with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubEnv('FLEETOPS_AI_ALLOWED_HOSTS', 'GBAI.goldbell.com.sg., *.Example.com., llm.internal:8443, *.goldbell.com.sg:443');
+    expect(describeHostPolicy(loadHostPolicy())).toEqual(['gbai.goldbell.com.sg', 'llm.internal:8443']);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(String(warn.mock.calls[0][0])).toMatch(/ignoring invalid FLEETOPS_AI_ALLOWED_HOSTS entry/);
+    warn.mockRestore();
   });
 });
 
 describe('checkEndpoint', () => {
-  const policy = parseHostList('api.openai.com,api.anthropic.com,*.goldbell.com.sg,llm.internal:8443,10.1.2.3');
+  const policy = parseHostList('api.openai.com,api.anthropic.com,gbai.goldbell.com.sg,llm.internal:8443,10.1.2.3');
 
   it('accepts an allowlisted host and normalises trailing slashes', () => {
     expect(checkEndpoint('openai', 'https://api.openai.com/v1///', policy)).toEqual({ ok: true, endpoint: 'https://api.openai.com/v1' });
@@ -31,8 +35,10 @@ describe('checkEndpoint', () => {
     expect(r.ok).toBe(false);
   });
 
-  it('wildcards match subdomains, not the bare suffix or look-alikes', () => {
+  it('matches exact hosts only: no subdomains, parent domains or look-alikes', () => {
     expect(checkEndpoint('openai_compatible', 'https://gbai.goldbell.com.sg/api', policy).ok).toBe(true);
+    expect(checkEndpoint('openai_compatible', 'https://other.goldbell.com.sg/api', policy).ok).toBe(false);
+    expect(checkEndpoint('openai_compatible', 'https://x.gbai.goldbell.com.sg/api', policy).ok).toBe(false);
     expect(checkEndpoint('openai_compatible', 'https://goldbell.com.sg/api', policy).ok).toBe(false);
     expect(checkEndpoint('openai_compatible', 'https://evilgoldbell.com.sg/api', policy).ok).toBe(false);
     expect(checkEndpoint('openai_compatible', 'https://goldbell.com.sg.evil.com/api', policy).ok).toBe(false);
@@ -53,7 +59,7 @@ describe('checkEndpoint', () => {
     ['IP literal not listed', 'https://192.168.1.10/v1'],
     ['IPv6 literal', 'https://[::1]/v1'],
     ['non-listed port', 'https://api.openai.com:8443/v1'],
-    ['unlisted port on wildcard', 'https://gbai.goldbell.com.sg:444/api'],
+    ['unlisted port on a listed host', 'https://gbai.goldbell.com.sg:444/api'],
     ['over-long URL', `https://api.openai.com/${'a'.repeat(400)}`],
     ['ftp scheme', 'ftp://api.openai.com/v1'],
     ['not a URL', 'api.openai.com/v1'],
@@ -72,6 +78,17 @@ describe('checkEndpoint', () => {
     expect(checkEndpoint('openai_compatible', 'http://localhost:8080/v1', local).ok).toBe(true);
     vi.stubEnv('NODE_ENV', 'production');
     expect(checkEndpoint('openai_compatible', 'http://localhost:8080/v1', local).ok).toBe(false);
+  });
+});
+
+describe('wildcard entries are not supported', () => {
+  it('parseHostList drops *.suffix entries, so subdomains are never allowed', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const p = parseHostList('*.goldbell.com.sg');
+    expect(p.entries).toEqual([]);
+    expect(isUrlAllowed(new URL('https://gbai.goldbell.com.sg/api'), p)).toBe(false);
+    expect(isUrlAllowed(new URL('https://intranet.goldbell.com.sg/'), p)).toBe(false);
+    warn.mockRestore();
   });
 });
 
