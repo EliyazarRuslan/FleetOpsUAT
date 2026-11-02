@@ -171,5 +171,6 @@ describe('TableViewManager', () => {
     const dialog = open(fakeViews(), { defaultSort: { value: null, onChange } });
     fireEvent.change(within(dialog).getByLabelText('Default sort column'), { target: { value: 'model' } });
     expect(onChange).toHaveBeenCalledWith({ key: 'model', dir: 'asc' });
+    expect(within(dialog).getByText('Column header sorts are temporary; set the default sort here.')).toBeTruthy();
   });
 });

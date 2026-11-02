@@ -40,14 +40,13 @@ function Harness({ permissions = LOADED_ALL, onResult, withPanels }: HarnessProp
     permissions,
     sort: { value: sort, onChange: setSort },
     filters: { value: filters, onChange: setFilters },
-    panelSorts: withPanels ? { values: panel, reset: () => setPanel([]) } : undefined,
+    onApplied: withPanels ? () => setPanel([]) : undefined,
   });
   onResult(views, { sort, filters, panel });
   return (
     <>
       <button type="button" data-testid="sort" onClick={() => setSort({ key: 'customer', dir: 'asc' })} />
       <button type="button" data-testid="panel" onClick={() => setPanel([{ key: 'model', dir: 'asc' }])} />
-      <button type="button" data-testid="panel-same" onClick={() => setPanel([{ key: 'model', dir: 'desc' }])} />
     </>
   );
 }
@@ -209,16 +208,32 @@ describe('useTableViews: editing and saving', () => {
     expect(latest.page?.sort).toEqual({ key: 'model', dir: 'desc' });
   });
 
-  it('a per-panel sort marks dirty only when it differs from the view default sort', async () => {
+  it('per-panel sorts are session-only: never dirty, kept by Save/Update, cleared by apply, discard and reset', async () => {
     const server: ServerState = { userId: 5, docs: { 5: { v: 1, views: [namedView()], activeViewId: UUID_A } }, calls: [] };
     const { latest, utils } = await ready(server, { withPanels: true });
-    act(() => utils.getByTestId('panel-same').click());
-    expect(latest.r?.isDirty).toBe(false);
     act(() => utils.getByTestId('panel').click());
-    expect(latest.r?.dirtyReasons).toEqual(['sort']);
+    expect(latest.r?.isDirty).toBe(false);
+    expect(latest.r?.dirtyReasons).toEqual([]);
+
+    act(() => latest.r!.setColumnWidth('customer', 260));
+    await act(async () => { await latest.r!.updateActiveView(); });
+    expect(latest.page?.panel).toEqual([{ key: 'model', dir: 'asc' }]);
+    await act(async () => { await latest.r!.saveAsNew('Copy'); });
+    expect(latest.page?.panel).toEqual([{ key: 'model', dir: 'asc' }]);
+    // Saved content never includes panel sorts: the view keeps its default sort.
+    const docAfter = server.docs[5] as { views: Array<{ name: string; sort: unknown }> };
+    expect(docAfter.views.find((v) => v.name === 'Copy')?.sort).toEqual({ key: 'model', dir: 'desc' });
+
     act(() => latest.r!.selectView(UUID_A));
     expect(latest.page?.panel).toEqual([]);
-    expect(latest.r?.isDirty).toBe(false);
+
+    act(() => utils.getByTestId('panel').click());
+    act(() => latest.r!.discardChanges());
+    expect(latest.page?.panel).toEqual([]);
+
+    act(() => utils.getByTestId('panel').click());
+    act(() => latest.r!.resetToStandard());
+    expect(latest.page?.panel).toEqual([]);
   });
 
   it('remembers the selected view as the pointer (debounced), without changing view content', async () => {

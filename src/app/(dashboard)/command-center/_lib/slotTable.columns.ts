@@ -55,7 +55,3 @@ export const COMMAND_CENTER_VIEWS_CONFIG: TableViewsConfig = {
 export function toSortState(sort: ViewSort): SortState | null {
   return sort && isSortColumn(sort.key) ? { column: sort.key, dir: sort.dir } : null;
 }
-
-export function toViewSort(sort: SortState | null): ViewSort {
-  return sort ? { key: sort.column, dir: sort.dir } : null;
-}

@@ -13,8 +13,8 @@ const SELECT = 'h-11 w-full min-w-0 rounded-lg border border-warm-border bg-surf
 
 /**
  * The view's default sort for tables whose header sort is per panel. Every
- * panel starts from it when the view loads; re-sorting a panel is a session
- * tweak on top.
+ * panel starts from it when a view is applied; re-sorting a panel is a
+ * session-only tweak that is never saved.
  */
 export default function DefaultSortControl({ columns, value, onChange }: DefaultSortControlProps) {
   const id = useId();
@@ -44,7 +44,7 @@ export default function DefaultSortControl({ columns, value, onChange }: Default
           <option value="desc">Descending</option>
         </select>
       </div>
-      <p className="mt-2 text-xs text-neutral-500">Applies to every panel when the view loads. Sorting one panel by its header lasts for this session only.</p>
+      <p className="mt-2 text-xs text-neutral-500">Column header sorts are temporary; set the default sort here.</p>
     </fieldset>
   );
 }

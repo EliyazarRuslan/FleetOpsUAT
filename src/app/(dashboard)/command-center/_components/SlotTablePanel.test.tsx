@@ -78,23 +78,35 @@ describe('Command Center table with saved views', () => {
     expect(spans).toBe(9);
   });
 
-  it('the view default sort applies to every panel on load; a panel re-sort stays local', async () => {
+  it('the view default sort applies to every panel on load; a panel re-sort stays local and is never unsaved', async () => {
     stubPrefServer(savedView());
     renderBoard({ panels: TWO_PANELS });
     await screen.findByRole('button', { name: 'Views: Ops' });
     const [morning, afternoon] = screen.getAllByRole('table');
     expect(order(morning)).toEqual(['SAA100A', 'SCC300C']);
     expect(order(afternoon)).toEqual(['SAA100A', 'SCC300C']);
-    // asc → desc on Morning only.
+    // asc → desc on Morning only: a session tweak, not an unsaved change.
     fireEvent.click(within(morning).getByRole('button', { name: 'Vehicle' }));
     expect(order(morning)).toEqual(['SCC300C', 'SAA100A']);
     expect(order(afternoon)).toEqual(['SAA100A', 'SCC300C']);
-    expect(screen.getByRole('button', { name: 'Views: Ops, unsaved changes' })).toBeTruthy();
-    // Clear it, then pick the default again: matches the view → clean.
-    fireEvent.click(within(morning).getByRole('button', { name: 'Vehicle' }));
-    fireEvent.click(within(morning).getByRole('button', { name: 'Vehicle' }));
-    expect(order(morning)).toEqual(['SAA100A', 'SCC300C']);
     expect(screen.getByRole('button', { name: 'Views: Ops' })).toBeTruthy();
+  });
+
+  it('Update keeps a panel re-sort on screen; discarding changes clears it', async () => {
+    stubPrefServer(savedView());
+    renderBoard({ panels: TWO_PANELS });
+    await screen.findByRole('button', { name: 'Views: Ops' });
+    const [morning] = screen.getAllByRole('table');
+    fireEvent.click(within(morning).getByRole('button', { name: 'Vehicle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Views: Ops, unsaved changes' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Update "Ops"' }));
+    await screen.findByRole('button', { name: 'Views: Ops' });
+    expect(order(screen.getAllByRole('table')[0])).toEqual(['SCC300C', 'SAA100A']);
+    // Make it dirty again, then discard: the panel returns to the view's default sort.
+    fireEvent.click(screen.getByRole('button', { name: 'Essential columns' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard changes' }));
+    expect(order(screen.getAllByRole('table')[0])).toEqual(['SAA100A', 'SCC300C']);
   });
 
   it('resetting to Standard restores board order in every panel', async () => {

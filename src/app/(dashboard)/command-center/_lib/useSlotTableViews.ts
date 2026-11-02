@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTableViews, type UseTableViewsResult } from '@/hooks/useTableViews';
 import type { ViewSort } from '@/lib/tableViews/schema';
 import type { TablePermissions } from '@/lib/tableViews/types';
-import { COMMAND_CENTER_VIEWS_CONFIG, toSortState, toViewSort } from './slotTable.columns';
+import { COMMAND_CENTER_VIEWS_CONFIG, toSortState } from './slotTable.columns';
 import { nextSort, type SortColumn, type SortState } from './sortJobs';
 
 interface UseSlotTableViewsArgs {
@@ -26,9 +26,10 @@ export interface SlotTableViewsState {
  * Command Center table views. Columns, order, widths and the PIC filter are
  * page-level and shared by every slot panel. Sort stays per panel and
  * client-side: a view carries a default sort that every panel starts from
- * when the view loads or resets; a header click re-sorts only its own panel
- * for the session. The PIC filter is checked for format only (the PIC list
- * is per date).
+ * when a view is applied, discarded or reset. A header click re-sorts only
+ * its own panel for the session: it is never saved, never marks the view
+ * unsaved and survives Save/Update. The PIC filter is checked for format
+ * only (the PIC list is per date).
  */
 export function useSlotTableViews({
   permissions, enabled, picFilter, setPicFilter,
@@ -48,7 +49,7 @@ export function useSlotTableViews({
     enabled,
     sort: { value: defaultSort, onChange: changeDefault },
     filters: { value: { pic: picFilter }, onChange: (next) => setPicFilter(next.pic ?? '') },
-    panelSorts: { values: Object.values(overrides).map(toViewSort), reset: () => setOverrides({}) },
+    onApplied: () => setOverrides({}),
   });
 
   const effective = (key: string, from: Readonly<Record<string, SortState | null>>) =>

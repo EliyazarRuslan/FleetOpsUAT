@@ -33,11 +33,11 @@ export interface UseTableViewsArgs {
   /** false => Standard layout, no network, no guard. */
   enabled?: boolean;
   /**
-   * Session-only per-panel sort overrides (Command Center). An override that
-   * differs from the view's default sort marks the view dirty; applying,
-   * discarding or saving a view clears them via `reset`.
+   * Called when a view is applied, discarded or reset to Standard, so the page
+   * can drop session-only state such as per-panel sorts (Command Center).
+   * Those are never part of a view: never dirty, never saved, kept on save.
    */
-  panelSorts?: { values: readonly ViewSort[]; reset: () => void };
+  onApplied?: () => void;
 }
 
 export type TableViewsStatus = 'loading' | 'ready' | 'readonly' | 'error';
@@ -78,14 +78,13 @@ export interface UseTableViewsResult {
 }
 
 const POINTER_DEBOUNCE_MS = 600;
-const sortText = (s: ViewSort) => (s ? `${s.key}:${s.dir}` : '-');
 
 function declaredFilters(config: TableViewsConfig, value: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.keys(config.filters).map((k) => [k, value[k] ?? '']));
 }
 
 export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
-  const { config, permissions, panelSorts } = args;
+  const { config, permissions, onApplied } = args;
   const enabled = args.enabled ?? true;
   const qc = useQueryClient();
   const { userId, parsed, isLoading, isError } = useTableViewsDoc(config.tableId, enabled);
@@ -119,10 +118,6 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
   else if (isLoading || !permissions.loaded || !applied) status = 'loading';
 
   const dirtyReasons = enabled && applied ? snapshotDiff(working, baseline.state, config) : [];
-  if (enabled && applied && !dirtyReasons.includes('sort')
-    && (panelSorts?.values ?? []).some((s) => sortText(s) !== sortText(baseline.state.sort))) {
-    dirtyReasons.push('sort');
-  }
   const isDirty = dirtyReasons.length > 0;
   useUnsavedGuard(dirtyReasons.some((r) => r === 'columns' || r === 'order' || r === 'widths'),
     'You have unsaved column changes. Leave without saving?');
@@ -213,7 +208,7 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
     setLayoutDraft(null);
     args.sort.onChange(state.sort);
     args.filters.onChange(state.filters);
-    panelSorts?.reset();
+    onApplied?.();
   }
 
   const editLayout = (next: WorkingState) => { if (next !== working) setLayoutDraft(next.columns); };
@@ -271,13 +266,13 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
     saveAsNew: async (name) => {
       const id = crypto.randomUUID();
       const ok = await run(opCreate(name, working, id, new Date().toISOString()));
-      if (ok) { setActiveId(id); setLayoutDraft(null); panelSorts?.reset(); }
+      if (ok) { setActiveId(id); setLayoutDraft(null); }
       return ok;
     },
     updateActiveView: async () => {
       if (!activeView) return false;
       const ok = await run(opUpdate(activeView.id, working, new Date().toISOString()));
-      if (ok) { setLayoutDraft(null); panelSorts?.reset(); }
+      if (ok) setLayoutDraft(null);
       return ok;
     },
     renameView: (id, name) => run(opRename(id, name, new Date().toISOString())),
