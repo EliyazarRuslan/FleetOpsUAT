@@ -117,8 +117,6 @@ function CommandCenterPageInner() {
   const slotViews = useSlotTableViews({
     permissions: detailingPermissions,
     enabled: view === 'table',
-    boardLoading: isLoading,
-    pics: detail ? pics : undefined,
     picFilter,
     setPicFilter,
   });

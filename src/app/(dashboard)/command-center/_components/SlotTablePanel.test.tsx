@@ -105,21 +105,34 @@ describe('Command Center table with saved views', () => {
     for (const table of screen.getAllByRole('table')) expect(order(table)).toEqual(['SCC300C', 'SAA100A']);
   });
 
-  it('a saved PIC that no longer exists is dropped with a notice', async () => {
+  it('a saved PIC is applied even when today\'s board has no jobs for it (PIC lists are per date)', async () => {
     const onPic = vi.fn();
     stubPrefServer(savedView({ filters: { pic: 'Gone' } }));
+    renderBoard({ panels: [{ jobs: JOBS }], onPic, pics: ['Amy'] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Views: Ops' }));
+    expect(onPic).toHaveBeenLastCalledWith('Gone');
+    expect(within(screen.getByRole('dialog')).queryByText(/no longer available/)).toBeNull();
+  });
+
+  it('a saved PIC that is blank after trimming is dropped with a notice', async () => {
+    const onPic = vi.fn();
+    stubPrefServer(savedView({ filters: { pic: '   ' } }));
     renderBoard({ panels: [{ jobs: JOBS }], onPic });
     fireEvent.click(await screen.findByRole('button', { name: 'Views: Ops' }));
-    expect(within(screen.getByRole('dialog')).getByText('Filter "Gone" is no longer available and was removed.')).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByText(/is no longer available and was removed/)).toBeTruthy();
     expect(onPic).toHaveBeenLastCalledWith('');
   });
 
-  it('a saved PIC that exists is applied', async () => {
-    const onPic = vi.fn();
+  it('changing the date (a new PIC list) neither dirties the view nor raises a notice', async () => {
     stubPrefServer(savedView({ filters: { pic: 'Ben' } }));
-    renderBoard({ panels: [{ jobs: JOBS }], onPic });
+    const { rerenderBoard } = renderBoard({ panels: [{ jobs: JOBS }], pics: ['Amy', 'Ben'] });
     await screen.findByRole('button', { name: 'Views: Ops' });
-    expect(onPic).toHaveBeenLastCalledWith('Ben');
+    rerenderBoard({ panels: [{ jobs: [] }], pics: ['Amy'] });
+    expect(screen.getByRole('button', { name: 'Views: Ops' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Views: Ops' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('status').textContent).toBe('Saved');
+    expect(within(dialog).queryByText(/no longer available/)).toBeNull();
   });
 
   it('renders widths through classes only: no style attributes, fc-cw classes on cells', async () => {

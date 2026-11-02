@@ -72,8 +72,6 @@ export function Board({ panels, enabled = true, pics = ['Amy', 'Ben', 'Cal'], on
   const slotViews = useSlotTableViews({
     permissions: PERMS,
     enabled,
-    boardLoading: false,
-    pics,
     picFilter: pic,
     setPicFilter: (p) => { setPic(p); onPic?.(p); },
   });
@@ -82,7 +80,8 @@ export function Board({ panels, enabled = true, pics = ['Amy', 'Ben', 'Cal'], on
       <SlotColumnsToggle views={slotViews.views} />
       <TableViewManager views={slotViews.views} label="Command Center table" defaultSort={slotViews.defaultSort} />
       {panels.map((p, i) => {
-        const props = panelProps(p);
+        // The day's PIC list arrives with the board, as on the page.
+        const props = panelProps({ detail: { pics }, ...p });
         return (
           <SlotTablePanel
             key={props.slot.key + String(i)}

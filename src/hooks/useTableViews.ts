@@ -24,12 +24,14 @@ export interface UseTableViewsArgs {
   permissions: TablePermissions;
   /** The page stays the owner of sort and filters (controlled). */
   sort: { value: ViewSort; onChange: (next: ViewSort) => void };
+  /**
+   * Saved filters are validated by format only (FilterSpec.validate). Do not
+   * validate against data that changes with the page (e.g. the day's PIC
+   * list): the baseline would change under the user and the view go dirty.
+   */
   filters: { value: Record<string, string>; onChange: (next: Record<string, string>) => void };
-  filterOptions?: Record<string, readonly string[]>;
   /** false => Standard layout, no network, no guard. */
   enabled?: boolean;
-  /** false while data that saved filters are validated against is still loading. */
-  ready?: boolean;
   /**
    * Session-only per-panel sort overrides (Command Center). An override that
    * differs from the view's default sort marks the view dirty; applying,
@@ -83,7 +85,7 @@ function declaredFilters(config: TableViewsConfig, value: Record<string, string>
 }
 
 export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
-  const { config, permissions, filterOptions, panelSorts } = args;
+  const { config, permissions, panelSorts } = args;
   const enabled = args.enabled ?? true;
   const qc = useQueryClient();
   const { userId, parsed, isLoading, isError } = useTableViewsDoc(config.tableId, enabled);
@@ -103,7 +105,7 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
   const activeView = views.find((v) => v.id === activeId) ?? null;
 
   const allowedKeys = allowedColumnKeys(config, permissions);
-  const ctx = { allowedKeys, filterOptions };
+  const ctx = { allowedKeys };
   const baseline = reconcileView(activeView, config, ctx);
   const workingColumns = layoutDraft
     ? reconcileView({ columns: layoutDraft, sort: null, filters: {} }, config, ctx).state.columns
@@ -127,7 +129,7 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
   const columns = resolveColumns(working, config);
   const widthClass = useCspStyle(enabled ? columnWidthStyle(columns) : undefined);
 
-  // Restore the last-used view once the doc, permissions and filter options are known.
+  // Restore the last-used view once the doc and permissions are known.
   const restore = useEffectEvent((key: string) => {
     const view = doc?.views.find((v) => v.id === doc.activeViewId) ?? null;
     setAppliedFor(key);
@@ -142,10 +144,10 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
   const docSettled = parsed !== undefined || isError;
   useEffect(() => {
     if (!enabled || hydrateKey === null || appliedFor === hydrateKey) return;
-    if (!docSettled || !permissions.loaded || args.ready === false) return;
+    if (!docSettled || !permissions.loaded) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot restore of the server-stored view into the page-owned sort/filter state; guarded by appliedFor
     restore(hydrateKey);
-  }, [enabled, hydrateKey, appliedFor, docSettled, permissions.loaded, args.ready]);
+  }, [enabled, hydrateKey, appliedFor, docSettled, permissions.loaded]);
 
   useEffect(() => () => { if (pointerTimer.current) clearTimeout(pointerTimer.current); }, []);
 

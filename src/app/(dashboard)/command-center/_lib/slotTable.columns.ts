@@ -45,8 +45,10 @@ export const COMMAND_CENTER_VIEWS_CONFIG: TableViewsConfig = {
   // null = the board's own slot order.
   defaultSort: null,
   filters: {
-    // Unknown options (board still loading) keep the value; a PIC missing from a loaded list is dropped.
-    pic: { default: '', validate: (v, { options }) => { const t = v.trim(); return t && (!options || options.includes(t)) ? t : null; } },
+    // Format only. The PIC list comes from the day's board, so checking a
+    // saved PIC against it would drop the filter (and dirty the view) on
+    // every date without jobs for that PIC.
+    pic: { default: '', validate: (v) => { const t = v.trim(); return t && t.length <= 100 ? t : null; } },
   },
 };
 
