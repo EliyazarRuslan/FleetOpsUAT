@@ -49,8 +49,6 @@ export interface ReconcileContext {
 export interface ReconcileResult {
   state: WorkingState;
   notices: string[];
-  /** Reconcile altered the saved input (drop / append / clamp / fallback). */
-  changed: boolean;
 }
 
 type SavedShape = Pick<NamedView, 'columns' | 'sort' | 'filters'>;
@@ -145,16 +143,7 @@ export function reconcileView(saved: SavedShape | null, config: TableViewsConfig
   if (saved) notices.push(...filters.notices);
 
   const state: WorkingState = { columns, sort: sort.sort, filters: filters.filters };
-  const changed = saved !== null && (
-    JSON.stringify(saved.columns) !== JSON.stringify(columns)
-    || JSON.stringify(saved.sort) !== JSON.stringify(state.sort)
-    || normalizedFilters(saved.filters) !== normalizedFilters(state.filters)
-  );
-  return { state, notices, changed };
-}
-
-export function buildStandardState(config: TableViewsConfig, allowedKeys: ReadonlySet<string>): WorkingState {
-  return reconcileView(null, config, { allowedKeys }).state;
+  return { state, notices };
 }
 
 /** Visible columns in order, with stable config index and effective width. */
@@ -194,13 +183,10 @@ function effectiveWidths(state: WorkingState, config: TableViewsConfig): Map<str
   }));
 }
 
-/** Canonical string for equality: order, visibility, effective width, sort, non-empty filters. */
-export function normalizeSnapshot(state: WorkingState, config: TableViewsConfig): string {
-  const widths = effectiveWidths(state, config);
-  const cols = state.columns.map((c) => `${c.key}:${c.visible ? 1 : 0}:${widths.get(c.key) ?? ''}`).join(',');
-  return `${cols}|${sortText(state.sort)}|${normalizedFilters(state.filters)}`;
-}
-
+/**
+ * Unsaved-change reasons between two working states, comparing order,
+ * visibility, effective widths, sort and non-empty filters ([] = equal).
+ */
 export function snapshotDiff(a: WorkingState, b: WorkingState, config: TableViewsConfig): DirtyReason[] {
   const reasons: DirtyReason[] = [];
   const visible = (s: WorkingState) => s.columns.filter((c) => c.visible).map((c) => c.key).sort().join(',');
@@ -212,8 +198,4 @@ export function snapshotDiff(a: WorkingState, b: WorkingState, config: TableView
   if (sortText(a.sort) !== sortText(b.sort)) reasons.push('sort');
   if (normalizedFilters(a.filters) !== normalizedFilters(b.filters)) reasons.push('filters');
   return reasons;
-}
-
-export function isSnapshotEqual(a: WorkingState, b: WorkingState, config: TableViewsConfig): boolean {
-  return normalizeSnapshot(a, config) === normalizeSnapshot(b, config);
 }

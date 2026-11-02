@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allowedColumnKeys, buildStandardState, clampWidth, isSnapshotEqual, reconcileView, resolveColumns, snapshotDiff,
+  allowedColumnKeys, clampWidth, reconcileView, resolveColumns, snapshotDiff,
 } from './reconcile';
 import { withColumnMoved, withColumnVisible, withColumnWidth, withVisibility } from './edits';
 import { ABS_MAX_WIDTH, ABS_MIN_WIDTH } from './schema';
-import { LOADED_ALL, LOADED_NONE, LOADING, TEST_CONFIG as CFG, namedView } from './testConfig';
+import { LOADED_ALL, LOADED_NONE, LOADING, TEST_CONFIG as CFG, namedView } from '@/test/tableViewsFixtures';
 
 const ALL = allowedColumnKeys(CFG, LOADED_ALL);
 const keys = (cols: Array<{ key: string }>) => cols.map((c) => c.key);
@@ -18,15 +18,13 @@ describe('reconcileView: schema evolution', () => {
     expect(state.sort).toBeNull();
     expect(state.filters).toEqual({ type: '', pic: '' });
     expect(notices).toEqual([]);
-    expect(buildStandardState(CFG, ALL)).toEqual(state);
   });
 
   it('drops removed columns with a notice and keeps the saved order', () => {
     const view = namedView({ columns: [{ key: 'gone', visible: true }, { key: 'model', visible: true }, { key: 'customer', visible: true }] });
-    const { state, notices, changed } = reconcileView(view, CFG, { allowedKeys: ALL });
+    const { state, notices } = reconcileView(view, CFG, { allowedKeys: ALL });
     expect(keys(state.columns)).not.toContain('gone');
     expect(notices).toContain('1 saved column no longer exists and was removed.');
-    expect(changed).toBe(true);
     expect(keys(state.columns).indexOf('model')).toBeLessThan(keys(state.columns).indexOf('customer'));
   });
 
@@ -58,7 +56,7 @@ describe('reconcileView: schema evolution', () => {
     const once = reconcileView(namedView(), CFG, { allowedKeys: ALL }).state;
     const twice = reconcileView({ ...once }, CFG, { allowedKeys: ALL });
     expect(twice.state).toEqual(once);
-    expect(twice.changed).toBe(false);
+    expect(twice.notices).toEqual([]);
   });
 
   it('falls back to the default sort when the saved sort column is unknown or unsortable', () => {
@@ -167,21 +165,21 @@ describe('unsaved-change detection', () => {
   });
 
   it('treats an empty filter as unset and an explicit default width as no override', () => {
-    expect(isSnapshotEqual({ ...baseline, filters: { type: 'PV' } }, { ...baseline, filters: { type: 'PV', pic: '' } }, CFG)).toBe(true);
+    expect(snapshotDiff({ ...baseline, filters: { type: 'PV' } }, { ...baseline, filters: { type: 'PV', pic: '' } }, CFG)).toEqual([]);
     const explicitDefault = { ...baseline, columns: baseline.columns.map((c) => (c.key === 'customer' ? { ...c, width: 200 } : c)) };
-    expect(isSnapshotEqual(explicitDefault, baseline, CFG)).toBe(true);
+    expect(snapshotDiff(explicitDefault, baseline, CFG)).toEqual([]);
   });
 
   it('a legacy view that reconcile adjusted is not dirty against its own reconciled baseline', () => {
     const legacy = namedView({ columns: [{ key: 'model', visible: true }] });
     const reconciled = reconcileView(legacy, CFG, { allowedKeys: ALL });
-    expect(reconciled.changed).toBe(true);
+    expect(reconciled.state.columns.length).toBeGreaterThan(legacy.columns.length);
     expect(snapshotDiff(reconciled.state, reconcileView(legacy, CFG, { allowedKeys: ALL }).state, CFG)).toEqual([]);
   });
 });
 
 describe('working-state edits', () => {
-  const std = buildStandardState(CFG, ALL);
+  const std = reconcileView(null, CFG, { allowedKeys: ALL }).state;
   it('refuses to hide pinned columns or the last visible data column', () => {
     expect(withColumnVisible(std, CFG, 'vehicle', false)).toBe(std);
     let s = std;

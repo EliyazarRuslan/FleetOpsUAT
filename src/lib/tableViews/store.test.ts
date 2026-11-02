@@ -4,10 +4,10 @@ import { MAX_VIEWS, TableViewsError, type ParsedDoc, type TableViewsDoc } from '
 import {
   mutateTableViews, opCreate, opDelete, opRename, opSetActive, opUpdate, tableViewsPrefKey, tableViewsQueryKey,
 } from './store';
-import { buildStandardState, allowedColumnKeys } from './reconcile';
-import { LOADED_ALL, NOW, TEST_CONFIG, UUID_A, UUID_B, namedView } from './testConfig';
+import { allowedColumnKeys, reconcileView } from './reconcile';
+import { LOADED_ALL, NOW, TEST_CONFIG, UUID_A, UUID_B, namedView } from '@/test/tableViewsFixtures';
 
-const STD = buildStandardState(TEST_CONFIG, allowedColumnKeys(TEST_CONFIG, LOADED_ALL));
+const STD = reconcileView(null, TEST_CONFIG, { allowedKeys: allowedColumnKeys(TEST_CONFIG, LOADED_ALL) }).state;
 const uuid = (n: number) => `${n.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
 
 interface Call { method: string; url: string; body?: { key: string; value: TableViewsDoc } }

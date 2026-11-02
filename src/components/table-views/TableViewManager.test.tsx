@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import TableViewManager from './TableViewManager';
 import type { UseTableViewsResult } from '@/hooks/useTableViews';
-import { TEST_CONFIG, UUID_A, UUID_B, namedView } from '@/lib/tableViews/testConfig';
+import { TEST_CONFIG, UUID_A, UUID_B, namedView } from '@/test/tableViewsFixtures';
 
 function fakeViews(partial: Partial<UseTableViewsResult> = {}): UseTableViewsResult {
   return {

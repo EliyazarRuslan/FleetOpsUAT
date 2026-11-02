@@ -1,17 +1,12 @@
 'use client';
 
-import { ariaSortOf, type SortColumn, type SortState } from '../_lib/sortJobs';
+import type { SortColumn, SortState } from '../_lib/sortJobs';
 
 interface SortHeaderButtonProps {
   column: SortColumn;
   label: string;
   sort: SortState | null;
   onSort: (column: SortColumn) => void;
-}
-
-interface SortableThProps extends SortHeaderButtonProps {
-  /** Extra classes for the <th> — width and responsive visibility. */
-  className?: string;
 }
 
 /**
@@ -48,14 +43,5 @@ export function SortHeaderButton({ column, label, sort, onSort }: SortHeaderButt
         <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
       </svg>
     </button>
-  );
-}
-
-/** Header cell wrapping SortHeaderButton. */
-export default function SortableTh({ column, label, sort, onSort, className = '' }: SortableThProps) {
-  return (
-    <th className={`label-th p-0 text-left ${className}`} aria-sort={ariaSortOf(sort, column)}>
-      <SortHeaderButton column={column} label={label} sort={sort} onSort={onSort} />
-    </th>
   );
 }

@@ -3,7 +3,7 @@ import {
   MAX_COLUMNS, MAX_DOC_CHARS, MAX_VIEWS, TableViewsError, parseTableViewsDoc, serializeTableViewsDoc,
   viewNameProblem, type NamedView, type TableViewsDoc,
 } from './schema';
-import { NOW, UUID_A, UUID_B, namedView } from './testConfig';
+import { NOW, UUID_A, UUID_B, namedView } from '@/test/tableViewsFixtures';
 
 const uuid = (n: number) => `${n.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
 

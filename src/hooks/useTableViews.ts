@@ -12,7 +12,8 @@ import {
 } from '@/lib/tableViews/reconcile';
 import type { NamedView, ViewColumn, ViewSort } from '@/lib/tableViews/schema';
 import {
-  mutateTableViews, opCreate, opDelete, opRename, opSetActive, opUpdate, type DocOp,
+  NEWER_VERSION_MESSAGE, mutateTableViews, opCreate, opDelete, opRename, opSetActive, opUpdate, tableViewsQueryKey,
+  type DocOp,
 } from '@/lib/tableViews/store';
 import type {
   DirtyReason, ResolvedColumn, TableColumnDef, TablePermissions, TableViewsConfig, WorkingState,
@@ -152,7 +153,7 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
   async function run(op: DocOp): Promise<boolean> {
     if (!canWrite || userId === null) {
       const message = status === 'readonly'
-        ? 'Saved views were created by a newer version. Refresh the page.'
+        ? NEWER_VERSION_MESSAGE
         : 'Saved views are not available right now.';
       setError(message);
       toast.error(message);
@@ -197,7 +198,7 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
     pointerTimer.current = setTimeout(() => {
       pointerTimer.current = null;
       pendingPointer.current = undefined;
-      const current = qc.getQueryData<typeof parsed>(['table-views', uid, config.tableId]);
+      const current = qc.getQueryData<typeof parsed>(tableViewsQueryKey(uid, config.tableId));
       if (current?.kind === 'ok' && current.doc.activeViewId === id) return;
       mutateTableViews(qc, uid, config.tableId, opSetActive(id))
         .catch((err) => console.error('[useTableViews] remembering the active view failed:', err));

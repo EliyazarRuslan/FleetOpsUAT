@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { DetailingJob } from '../_lib/types';
 import { COMMAND_CENTER_VIEWS_CONFIG } from '../_lib/slotTable.columns';
-import { job, renderBoard, stubPrefServer } from './slotTable/slotTableTestHarness';
+import { job, renderBoard, stubPrefServer } from '@/test/slotTableHarness';
 
 vi.mock('./JobDetailExpanded', () => ({
   default: ({ job: j }: { job: DetailingJob }) => <div data-testid="job-detail">Detail {j.vehicleNumber}</div>,

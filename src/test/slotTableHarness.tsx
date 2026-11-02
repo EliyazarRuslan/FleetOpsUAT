@@ -4,10 +4,10 @@ import { vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import TableViewManager from '@/components/table-views/TableViewManager';
-import type { DetailingJob } from '../../_lib/types';
-import { useSlotTableViews } from '../../_lib/useSlotTableViews';
-import SlotTablePanel from '../SlotTablePanel';
-import SlotColumnsToggle from './SlotColumnsToggle';
+import type { DetailingJob } from '@/app/(dashboard)/command-center/_lib/types';
+import { useSlotTableViews } from '@/app/(dashboard)/command-center/_lib/useSlotTableViews';
+import SlotTablePanel from '@/app/(dashboard)/command-center/_components/SlotTablePanel';
+import SlotColumnsToggle from '@/app/(dashboard)/command-center/_components/slotTable/SlotColumnsToggle';
 
 export type PanelProps = React.ComponentProps<typeof SlotTablePanel>;
 type BaseProps = Omit<PanelProps, 'sort' | 'onSort' | 'tableViews'>;

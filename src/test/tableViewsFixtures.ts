@@ -1,7 +1,7 @@
-import type { NamedView } from './schema';
-import type { TableViewsConfig } from './types';
+import type { NamedView } from '@/lib/tableViews/schema';
+import type { TableViewsConfig } from '@/lib/tableViews/types';
 
-/** Shared fixture for the tableViews unit tests (not imported by app code). */
+/** Shared fixture for the saved-views tests (test-only; never imported by app code). */
 export const TEST_CONFIG: TableViewsConfig = {
   tableId: 'test-table',
   columns: [

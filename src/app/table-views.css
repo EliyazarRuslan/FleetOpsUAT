@@ -1,7 +1,9 @@
 /* Saved table views — resizable fixed-layout tables (src/lib/tableViews).
-   Widths come from one nonced class per table (useCspStyle) that sets
-   --fc-rt-w and --fc-cw-N in px; no inline style attributes. The static
-   column classes match MAX_COLUMNS (asserted by src/lib/tableViews/css.test.ts). */
+   Widths come from one nonced class per useTableViews instance (useCspStyle;
+   the Command Center's slot tables share one) that sets --fc-rt-w and
+   --fc-cw-N in px; no inline style attributes. A drag preview writes only
+   those validated px properties through the CSSOM (widthVars.ts). The static
+   column classes match MAX_COLUMNS (asserted by src/lib/tableViews/widthVars.test.ts). */
 
 .fc-rt {
   table-layout: fixed;

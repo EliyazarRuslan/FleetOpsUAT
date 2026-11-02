@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTableViews, type UseTableViewsResult } from './useTableViews';
 import type { ViewSort } from '@/lib/tableViews/schema';
 import type { TablePermissions } from '@/lib/tableViews/types';
-import { LOADED_ALL, LOADED_NONE, LOADING, TEST_CONFIG, UUID_A, UUID_B, namedView } from '@/lib/tableViews/testConfig';
+import { LOADED_ALL, LOADED_NONE, LOADING, TEST_CONFIG, UUID_A, UUID_B, namedView } from '@/test/tableViewsFixtures';
 
 interface ServerState { userId: number; docs: Record<number, unknown>; calls: Array<{ method: string; url: string; body?: unknown }> }
 

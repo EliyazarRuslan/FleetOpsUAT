@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { DetailingJob } from '../_lib/types';
-import { job, renderBoard, stubPrefServer } from './slotTable/slotTableTestHarness';
+import { job, renderBoard, stubPrefServer } from '@/test/slotTableHarness';
 
 /**
  * Characterization of one Command Center slot panel (desktop table + mobile
