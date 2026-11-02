@@ -73,12 +73,15 @@ interface FleetListingTabProps {
   excludeCustomer?: string;
   /** Dispatch button set: 'fleet' (Recovery + Non-Recovery) or 'idle' (Rental only). */
   dispatchMode?: 'fleet' | 'idle';
+  /** Seeds the search box (the top-bar search's `/fleet?q=` deep link). Read
+   *  on mount only — the parent keys the tab on it to reseed. */
+  initialSearch?: string;
 }
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter/pagination/edit slices are independent (search triggers refetch, edit is local row state)
-export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet' }: FleetListingTabProps = {}) {
+export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet', initialSearch = '' }: FleetListingTabProps = {}) {
   // TODO: refactor to useReducer (6 useState — related filter/pagination state)
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [typeFilter, setTypeFilter] = useState('');
   const [cceFilter, setCceFilter] = useState('');
   const [overdueFilter, setOverdueFilter] = useState('');

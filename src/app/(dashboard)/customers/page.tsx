@@ -1,7 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
@@ -21,11 +22,32 @@ interface CustomersResponse {
 
 const EMPTY_META: CustomersMeta = { total: 0, page: 1, limit: 100, totalPages: 0 };
 
-export default function CustomersPage() {
-  const [search, setSearch] = useState('');
+/** `?code=` from the top-bar search: a customer code, bounded like the search box. */
+function readCodeParam(raw: string | null): string | null {
+  const code = (raw ?? '').trim().slice(0, 64);
+  return code || null;
+}
+
+function CustomersPageInner() {
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
+  const searchParams = useSearchParams();
+  const codeParam = readCodeParam(searchParams.get('code'));
+  const [search, setSearch] = useState(codeParam ?? '');
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
+  // Deep link: seed the search with the code, then expand that customer's
+  // row once its page lands. A new ?code= (same-route navigation) reseeds.
+  const [seenCode, setSeenCode] = useState(codeParam);
+  const [pendingCode, setPendingCode] = useState(codeParam);
+  if (codeParam !== seenCode) {
+    setSeenCode(codeParam);
+    if (codeParam) {
+      setSearch(codeParam);
+      setPage(1);
+      setPendingCode(codeParam);
+    }
+  }
   const limit = 100;
 
   const { data, isLoading, isError, refetch } = useQuery<CustomersResponse>({
@@ -40,6 +62,14 @@ export default function CustomersPage() {
   });
 
   const customers = data?.data ?? [];
+  if (pendingCode && data) {
+    setPendingCode(null);
+    const match = customers.find((c) => c.code?.trim().toUpperCase() === pendingCode.toUpperCase());
+    if (match) {
+      setExpandedId(match.id);
+      setExpandedCode(match.code);
+    }
+  }
   const meta = data?.meta ?? EMPTY_META;
   // While loading with no prior data, the count is indeterminate — show em-dash
   // rather than a hardcoded 0. Once data settles, render the real total
@@ -102,5 +132,14 @@ export default function CustomersPage() {
         )}
       </div>
     </div>
+  );
+}
+
+// useSearchParams requires a Suspense boundary when the route is prerendered.
+export default function CustomersPage() {
+  return (
+    <Suspense fallback={null}>
+      <CustomersPageInner />
+    </Suspense>
   );
 }

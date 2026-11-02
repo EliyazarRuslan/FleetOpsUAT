@@ -24,6 +24,9 @@ function FleetPageInner() {
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
+  // Top-bar search deep link (/fleet?tab=fleet-listing&q=PLATE). Keying the
+  // listing tabs on it reseeds their search box when a new plate is opened.
+  const searchSeed = (searchParams.get('q') ?? '').trim().slice(0, 64);
   // Honor ?tab= deep links (dashboard KPI cards + worklist "View all") on entry.
   const [activeTab, setActiveTab] = useState(() =>
     isFleetTabId(tabParam) ? tabParam : DEFAULT_FLEET_TAB,
@@ -68,8 +71,8 @@ function FleetPageInner() {
       </div>
 
       <div className="card overflow-hidden p-0">
-        {activeTab === 'fleet-listing' && <FleetListingTab excludeCustomer="IDLE" />}
-        {activeTab === 'idle-vehicle' && <FleetListingTab customerFilter="IDLE" dispatchMode="idle" />}
+        {activeTab === 'fleet-listing' && <FleetListingTab key={`q:${searchSeed}`} excludeCustomer="IDLE" initialSearch={searchSeed} />}
+        {activeTab === 'idle-vehicle' && <FleetListingTab key={`q:${searchSeed}`} customerFilter="IDLE" dispatchMode="idle" initialSearch={searchSeed} />}
         {activeTab === 'cce-fleet-listing' && <FleetListingTab />}
         {activeTab === 'lta-inspection' && (
           <GenericFleetTab
