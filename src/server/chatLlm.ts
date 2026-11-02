@@ -47,10 +47,17 @@ function wrapProviderError(err: unknown, target: AiTarget): AiProviderCallError 
   );
   let message: string;
   // Host and env var names stay in the (redacted) log above, never in user-facing text.
-  if (info.egress) message = `AI provider "${target.providerName}" cannot be used: the configured AI provider's endpoint is not approved.`;
-  else if (info.status !== null) message = `AI provider "${target.providerName}" returned an error (HTTP ${info.status}).`;
-  else if (info.timeout) message = `AI provider "${target.providerName}" did not answer in time.`;
-  else message = `AI provider "${target.providerName}" could not be reached.`;
+  if (info.redirect) {
+    message = `AI provider "${target.providerName}" cannot be used: the configured AI provider redirected the request, which is not allowed.`;
+  } else if (info.egress) {
+    message = `AI provider "${target.providerName}" cannot be used: the configured AI provider's endpoint is not approved.`;
+  } else if (info.status !== null) {
+    message = `AI provider "${target.providerName}" returned an error (HTTP ${info.status}).`;
+  } else if (info.timeout) {
+    message = `AI provider "${target.providerName}" did not answer in time.`;
+  } else {
+    message = `AI provider "${target.providerName}" could not be reached.`;
+  }
   return new AiProviderCallError(target.providerName, info.status, message);
 }
 

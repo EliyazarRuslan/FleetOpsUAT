@@ -80,7 +80,7 @@ class ProbeRunner {
 
   async attempt<T>(fn: () => Promise<T>): Promise<Attempt<T>> {
     if (this.calls >= MAX_PROBE_CALLS) {
-      return { ok: false, info: { status: null, param: null, message: 'Probe call budget exhausted.', egress: false, timeout: false } };
+      return { ok: false, info: { status: null, param: null, message: 'Probe call budget exhausted.', egress: false, redirect: false, timeout: false } };
     }
     this.calls++;
     try {

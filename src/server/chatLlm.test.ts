@@ -105,6 +105,19 @@ describe('runAssistantChat request shape', () => {
   });
 });
 
+describe('redirect refusal', () => {
+  it('gets its own generic message, not "not approved"', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    stubFetch(() => new Response(null, { status: 302, headers: { location: 'https://evil.example.org/' } }));
+    const err = await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'hi' }] }, target()).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiProviderCallError);
+    expect((err as Error).message).toBe(
+      'AI provider "Synthetic GPT" cannot be used: the configured AI provider redirected the request, which is not allowed.',
+    );
+    expect((err as Error).message).not.toMatch(/evil|FLEETOPS|approved/);
+  });
+});
+
 describe('streamInsightDeltas', () => {
   it('makes one non-stream call and yields the text once when streaming is unsupported', async () => {
     stubFetch(() => json(completion));

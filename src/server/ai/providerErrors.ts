@@ -2,7 +2,7 @@
  * Normalises SDK / network failures from either provider SDK into a small,
  * redacted shape. Never returns provider body text unredacted.
  */
-import { findEgressError } from './providerFetch';
+import { findEgressError, REDIRECT_MESSAGE } from './providerFetch';
 import { safeProviderMessage } from './redact';
 
 export interface ProviderErrorInfo {
@@ -13,6 +13,8 @@ export interface ProviderErrorInfo {
   /** Redacted, single-line, ≤ 300 characters. */
   message: string;
   egress: boolean;
+  /** The egress refusal was a redirect (not a host-policy rejection). */
+  redirect: boolean;
   timeout: boolean;
 }
 
@@ -32,7 +34,9 @@ function paramOf(err: Loose): string | null {
 
 export function inspectProviderError(err: unknown, apiKey?: string): ProviderErrorInfo {
   const egress = findEgressError(err);
-  if (egress) return { status: null, param: null, message: egress.message, egress: true, timeout: false };
+  if (egress) {
+    return { status: null, param: null, message: egress.message, egress: true, redirect: egress.message === REDIRECT_MESSAGE, timeout: false };
+  }
   const obj = asObject(err) ?? {};
   const name = err instanceof Error ? `${err.name} ${err.constructor?.name ?? ''}` : '';
   const rawMessage = err instanceof Error ? err.message : String(err);
@@ -42,5 +46,5 @@ export function inspectProviderError(err: unknown, apiKey?: string): ProviderErr
   if (timeout) message = 'The provider did not answer in time.';
   else if (status !== null) message = safeProviderMessage(`HTTP ${status}: ${rawMessage.replace(/^\d{3}\s*/, '')}`, apiKey);
   else message = safeProviderMessage(`Could not reach the provider: ${rawMessage}`, apiKey);
-  return { status, param: paramOf(obj), message, egress: false, timeout };
+  return { status, param: paramOf(obj), message, egress: false, redirect: false, timeout };
 }
