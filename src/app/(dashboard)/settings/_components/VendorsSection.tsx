@@ -157,7 +157,7 @@ export default function VendorsSection() {
               className={cn(
                 'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
                 activeType === t.value
-                  ? 'border-charcoal bg-charcoal text-white'
+                  ? 'border-inverse bg-inverse text-on-inverse'
                   : 'border-neutral-200 bg-surface-raised text-neutral-600 hover:bg-neutral-50',
               )}
             >

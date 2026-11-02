@@ -127,7 +127,7 @@ export default function ChatBubble() {
         aria-label={open ? 'Close assistant' : 'Open assistant'}
         aria-expanded={open}
 
-        className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-2 lg:hidden csp-static-af8156a863c4"
+        className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-inverse text-on-inverse shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-2 lg:hidden csp-static-af8156a863c4"
       >
         {open ? (
           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -199,7 +199,7 @@ export default function ChatBubble() {
                 <div
                   className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
                     m.role === 'user'
-                      ? 'bg-charcoal text-white'
+                      ? 'bg-inverse text-on-inverse'
                       : 'bg-neutral-100 text-ink'
                   }`}
                 >
@@ -252,7 +252,7 @@ export default function ChatBubble() {
                 onClick={() => void send()}
                 disabled={isSending || input.trim().length === 0}
                 aria-label="Send message"
-                className="interactive flex size-10 shrink-0 items-center justify-center rounded-xl bg-charcoal text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="interactive flex size-10 shrink-0 items-center justify-center rounded-xl bg-inverse text-on-inverse transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />

@@ -291,6 +291,16 @@ describe('dark mode tokens (src/app/dark.css)', () => {
       });
     }
   }
+  it('inverse controls keep ≥7:1 in both themes; light inverse is pixel-identical to charcoal', () => {
+    expect(token('--color-inverse')).toBe(token('--color-charcoal'));
+    expect(token('--color-on-inverse')).toBe('#FFFFFF');
+    expect(contrast('--color-on-inverse', '--color-inverse')).toBeGreaterThanOrEqual(7);
+    expect(contrast('--color-on-inverse', '--color-inverse-hover')).toBeGreaterThanOrEqual(7);
+    expect(hexContrast(darkToken('--color-on-inverse'), darkToken('--color-inverse'))).toBeGreaterThanOrEqual(7);
+    expect(hexContrast(darkToken('--color-on-inverse'), darkToken('--color-inverse-hover'))).toBeGreaterThanOrEqual(7);
+    // The selected control must stand out from the dark card it sits on.
+    expect(hexContrast(darkToken('--color-inverse'), darkToken('--color-surface-raised'))).toBeGreaterThanOrEqual(7);
+  });
   it('aliases match their canonical dark tokens', () => {
     expect(darkToken('--color-surface')).toBe(darkToken('--color-cream'));
     expect(darkToken('--color-neutral-100')).toBe(darkToken('--color-cream'));

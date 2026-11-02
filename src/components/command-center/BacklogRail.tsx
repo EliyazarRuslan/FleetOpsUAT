@@ -536,7 +536,7 @@ function WaitListSection({
                     key === 'critical' && count > 0 && !active
                       ? 'border-[var(--status-danger-border)] text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)]/40'
                       : active
-                      ? 'border-charcoal bg-charcoal text-white'
+                      ? 'border-inverse bg-inverse text-on-inverse'
                       : 'border-neutral-200 text-neutral-600 bg-surface-raised';
                   return (
                     <button

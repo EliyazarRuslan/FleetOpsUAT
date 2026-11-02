@@ -243,7 +243,7 @@ function ModuleChip({
       aria-pressed={selected}
       className={`interactive inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
         selected
-          ? 'border-charcoal bg-charcoal font-medium text-white'
+          ? 'border-inverse bg-inverse font-medium text-on-inverse'
           : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-500 hover:border-[var(--color-primary)] hover:text-ink'
       }`}
     >

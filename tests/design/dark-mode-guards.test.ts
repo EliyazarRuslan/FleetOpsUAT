@@ -92,4 +92,22 @@ describe('dark-mode source guards (dashboard scope)', () => {
     const sig = readFileSync('src/app/(dashboard)/inspections/[id]/_components/SignaturesSection.tsx', 'utf8');
     expect(sig).not.toMatch(/bg-neutral-50[^"]*">\s*<Image/);
   });
+
+  describe('interactive charcoal controls use the inverse tokens', () => {
+    const CHARCOAL_BG = String.raw`bg-(?:charcoal|\[var\(--color-charcoal\)\])(?![\w/-])`;
+    it('no charcoal fill shares a literal with hover/disabled/file states (solid buttons)', () => {
+      const literal = /'[^'\n]*'|"[^"\n]*"|`[^`]*`/g;
+      const bad = FILES.flatMap(({ file, src }) =>
+        (src.match(literal) ?? [])
+          .filter((lit) => new RegExp(CHARCOAL_BG).test(lit) && /(?:^|\s|['"`])(?:hover|disabled|file):/.test(lit))
+          .map((lit) => `${file}: ${lit.slice(0, 90)}`),
+      );
+      expect(bad).toEqual([]);
+    });
+    it('no ternary selects a charcoal fill (selected chips, toggles, tabs, own chat messages)', () => {
+      // DashPanel's charcoal variant is a static dark feature panel, not a control.
+      const allow = (file: string) => file.endsWith('management-dashboard/_components/DashPanel.tsx');
+      expect(offenders(new RegExp(String.raw`\?\s*['"\`][^'"\`\n]*${CHARCOAL_BG}`, 'g'), allow)).toEqual([]);
+    });
+  });
 });

@@ -160,7 +160,7 @@ function CronJobCard({ job }: { job: CronJob }) {
           type="button"
           onClick={() => saveMutation.mutate()}
           disabled={!dirty || saveMutation.isPending}
-          className="shrink-0 rounded-lg bg-charcoal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-charcoal/90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 rounded-lg bg-inverse px-4 py-2 text-sm font-medium text-on-inverse transition-colors hover:bg-inverse/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saveMutation.isPending ? 'Saving…' : 'Save'}
         </button>

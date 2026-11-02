@@ -102,7 +102,7 @@ export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelect(item.id)}
-                className={`snap-start shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-charcoal text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}
+                className={`snap-start shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-inverse text-on-inverse' : 'text-neutral-500 hover:bg-neutral-100'}`}
               >
                 <svg className="size-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />

@@ -24,6 +24,12 @@
   /* Neutrals — charcoal / cream / warm borders */
   --color-charcoal: #1C1C1E;          /* dark SURFACES: sidebar, bg-charcoal tiles, dark bands */
   --color-ink: #1C1C1E;               /* TEXT: headings/body (text-ink) — flips light in dark mode */
+  /* Inverse CONTROLS: selected chips/tabs/toggles, solid charcoal buttons, own
+     chat messages. Equal to charcoal/white in light; flips to light-on-dark in
+     dark so a selected control never vanishes into a dark card. */
+  --color-inverse: #1C1C1E;
+  --color-inverse-hover: #334155;
+  --color-on-inverse: #FFFFFF;
   --color-charcoal-light: #2A2A2C;
   --color-charcoal-dark: #0F0F10;
   --color-cream: #F5F0EB;              /* page background */

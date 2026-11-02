@@ -120,7 +120,7 @@ export default function JobTypesSection() {
                 onClick={() => switchCategory(t.key)}
                 className={`interactive rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                   category === t.key
-                    ? 'bg-[var(--color-charcoal)] text-white'
+                    ? 'bg-inverse text-on-inverse'
                     : 'text-neutral-500 hover:text-ink'
                 }`}
               >

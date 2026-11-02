@@ -182,7 +182,7 @@ export default function SlotTablePanel({
                   <button
                     type="button"
                     onClick={() => { setCreateModalSlot(sm.key); setShowCreateModal(true); }}
-                    className="flex items-center gap-1.5 rounded-lg bg-charcoal px-3 py-1.5 text-xs font-semibold text-white hover:bg-neutral-700 transition-colors"
+                    className="flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-on-inverse hover:bg-inverse-hover transition-colors"
                   >
                     <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
                     Add Job

@@ -67,7 +67,7 @@ function NoAccessPanel() {
 
         <Link
           href="/command-center"
-          className="interactive rounded-xl bg-charcoal px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800"
+          className="interactive rounded-xl bg-inverse px-5 py-2.5 text-sm font-semibold text-on-inverse hover:bg-inverse"
         >
           Back to Command Center
         </Link>

@@ -167,7 +167,7 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
               const f = e.target.files?.[0];
               if (f) void upload(f);
             }}
-            className="block w-full text-sm text-neutral-600 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-charcoal/90 disabled:opacity-50 sm:w-auto"
+            className="block w-full text-sm text-neutral-600 file:mr-3 file:rounded-lg file:border-0 file:bg-inverse file:px-3 file:py-2 file:text-sm file:font-medium file:text-on-inverse hover:file:bg-inverse/90 disabled:opacity-50 sm:w-auto"
           />
         </div>
 

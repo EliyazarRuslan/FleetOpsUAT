@@ -93,7 +93,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
                 onClick={() => setReplacementDecision((d) => (d === 'NONE' ? '' : 'NONE'))}
                 aria-pressed={replacementDecision === 'NONE'}
                 title="No replacement needed"
-                className={`interactive inline-flex items-center border-l border-neutral-200 px-3 text-xs font-semibold ${replacementDecision === 'NONE' ? 'bg-charcoal text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                className={`interactive inline-flex items-center border-l border-neutral-200 px-3 text-xs font-semibold ${replacementDecision === 'NONE' ? 'bg-inverse text-on-inverse' : 'text-neutral-700 hover:bg-neutral-50'}`}
               >
                 No
               </button>

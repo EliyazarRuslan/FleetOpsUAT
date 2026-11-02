@@ -23,7 +23,7 @@ export function PoolAssignCell({ v, assignVehicle, isAssigning, onAssign, canEdi
           type="button"
           onClick={() => onAssign(v.id)}
           disabled={!canEdit('replacementFor') || !canAssign}
-          className="size-5 rounded border-2 border-neutral-300 hover:border-ink hover:bg-charcoal/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
+          className="size-5 rounded border-2 border-neutral-300 hover:border-ink hover:bg-ink/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
           title={!canAssign ? NO_ACTION_TITLE : canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
         >
           {isAssigning ? (

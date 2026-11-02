@@ -58,7 +58,7 @@ export function LayerToggles({
             aria-pressed={layers[key]}
             className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
               layers[key]
-                ? 'bg-charcoal text-white'
+                ? 'bg-inverse text-on-inverse'
                 : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'
             }`}
           >

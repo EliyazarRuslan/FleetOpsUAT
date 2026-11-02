@@ -37,6 +37,9 @@
 
     /* Text */
     --color-ink: #ECEAE6;
+    --color-inverse: #ECEAE6;
+    --color-inverse-hover: #D5D9DE;
+    --color-on-inverse: #111214;
     --color-neutral-500: #B4BAC3;
     --color-neutral-600: #C9CDD3;
     --color-neutral-700: #D5D9DE;

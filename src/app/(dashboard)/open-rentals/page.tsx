@@ -197,7 +197,7 @@ export default function OpenRentalsPage() {
               <span
                 className={
                   'ml-2 inline-flex items-center justify-center min-w-[1.5rem] rounded-full px-1.5 text-xs ' +
-                  (active ? 'bg-charcoal text-white' : 'bg-neutral-100 text-neutral-600')
+                  (active ? 'bg-inverse text-on-inverse' : 'bg-neutral-100 text-neutral-600')
                 }
               >
                 {totals[tab]}
