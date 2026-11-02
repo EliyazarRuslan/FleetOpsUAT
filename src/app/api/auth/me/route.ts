@@ -21,6 +21,25 @@ async function readTheme(userId: number): Promise<ThemePref> {
   }
 }
 
+/** Upper bound on the theme read so a slow read pool cannot stall the auth probe. */
+const THEME_READ_TIMEOUT_MS = 1500;
+
+/** Never rejects: readTheme catches internally and the timer always resolves. */
+async function readThemeWithTimeout(userId: number): Promise<ThemePref> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<ThemePref>((resolve) => {
+    timer = setTimeout(() => {
+      console.error('[auth/me] theme read timed out');
+      resolve(DEFAULT_THEME);
+    }, THEME_READ_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([readTheme(userId), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const authUser = await getUserFromRequest(request);
@@ -30,6 +49,9 @@ export async function GET(request: NextRequest) {
         { status: 401 },
       );
     }
+
+    // Start in parallel with the user query; never rejects, so early returns are safe.
+    const themePromise = readThemeWithTimeout(authUser.userId);
 
     const pool = await getPool();
     const result = await pool
@@ -51,7 +73,7 @@ export async function GET(request: NextRequest) {
     const user = result.recordset[0];
     const primaryRole = user.role as Role;
     const roles = rolesOf({ role: primaryRole, roles: parseRolesCsv(user.roles as string | null, primaryRole) });
-    const theme = await readTheme(user.id as number);
+    const theme = await themePromise;
 
     // Never return password_hash or sensitive internals
     return NextResponse.json({

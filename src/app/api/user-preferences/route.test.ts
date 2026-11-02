@@ -41,4 +41,15 @@ describe('PUT /api/user-preferences — ui:theme', () => {
   it('leaves other keys unvalidated', async () => {
     expect((await put({ key: 'replacements:collapsed', value: ['a'] })).status).toBe(200);
   });
+  it('returns 401 when there is no session', async () => {
+    m.getUserFromRequest.mockResolvedValue(null);
+    const res = await put({ key: 'ui:theme', value: { palette: 'teal-slate', mode: 'light' } });
+    expect(res.status).toBe(401);
+    expect(m.query).not.toHaveBeenCalled();
+  });
+  it('rejects an extra key in the theme without touching the DB', async () => {
+    const res = await put({ key: 'ui:theme', value: { palette: 'teal-slate', mode: 'light', x: 1 } });
+    expect(res.status).toBe(400);
+    expect(m.query).not.toHaveBeenCalled();
+  });
 });
