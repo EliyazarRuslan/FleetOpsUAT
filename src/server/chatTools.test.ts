@@ -117,6 +117,24 @@ describe('query_database', () => {
     expect(m.query).toHaveBeenCalledWith('SELECT TOP 5 vehicle_no, customer_name FROM fc_fleet_listing');
   });
 
+  it.each([
+    'SELECT * INTO #copy FROM fc_fleet_listing',
+    'SELECT vehicle_no INTO dbo.stash FROM fc_fleet_listing',
+    'select a into\n  [tmp] from fc_notes',
+    'SELECT a /* x */ INTO t FROM fc_notes',
+  ])('blocks SELECT … INTO %j without calling the pool', async (sqlText) => {
+    const r = await run('query_database', { sql: sqlText });
+    expect(String(r.error)).toMatch(/forbidden keyword/);
+    expect(m.query).not.toHaveBeenCalled();
+  });
+
+  it('INTO inside a longer identifier is still allowed', async () => {
+    m.query.mockResolvedValue({ recordset: [{ n: 1 }] });
+    const r = await run('query_database', { sql: 'SELECT check_into_time, intoxicated FROM fc_notes' });
+    expect(r.error).toBeUndefined();
+    expect(m.query).toHaveBeenCalledTimes(1);
+  });
+
   it('lets describe_table work for ordinary tables', async () => {
     m.query.mockResolvedValue({ recordset: [{ COLUMN_NAME: 'vehicle_no', DATA_TYPE: 'nvarchar', IS_NULLABLE: 'NO' }] });
     const r = await run('describe_table', { table: 'fc_fleet_listing' });

@@ -239,9 +239,10 @@ async function describeTable(table: string): Promise<unknown> {
 
 // Defense in depth on top of the read-only pool user: single SELECT statement
 // only, no mutation/exec keywords, and no credential/secret columns.
-// FOR JSON / FOR XML / OPENJSON / OPENXML are blocked: they wrap whole rows into
-// one cell, which defeats the column-name result filter below.
-const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|openxml|openjson|backup|restore|shutdown|dbcc|bulk)\b|\bfor\s+(json|xml)\b|\bxp_|\bsp_(?!helptext)/i;
+// SELECT … INTO is blocked: it creates a table. FOR JSON / FOR XML / OPENJSON /
+// OPENXML are blocked: they wrap whole rows into one cell, which defeats the
+// column-name result filter below.
+const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|openxml|openjson|backup|restore|shutdown|dbcc|bulk|into)\b|\bfor\s+(json|xml)\b|\bxp_|\bsp_(?!helptext)/i;
 // Catalog / DMV / metadata functions are blocked too: e.g. the statistics
 // histogram (sys.dm_db_stats_histogram + OBJECT_ID('…'+'…')) leaks indexed
 // values of denied tables without naming them. INFORMATION_SCHEMA stays allowed.
