@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 
 import type { MeResponse } from './_lib/types';
@@ -12,23 +12,11 @@ import {
   SettingsTabRail,
 } from './_components/SettingsNavChrome';
 import SettingsSectionPane from './_components/SettingsSectionPane';
+import { useSectionDeepLink } from './_lib/useSectionDeepLink';
 
-export default function SettingsPage() {
-  const [activeSection, setActiveSection] = useState('users');
+function SettingsPageBody() {
+  const [activeSection, setActiveSection] = useSectionDeepLink();
   const section = SECTION_ALIASES[activeSection] ?? activeSection;
-
-  // Deep link: /settings?section=audit-log opens that pane (Audit Log filter
-  // links rely on this). One-time URL read on mount, same pattern as the
-  // close-rentals deep-link effect; unknown ids fall back to Users.
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('section');
-    if (!wanted) return;
-    const resolved = SECTION_ALIASES[wanted] ?? wanted;
-    if (SETTINGS_NAV.some((item) => item.id === resolved)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time deep-link restore from the URL on mount
-      setActiveSection(resolved);
-    }
-  }, []);
 
   // Read the current user's role once at the top level so nav items with a
   // `role` restriction (e.g. Salespersons → super_admin) can be filtered out
@@ -104,5 +92,14 @@ export default function SettingsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+// useSearchParams requires a Suspense boundary when the route is prerendered.
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <SettingsPageBody />
+    </Suspense>
   );
 }
