@@ -90,13 +90,17 @@ export function useSocketEvents() {
   useEffect(() => {
     const s = getSocket();
     const onConnect = () => setSocketStatus('connected');
-    const onDrop = () => setSocketStatus(navigator.onLine === false ? 'offline' : 'reconnecting');
+    const onDrop = (reason?: unknown) => {
+      setSocketStatus(navigator.onLine === false ? 'offline' : 'reconnecting');
+      // The server closed the socket on purpose; socket.io will not retry by itself.
+      if (reason === 'io server disconnect') s.connect();
+    };
     const onOffline = () => setSocketStatus('offline');
     s.on('connect', onConnect);
     s.on('disconnect', onDrop);
     s.on('connect_error', onDrop);
     window.addEventListener('offline', onOffline);
-    if (s.connected) setSocketStatus('connected');
+    setSocketStatus(s.connected ? 'connected' : 'reconnecting');
 
     s.on('breakdown:new', (payload: { id?: string }) => {
       invalidateDashboard(queryClient);
