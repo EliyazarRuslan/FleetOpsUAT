@@ -70,14 +70,16 @@ function keptSavedColumns(saved: readonly ViewColumn[], config: TableViewsConfig
 /** New allowed columns go right after their nearest preceding config neighbour. */
 function insertMissing(kept: ViewColumn[], config: TableViewsConfig, allowed: ReadonlySet<string>): ViewColumn[] {
   const out = [...kept];
+  const present = new Set(kept.map((c) => c.key));
   config.columns.forEach((col, i) => {
-    if (!allowed.has(col.key) || out.some((c) => c.key === col.key)) return;
-    let at = 0;
+    if (!allowed.has(col.key) || present.has(col.key)) return;
+    let anchor: string | undefined;
     for (let j = i - 1; j >= 0; j -= 1) {
-      const pos = out.findIndex((c) => c.key === config.columns[j].key);
-      if (pos >= 0) { at = pos + 1; break; }
+      if (present.has(config.columns[j].key)) { anchor = config.columns[j].key; break; }
     }
+    const at = anchor === undefined ? 0 : out.findIndex((c) => c.key === anchor) + 1;
     out.splice(at, 0, { key: col.key, visible: col.defaultVisible ?? true });
+    present.add(col.key);
   });
   return out;
 }
@@ -93,8 +95,10 @@ function arrangeAndClamp(columns: ViewColumn[], config: TableViewsConfig): ViewC
   });
   const start = config.columns.filter((c) => c.pinned === 'start').map((c) => c.key);
   const end = config.columns.filter((c) => c.pinned === 'end').map((c) => c.key);
-  const pick = (keys: string[]) => keys.map((k) => normalized.find((c) => c.key === k)).filter((c): c is ViewColumn => !!c);
-  const middle = normalized.filter((c) => !start.includes(c.key) && !end.includes(c.key));
+  const pinned = new Set([...start, ...end]);
+  const normalizedByKey = new Map(normalized.map((c) => [c.key, c]));
+  const pick = (keys: string[]) => keys.map((k) => normalizedByKey.get(k)).filter((c): c is ViewColumn => !!c);
+  const middle = normalized.filter((c) => !pinned.has(c.key));
   const arranged = [...pick(start), ...middle, ...pick(end)];
   if (middle.length > 0 && !middle.some((c) => c.visible)) {
     return arranged.map((c) => ({ ...c, visible: byKey.get(c.key)!.pinned ? true : (byKey.get(c.key)!.defaultVisible ?? true) }));

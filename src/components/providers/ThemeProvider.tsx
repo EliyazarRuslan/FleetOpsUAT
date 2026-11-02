@@ -9,6 +9,8 @@ import { ThemeContext } from './useTheme';
 
 const noopUnsubscribe = () => {};
 const serverPrefersDark = () => false;
+/** Seed for the save chain; hoisted so the ref initialiser doesn't allocate a promise every render. */
+const SETTLED: Promise<void> = Promise.resolve();
 
 /**
  * Owns the signed-in user's theme. `initial` comes from /api/auth/me, which
@@ -23,7 +25,7 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
   // earlier pick that may itself never have been saved.
   const savedRef = useRef(initial);
   const saveSeq = useRef(0);
-  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const saveChain = useRef<Promise<void>>(SETTLED);
 
   // Only `system` listens to the OS; switching away unsubscribes.
   const following = theme.mode === 'system';

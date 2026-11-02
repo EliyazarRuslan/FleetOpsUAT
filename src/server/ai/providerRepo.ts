@@ -331,7 +331,8 @@ export function outcomeOf<T extends string>(r: sql.IResult<unknown>, allowed: re
   const sets = (r.recordsets as unknown as { outcome?: unknown }[][] | undefined) ?? [];
   const candidates = [...sets].reverse().map((set) => set?.[0]?.outcome);
   candidates.push((r.recordset as { outcome?: unknown }[] | undefined)?.[0]?.outcome);
-  const found = candidates.find((v) => typeof v === 'string' && (allowed as readonly string[]).includes(v));
+  const allowedSet = new Set<string>(allowed);
+  const found = candidates.find((v) => typeof v === 'string' && allowedSet.has(v));
   if (found === undefined) throw new RepoOutcomeError();
   return found as T;
 }

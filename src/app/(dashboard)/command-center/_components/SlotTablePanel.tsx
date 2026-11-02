@@ -75,6 +75,9 @@ interface SlotTablePanelProps {
   tableViews: SlotTableViews;
 }
 
+/** Stable default so an omitted `ghosts` prop keeps referential identity across renders. */
+const NO_GHOSTS: GhostJob[] = [];
+
 /**
  * One full time-slot panel: dark header, mobile cards, desktop table, and the
  * expanded job-detail row when a job is selected. Rendered once per timed slot.
@@ -85,7 +88,7 @@ export default function SlotTablePanel({
   slotIndex,
   date,
   jobs,
-  ghosts = [],
+  ghosts = NO_GHOSTS,
   detail,
   isLoading,
   isError,
