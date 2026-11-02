@@ -14,7 +14,7 @@ describe('Control Room presentation contract', () => {
   });
   it('uses quiet light bands with readable foregrounds beneath the charcoal shell', () => {
     expect(theme()).toContain('--color-band-bg: var(--color-surface-raised)');
-    expect(theme()).toContain('--color-band-fg: var(--color-charcoal)');
+    expect(theme()).toContain('--color-band-fg: var(--color-ink)');
     expect(theme()).toContain('--color-band-fg-muted: var(--color-neutral-500)');
   });
   it('keeps table headers neutral, including sticky column token consumers', () => {
