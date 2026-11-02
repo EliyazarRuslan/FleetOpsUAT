@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PALETTES } from '../../src/lib/theme/palettes';
 
 const css = readFileSync('src/app/globals.css', 'utf8');
 function token(name: string): string {
@@ -34,5 +35,60 @@ describe('FleetOps enhanced text contrast', () => {
   });
   it('keeps neutral badge text legible', () => {
     expect(contrast('--status-neutral-fg', '--status-neutral-bg')).toBeGreaterThanOrEqual(7);
+  });
+});
+
+const paletteCss = readFileSync('src/app/palettes.css', 'utf8');
+
+function paletteBlock(id: string): string {
+  const match = paletteCss.match(new RegExp(`:root\\[data-palette="${id}"\\]\\s*\\{([^}]+)\\}`));
+  if (!match) throw new Error(`Missing palette block ${id}`);
+  return match[1];
+}
+/** Token value inside a palette block, falling back to the base theme. */
+function paletteToken(id: string, name: string): string {
+  const own = paletteBlock(id).match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
+  return own ?? token(name);
+}
+function hexContrast(fgHex: string, bgHex: string): number {
+  const a = luminance(fgHex);
+  const b = luminance(bgHex);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+describe('palette registry ↔ palettes.css', () => {
+  it('has a CSS block for every non-default palette and a swatch for every palette', () => {
+    for (const { id } of PALETTES) {
+      if (id !== 'paper-gold') expect(() => paletteBlock(id)).not.toThrow();
+      expect(paletteCss).toContain(`.palette-swatch[data-swatch="${id}"]`);
+    }
+  });
+  it('has no CSS block for an unknown palette', () => {
+    const ids = [...paletteCss.matchAll(/:root\[data-palette="([\w-]+)"\]/g)].map((m) => m[1]);
+    expect(ids.every((id) => PALETTES.some((p) => p.id === id))).toBe(true);
+  });
+});
+
+describe('every palette keeps enhanced contrast', () => {
+  const ink = ['--color-charcoal', '--color-primary-accessible', '--color-primary-accessible-hover', '--color-neutral-500', '--color-neutral-600'];
+  const light = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-primary-50', '--color-primary-100'];
+  for (const { id } of PALETTES.filter((p) => p.id !== 'paper-gold')) {
+    for (const fg of ink) {
+      for (const bg of light) {
+        it(`${id}: ${fg} on ${bg} meets 7:1`, () => {
+          expect(hexContrast(paletteToken(id, fg), paletteToken(id, bg))).toBeGreaterThanOrEqual(7);
+        });
+      }
+    }
+    it(`${id}: on-primary label on primary fill meets 4.5:1`, () => {
+      expect(hexContrast(paletteToken(id, '--color-on-primary'), paletteToken(id, '--color-primary'))).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`${id}: primary-on-dark on charcoal meets 7:1`, () => {
+      expect(hexContrast(paletteToken(id, '--color-primary-on-dark'), token('--color-charcoal'))).toBeGreaterThanOrEqual(7);
+    });
+  }
+  it('paper-gold on-primary and on-dark defaults are legible', () => {
+    expect(contrast('--color-on-primary', '--color-primary')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('--color-primary-on-dark', '--color-charcoal')).toBeGreaterThanOrEqual(7);
   });
 });

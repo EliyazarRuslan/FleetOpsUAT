@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./palettes.css";
 
 @theme {
   /* =====================================================================
@@ -15,6 +16,8 @@
   --color-primary-hover: #D48E1A;
   --color-primary-accessible: #684300; /* >= 7:1 text/icon on light surfaces */
   --color-primary-accessible-hover: #553600;
+  --color-on-primary: #1C1C1E;         /* label on accent fills (gold → charcoal) */
+  --color-primary-on-dark: #F5A623;    /* accent used as text on charcoal */
 
   /* Neutrals — charcoal / cream / warm borders */
   --color-charcoal: #1C1C1E;

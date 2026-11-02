@@ -1,0 +1,134 @@
+/*
+ * User-selectable palettes (top-bar theme picker). Each block overrides the
+ * accent ramp + canvas/border tint; charcoal sidebar, white cards, text
+ * neutrals and status colours are never overridden. `paper-gold` is the base
+ * @theme in globals.css and has no block. Ids must match
+ * src/lib/theme/palettes.ts — tests/design/color-contrast.test.ts enforces
+ * parity and 7:1 text contrast.
+ */
+:root[data-palette="graphite"] {
+  --color-primary: #4B5563; --color-primary-light: #616976; --color-primary-lighter: #767E88;
+  --color-primary-dark: #414955; --color-primary-hover: #414955;
+  --color-primary-50: #F4F5F6; --color-primary-100: #E9EBEC;
+  --color-primary-accessible: #454E5B; --color-primary-accessible-hover: #39404B;
+  --color-on-primary: #FFFFFF; --color-primary-on-dark: #A1A7AE;
+  --color-cream: #F2F3F5; --color-surface: #F2F3F5; --color-neutral-100: #F2F3F5;
+  --color-warm-border: #D4D7DB; --color-neutral-200: #D4D7DB;
+  --color-muted-bg: #FAFAFB; --color-neutral-50: #FAFAFB;
+}
+:root[data-palette="copper-sand"] {
+  --color-primary: #B45F2C; --color-primary-light: #BD7245; --color-primary-lighter: #C6855F;
+  --color-primary-dark: #9B5226; --color-primary-hover: #9B5226;
+  --color-primary-50: #FBF5F2; --color-primary-100: #F5E9E1;
+  --color-primary-accessible: #773F1D; --color-primary-accessible-hover: #623418;
+  --color-on-primary: #FFFFFF; --color-primary-on-dark: #D19C7C;
+  --color-cream: #F6F0EA; --color-surface: #F6F0EA; --color-neutral-100: #F6F0EA;
+  --color-warm-border: #EAD6C8; --color-neutral-200: #EAD6C8;
+  --color-muted-bg: #FBF9F7; --color-neutral-50: #FBF9F7;
+}
+:root[data-palette="teal-slate"] {
+  --color-primary: #0E8579; --color-primary-light: #2B9489; --color-primary-lighter: #48A299;
+  --color-primary-dark: #0C7268; --color-primary-hover: #0C7268;
+  --color-primary-50: #F1F8F7; --color-primary-100: #DEEFED;
+  --color-primary-accessible: #095850; --color-primary-accessible-hover: #074842;
+  --color-on-primary: #FFFFFF; --color-primary-on-dark: #6AB3AC;
+  --color-cream: #EEF4F3; --color-surface: #EEF4F3; --color-neutral-100: #EEF4F3;
+  --color-warm-border: #C6E0DD; --color-neutral-200: #C6E0DD;
+  --color-muted-bg: #F8FBFA; --color-neutral-50: #F8FBFA;
+}
+:root[data-palette="royal-indigo"] {
+  --color-primary: #4F46E5; --color-primary-light: #645CE8; --color-primary-lighter: #7972EB;
+  --color-primary-dark: #443CC5; --color-primary-hover: #443CC5;
+  --color-primary-50: #F4F4FD; --color-primary-100: #EAE9FC;
+  --color-primary-accessible: #3F38B7; --color-primary-accessible-hover: #342E96;
+  --color-on-primary: #FFFFFF; --color-primary-on-dark: #A39FF1;
+  --color-cream: #F1F1F9; --color-surface: #F1F1F9; --color-neutral-100: #F1F1F9;
+  --color-warm-border: #D4D2F5; --color-neutral-200: #D4D2F5;
+  --color-muted-bg: #F9F9FD; --color-neutral-50: #F9F9FD;
+}
+:root[data-palette="ruby-wine"] {
+  --color-primary: #B4234A; --color-primary-light: #BD3D60; --color-primary-lighter: #C65875;
+  --color-primary-dark: #9B1E40; --color-primary-hover: #9B1E40;
+  --color-primary-50: #FBF2F4; --color-primary-100: #F7E7EB;
+  --color-primary-accessible: #941D3D; --color-primary-accessible-hover: #791832;
+  --color-on-primary: #FFFFFF; --color-primary-on-dark: #DB95A8;
+  --color-cream: #F8EEF0; --color-surface: #F8EEF0; --color-neutral-100: #F8EEF0;
+  --color-warm-border: #ECC9D2; --color-neutral-200: #ECC9D2;
+  --color-muted-bg: #FCF8F9; --color-neutral-50: #FCF8F9;
+}
+:root[data-palette="sunset-amber"] {
+  --color-primary: #D97706; --color-primary-light: #DE8724; --color-primary-lighter: #E29842;
+  --color-primary-dark: #BB6605; --color-primary-hover: #BB6605;
+  --color-primary-50: #FDF7F0; --color-primary-100: #F9E9D7;
+  --color-primary-accessible: #754003; --color-primary-accessible-hover: #603402;
+  --color-on-primary: #1C1C1E; --color-primary-on-dark: #E29842;
+  --color-cream: #FBF1E6; --color-surface: #FBF1E6; --color-neutral-100: #FBF1E6;
+  --color-warm-border: #F5DBBE; --color-neutral-200: #F5DBBE;
+  --color-muted-bg: #FDF9F5; --color-neutral-50: #FDF9F5;
+}
+:root[data-palette="midnight-navy"] {
+  --color-primary: #1D4ED8; --color-primary-light: #3863DD; --color-primary-lighter: #5378E1;
+  --color-primary-dark: #1943BA; --color-primary-hover: #1943BA;
+  --color-primary-50: #F1F4FD; --color-primary-100: #E5EBFB;
+  --color-primary-accessible: #1842B5; --color-primary-accessible-hover: #143694;
+  --color-on-primary: #FFFFFF; --color-primary-on-dark: #8EA7EC;
+  --color-cream: #EEF2F9; --color-surface: #EEF2F9; --color-neutral-100: #EEF2F9;
+  --color-warm-border: #C8D4F3; --color-neutral-200: #C8D4F3;
+  --color-muted-bg: #F8FAFD; --color-neutral-50: #F8FAFD;
+}
+:root[data-palette="sage-olive"] {
+  --color-primary: #4D7C0F; --color-primary-light: #628C2C; --color-primary-lighter: #789B49;
+  --color-primary-dark: #426B0D; --color-primary-hover: #426B0D;
+  --color-primary-50: #F4F7F1; --color-primary-100: #E7EDDF;
+  --color-primary-accessible: #34540A; --color-primary-accessible-hover: #2B4508;
+  --color-on-primary: #FFFFFF; --color-primary-on-dark: #94B06F;
+  --color-cream: #F1F4EA; --color-surface: #F1F4EA; --color-neutral-100: #F1F4EA;
+  --color-warm-border: #D3DEC3; --color-neutral-200: #D3DEC3;
+  --color-muted-bg: #F9FBF7; --color-neutral-50: #F9FBF7;
+}
+:root[data-palette="rose-gold"] {
+  --color-primary: #B8717C; --color-primary-light: #C1828C; --color-primary-lighter: #C9939B;
+  --color-primary-dark: #9E616B; --color-primary-hover: #9E616B;
+  --color-primary-50: #FBF6F7; --color-primary-100: #F4E8EA;
+  --color-primary-accessible: #6B4248; --color-primary-accessible-hover: #58363B;
+  --color-on-primary: #1C1C1E; --color-primary-on-dark: #CD9CA3;
+  --color-cream: #F8EFEF; --color-surface: #F8EFEF; --color-neutral-100: #F8EFEF;
+  --color-warm-border: #ECD8DA; --color-neutral-200: #ECD8DA;
+  --color-muted-bg: #FCF9F9; --color-neutral-50: #FCF9F9;
+}
+:root[data-palette="clear-sky"] {
+  --color-primary: #0891B2; --color-primary-light: #269EBB; --color-primary-lighter: #43ABC4;
+  --color-primary-dark: #077D99; --color-primary-hover: #077D99;
+  --color-primary-50: #F0F8FA; --color-primary-100: #DAEFF3;
+  --color-primary-accessible: #055467; --color-primary-accessible-hover: #044554;
+  --color-on-primary: #1C1C1E; --color-primary-on-dark: #57B4CB;
+  --color-cream: #ECF6FA; --color-surface: #ECF6FA; --color-neutral-100: #ECF6FA;
+  --color-warm-border: #C3E4ED; --color-neutral-200: #C3E4ED;
+  --color-muted-bg: #F7FBFD; --color-neutral-50: #F7FBFD;
+}
+:root[data-palette="deep-forest"] {
+  --color-primary: #166534; --color-primary-light: #32774C; --color-primary-lighter: #4E8A65;
+  --color-primary-dark: #13572D; --color-primary-hover: #13572D;
+  --color-primary-50: #F1F6F3; --color-primary-100: #E4EDE8;
+  --color-primary-accessible: #13592E; --color-primary-accessible-hover: #104926;
+  --color-on-primary: #FFFFFF; --color-primary-on-dark: #8BB29A;
+  --color-cream: #EDF3EE; --color-surface: #EDF3EE; --color-neutral-100: #EDF3EE;
+  --color-warm-border: #C6D9CD; --color-neutral-200: #C6D9CD;
+  --color-muted-bg: #F8FAF8; --color-neutral-50: #F8FAF8;
+}
+
+/* Picker swatches: diagonal split of canvas + accent (static colours on purpose —
+   each swatch previews its own palette regardless of the active one). */
+.palette-swatch { background: linear-gradient(135deg, var(--swatch-canvas) 50%, var(--swatch-accent) 50%); }
+.palette-swatch[data-swatch="paper-gold"]    { --swatch-canvas: #F5F0EB; --swatch-accent: #F5A623; }
+.palette-swatch[data-swatch="graphite"]      { --swatch-canvas: #F2F3F5; --swatch-accent: #4B5563; }
+.palette-swatch[data-swatch="copper-sand"]   { --swatch-canvas: #F6F0EA; --swatch-accent: #B45F2C; }
+.palette-swatch[data-swatch="teal-slate"]    { --swatch-canvas: #EEF4F3; --swatch-accent: #0E8579; }
+.palette-swatch[data-swatch="royal-indigo"]  { --swatch-canvas: #F1F1F9; --swatch-accent: #4F46E5; }
+.palette-swatch[data-swatch="ruby-wine"]     { --swatch-canvas: #F8EEF0; --swatch-accent: #B4234A; }
+.palette-swatch[data-swatch="sunset-amber"]  { --swatch-canvas: #FBF1E6; --swatch-accent: #D97706; }
+.palette-swatch[data-swatch="midnight-navy"] { --swatch-canvas: #EEF2F9; --swatch-accent: #1D4ED8; }
+.palette-swatch[data-swatch="sage-olive"]    { --swatch-canvas: #F1F4EA; --swatch-accent: #4D7C0F; }
+.palette-swatch[data-swatch="rose-gold"]     { --swatch-canvas: #F8EFEF; --swatch-accent: #B8717C; }
+.palette-swatch[data-swatch="clear-sky"]     { --swatch-canvas: #ECF6FA; --swatch-accent: #0891B2; }
+.palette-swatch[data-swatch="deep-forest"]   { --swatch-canvas: #EDF3EE; --swatch-accent: #166534; }
