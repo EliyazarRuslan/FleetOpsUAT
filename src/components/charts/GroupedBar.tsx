@@ -6,6 +6,7 @@ import {
 } from 'recharts';
 import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import { CspDiv } from '@/components/security/Csp';
+import { CHART } from './chart-tokens';
 
 
 export interface GroupedBarSeries {
@@ -38,8 +39,8 @@ export default function GroupedBar({ data, xKey, bars, height = 240, stacked = f
     <figure role="img" aria-label={ariaLabel}>
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={data} margin={{ left: 0, right: 20 }}>
-          <XAxis dataKey={xKey} tick={{ fontSize: 9 }} />
-          <YAxis tick={{ fontSize: 10 }} />
+          <XAxis dataKey={xKey} tick={{ fontSize: 9, fill: CHART.text }} />
+          <YAxis tick={{ fontSize: 10, fill: CHART.text }} />
           <Tooltip />
           <Legend wrapperStyle={{ fontSize: 10 }} />
           {bars.map((b) => (

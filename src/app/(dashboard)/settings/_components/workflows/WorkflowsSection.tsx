@@ -162,7 +162,7 @@ function ToggleSwitch({ label, checked, disabled, onChange }: ToggleSwitchProps)
       <span
         aria-hidden
         className={cn(
-          'inline-block size-4 rounded-full bg-white shadow transition-transform',
+          'inline-block size-4 rounded-full bg-[var(--color-white)] shadow transition-transform',
           checked ? 'translate-x-4' : 'translate-x-0.5',
         )}
       />

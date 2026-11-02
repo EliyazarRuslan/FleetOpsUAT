@@ -1,6 +1,8 @@
 'use client';
 import { CspDiv } from '@/components/security/Csp';
 
+/** Default bar: ink at 80% so it reads on light and dark cards. */
+const CHART_BAR_DEFAULT = 'color-mix(in srgb, var(--color-ink) 80%, transparent)';
 
 export interface LeaderboardRow {
   name: string;
@@ -36,7 +38,7 @@ export default function Leaderboard({ rows, valueLabel, valueFormat }: Leaderboa
           <li key={r.name} className="flex items-center gap-3">
             <span className="w-28 shrink-0 truncate text-xs font-semibold text-ink" title={r.name}>{r.name}</span>
             <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-neutral-100">
-              <CspDiv className="h-full rounded-md" style={{ width: `${(value / maxValue) * 100}%`, background: r.tone ?? 'rgba(14, 14, 16, 0.8)' }} />
+              <CspDiv className="h-full rounded-md" style={{ width: `${(value / maxValue) * 100}%`, background: r.tone ?? CHART_BAR_DEFAULT }} />
               <span className="absolute inset-y-0 left-2 flex items-center text-3xs font-bold text-white mix-blend-difference tabular-nums">{valueFormat ? valueFormat(value) : value}</span>
             </div>
             {r.sub && (

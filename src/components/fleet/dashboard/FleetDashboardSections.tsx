@@ -210,8 +210,8 @@ export function CompositionSection({ charts }: { charts: DashboardData['charts']
           <figure role="img" aria-label={topModelsSummary}>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={charts.topModels} layout="vertical" margin={{ left: 10, right: 20 }}>
-              <XAxis type="number" tick={{ fontSize: 10 }} />
-              <YAxis type="category" dataKey="name" tick={{ fontSize: 9 }} width={120} />
+              <XAxis type="number" tick={{ fontSize: 10, fill: CHART.text }} />
+              <YAxis type="category" dataKey="name" tick={{ fontSize: 9, fill: CHART.text }} width={120} />
               <Tooltip />
               <Bar dataKey="count" fill={CHART.charcoal} radius={[0, 4, 4, 0]} />
             </BarChart>
@@ -226,8 +226,8 @@ export function CompositionSection({ charts }: { charts: DashboardData['charts']
             <figure role="img" aria-label={replacementSummary}>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={charts.replacementPool} margin={{ left: 0, right: 20 }}>
-                <XAxis dataKey="status" tick={{ fontSize: 9 }} />
-                <YAxis tick={{ fontSize: 10 }} />
+                <XAxis dataKey="status" tick={{ fontSize: 9, fill: CHART.text }} />
+                <YAxis tick={{ fontSize: 10, fill: CHART.text }} />
                 <Tooltip formatter={(v, name) => name === 'avgDaysOut' ? `${v} days` : v} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
                 <Bar dataKey="count" fill={CHART.amber} name="Vehicles" radius={[4, 4, 0, 0]} />

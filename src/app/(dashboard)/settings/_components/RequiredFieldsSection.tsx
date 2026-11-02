@@ -54,7 +54,7 @@ function RequiredToggle({ checked, disabled, label, onChange }: { checked: boole
     >
       <span
         aria-hidden
-        className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`}
+        className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`}
       />
     </button>
   );

@@ -406,7 +406,7 @@ function ActiveToggle({
     >
       <span
         aria-hidden
-        className={`inline-block size-4 transform rounded-full bg-white shadow transition-transform ${
+        className={`inline-block size-4 transform rounded-full bg-[var(--color-white)] shadow transition-transform ${
           active ? 'translate-x-6' : 'translate-x-1'
         }`}
       />

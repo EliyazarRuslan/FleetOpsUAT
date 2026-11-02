@@ -30,10 +30,10 @@ export default function UtilizationTrend({ points, height = 240 }: { points: Tre
         <LineChart data={points} margin={{ left: 0, right: 20, top: 8 }}>
           <XAxis
             dataKey="date"
-            tick={{ fontSize: 10 }}
+            tick={{ fontSize: 10, fill: CHART.text }}
             tickFormatter={(d: string) => new Date(d).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}
           />
-          <YAxis tick={{ fontSize: 10 }} domain={[0, 100]} tickFormatter={(v: number) => `${v}%`} />
+          <YAxis tick={{ fontSize: 10, fill: CHART.text }} domain={[0, 100]} tickFormatter={(v: number) => `${v}%`} />
           <Tooltip formatter={(v) => `${v ?? 0}%`} />
           <Legend wrapperStyle={{ fontSize: 10 }} />
           <Line type="monotone" dataKey="mxRate" name="MX only" stroke={CHART.neutral} strokeWidth={2} dot={false} />

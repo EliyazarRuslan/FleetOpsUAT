@@ -91,7 +91,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
 
   if (existingSignature) {
     return (
-      <div className="border border-neutral-200 rounded-lg p-4 bg-neutral-50">
+      <div className="border border-neutral-200 rounded-lg p-4 bg-[var(--color-white)]">
         <Image src={existingSignature} alt="Signature" width={320} height={128} unoptimized className="max-h-32 mx-auto w-auto h-auto" />
       </div>
     );
@@ -107,7 +107,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
 
   return (
     <div className="space-y-2">
-      <div className="border-2 border-dashed border-neutral-300 rounded-lg bg-surface-raised overflow-hidden">
+      <div className="border-2 border-dashed border-neutral-300 rounded-lg bg-[var(--color-white)] overflow-hidden">
         <canvas
           ref={canvasRef}
           className="w-full h-40 cursor-crosshair touch-none"

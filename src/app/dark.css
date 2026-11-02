@@ -108,3 +108,14 @@
 :root[data-mode="dark"] .card:hover { border-color: color-mix(in srgb, var(--color-primary) 40%, transparent); box-shadow: var(--shadow-raised); }
 :root[data-mode="dark"] ::-webkit-scrollbar-thumb { background: #3A3D44; }
 :root[data-mode="dark"] ::-webkit-scrollbar-thumb:hover { background: #5A5F69; }
+
+/* Recharts: the default tooltip paints an inline white box, so !important is
+   the only override; axis/legend text without an explicit tick fill falls
+   back to Recharts' #666, which is too dim on dark cards. */
+:root[data-mode="dark"] .recharts-default-tooltip {
+  background-color: var(--color-surface-raised) !important;
+  border-color: var(--color-warm-border) !important;
+  color: var(--color-ink);
+}
+:root[data-mode="dark"] .recharts-cartesian-axis-tick-value { fill: var(--color-neutral-500); }
+:root[data-mode="dark"] .recharts-legend-item-text { color: var(--color-neutral-600) !important; }

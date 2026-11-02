@@ -147,8 +147,8 @@ export default function LineChart({
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={PAD_T} y2={PAD_T + innerH} stroke={CHART.charcoal} strokeWidth={1} strokeDasharray="2 2" opacity={0.3} />
             <rect x={cx - tipW / 2} y={y(points[hover].count) - 40} width={tipW} height={32} rx={4} fill={CHART.charcoal} />
-            <text x={cx} y={y(points[hover].count) - 24} fontSize={CHART_TEXT_MIN} fill="#fff" textAnchor="middle" fontWeight={600}>{dateText}</text>
-            <text x={cx} y={y(points[hover].count) - 11} fontSize={CHART_TEXT_MIN} fill="#fff" textAnchor="middle" fontWeight={700}>{valueText}</text>
+            <text x={cx} y={y(points[hover].count) - 24} fontSize={CHART_TEXT_MIN} fill={CHART.onCharcoal} textAnchor="middle" fontWeight={600}>{dateText}</text>
+            <text x={cx} y={y(points[hover].count) - 11} fontSize={CHART_TEXT_MIN} fill={CHART.onCharcoal} textAnchor="middle" fontWeight={700}>{valueText}</text>
           </g>
         );
       })()}

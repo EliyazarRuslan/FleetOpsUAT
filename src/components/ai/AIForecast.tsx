@@ -110,12 +110,12 @@ export default function AIForecast() {
         <ResponsiveContainer width="100%" height={320}>
           <AreaChart data={woChartData}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} />
-            <XAxis dataKey="month" tick={{ fontSize: 10 }} />
-            <YAxis tick={{ fontSize: 11 }} />
+            <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART.text }} />
+            <YAxis tick={{ fontSize: 11, fill: CHART.text }} />
             <Tooltip />
             <Legend />
             <Area type="monotone" dataKey="upper" stroke="none" fill={`${ACTUAL_WO}20`} name="Upper Bound" />
-            <Area type="monotone" dataKey="lower" stroke="none" fill="#ffffff" name="Lower Bound" />
+            <Area type="monotone" dataKey="lower" stroke="none" fill={CHART.surface} name="Lower Bound" />
             <Line type="monotone" dataKey="actual" stroke={ACTUAL_WO} strokeWidth={2} dot={{ r: 2 }} name="Actual" connectNulls={false} />
             <Line type="monotone" dataKey="forecast" stroke={FORECAST} strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Forecast" connectNulls={false} />
           </AreaChart>
@@ -130,8 +130,8 @@ export default function AIForecast() {
         <ResponsiveContainer width="100%" height={320}>
           <LineChart data={hireChartData}>
             <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} />
-            <XAxis dataKey="month" tick={{ fontSize: 10 }} />
-            <YAxis tick={{ fontSize: 11 }} />
+            <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART.text }} />
+            <YAxis tick={{ fontSize: 11, fill: CHART.text }} />
             <Tooltip />
             <Legend />
             <Line type="monotone" dataKey="actual" stroke={ACTUAL_HIRE} strokeWidth={2} dot={{ r: 2 }} name="Actual" connectNulls={false} />

@@ -38,7 +38,7 @@ export default function ManpowerChart({ points }: { points: ManpowerPoint[] }) {
           <XAxis dataKey="label" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={{ stroke: 'var(--color-neutral-200)' }} interval="preserveStartEnd" minTickGap={4} />
           <YAxis yAxisId="people" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
           <YAxis yAxisId="avg" orientation="right" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={false} width={36} />
-          <Tooltip cursor={{ fill: 'rgba(28,28,30,0.04)' }} contentStyle={{ fontSize: 11, borderRadius: 12, border: '1px solid var(--color-warm-border)' }} />
+          <Tooltip cursor={{ fill: CHART.cursor }} contentStyle={{ fontSize: 11, borderRadius: 12, border: '1px solid var(--color-warm-border)' }} />
           <Legend wrapperStyle={{ fontSize: 11 }} iconSize={9} />
           <Bar yAxisId="people" dataKey="activeCce" name="Active CCE" fill={CHART.sky} maxBarSize={40} radius={[4, 4, 0, 0]}>
             <LabelList dataKey="activeCce" position="top" fontSize={11} fontWeight={600} fill="currentColor" formatter={countLabel} />

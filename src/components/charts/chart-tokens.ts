@@ -27,7 +27,9 @@ export const CHART_TEXT_MIN = 12;
 export const CHART = {
   primary: 'var(--color-primary-dark)',          // #D48E1A — Goldbell deep
   primaryLight: 'var(--color-primary)',          // #F5A623 — Goldbell gold
-  charcoal: 'var(--color-charcoal)',             // #1C1C1E
+  // Ink, not the charcoal surface token: chart marks/labels must flip light in
+  // dark mode (#1C1C1E in light, #ECEAE6 in dark).
+  charcoal: 'var(--color-ink)',
   emerald: 'var(--status-success-fg)',           // semantic success
   amber: 'var(--color-primary-dark)',            // warning → brand deep
   sky: 'var(--status-info-fg)',                  // semantic info
@@ -36,6 +38,12 @@ export const CHART = {
   neutral: 'var(--color-neutral-400)',
   grid: 'var(--color-neutral-200)',
   text: 'var(--color-neutral-500)',
+  /** Text on a CHART.charcoal fill (inverted tooltips). */
+  onCharcoal: 'var(--color-surface-raised)',
+  /** Card surface — masking fills that must match the chart background. */
+  surface: 'var(--color-surface-raised)',
+  /** Hover band behind the active category (Recharts Tooltip cursor). */
+  cursor: 'color-mix(in srgb, var(--color-ink) 5%, transparent)',
 };
 
 // Raw rgb triplet for the primary-dark token (#D48E1A) — used only for the

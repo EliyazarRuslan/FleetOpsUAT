@@ -70,7 +70,7 @@ function StepButton({ side, label, onClick }: { side: 'left' | 'right'; label: s
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`interactive absolute top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-charcoal hover:bg-white ${
+      className={`interactive absolute top-1/2 -translate-y-1/2 rounded-full bg-[var(--color-white)]/90 p-2 text-charcoal hover:bg-[var(--color-white)] ${
         side === 'left' ? 'left-3' : 'right-3'
       }`}
     >

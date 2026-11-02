@@ -78,7 +78,7 @@ export default function PerformanceOverviewChart({ buckets }: { buckets: JobsBuc
           <XAxis dataKey="label" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={{ stroke: 'var(--color-neutral-200)' }} interval="preserveStartEnd" minTickGap={4} />
           <YAxis yAxisId="count" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} width={36} />
           <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} unit="%" tick={{ fill: 'currentColor', fontSize: 11 }} tickLine={false} axisLine={false} width={44} />
-          <Tooltip content={<OverviewTooltip />} cursor={{ fill: 'rgba(28,28,30,0.04)' }} />
+          <Tooltip content={<OverviewTooltip />} cursor={{ fill: CHART.cursor }} />
           <Legend wrapperStyle={{ fontSize: 11 }} iconSize={9} />
           {BARS.map((bar, index) => (
             <Bar key={bar.key} yAxisId="count" dataKey={bar.key} name={bar.label} stackId="created" fill={bar.color} maxBarSize={40} radius={index === BARS.length - 1 ? [4, 4, 0, 0] : undefined}>
