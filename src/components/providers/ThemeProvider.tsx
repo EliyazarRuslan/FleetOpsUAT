@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { toast } from '@/components/ui/Toast';
-import { applyMode, applyPalette, clearMode, clearPalette, resolveMode, systemPrefersDark, watchSystemMode } from '@/lib/theme/dom';
+import { applyMode, applyPalette, cacheResolvedMode, clearMode, clearPalette, resolveMode, systemPrefersDark, watchSystemMode } from '@/lib/theme/dom';
 import { THEME_PREF_KEY, type ThemeMode, type ThemePref } from '@/lib/theme/theme';
 import type { PaletteId } from '@/lib/theme/palettes';
 import { ThemeContext } from './useTheme';
@@ -42,6 +42,7 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
 
   useLayoutEffect(() => {
     applyMode(resolvedMode);
+    cacheResolvedMode(resolvedMode);
   }, [resolvedMode]);
 
   // Leaving the dashboard (login, /m, public routes) returns to the light default.

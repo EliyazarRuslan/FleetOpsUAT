@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { ThemeProvider } from './ThemeProvider';
 import { useTheme } from './useTheme';
+import { MODE_CACHE_KEY } from '@/lib/theme/dom';
+import { installLocalStorageStub } from '@/lib/offline/testing/localStorageStub';
 
 const toast = vi.fn();
 vi.mock('@/components/ui/Toast', () => ({ toast: (...a: unknown[]) => toast(...a) }));
@@ -29,8 +31,9 @@ function Capture({ onReady }: { onReady: (c: Choose) => void }) {
 
 const html = () => document.documentElement;
 
+beforeEach(() => installLocalStorageStub());
 beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response('{"success":true}', { status: 200 }))));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); toast.mockReset(); delete html().dataset.palette; delete html().dataset.mode; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); toast.mockReset(); delete html().dataset.palette; delete html().dataset.mode; localStorage.clear(); });
 
 describe('ThemeProvider', () => {
   it('applies the initial palette to <html> and clears it on unmount', () => {
@@ -166,6 +169,21 @@ describe('ThemeProvider mode', () => {
     expect(html().dataset.mode).toBe('dark');
     unmount();
     expect(html().dataset.mode).toBeUndefined();
+  });
+  it('caches the resolved mode for the next hard reload', async () => {
+    render(<ThemeProvider initial={{ palette: 'paper-gold', mode: 'light' }}><ModeProbe /></ThemeProvider>);
+    expect(localStorage.getItem(MODE_CACHE_KEY)).toBe('light');
+    await act(async () => screen.getByText('dark').click());
+    expect(localStorage.getItem(MODE_CACHE_KEY)).toBe('dark');
+  });
+  it('still applies the mode when storage throws', () => {
+    const spy = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ThemeProvider initial={{ palette: 'paper-gold', mode: 'dark' }}><ModeProbe /></ThemeProvider>);
+    expect(html().dataset.mode).toBe('dark');
+    expect(err).toHaveBeenCalledWith('[theme] could not cache mode:', expect.any(Error));
+    spy.mockRestore();
+    err.mockRestore();
   });
   it('chooseMode applies instantly and saves the whole theme', async () => {
     render(<ThemeProvider initial={{ palette: 'ruby-wine', mode: 'light' }}><ModeProbe /></ThemeProvider>);

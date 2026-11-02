@@ -45,3 +45,27 @@ export function watchSystemMode(onChange: (dark: boolean) => void): () => void {
   query.addEventListener('change', listener);
   return () => query.removeEventListener('change', listener);
 }
+
+/**
+ * Last resolved mode, cached so a hard reload can paint dark before
+ * /api/auth/me returns. Only a hint: ThemeProvider stays the source of truth.
+ */
+export const MODE_CACHE_KEY = 'fleetops:theme-mode';
+
+export function cacheResolvedMode(mode: ResolvedMode): void {
+  try {
+    window.localStorage.setItem(MODE_CACHE_KEY, mode);
+  } catch (err) {
+    // Private mode / blocked storage: the flash-avoidance hint is optional.
+    console.error('[theme] could not cache mode:', err);
+  }
+}
+
+export function readCachedMode(): ResolvedMode | null {
+  try {
+    const value = window.localStorage.getItem(MODE_CACHE_KEY);
+    return value === 'dark' || value === 'light' ? value : null;
+  } catch {
+    return null;
+  }
+}

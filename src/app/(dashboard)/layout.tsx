@@ -9,6 +9,7 @@ import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { useCachedThemeMode } from '@/components/providers/useCachedThemeMode';
 import { DEFAULT_THEME, type ThemePref } from '@/lib/theme/theme';
 import ChatBubble from '@/components/chat/ChatBubble';
 import ToastContainer from '@/components/ui/Toast';
@@ -36,6 +37,8 @@ export default function DashboardLayout({
   const [loading, setLoading] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const router = useRouter();
+  // Paint a cached dark mode before /me resolves; ThemeProvider takes over once mounted.
+  useCachedThemeMode();
 
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- auth gate runs before QueryProvider mounts; cannot use useQuery here
   // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- session cookie + must-change-password redirect requires client-side runtime, not a server component
