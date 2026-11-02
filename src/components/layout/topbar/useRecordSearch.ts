@@ -42,6 +42,7 @@ export function useRecordSearch(query: string): RecordSearchState {
   const seqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
+  // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- deliberate hand-rolled debounce + AbortController + sequence guard, keyed only on the typed query and a Retry nonce (focus/⌘K never fetch); useQuery would add a result cache (retyping would serve stale groups instead of refetching) and a provider dependency the tested contract doesn't have
   useEffect(() => {
     if (normalized.length < SEARCH_MIN_CHARS) return undefined;
 
