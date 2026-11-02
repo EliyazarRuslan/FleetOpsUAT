@@ -176,6 +176,20 @@ describe('resolveAiTarget', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('refuses env after an admin-write invalidation when the DB then fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-env');
+    repo.loadAssignedRows.mockResolvedValue({ version: BigInt(1), rows: [row('ops_assistant')] });
+    expect(await resolveAiTarget('ops_assistant')).toMatchObject({ kind: 'ok', target: { source: 'admin' } });
+    invalidateLocalAiCache();
+    repo.loadAssignedRows.mockRejectedValue(new Error('ECONNRESET'));
+    repo.readConfigVersion.mockRejectedValue(new Error('ECONNRESET'));
+    const r = await resolveAiTarget('ops_assistant');
+    expect(r.kind).toBe('assignment-error');
+    // A usage that was never assigned may still use env.
+    expect(await resolveAiTarget('insights_chat')).toMatchObject({ kind: 'ok', target: { source: 'env' } });
+  });
+
   it('refuses env after a known assignment when the DB later fails, and does not poison the cache', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-env');

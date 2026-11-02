@@ -29,7 +29,8 @@ export type ResolveResult =
   | { kind: 'assignment-error'; providerName: string | null; problem: string };
 
 interface AiCache {
-  loaded: boolean;
+  /** True once any load succeeded; never reset, so a known assignment survives invalidation. */
+  everLoaded: boolean;
   version: bigint;
   checkedAt: number;
   loadedAt: number;
@@ -43,7 +44,7 @@ const globalForAi = globalThis as unknown as { __fleetopsAiCache?: AiCache };
 function cache(): AiCache {
   if (!globalForAi.__fleetopsAiCache) {
     globalForAi.__fleetopsAiCache = {
-      loaded: false,
+      everLoaded: false,
       version: BigInt(0),
       checkedAt: 0,
       loadedAt: 0,
@@ -58,7 +59,8 @@ function cache(): AiCache {
 /** Same-process fast path after admin writes; other processes catch up via the version stamp. */
 export function invalidateLocalAiCache(): void {
   const c = cache();
-  c.loaded = false;
+  // Keep `rows`: if the forced reload fails, the last known assignment must
+  // still block a silent env fallback.
   c.checkedAt = 0;
   c.loadedAt = 0;
 }
@@ -92,7 +94,7 @@ export function envTarget(usage: AiUsage): AiTarget | null {
 
 async function refresh(c: AiCache): Promise<AssignedRow[]> {
   const now = Date.now();
-  if (c.loaded && now - c.loadedAt < HARD_TTL_MS) {
+  if (c.everLoaded && now - c.loadedAt < HARD_TTL_MS) {
     const version = await readConfigVersion();
     if (version === c.version) {
       c.checkedAt = Date.now();
@@ -103,7 +105,7 @@ async function refresh(c: AiCache): Promise<AssignedRow[]> {
   const at = Date.now();
   c.version = version;
   c.rows = rows;
-  c.loaded = true;
+  c.everLoaded = true;
   c.checkedAt = at;
   c.loadedAt = at;
   return rows;
@@ -113,7 +115,7 @@ async function refresh(c: AiCache): Promise<AssignedRow[]> {
 async function assignedRows(): Promise<AssignedRow[]> {
   const c = cache();
   const now = Date.now();
-  if (c.loaded && now - c.checkedAt < VERSION_CHECK_MS && now - c.loadedAt < HARD_TTL_MS) return c.rows;
+  if (c.everLoaded && now - c.checkedAt < VERSION_CHECK_MS && now - c.loadedAt < HARD_TTL_MS) return c.rows;
   if (!c.inflight) {
     c.inflight = refresh(c).finally(() => {
       c.inflight = null;
@@ -169,7 +171,7 @@ export async function resolveAiTarget(usage: AiUsage): Promise<ResolveResult> {
     rows = await assignedRows();
   } catch (err) {
     // A known explicit assignment must not silently become env.
-    const known = c.loaded ? c.rows.find((r) => r.usage === usage) : undefined;
+    const known = c.everLoaded ? c.rows.find((r) => r.usage === usage) : undefined;
     if (known) {
       console.error('[ai] AI settings unavailable; refusing env fallback for an assigned usage:', err instanceof Error ? err.name : 'error');
       return {
