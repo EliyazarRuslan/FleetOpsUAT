@@ -16,10 +16,14 @@ const m = vi.hoisted(() => {
       this.status = status;
     }
   }
-  return { AuthError, getUserFromRequest: vi.fn(), getReadPool: vi.fn(), getPool: vi.fn() };
+  return {
+    AuthError, getUserFromRequest: vi.fn(), getReadPool: vi.fn(), getPool: vi.fn(),
+    checkRateLimit: vi.fn(),
+  };
 });
 
 vi.mock('@/lib/auth', () => ({ getUserFromRequest: m.getUserFromRequest, AuthError: m.AuthError }));
+vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.checkRateLimit }));
 vi.mock('@/lib/db', async () => {
   const { sqlTypesMock } = await import('@/test/sqlRecorder');
   return { getReadPool: m.getReadPool, getPool: m.getPool, sql: sqlTypesMock() };
@@ -100,6 +104,7 @@ beforeEach(() => {
   fail = {};
   rows = ROWS;
   setup();
+  m.checkRateLimit.mockResolvedValue({ allowed: true, remaining: 29, resetIn: 10_000, justTripped: false });
   errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => { vi.clearAllMocks(); errSpy.mockRestore(); });
@@ -143,6 +148,32 @@ describe('GET /api/search — status codes', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(body.success).toBe(true);
+  });
+});
+
+describe('GET /api/search — rate limit', () => {
+  it('keys on the user id at 30 per 10 s', async () => {
+    asUser('super_admin');
+    const { res } = await call();
+    expect(res.status).toBe(200);
+    expect(m.checkRateLimit).toHaveBeenCalledWith('search:user:7', { max: 30, windowMs: 10_000 });
+  });
+
+  it('429 with Retry-After and a generic error, before any SQL', async () => {
+    asUser('super_admin');
+    m.checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0, resetIn: 4_200, justTripped: true });
+    const { res, body } = await call();
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toBe('5');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(body).toEqual({ success: false, error: 'Too many searches. Try again shortly.' });
+    expect(dataQueries()).toHaveLength(0);
+  });
+
+  it('is not consulted for an unauthenticated request', async () => {
+    m.getUserFromRequest.mockResolvedValue(null);
+    await call();
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
   });
 });
 

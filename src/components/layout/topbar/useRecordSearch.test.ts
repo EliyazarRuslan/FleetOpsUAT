@@ -146,6 +146,23 @@ describe('useRecordSearch', () => {
     expect(result.current.status).toBe('success');
   });
 
+  it('a 429 (rate limited) → recoverable error state; retry() recovers', async () => {
+    const { result } = renderHook(() => useRecordSearch('SBA'));
+    await settle();
+    await act(async () => { calls[0].resolve({ success: false, error: 'Too many searches. Try again shortly.' }, 429); });
+    await flush();
+    expect(result.current.status).toBe('error');
+    expect(result.current.groups).toEqual([]);
+    expect(errSpy).toHaveBeenCalledWith('[record-search]', 429);
+
+    act(() => result.current.retry());
+    await settle();
+    expect(calls).toHaveLength(2);
+    await act(async () => { calls[1].resolve(ok('SBA', 'SBA1')); });
+    await flush();
+    expect(result.current.status).toBe('success');
+  });
+
   it('unmount aborts the in-flight request', async () => {
     const { unmount } = renderHook(() => useRecordSearch('SBA'));
     await settle();
