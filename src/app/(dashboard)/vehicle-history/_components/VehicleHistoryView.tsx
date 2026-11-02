@@ -163,7 +163,7 @@ function SummaryError({ vehicleNumber, error, onRetry }: { vehicleNumber: string
         <button
           type="button"
           onClick={onRetry}
-          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
+          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)]"
         >
           Try again
         </button>
@@ -189,7 +189,7 @@ function HistoryExportButton({ canExport, unavailable, downloading, onClick }: {
       onClick={onClick}
       disabled={!canExport || unavailable || downloading}
       title={!canExport ? NO_EXPORT_RIGHT : unavailable ? 'Export requires loaded records with all sources available' : 'Download this timeline as Excel'}
-      className="interactive inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+      className="interactive inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
     >
       {downloading ? (
         <Spinner size="sm" />

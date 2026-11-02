@@ -58,7 +58,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
             onClick={() => onViewChange(view)}
             className={`px-3 py-2 text-sm rounded-lg whitespace-nowrap transition-colors ${
               activeView === view
-                ? 'bg-primary text-charcoal'
+                ? 'bg-primary text-[var(--color-on-primary)]'
                 : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
             }`}
           >

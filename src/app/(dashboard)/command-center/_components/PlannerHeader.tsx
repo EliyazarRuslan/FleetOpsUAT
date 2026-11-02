@@ -48,7 +48,7 @@ export default function PlannerHeader({ date, setDate, onAddJob, canCreate = tru
         </div>
         <button type="button" onClick={() => setDate(todayIso)} aria-pressed={date === todayIso} className="interactive min-h-11 rounded-sm border border-warm-border bg-white px-3 text-sm font-medium text-charcoal hover:bg-muted-bg">Today</button>
         {canCreate && (
-          <button type="button" onClick={onAddJob} className="interactive inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-charcoal hover:bg-primary-dark">
+          <button type="button" onClick={onAddJob} className="interactive inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-primary-dark">
             <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14m7-7H5" /></svg>
             Add Job
           </button>

@@ -31,7 +31,7 @@ export default function OwnershipStrip({ recovery, unclaimed, onAccept, acceptin
               }}
               disabled={accepting}
               className={cn(
-                'interactive relative z-10 ml-auto rounded-lg bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-charcoal',
+                'interactive relative z-10 ml-auto rounded-lg bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-on-primary)]',
                 'active:scale-[0.97] disabled:opacity-60',
               )}
             >

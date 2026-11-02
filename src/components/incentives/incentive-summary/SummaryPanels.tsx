@@ -144,7 +144,7 @@ export function Leaderboard({
                   <span
                     className={`flex size-7 shrink-0 items-center justify-center rounded-full text-2xs font-bold ${
                       isLeader
-                        ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
+                        ? 'bg-[var(--color-primary)] text-[var(--color-on-primary)]'
                         : 'bg-neutral-200 text-neutral-600'
                     }`}
                     aria-hidden

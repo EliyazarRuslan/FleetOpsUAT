@@ -109,7 +109,7 @@ function RosterTodayDialog({
           <Link
             href={ROSTER_HREF}
             onClick={onClose}
-            className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-charcoal hover:brightness-95"
+            className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-[var(--color-on-primary)] hover:brightness-95"
           >
             Open Breakdown Roster
           </Link>

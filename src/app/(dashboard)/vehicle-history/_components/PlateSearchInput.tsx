@@ -127,7 +127,7 @@ export default function PlateSearchInput({
         )}
       />
       </div>
-      <button type="button" onClick={() => { const plate = text.trim().toUpperCase(); if (plate) choose(plate); }} disabled={!text.trim()} className="interactive h-11 shrink-0 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal disabled:opacity-50">Search</button>
+      <button type="button" onClick={() => { const plate = text.trim().toUpperCase(); if (plate) choose(plate); }} disabled={!text.trim()} className="interactive h-11 shrink-0 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--color-on-primary)] disabled:opacity-50">Search</button>
       </div>
 
       {listVisible && (

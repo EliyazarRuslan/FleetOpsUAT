@@ -133,7 +133,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
           type="button"
           onClick={saveSignature}
           disabled={!hasDrawn}
-          className="interactive px-4 py-2 text-sm bg-primary text-charcoal rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+          className="interactive px-4 py-2 text-sm bg-primary text-[var(--color-on-primary)] rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
         >
           Save Signature
         </button>

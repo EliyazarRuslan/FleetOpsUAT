@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/lib/theme/palettes';
 
@@ -171,5 +172,32 @@ describe('accent text routes through palette-safe tokens', () => {
     const block = button.slice(start, button.indexOf('\n  ),', start));
     expect(block).toContain('--color-gb-gold');
     expect(block).not.toContain('--color-primary)');
+  });
+});
+
+function tsxFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return tsxFiles(full);
+    return entry.name.endsWith('.tsx') ? [full] : [];
+  });
+}
+
+const ACCENT_FILLS = new Set(['bg-primary', 'bg-[var(--color-primary)]', 'bg-[var(--color-primary-dark)]']);
+const CHARCOAL_TEXT = new Set(['text-charcoal', 'text-[var(--color-charcoal)]']);
+
+describe('labels on accent fills use --color-on-primary', () => {
+  it('no className string pairs an accent fill with charcoal text', () => {
+    const offenders: string[] = [];
+    for (const file of [...tsxFiles('src/components'), ...tsxFiles('src/app/(dashboard)')]) {
+      const src = readFileSync(file, 'utf8');
+      for (const [, literal] of src.matchAll(/(?:'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`)/g).map((m) => [m[0], m[1] ?? m[2] ?? m[3]])) {
+        const tokens = literal.split(/\s+/);
+        if (tokens.some((t) => ACCENT_FILLS.has(t)) && tokens.some((t) => CHARCOAL_TEXT.has(t))) {
+          offenders.push(`${file}: ${literal.slice(0, 80)}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

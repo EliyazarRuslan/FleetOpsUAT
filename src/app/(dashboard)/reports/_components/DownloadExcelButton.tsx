@@ -18,7 +18,7 @@ export default function DownloadExcelButton({ canExport, downloading, rangeInval
       onClick={onClick}
       disabled={!canExport || downloading || rangeInvalid}
       title={canExport ? 'Download this report as Excel' : NO_EXPORT_RIGHT}
-      className="interactive inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+      className="interactive inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
     >
       {downloading ? (
         <Spinner size="sm" />

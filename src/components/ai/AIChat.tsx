@@ -183,7 +183,7 @@ export default function AIChat() {
             className="flex-1 px-4 py-3 text-sm bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-light"
             disabled={streaming} />
           <button type="button" onClick={handleSend} disabled={streaming || !input.trim()}
-            className="interactive px-6 py-3 bg-primary text-charcoal rounded-xl hover:bg-primary-dark disabled:opacity-50">
+            className="interactive px-6 py-3 bg-primary text-[var(--color-on-primary)] rounded-xl hover:bg-primary-dark disabled:opacity-50">
             Send
           </button>
         </div>

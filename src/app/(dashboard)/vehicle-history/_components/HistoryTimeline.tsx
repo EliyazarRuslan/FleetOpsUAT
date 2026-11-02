@@ -134,7 +134,7 @@ function TimelineError({ error, onRetry }: { error: Error; onRetry: () => void }
         <button
           type="button"
           onClick={onRetry}
-          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
+          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)]"
         >
           Try again
         </button>

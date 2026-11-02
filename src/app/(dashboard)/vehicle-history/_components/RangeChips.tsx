@@ -140,7 +140,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                 type="button"
                 onClick={applyCustom}
                 disabled={draftInvalid || (!draft.from && !draft.to)}
-                className="interactive h-9 w-full rounded-lg bg-[var(--color-primary)] text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="interactive h-9 w-full rounded-lg bg-[var(--color-primary)] text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Apply range
               </button>
