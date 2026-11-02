@@ -118,6 +118,23 @@ describe('JobDetailExpanded — inline edit and save', () => {
     }
   });
 
+  it('opening an editor on an empty value seeds an empty draft', () => {
+    setup({ backToBack: '', remarks: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit backToBack' }));
+    expect((screen.getByRole('textbox', { name: 'Edit backToBack' }) as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit remarks' }));
+    expect((screen.getByRole('textbox', { name: 'Edit remarks' }) as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('a fleet #N/A model seeds the raw #N/A in the editor', () => {
+    const { handleSave } = setup({ vehicleModel: '#N/A' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit vehicleModel' }));
+    const input = screen.getByRole('textbox', { name: 'Edit vehicleModel' }) as HTMLInputElement;
+    expect(input.value).toBe('#N/A');
+    fireEvent.blur(input);
+    expect(handleSave).not.toHaveBeenCalled();
+  });
+
   it('EditArea remarks and vehReplRemarks save on blur', () => {
     const { handleSave } = setup();
     for (const field of ['remarks', 'vehReplRemarks']) {
@@ -258,5 +275,13 @@ describe('JobDetailExpanded — presentation', () => {
   it('mounts no section nav (spec D4)', () => {
     setup();
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
+  });
+
+  it('header context drops fleet #N/A model and company', () => {
+    setup({ vehicleModel: '#N/A', company: ' #n/a ' });
+    expect(screen.queryByTestId('record-header-context')).toBeNull();
+    cleanup();
+    setup({ vehicleModel: '#N/A' });
+    expect(screen.getByTestId('record-header-context').textContent).toBe('Acme Logistics Pte Ltd');
   });
 });

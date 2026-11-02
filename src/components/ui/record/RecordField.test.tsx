@@ -134,4 +134,12 @@ describe('RecordField', () => {
     const { container } = renderInGrid(<RecordField label="X" value="" />);
     expect(container.querySelector('[style]')).toBeNull();
   });
+
+  it('an invalid Date (formats to empty) reads as missing, not an empty box', () => {
+    const { container } = renderInGrid(<RecordField label="Due" value={new Date('nope')} kind="date" readOnlyBox />);
+    expect(container.querySelector('dd')!.textContent).toBe('—Not recorded');
+    cleanup();
+    renderInGrid(<RecordField label="Due" value={new Date(Number.NaN)} kind="datetime" hideWhenMissing />);
+    expect(screen.queryByText('Due')).toBeNull();
+  });
 });

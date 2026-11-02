@@ -66,4 +66,22 @@ describe('LastServicingField', () => {
     setup({ lastServicingDate: 'N/A', lastServicingMileage: '' });
     expect(screen.getByText('N/A')).toBeTruthy();
   });
+
+  it('the missing-value tooltip quotes the stored token as written', () => {
+    setup({ lastServicingDate: ' #n/a ', lastServicingMileage: '' });
+    expect(screen.getByTitle('Source value: #n/a')).toBeTruthy();
+    cleanup();
+    setup({ lastServicingDate: '', lastServicingMileage: '' });
+    expect(screen.getByText('Not recorded').closest('[title]')).toBeNull();
+  });
+
+  it('the term reads "Last SVC"; the Edit control sits with the value', () => {
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <dl><LastServicingField v={{ ...base }} /></dl>
+      </QueryClientProvider>,
+    );
+    expect(container.querySelector('dt')!.textContent).toBe('Last SVC');
+    expect(container.querySelector('dd button[aria-label="Edit last servicing"]')).toBeTruthy();
+  });
 });

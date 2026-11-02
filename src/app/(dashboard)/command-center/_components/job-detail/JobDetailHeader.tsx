@@ -2,6 +2,7 @@
 
 import RentalStatePill from '@/components/command-center/RentalStatePill';
 import RecordHeader from '@/components/ui/record/RecordHeader';
+import { FLEET_MISSING_TOKENS, isMissing } from '@/lib/display';
 import type { DetailingJob } from '../../_lib/types';
 import { STATUS_OPTIONS, jobStatusDisplay, statusTintClass, s } from '../../_lib/constants';
 import JobLifecycleButtons from './JobLifecycleButtons';
@@ -28,7 +29,7 @@ export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, hand
     <RecordHeader
       eyebrow={slotKey === 'BREAKDOWN' ? 'Recovery Job' : 'Detailing Job'}
       title={vehicleNumber || '—'}
-      context={[s(j.vehicleModel), s(j.company)]}
+      context={[j.vehicleModel, j.company].map((part) => (isMissing(part, FLEET_MISSING_TOKENS) ? null : s(part)))}
       statuses={[{ label: status.label, tone: status.tone, title: 'Job status' }]}
       // Rental state — only for the merged Open / Close Rental lane. Derived
       // from the replacement vehicle, so it follows assign/unassign with no

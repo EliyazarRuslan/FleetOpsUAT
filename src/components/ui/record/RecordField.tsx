@@ -73,7 +73,9 @@ export function RecordField({
   className,
 }: RecordFieldProps) {
   const hasEditor = children !== undefined;
-  const missing = !hasEditor && isMissing(value, missingTokens);
+  // A value that formats to '' (e.g. an invalid Date) is missing too — never an empty box.
+  const text = hasEditor || isMissing(value, missingTokens) ? '' : formatValue(value, kind);
+  const missing = !hasEditor && text === '';
   if (missing && hideWhenMissing) return null;
 
   const valueClass = cn(
@@ -91,7 +93,7 @@ export function RecordField({
         {hasEditor ? (
           <div className="mt-0.5 min-w-0">{children}</div>
         ) : (
-          <span className={valueClass}>{missing ? <MissingValue source={source} /> : formatValue(value, kind)}</span>
+          <span className={valueClass}>{missing ? <MissingValue source={source} /> : text}</span>
         )}
       </dd>
     </div>

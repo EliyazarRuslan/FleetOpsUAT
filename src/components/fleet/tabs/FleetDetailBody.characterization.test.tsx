@@ -167,6 +167,25 @@ describe('FleetDetailBody — inline edit and save', () => {
     expect((screen.getByRole('textbox', { name: 'Edit towingVendor' }) as HTMLInputElement).value).toBe('Tow Co');
   });
 
+  it('opening an editor on an empty value seeds an empty draft', () => {
+    renderBody();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit accidentTo' }));
+    expect((screen.getByRole('textbox', { name: 'Edit accidentTo' }) as HTMLInputElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit remarks2' }));
+    expect((screen.getByRole('textbox', { name: 'Edit remarks2' }) as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('a fleet #N/A shows as missing but the editor seeds the raw #N/A; unchanged blur saves nothing', () => {
+    const save = renderBody({ v: { towingVendor: '#N/A', warrantyRemarks: '#N/A' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit towingVendor' }));
+    const input = screen.getByRole('textbox', { name: 'Edit towingVendor' }) as HTMLInputElement;
+    expect(input.value).toBe('#N/A');
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit warrantyRemarks' }));
+    expect((screen.getByRole('textbox', { name: 'Edit warrantyRemarks' }) as HTMLTextAreaElement).value).toBe('#N/A');
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('EditArea: blur saves remarks', () => {
     const save = renderBody();
     fireEvent.click(screen.getByRole('button', { name: 'Edit remarks1' }));
