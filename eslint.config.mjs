@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
     "iis/**",
     // Local QA/release artifacts (gitignored).
     "output/**",
+    // Agent worktrees (full repo copies); committed .claude files are Markdown only.
+    ".claude/**",
   ]),
 ]);
 

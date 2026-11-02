@@ -3,7 +3,8 @@ import path from 'path';
 
 export default defineConfig({
   test: {
-    exclude: ['**/node_modules/**', '**/tests/e2e/**', '**/.next/**'],
+    // .claude/** holds agent worktrees (full repo copies) — never test them here.
+    exclude: ['**/node_modules/**', '**/tests/e2e/**', '**/.next/**', '**/.claude/**'],
   },
   resolve: {
     alias: {
