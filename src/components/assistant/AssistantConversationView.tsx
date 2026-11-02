@@ -5,6 +5,7 @@ import type { AssistantTabConfig } from './assistantTabs';
 import type { AssistantConversation, AssistantMessage } from './useAssistantConversation';
 import AssistantComposer from './AssistantComposer';
 import { ArrowRightIcon, SparkleIcon } from './AssistantIcons';
+import AiProvidersSettingsLink from '@/components/ai/AiProvidersSettingsLink';
 
 interface AssistantConversationViewProps {
   tab: AssistantTabConfig;
@@ -81,7 +82,7 @@ function Thinking() {
 
 /** One tab's message log, empty state, error and composer. */
 export default function AssistantConversationView({ tab, conversation, firstName, inputId }: AssistantConversationViewProps) {
-  const { messages, draft, isSending, error, setDraft, send } = conversation;
+  const { messages, draft, isSending, error, canConfigure, setDraft, send } = conversation;
   const logRef = useRef<HTMLDivElement>(null);
   const assistantName = tab.id === 'general' ? 'General' : 'FleetOps Assistant';
 
@@ -108,9 +109,10 @@ export default function AssistantConversationView({ tab, conversation, firstName
         {isSending && <Thinking />}
       </div>
       {error && (
-        <p role="alert" className="mx-4 mb-3 shrink-0 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-sm text-[var(--status-danger-fg)]">
-          {error}
-        </p>
+        <div role="alert" className="mx-4 mb-3 shrink-0 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-sm text-[var(--status-danger-fg)]">
+          <p>{error}</p>
+          {canConfigure && <AiProvidersSettingsLink className="mt-1" />}
+        </div>
       )}
       <AssistantComposer
         inputId={inputId}

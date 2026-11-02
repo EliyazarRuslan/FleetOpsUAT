@@ -15,13 +15,15 @@ interface ConversationState {
   draft: string;
   isSending: boolean;
   error: string | null;
+  /** The error is "no AI provider assigned" and this user can assign one. */
+  canConfigure: boolean;
 }
 
 type Action =
   | { type: 'draft'; value: string }
   | { type: 'sent'; message: AssistantMessage }
   | { type: 'replied'; message: AssistantMessage }
-  | { type: 'failed'; error: string }
+  | { type: 'failed'; error: string; canConfigure: boolean }
   | { type: 'cleared' };
 
 export interface AssistantConversation extends ConversationState {
@@ -62,20 +64,29 @@ function reducer(state: ConversationState, action: Action): ConversationState {
     case 'draft':
       return { ...state, draft: action.value };
     case 'sent':
-      return { ...state, messages: [...state.messages, action.message], draft: '', isSending: true, error: null };
+      return { ...state, messages: [...state.messages, action.message], draft: '', isSending: true, error: null, canConfigure: false };
     case 'replied':
       return { ...state, messages: [...state.messages, action.message], isSending: false };
     case 'failed':
-      return { ...state, isSending: false, error: action.error };
+      return { ...state, isSending: false, error: action.error, canConfigure: action.canConfigure };
     case 'cleared':
-      return { ...state, messages: [], error: null };
+      return { ...state, messages: [], error: null, canConfigure: false };
   }
 }
 
 interface ReplyPayload {
   success?: boolean;
   error?: string;
+  code?: string;
+  canConfigure?: boolean;
   data?: { reply?: string };
+}
+
+/** A failed reply; `canConfigure` only for the server's `ai_not_configured` code. */
+class ReplyError extends Error {
+  constructor(message: string, readonly canConfigure = false) {
+    super(message);
+  }
 }
 
 async function requestReply(endpoint: string, history: AssistantMessage[]): Promise<string> {
@@ -89,7 +100,10 @@ async function requestReply(endpoint: string, history: AssistantMessage[]): Prom
   if (!res.ok) {
     // The routes return generic, user-safe error text (429, 503, 502…).
     const failure = (await res.json().catch(() => ({}))) as ReplyPayload;
-    throw new Error(failure.error ?? `Request failed (${res.status})`);
+    throw new ReplyError(
+      failure.error ?? `Request failed (${res.status})`,
+      failure.code === 'ai_not_configured' && failure.canConfigure === true,
+    );
   }
   const payload = (await res.json().catch(() => ({}))) as ReplyPayload;
   if (!payload.success || typeof payload.data?.reply !== 'string') {
@@ -106,6 +120,7 @@ export function useAssistantConversation(tab: AssistantTabConfig, userId: number
     draft: '',
     isSending: false,
     error: null,
+    canConfigure: false,
   }));
 
   // External-system sync: mirror history to localStorage on every change.
@@ -127,7 +142,11 @@ export function useAssistantConversation(tab: AssistantTabConfig, userId: number
       const reply = await requestReply(tab.endpoint, [...messages, message]);
       dispatch({ type: 'replied', message: { id: makeMessageId(), role: 'assistant', content: reply } });
     } catch (err) {
-      dispatch({ type: 'failed', error: err instanceof Error ? err.message : 'The assistant could not answer.' });
+      dispatch({
+        type: 'failed',
+        error: err instanceof Error ? err.message : 'The assistant could not answer.',
+        canConfigure: err instanceof ReplyError && err.canConfigure,
+      });
     } finally {
       inFlight.current = false;
     }

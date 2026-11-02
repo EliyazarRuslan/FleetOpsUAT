@@ -6,19 +6,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
-import { requireModuleAction } from '@/server/accessControl';
-import type { AuthUser } from '@/types/auth';
 import type { Outcome } from './providerAdmin';
 import { AiTablesMissingError } from './providerRepo';
 import { redactSecrets } from './redact';
 
-export const AI_SETTINGS_MODULE = 'settings';
-export const AI_SETTINGS_ACTION = 'ai-providers';
-
 /** super_admin bypass; sensitive action → deny-by-default in v2; super_admin-only in legacy mode. */
-export function requireAiProvidersAdmin(request: NextRequest): Promise<AuthUser> {
-  return requireModuleAction(request, AI_SETTINGS_MODULE, AI_SETTINGS_ACTION, { legacyRoles: ['super_admin'] });
-}
+export { requireAiProvidersAdmin } from './aiProvidersAccess';
 
 export function outcomeResponse<T>(outcome: Outcome<T>): NextResponse {
   if (!('error' in outcome)) {

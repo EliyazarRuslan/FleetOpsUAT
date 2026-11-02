@@ -1,13 +1,24 @@
 'use client';
 
 import { useState, useRef, useEffect, type ReactNode } from 'react';
+import AiProvidersSettingsLink from './AiProvidersSettingsLink';
 
-interface Message { id: string; role: 'user' | 'assistant'; content: string; }
+interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  /** "No AI provider" reply for a user who can assign one: show the settings link. */
+  canConfigure?: boolean;
+}
 
 const UNAVAILABLE_MESSAGE = 'Sorry, the AI assistant is currently unavailable. Try again in a moment.';
 
 /** A failure the server explained (e.g. the assigned AI provider cannot be used). */
-class ChatServiceError extends Error {}
+class ChatServiceError extends Error {
+  constructor(message: string, readonly canConfigure = false) {
+    super(message);
+  }
+}
 
 function makeMessageId(): string {
   return `m-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -95,8 +106,11 @@ export default function AIChat() {
       });
 
       if (!res.ok) {
-        const payload = (await res.json().catch(() => null)) as { error?: unknown } | null;
-        throw new ChatServiceError(typeof payload?.error === 'string' ? payload.error : UNAVAILABLE_MESSAGE);
+        const payload = (await res.json().catch(() => null)) as { error?: unknown; code?: unknown; canConfigure?: unknown } | null;
+        throw new ChatServiceError(
+          typeof payload?.error === 'string' ? payload.error : UNAVAILABLE_MESSAGE,
+          payload?.code === 'ai_not_configured' && payload.canConfigure === true,
+        );
       }
 
       const reader = res.body?.getReader();
@@ -131,8 +145,9 @@ export default function AIChat() {
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
-        const content = err instanceof ChatServiceError ? err.message : UNAVAILABLE_MESSAGE;
-        setMessages(prev => [...prev, { id: makeMessageId(), role: 'assistant', content }]);
+        const known = err instanceof ChatServiceError;
+        const content = known ? err.message : UNAVAILABLE_MESSAGE;
+        setMessages(prev => [...prev, { id: makeMessageId(), role: 'assistant', content, canConfigure: known && err.canConfigure }]);
       }
     } finally {
       setStreaming(false);
@@ -178,6 +193,7 @@ export default function AIChat() {
           <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[85%] md:max-w-[70%] px-4 py-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-primary text-[var(--color-on-primary)]' : 'bg-surface-raised border border-neutral-200 text-neutral-700'}`}>
               <div className="whitespace-pre-wrap">{msg.content}</div>
+              {msg.canConfigure && <AiProvidersSettingsLink className="mt-2 text-primary-accessible" />}
             </div>
           </div>
         ))}

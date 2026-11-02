@@ -16,13 +16,14 @@ const m = vi.hoisted(() => {
     AiProviderCallError,
     AuthError,
     requireModuleAction: vi.fn(),
+    requirePrincipalAction: vi.fn(),
     resolveAiTarget: vi.fn(),
     streamInsightDeltas: vi.fn(),
   };
 });
 
 vi.mock('@/lib/auth', () => ({ AuthError: m.AuthError }));
-vi.mock('@/server/accessControl', () => ({ requireModuleAction: m.requireModuleAction }));
+vi.mock('@/server/accessControl', () => ({ requireModuleAction: m.requireModuleAction, requirePrincipalAction: m.requirePrincipalAction }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, resetIn: 0 })) }));
 vi.mock('@/lib/maxdb', () => ({ getMaxPool: vi.fn(async () => ({})) }));
 vi.mock('@/lib/fleet-stats', () => ({
@@ -54,6 +55,34 @@ describe('POST /api/ai/chat', () => {
     expect((await res.json()).error).toContain('"Synthetic"');
     expect(m.streamInsightDeltas).not.toHaveBeenCalled();
     expect(m.resolveAiTarget).toHaveBeenCalledWith('insights_chat');
+  });
+
+  it('unconfigured: admins get the settings pointer and canConfigure true', async () => {
+    m.resolveAiTarget.mockResolvedValue({ kind: 'unconfigured' });
+    m.requirePrincipalAction.mockImplementation(async (u) => u);
+    const res = await post();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({
+      success: false,
+      code: 'ai_not_configured',
+      canConfigure: true,
+      error: 'No AI provider is assigned to AI Insights chat. Set one in Settings → AI Providers.',
+    });
+    expect(m.requirePrincipalAction).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 3 }), 'settings', 'ai-providers', { legacyRoles: ['super_admin'] },
+    );
+    expect(m.streamInsightDeltas).not.toHaveBeenCalled();
+  });
+
+  it('unconfigured: non-admins are told to ask an administrator (canConfigure false)', async () => {
+    m.resolveAiTarget.mockResolvedValue({ kind: 'unconfigured' });
+    m.requirePrincipalAction.mockRejectedValue(new m.AuthError('Insufficient permissions', 403));
+    const res = await post();
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body).toMatchObject({ code: 'ai_not_configured', canConfigure: false });
+    expect(body.error).toBe("AI Insights chat isn't set up yet. Please ask an administrator.");
+    expect(body.error).not.toMatch(/[A-Z]+_[A-Z_]+|https?:|Settings/);
   });
 
   it('emits an error event before [DONE] when the provider fails mid-stream', async () => {

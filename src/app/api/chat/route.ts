@@ -3,6 +3,7 @@ import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { AiProviderCallError, runAssistantChat } from '@/server/chatLlm';
 import { resolveAiTarget } from '@/server/ai/providerResolver';
+import { aiNotConfiguredResponse } from '@/server/ai/notConfigured';
 import { assistantSqlToolEnabled } from '@/server/chatTools';
 import { parseChatRequest } from '@/server/chatRequest';
 
@@ -72,10 +73,7 @@ export async function POST(request: NextRequest) {
 
     const resolved = await resolveAiTarget('ops_assistant');
     if (resolved.kind === 'unconfigured') {
-      return NextResponse.json(
-        { success: false, error: 'Chat service not configured' },
-        { status: 503 },
-      );
+      return aiNotConfiguredResponse(user, 'fleetops');
     }
     if (resolved.kind === 'assignment-error') {
       // An explicit assignment that cannot be used never falls back to env.

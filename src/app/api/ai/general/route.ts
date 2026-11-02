@@ -4,6 +4,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { TENANT } from '@/lib/tenant';
 import { AiProviderCallError, runGeneralChat } from '@/server/chatLlm';
 import { resolveAiTarget } from '@/server/ai/providerResolver';
+import { aiNotConfiguredResponse } from '@/server/ai/notConfigured';
 import { parseChatRequest } from '@/server/chatRequest';
 
 /**
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.ok) return json(parsed.status, parsed.error);
 
     const resolved = await resolveAiTarget('general_chat');
-    if (resolved.kind === 'unconfigured') return json(503, 'The General assistant is not configured.');
+    if (resolved.kind === 'unconfigured') return aiNotConfiguredResponse(user, 'general');
     if (resolved.kind === 'assignment-error') {
       // An explicit assignment that cannot be used never falls back to env.
       // The detail (host, env var) stays in the server log.

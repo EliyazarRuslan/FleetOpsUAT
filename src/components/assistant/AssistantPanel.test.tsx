@@ -328,6 +328,56 @@ describe('composer', () => {
     typeAndEnter('hi');
     expect((await screen.findByRole('alert')).textContent).toContain('Too many messages. Try again shortly.');
   });
+
+  it('links an AI Providers admin to the settings section when no provider is assigned', async () => {
+    fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({
+      success: false, code: 'ai_not_configured', canConfigure: true,
+      error: 'No AI provider is assigned to the FleetOps tab. Set one in Settings → AI Providers.',
+    }), { status: 503 }));
+    renderPanel();
+    openPanel();
+    typeAndEnter('hi');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('No AI provider is assigned to the FleetOps tab.');
+    const link = within(alert).getByRole('link', { name: /AI Providers settings/ });
+    expect(link.getAttribute('href')).toBe('/settings?section=ai-providers');
+  });
+
+  it('shows no settings link to users who cannot configure AI providers', async () => {
+    fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({
+      success: false, code: 'ai_not_configured', canConfigure: false,
+      error: "The FleetOps assistant isn't set up yet. Please ask an administrator.",
+    }), { status: 503 }));
+    renderPanel();
+    openPanel();
+    typeAndEnter('hi');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Please ask an administrator.');
+    expect(within(alert).queryByRole('link')).toBeNull();
+  });
+
+  it('ignores canConfigure on errors other than ai_not_configured', async () => {
+    fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({
+      success: false, canConfigure: true, error: 'Too many messages. Try again shortly.',
+    }), { status: 429 }));
+    renderPanel();
+    openPanel();
+    typeAndEnter('hi');
+    expect(within(await screen.findByRole('alert')).queryByRole('link')).toBeNull();
+  });
+
+  it('drops the settings link once a later send succeeds', async () => {
+    fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify({
+      success: false, code: 'ai_not_configured', canConfigure: true, error: 'No AI provider is assigned to the FleetOps tab. Set one in Settings → AI Providers.',
+    }), { status: 503 }));
+    renderPanel();
+    openPanel();
+    typeAndEnter('hi');
+    await screen.findByRole('alert');
+    typeAndEnter('again');
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.queryByRole('link', { name: /AI Providers settings/ })).toBeNull();
+  });
 });
 
 describe('separate histories per tab', () => {

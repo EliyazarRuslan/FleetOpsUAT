@@ -9,6 +9,7 @@ import type { Role } from '@/types/auth';
 import { z } from 'zod';
 import { AiProviderCallError, streamInsightDeltas } from '@/server/chatLlm';
 import { resolveAiTarget } from '@/server/ai/providerResolver';
+import { aiNotConfiguredResponse } from '@/server/ai/notConfigured';
 
 import { TENANT } from '@/lib/tenant';
 const messageSchema = z.object({
@@ -63,10 +64,7 @@ export async function POST(req: NextRequest) {
 
     const resolved = await resolveAiTarget('insights_chat');
     if (resolved.kind === 'unconfigured') {
-      return NextResponse.json(
-        { success: false, error: 'AI chat is not configured. Ask an administrator to set up Settings → AI Providers.' },
-        { status: 503 },
-      );
+      return aiNotConfiguredResponse(user, 'insights');
     }
     if (resolved.kind === 'assignment-error') {
       // An explicit assignment that cannot be used never falls back to env.

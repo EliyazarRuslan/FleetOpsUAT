@@ -18,11 +18,13 @@ const m = vi.hoisted(() => {
     getUserFromRequest: vi.fn(),
     resolveAiTarget: vi.fn(),
     runAssistantChat: vi.fn(),
+    requirePrincipalAction: vi.fn(),
   };
 });
 
 vi.mock('@/lib/auth', () => ({ getUserFromRequest: m.getUserFromRequest, AuthError: m.AuthError }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, resetIn: 0 })) }));
+vi.mock('@/server/accessControl', () => ({ requirePrincipalAction: m.requirePrincipalAction }));
 vi.mock('@/server/ai/providerResolver', () => ({ resolveAiTarget: m.resolveAiTarget }));
 vi.mock('@/server/chatLlm', () => ({ AiProviderCallError: m.AiProviderCallError, runAssistantChat: m.runAssistantChat }));
 const sqlTool = vi.hoisted(() => ({ enabled: true }));
@@ -80,11 +82,39 @@ describe('POST /api/chat provider resolution', () => {
     expect(m.resolveAiTarget).toHaveBeenCalledWith('ops_assistant');
   });
 
-  it('keeps the unconfigured 503', async () => {
+  it('unconfigured: tells an AI Providers admin where to assign one (canConfigure true)', async () => {
     m.resolveAiTarget.mockResolvedValue({ kind: 'unconfigured' });
+    m.requirePrincipalAction.mockImplementation(async (u) => u);
     const res = await post();
     expect(res.status).toBe(503);
-    expect((await res.json()).error).toBe('Chat service not configured');
+    expect(await res.json()).toEqual({
+      success: false,
+      code: 'ai_not_configured',
+      canConfigure: true,
+      error: 'No AI provider is assigned to the FleetOps tab. Set one in Settings → AI Providers.',
+    });
+    expect(m.requirePrincipalAction).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 7 }), 'settings', 'ai-providers', { legacyRoles: ['super_admin'] },
+    );
+    expect(m.runAssistantChat).not.toHaveBeenCalled();
+  });
+
+  it('unconfigured: tells everyone else to ask an administrator (canConfigure false)', async () => {
+    m.resolveAiTarget.mockResolvedValue({ kind: 'unconfigured' });
+    m.requirePrincipalAction.mockRejectedValue(new m.AuthError('Insufficient permissions', 403));
+    const res = await post();
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body).toMatchObject({ code: 'ai_not_configured', canConfigure: false });
+    expect(body.error).toBe("The FleetOps assistant isn't set up yet. Please ask an administrator.");
+    expect(body.error).not.toMatch(/[A-Z]+_[A-Z_]+|https?:|Settings/);
+  });
+
+  it('does not check AI Providers access unless the chat is unconfigured', async () => {
+    m.resolveAiTarget.mockResolvedValue({ kind: 'ok', target: { source: 'env' } });
+    m.runAssistantChat.mockResolvedValue({ reply: 'ok', usage: { input_tokens: 1, output_tokens: 1 } });
+    await post();
+    expect(m.requirePrincipalAction).not.toHaveBeenCalled();
   });
 
   it('passes the resolved target and maps a provider failure to 502 without retry', async () => {

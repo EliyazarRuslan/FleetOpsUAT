@@ -21,11 +21,13 @@ const m = vi.hoisted(() => {
     runGeneralChat: vi.fn(),
     runAssistantChat: vi.fn(),
     availableChatTools: vi.fn(() => []),
+    requirePrincipalAction: vi.fn(),
   };
 });
 
 vi.mock('@/lib/auth', () => ({ getUserFromRequest: m.getUserFromRequest, AuthError: m.AuthError }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.checkRateLimit }));
+vi.mock('@/server/accessControl', () => ({ requirePrincipalAction: m.requirePrincipalAction }));
 vi.mock('@/server/ai/providerResolver', () => ({ resolveAiTarget: m.resolveAiTarget }));
 vi.mock('@/server/chatLlm', () => ({
   AiProviderCallError: m.AiProviderCallError,
@@ -133,11 +135,31 @@ describe('POST /api/ai/general provider resolution', () => {
     expect(m.runAssistantChat).not.toHaveBeenCalled();
   });
 
-  it('returns 503 when nothing is configured', async () => {
+  it('unconfigured: admins get the settings pointer and canConfigure true', async () => {
     m.resolveAiTarget.mockResolvedValue({ kind: 'unconfigured' });
+    m.requirePrincipalAction.mockImplementation(async (u) => u);
     const res = await post();
     expect(res.status).toBe(503);
-    expect((await res.json()).error).toBe('The General assistant is not configured.');
+    expect(await res.json()).toEqual({
+      success: false,
+      code: 'ai_not_configured',
+      canConfigure: true,
+      error: 'No AI provider is assigned to the General tab. Set one in Settings → AI Providers.',
+    });
+    expect(m.requirePrincipalAction).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 7 }), 'settings', 'ai-providers', { legacyRoles: ['super_admin'] },
+    );
+  });
+
+  it('unconfigured: non-admins are told to ask an administrator (canConfigure false)', async () => {
+    m.resolveAiTarget.mockResolvedValue({ kind: 'unconfigured' });
+    m.requirePrincipalAction.mockRejectedValue(new m.AuthError('Insufficient permissions', 403));
+    const res = await post();
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body).toMatchObject({ code: 'ai_not_configured', canConfigure: false });
+    expect(body.error).toBe("The General assistant isn't set up yet. Please ask an administrator.");
+    expect(body.error).not.toMatch(/[A-Z]+_[A-Z_]+|https?:|Settings/);
   });
 
   it('maps a provider failure to 502 with the redacted message and does not retry', async () => {
