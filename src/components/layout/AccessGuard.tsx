@@ -41,7 +41,7 @@ function NoAccessPanel() {
       <div className="card flex flex-col items-center gap-5 px-8 py-10">
         <div className="flex size-14 items-center justify-center rounded-2xl bg-charcoal">
           <svg
-            className="size-7 text-primary"
+            className="size-7 text-[var(--color-primary-on-dark)]"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"

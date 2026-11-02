@@ -144,6 +144,24 @@ describe('accent text routes through palette-safe tokens', () => {
     }
   });
 
+  it('.dashboard-shell charcoal-surface rules use --color-primary-on-dark', () => {
+    const rules = [...css.matchAll(/(\.dashboard-shell[^{]*)\{([^}]*)\}/g)];
+    for (const selector of ['.nav-link[aria-current="page"] svg', ':focus-visible']) {
+      const rule = rules.find((m) => m[1].includes(selector));
+      expect(rule, selector).toBeTruthy();
+      expect(rule![2], selector).toContain('--color-primary-on-dark');
+      expect(rule![2], selector).not.toContain('var(--color-primary)');
+    }
+  });
+
+  it('charcoal icon tiles use --color-primary-on-dark', () => {
+    for (const file of ['src/components/layout/AccessGuard.tsx', 'src/app/(dashboard)/settings/_components/SystemSection.tsx']) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, file).toContain('text-[var(--color-primary-on-dark)]');
+      expect(src, file).not.toMatch(/text-primary(?![\w-])/);
+    }
+  });
+
   it('modal eyebrows on the light --color-band-bg header use --color-primary-accessible', () => {
     const files = [
       'src/components/command-center/JobExpandModal.tsx',
