@@ -11,6 +11,16 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
+/** Elements Tab can actually reach: matches the selector, not disabled, and
+ *  not removed from the tab order (roving-tabindex items use tabindex=-1). */
+function tabbable(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.tabIndex >= 0 && !el.hasAttribute('disabled'),
+  );
+}
+
+const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
 interface UseFocusTrapOptions {
   /** Called when Escape is pressed while the trap is active — wire to the
    *  modal's close handler (guard it yourself if closing must be blocked,
@@ -20,7 +30,7 @@ interface UseFocusTrapOptions {
 
 /**
  * Focus trap for modal overlays (extracted from the Dialog primitive):
- * - moves focus to the first focusable element inside `containerRef` on activate
+ * - moves focus to the first TABBABLE element (tabIndex >= 0, not disabled) on activate
  * - cycles Tab / Shift+Tab within the container
  * - restores focus to the previously focused element on deactivate/unmount
  * - optionally closes on Escape via `onEscape`
@@ -45,8 +55,7 @@ export function useFocusTrap(
   // Initial focus on the first focusable child.
   useEffect(() => {
     if (!active || !containerRef.current) return;
-    const first = containerRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    first?.focus();
+    tabbable(containerRef.current)[0]?.focus();
   }, [active, containerRef]);
 
   // Effect Event: the keydown subscription binds once per activation, and the
@@ -59,19 +68,22 @@ export function useFocusTrap(
     }
     if (e.key !== 'Tab' || !containerRef.current) return;
 
-    const focusable = Array.from(
-      containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((el) => !el.hasAttribute('disabled'));
+    const focusable = tabbable(containerRef.current);
     if (focusable.length === 0) return;
 
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     const current = document.activeElement;
+    const outside = !current || !containerRef.current.contains(current);
+    // Focus may sit on a non-tabbable element (a roving item, a clicked
+    // tabindex=-1 control): wrap when no tabbable lies beyond it.
+    const noneBefore = outside || !focusable.some((el) => follows(el, current));
+    const noneAfter = outside || !focusable.some((el) => follows(current, el));
 
-    if (e.shiftKey && current === first) {
+    if (e.shiftKey && noneBefore) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && current === last) {
+    } else if (!e.shiftKey && noneAfter) {
       e.preventDefault();
       first.focus();
     }

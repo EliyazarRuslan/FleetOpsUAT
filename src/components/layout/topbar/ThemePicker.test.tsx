@@ -63,6 +63,13 @@ describe('ThemePicker', () => {
     const modes = screen.getAllByRole('radio').filter((r) => r.closest('[aria-label="Mode"]'));
     expect(modes.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
   });
+  it('opens with focus on the checked mode, keeping the roving tabindex intact', () => {
+    setup('paper-gold', 'dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Theme: Paper gold · Dark' }));
+    const modes = screen.getAllByRole('radio').filter((r) => r.closest('[aria-label="Mode"]'));
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Dark' }));
+    expect(modes.map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
+  });
   it('moves focus across modes with arrow keys, wrapping', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Theme: Paper gold' }));
