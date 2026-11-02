@@ -73,12 +73,15 @@ interface FleetListingTabProps {
   excludeCustomer?: string;
   /** Dispatch button set: 'fleet' (Recovery + Non-Recovery) or 'idle' (Rental only). */
   dispatchMode?: 'fleet' | 'idle';
+  /** Seeds the search box (the top-bar search's `/fleet?q=` deep link). A new
+   *  value reseeds in place — no remount, so staged edits survive. */
+  initialSearch?: string;
 }
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter/pagination/edit slices are independent (search triggers refetch, edit is local row state)
-export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet' }: FleetListingTabProps = {}) {
+export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet', initialSearch = '' }: FleetListingTabProps = {}) {
   // TODO: refactor to useReducer (6 useState — related filter/pagination state)
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [typeFilter, setTypeFilter] = useState('');
   const [cceFilter, setCceFilter] = useState('');
   const [overdueFilter, setOverdueFilter] = useState('');
@@ -88,6 +91,15 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const limit = FLEET_LISTING_PAGE_SIZE;
+  // Reseed on a new deep-link value during render (as useDateDeepLink does).
+  const [seenSeed, setSeenSeed] = useState(initialSearch);
+  if (initialSearch !== seenSeed) {
+    setSeenSeed(initialSearch);
+    if (initialSearch) {
+      setSearch(initialSearch);
+      setPage(1);
+    }
+  }
 
   const editableFields = useEditableFields('fleet-listing');
   const canEdit = (f: string) => editableFields === null || editableFields.has(f);

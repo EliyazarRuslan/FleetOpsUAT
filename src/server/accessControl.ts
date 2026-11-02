@@ -56,20 +56,30 @@ export async function canPerformAction(
   return view === true;
 }
 
+/** Non-throwing twin of {@link requireModuleView} for an already resolved
+ *  user — one verdict for both. Used where a denied module must be skipped
+ *  rather than fail the request (global search). */
+export async function canViewModuleFor(
+  user: AuthUser, module: string, opts: LegacyOpts = {},
+): Promise<boolean> {
+  const roles = rolesOf(user);
+  if (roles.includes('super_admin')) return true;
+
+  const perms = await getPermissionMap();
+  const verdict = explicitVerdict(perms, roles, module, MODULE_READ_FIELD);
+  return verdict !== undefined
+    ? verdict
+    : (isPolicyV2(perms) ? false : legacyAllows(roles, opts.legacyRoles));
+}
+
 /** Gate a GET/page-data route on module visibility. */
 export async function requireModuleView(
   request: NextRequest, module: string, opts: LegacyOpts = {},
 ): Promise<AuthUser> {
   const user = await resolveUser(request);
-  const roles = rolesOf(user);
-  if (roles.includes('super_admin')) return user;
-
-  const perms = await getPermissionMap();
-  const verdict = explicitVerdict(perms, roles, module, MODULE_READ_FIELD);
-  const allowed = verdict !== undefined
-    ? verdict
-    : (isPolicyV2(perms) ? false : legacyAllows(roles, opts.legacyRoles));
-  if (!allowed) throw new AuthError('Insufficient permissions', 403);
+  if (!(await canViewModuleFor(user, module, opts))) {
+    throw new AuthError('Insufficient permissions', 403);
+  }
   return user;
 }
 

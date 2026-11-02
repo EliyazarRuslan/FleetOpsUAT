@@ -3,27 +3,54 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useOverlay } from '@/components/providers/useOverlay';
+import { hasUnsavedChanges, UNSAVED_CHANGES_MESSAGE } from '@/hooks/useUnsavedGuard';
+import { SEARCH_MIN_CHARS, isSafeInternalHref, normalizeSearchQuery } from '@/lib/search/constants';
 import type { Role } from '@/types/auth';
 import { useVisibleNav } from '../useVisibleNav';
-import { filterPages } from './page-search';
+import { useRecordSearch } from './useRecordSearch';
+import { buildOptionGroups, liveMessage, optionId, recordsAreCurrent, type SearchOption } from './search-options';
+import { SearchResultsList } from './SearchResultsList';
 
 /**
- * ⌘K / Ctrl+K page jump over the pages this user can see. Sub-project 4
- * extends the same box to records (vehicles, jobs, customers).
+ * ⌘K / Ctrl+K search over the pages this user can see (instant, client-side)
+ * and, from two characters, their records — vehicles, jobs and customers —
+ * from the permission-filtered GET /api/search. One combobox, grouped results.
  */
 export function PageSearch({ userRoles }: { userRoles: Role[] }) {
   const items = useVisibleNav(userRoles);
   const router = useRouter();
   const { activeOverlay, setActiveOverlay } = useOverlay();
   const [query, setQuery] = useState('');
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const results = useMemo(() => filterPages(items, query), [items, query]);
+  const rec = useRecordSearch(query);
+
+  const groups = useMemo(() => buildOptionGroups(items, rec, query), [items, rec, query]);
+  const flat = useMemo(
+    () => groups.flatMap((g) => g.options.map((option, i) => ({ option, id: optionId(listId, g.key, i) }))),
+    [groups, listId],
+  );
+  // Key-based: a key that vanished after a merge falls back to the first option.
+  const activeIndex = Math.max(0, flat.findIndex((f) => f.option.key === activeKey));
+  const active = flat[activeIndex];
+
+  const normalized = normalizeSearchQuery(query);
   const searching = activeOverlay === 'search' && query.trim().length > 0;
-  const showList = searching && results.length > 0;
-  const showEmpty = searching && results.length === 0;
+  const showList = searching && flat.length > 0;
+  const pending = normalized.length >= SEARCH_MIN_CHARS && !(recordsAreCurrent(rec, query) && rec.status !== 'loading');
+  const statusText = (() => {
+    if (!searching) return null;
+    if (pending && !groups.some((g) => g.key !== 'pages')) return 'Searching vehicles, jobs, customers…';
+    if (flat.length > 0) return null;
+    return normalized.length < SEARCH_MIN_CHARS ? 'No matching pages' : `No pages or records match “${normalized}”`;
+  })();
   const boxClass = 'absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-warm-border bg-surface-overlay py-1 shadow-[var(--shadow-raised)]';
+
+  // One polite live region, updated only when a query's results settle.
+  const settledMessage = liveMessage(groups, rec, query);
+  const [live, setLive] = useState('');
+  if (settledMessage !== null && settledMessage !== live) setLive(settledMessage);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -41,32 +68,59 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
   }, [setActiveOverlay]);
 
   function reset() {
+    // Clearing the query also aborts any in-flight record search.
     setQuery('');
-    setActiveIndex(0);
+    setActiveKey(null);
     setActiveOverlay(null);
   }
 
   function onBlur() {
-    setActiveIndex(0);
+    setActiveKey(null);
     if (activeOverlay === 'search') setActiveOverlay(null);
   }
 
   function go(href: string) {
+    if (!isSafeInternalHref(href)) {
+      console.error('[record-search] refused unsafe href');
+      return;
+    }
+    // router.push bypasses useUnsavedGuard's anchor interception — ask here,
+    // with the same rule (a different page) and the same message.
+    const leavesPage = new URL(href, window.location.href).pathname !== window.location.pathname;
+    if (leavesPage && hasUnsavedChanges() && !window.confirm(UNSAVED_CHANGES_MESSAGE)) return;
     reset();
     inputRef.current?.blur();
     router.push(href);
   }
 
+  function select(option: SearchOption) {
+    if (option.kind === 'page') go(option.href);
+    else if (option.kind === 'record') go(option.hit.href);
+    else rec.retry();
+  }
+
+  function moveTo(index: number) {
+    const n = flat.length;
+    setActiveKey(flat[((index % n) + n) % n].option.key);
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'ArrowDown' && results.length) {
+    const nav = showList && flat.length > 0;
+    if (event.key === 'ArrowDown' && nav) {
       event.preventDefault();
-      setActiveIndex((i) => (i + 1) % results.length);
-    } else if (event.key === 'ArrowUp' && results.length) {
+      moveTo(activeIndex + 1);
+    } else if (event.key === 'ArrowUp' && nav) {
       event.preventDefault();
-      setActiveIndex((i) => (i - 1 + results.length) % results.length);
-    } else if (event.key === 'Enter' && results[activeIndex]) {
+      moveTo(activeIndex - 1);
+    } else if (event.key === 'Home' && nav) {
       event.preventDefault();
-      go(results[activeIndex].href);
+      moveTo(0);
+    } else if (event.key === 'End' && nav) {
+      event.preventDefault();
+      moveTo(flat.length - 1);
+    } else if (event.key === 'Enter' && nav && active) {
+      event.preventDefault();
+      select(active.option);
     } else if (event.key === 'Escape') {
       reset();
     }
@@ -81,15 +135,15 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
         <input
           ref={inputRef}
           role="combobox"
-          aria-label="Search pages"
+          aria-label="Search pages and records"
           aria-expanded={showList}
           aria-controls={showList ? listId : undefined}
-          aria-activedescendant={showList && results[activeIndex] ? `${listId}-${activeIndex}` : undefined}
+          aria-activedescendant={showList && active ? active.id : undefined}
           aria-autocomplete="list"
           value={query}
-          placeholder="Search pages…"
+          placeholder="Search pages, plates, jobs, customers…"
           onFocus={() => setActiveOverlay('search')}
-          onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
+          onChange={(event) => { setQuery(event.target.value); setActiveKey(null); }}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
           className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-neutral-500 focus:outline-none"
@@ -97,26 +151,22 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
         <kbd className="hidden rounded-sm border border-warm-border px-1.5 text-3xs text-neutral-500 sm:inline">⌘K</kbd>
       </label>
 
-      {showList && (
-        <ul id={listId} role="listbox" aria-label="Pages" className={boxClass}>
-          {results.map((item, index) => (
-            <li
-              key={item.href}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === activeIndex}
-              onMouseDown={(event) => { event.preventDefault(); go(item.href); }}
-              onMouseEnter={() => setActiveIndex(index)}
-              className="cursor-pointer px-3 py-2 text-sm text-ink aria-selected:bg-[var(--color-primary-50)] aria-selected:text-[var(--color-primary-accessible)]"
-            >
-              {item.label}
-            </li>
-          ))}
-        </ul>
+      {(showList || statusText) && (
+        <div className={boxClass}>
+          {showList && (
+            <SearchResultsList
+              listId={listId}
+              groups={groups}
+              activeKey={active?.option.key ?? null}
+              busy={rec.status === 'loading'}
+              onSelect={select}
+              onHover={setActiveKey}
+            />
+          )}
+          {statusText && <div className="px-3 py-2 text-sm text-neutral-500">{statusText}</div>}
+        </div>
       )}
-      {showEmpty && (
-        <div role="status" className={`${boxClass} px-3 py-2 text-sm text-neutral-500`}>No matching pages</div>
-      )}
+      <div role="status" aria-live="polite" className="sr-only">{live}</div>
     </div>
   );
 }

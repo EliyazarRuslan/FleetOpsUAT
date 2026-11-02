@@ -2,6 +2,18 @@
 
 import { useEffect } from 'react';
 
+/** The default confirm text, shared with navigations that are not anchors. */
+export const UNSAVED_CHANGES_MESSAGE = 'You have unsaved changes. Leave without saving?';
+
+/** Guards currently mounted AND dirty. Module-level so programmatic
+ *  navigation (router.push from the top-bar search) can ask before leaving. */
+let dirtyGuards = 0;
+
+/** True while any mounted surface reports unsaved changes. */
+export function hasUnsavedChanges(): boolean {
+  return dirtyGuards > 0;
+}
+
 /**
  * Warn before losing unsaved staged edits. Covers both vectors:
  *   1. Browser-level nav (refresh / close / external URL) via `beforeunload`.
@@ -11,8 +23,16 @@ import { useEffect } from 'react';
  */
 export function useUnsavedGuard(
   isDirty: boolean,
-  message = 'You have unsaved changes. Leave without saving?',
+  message = UNSAVED_CHANGES_MESSAGE,
 ): void {
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    dirtyGuards += 1;
+    return () => {
+      dirtyGuards -= 1;
+    };
+  }, [isDirty]);
+
   useEffect(() => {
     if (!isDirty) return;
 

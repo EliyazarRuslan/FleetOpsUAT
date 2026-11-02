@@ -18,6 +18,7 @@ import { isPlannerView } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
 import { useDateDeepLink } from './_lib/useDateDeepLink';
+import { useJobDeepLink } from './_lib/useJobDeepLink';
 import { useDetailingBoard } from './_lib/useDetailingBoard';
 import { useBoardSideData } from './_lib/useBoardSideData';
 import { useSearchAutoExpand } from './_lib/useSearchAutoExpand';
@@ -33,6 +34,7 @@ import BacklogRailSection from './_components/BacklogRailSection';
 import PromoteJobModal from './_components/PromoteJobModal';
 import BoardSendToRunnerModal from './_components/BoardSendToRunnerModal';
 import CreateJobModal from './_components/CreateJobModal';
+import JobDetailPanel from './_components/JobDetailPanel';
 
 // localStorage-backed view preference as an external store: the server
 // snapshot is always 'table', so server HTML and the hydration render match;
@@ -228,6 +230,12 @@ function CommandCenterPageInner() {
     if (view !== 'table') setViewPersist('table');
   };
 
+  // ?job=<id> from the top-bar search: open it on this board, or — when it
+  // isn't on a board lane — in the "Opened from search" panel below.
+  const { offBoardJobId, dismiss: dismissOffBoardJob } = useJobDeepLink({
+    detail, isFetching, date, onBoardHit: goToGlobalHit,
+  });
+
   const openCreateModal = (slot: string | undefined) => {
     setCreateModalSlot(slot);
     setShowCreateModal(true);
@@ -281,6 +289,22 @@ function CommandCenterPageInner() {
         filters={<PlannerFilters pics={pics} picFilter={picFilter} setPicFilter={setPicFilter} view={view} setView={setViewPersist} />}
       />
       {detail && <NeedsYouStrip slots={detail.slots} activeFilter={needsYouFilter} onFilter={setNeedsYouFilter} />}
+
+      {offBoardJobId && (
+        <section aria-labelledby="opened-from-search-heading" className="overflow-hidden rounded-lg border border-warm-border bg-surface-raised">
+          <div className="flex items-center justify-between gap-3 border-b border-warm-border px-4 py-2">
+            <h2 id="opened-from-search-heading" className="label-eyebrow text-3xs text-neutral-500">Opened from search</h2>
+            <button
+              type="button"
+              onClick={dismissOffBoardJob}
+              className="interactive rounded-sm px-2 py-1 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)]"
+            >
+              Close
+            </button>
+          </div>
+          <JobDetailPanel key={offBoardJobId} jobId={offBoardJobId} handleSave={handleSave} setSendTarget={setSendTarget} />
+        </section>
+      )}
 
       {/* ── CALENDAR VIEW — month at a glance; picking a day opens its board ── */}
       {view === 'calendar' && (
