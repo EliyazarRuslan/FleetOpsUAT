@@ -6,7 +6,7 @@
  *                                ciphertext (FLEETOPS_AI_SECRETS_KEY) plus a
  *                                4-character hint.
  *   fc_ai_provider_assignments — which provider serves each usage
- *                                (ops_assistant / insights_chat). No row =
+ *                                (ops_assistant / insights_chat / general_chat). No row =
  *                                env fallback.
  *   fc_ai_settings_meta        — single-row config_version stamp the resolver
  *                                polls so every process sees admin changes.
@@ -57,7 +57,7 @@ IF OBJECT_ID(N'fc_ai_provider_assignments', N'U') IS NULL
 BEGIN
   CREATE TABLE fc_ai_provider_assignments (
     usage       NVARCHAR(40) NOT NULL CONSTRAINT PK_fc_ai_provider_assignments PRIMARY KEY
-      CONSTRAINT CK_fc_ai_provider_assignments_usage CHECK (usage IN (N'ops_assistant', N'insights_chat')),
+      CONSTRAINT CK_fc_ai_provider_assignments_usage CHECK (usage IN (N'ops_assistant', N'insights_chat', N'general_chat')),
     provider_id UNIQUEIDENTIFIER NOT NULL
       CONSTRAINT FK_fc_ai_provider_assignments_provider REFERENCES fc_ai_providers (id), -- NO ACTION: blocks deleting an assigned provider
     updated_at  DATETIME2(0) NOT NULL CONSTRAINT DF_fc_ai_provider_assignments_updated DEFAULT (GETDATE()),
