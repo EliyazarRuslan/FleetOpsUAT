@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import AssistantPanel from '@/components/assistant/AssistantPanel';
 import { AssistantProvider } from '@/components/assistant/AssistantProvider';
 import { useAssistant } from '@/components/assistant/useAssistant';
@@ -29,6 +29,14 @@ function ShellFrame({ user, children }: DashboardShellProps) {
   const { open } = useAssistant();
   const isDesktop = useIsDesktop();
   const docked = open && isDesktop;
+
+  // External DOM sync: body-level portals (toasts) cannot see the shell's
+  // data attribute, so mirror the docked state onto <body> while docked.
+  useEffect(() => {
+    if (!docked) return;
+    document.body.dataset.assistant = 'docked';
+    return () => { delete document.body.dataset.assistant; };
+  }, [docked]);
   const roles = user.roles ?? [user.role];
 
   return (

@@ -215,6 +215,12 @@
 
 
 
+/* Toasts are portaled to <body>, outside the shell's group/shell, so the shell
+   mirrors its docked state onto body[data-assistant] (lg+ only) and the toast
+   region steps left of the docked assistant instead of covering its header.
+   Unlayered on purpose: it must beat the region's right-4 utility. */
+body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-width) + 1rem); }
+
 /* Authenticated Control Room only. Body-level portals must opt in explicitly. */
 .dashboard-theme {
   --color-band-bg: var(--color-surface-raised);

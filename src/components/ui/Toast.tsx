@@ -186,7 +186,8 @@ export default function ToastContainer() {
 
   return createPortal(
     <div
-      className="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      // `toast-region`: globals.css moves it left of the docked assistant (body[data-assistant]).
+      className="toast-region fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
       aria-live="polite"
       aria-label="Notifications"
     >

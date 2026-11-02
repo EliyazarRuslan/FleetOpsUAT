@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { installLocalStorageStub } from '@/lib/offline/testing/localStorageStub';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import ToastContainer, { toast } from '@/components/ui/Toast';
+import SaveBar from '@/components/ui/SaveBar';
 import DashboardShell from './DashboardShell';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/fleet' }));
@@ -77,5 +81,50 @@ describe('DashboardShell assistant layout', () => {
     rerender(<DashboardShell user={user}><p>Another page</p></DashboardShell>);
     expect(screen.getByText('Another page')).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'FleetOps Assistant' })).toBeTruthy();
+  });
+});
+
+const DOCK_OFFSET = 'group-data-[assistant=docked]/shell:right-[calc(var(--assistant-panel-width)+1rem)]';
+
+describe('fixed bottom/top-right UI steps clear of the docked panel', () => {
+  it('SaveBar (L6): sits inside the group/shell root marked docked and carries the offset class', () => {
+    render(<DashboardShell user={user}><SaveBar count={2} saving={false} /></DashboardShell>);
+    toggle();
+    const bar = screen.getByText('Auto-saving…').closest('[role="status"]') as HTMLElement;
+    expect(bar.className.split(/\s+/)).toContain(DOCK_OFFSET);
+    const root = bar.closest('.group\\/shell');
+    expect(root?.getAttribute('data-assistant')).toBe('docked');
+  });
+
+  it('Toasts (L4): body carries data-assistant=docked only while docked, and the region opts into the offset', async () => {
+    render(<><DashboardShell user={user}><p>page</p></DashboardShell><ToastContainer /></>);
+    expect(document.body.dataset.assistant).toBeUndefined();
+    toggle();
+    expect(document.body.dataset.assistant).toBe('docked');
+    act(() => { toast.success('Saved'); });
+    const region = await screen.findByLabelText('Notifications');
+    expect(region.classList.contains('toast-region')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize assistant' }));
+    expect(document.body.dataset.assistant).toBeUndefined();
+  });
+
+  it('Toasts (L4): the sheet below lg never marks the body docked, and unmount cleans up', () => {
+    setDesktop(false);
+    renderShell();
+    toggle();
+    expect(document.body.dataset.assistant).toBeUndefined();
+    cleanup();
+    localStorage.clear();
+    setDesktop(true);
+    const second = renderShell();
+    toggle();
+    expect(document.body.dataset.assistant).toBe('docked');
+    second.unmount();
+    expect(document.body.dataset.assistant).toBeUndefined();
+  });
+
+  it('Toasts (L4): globals.css moves the toast region left of the docked panel', () => {
+    const css = readFileSync(path.join(process.cwd(), 'src/app/globals.css'), 'utf8').replace(/\s+/g, ' ');
+    expect(css).toContain("body[data-assistant='docked'] .toast-region { right: calc(var(--assistant-panel-width) + 1rem); }");
   });
 });
