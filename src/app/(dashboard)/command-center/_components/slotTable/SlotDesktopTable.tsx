@@ -67,9 +67,25 @@ export default function SlotDesktopTable({
         {rows.map((j) => {
           const isExpanded = expandedId === j.id;
           const ctx = cellContext(isExpanded);
+          const toggle = () => setExpandedId(isExpanded ? null : j.id);
           return (
             <Fragment key={j.id}>
-              <tr className={rowClassName(j, isExpanded)} onClick={() => setExpandedId(isExpanded ? null : j.id)}>
+              <tr
+                className={rowClassName(j, isExpanded)}
+                onClick={toggle}
+                // Keyboard parity with the click target: no dedicated expand
+                // button in the row, so the row itself is focusable. Keys from
+                // inner controls (cell buttons) are ignored via the target check.
+                tabIndex={0}
+                aria-expanded={isExpanded}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggle();
+                  }
+                }}
+              >
                 {columns.map((c) => JOB_CELLS[c.key as SlotColumnKey](j, ctx, `fc-cw-${c.index}`))}
               </tr>
               {isExpanded && (

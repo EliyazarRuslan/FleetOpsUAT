@@ -159,6 +159,17 @@ export default function ReturnVehiclesSection({
                     <tr
                       className={`cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
                       onClick={() => setExpandedId(isExpanded ? null : j.id)}
+                      // Keyboard parity with the click target: no dedicated
+                      // expand button in the row, so the row itself is focusable.
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setExpandedId(isExpanded ? null : j.id);
+                        }
+                      }}
                     >
                       <td className="px-3 py-2.5">
                         <span className="flex items-center gap-1.5">

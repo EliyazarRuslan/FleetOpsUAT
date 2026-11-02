@@ -181,6 +181,7 @@ function ExchangeDialog({
     'interactive h-10 w-full rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)] disabled:opacity-50';
 
   const modal = (
+    // react-doctor-disable-next-line react-doctor/click-events-have-key-events -- backdrop click-to-close is a pointer convenience; the keyboard equivalent is Escape, handled by the focus trap's onEscape above, and focus stays trapped inside the dialog panel
     <div
       ref={overlayRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"

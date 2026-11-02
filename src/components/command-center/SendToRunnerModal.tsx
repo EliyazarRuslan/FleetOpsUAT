@@ -143,6 +143,7 @@ export default function SendToRunnerModal({
   if (!mounted) return null;
 
   const modal = (
+    // react-doctor-disable-next-line react-doctor/click-events-have-key-events -- backdrop click-to-close is a pointer convenience; the keyboard equivalent is Escape, handled by the focus trap's onEscape above, and focus stays trapped inside the dialog panel
     <div
       ref={overlayRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"

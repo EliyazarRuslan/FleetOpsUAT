@@ -92,11 +92,23 @@ interface PoolRowLgProps {
 function PoolRowLg({ v, row }: PoolRowLgProps) {
   const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
   const isExpanded = expandedId === v.id;
+  const toggle = () => onToggleExpanded(isExpanded ? null : v.id);
   return (
     <Fragment>
       <tr
         className={`cursor-pointer transition-colors ${poolRowTint(v.status)} ${isExpanded ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
-        onClick={() => onToggleExpanded(isExpanded ? null : v.id)}
+        onClick={toggle}
+        // Keyboard parity with the click target (same as PoolTableMd): no
+        // dedicated expand button in the row, so the row itself is focusable.
+        tabIndex={0}
+        aria-expanded={isExpanded}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggle();
+          }
+        }}
       >
         {assignVehicle && (
           <PoolAssignCell v={v} assignVehicle={assignVehicle} isAssigning={assigningId === v.id} onAssign={onAssign} canEdit={canEdit} canAssign={canAssign} />
