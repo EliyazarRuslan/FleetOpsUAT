@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import FleetListingTab from './FleetListingTab';
+import { FLEET_LISTING_TABLE_ID, fleetListingViewsConfig } from './fleetListing.columns';
+import { FLEET_LISTING_SORTABLE } from '@/lib/fleetListingSort';
+
+const VIEW_ID = '11111111-1111-4111-8111-111111111111';
 
 /**
  * Characterization of the fleet listing tab (all three fleet tabs share it).
@@ -18,10 +22,13 @@ const VEHICLES = [
 ];
 
 let fleetUrls: string[] = [];
+let prefCalls: Array<{ method: string; url: string }> = [];
+let storedViews: unknown = null;
 
 function stubFetch() {
   fleetUrls = [];
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  prefCalls = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith('/api/fleet?')) {
       fleetUrls.push(url);
@@ -34,7 +41,12 @@ function stubFetch() {
       return new Response(JSON.stringify({ success: true, user: { id: 7 } }));
     }
     if (url.startsWith('/api/user-preferences')) {
-      return new Response(JSON.stringify({ success: true, data: { key: 'x', value: null } }));
+      prefCalls.push({ method: init?.method ?? 'GET', url });
+      if (init?.method === 'PUT') {
+        storedViews = JSON.parse(String(init.body)).value;
+        return new Response(JSON.stringify({ success: true }));
+      }
+      return new Response(JSON.stringify({ success: true, data: { key: 'x', value: storedViews } }));
     }
     return new Response(JSON.stringify({ success: true, data: [] }));
   }));
@@ -49,7 +61,7 @@ function desktopTable() {
   return screen.getAllByRole('table')[0];
 }
 
-beforeEach(stubFetch);
+beforeEach(() => { storedViews = null; stubFetch(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('FleetListingTab (characterization)', () => {
@@ -128,6 +140,87 @@ describe('FleetListingTab (characterization)', () => {
     await screen.findAllByText('SBA1234A');
     expect(screen.queryByRole('button', { name: /^Views/ })).toBeNull();
     expect(container.querySelectorAll('[style]')).toHaveLength(0);
-    expect(fleetUrls.some((u) => u.includes('user-preferences'))).toBe(false);
+    expect(prefCalls).toHaveLength(0);
+  });
+});
+
+describe('FleetListingTab with saved views (CCE tab)', () => {
+  const cce = () => renderTab({ viewsTableId: FLEET_LISTING_TABLE_ID });
+  const headerLabels = () => within(desktopTable()).getAllByRole('columnheader').map((th) => th.textContent?.replace(/[▲▼⇅]/g, '').trim());
+
+  it('only offers sorting on keys the API whitelists', () => {
+    const sortable = fleetListingViewsConfig(FLEET_LISTING_TABLE_ID).columns.filter((c) => c.sortable).map((c) => c.key);
+    expect(sortable.every((k) => Object.hasOwn(FLEET_LISTING_SORTABLE, k))).toBe(true);
+  });
+
+  it('Standard layout keeps today\'s columns, rows, cards and actions, with no style attributes', async () => {
+    const { container } = cce();
+    await screen.findAllByText('SBA1234A');
+    await waitFor(() => expect(prefCalls).toHaveLength(1));
+    expect(prefCalls[0].url).toBe('/api/user-preferences?key=table-views%3Afleet-cce-listing');
+    expect(headerLabels()).toEqual(['Vehicle', 'Customer', 'Model', 'CCE', 'Backup', 'Salesperson', 'Servicing', 'Dispatch']);
+    expect(within(desktopTable()).getAllByRole('row')).toHaveLength(3);
+    expect(within(desktopTable()).getAllByText('Dispatch').length).toBeGreaterThan(1);
+    expect(screen.getAllByRole('button', { expanded: false }).filter((el) => el.tagName === 'DIV')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Views: Standard' })).toBeTruthy();
+    // Widths through classes + a generated rule, never style attributes.
+    const th = within(desktopTable()).getAllByRole('columnheader');
+    expect(th[0].className).toContain('fc-cw-0');
+    expect(th[7].className).toContain('fc-cw-7');
+    expect(desktopTable().className).toMatch(/\bfc-rt\b/);
+    expect(container.querySelectorAll('[style]')).toHaveLength(0);
+    const cls = desktopTable().className.split(' ').find((c) => c.startsWith('csp-'))!;
+    const rule = [...document.head.querySelectorAll('style')].map((el) => el.textContent ?? '').find((t) => t.startsWith(`.${cls}{`));
+    expect(rule).toContain('--fc-cw-0:176px');
+    expect(rule).toContain('--fc-rt-w:1312px');
+    // Sort headers now expose aria-sort.
+    expect(th[1].getAttribute('aria-sort')).toBe('none');
+  });
+
+  it('restores the last view: filters go to the server on page 1 and hidden columns leave the table', async () => {
+    storedViews = {
+      v: 1,
+      activeViewId: VIEW_ID,
+      views: [{
+        id: VIEW_ID, name: 'PV only', createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z',
+        columns: [{ key: 'customerName', visible: false }, { key: 'model', visible: true, width: 260 }],
+        sort: { key: 'model', dir: 'desc' }, filters: { type: 'PV' },
+      }],
+    };
+    cce();
+    await waitFor(() => expect(fleetUrls.at(-1)).toContain('type=PV'));
+    expect(fleetUrls.at(-1)).toContain('sort=model&dir=desc');
+    expect(fleetUrls.at(-1)).toContain('page=1');
+    await screen.findAllByText('SBA1234A');
+    expect(await screen.findByRole('button', { name: 'Views: PV only' })).toBeTruthy();
+    expect(headerLabels()).toEqual(['Vehicle', 'Model', 'CCE', 'Backup', 'Salesperson', 'Servicing', 'Dispatch']);
+    fireEvent.click(within(desktopTable()).getAllByRole('row')[1]);
+    expect(within(desktopTable()).getAllByRole('row')[2].querySelector('td')?.getAttribute('colspan')).toBe('7');
+    // Mobile cards are independent of desktop columns.
+    const cards = screen.getAllByRole('button').filter((el) => el.tagName === 'DIV' && el.hasAttribute('aria-expanded'));
+    expect(within(cards[0]).getByText('Acme Pte Ltd')).toBeTruthy();
+  });
+
+  it('keeps Dispatch and Vehicle locked in the column manager', async () => {
+    cce();
+    await screen.findAllByText('SBA1234A');
+    fireEvent.click(await screen.findByRole('button', { name: 'Views: Standard' }));
+    const dialog = await screen.findByRole('dialog');
+    expect((within(dialog).getByRole('checkbox', { name: /Dispatch/ }) as HTMLInputElement).disabled).toBe(true);
+    expect((within(dialog).getByRole('checkbox', { name: /Vehicle/ }) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Customer' }));
+    expect(screen.getByRole('button', { name: 'Views: Standard, unsaved changes' })).toBeTruthy();
+    expect(prefCalls.filter((c) => c.method === 'PUT')).toHaveLength(0);
+  });
+
+  it('a column resize by keyboard does not sort or refetch', async () => {
+    cce();
+    await screen.findAllByText('SBA1234A');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Views: Standard' })).toBeTruthy());
+    const before = fleetUrls.length;
+    const handle = within(desktopTable()).getByRole('separator', { name: 'Resize Customer column' });
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    expect(within(desktopTable()).getByRole('separator', { name: 'Resize Customer column' }).getAttribute('aria-valuenow')).toBe('230');
+    expect(fleetUrls.length).toBe(before);
   });
 });

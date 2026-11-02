@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import SaveBar from '@/components/ui/SaveBar';
@@ -16,6 +16,10 @@ import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { useTableViews, type UseTableViewsResult } from '@/hooks/useTableViews';
+import TableViewManager from '@/components/table-views/TableViewManager';
+import type { ViewSort } from '@/lib/tableViews/schema';
+import { fleetListingViewsConfig } from './fleetListing.columns';
 import { FleetDesktopTable, FleetMobileCards, type SortDir } from './FleetListingRows';
 import type { FleetResponse } from './fleetListingTypes';
 
@@ -73,10 +77,12 @@ interface FleetListingTabProps {
   excludeCustomer?: string;
   /** Dispatch button set: 'fleet' (Recovery + Non-Recovery) or 'idle' (Rental only). */
   dispatchMode?: 'fleet' | 'idle';
+  /** Turns on saved views + resizable columns under this table id. Absent = classic table, no views. */
+  viewsTableId?: string;
 }
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter/pagination/edit slices are independent (search triggers refetch, edit is local row state)
-export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet' }: FleetListingTabProps = {}) {
+export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet', viewsTableId }: FleetListingTabProps = {}) {
   // TODO: refactor to useReducer (6 useState — related filter/pagination state)
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -91,7 +97,25 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
 
   const editableFields = useEditableFields('fleet-listing');
   const canEdit = (f: string) => editableFields === null || editableFields.has(f);
-  const { canCreate } = useModulePermissions('fleet-listing');
+  const permissions = useModulePermissions('fleet-listing');
+  const { canCreate } = permissions;
+
+  // Saved views own nothing: sort and filters stay in the state above and the
+  // views read/write them through these controlled bindings.
+  const viewsConfig = useMemo(() => fleetListingViewsConfig(viewsTableId ?? 'fleet-listing-off'), [viewsTableId]);
+  const views = useTableViews({
+    config: viewsConfig,
+    permissions,
+    enabled: Boolean(viewsTableId),
+    sort: {
+      value: sortKey ? { key: sortKey, dir: sortDir } : null,
+      onChange: (next: ViewSort) => { setSortKey(next?.key ?? ''); setSortDir(next?.dir ?? 'asc'); setPage(1); },
+    },
+    filters: {
+      value: { type: typeFilter, overdue: overdueFilter, cce: cceFilter },
+      onChange: (next) => { setTypeFilter(next.type ?? ''); setOverdueFilter(next.overdue ?? ''); setCceFilter(next.cce ?? ''); setPage(1); },
+    },
+  });
 
   // Server-side text filters — debounced so typing doesn't refetch per keystroke.
   const debouncedSearch = useDebounced(search, 350);
@@ -166,6 +190,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
         onCreate={() => setShowCreate(true)}
         total={meta.total}
         saving={saving}
+        views={viewsTableId ? views : undefined}
       />
 
       <CreateVehicleModal
@@ -195,6 +220,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
             sortKey={sortKey}
             sortDir={sortDir}
             onSort={handleSort}
+            views={viewsTableId ? views : undefined}
           />
 
           <FleetMobileCards
@@ -235,6 +261,7 @@ function FleetListingToolbar({
   onCreate,
   total,
   saving,
+  views,
 }: {
   search: string;
   typeFilter: string;
@@ -249,6 +276,7 @@ function FleetListingToolbar({
   onCreate: () => void;
   total: number;
   saving: boolean;
+  views?: UseTableViewsResult;
 }) {
   return (
     <div className="border-b border-neutral-100 px-4 py-2">
@@ -295,6 +323,7 @@ function FleetListingToolbar({
         {(search || typeFilter || cceFilter || overdueFilter) && (
           <Button variant="ghost" size="sm" onClick={onClear}>Clear filters</Button>
         )}
+        {views && <TableViewManager views={views} label="CCE Fleet Listing" />}
         {canCreate && <Button variant="primary" size="sm" onClick={onCreate}>+ New Vehicle</Button>}
         <span className="text-xs text-neutral-500 sm:ml-auto">{total.toLocaleString()} vehicles{saving && ' • Saving...'}</span>
       </div>
