@@ -1,158 +1,114 @@
 'use client';
 
-import Button from '@/components/ui/Button';
-import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
-import StatusBadge from '@/components/ui/StatusBadge';
-import { TEST_LABEL, TEST_TONE, TOOLS_LABEL, TOOLS_TONE, testState } from './aiProviderTones';
-import { PROVIDER_TYPE_LABEL, USAGE_TITLE, type AiProviderView } from './types';
+import type { ReactNode } from 'react';
+import EmptyState from '@/components/ui/EmptyState';
+import {
+  KeyHint, LastTest, ModelSummary, ProviderActions, ProviderIdentity, ToolsFlag, UsedBy,
+  type ProviderActionHandlers,
+} from './providerCells';
+import type { AiProviderView } from './types';
 
-
-const SGT_FORMAT = new Intl.DateTimeFormat('en-SG', {
-  timeZone: 'Asia/Singapore', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
-});
-
-function formatTested(iso: string | null): string {
-  return iso ? SGT_FORMAT.format(new Date(iso)) : '—';
-}
-
-interface ProviderListProps {
-  providers: AiProviderView[];
+interface ActionState extends ProviderActionHandlers {
   retestingId: string | null;
   canEdit: boolean;
-  onRetest: (p: AiProviderView) => void;
-  onEdit: (p: AiProviderView) => void;
-  onDelete: (p: AiProviderView) => void;
 }
 
-function NameCell({ p }: { p: AiProviderView }) {
+interface ProviderListProps extends ActionState {
+  providers: AiProviderView[];
+}
+
+interface LayoutProps {
+  providers: AiProviderView[];
+  actions: ActionState;
+}
+
+function Actions({ p, layout, actions }: { p: AiProviderView; layout: 'icon' | 'labelled'; actions: ActionState }) {
+  const { retestingId, ...rest } = actions;
+  return <ProviderActions p={p} layout={layout} retesting={retestingId === p.id} {...rest} />;
+}
+
+type Cell = (p: AiProviderView) => ReactNode;
+
+/*
+ * One row per provider, fixed layout, no horizontal scroll and no separate
+ * expand column (the probe message folds open inside the Last test cell).
+ * The table needs ~42rem; the Settings pane is narrower than that at 1024px
+ * (app sidebar + Settings nav) and with the assistant docked, so the switch
+ * to stacked cards is a container query on the card, not a viewport breakpoint.
+ */
+const COLUMNS: { key: string; header: string; width?: string; cell: Cell }[] = [
+  { key: 'name', header: 'Name', cell: (p) => <ProviderIdentity p={p} /> },
+  { key: 'model', header: 'Model', cell: (p) => <ModelSummary p={p} /> },
+  { key: 'key', header: 'Key', width: 'w-16', cell: (p) => <KeyHint p={p} /> },
+  { key: 'test', header: 'Last test', width: 'w-28', cell: (p) => <LastTest p={p} /> },
+  { key: 'tools', header: 'Tools', width: 'w-16', cell: (p) => <ToolsFlag p={p} /> },
+  { key: 'usedBy', header: 'Used by', width: 'w-24', cell: (p) => <UsedBy p={p} /> },
+];
+
+function ProviderTable({ providers, actions }: LayoutProps) {
+  return (
+    <div className="subgrid-panel hidden overflow-hidden rounded-lg border border-warm-border @2xl:block">
+      <table aria-label="AI providers" className="w-full table-fixed text-sm">
+        <thead>
+          <tr>
+            {COLUMNS.map((c) => (
+              <th key={c.key} scope="col" className={`label-th px-3 py-3 text-left ${c.width ?? ''}`}>{c.header}</th>
+            ))}
+            <th scope="col" className="label-th w-28 px-2 py-3 text-left">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-warm-border">
+          {providers.map((p) => (
+            <tr key={p.id} className="transition-colors hover:bg-muted-bg">
+              {COLUMNS.map((c) => (
+                <td key={c.key} className="min-w-0 px-3 py-3 align-top text-neutral-700">{c.cell(p)}</td>
+              ))}
+              <td className="px-2 py-3 align-top"><Actions p={p} layout="icon" actions={actions} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CardField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="truncate font-medium text-ink">{p.name}</p>
-      {p.displayAlias && <p className="truncate text-2xs text-neutral-500">{p.displayAlias}</p>}
+      <dt className="label-th">{label}</dt>
+      <dd className="mt-1 min-w-0 text-neutral-700">{children}</dd>
     </div>
   );
 }
 
-function TestCell({ p }: { p: AiProviderView }) {
-  const state = testState(p);
+function ProviderCards({ providers, actions }: LayoutProps) {
   return (
-    <div className="flex flex-col items-start gap-1">
-      <StatusBadge tone={TEST_TONE[state]} size="sm">{TEST_LABEL[state]}</StatusBadge>
-      {p.lastTestedAt && (
-        <span className="text-2xs text-neutral-500">
-          {formatTested(p.lastTestedAt)}{p.lastTestLatencyMs !== null ? ` · ${p.lastTestLatencyMs} ms` : ''}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function UsedByCell({ p }: { p: AiProviderView }) {
-  if (p.usedBy.length === 0) return <span className="text-xs text-neutral-500">—</span>;
-  return (
-    <div className="flex flex-wrap gap-1">
-      {p.usedBy.map((u) => (
-        <StatusBadge key={u} tone="info" size="sm">{USAGE_TITLE[u]}</StatusBadge>
-      ))}
-    </div>
-  );
-}
-
-function Actions({ p, retesting, canEdit, onRetest, onEdit, onDelete }: {
-  p: AiProviderView;
-  retesting: boolean;
-  canEdit: boolean;
-} & Pick<ProviderListProps, 'onRetest' | 'onEdit' | 'onDelete'>) {
-  const assigned = p.usedBy.length > 0;
-  const reasonId = `ai-provider-${p.id}-delete-reason`;
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <Button size="sm" variant="command" loading={retesting} onClick={() => onRetest(p)} aria-label={`Retest ${p.name}`}>
-        Retest
-      </Button>
-      <Button size="sm" variant="command" disabled={!canEdit} onClick={() => onEdit(p)} aria-label={`Edit ${p.name}`}>
-        Edit
-      </Button>
-      <Button
-        size="sm"
-        variant="danger"
-        disabled={assigned}
-        onClick={() => onDelete(p)}
-        aria-label={`Delete ${p.name}`}
-        aria-describedby={assigned ? reasonId : undefined}
-      >
-        Delete
-      </Button>
-      {assigned && (
-        <span id={reasonId} className="sr-only">
-          Assigned to {p.usedBy.map((u) => USAGE_TITLE[u]).join(' and ')}. Reassign first.
-        </span>
-      )}
-    </div>
-  );
-}
-
-export default function ProviderList({ providers, retestingId, canEdit, onRetest, onEdit, onDelete }: ProviderListProps) {
-  const actions = (p: AiProviderView) => (
-    <Actions p={p} retesting={retestingId === p.id} canEdit={canEdit} onRetest={onRetest} onEdit={onEdit} onDelete={onDelete} />
-  );
-
-  const columns: ResponsiveColumn<AiProviderView>[] = [
-    { key: 'name', header: 'Name', cell: (p) => <NameCell p={p} /> },
-    { key: 'type', header: 'Type', cell: (p) => <span className="text-xs text-neutral-600">{PROVIDER_TYPE_LABEL[p.type]}</span>, hideOnMd: true },
-    { key: 'endpoint', header: 'Endpoint', cell: (p) => <span className="font-mono text-xs" title={p.endpoint}>{p.endpointHost}</span> },
-    { key: 'model', header: 'Model', cell: (p) => <span className="font-mono text-xs">{p.modelId}</span> },
-    {
-      key: 'key',
-      header: 'Key',
-      cell: (p) => (
-        <span className="font-mono text-xs" title={p.keyNeedsRotation ? 'Sealed with a previous master key' : undefined}>
-          {p.keyHint}{p.keyNeedsRotation ? ' ↻' : ''}
-        </span>
-      ),
-      hideOnMd: true,
-    },
-    { key: 'test', header: 'Last test', cell: (p) => <TestCell p={p} /> },
-    {
-      key: 'tools',
-      header: 'Tool calling',
-      cell: (p) => <StatusBadge tone={TOOLS_TONE[p.supportsTools ? 'yes' : 'no']} size="sm">{TOOLS_LABEL[p.supportsTools ? 'yes' : 'no']}</StatusBadge>,
-    },
-    { key: 'usedBy', header: 'Used by', cell: (p) => <UsedByCell p={p} />, hideOnMd: true },
-    { key: 'actions', header: 'Actions', cell: actions },
-  ];
-
-  return (
-    <ResponsiveTable
-      data={providers}
-      columns={columns}
-      rowKey={(p) => p.id}
-      variant="nested"
-      emptyTitle="No providers yet"
-      emptyDescription="Chats use the environment settings."
-      expandable={{
-        content: (p) => (
-          <p className="break-words font-mono text-xs text-neutral-600">{p.lastTestMessage ?? 'No test message recorded.'}</p>
-        ),
-      }}
-      mobileCard={(p) => (
-        <div className="space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <NameCell p={p} />
-            <TestCell p={p} />
-          </div>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-            <dt className="label-th">Type</dt><dd className="text-neutral-600">{PROVIDER_TYPE_LABEL[p.type]}</dd>
-            <dt className="label-th">Endpoint</dt><dd className="truncate font-mono" title={p.endpoint}>{p.endpointHost}</dd>
-            <dt className="label-th">Model</dt><dd className="truncate font-mono">{p.modelId}</dd>
-            <dt className="label-th">Key</dt><dd className="font-mono">{p.keyHint}</dd>
-            <dt className="label-th">Tools</dt><dd>{TOOLS_LABEL[p.supportsTools ? 'yes' : 'no']}</dd>
+    <ul aria-label="AI providers" className="divide-y divide-warm-border rounded-lg border border-warm-border @2xl:hidden">
+      {providers.map((p) => (
+        <li key={p.id} className="space-y-3 p-4">
+          <ProviderIdentity p={p} />
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            <CardField label="Model"><ModelSummary p={p} /></CardField>
+            <CardField label="Key"><KeyHint p={p} /></CardField>
+            <CardField label="Last test"><LastTest p={p} /></CardField>
+            <CardField label="Tools"><ToolsFlag p={p} /></CardField>
+            <CardField label="Used by"><UsedBy p={p} /></CardField>
           </dl>
-          <UsedByCell p={p} />
-          {p.lastTestMessage && <p className="break-words font-mono text-2xs text-neutral-500">{p.lastTestMessage}</p>}
-          {actions(p)}
-        </div>
-      )}
-    />
+          <Actions p={p} layout="labelled" actions={actions} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function ProviderList({ providers, ...actions }: ProviderListProps) {
+  if (providers.length === 0) {
+    return <EmptyState title="No providers yet" description="Chats use the environment settings." />;
+  }
+  return (
+    <div className="@container">
+      <ProviderTable providers={providers} actions={actions} />
+      <ProviderCards providers={providers} actions={actions} />
+    </div>
   );
 }
