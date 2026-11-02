@@ -14,6 +14,14 @@
  * Every object is guarded, so re-running is a no-op. Timestamps use GETDATE()
  * (SGT wall time, matching the rest of fc_*).
  *
+ * Usage CHECK upgrade: tables created before general_chat existed carry
+ * CK_fc_ai_provider_assignments_usage with only ops_assistant / insights_chat,
+ * so assigning the assistant's General tab fails there. The final block reads
+ * sys.check_constraints and, only when the definition lacks general_chat,
+ * drops and re-adds the constraint with all three usages in one transaction
+ * (existing rows already satisfy it). If the table exists with no such
+ * constraint it is added. Once widened, the block is a no-op on re-run.
+ *
  * Needs sign-off before running (AGENTS.md "Migrations"). Run on UAT first:
  *   npx tsx scripts/add-ai-providers.ts
  */
@@ -77,12 +85,39 @@ END;
 
 IF NOT EXISTS (SELECT 1 FROM fc_ai_settings_meta WHERE id = 1)
   INSERT INTO fc_ai_settings_meta (id) VALUES (1);
+
+-- Usage CHECK upgrade for tables created before general_chat (see header).
+IF EXISTS (
+  SELECT 1 FROM sys.check_constraints
+  WHERE name = N'CK_fc_ai_provider_assignments_usage'
+    AND parent_object_id = OBJECT_ID(N'fc_ai_provider_assignments')
+    AND definition NOT LIKE N'%general[_]chat%'
+)
+BEGIN
+  SET XACT_ABORT ON;
+  BEGIN TRAN;
+    ALTER TABLE fc_ai_provider_assignments DROP CONSTRAINT CK_fc_ai_provider_assignments_usage;
+    ALTER TABLE fc_ai_provider_assignments WITH CHECK ADD CONSTRAINT CK_fc_ai_provider_assignments_usage
+      CHECK (usage IN (N'ops_assistant', N'insights_chat', N'general_chat'));
+  COMMIT;
+END;
+
+IF OBJECT_ID(N'fc_ai_provider_assignments', N'U') IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM sys.check_constraints
+    WHERE name = N'CK_fc_ai_provider_assignments_usage'
+      AND parent_object_id = OBJECT_ID(N'fc_ai_provider_assignments')
+  )
+BEGIN
+  ALTER TABLE fc_ai_provider_assignments WITH CHECK ADD CONSTRAINT CK_fc_ai_provider_assignments_usage
+    CHECK (usage IN (N'ops_assistant', N'insights_chat', N'general_chat'));
+END;
 `;
 
 async function main() {
   const pool = await getPool();
   await pool.request().batch(DDL);
-  console.log('fc_ai_providers, fc_ai_provider_assignments and fc_ai_settings_meta ready.');
+  console.log('fc_ai_providers, fc_ai_provider_assignments (usage CHECK includes general_chat) and fc_ai_settings_meta ready.');
   process.exit(0);
 }
 
