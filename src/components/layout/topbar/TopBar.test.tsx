@@ -49,4 +49,23 @@ describe('TopBar', () => {
     expect(menu.textContent).toContain('Cce');
     expect(menu.textContent).toContain('e@x.sg');
   });
+  it('account menu moves focus inside on open', () => {
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    expect(screen.getByRole('menu', { name: 'Account' }).contains(document.activeElement)).toBe(true);
+  });
+  it('account menu closes on Escape and returns focus to the trigger', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    try {
+      render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+      const trigger = screen.getByRole('button', { name: 'Account menu' });
+      fireEvent.click(trigger);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      vi.advanceTimersToNextFrame();
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

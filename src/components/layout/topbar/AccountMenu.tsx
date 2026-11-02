@@ -1,14 +1,22 @@
 'use client';
 
+import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useOverlay } from '@/components/providers/useOverlay';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import type { TopBarUser } from './types';
 
 export function AccountMenu({ user }: { user: TopBarUser }) {
   const router = useRouter();
   const { activeOverlay, setActiveOverlay } = useOverlay();
   const open = activeOverlay === 'account';
-  const close = () => setActiveOverlay(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setActiveOverlay(null);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  };
+  useFocusTrap(open, menuRef, { onEscape: close });
 
   const initials = user.full_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase();
   const roleLabel = user.role.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
@@ -25,6 +33,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
   return (
     <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setActiveOverlay(open ? null : 'account')}
         aria-label="Account menu"
@@ -39,10 +48,10 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
         <>
           <div className="fixed inset-0 z-40" onClick={close} aria-hidden="true" />
           <div
+            ref={menuRef}
             role="menu"
             tabIndex={-1}
             aria-label="Account"
-            onKeyDown={(event) => { if (event.key === 'Escape') close(); }}
             className="account-menu absolute right-0 top-full z-50 mt-2 w-60 rounded-lg border border-warm-border py-1"
           >
             <div className="border-b border-warm-border px-4 py-3">
