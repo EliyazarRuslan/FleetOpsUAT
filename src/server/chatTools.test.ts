@@ -108,3 +108,88 @@ describe('query_database', () => {
     expect(r.columns).toEqual(['vehicle_no nvarchar']);
   });
 });
+
+describe('query_database — non-ASCII identifier tricks', () => {
+  it.each([
+    ['fullwidth p', 'SELECT * FROM [fc_ai_ｐroviders]'],
+    ['fullwidth table', 'SELECT * FROM ｆｃ_ai_providers'],
+    ['zero-width space', 'SELECT * FROM [fc_ai_​providers]'],
+    ['zero-width joiner', 'SELECT * FROM fc_ai_pro‍viders'],
+    ['soft hyphen', 'SELECT * FROM [fc_ai_pro­viders]'],
+    ['BOM', 'SELECT * FROM [fc_ai_﻿providers]'],
+    ['ASCII NUL', 'SELECT * FROM [fc_ai_\u0000providers]'],
+    ['fullwidth column', 'SELECT key_ｃiphertext FROM x'],
+  ])('rejects %s without touching the pool', async (_label, sqlText) => {
+    const r = await run('query_database', { sql: sqlText });
+    expect(String(r.error)).toMatch(/non-ASCII/i);
+    expect(m.getReadPool).not.toHaveBeenCalled();
+  });
+
+  it('allows non-ASCII inside string literals', async () => {
+    m.query.mockResolvedValue({ recordset: [{ n: 1 }] });
+    const r = await run('query_database', { sql: "SELECT TOP 5 vehicle_no FROM fc_fleet_listing WHERE customer_name LIKE N'%李%' OR model = 'Café''s'" });
+    expect(r.error).toBeUndefined();
+    expect(m.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('describe_table rejects non-ASCII names with a clear message', async () => {
+    const r = await run('describe_table', { table: 'fc_ai_ｐroviders' });
+    expect(String(r.error)).toMatch(/non-ASCII/i);
+    expect(m.getReadPool).not.toHaveBeenCalled();
+  });
+});
+
+describe('query_database — result-side filter', () => {
+  it('never returns password hashes from SELECT * FROM mobile_users', async () => {
+    const bcrypt = '$2b$10$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
+    m.query.mockResolvedValue({
+      recordset: [
+        { id: 1, username: 'driver1', password_hash: bcrypt, pin_hash: bcrypt, display_name: 'Synthetic' },
+        { id: 2, username: 'driver2', password_hash: bcrypt, pin_hash: null, display_name: 'Synthetic 2' },
+      ],
+    });
+    const raw = await runChatTool('query_database', { sql: 'SELECT * FROM mobile_users' });
+    expect(raw).not.toContain(bcrypt);
+    expect(raw).not.toContain('$2b$');
+    const r = JSON.parse(raw) as { rows: Record<string, unknown>[]; droppedColumns: string[] };
+    expect(r.rows[0]).toEqual({ id: 1, username: 'driver1', display_name: 'Synthetic' });
+    expect(r.droppedColumns).toEqual(['password_hash', 'pin_hash']);
+  });
+
+  it('strips key_ciphertext / key_hint / key_kid from a fc_ai_providers-shaped recordset', async () => {
+    const sealed = 'v1:0a1b2c3d:AAAAAAAAAAAAAAAA:BBBBBBBBBBBBBBBBBBBBBB==:CCCC';
+    m.query.mockResolvedValue({
+      recordset: [{ id: 'x', name: 'Synthetic', key_ciphertext: sealed, key_hint: '…abcd', key_kid: '0a1b2c3d', model_id: 'm' }],
+    });
+    // Reached e.g. through a view or synonym the name check cannot see.
+    const raw = await runChatTool('query_database', { sql: 'SELECT * FROM some_view' });
+    expect(raw).not.toContain(sealed);
+    expect(raw).not.toContain('…abcd');
+    const r = JSON.parse(raw) as { rows: Record<string, unknown>[]; droppedColumns: string[] };
+    expect(r.rows[0]).toEqual({ id: 'x', name: 'Synthetic', model_id: 'm' });
+    expect(r.droppedColumns).toEqual(expect.arrayContaining(['key_ciphertext', 'key_hint', 'key_kid']));
+  });
+
+  it('drops token / secret / otp / api key columns in any case and keeps look-alikes', async () => {
+    m.query.mockResolvedValue({
+      recordset: [{ Token: 't', runner_access_token: 't2', ClientSecret: 's', apiKey: 'k', OtpCode: '123456', otp: '1', footprint: 'keep', photo_path: '/uploads/a.jpg', passHash: 'h' }],
+    });
+    const r = await run('query_database', { sql: 'SELECT * FROM fc_some_table' });
+    expect((r.rows as Record<string, unknown>[])[0]).toEqual({ footprint: 'keep', photo_path: '/uploads/a.jpg' });
+  });
+
+  it('redacts sealed blobs and bcrypt hashes in otherwise innocuous columns', async () => {
+    m.query.mockResolvedValue({
+      recordset: [{ note: 'v1:deadbeef:aaa:bbb:ccc', other: '$2a$12$abcdefghijklmnopqrstuv', plain: 'v1: hello' }],
+    });
+    const r = await run('query_database', { sql: 'SELECT note, other, plain FROM fc_notes' });
+    expect((r.rows as Record<string, unknown>[])[0]).toEqual({ note: '[redacted]', other: '[redacted]', plain: 'v1: hello' });
+  });
+
+  it('leaves unrelated results unchanged and adds no droppedColumns', async () => {
+    const row = { vehicle_no: 'SBA1234A', customer_name: 'Synthetic Pte Ltd', job_date: '2026-11-02' };
+    m.query.mockResolvedValue({ recordset: [row] });
+    const r = await run('query_database', { sql: 'SELECT vehicle_no, customer_name, job_date FROM fc_fleet_listing' });
+    expect(r).toEqual({ rowCount: 1, truncated: false, rows: [row] });
+  });
+});

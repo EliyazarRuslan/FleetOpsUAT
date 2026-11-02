@@ -172,7 +172,20 @@ async function listTables(): Promise<unknown> {
 
 const IDENT_RE = /^[A-Za-z0-9_]{1,128}$/;
 
+// SQL Server collations can ignore or width-fold characters (fullwidth letters,
+// zero-width/ignorable code points, NUL), so `[fc_ai_ｐroviders]` may resolve to
+// the real table. Outside string literals only printable ASCII (plus tab/CR/LF)
+// is accepted.
+const NON_ASCII_SQL = /[^\x09\x0A\x0D\x20-\x7E]/;
+const NON_ASCII_ERROR = 'Query contains non-ASCII or unsupported characters outside string literals — use plain ASCII table and column names';
+const STRING_LITERAL_RE = /N?'(?:[^']|'')*'/g;
+
+function hasNonAsciiOutsideLiterals(text: string): boolean {
+  return NON_ASCII_SQL.test(text.replace(STRING_LITERAL_RE, "''"));
+}
+
 async function describeTable(table: string): Promise<unknown> {
+  if (NON_ASCII_SQL.test(table)) return { error: 'Table name contains non-ASCII characters — use the plain ASCII name' };
   if (!IDENT_RE.test(table)) return { error: 'Invalid table name' };
   if (DENIED_TABLE_SQL.test(table)) return { error: 'Table not available' };
   const pool = await getReadPool();
@@ -204,6 +217,7 @@ async function queryDatabase(rawSql: string): Promise<unknown> {
   if (!cleaned) return { error: 'Empty query' };
   if (cleaned.includes(';')) return { error: 'One statement only' };
   if (!/^select\b/i.test(cleaned)) return { error: 'SELECT statements only' };
+  if (hasNonAsciiOutsideLiterals(cleaned)) return { error: NON_ASCII_ERROR };
   if (FORBIDDEN_SQL.test(cleaned)) return { error: 'Query contains a forbidden keyword — read-only SELECTs only' };
   if (SENSITIVE_SQL.test(cleaned)) return { error: 'Credential/security columns are blocked' };
   // Checked on `cleaned` — the exact text that runs — so comment-split names collapse first.
@@ -211,12 +225,53 @@ async function queryDatabase(rawSql: string): Promise<unknown> {
 
   const pool = await getReadPool();
   const result = await pool.request().query(cleaned);
-  const rows = result.recordset ?? [];
+  const rows = (result.recordset ?? []) as Record<string, unknown>[];
+  const { rows: safeRows, droppedColumns } = filterSensitiveResult(rows.slice(0, MAX_QUERY_ROWS));
   return {
     rowCount: rows.length,
     truncated: rows.length > MAX_QUERY_ROWS,
-    rows: rows.slice(0, MAX_QUERY_ROWS),
+    rows: safeRows,
+    ...(droppedColumns.length > 0
+      ? { droppedColumns, note: 'Credential/security columns were removed from the result.' }
+      : {}),
   };
+}
+
+// Result-side filter: `SELECT *` (or a view/synonym) can return secret columns
+// the text checks above never see. Applies to every table, including
+// pre-existing ones (mobile_users.password_hash, runner tokens, …).
+const SENSITIVE_COLUMN_RE = /(password|pass_?hash|pin_?hash|secret|token|ciphertext|key_?hint|key_?kid|api_?key|jwt)/i;
+const SEALED_BLOB_RE = /^v1:[0-9a-f]{8}:/;
+const BCRYPT_RE = /^\$2[aby]\$\d\d\$/;
+
+/** True when `otp` is a whole word in snake_case / camelCase / PascalCase names. */
+function hasOtpToken(column: string): boolean {
+  return column
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .includes('otp');
+}
+
+function isSensitiveColumn(column: string): boolean {
+  return SENSITIVE_COLUMN_RE.test(column) || hasOtpToken(column);
+}
+
+function redactCell(value: unknown): unknown {
+  return typeof value === 'string' && (SEALED_BLOB_RE.test(value) || BCRYPT_RE.test(value)) ? '[redacted]' : value;
+}
+
+function filterSensitiveResult(rows: Record<string, unknown>[]): { rows: Record<string, unknown>[]; droppedColumns: string[] } {
+  const dropped = new Set<string>();
+  const safe = rows.map((row) => {
+    const out: Record<string, unknown> = {};
+    for (const [column, value] of Object.entries(row)) {
+      if (isSensitiveColumn(column)) dropped.add(column);
+      else out[column] = redactCell(value);
+    }
+    return out;
+  });
+  return { rows: safe, droppedColumns: [...dropped] };
 }
 
 export async function runChatTool(name: string, input: Record<string, unknown>): Promise<string> {
