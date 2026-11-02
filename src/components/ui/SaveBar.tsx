@@ -19,7 +19,7 @@ export default function SaveBar({ count, saving, error, onSave }: SaveBarProps) 
 
   return (
     <div
-      className="animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-surface-raised/85 sm:right-20 csp-static-da00adfdee1b"
+      className="animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-surface-raised/85 group-data-[assistant=docked]/shell:right-[calc(var(--assistant-panel-width)+1rem)] csp-static-da00adfdee1b"
 
       role={error && !saving ? 'alert' : 'status'}
       aria-live="polite"

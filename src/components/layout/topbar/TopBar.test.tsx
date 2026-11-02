@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import { useOverlay } from '@/components/providers/useOverlay';
+import { AssistantProvider } from '@/components/assistant/AssistantProvider';
+import { useAssistant } from '@/components/assistant/useAssistant';
+import { installLocalStorageStub } from '@/lib/offline/testing/localStorageStub';
 import TopBar from './TopBar';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/fleet' }));
@@ -11,6 +14,10 @@ vi.mock('../useVisibleNav', () => ({ useVisibleNav: () => [] }));
 vi.mock('../MobileNav', () => ({ default: () => null }));
 
 afterEach(cleanup);
+
+function AssistantProbe() {
+  return <span data-testid="assistant">{useAssistant().open ? 'open' : 'closed'}</span>;
+}
 
 function OverlayProbe() {
   return <span data-testid="overlay">{useOverlay().activeOverlay ?? 'none'}</span>;
@@ -30,17 +37,25 @@ describe('TopBar', () => {
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /notification/i })).toBeNull();
   });
-  it('assistant button is hidden below lg (tailwind-merge keeps hidden lg:inline-flex)', () => {
-    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+  it('assistant button shows at every breakpoint (no hidden / lg-only classes)', () => {
+    render(<OverlayProvider><AssistantProvider><TopBar user={user} /></AssistantProvider></OverlayProvider>);
     const tokens = screen.getByRole('button', { name: 'Ask FleetOps Assistant' }).className.split(/\s+/);
-    expect(tokens).toContain('hidden');
-    expect(tokens).toContain('lg:inline-flex');
-    expect(tokens).not.toContain('inline-flex');
+    expect(tokens).not.toContain('hidden');
+    expect(tokens).not.toContain('lg:inline-flex');
   });
-  it('assistant button toggles the chat overlay', () => {
-    render(<OverlayProvider><TopBar user={user} /><OverlayProbe /></OverlayProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Ask FleetOps Assistant' }));
-    expect(screen.getByTestId('overlay').textContent).toBe('chat');
+  it('assistant button toggles the docked panel and is highlighted while open', () => {
+    installLocalStorageStub();
+    render(<OverlayProvider><AssistantProvider><TopBar user={user} /><AssistantProbe /><OverlayProbe /></AssistantProvider></OverlayProvider>);
+    const button = screen.getByRole('button', { name: 'Ask FleetOps Assistant' });
+    fireEvent.click(button);
+    expect(screen.getByTestId('assistant').textContent).toBe('open');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.dataset.active).toBe('true');
+    // The panel is not an overlay slot: popovers are not displaced by a name.
+    expect(screen.getByTestId('overlay').textContent).toBe('none');
+    fireEvent.click(button);
+    expect(screen.getByTestId('assistant').textContent).toBe('closed');
+    expect(button.dataset.active).toBeUndefined();
   });
   it('account menu shows name, role and email', () => {
     render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);

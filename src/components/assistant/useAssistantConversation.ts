@@ -1,0 +1,132 @@
+'use client';
+
+import { useCallback, useEffect, useReducer } from 'react';
+import { MAX_HISTORY, MAX_SENT_TURNS, readStored, writeStored, type AssistantTabConfig } from './assistantTabs';
+
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+interface ConversationState {
+  messages: AssistantMessage[];
+  draft: string;
+  isSending: boolean;
+  error: string | null;
+}
+
+type Action =
+  | { type: 'draft'; value: string }
+  | { type: 'sent'; message: AssistantMessage }
+  | { type: 'replied'; message: AssistantMessage }
+  | { type: 'failed'; error: string }
+  | { type: 'cleared' };
+
+export interface AssistantConversation extends ConversationState {
+  setDraft: (value: string) => void;
+  send: (text: string) => Promise<void>;
+  clear: () => void;
+}
+
+function makeMessageId(): string {
+  return `m-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function isStoredMessage(v: unknown): v is { id?: unknown; role: AssistantMessage['role']; content: string } {
+  if (!v || typeof v !== 'object') return false;
+  const m = v as Record<string, unknown>;
+  return (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.length > 0;
+}
+
+/** Persisted history for one tab. Malformed or unreadable storage reads as empty. */
+export function loadMessages(storageKey: string): AssistantMessage[] {
+  const raw = readStored(storageKey);
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    // Back-fill stable ids for legacy ChatBubble messages that lacked them.
+    return parsed
+      .filter(isStoredMessage)
+      .slice(-MAX_HISTORY)
+      .map((m) => ({ id: typeof m.id === 'string' ? m.id : makeMessageId(), role: m.role, content: m.content }));
+  } catch {
+    return [];
+  }
+}
+
+function reducer(state: ConversationState, action: Action): ConversationState {
+  switch (action.type) {
+    case 'draft':
+      return { ...state, draft: action.value };
+    case 'sent':
+      return { ...state, messages: [...state.messages, action.message], draft: '', isSending: true, error: null };
+    case 'replied':
+      return { ...state, messages: [...state.messages, action.message], isSending: false };
+    case 'failed':
+      return { ...state, isSending: false, error: action.error };
+    case 'cleared':
+      return { ...state, messages: [], error: null };
+  }
+}
+
+interface ReplyPayload {
+  success?: boolean;
+  error?: string;
+  data?: { reply?: string };
+}
+
+async function requestReply(endpoint: string, history: AssistantMessage[]): Promise<string> {
+  // Strip client-only ids before sending to the API.
+  const messages = history.slice(-MAX_SENT_TURNS).map(({ role, content }) => ({ role, content }));
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages }),
+  });
+  if (!res.ok) {
+    // The routes return generic, user-safe error text (429, 503, 502…).
+    const failure = (await res.json().catch(() => ({}))) as ReplyPayload;
+    throw new Error(failure.error ?? `Request failed (${res.status})`);
+  }
+  const payload = (await res.json().catch(() => ({}))) as ReplyPayload;
+  if (!payload.success || typeof payload.data?.reply !== 'string') {
+    throw new Error(payload.error ?? 'The assistant could not answer.');
+  }
+  return payload.data.reply;
+}
+
+/** One tab's conversation: history (persisted per tab), draft, pending flag and error. */
+export function useAssistantConversation(tab: AssistantTabConfig): AssistantConversation {
+  const [state, dispatch] = useReducer(reducer, tab.storageKey, (key) => ({
+    messages: loadMessages(key),
+    draft: '',
+    isSending: false,
+    error: null,
+  }));
+
+  // External-system sync: mirror history to localStorage on every change.
+  useEffect(() => {
+    writeStored(tab.storageKey, JSON.stringify(state.messages.slice(-MAX_HISTORY)));
+  }, [state.messages, tab.storageKey]);
+
+  const { messages, isSending } = state;
+  const send = useCallback(async (text: string) => {
+    const content = text.trim();
+    if (!content || isSending) return;
+    const message: AssistantMessage = { id: makeMessageId(), role: 'user', content };
+    dispatch({ type: 'sent', message });
+    try {
+      const reply = await requestReply(tab.endpoint, [...messages, message]);
+      dispatch({ type: 'replied', message: { id: makeMessageId(), role: 'assistant', content: reply } });
+    } catch (err) {
+      dispatch({ type: 'failed', error: err instanceof Error ? err.message : 'The assistant could not answer.' });
+    }
+  }, [isSending, messages, tab.endpoint]);
+
+  const setDraft = useCallback((value: string) => dispatch({ type: 'draft', value }), []);
+  const clear = useCallback(() => dispatch({ type: 'cleared' }), []);
+
+  return { ...state, setDraft, send, clear };
+}

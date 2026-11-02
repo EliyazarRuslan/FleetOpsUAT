@@ -2,16 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Sidebar from '@/components/layout/Sidebar';
-import TopBar from '@/components/layout/topbar/TopBar';
-import AccessGuard from '@/components/layout/AccessGuard';
+import DashboardShell from '@/components/layout/DashboardShell';
 import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
-import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { useCachedThemeMode } from '@/components/providers/useCachedThemeMode';
 import { DEFAULT_THEME, type ThemePref } from '@/lib/theme/theme';
-import ChatBubble from '@/components/chat/ChatBubble';
 import ToastContainer from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
 import type { Role } from '@/types/auth';
@@ -35,7 +31,6 @@ export default function DashboardLayout({
   const [user, setUser] = useState<UserData | null>(null);
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- loading IS read in render: `if (loading || !user) return <LoadingScreen />`
   const [loading, setLoading] = useState(true);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const router = useRouter();
   // Paint a cached dark mode before /me resolves; ThemeProvider takes over once mounted.
   useCachedThemeMode();
@@ -144,26 +139,9 @@ export default function DashboardLayout({
   return (
     <QueryProvider>
       <ThemeProvider initial={user.theme ?? DEFAULT_THEME}>
-      <OverlayProvider>
         <SocketListener />
-        <div
-          className="dashboard-theme flex h-[100dvh] overflow-hidden csp-static-eca7d7a5e460"
-
-        >
-          <Sidebar userRoles={user.roles ?? [user.role]} collapsed={sidebarCollapsed} />
-          <div className="flex flex-1 flex-col overflow-hidden">
-            <TopBar user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
-            <main
-              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-ea8b74a9ced0"
-
-            >
-              <AccessGuard userRoles={user.roles ?? [user.role]}>{children}</AccessGuard>
-            </main>
-          </div>
-        </div>
-        <ChatBubble />
+        <DashboardShell user={user}>{children}</DashboardShell>
         <ToastContainer />
-      </OverlayProvider>
       </ThemeProvider>
     </QueryProvider>
   );

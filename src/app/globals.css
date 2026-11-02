@@ -147,10 +147,13 @@
 :root {
   --mobile-nav-height: 4rem;
 
-  /* Floating chat bubble footprint — reserves bottom clearance on the scrollable
-     main area so the last row/CTA is never covered by the bubble. Larger at <lg
-     where the bubble floats over content; collapses to normal page padding at lg+. */
-  --floating-bubble-gap: 5.5rem;
+  /* Bottom clearance on the scrollable main area (and the SaveBar offset).
+     The floating chat bubble that once needed 5.5rem below lg is gone: the
+     assistant is now the docked panel, so this is plain page padding. */
+  --floating-bubble-gap: 1.5rem;
+
+  /* Docked assistant panel width at lg+ (the main area shrinks by this much). */
+  --assistant-panel-width: 25rem;
 
   /* Categorical chart series (CAT_PALETTE in chart-tokens.ts). dark.css
      brightens the slots that fall under 3:1 on dark cards. */
@@ -210,11 +213,6 @@
   --color-band-fg-muted: #404E63;
 }
 
-@media (min-width: 1024px) {
-  :root {
-    --floating-bubble-gap: 1.5rem;
-  }
-}
 
 
 /* Authenticated Control Room only. Body-level portals must opt in explicitly. */

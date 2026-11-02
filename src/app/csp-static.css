@@ -31,7 +31,6 @@
 .csp-static-6a196ce9b300 { cursor:pointer;transition:opacity .15s }
 .csp-static-125ae7451cfc { grid-template-columns:auto repeat(24, minmax(0, 1fr)) }
 .csp-static-e3c140ab6751 { cursor:pointer;transition:r .12s }
-.csp-static-af8156a863c4 { bottom:max(1rem, env(safe-area-inset-bottom));right:max(1rem, env(safe-area-inset-right)) }
 .csp-static-67e87a56d698 { padding-bottom:env(safe-area-inset-bottom) }
 .csp-static-8209f7e50296 { max-height:120px }
 .csp-static-ebca80605d7f { backdrop-filter:blur(8px) saturate(140%);-webkit-backdrop-filter:blur(8px) saturate(140%) }

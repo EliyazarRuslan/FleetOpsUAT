@@ -1,0 +1,63 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import AssistantPanel from '@/components/assistant/AssistantPanel';
+import { AssistantProvider } from '@/components/assistant/AssistantProvider';
+import { useAssistant } from '@/components/assistant/useAssistant';
+import { useIsDesktop } from '@/components/assistant/useIsDesktop';
+import { OverlayProvider } from '@/components/providers/OverlayProvider';
+import type { Role } from '@/types/auth';
+import AccessGuard from './AccessGuard';
+import Sidebar from './Sidebar';
+import TopBar from './topbar/TopBar';
+import type { TopBarUser } from './topbar/types';
+
+export interface DashboardShellUser extends TopBarUser {
+  full_name: string;
+  role: Role;
+  roles?: Role[];
+}
+
+interface DashboardShellProps {
+  user: DashboardShellUser;
+  children: ReactNode;
+}
+
+function ShellFrame({ user, children }: DashboardShellProps) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { open } = useAssistant();
+  const isDesktop = useIsDesktop();
+  const docked = open && isDesktop;
+  const roles = user.roles ?? [user.role];
+
+  return (
+    <div
+      // `data-assistant` lets fixed bottom-right UI (SaveBar) step clear of the docked panel.
+      data-assistant={docked ? 'docked' : undefined}
+      className="dashboard-theme group/shell flex h-[100dvh] overflow-hidden csp-static-eca7d7a5e460"
+    >
+      <Sidebar userRoles={roles} collapsed={sidebarCollapsed} />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopBar user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
+        {/* Main and the docked assistant share one row: main shrinks while the panel is open at lg+. */}
+        <div className="flex min-h-0 flex-1">
+          <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-ea8b74a9ced0">
+            <AccessGuard userRoles={roles}>{children}</AccessGuard>
+          </main>
+          <AssistantPanel userName={user.full_name} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Authenticated dashboard chrome: sidebar, top bar, main and the docked assistant. */
+export default function DashboardShell({ user, children }: DashboardShellProps) {
+  return (
+    <OverlayProvider>
+      <AssistantProvider>
+        <ShellFrame user={user}>{children}</ShellFrame>
+      </AssistantProvider>
+    </OverlayProvider>
+  );
+}
