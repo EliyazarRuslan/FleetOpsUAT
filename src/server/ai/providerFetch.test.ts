@@ -16,10 +16,10 @@ describe('createProviderFetch', () => {
   });
 
   it("forces redirect:'error' even when the caller asks to follow", async () => {
-    const base = vi.fn(async () => new Response('{}', { status: 200 }));
+    const base = vi.fn<(input: unknown, init?: RequestInit) => Promise<Response>>(async () => new Response('{}', { status: 200 }));
     const f = createProviderFetch({ policy, timeoutMs: 1000 }, base as unknown as typeof fetch);
     await f('https://api.openai.com/v1/models', { redirect: 'follow', method: 'GET' });
-    const init = base.mock.calls[0][1] as RequestInit;
+    const init = base.mock.calls[0][1] ?? {};
     expect(init.redirect).toBe('error');
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
