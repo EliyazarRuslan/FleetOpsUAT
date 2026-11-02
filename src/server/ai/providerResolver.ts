@@ -26,7 +26,26 @@ const ENV_OPENAI_MODEL = 'gpt-4o-mini';
 export type ResolveResult =
   | { kind: 'ok'; target: AiTarget }
   | { kind: 'unconfigured' }
-  | { kind: 'assignment-error'; providerName: string | null; problem: string };
+  | {
+      kind: 'assignment-error';
+      providerName: string | null;
+      /** Safe for chat users: no host names, env var names or key details. */
+      problem: string;
+      /** Admin/log detail (host, env var). Never shown to chat users. */
+      detail: string;
+    };
+
+export const USER_PROBLEM = {
+  host: "the configured AI provider's endpoint is not approved.",
+  tools: 'the model does not support tool calling, which the Operations Assistant needs.',
+  key: "the configured AI provider's saved key cannot be used.",
+  db: 'AI settings are temporarily unavailable; try again shortly.',
+} as const;
+
+function assignmentError(providerName: string | null, problem: string, detail: string): ResolveResult {
+  console.warn(`[ai] assignment for "${providerName ?? 'unknown'}" unusable: ${detail}`);
+  return { kind: 'assignment-error', providerName, problem, detail };
+}
 
 interface AiCache {
   /** True once any load succeeded; never reset, so a known assignment survives invalidation. */
@@ -128,17 +147,18 @@ function resolveRow(usage: AiUsage, row: AssignedRow): ResolveResult {
   const name = row.name;
   const host = checkEndpoint(row.provider_type, row.endpoint);
   if (!host.ok || host.endpoint !== row.endpoint) {
-    return { kind: 'assignment-error', providerName: name, problem: 'its endpoint host is no longer approved (FLEETOPS_AI_ALLOWED_HOSTS).' };
+    const detail = host.ok ? 'stored endpoint is not in normal form; edit and save the provider.' : host.reason;
+    return assignmentError(name, USER_PROBLEM.host, detail);
   }
   if (USAGE_META[usage].requiresTools && !row.supports_tools) {
-    return { kind: 'assignment-error', providerName: name, problem: 'the model does not support tool calling, which the Operations Assistant needs.' };
+    return assignmentError(name, USER_PROBLEM.tools, USER_PROBLEM.tools);
   }
   let apiKey: string;
   try {
     apiKey = openSecret(row.key_ciphertext, providerKeyAad(row.id, row.endpoint));
   } catch {
     // openSecret only throws SecretsKeyError, whose text never holds key material.
-    return { kind: 'assignment-error', providerName: name, problem: `${UNDECRYPTABLE_MESSAGE}.` };
+    return assignmentError(name, USER_PROBLEM.key, `${UNDECRYPTABLE_MESSAGE}.`);
   }
   return {
     kind: 'ok',
@@ -177,7 +197,8 @@ export async function resolveAiTarget(usage: AiUsage): Promise<ResolveResult> {
       return {
         kind: 'assignment-error',
         providerName: known.name,
-        problem: 'AI settings are temporarily unavailable (database unreachable); try again shortly.',
+        problem: USER_PROBLEM.db,
+        detail: 'AI provider settings could not be read from the database.',
       };
     }
     if (!c.warnedDbFallback) {

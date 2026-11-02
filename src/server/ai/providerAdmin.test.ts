@@ -346,6 +346,15 @@ describe('assignUsage', () => {
 });
 
 describe('getAdminView', () => {
+  it('shows admins the detailed problem, not the generic chat-user text', async () => {
+    m.repo.listAssignments.mockResolvedValue(new Map([['ops_assistant', ID]]));
+    m.resolveAiTarget.mockImplementation(async (usage: string) => (usage === 'ops_assistant'
+      ? { kind: 'assignment-error', providerName: 'Synthetic GPT', problem: "the configured AI provider's endpoint is not approved.", detail: 'api.example.com is not an approved AI host. Add it to FLEETOPS_AI_ALLOWED_HOSTS.' }
+      : { kind: 'unconfigured' }));
+    const view = await getAdminView();
+    expect(view.usages[0].problem).toMatch(/FLEETOPS_AI_ALLOWED_HOSTS/);
+  });
+
   it('exposes no key material and flags rows sealed with another kid', async () => {
     const row = storedRow();
     m.repo.listProviders.mockResolvedValue([{ ...row, key_kid: 'deadbeef' }]);

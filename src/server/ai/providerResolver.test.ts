@@ -105,7 +105,9 @@ describe('resolveAiTarget', () => {
     expect(r.kind).toBe('assignment-error');
     if (r.kind === 'assignment-error') {
       expect(r.providerName).toBe('Synthetic GPT');
-      expect(r.problem).toMatch(/cannot be decrypted/);
+      expect(r.problem).toBe("the configured AI provider's saved key cannot be used.");
+      expect(r.problem).not.toMatch(/FLEETOPS|SECRETS_KEY/);
+      expect(r.detail).toMatch(/cannot be decrypted/);
     }
   });
 
@@ -121,7 +123,12 @@ describe('resolveAiTarget', () => {
     vi.stubEnv('FLEETOPS_AI_ALLOWED_HOSTS', 'api.anthropic.com');
     repo.loadAssignedRows.mockResolvedValue({ version: BigInt(1), rows: [row('insights_chat')] });
     const r = await resolveAiTarget('insights_chat');
-    expect(r).toMatchObject({ kind: 'assignment-error', problem: expect.stringMatching(/no longer approved/) });
+    expect(r).toMatchObject({
+      kind: 'assignment-error',
+      problem: "the configured AI provider's endpoint is not approved.",
+      detail: expect.stringMatching(/api\.openai\.com.*FLEETOPS_AI_ALLOWED_HOSTS/),
+    });
+    if (r.kind === 'assignment-error') expect(r.problem).not.toMatch(/openai\.com|FLEETOPS/);
   });
 
   it('returns assignment-error for an ops row without tools', async () => {

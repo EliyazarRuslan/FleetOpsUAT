@@ -112,7 +112,7 @@ async function usageView(usage: AiUsage, assignedId: string | undefined): Promis
   if (r.kind === 'unconfigured') {
     return { ...base, source: 'none', providerId: null, providerName: null, model: null, problem: null };
   }
-  return { ...base, source: 'admin', providerId: assignedId ?? null, providerName: r.providerName, model: null, problem: r.problem };
+  return { ...base, source: 'admin', providerId: assignedId ?? null, providerName: r.providerName, model: null, problem: r.detail };
 }
 
 export async function getAdminView(): Promise<AiProvidersAdminView> {

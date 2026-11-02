@@ -46,7 +46,8 @@ function wrapProviderError(err: unknown, target: AiTarget): AiProviderCallError 
     redactSecrets(err instanceof Error ? err.message : String(err), target.apiKey),
   );
   let message: string;
-  if (info.egress) message = `AI provider "${target.providerName}" is blocked: ${info.message}`;
+  // Host and env var names stay in the (redacted) log above, never in user-facing text.
+  if (info.egress) message = `AI provider "${target.providerName}" cannot be used: the configured AI provider's endpoint is not approved.`;
   else if (info.status !== null) message = `AI provider "${target.providerName}" returned an error (HTTP ${info.status}).`;
   else if (info.timeout) message = `AI provider "${target.providerName}" did not answer in time.`;
   else message = `AI provider "${target.providerName}" could not be reached.`;

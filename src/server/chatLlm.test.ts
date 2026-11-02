@@ -99,7 +99,8 @@ describe('runAssistantChat request shape', () => {
       target({ type: 'openai_compatible', endpoint: 'https://evil.example.org/v1' }),
     ).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AiProviderCallError);
-    expect((err as Error).message).toMatch(/blocked/);
+    expect((err as Error).message).toBe('AI provider "Synthetic GPT" cannot be used: the configured AI provider\'s endpoint is not approved.');
+    expect((err as Error).message).not.toMatch(/evil\.example\.org|FLEETOPS/);
     expect(captured).toHaveLength(0);
   });
 });
