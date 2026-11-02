@@ -237,6 +237,30 @@ function darkToken(name: string): string {
   return value;
 }
 
+/** dark.css with comments stripped — for structural assertions. */
+const darkCode = darkCss.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+function closingBrace(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    else if (text[i] === '}' && (depth -= 1) === 0) return i;
+  }
+  return -1;
+}
+
+describe('dark.css structure', () => {
+  it('is screen-only: every rule sits inside one @media screen wrapper (printing stays light)', () => {
+    expect(darkCode.startsWith('@media screen {')).toBe(true);
+    expect(closingBrace(darkCode, darkCode.indexOf('{'))).toBe(darkCode.length - 1);
+  });
+  it('sets the ring-offset colour inside a layer so explicit ring-offset utilities still win', () => {
+    expect(darkCode).toMatch(/@layer base\s*\{\s*:root\[data-mode="dark"\] \*\s*\{\s*--tw-ring-offset-color:\s*var\(--color-surface-raised\);/);
+  });
+  it('restyles Leaflet popups for dark', () => {
+    expect(darkCode).toMatch(/:root\[data-mode="dark"\] :is\(\.leaflet-popup-content-wrapper,\s*\.leaflet-popup-tip\)\s*\{[^}]*background:\s*var\(--color-surface-raised\)[^}]*color:\s*var\(--color-ink\)/);
+  });
+});
+
 describe('dark mode tokens (src/app/dark.css)', () => {
   it('is imported after palettes.css so it wins the specificity tie', () => {
     expect(css.indexOf('@import "./dark.css"')).toBeGreaterThan(css.indexOf('@import "./palettes.css"'));

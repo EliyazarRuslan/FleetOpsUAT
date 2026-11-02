@@ -12,110 +12,132 @@
  * stays distinct. --color-neutral-300/400 also keep their values: they serve
  * as text on charcoal (sidebar, tiles) and are already legible on dark.
  *
+ * Everything is wrapped in `@media screen` so printing always uses the light
+ * tokens. Rules here are UNLAYERED on purpose: they must beat the @theme
+ * defaults (layer `theme`) and the hardcoded light rules in globals.css. Add
+ * any new rule that Tailwind utilities should still be able to override
+ * inside `@layer components` (or `@layer base`, like the ring-offset rule).
+ *
  * tests/design/color-contrast.test.ts parses the hex values in the first
  * block below — keep testable tokens as plain #RRGGBB.
  */
-:root[data-mode="dark"] {
-  color-scheme: dark;
+@media screen {
+  :root[data-mode="dark"] {
+    color-scheme: dark;
 
-  /* Surfaces — canvas < card < muted, sidebar/charcoal #1C1C1E between. */
-  --color-cream: #111214;
-  --color-surface: #111214;
-  --color-neutral-100: #111214;
-  --color-surface-raised: #1A1B1E;
-  --color-muted-bg: #222327;
-  --color-neutral-50: #222327;
-  --color-warm-border: #33353A;
-  --color-neutral-200: #33353A;
+    /* Surfaces — canvas < card < muted, sidebar/charcoal #1C1C1E between. */
+    --color-cream: #111214;
+    --color-surface: #111214;
+    --color-neutral-100: #111214;
+    --color-surface-raised: #1A1B1E;
+    --color-muted-bg: #222327;
+    --color-neutral-50: #222327;
+    --color-warm-border: #33353A;
+    --color-neutral-200: #33353A;
 
-  /* Text */
-  --color-ink: #ECEAE6;
-  --color-neutral-500: #B4BAC3;
-  --color-neutral-600: #C9CDD3;
-  --color-neutral-700: #D5D9DE;
+    /* Text */
+    --color-ink: #ECEAE6;
+    --color-neutral-500: #B4BAC3;
+    --color-neutral-600: #C9CDD3;
+    --color-neutral-700: #D5D9DE;
 
-  /* Accent — text uses the per-palette on-dark tone (7:1 on charcoal and cards). */
-  --color-primary-accessible: var(--color-primary-on-dark);
-  --color-primary-accessible-hover: color-mix(in srgb, var(--color-primary-on-dark) 80%, #FFFFFF);
-  /* Decorative tints only (pressed pills, selected rows) — never a text pair. */
-  --color-primary-50: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised));
-  --color-primary-100: color-mix(in srgb, var(--color-primary) 24%, var(--color-surface-raised));
+    /* Accent — text uses the per-palette on-dark tone (7:1 on charcoal and cards). */
+    --color-primary-accessible: var(--color-primary-on-dark);
+    --color-primary-accessible-hover: color-mix(in srgb, var(--color-primary-on-dark) 80%, #FFFFFF);
+    /* Decorative tints only (pressed pills, selected rows) — never a text pair. */
+    --color-primary-50: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-raised));
+    --color-primary-100: color-mix(in srgb, var(--color-primary) 24%, var(--color-surface-raised));
 
-  /* Status — deep tinted backgrounds, light foregrounds; hues unchanged. */
-  --status-success-bg: #0F2E22;
-  --status-success-fg: #6EE7B7;
-  --status-success-border: #1F5A44;
-  --status-warning-bg: #3A2A0C;
-  --status-warning-fg: #FCD34D;
-  --status-warning-border: #6B4E14;
-  --status-danger-bg: #3B1518;
-  --status-danger-fg: #FCA5A5;
-  --status-danger-border: #7A2A2E;
-  --status-info-bg: #10264A;
-  --status-info-fg: #93C5FD;
-  --status-info-border: #22457A;
-  --status-neutral-bg: #222327;
-  --status-neutral-fg: #B4BAC3;
-  --status-violet-bg: #2A1F4A;
-  --status-violet-fg: #C4B5FD;
-  --status-indigo-bg: #1F2350;
-  --status-indigo-fg: #A5B4FC;
-  --status-teal-bg: #0E302C;
-  --status-teal-fg: #5EEAD4;
+    /* Status — deep tinted backgrounds, light foregrounds; hues unchanged. */
+    --status-success-bg: #0F2E22;
+    --status-success-fg: #6EE7B7;
+    --status-success-border: #1F5A44;
+    --status-warning-bg: #3A2A0C;
+    --status-warning-fg: #FCD34D;
+    --status-warning-border: #6B4E14;
+    --status-danger-bg: #3B1518;
+    --status-danger-fg: #FCA5A5;
+    --status-danger-border: #7A2A2E;
+    --status-info-bg: #10264A;
+    --status-info-fg: #93C5FD;
+    --status-info-border: #22457A;
+    --status-neutral-bg: #222327;
+    --status-neutral-fg: #B4BAC3;
+    --status-violet-bg: #2A1F4A;
+    --status-violet-fg: #C4B5FD;
+    --status-indigo-bg: #1F2350;
+    --status-indigo-fg: #A5B4FC;
+    --status-teal-bg: #0E302C;
+    --status-teal-fg: #5EEAD4;
 
-  /* Bands, table headers, secondary buttons (portals outside .dashboard-theme too). */
-  --color-band-bg: #1A1B1E;
-  --color-band-fg: #ECEAE6;
-  --color-band-fg-muted: #B4BAC3;
-  --gbcr-table-header-bg: #222327;
-  --gbcr-table-header-text: #C9CDD3;
-  --gbcr-table-header-border: #33353A;
-  --gbcr-subgrid-thead-bg: #222327;
-  --gbcr-subgrid-thead-text: #B4BAC3;
-  --gbcr-subgrid-thead-border: #33353A;
-  --gbcr-subgrid-thead-hover: #111214;
-  --color-command-bg: #1A1B1E;
-  --color-command-fg: #C9CDD3;
-  --color-command-hover-bg: #222327;
-  --color-command-active-bg: #111214;
+    /* Bands, table headers, secondary buttons (portals outside .dashboard-theme too). */
+    --color-band-bg: #1A1B1E;
+    --color-band-fg: #ECEAE6;
+    --color-band-fg-muted: #B4BAC3;
+    --gbcr-table-header-bg: #222327;
+    --gbcr-table-header-text: #C9CDD3;
+    --gbcr-table-header-border: #33353A;
+    --gbcr-subgrid-thead-bg: #222327;
+    --gbcr-subgrid-thead-text: #B4BAC3;
+    --gbcr-subgrid-thead-border: #33353A;
+    --gbcr-subgrid-thead-hover: #111214;
+    --color-command-bg: #1A1B1E;
+    --color-command-fg: #C9CDD3;
+    --color-command-hover-bg: #222327;
+    --color-command-active-bg: #111214;
 
-  /* Legacy gb-* text/surface aliases follow the dark tokens. */
-  --color-gb-ink: #ECEAE6;
-  --color-gb-ink-heading: #ECEAE6;
-  --color-gb-ink-soft: #B4BAC3;
-  --color-gb-surface: #111214;
-  --color-gb-canvas: #1A1B1E;
-  --color-gb-divider: #33353A;
-  --color-gb-border-mid: #33353A;
-  --color-gb-alert-soft: #3B1518;
-  --color-gb-ok-soft: #0F2E22;
+    /* Legacy gb-* text/surface aliases follow the dark tokens. */
+    --color-gb-ink: #ECEAE6;
+    --color-gb-ink-heading: #ECEAE6;
+    --color-gb-ink-soft: #B4BAC3;
+    --color-gb-surface: #111214;
+    --color-gb-canvas: #1A1B1E;
+    --color-gb-divider: #33353A;
+    --color-gb-border-mid: #33353A;
+    --color-gb-alert-soft: #3B1518;
+    --color-gb-ok-soft: #0F2E22;
 
-  /* Elevation — darker, tighter shadows; borders carry most of the separation. */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.4);
-  --shadow-overlay: 0 20px 50px rgba(0, 0, 0, 0.6);
+    /* Elevation — darker, tighter shadows; borders carry most of the separation. */
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.4);
+    --shadow-overlay: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+
+  /* Hardcoded light-only rules in globals.css. */
+  :root[data-mode="dark"] .skeleton {
+    background: linear-gradient(90deg, #26282C 25%, #303237 50%, #26282C 75%);
+    background-size: 200% 100%;
+  }
+  :root[data-mode="dark"] .glass { background: rgba(26, 27, 30, 0.8); }
+  :root[data-mode="dark"] .table-zebra tbody tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.03); }
+  :root[data-mode="dark"] :is(.label-eyebrow, .label-th) { color: var(--color-neutral-500); }
+  :root[data-mode="dark"] .label-section { color: var(--color-neutral-600); }
+  :root[data-mode="dark"] .card:hover { border-color: color-mix(in srgb, var(--color-primary) 40%, transparent); box-shadow: var(--shadow-raised); }
+  :root[data-mode="dark"] ::-webkit-scrollbar-thumb { background: #3A3D44; }
+  :root[data-mode="dark"] ::-webkit-scrollbar-thumb:hover { background: #5A5F69; }
+
+  /* Recharts: the default tooltip paints an inline white box, so !important is
+     the only override; axis/legend text without an explicit tick fill falls
+     back to Recharts' #666, which is too dim on dark cards. */
+  :root[data-mode="dark"] .recharts-default-tooltip {
+    background-color: var(--color-surface-raised) !important;
+    border-color: var(--color-warm-border) !important;
+    color: var(--color-ink);
+  }
+  :root[data-mode="dark"] .recharts-cartesian-axis-tick-value { fill: var(--color-neutral-500); }
+  :root[data-mode="dark"] .recharts-legend-item-text { color: var(--color-neutral-600) !important; }
+
+  /* Leaflet paints its popup chrome white; popup content uses text-ink. */
+  :root[data-mode="dark"] :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) {
+    background: var(--color-surface-raised);
+    color: var(--color-ink);
+  }
+
+  /* Tailwind's ring offset defaults to #fff, which halos every focus ring on a
+     dark card. Layered so an explicit ring-offset-<colour> utility still wins. */
+  @layer base {
+    :root[data-mode="dark"] * {
+      --tw-ring-offset-color: var(--color-surface-raised);
+    }
+  }
 }
-
-/* Hardcoded light-only rules in globals.css. */
-:root[data-mode="dark"] .skeleton {
-  background: linear-gradient(90deg, #26282C 25%, #303237 50%, #26282C 75%);
-  background-size: 200% 100%;
-}
-:root[data-mode="dark"] .glass { background: rgba(26, 27, 30, 0.8); }
-:root[data-mode="dark"] .table-zebra tbody tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.03); }
-:root[data-mode="dark"] :is(.label-eyebrow, .label-th) { color: var(--color-neutral-500); }
-:root[data-mode="dark"] .label-section { color: var(--color-neutral-600); }
-:root[data-mode="dark"] .card:hover { border-color: color-mix(in srgb, var(--color-primary) 40%, transparent); box-shadow: var(--shadow-raised); }
-:root[data-mode="dark"] ::-webkit-scrollbar-thumb { background: #3A3D44; }
-:root[data-mode="dark"] ::-webkit-scrollbar-thumb:hover { background: #5A5F69; }
-
-/* Recharts: the default tooltip paints an inline white box, so !important is
-   the only override; axis/legend text without an explicit tick fill falls
-   back to Recharts' #666, which is too dim on dark cards. */
-:root[data-mode="dark"] .recharts-default-tooltip {
-  background-color: var(--color-surface-raised) !important;
-  border-color: var(--color-warm-border) !important;
-  color: var(--color-ink);
-}
-:root[data-mode="dark"] .recharts-cartesian-axis-tick-value { fill: var(--color-neutral-500); }
-:root[data-mode="dark"] .recharts-legend-item-text { color: var(--color-neutral-600) !important; }
