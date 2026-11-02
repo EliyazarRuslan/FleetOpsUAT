@@ -190,8 +190,9 @@ const DENIED_TABLE_SQL = /fc_ai_provider|fc_ai_settings_meta/i;
 const TABLE_UNAVAILABLE = 'This table is not available to the assistant';
 
 async function listTables(): Promise<unknown> {
-  const denied = await sensitiveTables();
-  const pool = await getReadPool();
+  // Independent: the deny-list only filters the listing after both resolve, and
+  // sensitiveTables() never rejects (it falls back to the static list).
+  const [denied, pool] = await Promise.all([sensitiveTables(), getReadPool()]);
   const result = await pool.request().query(`
     SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
     WHERE TABLE_TYPE = 'BASE TABLE'
