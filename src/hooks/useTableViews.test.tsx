@@ -9,7 +9,13 @@ import type { ViewSort } from '@/lib/tableViews/schema';
 import type { TablePermissions } from '@/lib/tableViews/types';
 import { LOADED_ALL, LOADED_NONE, LOADING, TEST_CONFIG, UUID_A, UUID_B, namedView } from '@/test/tableViewsFixtures';
 
-interface ServerState { userId: number; docs: Record<number, unknown>; calls: Array<{ method: string; url: string; body?: unknown }> }
+interface ServerState {
+  userId: number;
+  docs: Record<number, unknown>;
+  calls: Array<{ method: string; url: string; body?: unknown }>;
+  /** Number of upcoming PUTs to fail with a 500. */
+  failPuts?: number;
+}
 
 function stubServer(server: ServerState) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -19,6 +25,10 @@ function stubServer(server: ServerState) {
     server.calls.push({ method, url, body });
     if (url.startsWith('/api/auth/me')) return new Response(JSON.stringify({ success: true, data: { id: server.userId } }));
     if (method === 'PUT') {
+      if (server.failPuts) {
+        server.failPuts -= 1;
+        return new Response(JSON.stringify({ success: false, error: 'Write failed' }), { status: 500 });
+      }
       server.docs[server.userId] = body.value;
       return new Response(JSON.stringify({ success: true }));
     }
@@ -292,6 +302,26 @@ describe('useTableViews: editing and saving', () => {
       expect(server.docs[5]).toMatchObject({ activeViewId: UUID_A, views: [{ name: 'Renamed' }] });
       expect(server.calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a failed explicit write puts the taken-over pending pointer back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const server: ServerState = { userId: 5, docs: { 5: { v: 1, views: [namedView()], activeViewId: null } }, calls: [] };
+      const { latest } = await ready(server);
+      act(() => latest.r!.selectView(UUID_A));
+      server.failPuts = 1;
+      await act(async () => { await latest.r!.renameView(UUID_A, 'Renamed'); });
+      expect(latest.r?.error).toBe('Write failed');
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      await waitFor(() => expect((server.docs[5] as { activeViewId: string }).activeViewId).toBe(UUID_A));
+      // The rename itself was not retried; only the pointer landed.
+      expect((server.docs[5] as { views: Array<{ name: string }> }).views[0].name).toBe('Mine');
+    } finally {
+      err.mockRestore();
       vi.useRealTimers();
     }
   });

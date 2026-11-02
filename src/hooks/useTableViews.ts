@@ -171,6 +171,8 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
       return true;
     } catch (err) {
       console.error('[useTableViews] save failed:', err);
+      // The failed write carried the pending pointer: schedule it again.
+      if (pending !== undefined) persistPointer(pending);
       const message = err instanceof Error ? err.message : 'Saving views failed.';
       setError(message);
       toast.error(message);
