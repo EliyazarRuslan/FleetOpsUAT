@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -45,14 +45,16 @@ export default function TableViewManager({ views, label, compact = false, defaul
   const [open, setOpen] = useState(false);
   const [pendingSelect, setPendingSelect] = useState<string | null | undefined>(undefined);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const standardRadio = useRef<HTMLInputElement>(null);
   const current = views.activeView?.name ?? 'Standard';
   const options = [{ id: null as string | null, name: 'Standard' }, ...views.views.map((v) => ({ id: v.id as string | null, name: v.name }))];
   const activeId = views.activeView?.id ?? null;
 
+  const apply = (id: string | null) => (id === null ? views.resetToStandard() : views.selectView(id));
   const choose = (id: string | null) => {
     if (id === activeId && !views.isDirty) return;
     if (views.isDirty) setPendingSelect(id);
-    else views.selectView(id);
+    else apply(id);
   };
 
   return (
@@ -103,6 +105,7 @@ export default function TableViewManager({ views, label, compact = false, defaul
               {options.map((o) => (
                 <label key={o.id ?? 'standard'} className="interactive flex min-h-11 cursor-pointer items-center gap-3 px-3 text-sm text-ink hover:bg-muted-bg">
                   <input
+                    ref={o.id === null ? standardRadio : undefined}
                     type="radio"
                     name={`${headingId}-view`}
                     checked={o.id === activeId}
@@ -117,7 +120,7 @@ export default function TableViewManager({ views, label, compact = false, defaul
             </div>
           </fieldset>
 
-          <ViewActions views={views} onRequestDelete={() => setConfirmDelete(true)} />
+          <ViewActions views={views} onRequestDelete={() => setConfirmDelete(true)} onRequestReset={() => choose(null)} />
 
           {defaultSort && (
             <DefaultSortControl columns={views.sortableColumns} value={defaultSort.value} onChange={defaultSort.onChange} />
@@ -136,7 +139,7 @@ export default function TableViewManager({ views, label, compact = false, defaul
       <ConfirmDialog
         open={pendingSelect !== undefined}
         onClose={() => setPendingSelect(undefined)}
-        onConfirm={() => { if (pendingSelect !== undefined) views.selectView(pendingSelect); setPendingSelect(undefined); }}
+        onConfirm={() => { if (pendingSelect !== undefined) apply(pendingSelect); setPendingSelect(undefined); }}
         variant="warning"
         title={`Discard unsaved changes to ${current}?`}
         description="Switching views replaces the current columns, sort and filters."
@@ -149,7 +152,11 @@ export default function TableViewManager({ views, label, compact = false, defaul
         onConfirm={async () => {
           const target = views.activeView;
           setConfirmDelete(false);
-          if (target) await views.deleteView(target.id);
+          if (target && await views.deleteView(target.id)) {
+            // The Delete button is gone with the view; after the confirm
+            // dialog restores focus, move it to the Standard choice.
+            setTimeout(() => standardRadio.current?.focus(), 0);
+          }
         }}
         variant="danger"
         title={`Delete "${views.activeView?.name ?? ''}"?`}

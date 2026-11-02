@@ -9,10 +9,12 @@ import type { UseTableViewsResult } from '@/hooks/useTableViews';
 interface ViewActionsProps {
   views: UseTableViewsResult;
   onRequestDelete: () => void;
+  /** Reset to Standard; the manager confirms first when there are unsaved changes. */
+  onRequestReset: () => void;
 }
 
 /** Explicit persistence: Update, Save as new, Rename, Delete, Discard, Reset. Never auto-saves. */
-export default function ViewActions({ views, onRequestDelete }: ViewActionsProps) {
+export default function ViewActions({ views, onRequestDelete, onRequestReset }: ViewActionsProps) {
   const baseId = useId();
   const [newName, setNewName] = useState('');
   const [renameTo, setRenameTo] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export default function ViewActions({ views, onRequestDelete }: ViewActionsProps
         {views.isDirty && (
           <Button variant="secondary" size="sm" disabled={views.saving} onClick={views.discardChanges}>Discard changes</Button>
         )}
-        <Button variant="ghost" size="sm" disabled={views.saving} onClick={views.resetToStandard}>Reset to Standard</Button>
+        <Button variant="ghost" size="sm" disabled={views.saving} onClick={onRequestReset}>Reset to Standard</Button>
       </div>
 
       <form onSubmit={saveAs} className="space-y-2">

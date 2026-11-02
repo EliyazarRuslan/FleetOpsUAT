@@ -109,6 +109,19 @@ describe('TableViewManager', () => {
     expect(views.deleteView).not.toHaveBeenCalled();
     fireEvent.click(within(confirmBox(/Delete "Mine"/)).getByRole('button', { name: 'Delete view' }));
     await waitFor(() => expect(views.deleteView).toHaveBeenCalledWith(UUID_A));
+    // Focus lands on the Standard radio, not on the removed Delete button.
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getAllByRole('dialog')[0]).getByRole('radio', { name: 'Standard' })));
+  });
+
+  it('gives each manager\'s column checkboxes unique ids', () => {
+    render(<>
+      <TableViewManager views={fakeViews()} label="One" />
+      <TableViewManager views={fakeViews()} label="Two" />
+    </>);
+    for (const trigger of screen.getAllByRole('button', { name: /^Views:/ })) fireEvent.click(trigger);
+    const ids = [...document.querySelectorAll('input[type="checkbox"]')].map((el) => el.id);
+    expect(ids.length).toBeGreaterThan(3);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('rename validates and saves', async () => {
@@ -123,13 +136,25 @@ describe('TableViewManager', () => {
     await waitFor(() => expect(views.renameView).toHaveBeenCalledWith(UUID_A, 'Day shift'));
   });
 
-  it('Reset and Discard call through', () => {
+  it('Discard calls through; Reset to Standard while dirty asks first', () => {
     const views = fakeViews({ activeView: namedView(), isDirty: true, dirtyReasons: ['order'] });
     const dialog = open(views);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset to Standard' }));
     expect(views.discardChanges).toHaveBeenCalled();
-    expect(views.resetToStandard).toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset to Standard' }));
+    expect(views.resetToStandard).not.toHaveBeenCalled();
+    fireEvent.click(within(confirmBox(/Discard unsaved changes to Mine/)).getByRole('button', { name: 'Cancel' }));
+    expect(views.resetToStandard).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getAllByRole('dialog')[0]).getByRole('button', { name: 'Reset to Standard' }));
+    fireEvent.click(within(confirmBox(/Discard unsaved changes to Mine/)).getByRole('button', { name: 'Discard and switch' }));
+    expect(views.resetToStandard).toHaveBeenCalledTimes(1);
+  });
+
+  it('Reset to Standard from a clean named view applies immediately', () => {
+    const views = fakeViews({ activeView: namedView() });
+    const dialog = open(views);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset to Standard' }));
+    expect(views.resetToStandard).toHaveBeenCalledTimes(1);
   });
 
   it('columns panel toggles and reorders; locked columns are fixed', () => {

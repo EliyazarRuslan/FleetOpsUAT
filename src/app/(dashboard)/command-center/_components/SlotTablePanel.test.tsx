@@ -76,6 +76,10 @@ describe('Command Center table with saved views', () => {
     const ghostRow = within(morning).getByText('Carried forward → 2026-09-12').closest('tr')!;
     const spans = [...ghostRow.querySelectorAll('td')].reduce((n, td) => n + Number(td.getAttribute('colspan') ?? 1), 0);
     expect(spans).toBe(9);
+    // The merged Status+Actions cell must not take one column's fixed width.
+    const merged = within(ghostRow).getByText('Carried forward → 2026-09-12').closest('td')!;
+    expect(merged.getAttribute('colspan')).toBe('2');
+    expect(merged.className).not.toMatch(/\bfc-cw-/);
   });
 
   it('the view default sort applies to every panel on load; a panel re-sort stays local and is never unsaved', async () => {

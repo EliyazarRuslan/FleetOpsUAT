@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import type { ManagerColumn } from '@/hooks/useTableViews';
 
 interface ColumnsPanelProps {
@@ -29,6 +30,7 @@ function MoveButton({ label, path, disabled, onClick }: { label: string; path: s
 
 /** Show/hide and keyboard-accessible reorder. Locked (pinned) columns stay put and visible. */
 export default function ColumnsPanel({ columns, onToggle, onMove }: ColumnsPanelProps) {
+  const baseId = useId();
   const movable = columns.map((c, i) => ({ c, i })).filter(({ c }) => !c.locked);
   const firstMovable = movable[0]?.i ?? 0;
   const lastMovable = movable.at(-1)?.i ?? 0;
@@ -37,7 +39,7 @@ export default function ColumnsPanel({ columns, onToggle, onMove }: ColumnsPanel
   return (
     <ul className="divide-y divide-[var(--color-warm-border)] rounded-lg border border-warm-border">
       {columns.map((col, i) => {
-        const id = `tv-col-${col.key}`;
+        const id = `${baseId}-col-${col.key}`;
         const lastVisible = col.visible && visibleData <= 1 && !col.locked;
         return (
           <li key={col.key} className="flex min-h-11 items-center gap-2 px-3">

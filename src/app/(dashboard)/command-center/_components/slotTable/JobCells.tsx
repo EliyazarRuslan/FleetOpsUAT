@@ -264,7 +264,8 @@ export function ghostCells(g: GhostJob, columns: ReadonlyArray<{ key: string; in
     const { key, index } = columns[i];
     const cls = `fc-cw-${index}`;
     if (key === 'status' && columns[i + 1]?.key === 'actions') {
-      out.push(<td key="status" colSpan={2} className={`px-3 py-2 ${cls}`}><CarriedChip g={g} /></td>);
+      // Spans two columns, so it takes no single fc-cw width class.
+      out.push(<td key="status" colSpan={2} className="px-3 py-2"><CarriedChip g={g} /></td>);
       i += 1;
     } else if (key === 'status' || (key === 'actions' && !statusVisible)) {
       out.push(<td key={key} className={`px-3 py-2 ${cls}`}><CarriedChip g={g} /></td>);
