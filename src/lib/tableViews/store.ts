@@ -27,12 +27,30 @@ export const NEWER_VERSION_MESSAGE = 'Saved views were created by a newer versio
 
 export type DocOp = (doc: TableViewsDoc) => TableViewsDoc;
 
+/** Tail of the pending writes per `userId|tableId` (module-level: one per tab). */
+const writeLanes = new Map<string, Promise<void>>();
+
 /**
  * Read-modify-write: fresh GET, apply `op` to what is stored now, serialize
  * with the size/uniqueness guards, PUT, then seed the cache with the result.
  * A concurrent change from another tab survives unless `op` touches it.
  */
-export async function mutateTableViews(
+export function mutateTableViews(
+  qc: QueryClient, userId: number, tableId: string, op: DocOp,
+): Promise<TableViewsDoc> {
+  // Same-tab writes to one (user, table) doc run one at a time, so a write
+  // never reads before the previous one has landed (e.g. the debounced
+  // active-view pointer racing a Save as new view).
+  const lane = `${userId}|${tableId}`;
+  const previous = writeLanes.get(lane) ?? Promise.resolve();
+  const run = previous.then(() => readModifyWrite(qc, userId, tableId, op));
+  const settled = run.then(() => undefined, () => undefined);
+  writeLanes.set(lane, settled);
+  void settled.then(() => { if (writeLanes.get(lane) === settled) writeLanes.delete(lane); });
+  return run;
+}
+
+async function readModifyWrite(
   qc: QueryClient, userId: number, tableId: string, op: DocOp,
 ): Promise<TableViewsDoc> {
   const queryKey = tableViewsQueryKey(userId, tableId);

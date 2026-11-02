@@ -97,6 +97,7 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
   const [error, setError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<string>('');
   const pointerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingPointer = useRef<string | null | undefined>(undefined);
 
   const hydrateKey = userId === null ? null : `${userId}:${config.tableId}`;
   const applied = enabled && hydrateKey !== null && appliedFor === hydrateKey;
@@ -162,10 +163,15 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
       toast.error(message);
       return false;
     }
+    // A pending debounced pointer write must not land after this one: cancel
+    // it and apply its pointer first inside this write (the op may then set
+    // its own, e.g. Save as new view makes the new view active).
+    const pending = takePendingPointer();
+    const write: DocOp = pending === undefined ? op : (doc) => op(opSetActive(pending)(doc));
     setSaving(true);
     setError(null);
     try {
-      await mutateTableViews(qc, userId, config.tableId, op);
+      await mutateTableViews(qc, userId, config.tableId, write);
       return true;
     } catch (err) {
       console.error('[useTableViews] save failed:', err);
@@ -178,11 +184,24 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
     }
   }
 
+  /** Cancels the debounced pointer write; returns its target (undefined = none pending). */
+  function takePendingPointer(): string | null | undefined {
+    if (pointerTimer.current) clearTimeout(pointerTimer.current);
+    pointerTimer.current = null;
+    const pending = pendingPointer.current;
+    pendingPointer.current = undefined;
+    return pending;
+  }
+
+  // Goes through the same per-(user, table) write queue as explicit saves.
   function persistPointer(id: string | null) {
     if (!canWrite || userId === null) return;
-    if (pointerTimer.current) clearTimeout(pointerTimer.current);
+    takePendingPointer();
     const uid = userId;
+    pendingPointer.current = id;
     pointerTimer.current = setTimeout(() => {
+      pointerTimer.current = null;
+      pendingPointer.current = undefined;
       const current = qc.getQueryData<typeof parsed>(['table-views', uid, config.tableId]);
       if (current?.kind === 'ok' && current.doc.activeViewId === id) return;
       mutateTableViews(qc, uid, config.tableId, opSetActive(id))

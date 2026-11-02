@@ -234,4 +234,37 @@ describe('useTableViews: editing and saving', () => {
       vi.useRealTimers();
     }
   });
+
+  it('a save cancels the pending pointer write, so it cannot overwrite the new active view', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const server: ServerState = { userId: 5, docs: { 5: { v: 1, views: [namedView()], activeViewId: null } }, calls: [] };
+      const { latest } = await ready(server);
+      act(() => latest.r!.selectView(UUID_A));
+      await act(async () => { await latest.r!.saveAsNew('Fresh'); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      const doc = server.docs[5] as { activeViewId: string; views: Array<{ id: string; name: string }> };
+      expect(doc.views.map((v) => v.name)).toEqual(['Mine', 'Fresh']);
+      expect(doc.activeViewId).toBe(doc.views[1].id);
+      expect(server.calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+      expect(latest.r?.activeView?.name).toBe('Fresh');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a pending pointer is folded into the next explicit write rather than lost', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const server: ServerState = { userId: 5, docs: { 5: { v: 1, views: [namedView()], activeViewId: null } }, calls: [] };
+      const { latest } = await ready(server);
+      act(() => latest.r!.selectView(UUID_A));
+      await act(async () => { await latest.r!.renameView(UUID_A, 'Renamed'); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(server.docs[5]).toMatchObject({ activeViewId: UUID_A, views: [{ name: 'Renamed' }] });
+      expect(server.calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

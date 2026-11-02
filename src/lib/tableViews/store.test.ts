@@ -99,6 +99,67 @@ describe('mutateTableViews (read-modify-write)', () => {
   });
 });
 
+describe('mutateTableViews: same-tab serialization', () => {
+  /** A server whose first PUT is slow, so unserialized writes would interleave. */
+  function slowFirstPut() {
+    let value: unknown = { v: 1, views: [], activeViewId: null };
+    let puts = 0;
+    const order: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        puts += 1;
+        const mine = puts;
+        order.push(`put${mine}:start`);
+        if (mine === 1) await new Promise((r) => setTimeout(r, 30));
+        value = JSON.parse(String(init.body)).value;
+        order.push(`put${mine}:end`);
+        return new Response(JSON.stringify({ success: true }));
+      }
+      order.push('get');
+      return new Response(JSON.stringify({ success: true, data: { key: 'k', value } }));
+    }));
+    return { stored: () => value as TableViewsDoc, order };
+  }
+
+  it('an interleaved setActive and create keep the created view', async () => {
+    const server = slowFirstPut();
+    const qc = new QueryClient();
+    const pointer = mutateTableViews(qc, 1, 'test-table', opSetActive(null));
+    const create = mutateTableViews(qc, 1, 'test-table', opCreate('Kept', STD, UUID_A, NOW));
+    await Promise.all([pointer, create]);
+    expect(server.stored().views.map((v) => v.name)).toEqual(['Kept']);
+    expect(server.stored().activeViewId).toBe(UUID_A);
+    // The second write read only after the first finished.
+    expect(server.order).toEqual(['get', 'put1:start', 'put1:end', 'get', 'put2:start', 'put2:end']);
+  });
+
+  it('a failed write does not block the next one', async () => {
+    let n = 0;
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        n += 1;
+        if (n === 1) return new Response(JSON.stringify({ success: false, error: 'boom' }), { status: 500 });
+        return new Response(JSON.stringify({ success: true }));
+      }
+      return new Response(JSON.stringify({ success: true, data: { key: 'k', value: null } }));
+    }));
+    const qc = new QueryClient();
+    const first = mutateTableViews(qc, 1, 'test-table', opSetActive(null));
+    const second = mutateTableViews(qc, 1, 'test-table', opCreate('After', STD, UUID_B, NOW));
+    await expect(first).rejects.toThrow('boom');
+    await expect(second).resolves.toMatchObject({ views: [{ name: 'After' }] });
+  });
+
+  it('does not serialize across users or tables', async () => {
+    const server = slowFirstPut();
+    const qc = new QueryClient();
+    const slow = mutateTableViews(qc, 1, 'test-table', opSetActive(null));
+    const other = mutateTableViews(qc, 2, 'test-table', opSetActive(null));
+    await Promise.all([slow, other]);
+    expect(server.order.slice(0, 3)).toEqual(['get', 'get', 'put1:start']);
+  });
+});
+
 describe('document operations', () => {
   const base: TableViewsDoc = { v: 1, views: [namedView()], activeViewId: UUID_A };
 
