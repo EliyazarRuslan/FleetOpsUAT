@@ -14,7 +14,19 @@
  * Already present and NOT re-declared: vehicles.vehicle_number (Prisma
  * @unique) and fc_runner_tokens.ix_runner_tokens_job_ref.
  *
- * DO NOT RUN without explicit sign-off (AGENTS.md "Migrations").
+ * All indexes are plain (no filtered indexes). A filtered index makes every
+ * INSERT/UPDATE/DELETE on its table fail unless the session has the required
+ * SET options (QUOTED_IDENTIFIER, ANSI_NULLS, …) on — too risky for tables
+ * written by many code paths and imports.
+ *
+ * Operational notes:
+ *   - NEEDS EXPLICIT SIGN-OFF before it is run anywhere (AGENTS.md "Migrations").
+ *   - Run OFF-HOURS: an offline CREATE INDEX locks the table against writes
+ *     for the duration of the build.
+ *   - `WITH (ONLINE = ON)` avoids that lock but is Enterprise-edition only
+ *     (SERVERPROPERTY('EngineEdition') = 3). This script does not add it; on
+ *     Enterprise, add it by hand after confirming the edition.
+ *
  *   DOTENV_CONFIG_PATH=.env.local npx tsx -r dotenv/config scripts/add-global-search-indexes.ts
  */
 import sql from 'mssql';
@@ -46,15 +58,14 @@ interface IndexSpec {
   name: string;
   /** Key columns — checked for existence, MAX type and the 1700-byte limit. */
   keys: string[];
-  /** INCLUDE / WHERE tail, appended verbatim (constants only). */
+  /** INCLUDE tail, appended verbatim (constants only). No WHERE filters. */
   tail?: string;
 }
 
 const INDEXES: IndexSpec[] = [
   { table: 'fc_detailing_jobs', name: 'IX_fc_detailing_jobs_detail_id', keys: ['detail_id'],
     tail: 'INCLUDE (job_date, status, time_slot, vehicle_number)' },
-  { table: 'fc_detailing_jobs', name: 'IX_fc_detailing_jobs_pitstop_order', keys: ['pitstop_order_id'],
-    tail: 'WHERE pitstop_order_id IS NOT NULL' },
+  { table: 'fc_detailing_jobs', name: 'IX_fc_detailing_jobs_pitstop_order', keys: ['pitstop_order_id'] },
   { table: 'fc_customers', name: 'IX_fc_customers_customer_code', keys: ['customer_code'],
     tail: 'INCLUDE (customer_name, agreement_count)' },
   { table: 'fc_customers', name: 'IX_fc_customers_customer_name', keys: ['customer_name'],

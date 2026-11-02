@@ -104,13 +104,27 @@ describe('searchVehicles', () => {
     await searchVehicles('SBA1', 5, BOTH);
     const canon = queries.find((q) => isCanonical(q) && !isContains(q))!;
     const legacy = queries.find((q) => isLegacy(q) && !isContains(q))!;
-    expect(inputOf(canon, 'prefix')).toEqual({ name: 'prefix', type: { type: 'NVarChar', length: 50 }, value: 'SBA1%' });
-    expect(inputOf(canon, 'exact')?.type).toEqual({ type: 'NVarChar', length: 50 });
+    expect(inputOf(canon, 'prefix')).toEqual({ name: 'prefix', type: { type: 'NVarChar', length: 200 }, value: 'SBA1%' });
+    expect(inputOf(canon, 'exact')?.type).toEqual({ type: 'NVarChar', length: 200 });
     expect(inputOf(legacy, 'prefix')?.type).toEqual({ type: 'VarChar', length: 200 });
     for (const q of queries) {
       expect(inputOf(q, 'take')?.type).toBe('Int');
       expect(q.text).toContain('TOP (@take)');
       expect(q.text).not.toMatch(/TOP\s*\(?\s*\d/);
+    }
+  });
+
+  it('binds a 60-character term (and its escaped patterns) without truncation', async () => {
+    withRows(() => []);
+    await searchVehicles('_'.repeat(60), 5, BOTH);
+    const canon = queries.filter(isCanonical);
+    const prefix = inputOf(canon[0], 'prefix')!;
+    const contains = inputOf(canon.find(isContains)!, 'contains')!;
+    expect((prefix.value as string).length).toBe(181);
+    expect((contains.value as string).length).toBe(182);
+    for (const i of [prefix, contains, inputOf(canon[0], 'exact')!]) {
+      expect(i.type).toEqual({ type: 'NVarChar', length: 200 });
+      expect((i.value as string).length).toBeLessThanOrEqual(200);
     }
   });
 

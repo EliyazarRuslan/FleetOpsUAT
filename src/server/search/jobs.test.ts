@@ -53,6 +53,32 @@ describe('searchJobs', () => {
     expect(a.text).not.toMatch(/vehicle_number LIKE/);
   });
 
+  it.each([
+    ['cr', 0], ['CRS', 0], ['crsr', 1], ['CRSV', 1], ['CRSR0', 1], ['crbd1', 1], ['12', 0], ['P123', 1],
+  ])('gates the ref/Pitstop prefix branches for %s (refPrefixOn=%i)', async (term, on) => {
+    withRows(() => []);
+    await searchJobs(term as string, 5);
+    const a = queries[0];
+    expect(inputOf(a, 'refPrefixOn')).toEqual({ name: 'refPrefixOn', type: 'Bit', value: on });
+    expect(a.text).toMatch(/WHERE @refPrefixOn = 1 AND detail_id LIKE @refPrefix/);
+    expect(a.text).toMatch(/WHERE @refPrefixOn = 1 AND pitstop_order_id LIKE @refPrefix/);
+    // A short generic term never falls through to a %contains% scan either.
+    if (!on) expect(queries.some(isContains)).toBe(false);
+  });
+
+  it('"cr" runs no prefix branch: only the exact token and exact plate branches can match', async () => {
+    withRows(() => []);
+    await searchJobs('cr', 5);
+    expect(queries).toHaveLength(1);
+    expect(inputOf(queries[0], 'refPrefixOn')?.value).toBe(0);
+  });
+
+  it('runner-token branch only resolves detailing tokens', async () => {
+    withRows(() => []);
+    await searchJobs('CRSVC00001', 5);
+    expect(queries[0].text).toMatch(/FROM fc_runner_tokens\s+WHERE @refFits = 1 AND job_type = 'DETAILING' AND job_ref = @jobRef/);
+  });
+
   it('disables the runner-token branch when the ref cannot fit VARCHAR(20)', async () => {
     withRows(() => []);
     await searchJobs('A'.repeat(30), 5);

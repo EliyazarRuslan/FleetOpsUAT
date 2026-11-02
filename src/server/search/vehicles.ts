@@ -8,13 +8,15 @@ import { getReadPool, sql } from '@/lib/db';
 import { SEARCH_CONTAINS_MIN_CHARS, SEARCH_MIN_CHARS, type SearchHit } from '@/lib/search/constants';
 import type { SearchAccess } from './access';
 import {
-  bindExclusions, chips, likePatterns, matchOf, mergeVehicles, normalizePlate, textParamType,
+  bindExclusions, chips, likePatterns, matchOf, mergeVehicles, normalizePlate, SEARCH_PARAM_LEN, textParamType,
   VEHICLE_MATCH, type MergedVehicle, type SearchRequest, type VehicleRow,
 } from './rank';
 import type { EntityResult } from './types';
 
-/** vehicles.vehicle_number is NVARCHAR(50) (prisma/schema.prisma). */
-const canonicalType = () => sql.NVarChar(50);
+/** vehicles.vehicle_number is NVARCHAR(50) (prisma/schema.prisma). The
+ *  parameter stays NVARCHAR (sargable) but is sized for the escaped LIKE
+ *  patterns, which can be far longer than 50 characters. */
+const canonicalType = () => sql.NVarChar(SEARCH_PARAM_LEN);
 
 interface Master {
   name: 'canonical' | 'legacy';

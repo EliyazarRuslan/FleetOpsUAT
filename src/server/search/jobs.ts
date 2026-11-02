@@ -36,12 +36,26 @@ const TIEBREAK = `CASE WHEN j.status IN ('COMPLETED','CANCELLED') THEN 1 ELSE 0 
 /** fc_runner_tokens.job_ref is VARCHAR(20) (src/app/api/runner/link/route.ts). */
 const jobRefType = () => sql.VarChar(20);
 
+/** Every minted job ref is one of these prefixes plus digits (src/server/detailing/jobRef.ts). */
+const JOB_REF_START_RE = /^(CRSVC|CRBD|CRRTL|CRSR)\d/i;
+
+/**
+ * Whether the ref/Pitstop prefix (and contains) branches may run. A short
+ * generic term like "cr" or "CRS" is a prefix of every job ref and would
+ * return an arbitrary slice of the whole table, so it needs 4+ characters
+ * or the start of a real ref (prefix + a digit).
+ */
+export function refPrefixEnabled(ref: string): boolean {
+  return ref.length >= 4 || JOB_REF_START_RE.test(ref);
+}
+
 function phaseA(pool: Pool, ref: string, plate: string, take: number) {
   const p = likePatterns(ref);
   return pool.request()
     .input('take', sql.Int, take)
     .input('ref', textParamType(ref), ref)
     .input('refPrefix', textParamType(p.prefix), p.prefix)
+    .input('refPrefixOn', sql.Bit, refPrefixEnabled(ref) ? 1 : 0)
     .input('jobRef', jobRefType(), ref.slice(0, 20))
     // A ref that cannot fit VARCHAR(20) losslessly must not match a truncation.
     .input('refFits', sql.Bit, ref.length <= 20 && /^[\x20-\x7E]*$/.test(ref) ? 1 : 0)
@@ -49,13 +63,15 @@ function phaseA(pool: Pool, ref: string, plate: string, take: number) {
     .query<JobRow>(`
       WITH cand AS (
         SELECT id, CASE WHEN detail_id = @ref THEN 0 ELSE 2 END AS r
-          FROM fc_detailing_jobs WHERE detail_id LIKE @refPrefix
+          FROM fc_detailing_jobs WHERE @refPrefixOn = 1 AND detail_id LIKE @refPrefix
         UNION ALL
         SELECT id, CASE WHEN pitstop_order_id = @ref THEN 0 ELSE 2 END
-          FROM fc_detailing_jobs WHERE pitstop_order_id LIKE @refPrefix
+          FROM fc_detailing_jobs WHERE @refPrefixOn = 1 AND pitstop_order_id LIKE @refPrefix
         UNION ALL
+        -- job_id points at fc_detailing_jobs only for DETAILING tokens;
+        -- BREAKDOWN tokens carry a breakdown_cases id.
         SELECT job_id, 0 FROM fc_runner_tokens
-          WHERE @refFits = 1 AND job_ref = @jobRef AND job_id IS NOT NULL
+          WHERE @refFits = 1 AND job_type = 'DETAILING' AND job_ref = @jobRef AND job_id IS NOT NULL
         UNION ALL
         SELECT id, 1 FROM fc_detailing_jobs WHERE vehicle_number = @plate
       ), best AS (SELECT id, MIN(r) AS match_rank FROM cand GROUP BY id)
@@ -111,7 +127,7 @@ export async function searchJobs(term: string, take: number): Promise<EntityResu
   const want = take + 1;
 
   let rows = (await phaseA(pool, ref, plate, want)).recordset;
-  if (ref.length >= SEARCH_CONTAINS_MIN_CHARS && rows.length < want) {
+  if (ref.length >= SEARCH_CONTAINS_MIN_CHARS && refPrefixEnabled(ref) && rows.length < want) {
     const more = await phaseB(pool, ref, want - rows.length, rows.map((r) => String(r.id)));
     rows = [...rows, ...more.recordset];
   }

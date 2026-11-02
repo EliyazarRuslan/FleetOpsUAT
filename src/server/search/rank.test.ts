@@ -44,6 +44,18 @@ describe('likePatterns', () => {
   });
 });
 
+describe('likePatterns — other LIKE metacharacters', () => {
+  // No ESCAPE clause: outside [...] SQL Server treats ^ and ] literally, and
+  // \ has no meaning at all, but [\] keeps it unambiguous.
+  it('brackets \\ and leaves ^ and ] literal', () => {
+    expect(likePatterns('a^b')).toEqual({ exact: 'a^b', prefix: 'a^b%', contains: '%a^b%' });
+    expect(likePatterns('a]b')).toEqual({ exact: 'a]b', prefix: 'a]b%', contains: '%a]b%' });
+    expect(likePatterns('a\\b').prefix).toBe('a[\\]b%');
+    expect(likePatterns('[^]').prefix).toBe('[[]^]%');
+    expect(likePatterns('%_[^]\\').contains).toBe('%[%][_][[]^][\\]%');
+  });
+});
+
 describe('textParamType', () => {
   it('binds ASCII as VarChar and non-ASCII as NVarChar', () => {
     expect(textParamType('ACME Pte')).toEqual({ type: 'VarChar', length: 200 });
