@@ -2,7 +2,8 @@
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import RecordSection, { sectionAnchorId } from './RecordSection';
+import RecordSection from './RecordSection';
+import { sectionAnchorId } from './sectionAnchorId';
 import RecordSectionNav from './RecordSectionNav';
 
 afterEach(cleanup);

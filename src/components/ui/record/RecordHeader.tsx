@@ -111,6 +111,7 @@ export default function RecordHeader({
         {items.length > 0 && (
           <p data-testid="record-header-context" className={cn('flex min-w-0 flex-wrap items-center gap-x-1.5 break-words', st.context)}>
             {items.map((item, i) => (
+              // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- context items are arbitrary ReactNodes (usually short strings such as model/customer that may repeat) with no identity; the list is positional, never reordered, and its spans hold no state, so position is the stable key
               <Fragment key={i}>
                 {i > 0 && <span aria-hidden="true" className="text-neutral-400">·</span>}
                 <span className="min-w-0 break-words">{item}</span>
