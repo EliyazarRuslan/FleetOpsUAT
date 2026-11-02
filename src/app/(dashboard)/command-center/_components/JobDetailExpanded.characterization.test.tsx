@@ -231,3 +231,32 @@ describe('JobDetailExpanded — permission denied', () => {
     expect(screen.getByLabelText('company (read-only)')).toBeTruthy();
   });
 });
+
+describe('JobDetailExpanded — presentation', () => {
+  it('identity header: eyebrow per lane, status badge in the select tone', () => {
+    setup();
+    expect(screen.getByRole('heading', { level: 3, name: 'SGB1234A' })).toBeTruthy();
+    expect(screen.getByText('Detailing Job')).toBeTruthy();
+    expect(screen.getByText('Pending', { selector: 'span' }).className).toContain('--status-neutral-bg');
+    cleanup();
+    setup({ status: 'READY_RETURN' }, 'BREAKDOWN');
+    expect(screen.getByText('Recovery Job')).toBeTruthy();
+    expect(screen.getByText('Ready return')).toBeTruthy();
+  });
+
+  it('empty values show an em dash with a spoken name', () => {
+    setup({ backToBack: '', replacementVehicleModel: null });
+    expect(screen.getByRole('button', { name: 'Edit backToBack' }).textContent).toBe('—Not recorded');
+    expect(screen.getAllByText('Not recorded').length).toBeGreaterThan(2);
+  });
+
+  it('long editable values wrap', () => {
+    setup();
+    expect(screen.getByRole('button', { name: 'Edit company' }).className).toContain('[overflow-wrap:anywhere]');
+  });
+
+  it('mounts no section nav (spec D4)', () => {
+    setup();
+    expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
+  });
+});

@@ -29,6 +29,8 @@ export interface RecordHeaderProps {
   /** Concise context (model, customer). Empty items are dropped, not dashed. */
   context?: ReactNode[];
   statuses?: RecordHeaderStatus[];
+  /** Extra status chips that own their tone/tooltip (e.g. RentalStatePill), shown after `statuses`. */
+  badges?: ReactNode;
   metrics?: RecordHeaderMetric[];
   related?: { label: string; href: string }[];
   /** Essential actions (Reopen/Cancel/Reschedule/status select). */
@@ -81,6 +83,7 @@ export default function RecordHeader({
   titleId,
   context = [],
   statuses = [],
+  badges,
   metrics = [],
   related = [],
   actions,
@@ -89,7 +92,7 @@ export default function RecordHeader({
 }: RecordHeaderProps) {
   const st = STYLES[density];
   const items = context.filter((item) => !isEmpty(item));
-  const inlineStatuses = density === 'inline' && statuses.length > 0;
+  const hasStatuses = statuses.length > 0 || Boolean(badges);
 
   return (
     <header className={cn('flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between', st.root, className)}>
@@ -97,7 +100,7 @@ export default function RecordHeader({
         {eyebrow && <p className={st.eyebrow}>{eyebrow}</p>}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <Title id={titleId} className={cn('min-w-0 break-words', st.title)}>{title}</Title>
-          {inlineStatuses && <Statuses statuses={statuses} />}
+          {density === 'inline' && hasStatuses && <><Statuses statuses={statuses} />{badges}</>}
         </div>
         {items.length > 0 && (
           <p data-testid="record-header-context" className={cn('flex min-w-0 flex-wrap items-center gap-x-1.5 break-words', st.context)}>
@@ -109,8 +112,8 @@ export default function RecordHeader({
             ))}
           </p>
         )}
-        {density === 'dialog' && statuses.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2"><Statuses statuses={statuses} /></div>
+        {density === 'dialog' && hasStatuses && (
+          <div className="mt-3 flex flex-wrap items-center gap-2"><Statuses statuses={statuses} />{badges}</div>
         )}
         {(metrics.length > 0 || related.length > 0) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">

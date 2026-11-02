@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { MissingValue } from '@/components/ui/record/RecordField';
 
 export interface EditCellProps {
   value: string;
@@ -42,10 +43,10 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         aria-label={`${field} (read-only)`}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
-          ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-500'
+          ? 'flex min-h-8 w-full min-w-0 cursor-not-allowed items-center break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-500 [overflow-wrap:anywhere]'
           : 'inline-block cursor-not-allowed rounded px-1 text-xs text-neutral-500'}
       >
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </span>
     );
   }
@@ -56,7 +57,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         type="button"
         aria-label={`Edit ${field}`}
         className={variant === 'box'
-          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink'
+          ? 'interactive flex min-h-8 w-full min-w-0 cursor-pointer items-center break-words rounded-lg border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink [overflow-wrap:anywhere]'
           : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
         onClick={() => {
           setDraft(value);
@@ -64,7 +65,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         }}
         title="Click to edit"
       >
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </button>
     );
   }

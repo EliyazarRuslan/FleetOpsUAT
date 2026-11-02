@@ -26,6 +26,11 @@ describe('RecordHeader', () => {
     expect(badge.parentElement!.getAttribute('title')).toBe('Servicing status');
   });
 
+  it('renders extra badges after the statuses', () => {
+    render(<RecordHeader title="X" statuses={[{ label: 'Pending', tone: 'neutral' }]} badges={<span>Open Rental</span>} />);
+    expect(screen.getByText('Open Rental')).toBeTruthy();
+  });
+
   it('drops empty context items rather than dashing them', () => {
     render(<RecordHeader title="SGB1234A" context={['Toyota Hiace', '', null, '  ', 'Acme Pte Ltd']} />);
     const ctx = screen.getByTestId('record-header-context');

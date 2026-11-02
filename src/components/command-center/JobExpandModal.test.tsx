@@ -116,4 +116,33 @@ describe('JobExpandModal', () => {
     expect(screen.queryByText('Address', { exact: true })).toBeNull();
     expect(screen.queryByText('Remarks', { exact: true })).toBeNull();
   });
+
+  it('shows long values in full (wrapping, never truncated)', () => {
+    setup();
+    const company = screen.getByText(JOB.company!);
+    expect(company.className).toContain('[overflow-wrap:anywhere]');
+    expect(document.body.innerHTML).not.toMatch(/\btruncate\b/);
+  });
+
+  it('missing values read as an em dash, not a hyphen', () => {
+    setup({ retBy: null, rplVehLocation: '  ' });
+    expect(screen.getAllByText('Not recorded').length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText('-')).toBeNull();
+  });
+
+  it('shows the status through StatusBadge with a readable label and the select tone', () => {
+    setup({ status: 'READY_RETURN' });
+    expect(screen.getByText('Ready return').className).toContain('--status-neutral-bg');
+    cleanup();
+    setup({ status: 'COMPLETED', taskStatus: 'TO_DO' });
+    expect(screen.getByText('Completed').className).toContain('--status-success-bg');
+    expect(screen.getByText('Task · To Do')).toBeTruthy();
+  });
+
+  it('labels and values are dt/dd pairs', () => {
+    setup();
+    const dts = [...document.querySelectorAll('dt')].map((d) => d.textContent);
+    expect(dts).toContain('Company');
+    expect(document.querySelectorAll('dd').length).toBe(dts.length);
+  });
 });

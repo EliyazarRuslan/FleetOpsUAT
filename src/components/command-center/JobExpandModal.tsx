@@ -7,6 +7,10 @@ import { useFocusTrap } from '@/hooks/useFocusTrap';
 import AttachmentGrid from './AttachmentGrid';
 import { CspDiv } from '@/components/security/Csp';
 import { cn as cspCn } from '@/lib/utils';
+import RecordHeader, { type RecordHeaderStatus } from '@/components/ui/record/RecordHeader';
+import { RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField';
+import { FLEET_MISSING_TOKENS, isBlank, isMissing } from '@/lib/display';
+import { jobStatusDisplay } from '@/app/(dashboard)/command-center/_lib/constants';
 
 
 export interface JobExpandData {
@@ -43,6 +47,8 @@ interface Props {
  * Full-screen expand modal in the spirit of the iOS home-screen folder:
  * backdrop blur + scale-in from ~90% to 100% with a brief fade. Shows the
  * job card blown up with read-only field grid. Click outside or Esc to close.
+ * Stays a quick read-only view: editing hands off to the inline panel via
+ * "Edit in table".
  */
 export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   useLockBodyScroll();
@@ -140,102 +146,59 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   return createPortal(modal, document.body);
 }
 
-/** Eyebrow, plate, model and status pills inside the light header band. */
+/** Eyebrow, plate, model, status and task inside the header band. */
 function JobExpandTitle({ job }: { job: JobExpandData }) {
+  const status = jobStatusDisplay(job.status);
+  const statuses: RecordHeaderStatus[] = [{ label: status.label, tone: status.tone, title: 'Job status' }];
+  if (job.taskStatus) {
+    const done = job.taskStatus === 'DONE';
+    statuses.push({ label: `Task · ${done ? 'Done' : 'To Do'}`, tone: done ? 'success' : 'neutral' });
+  }
   return (
-    <>
-      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
-        Detailing Job
-        {job.timeSlotLabel ? ` · ${job.timeSlotLabel}` : ''}
-      </p>
-      <h2
-        id="job-expand-title"
-        className="font-display mt-1 text-3xl font-semibold tracking-tight"
-      >
-        {job.vehicleNumber || '—'}
-      </h2>
-      {job.vehicleModel && (
-        <p className="mt-0.5 text-sm text-neutral-500">{job.vehicleModel}</p>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold">
-          {job.status}
-        </span>
-        {job.taskStatus && (
-          <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-2xs font-semibold text-neutral-600">
-            Task · {job.taskStatus === 'DONE' ? 'Done' : 'To Do'}
-          </span>
-        )}
-      </div>
-    </>
+    <RecordHeader
+      density="dialog"
+      titleAs="h2"
+      titleId="job-expand-title"
+      eyebrow={`Detailing Job${job.timeSlotLabel ? ` · ${job.timeSlotLabel}` : ''}`}
+      title={job.vehicleNumber || '—'}
+      context={[isMissing(job.vehicleModel, FLEET_MISSING_TOKENS) ? null : job.vehicleModel]}
+      statuses={statuses}
+    />
   );
 }
 
-/** Read-only field grid — the blown-up job card body. */
+/** Read-only fields — the blown-up job card body. Values wrap; nothing is clipped. */
 function JobExpandFields({ job }: { job: JobExpandData }) {
   const photoUrls = job.photoUrls ?? [];
+  const field = (label: string, value: unknown, kind?: 'mono' | 'multiline', span?: 'full', tokens?: readonly string[]) => (
+    <RecordField label={label} value={value} kind={kind} span={span} density="dialog" missingTokens={tokens} />
+  );
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-4 px-6 py-5 sm:grid-cols-3">
-      <Field label="Company" value={job.company} />
-      <Field label="Job PIC" value={job.jobPic} />
-      <Field label="Customer Contact" value={job.contactNumber} mono />
-      <Field label="Customer Name" value={job.username} />
-      <Field label="Pick-up by" value={job.pickUpBy} />
-      <Field label="Return by" value={job.retBy} />
-      <Field label="Replacement" value={job.replacementVehicle} />
-      <Field label="Replacement model" value={job.replacementVehicleModel} />
-      <Field label="Repl. location" value={job.rplVehLocation} />
-      <Field label="Send to workshop" value={job.sendToWorkshop} />
-      <Field label="Job time" value={job.jobTime} mono />
-      <div className="col-span-2 sm:col-span-3">
-        <Field label="Job scope" value={job.jobScope} multiline />
-      </div>
-      {job.address && (
-        <div className="col-span-2 sm:col-span-3">
-          <Field label="Address" value={job.address} multiline />
-        </div>
-      )}
-      {job.remarks && (
-        <div className="col-span-2 sm:col-span-3">
-          <Field label="Remarks" value={job.remarks} multiline />
-        </div>
-      )}
+    <div className="space-y-4 px-6 py-5">
+      <RecordFieldGrid cols={3} className="gap-x-6 gap-y-4">
+        {field('Company', job.company, undefined, undefined, FLEET_MISSING_TOKENS)}
+        {field('Job PIC', job.jobPic)}
+        {field('Customer Contact', job.contactNumber, 'mono')}
+        {field('Customer Name', job.username)}
+        {field('Pick-up by', job.pickUpBy)}
+        {field('Return by', job.retBy)}
+        {field('Replacement', job.replacementVehicle)}
+        {field('Replacement model', job.replacementVehicleModel, undefined, undefined, FLEET_MISSING_TOKENS)}
+        {field('Repl. location', job.rplVehLocation)}
+        {field('Send to workshop', job.sendToWorkshop)}
+        {field('Job time', job.jobTime, 'mono')}
+        {field('Job scope', job.jobScope, 'multiline', 'full')}
+        {!isBlank(job.address) && field('Address', job.address, 'multiline', 'full')}
+        {!isBlank(job.remarks) && field('Remarks', job.remarks, 'multiline', 'full')}
+      </RecordFieldGrid>
       {photoUrls.length > 0 && (
-        <div className="col-span-2 sm:col-span-3">
-          <p className="label-section text-[var(--color-gb-ink-soft)]">
-            Attachment · {photoUrls.length}
-          </p>
+        <div>
+          <p className="label-th">Attachment · {photoUrls.length}</p>
           <div className="mt-1">
             <AttachmentGrid urls={photoUrls} />
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  mono,
-  multiline,
-}: {
-  label: string;
-  value: string | null | undefined;
-  mono?: boolean;
-  multiline?: boolean;
-}) {
-  const display = value && String(value).trim() ? value : null;
-  return (
-    <div>
-      <p className="label-section text-[var(--color-gb-ink-soft)]">{label}</p>
-      <p
-        className={`mt-1 text-sm text-ink ${mono ? 'font-mono' : ''} ${
-          multiline ? 'whitespace-pre-wrap' : 'truncate'
-        }`}
-      >
-        {display || <span className="text-neutral-300">-</span>}
-      </p>
     </div>
   );
 }

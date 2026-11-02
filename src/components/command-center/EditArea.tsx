@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { MissingValue } from '@/components/ui/record/RecordField';
 
 export interface EditAreaProps {
   value: string;
@@ -42,7 +43,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
           ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-500'
           : 'block cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-xs text-neutral-500'}
       >
-        {value || <span className="italic text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </span>
     );
   }
@@ -60,7 +61,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
           }}
           title="Click to edit"
         >
-          {value || <span className="italic text-neutral-300">-</span>}
+          {value || <MissingValue />}
         </button>
       );
     }
@@ -76,7 +77,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         }}
         title="Click to edit"
       >
-        {value || <span className="italic text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </button>
     );
   }
