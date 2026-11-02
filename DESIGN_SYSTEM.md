@@ -131,6 +131,20 @@ sidebar at `#1C1C1E` sits a hair above the `#111214` canvas, so it stays distinc
 Charts use `CHART.*` tokens from `chart-tokens.ts`; `CHART.charcoal` resolves to ink.
 Categorical series colours (`CAT_PALETTE`) are not re-tuned for dark.
 
+### Dark-mode companions (inverse, overlay, caution, solids)
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--color-inverse` / `-hover` / `--color-on-inverse` | `#1C1C1E` / `#334155` / `#FFFFFF` | `#ECEAE6` / `#D5D9DE` / `#111214` | selected chips/tabs/toggles, solid charcoal buttons (`bg-inverse text-on-inverse`) |
+| `--color-surface-overlay` / `--color-overlay-ring` | `#FFFFFF` / 4% black | `#26282C` / `#3A3D44` | menus, popovers, dialogs |
+| `--status-caution-{bg,fg,border}` | orange-100 / 800 / 200 | `#3A1E0C` / `#FDBA74` / `#7A3A14` | orange severity between warning and danger |
+| `--status-{success,info}-solid` | `#047857` / `#1D4ED8` | unchanged | fills that carry white text |
+| `--chart-cat-1…6` | CAT_PALETTE hex | slots 2/4/6 → blue/violet/pink-400 | categorical chart series |
+
+Keep `bg-charcoal` only for the sidebar, TV mode, avatars, logo/icon tiles, dark bands and
+table header rows. Fixed-white panels with text inside add `.light-surface`. `dark.css` is
+screen-only and unlayered; put rules that utilities should beat in `@layer components`.
+
 ### Guard tests
 
 - `tests/design/color-contrast.test.ts` parses `dark.css`: ink and neutral-500/600/700 on

@@ -164,3 +164,39 @@ switch from hardcoded text colour to that token.
 No DB migration. Pure UI + one API payload field + one validation rule. Ships behind no
 flag; default palette is identical to today's look, so users who never open the picker see
 only the new top bar.
+
+## Dark mode addendum (shipped 2026-11-02)
+
+**What shipped.** `ui:theme.mode` accepts `light | dark | system` (`.strict()` zod schema,
+same PUT validation, `/me` falls back to the default on anything else). The picker's Mode
+radiogroup is live (roving tabindex, arrow keys wrap); the trigger reads
+`Theme: <palette> · Dark|System` when not light. `ThemeProvider` resolves `system` via
+`matchMedia('(prefers-color-scheme: dark)')` (subscribed only while following), sets
+`<html data-mode="dark">` in a layout effect, caches the resolved mode in `localStorage`
+(`fleetops:theme-mode`) so the dashboard layout can paint dark before `/me` resolves, and
+clears the attribute on unmount — login, `/m`, `/q` and public pages are always light.
+Palette and mode picks share one optimistic, serialized save chain; a failure reverts to the
+last *server-confirmed* theme. Tokens live in `src/app/dark.css`, imported after
+`palettes.css`, wrapped in `@media screen` (print stays light) and unlayered on purpose.
+
+**Token rules.**
+- Text is `--color-ink` (`text-ink`); `--color-charcoal` is a surface (sidebar, TV mode,
+  avatars, logo tiles, dark bands) and does not flip.
+- Selected chips/tabs/toggles and solid charcoal buttons use `bg-inverse text-on-inverse`
+  (`hover:bg-inverse-hover`): charcoal/white in light, light-on-dark in dark.
+- Cards are `bg-surface-raised`; menus, popovers and dialogs are `bg-surface-overlay` with
+  `ring-[var(--color-overlay-ring)]`. Always-white panels use `bg-[var(--color-white)]`,
+  plus `.light-surface` when they contain text (signatures, the damage diagram).
+- Status colour goes through `--status-{tone}-{bg,fg,border}`; tones are success, warning
+  (amber/yellow), caution (orange), danger, info, plus violet/indigo/teal fg/bg. Fills that
+  carry white text use the non-flipping `--status-{success,info}-solid`.
+- Accent text in dark is the per-palette `--color-primary-on-dark`; `--color-on-primary` and
+  the accent fill ramp are never redefined.
+- Charts: `CHART.*` tokens; categorical series are `--chart-cat-1…6` with brighter dark slots.
+
+**Guards.** `tests/design/color-contrast.test.ts` (dark token contrast for every palette,
+status tone, inverse and overlay surface; `dark.css` structure) and
+`tests/design/dark-mode-guards.test.ts` (source scans over the dashboard scope).
+
+**Known limits.** The server-rendered loading shell can still paint light before hydration
+(no inline script under the CSP). `color-mix` tints are untested and decorative only.
