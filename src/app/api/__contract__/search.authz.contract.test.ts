@@ -39,6 +39,10 @@ vi.mock('@/lib/db', async () => {
   const { sqlTypesMock } = await import('@/test/sqlRecorder');
   return { getReadPool: m.getReadPool, getPool: m.getPool, sql: sqlTypesMock() };
 });
+// Authz only: the per-user search rate limit is covered in search/route.test.ts.
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 1, resetIn: 0, justTripped: false })),
+}));
 vi.mock('@/server/db', () => ({ db: {} }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: vi.fn() }));
 vi.mock('@/server/mutations/vehicleStatusChange', () => ({ changeVehicleStatus: vi.fn() }));
