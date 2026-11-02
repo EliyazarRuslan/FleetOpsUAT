@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
 import { toast } from '@/components/ui/Toast';
 import { markFresh } from '@/hooks/useFreshJobs';
+import { setSocketStatus } from '@/hooks/useSocketStatus';
 import { MY_APPROVALS_KEY } from '@/app/(dashboard)/my-approvals/_lib/query-keys';
 
 interface DetailingAddedPayload {
@@ -88,6 +89,14 @@ export function useSocketEvents() {
 
   useEffect(() => {
     const s = getSocket();
+    const onConnect = () => setSocketStatus('connected');
+    const onDrop = () => setSocketStatus(navigator.onLine === false ? 'offline' : 'reconnecting');
+    const onOffline = () => setSocketStatus('offline');
+    s.on('connect', onConnect);
+    s.on('disconnect', onDrop);
+    s.on('connect_error', onDrop);
+    window.addEventListener('offline', onOffline);
+    if (s.connected) setSocketStatus('connected');
 
     s.on('breakdown:new', (payload: { id?: string }) => {
       invalidateDashboard(queryClient);
@@ -193,6 +202,10 @@ export function useSocketEvents() {
     });
 
     return () => {
+      s.off('connect', onConnect);
+      s.off('disconnect', onDrop);
+      s.off('connect_error', onDrop);
+      window.removeEventListener('offline', onOffline);
       s.off('breakdown:new');
       s.off('breakdown:updated');
       s.off('status:changed');
