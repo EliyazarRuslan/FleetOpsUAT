@@ -53,6 +53,29 @@ Regression checks: `npx vitest run tests/design/color-contrast.test.ts` verifies
 shared text pairs at the WCAG enhanced 7:1 threshold. This does not certify every
 rendered screen or state.
 
+### Palettes (user theme)
+
+Users pick one of 12 palettes from the top-bar theme picker (stored in
+`fc_user_preferences` key `ui:theme`, applied as `<html data-palette="…">`).
+Blocks live in `src/app/palettes.css`; ids in `src/lib/theme/palettes.ts`.
+A palette overrides only the accent ramp (`--color-primary*`) and the canvas /
+border tint (`--color-cream`, `--color-surface`, `--color-warm-border`,
+`--color-muted-bg` and their neutral aliases). Charcoal sidebar, white cards,
+text neutrals and every `--status-*` colour never change.
+
+| Token | Use |
+|---|---|
+| `--color-on-primary` | Label text on an accent fill (primary Button). Charcoal for gold/amber/sky/rose, white otherwise. |
+| `--color-primary-on-dark` | Accent used as **text on charcoal** (eyebrows in dark modal headers, sidebar tenant). Never use `--color-primary` as text. |
+
+The Button `warning` variant is pinned to the static `--color-gb-gold` and never follows the palette.
+
+Accent-as-text on light surfaces uses `--color-primary-accessible`, and on charcoal uses `--color-primary-on-dark`.
+
+Adding a palette: add the id to `palettes.ts`, a block + `.palette-swatch`
+rule to `palettes.css`, then run `npx vitest run tests/design/color-contrast.test.ts`
+— it enforces parity and 7:1 / 4.5:1 contrast for every palette.
+
 ## 3. Typography
 
 Five tiers, no free-floating sizes. Dense surfaces get two sanctioned tiers below `text-xs`:
