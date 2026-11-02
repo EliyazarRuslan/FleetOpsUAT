@@ -29,6 +29,13 @@ describe('TopBar', () => {
     expect(screen.getByRole('button', { name: 'Account menu' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /notification/i })).toBeNull();
   });
+  it('assistant button is hidden below lg (tailwind-merge keeps hidden lg:inline-flex)', () => {
+    render(<OverlayProvider><TopBar user={user} /></OverlayProvider>);
+    const tokens = screen.getByRole('button', { name: 'Ask FleetOps Assistant' }).className.split(/\s+/);
+    expect(tokens).toContain('hidden');
+    expect(tokens).toContain('lg:inline-flex');
+    expect(tokens).not.toContain('inline-flex');
+  });
   it('assistant button toggles the chat overlay', () => {
     render(<OverlayProvider><TopBar user={user} /><OverlayProbe /></OverlayProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Ask FleetOps Assistant' }));

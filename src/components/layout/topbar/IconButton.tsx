@@ -1,6 +1,7 @@
 'use client';
 
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import { cn } from '@/lib/utils';
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
   label: string;
@@ -18,7 +19,10 @@ export function IconButton({ label, active = false, className = '', children, re
       aria-label={label}
       title={label}
       data-active={active ? 'true' : undefined}
-      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-warm-border bg-surface-raised text-charcoal transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] data-[active=true]:border-[var(--color-primary)] data-[active=true]:bg-[var(--color-primary-50)] data-[active=true]:text-[var(--color-primary-accessible)] ${className}`}
+      className={cn(
+        'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-warm-border bg-surface-raised text-charcoal transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] data-[active=true]:border-[var(--color-primary)] data-[active=true]:bg-[var(--color-primary-50)] data-[active=true]:text-[var(--color-primary-accessible)]',
+        className,
+      )}
       {...rest}
     >
       {children}
