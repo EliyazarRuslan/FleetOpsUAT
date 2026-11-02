@@ -133,9 +133,9 @@ function SelectMenu({
         ...(pos.up ? { bottom: viewportHeight - pos.top } : { top: pos.top }),
       }}
       className={cn(
-        'z-[80] overflow-y-auto rounded-lg bg-surface-raised p-1.5',
+        'z-[80] overflow-y-auto rounded-lg bg-surface-overlay p-1.5',
         'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
-        'ring-1 ring-black/[0.04]',
+        'ring-1 ring-[var(--color-overlay-ring)]',
       )}
     >
       {options.map((opt, i) => {

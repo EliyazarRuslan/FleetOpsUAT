@@ -283,7 +283,7 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     expect(declared.filter((n) => n.startsWith('--color-sidebar'))).toEqual([]);
   });
 
-  const surfaces = ['--color-surface-raised', '--color-cream', '--color-muted-bg'];
+  const surfaces = ['--color-surface-raised', '--color-cream', '--color-muted-bg', '--color-surface-overlay'];
   for (const fg of ['--color-ink', '--color-neutral-500', '--color-neutral-600', '--color-neutral-700', '--color-gb-ink-soft']) {
     for (const bg of surfaces) {
       it(`${fg} on dark ${bg} meets 7:1`, () => {
@@ -300,6 +300,11 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     expect(hexContrast(darkToken('--color-on-inverse'), darkToken('--color-inverse-hover'))).toBeGreaterThanOrEqual(7);
     // The selected control must stand out from the dark card it sits on.
     expect(hexContrast(darkToken('--color-inverse'), darkToken('--color-surface-raised'))).toBeGreaterThanOrEqual(7);
+  });
+  it('popovers sit visibly above cards', () => {
+    expect(token('--color-surface-overlay')).toBe('#FFFFFF');
+    expect(luminance(darkToken('--color-surface-overlay'))).toBeGreaterThan(luminance(darkToken('--color-surface-raised')));
+    expect(luminance(darkToken('--color-overlay-ring'))).toBeGreaterThan(luminance(darkToken('--color-surface-overlay')));
   });
   it('aliases match their canonical dark tokens', () => {
     expect(darkToken('--color-surface')).toBe(darkToken('--color-cream'));

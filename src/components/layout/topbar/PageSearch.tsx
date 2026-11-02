@@ -23,7 +23,7 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
   const searching = activeOverlay === 'search' && query.trim().length > 0;
   const showList = searching && results.length > 0;
   const showEmpty = searching && results.length === 0;
-  const boxClass = 'absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-warm-border bg-surface-raised py-1 shadow-[var(--shadow-raised)]';
+  const boxClass = 'absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-warm-border bg-surface-overlay py-1 shadow-[var(--shadow-raised)]';
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {

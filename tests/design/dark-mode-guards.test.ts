@@ -119,4 +119,19 @@ describe('dark-mode source guards (dashboard scope)', () => {
     ];
     for (const [file, pattern] of sites) expect(readFileSync(file, 'utf8'), file).toMatch(pattern);
   });
+
+  it('menus, popovers and dialogs use the overlay surface with a visible edge', () => {
+    const ringed = ['src/components/ui/Select.tsx', 'src/components/ui/MultiSelect.tsx', 'src/components/ui/StatusMenu.tsx', 'src/components/ui/Dialog.tsx'];
+    for (const file of ringed) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, file).toContain('bg-surface-overlay');
+      expect(src, file).toContain('ring-[var(--color-overlay-ring)]');
+      expect(src, file).not.toContain('ring-black/[0.04]');
+    }
+    for (const file of ['src/components/layout/topbar/ThemePicker.tsx', 'src/components/layout/topbar/PageSearch.tsx']) {
+      expect(readFileSync(file, 'utf8'), file).toMatch(/border-warm-border[^"']*bg-surface-overlay/);
+    }
+    const css = readFileSync('src/app/globals.css', 'utf8');
+    expect(css.match(/\.account-menu \{[^}]*\}/g)?.every((rule) => rule.includes('var(--color-surface-overlay)'))).toBe(true);
+  });
 });

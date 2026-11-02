@@ -35,6 +35,8 @@
   --color-cream: #F5F0EB;              /* page background */
   --color-surface: #F5F0EB;            /* alias: page bg (cream) */
   --color-surface-raised: #FFFFFF;
+  --color-surface-overlay: #FFFFFF;    /* menus, popovers, dialogs — lifts above cards in dark */
+  --color-overlay-ring: rgba(0, 0, 0, 0.04); /* hairline edge on overlay surfaces */
   --color-warm-border: #E8E0D8;
   --color-muted-bg: #FCFAF7;           /* card hover, alt row */
 
@@ -268,7 +270,7 @@
   outline-offset: 2px;
   box-shadow: none;
 }
-.dashboard-shell .account-menu { color: var(--color-ink); background: var(--color-surface-raised); box-shadow: var(--shadow-raised); }
+.dashboard-shell .account-menu { color: var(--color-ink); background: var(--color-surface-overlay); box-shadow: var(--shadow-raised); }
 
 /* Signature visual language shared by every authenticated desktop module.
    Opt-in summary hooks keep operational work surfaces and CCR /m light. */
@@ -353,7 +355,7 @@
 .dashboard-header .shell-control { color: var(--color-neutral-600); border-radius: var(--radius-md); }
 .dashboard-header .shell-control:hover { background: var(--color-muted-bg); color: var(--color-ink); }
 .dashboard-header :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-.dashboard-header .account-menu { color: var(--color-ink); background: var(--color-surface-raised); box-shadow: var(--shadow-raised); }
+.dashboard-header .account-menu { color: var(--color-ink); background: var(--color-surface-overlay); box-shadow: var(--shadow-raised); }
 .planner-commandbar { color: var(--color-ink); }
 .planner-commandbar .planner-view[aria-pressed="true"] { color: var(--color-ink); border-bottom-color: var(--color-primary); }
 .planner-commandbar :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
