@@ -150,6 +150,15 @@
      where the bubble floats over content; collapses to normal page padding at lg+. */
   --floating-bubble-gap: 5.5rem;
 
+  /* Categorical chart series (CAT_PALETTE in chart-tokens.ts). dark.css
+     brightens the slots that fall under 3:1 on dark cards. */
+  --chart-cat-1: #B45309;
+  --chart-cat-2: #1D4ED8;
+  --chart-cat-3: #047857;
+  --chart-cat-4: #7C3AED;
+  --chart-cat-5: #0891B2;
+  --chart-cat-6: #BE185D;
+
   /* GBCR status tones — per DESIGN.md §9 */
   --status-success-bg: #D1FAE5; /* emerald-100 */
   --status-success-fg: #047857; /* emerald-700 */

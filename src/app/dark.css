@@ -105,6 +105,11 @@
     --color-gb-alert-soft: #3B1518;
     --color-gb-ok-soft: #0F2E22;
 
+    /* Categorical chart slots under 3:1 on cards → -400 shades (blue, violet, pink). */
+    --chart-cat-2: #60A5FA;
+    --chart-cat-4: #A78BFA;
+    --chart-cat-6: #F472B6;
+
     /* Elevation — darker, tighter shadows; borders carry most of the separation. */
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
     --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.4);

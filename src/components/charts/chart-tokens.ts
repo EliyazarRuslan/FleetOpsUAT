@@ -61,7 +61,14 @@ export const CHART_PRIMARY_RGB = '212, 142, 26';
 // six-check validator — lightness band, chroma floor, adjacent-pair CVD
 // separation (worst ΔE 13.0 deutan), normal-vision floor (worst ΔE 24.5) and
 // ≥3:1 contrast all pass. Re-run the validator before changing any value.
-export const CAT_PALETTE = ['#B45309', '#1D4ED8', '#047857', '#7C3AED', '#0891B2', '#BE185D'] as const;
+// Values live in CSS (--chart-cat-1…6 in globals.css; brighter dark-mode
+// slots in dark.css) so series stay ≥3:1 on dark cards. Light hex:
+// #B45309 #1D4ED8 #047857 #7C3AED #0891B2 #BE185D. Never append hex alpha to
+// these — use color-mix(in srgb, <slot> N%, transparent).
+export const CAT_PALETTE = [
+  'var(--chart-cat-1)', 'var(--chart-cat-2)', 'var(--chart-cat-3)',
+  'var(--chart-cat-4)', 'var(--chart-cat-5)', 'var(--chart-cat-6)',
+] as const;
 
 // Past the sixth slot we fold into one neutral bucket rather than inventing a
 // seventh hue (see foldSeries in the reports viz helpers).

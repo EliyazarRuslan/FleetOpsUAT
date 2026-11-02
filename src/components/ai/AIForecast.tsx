@@ -114,7 +114,7 @@ export default function AIForecast() {
             <YAxis tick={{ fontSize: 11, fill: CHART.text }} />
             <Tooltip />
             <Legend />
-            <Area type="monotone" dataKey="upper" stroke="none" fill={`${ACTUAL_WO}20`} name="Upper Bound" />
+            <Area type="monotone" dataKey="upper" stroke="none" fill={`color-mix(in srgb, ${ACTUAL_WO} 12.5%, transparent)`} name="Upper Bound" />
             <Area type="monotone" dataKey="lower" stroke="none" fill={CHART.surface} name="Lower Bound" />
             <Line type="monotone" dataKey="actual" stroke={ACTUAL_WO} strokeWidth={2} dot={{ r: 2 }} name="Actual" connectNulls={false} />
             <Line type="monotone" dataKey="forecast" stroke={FORECAST} strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Forecast" connectNulls={false} />

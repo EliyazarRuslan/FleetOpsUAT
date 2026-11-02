@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PALETTES } from '../../src/lib/theme/palettes';
+import { CAT_PALETTE } from '../../src/components/charts/chart-tokens';
 
 const css = readFileSync('src/app/globals.css', 'utf8');
 function token(name: string): string {
@@ -300,6 +301,15 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     expect(hexContrast(darkToken('--color-on-inverse'), darkToken('--color-inverse-hover'))).toBeGreaterThanOrEqual(7);
     // The selected control must stand out from the dark card it sits on.
     expect(hexContrast(darkToken('--color-inverse'), darkToken('--color-surface-raised'))).toBeGreaterThanOrEqual(7);
+  });
+  it('categorical chart colours are CSS variables: light hex unchanged, dark ≥3:1 on cards', () => {
+    const LIGHT = ['#B45309', '#1D4ED8', '#047857', '#7C3AED', '#0891B2', '#BE185D'];
+    expect(CAT_PALETTE).toEqual(LIGHT.map((_, i) => `var(--chart-cat-${i + 1})`));
+    LIGHT.forEach((hex, i) => {
+      expect(token(`--chart-cat-${i + 1}`)).toBe(hex);
+      const dark = darkBlock.match(new RegExp(`--chart-cat-${i + 1}:\\s*(#[0-9A-Fa-f]{6});`))?.[1] ?? hex;
+      expect(hexContrast(dark, darkToken('--color-surface-raised')), `slot ${i + 1}`).toBeGreaterThanOrEqual(3);
+    });
   });
   it('popovers sit visibly above cards', () => {
     expect(token('--color-surface-overlay')).toBe('#FFFFFF');
