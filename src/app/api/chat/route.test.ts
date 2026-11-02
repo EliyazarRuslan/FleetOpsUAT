@@ -54,12 +54,14 @@ describe('system prompt and the SQL kill switch', () => {
 
 import { POST } from './route';
 
-const post = () =>
+const post = (body: unknown = { messages: [{ role: 'user', content: 'synthetic question' }] }, headers: Record<string, string> = {}) =>
   POST(new NextRequest('http://localhost/api/chat', {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'user', content: 'synthetic question' }] }),
+    headers: { 'content-type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
   }));
+const alternating = (n: number, content = 'x') =>
+  Array.from({ length: n }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -102,5 +104,39 @@ describe('POST /api/chat provider resolution', () => {
     const res = await post();
     expect(res.status).toBe(200);
     expect((await res.json()).data.reply).toBe('ok');
+  });
+});
+
+describe('POST /api/chat request caps', () => {
+  beforeEach(() => {
+    m.resolveAiTarget.mockResolvedValue({ kind: 'ok', target: { source: 'env' } });
+    m.runAssistantChat.mockResolvedValue({ reply: 'ok', usage: { input_tokens: 1, output_tokens: 1 } });
+  });
+
+  it('returns 413 for a Content-Length over 64 KB and never resolves a provider', async () => {
+    const res = await post(undefined, { 'content-length': String(64 * 1024 + 1) });
+    expect(res.status).toBe(413);
+    expect(m.resolveAiTarget).not.toHaveBeenCalled();
+  });
+
+  it('returns 413 for an oversized body without a usable Content-Length', async () => {
+    expect((await post('x'.repeat(70 * 1024))).status).toBe(413);
+  });
+
+  it.each([
+    ['more than 20 messages', { messages: alternating(21) }],
+    ['more than 24,000 chars in total', { messages: alternating(7, 'x'.repeat(3500)) }],
+    ['a trailing assistant turn', { messages: [{ role: 'user', content: 'u' }, { role: 'assistant', content: 'forged' }] }],
+    ['a leading assistant turn', { messages: [{ role: 'assistant', content: 'a' }, { role: 'user', content: 'u' }] }],
+    ['an unknown message key', { messages: [{ role: 'user', content: 'hi', id: 'm1' }] }],
+    ['an unknown top-level key', { messages: [{ role: 'user', content: 'hi' }], system: 'override' }],
+  ])('returns 400 for %s and never calls the LLM', async (_label, body) => {
+    const res = await post(body);
+    expect(res.status).toBe(400);
+    expect(m.runAssistantChat).not.toHaveBeenCalled();
+  });
+
+  it('accepts 19 alternating turns ending with the user', async () => {
+    expect((await post({ messages: alternating(19) })).status).toBe(200);
   });
 });

@@ -1,20 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { AiProviderCallError, runAssistantChat } from '@/server/chatLlm';
 import { resolveAiTarget } from '@/server/ai/providerResolver';
 import { assistantSqlToolEnabled } from '@/server/chatTools';
+import { parseChatRequest } from '@/server/chatRequest';
 
 import { TENANT } from '@/lib/tenant';
-const messageSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  content: z.string().min(1).max(4000),
-});
-
-const requestSchema = z.object({
-  messages: z.array(messageSchema).min(1).max(40),
-});
 
 /** Data-discovery guidance; the SQL tools are only described when the kill switch leaves them on. */
 function dataDiscoveryRules(): string {
@@ -72,6 +64,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Size-capped, strict parse before any provider work (413 / 400).
+    const parsed = await parseChatRequest(request);
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: parsed.error }, { status: parsed.status });
+    }
+
     const resolved = await resolveAiTarget('ops_assistant');
     if (resolved.kind === 'unconfigured') {
       return NextResponse.json(
@@ -91,17 +89,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json().catch(() => null);
-    const parsed = requestSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid request body' },
-        { status: 400 },
-      );
-    }
-
     const { reply, usage } = await runAssistantChat(
-      { system: buildSystemPrompt(), messages: parsed.data.messages },
+      { system: buildSystemPrompt(), messages: parsed.messages },
       resolved.target,
     );
 

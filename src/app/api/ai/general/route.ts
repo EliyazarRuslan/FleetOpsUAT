@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { TENANT } from '@/lib/tenant';
 import { AiProviderCallError, runGeneralChat } from '@/server/chatLlm';
 import { resolveAiTarget } from '@/server/ai/providerResolver';
+import { parseChatRequest } from '@/server/chatRequest';
 
 /**
  * Assistant "General" tab: plain conversation for writing, summaries and
@@ -14,14 +14,6 @@ import { resolveAiTarget } from '@/server/ai/providerResolver';
 
 const RATE_LIMIT = { max: 20, windowMs: 60_000 } as const;
 
-const messageSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  content: z.string().min(1).max(4000),
-});
-
-const requestSchema = z.object({
-  messages: z.array(messageSchema).min(1).max(40),
-});
 
 function buildSystemPrompt(): string {
   const sgDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
@@ -51,9 +43,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const body = await request.json().catch(() => null);
-    const parsed = requestSchema.safeParse(body);
-    if (!parsed.success) return json(400, 'Invalid request body');
+    // Size-capped, strict parse (64 KB, ≤ 20 turns, ≤ 24,000 chars, user first and last).
+    const parsed = await parseChatRequest(request);
+    if (!parsed.ok) return json(parsed.status, parsed.error);
 
     const resolved = await resolveAiTarget('general_chat');
     if (resolved.kind === 'unconfigured') return json(503, 'The General assistant is not configured.');
@@ -65,7 +57,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { reply, usage } = await runGeneralChat(
-      { system: buildSystemPrompt(), messages: parsed.data.messages },
+      { system: buildSystemPrompt(), messages: parsed.messages },
       resolved.target,
     );
     return NextResponse.json({ success: true, data: { reply, usage } });

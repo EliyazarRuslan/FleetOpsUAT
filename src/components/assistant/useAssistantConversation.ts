@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useReducer } from 'react';
-import { MAX_HISTORY, MAX_SENT_TURNS, historyKey, readStored, writeStored, type AssistantTabConfig } from './assistantTabs';
+import { buildRequestTurns } from './requestTurns';
+import { MAX_HISTORY, historyKey, readStored, writeStored, type AssistantTabConfig } from './assistantTabs';
 
 export interface AssistantMessage {
   id: string;
@@ -78,8 +79,8 @@ interface ReplyPayload {
 }
 
 async function requestReply(endpoint: string, history: AssistantMessage[]): Promise<string> {
-  // Strip client-only ids before sending to the API.
-  const messages = history.slice(-MAX_SENT_TURNS).map(({ role, content }) => ({ role, content }));
+  // Ids stripped and trimmed to the server caps (20 turns, 24,000 chars, 64 KB, user first).
+  const messages = buildRequestTurns(history);
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -463,3 +463,21 @@ describe('General tab sensitive-data notice (M1)', () => {
     expect(FLEETOPS.notice).toBeUndefined();
   });
 });
+
+describe('request caps (M2)', () => {
+  it('a long restored FleetOps history is trimmed to the server caps before sending', async () => {
+    const long = Array.from({ length: 40 }, (_, i) => ({ id: `m${i}`, role: i % 2 === 0 ? 'user' : 'assistant', content: 'y'.repeat(3000) }));
+    localStorage.setItem(FLEET_KEY, JSON.stringify(long));
+    renderPanel();
+    openPanel();
+    typeAndEnter('next question');
+    await screen.findByText('/api/chat answered: next question');
+    const body = String(fetchMock.mock.calls[0][1]?.body);
+    const { messages } = JSON.parse(body) as { messages: { role: string; content: string }[] };
+    expect(messages.length).toBeLessThanOrEqual(20);
+    expect(messages[0].role).toBe('user');
+    expect(messages.at(-1)).toEqual({ role: 'user', content: 'next question' });
+    expect(messages.reduce((n, m) => n + m.content.length, 0)).toBeLessThanOrEqual(24_000);
+    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(64 * 1024);
+  });
+});

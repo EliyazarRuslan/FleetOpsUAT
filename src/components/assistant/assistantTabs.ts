@@ -37,8 +37,6 @@ export const LEGACY_HISTORY_KEYS = ['fleetops:chat-history:v1', 'fleetops:chat-h
 export const ASSISTANT_OPEN_KEY = 'fleetops:assistant-open:v1';
 export const ASSISTANT_TAB_KEY = 'fleetops:assistant-tab:v1';
 export const MAX_HISTORY = 40;
-/** Turns sent to the API per request (the route caps at 40). */
-export const MAX_SENT_TURNS = 20;
 
 export const ASSISTANT_TABS: readonly [AssistantTabConfig, AssistantTabConfig] = [
   {
