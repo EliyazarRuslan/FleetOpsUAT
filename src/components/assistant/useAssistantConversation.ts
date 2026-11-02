@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useReducer } from 'react';
-import { MAX_HISTORY, MAX_SENT_TURNS, readStored, writeStored, type AssistantTabConfig } from './assistantTabs';
+import { MAX_HISTORY, MAX_SENT_TURNS, historyKey, readStored, writeStored, type AssistantTabConfig } from './assistantTabs';
 
 export interface AssistantMessage {
   id: string;
@@ -46,7 +46,7 @@ export function loadMessages(storageKey: string): AssistantMessage[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    // Back-fill stable ids for legacy ChatBubble messages that lacked them.
+    // Back-fill ids defensively; stored rows should always carry one.
     return parsed
       .filter(isStoredMessage)
       .slice(-MAX_HISTORY)
@@ -97,9 +97,10 @@ async function requestReply(endpoint: string, history: AssistantMessage[]): Prom
   return payload.data.reply;
 }
 
-/** One tab's conversation: history (persisted per tab), draft, pending flag and error. */
-export function useAssistantConversation(tab: AssistantTabConfig): AssistantConversation {
-  const [state, dispatch] = useReducer(reducer, tab.storageKey, (key) => ({
+/** One tab's conversation: history (persisted per tab and user), draft, pending flag and error. */
+export function useAssistantConversation(tab: AssistantTabConfig, userId: number): AssistantConversation {
+  const storageKey = historyKey(tab.id, userId);
+  const [state, dispatch] = useReducer(reducer, storageKey, (key) => ({
     messages: loadMessages(key),
     draft: '',
     isSending: false,
@@ -108,8 +109,8 @@ export function useAssistantConversation(tab: AssistantTabConfig): AssistantConv
 
   // External-system sync: mirror history to localStorage on every change.
   useEffect(() => {
-    writeStored(tab.storageKey, JSON.stringify(state.messages.slice(-MAX_HISTORY)));
-  }, [state.messages, tab.storageKey]);
+    writeStored(storageKey, JSON.stringify(state.messages.slice(-MAX_HISTORY)));
+  }, [state.messages, storageKey]);
 
   const { messages, isSending } = state;
   const send = useCallback(async (text: string) => {

@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import { useOverlay } from '@/components/providers/useOverlay';
 import { AssistantProvider } from '@/components/assistant/AssistantProvider';
 import { useAssistant } from '@/components/assistant/useAssistant';
 import { installLocalStorageStub } from '@/lib/offline/testing/localStorageStub';
+import { ASSISTANT_OPEN_KEY, historyKey } from '@/components/assistant/assistantTabs';
 import TopBar from './TopBar';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/fleet' }));
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: nav.push }), usePathname: () => '/fleet' }));
 vi.mock('../useVisibleNav', () => ({ useVisibleNav: () => [] }));
 vi.mock('../MobileNav', () => ({ default: () => null }));
 
@@ -82,6 +84,24 @@ describe('TopBar', () => {
       expect(document.activeElement).toBe(trigger);
     } finally {
       vi.useRealTimers();
+    }
+  });
+  it('Sign Out clears the assistant history before redirecting to login', async () => {
+    installLocalStorageStub();
+    localStorage.setItem(historyKey('fleetops', 1), '[{"role":"user","content":"q"}]');
+    localStorage.setItem(historyKey('general', 1), '[]');
+    localStorage.setItem(ASSISTANT_OPEN_KEY, '1');
+    let storageAtRedirect = -1;
+    nav.push.mockImplementation(() => { storageAtRedirect = localStorage.length; });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"success":true}', { status: 200 })));
+    try {
+      render(<OverlayProvider><AssistantProvider><TopBar user={user} /></AssistantProvider></OverlayProvider>);
+      fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /sign out/i }));
+      await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/login'));
+      expect(storageAtRedirect).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

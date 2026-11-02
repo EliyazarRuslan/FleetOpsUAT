@@ -7,14 +7,30 @@ export interface AssistantTabConfig {
   id: AssistantTabId;
   label: string;
   endpoint: string;
-  /** localStorage key for this tab's history. */
-  storageKey: string;
   placeholder: string;
   description: string;
   /** Header scope pill: `live` = FleetOps data, `none` = muted, no data. */
   scope: { tone: 'live' | 'none'; label: string };
   suggestions: readonly string[];
 }
+
+/*
+ * Storage policy: history stays in localStorage (survives reloads, shared
+ * across this user's tabs) but is scoped per user id and wiped on every
+ * logout / session-expiry redirect (clearAssistantStorage). Keys belonging to
+ * any other user, and the legacy unscoped v1 keys, are deleted when the panel
+ * mounts (pruneForeignHistory), so a shared browser never shows or keeps one
+ * user's conversation for the next.
+ */
+const HISTORY_PREFIX = 'fleetops:chat-history';
+
+/** Per-user history key for one tab. */
+export function historyKey(tabId: AssistantTabId, userId: number): string {
+  return `${HISTORY_PREFIX}:${tabId}:v2:${userId}`;
+}
+
+/** Unscoped keys from the floating bubble / first panel release: deleted, never migrated. */
+export const LEGACY_HISTORY_KEYS = ['fleetops:chat-history:v1', 'fleetops:chat-history:general:v1'] as const;
 
 export const ASSISTANT_OPEN_KEY = 'fleetops:assistant-open:v1';
 export const ASSISTANT_TAB_KEY = 'fleetops:assistant-tab:v1';
@@ -27,8 +43,6 @@ export const ASSISTANT_TABS: readonly [AssistantTabConfig, AssistantTabConfig] =
     id: 'fleetops',
     label: 'FleetOps',
     endpoint: '/api/chat',
-    // Same key the floating ChatBubble used, so existing history carries over.
-    storageKey: 'fleetops:chat-history:v1',
     placeholder: 'Ask about fleet ops…',
     description: 'Ask about live jobs, breakdowns, vehicles and replacements, or how to use FleetOps.',
     scope: { tone: 'live', label: 'Live data' },
@@ -45,7 +59,6 @@ export const ASSISTANT_TABS: readonly [AssistantTabConfig, AssistantTabConfig] =
     id: 'general',
     label: 'General',
     endpoint: '/api/ai/general',
-    storageKey: 'fleetops:chat-history:general:v1',
     placeholder: 'Ask anything…',
     description: 'Writing, summaries and general questions. No FleetOps data.',
     scope: { tone: 'none', label: 'No FleetOps data' },
@@ -71,6 +84,45 @@ export function readStored(key: string): string | null {
     return typeof window === 'undefined' ? null : window.localStorage.getItem(key);
   } catch {
     return null;
+  }
+}
+
+/** Every key in localStorage; empty when storage is blocked. */
+function storedKeys(): string[] {
+  try {
+    const store = window.localStorage;
+    return Array.from({ length: store.length }, (_, i) => store.key(i)).filter((k): k is string => k !== null);
+  } catch {
+    return [];
+  }
+}
+
+/** localStorage delete that never throws. */
+export function removeStored(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    /* storage unavailable: nothing to remove */
+  }
+}
+
+/**
+ * Wipes every assistant conversation (all users, all tabs, legacy keys) and
+ * the open/tab preferences. Called before every redirect to /login.
+ */
+export function clearAssistantStorage(): void {
+  for (const key of storedKeys()) {
+    if (key.startsWith(HISTORY_PREFIX)) removeStored(key);
+  }
+  removeStored(ASSISTANT_OPEN_KEY);
+  removeStored(ASSISTANT_TAB_KEY);
+}
+
+/** Deletes history that is not this user's: other users' keys and the legacy unscoped keys. */
+export function pruneForeignHistory(userId: number): void {
+  const own = new Set(ASSISTANT_TABS.map((t) => historyKey(t.id, userId)));
+  for (const key of storedKeys()) {
+    if (key.startsWith(HISTORY_PREFIX) && !own.has(key)) removeStored(key);
   }
 }
 

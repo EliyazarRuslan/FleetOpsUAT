@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
-  ASSISTANT_TAB_KEY, ASSISTANT_TABS, isTabId, readStored, tabById, writeStored, type AssistantTabId,
+  ASSISTANT_TAB_KEY, ASSISTANT_TABS, isTabId, pruneForeignHistory, readStored, tabById, writeStored, type AssistantTabId,
 } from './assistantTabs';
 import AssistantConversationView from './AssistantConversationView';
 import AssistantHeader from './AssistantHeader';
@@ -27,15 +27,26 @@ function firstNameOf(fullName: string): string | null {
  * Both conversations live here, so each tab keeps its history (and any
  * pending reply) while the other is shown.
  */
-export default function AssistantPanel({ userName }: { userName: string }) {
+interface AssistantPanelProps {
+  userName: string;
+  /** Scopes the stored history: one user never reads another's conversation. */
+  userId: number;
+}
+
+export default function AssistantPanel({ userName, userId }: AssistantPanelProps) {
   const { open, close } = useAssistant();
   const isDesktop = useIsDesktop();
   const [tabId, setTabId] = useState<AssistantTabId>(readTab);
-  const fleetops = useAssistantConversation(ASSISTANT_TABS[0]);
-  const general = useAssistantConversation(ASSISTANT_TABS[1]);
+  const fleetops = useAssistantConversation(ASSISTANT_TABS[0], userId);
+  const general = useAssistantConversation(ASSISTANT_TABS[1], userId);
   const panelRef = useRef<HTMLElement | null>(null);
   const setPanel = useCallback((el: HTMLElement | null) => { panelRef.current = el; }, []);
   const baseId = useId();
+
+  // External-storage sync: drop other users' and legacy unscoped history.
+  useEffect(() => {
+    pruneForeignHistory(userId);
+  }, [userId]);
 
   useFocusTrap(open && !isDesktop, panelRef, { onEscape: close });
 

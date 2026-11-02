@@ -8,7 +8,9 @@ import { useOverlay } from '@/components/providers/useOverlay';
 import { AssistantProvider } from './AssistantProvider';
 import { useAssistant } from './useAssistant';
 import AssistantPanel from './AssistantPanel';
-import { ASSISTANT_OPEN_KEY, ASSISTANT_TABS } from './assistantTabs';
+import {
+  ASSISTANT_OPEN_KEY, ASSISTANT_TAB_KEY, ASSISTANT_TABS, LEGACY_HISTORY_KEYS, clearAssistantStorage, historyKey,
+} from './assistantTabs';
 
 const [FLEETOPS, GENERAL] = ASSISTANT_TABS;
 
@@ -46,13 +48,18 @@ function OverlayProbe() {
   );
 }
 
-function renderPanel(userName = 'Mohd Eliyazar') {
+const USER_A = 101;
+const USER_B = 202;
+const FLEET_KEY = historyKey('fleetops', USER_A);
+const GENERAL_KEY = historyKey('general', USER_A);
+
+function renderPanel(userName = 'Mohd Eliyazar', userId = USER_A) {
   return render(
     <OverlayProvider>
       <AssistantProvider>
         <Trigger />
         <OverlayProbe />
-        <AssistantPanel userName={userName} />
+        <AssistantPanel userName={userName} userId={userId} />
       </AssistantProvider>
     </OverlayProvider>,
   );
@@ -333,14 +340,15 @@ describe('separate histories per tab', () => {
     expect(screen.getByText('fleet question')).toBeTruthy();
     expect(screen.queryByText('draft an email')).toBeNull();
 
-    expect(JSON.parse(localStorage.getItem(FLEETOPS.storageKey) ?? '[]')).toHaveLength(2);
-    expect(JSON.parse(localStorage.getItem(GENERAL.storageKey) ?? '[]')).toHaveLength(2);
+    expect(JSON.parse(localStorage.getItem(FLEET_KEY) ?? '[]')).toHaveLength(2);
+    expect(JSON.parse(localStorage.getItem(GENERAL_KEY) ?? '[]')).toHaveLength(2);
   });
 
-  it('restores each tab\'s history from storage, keeping the existing FleetOps key', () => {
-    expect(FLEETOPS.storageKey).toBe('fleetops:chat-history:v1');
-    localStorage.setItem(FLEETOPS.storageKey, JSON.stringify([{ role: 'user', content: 'old fleet q' }]));
-    localStorage.setItem(GENERAL.storageKey, JSON.stringify([{ id: 'g1', role: 'assistant', content: 'old general a' }]));
+  it('restores each tab\'s history from its per-user key', () => {
+    expect(FLEET_KEY).toBe('fleetops:chat-history:fleetops:v2:101');
+    expect(GENERAL_KEY).toBe('fleetops:chat-history:general:v2:101');
+    localStorage.setItem(FLEET_KEY, JSON.stringify([{ role: 'user', content: 'old fleet q' }]));
+    localStorage.setItem(GENERAL_KEY, JSON.stringify([{ id: 'g1', role: 'assistant', content: 'old general a' }]));
     renderPanel();
     openPanel();
     expect(screen.getByText('old fleet q')).toBeTruthy();
@@ -349,8 +357,8 @@ describe('separate histories per tab', () => {
   });
 
   it('ignores malformed stored history', () => {
-    localStorage.setItem(FLEETOPS.storageKey, '{"not":"an array"}');
-    localStorage.setItem(GENERAL.storageKey, JSON.stringify([{ role: 'system', content: 'x' }, { role: 'user', content: 42 }]));
+    localStorage.setItem(FLEET_KEY, '{"not":"an array"}');
+    localStorage.setItem(GENERAL_KEY, JSON.stringify([{ role: 'system', content: 'x' }, { role: 'user', content: 42 }]));
     renderPanel();
     openPanel();
     expect(screen.getByRole('heading', { name: 'Hi Mohd, how can I help?' })).toBeTruthy();
@@ -369,7 +377,7 @@ describe('separate histories per tab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear General conversation' }));
     await waitFor(() => expect(screen.queryByText('general question')).toBeNull());
-    expect(JSON.parse(localStorage.getItem(GENERAL.storageKey) ?? '[]')).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem(GENERAL_KEY) ?? '[]')).toHaveLength(0);
     fireEvent.click(screen.getByRole('tab', { name: 'FleetOps' }));
     expect(screen.getByText('fleet question')).toBeTruthy();
   });
@@ -378,5 +386,51 @@ describe('separate histories per tab', () => {
     renderPanel();
     openPanel();
     expect((screen.getByRole('button', { name: 'Clear FleetOps conversation' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('per-user history (H1)', () => {
+  it('user B never sees user A\'s history and A\'s keys are removed for B', async () => {
+    const a = renderPanel('Alice Tan', USER_A);
+    openPanel();
+    typeAndEnter('alice secret question');
+    await screen.findByText('/api/chat answered: alice secret question');
+    a.unmount();
+    expect(localStorage.getItem(historyKey('fleetops', USER_A))).not.toBeNull();
+
+    renderPanel('Bob Lim', USER_B);
+    expect(screen.queryByText('alice secret question')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Hi Bob, how can I help?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
+    expect(screen.queryByText(/alice/)).toBeNull();
+    // Another user's history does not linger in this browser's storage.
+    expect(localStorage.getItem(historyKey('fleetops', USER_A))).toBeNull();
+  });
+
+  it('deletes the legacy unscoped history keys instead of migrating them', () => {
+    for (const key of LEGACY_HISTORY_KEYS) localStorage.setItem(key, JSON.stringify([{ role: 'user', content: 'legacy unscoped q' }]));
+    expect(LEGACY_HISTORY_KEYS).toEqual(['fleetops:chat-history:v1', 'fleetops:chat-history:general:v1']);
+    renderPanel();
+    openPanel();
+    expect(screen.queryByText('legacy unscoped q')).toBeNull();
+    for (const key of LEGACY_HISTORY_KEYS) expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('clearAssistantStorage removes every history key and the open/tab keys, nothing else', () => {
+    localStorage.setItem(historyKey('fleetops', USER_A), '[]');
+    localStorage.setItem(historyKey('general', USER_B), '[]');
+    localStorage.setItem('fleetops:chat-history:v1', '[]');
+    localStorage.setItem(ASSISTANT_OPEN_KEY, '1');
+    localStorage.setItem(ASSISTANT_TAB_KEY, 'general');
+    localStorage.setItem('fleetops:theme-mode', 'dark');
+    clearAssistantStorage();
+    expect(localStorage.length).toBe(1);
+    expect(localStorage.getItem('fleetops:theme-mode')).toBe('dark');
+  });
+
+  it('clearAssistantStorage never throws when storage is blocked', () => {
+    Object.defineProperty(window, 'localStorage', { configurable: true, get: () => { throw new Error('denied'); } });
+    expect(() => clearAssistantStorage()).not.toThrow();
+    installLocalStorageStub();
   });
 });

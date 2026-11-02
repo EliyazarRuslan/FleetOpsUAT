@@ -13,6 +13,7 @@ import TopBar from './topbar/TopBar';
 import type { TopBarUser } from './topbar/types';
 
 export interface DashboardShellUser extends TopBarUser {
+  id: number;
   full_name: string;
   role: Role;
   roles?: Role[];
@@ -44,7 +45,8 @@ function ShellFrame({ user, children }: DashboardShellProps) {
           <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-ea8b74a9ced0">
             <AccessGuard userRoles={roles}>{children}</AccessGuard>
           </main>
-          <AssistantPanel userName={user.full_name} />
+          {/* Keyed by user: a different user gets fresh conversation state. */}
+          <AssistantPanel key={user.id} userName={user.full_name} userId={user.id} />
         </div>
       </div>
     </div>

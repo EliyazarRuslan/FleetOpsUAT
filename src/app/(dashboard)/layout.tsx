@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { clearAssistantStorage } from '@/components/assistant/assistantTabs';
 import DashboardShell from '@/components/layout/DashboardShell';
 import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
@@ -21,6 +22,17 @@ interface UserData {
   branch_id: number | null;
   must_change_password: boolean;
   theme?: ThemePref;
+}
+
+/**
+ * Every unauthenticated bounce to /login (failed auth gate, expired session)
+ * first wipes the assistant's localStorage history so the next user of this
+ * browser never inherits it.
+ */
+function redirectToLogin(router: { push: (href: string) => void }): void {
+  clearAssistantStorage();
+  // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- auth gate / session-expiry redirect from client-side session state; server redirect() unavailable in client useEffect
+  router.push('/login');
 }
 
 export default function DashboardLayout({
@@ -58,7 +70,7 @@ export default function DashboardLayout({
   // router.push redirect, which a server component can't do — so the
   // /api/auth/me probe must run in this effect.
   useEffect(() => { // react-doctor-disable-line react-doctor/no-fetch-in-effect react-doctor/nextjs-no-client-fetch-for-server-data
-    // react-doctor-disable-next-line react-doctor/no-promise-then-side-effect-in-effect-without-catch -- chain ends in .catch(() => router.push('/login')) which handles the rejection; .finally always resets loading
+    // react-doctor-disable-next-line react-doctor/no-promise-then-side-effect-in-effect-without-catch -- chain ends in .catch(() => redirectToLogin(router)) which handles the rejection; .finally always resets loading
     fetch('/api/auth/me')
       .then((res) => {
         if (!res.ok) throw new Error('Not authenticated');
@@ -73,12 +85,10 @@ export default function DashboardLayout({
           }
           setUser(data.data);
         } else {
-          // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- auth gate redirect derived from fetched session state; server redirect() unavailable in client useEffect
-          router.push('/login');
+          redirectToLogin(router);
         }
       })
-      // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- auth gate redirect derived from fetched session state; server redirect() unavailable in client useEffect
-      .catch(() => router.push('/login'))
+      .catch(() => redirectToLogin(router))
       .finally(() => setLoading(false));
   }, [router]);
 
@@ -93,8 +103,7 @@ export default function DashboardLayout({
         const res = await fetch('/api/auth/me');
         if (res.status === 401 && !redirected) {
           redirected = true;
-          // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- session-expiry redirect from polled auth state; server redirect() unavailable in client useEffect
-          router.push('/login');
+          redirectToLogin(router);
         }
       } catch {
         // Network blips are not logouts — only a definitive 401 redirects.
