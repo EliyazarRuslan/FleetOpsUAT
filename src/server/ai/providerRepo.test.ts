@@ -106,6 +106,22 @@ describe('recordTest', () => {
   });
 });
 
+describe('deadlock retry on edit and retest writes', () => {
+  it('updateProvider retries once on 1205', async () => {
+    m.queue.push(sqlError(1205), outcome('ok'));
+    expect(await updateProvider(ID, RV, record, 'a')).toBe('ok');
+    expect(m.query).toHaveBeenCalledTimes(2);
+  });
+
+  it('recordTest retries once on 1205 and gives up on the second', async () => {
+    m.queue.push(sqlError(1205), outcome('ok'));
+    expect(await recordTest(ID, RV, record.test, caps, false, 'a')).toBe('ok');
+    m.queue.push(sqlError(1205), sqlError(1205));
+    await expect(recordTest(ID, RV, record.test, caps, false, 'a')).rejects.toMatchObject({ number: 1205 });
+    expect(m.query).toHaveBeenCalledTimes(4);
+  });
+});
+
 describe('deleteProviderIfUnassigned', () => {
   it('retries once on a deadlock', async () => {
     m.queue.push(sqlError(1205, 'Transaction was deadlocked'), outcome('deleted'));

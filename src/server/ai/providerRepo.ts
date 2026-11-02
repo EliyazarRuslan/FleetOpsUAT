@@ -285,7 +285,7 @@ export async function updateProvider(
 ): Promise<UpdateOutcome> {
   return guard(async () => {
     const pool = await getPool();
-    const r = await bindRecord(pool.request(), rec, actor)
+    const r = await withDeadlockRetry(() => bindRecord(pool.request(), rec, actor)
       .input('id', sql.UniqueIdentifier, id)
       .input('rv', sql.VarBinary(8), expectedRowVer)
       .query(`
@@ -314,7 +314,7 @@ export async function updateProvider(
               WHEN NOT EXISTS (SELECT 1 FROM fc_ai_providers WHERE id = @id AND row_ver = @rv) THEN 'conflict'
               ELSE 'ops-needs-tools'
             END AS outcome;
-          END`);
+          END`));
     return outcomeOf(r, ['ok', 'conflict', 'missing', 'ops-needs-tools'] as const);
   });
 }
@@ -367,7 +367,7 @@ export async function recordTest(
 ): Promise<RecordTestOutcome> {
   return guard(async () => {
     const pool = await getPool();
-    const r = await pool.request()
+    const r = await withDeadlockRetry(() => pool.request()
       .input('id', sql.UniqueIdentifier, id)
       .input('rv', sql.VarBinary(8), expectedRowVer)
       .input('testok', sql.Bit, test.ok ? 1 : 0)
@@ -404,7 +404,7 @@ export async function recordTest(
           BEGIN
             ROLLBACK;
             SELECT CASE WHEN EXISTS (SELECT 1 FROM fc_ai_providers WHERE id = @id) THEN 'conflict' ELSE 'missing' END AS outcome;
-          END`);
+          END`));
     return outcomeOf(r, ['ok', 'conflict', 'missing'] as const);
   });
 }
