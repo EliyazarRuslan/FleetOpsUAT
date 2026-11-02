@@ -77,9 +77,9 @@ const variantClasses: Record<CanonicalVariant, string> = {
     // rest
     'border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] text-[var(--color-command-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
     // hover — warm gold wash
-    'hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] hover:shadow-[0_1px_3px_rgba(245,166,35,0.15)]',
+    'hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] hover:shadow-[0_1px_3px_color-mix(in_srgb,var(--color-primary)_15%,transparent)]',
     // active
-    'active:border-[var(--color-primary-dark)] active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)] active:shadow-[inset_0_1px_2px_rgba(180,122,14,0.2)]',
+    'active:border-[var(--color-primary-dark)] active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--color-primary-dark)_20%,transparent)]',
     // disabled
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none',
   ),
@@ -94,11 +94,12 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Warning's fg token is amber-800 (a brown), so the amber chroma for the
-  // border ramp comes from --color-primary, which is the palette's amber-500.
+  // border ramp comes from --color-gb-gold (static brand amber): warning is
+  // semantic and must not follow the selected palette accent.
   warning: cn(
-    'border border-[color-mix(in_srgb,var(--color-primary)_50%,white)] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,white)] text-[var(--color-warning)]',
-    'hover:border-[color-mix(in_srgb,var(--color-primary)_70%,white)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
-    'active:border-[var(--color-primary)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_60%,var(--color-primary))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
+    'border border-[color-mix(in_srgb,var(--color-gb-gold)_50%,white)] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,white)] text-[var(--color-warning)]',
+    'hover:border-[color-mix(in_srgb,var(--color-gb-gold)_70%,white)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
+    'active:border-[var(--color-gb-gold)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_60%,var(--color-gb-gold))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Ghost is command-styled text without the resting background/border — on

@@ -160,4 +160,16 @@ describe('accent text routes through palette-safe tokens', () => {
       expect(src, file).not.toMatch(/uppercase[^"]*text-\[var\(--color-primary\)\]/);
     }
   });
+
+  it('capacity bar and button shadows follow the palette; warning stays brand amber', () => {
+    expect(readFileSync('src/components/command-center/CapacityBar.tsx', 'utf8')).not.toContain('--color-gb-gold');
+    const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
+    expect(button).not.toContain('rgba(245,166,35');
+    expect(button).not.toContain('rgba(180,122,14');
+    const start = button.indexOf('warning: cn(');
+    expect(start).toBeGreaterThan(-1);
+    const block = button.slice(start, button.indexOf('\n  ),', start));
+    expect(block).toContain('--color-gb-gold');
+    expect(block).not.toContain('--color-primary)');
+  });
 });
