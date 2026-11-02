@@ -17,7 +17,12 @@ function subscribe(onChange: () => void): () => void {
   return () => mql.removeEventListener('change', onChange);
 }
 
-const getSnapshot = () => mediaQuery()?.matches ?? false;
+/** Current lg+ match, read once outside React (false on the server or without matchMedia). */
+export function matchesDesktop(): boolean {
+  return mediaQuery()?.matches ?? false;
+}
+
+const getSnapshot = matchesDesktop;
 const getServerSnapshot = () => false;
 
 /** True at lg+ (docked assistant); false below (full-screen sheet). */

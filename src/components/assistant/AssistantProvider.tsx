@@ -17,8 +17,13 @@ import { flushSync } from 'react-dom';
 import { useOverlay } from '@/components/providers/useOverlay';
 import { ASSISTANT_OPEN_KEY, readStored, writeStored } from './assistantTabs';
 import { AssistantContext, COMPOSER_SELECTOR } from './useAssistant';
+import { matchesDesktop } from './useIsDesktop';
 
-const readOpen = () => readStored(ASSISTANT_OPEN_KEY) === '1';
+/**
+ * Restore a persisted open panel only where it docks (lg+). Below lg it would
+ * reopen as a full-screen modal sheet over the page the user navigated to.
+ */
+const readOpen = () => readStored(ASSISTANT_OPEN_KEY) === '1' && matchesDesktop();
 
 export function AssistantProvider({ children }: { children: ReactNode }) {
   // The dashboard shell renders only after the client-side /me probe, so a

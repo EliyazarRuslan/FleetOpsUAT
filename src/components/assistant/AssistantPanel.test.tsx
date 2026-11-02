@@ -133,6 +133,16 @@ describe('persisted open state', () => {
     expect(screen.getByRole('complementary', { name: 'FleetOps Assistant' })).toBeTruthy();
   });
 
+  it('does not restore a persisted open panel below lg (no surprise full-screen sheet)', () => {
+    setDesktop(false);
+    localStorage.setItem(ASSISTANT_OPEN_KEY, '1');
+    renderPanel();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    openPanel();
+    expect(screen.getByRole('dialog', { name: 'FleetOps Assistant' })).toBeTruthy();
+  });
+
   it('saves the open state on toggle', () => {
     renderPanel();
     openPanel();
