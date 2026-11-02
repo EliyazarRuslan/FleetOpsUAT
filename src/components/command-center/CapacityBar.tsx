@@ -57,8 +57,8 @@ export default function CapacityBar({
   const { over, tone, label } = capacityPressure(count, max);
 
   const segFill = {
-    gold: 'bg-[var(--color-primary)]',
-    'gold-deep': 'bg-[var(--color-primary-dark)]',
+    gold: 'bg-[var(--color-gb-gold)]',
+    'gold-deep': 'bg-[var(--color-gb-gold-deep)]',
     alert: 'bg-[var(--color-gb-alert)]',
   }[tone];
 

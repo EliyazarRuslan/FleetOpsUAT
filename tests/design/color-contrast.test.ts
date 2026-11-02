@@ -180,8 +180,10 @@ describe('accent text routes through palette-safe tokens', () => {
     }
   });
 
-  it('capacity bar and button shadows follow the palette; warning stays brand amber', () => {
-    expect(readFileSync('src/components/command-center/CapacityBar.tsx', 'utf8')).not.toContain('--color-gb-gold');
+  it('capacity bar is a semantic indicator pinned to brand gold; button shadows follow the palette', () => {
+    const capacity = readFileSync('src/components/command-center/CapacityBar.tsx', 'utf8');
+    expect(capacity).toContain('--color-gb-gold');
+    expect(capacity).not.toContain('--color-primary');
     const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
     expect(button).not.toContain('rgba(245,166,35');
     expect(button).not.toContain('rgba(180,122,14');
