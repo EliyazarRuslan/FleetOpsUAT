@@ -19,16 +19,24 @@ interface Envelope<T> {
   error?: string;
 }
 
+async function readEnvelope<T>(res: Response): Promise<Envelope<T> | null> {
+  return (await res.json().catch(() => null)) as Envelope<T> | null;
+}
+
+function apiError<T>(json: Envelope<T> | null, status: number): AiProvidersApiError {
+  return new AiProvidersApiError(json?.error ?? 'Request failed. Try again.', status, json?.data?.test ?? null);
+}
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
     headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
     cache: 'no-store',
   });
-  const json = (await res.json().catch(() => null)) as Envelope<T> | null;
-  if (!res.ok || !json?.success || json.data === undefined) {
-    throw new AiProvidersApiError(json?.error ?? 'Request failed. Try again.', res.status, json?.data?.test ?? null);
-  }
+  // Error bodies still carry the message and any connection-test result (422/409).
+  if (!res.ok) throw apiError(await readEnvelope<T>(res), res.status);
+  const json = await readEnvelope<T>(res);
+  if (!json?.success || json.data === undefined) throw apiError(json, res.status);
   return json.data;
 }
 

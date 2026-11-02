@@ -7,12 +7,10 @@ export const THEME_PREF_KEY = 'ui:theme';
 /** `system` follows the OS `prefers-color-scheme`; it resolves client-side. */
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 
-export const themeSchema = z
-  .object({
-    palette: z.enum(PALETTE_IDS),
-    mode: z.enum(THEME_MODES),
-  })
-  .strict();
+export const themeSchema = z.strictObject({
+  palette: z.enum(PALETTE_IDS),
+  mode: z.enum(THEME_MODES),
+});
 
 export type ThemePref = z.infer<typeof themeSchema>;
 export type ThemeMode = ThemePref['mode'];
