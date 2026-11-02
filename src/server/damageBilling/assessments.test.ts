@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/db', async () => (await import('./__fixtures__/fakeDb')).dbModule);
 const audit = vi.hoisted(() => ({ action: vi.fn(async () => {}), patch: vi.fn(async () => {}) }));
 vi.mock('@/server/audit', () => ({ logActionAudit: audit.action, logPatchAudit: audit.patch, logRowDiffAudit: vi.fn() }));
-vi.mock('@/server/appSettings', () => ({ getNumberSetting: vi.fn(async () => 0.09) }));
+vi.mock('@/server/appSettings', () => ({
+  getNumberSetting: vi.fn(async (key: string) => (key === 'damage_billing.price_needed_manager_threshold' ? 300 : 0.09)),
+}));
 
 import { EMPTY_OPTIONS, type AssessmentOptions } from '@/lib/damageBilling/adjustments';
 import type { SaveAssessmentInput } from '@/lib/damageBilling/assessmentSchemas';
 import { callsMatching, db, dbModule, onSql, resetDb, sqlError } from './__fixtures__/fakeDb';
 import { ASSESSMENT_ID, baselineRow, COND_IN, condRow, markRow, scenario } from './__fixtures__/scenario';
-import { approveRaise, getAssessment, markReady, openAssessment, saveAssessment, sendBack } from './assessments';
+import { approveRaise, getAssessment, markReady, openAssessment, reopenAssessment, saveAssessment, sendBack } from './assessments';
 import { DamageBillingError } from './errors';
 import { formatAssessmentRef } from './refNo';
 import { resetDamageBillingSchemaCache } from './schema';
@@ -46,9 +48,16 @@ function standardScenario(over: Parameters<typeof scenario>[0] = {}) {
   onSql(/UPDATE fc_damage_assessments\s+SET price_table/, [{ row_version: RV2 }]);
 }
 
+/** The stored lines a fresh save of the standard scenario writes (amount overrides by kind). */
+const CURRENT_LINES = (amounts: Record<string, number | null> = {}) => [
+  storedLine({ amount: String(amounts.SCRATCH ?? 225) }),
+  storedLine({ id: 'l2', kind: 'FUEL', label: 'Fuel top-up (3/8 tank)', mark_ids: '[]', panel_ids: '[]', amount: null, engine_amount: null, sort: 1 }),
+  storedLine({ id: 'l3', kind: 'FUEL_SURCHARGE', label: 'Refuelling surcharge', mark_ids: '[]', panel_ids: '[]', amount: '25.00', sort: 2 }),
+];
+
 const save = (over: Partial<SaveAssessmentInput> = {}) => saveAssessment(P, ASSESSMENT_ID, {
   rowVersion: RV, priceTable: 'ASIAN', mileageAllowanceKm: null, panelBeatingPanelIds: [], panelOverrides: {},
-  lineEdits: [], manualLines: [], removedLines: [], ...over,
+  lineEdits: [], manualLines: [], removedLines: [], stickerPanels: null, ...over,
 }, actor);
 
 beforeEach(async () => {
@@ -243,9 +252,10 @@ describe('saveAssessment', () => {
   });
 
   it('after approval: same raise stays READY; a higher raise needs the manager again', async () => {
-    state.header = headerRow({ status: 'READY' }, {
+    state.header = headerRow({ status: 'READY', subtotal: '325.00', gst_amount: '29.25', total: '354.25' }, {
       lineEdits: [{ lineKey: 'SCRATCH', amount: 300, reason: 'deep' }], approvedRaises: { SCRATCH: 300 },
     });
+    state.lines = CURRENT_LINES({ SCRATCH: 300 });
     await save({ lineEdits: [{ lineKey: 'SCRATCH', amount: 300, reason: 'deep' }] });
     expect(update().inputs).toMatchObject({ status: 'READY', needs_manager: false });
     resetDb();
@@ -327,5 +337,131 @@ describe('getAssessment', () => {
     expect(out.recomputed.totals).toEqual({ subtotal: 250, gst: 22.5, total: 272.5, priceNeeded: true });
     expect(out.recomputed.outOfDate).toBe(true);
     expect(out.inputs.photos.map((p) => p.id)).toEqual(['p1']);
+  });
+});
+
+describe('M5 review fixes', () => {
+  const update = () => callsMatching(/UPDATE fc_damage_assessments\s+SET price_table/)[0];
+  const insertedLines = () => callsMatching(/INSERT INTO fc_damage_assessment_lines/)[0].inputs;
+  const COARSE = markRow('m9', { view: 'TOP', zone: 'Left side' });
+
+  it('D2: pricing a "price needed" line above the $300 threshold goes to a manager; the view carries the threshold', async () => {
+    standardScenario();
+    state.header = headerRow();
+    expect(await code(save({ lineEdits: [{ lineKey: 'FUEL', amount: 350 }] }))).toBe('INVALID');
+    await save({ lineEdits: [{ lineKey: 'FUEL', amount: 350, reason: 'tank run dry, jerry cans' }] });
+    expect(update().inputs).toMatchObject({ status: 'PENDING_MANAGER', needs_manager: true });
+    expect(insertedLines()).toMatchObject({ kind1: 'FUEL', amount1: 350, raised1: true });
+    resetDb();
+    standardScenario();
+    await save({ lineEdits: [{ lineKey: 'FUEL', amount: 300 }] });
+    expect(update().inputs).toMatchObject({ status: 'DRAFT', needs_manager: false });
+    expect((await getAssessment(P, ASSESSMENT_ID)).priceNeededManagerThreshold).toBe(300);
+  });
+
+  it('#1: an unassigned coarse mark blocks mark ready (COARSE_MARKS_UNASSIGNED, marks listed) and signing; vehicle → Pending Repair', async () => {
+    standardScenario({ marks: [markRow('m1'), COARSE] });
+    state.header = headerRow();
+    state.lines = [storedLine()];
+    const err = await markReady(P, ASSESSMENT_ID, RV, actor).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DamageBillingError);
+    expect(err).toMatchObject({ code: 'COARSE_MARKS_UNASSIGNED', status: 409, issues: [{ path: 'panelOverrides.m9' }] });
+    expect(callsMatching(/UPDATE fc_damage_assessments SET status = 'READY'/)).toHaveLength(0);
+    const view = await getAssessment(P, ASSESSMENT_ID);
+    expect(view.recomputed.coarseMarkIds).toEqual(['m9']);
+    expect(view.canSign).toBe(false);
+    standardScenario({ marks: [COARSE], baseline: baselineRow({ fuel_eighths: 5 }) });
+    expect((await getAssessment(P, ASSESSMENT_ID)).suggestedStatus).toBe('Pending Repair');
+  });
+
+  it('#1: once the coarse mark has a panel, mark ready goes through', async () => {
+    standardScenario({ marks: [markRow('m1'), COARSE] });
+    state.header = headerRow({}, { panelOverrides: { m9: 'front-door-l' } });
+    state.lines = [storedLine()];
+    await markReady(P, ASSESSMENT_ID, RV, actor);
+    expect(callsMatching(/UPDATE fc_damage_assessments SET status = 'READY'/)).toHaveLength(1);
+  });
+
+  it('#2: a save with no edits on an out-of-date signed READY assessment counts as changed → DRAFT, signature + PDF cleared', async () => {
+    standardScenario();
+    state.header = headerRow({ status: 'READY', signed_by_user_id: 7, signed_at: new Date(0), pdf_url: '/uploads/damage-settlements/x/y.pdf' });
+    state.lines = CURRENT_LINES({ SCRATCH: 200 }); // stored before the rate card moved to 225
+    await save();
+    expect(update().inputs.status).toBe('DRAFT');
+    expect(insertedLines()).toMatchObject({ amount0: 225 });
+  });
+
+  it('#2: an up-to-date READY assessment saved unchanged stays READY', async () => {
+    standardScenario();
+    state.header = headerRow({ status: 'READY', subtotal: '250.00', gst_amount: '22.50', total: '272.50' });
+    state.lines = CURRENT_LINES();
+    await save();
+    expect(update().inputs.status).toBe('READY');
+  });
+
+  it('#4: sticker panels are stored in the options and priced by band; more than 6 is "price needed"', async () => {
+    standardScenario();
+    state.header = headerRow();
+    await save({ stickerPanels: 3 });
+    expect(insertedLines()).toMatchObject({ kind1: 'STICKER', amount1: 100 });
+    expect(JSON.parse(String(callsMatching(/fc_damage_assessment_options SET/)[0].inputs.options)).stickerPanels).toBe(3);
+    resetDb();
+    standardScenario();
+    await save({ stickerPanels: 7 });
+    expect(insertedLines()).toMatchObject({ kind1: 'STICKER', amount1: null });
+  });
+
+  it('#5: lines store their rate code; approval keys a missing item by code', async () => {
+    standardScenario({ formData: { 'open.remoteKeySet': 'YES', 'close.remoteKeySet': 'NO' } });
+    state.header = headerRow();
+    await save();
+    const ins = insertedLines();
+    const i = [0, 1, 2, 3].find((n) => ins[`kind${n}`] === 'KEYS')!;
+    expect(ins[`code${i}`]).toBe('KEY_REMOTE_SET');
+    state.header = headerRow({ status: 'PENDING_MANAGER', needs_manager: 1 });
+    state.lines = [storedLine({ kind: 'KEYS', label: 'Missing: renamed', mark_ids: '[]', panel_ids: '[]', code: 'KEY_REMOTE_SET', amount: '500.00', raised: 1 })];
+    await approveRaise(P, ASSESSMENT_ID, RV, actor);
+    const options = JSON.parse(String(callsMatching(/fc_damage_assessment_options SET/).at(-1)!.inputs.options));
+    expect(options.approvedRaises).toEqual({ 'KEYS:KEY_REMOTE_SET': 500 });
+  });
+
+  it('#6: a claimed send makes the assessment read-only (SEND_IN_PROGRESS) and not editable in the view', async () => {
+    standardScenario();
+    state.header = headerRow({ status: 'READY', send_claimed_at: new Date(), send_claimed_by: 7, send_claim_active: 1 });
+    expect(await code(save())).toBe('SEND_IN_PROGRESS');
+    expect(db.begins).toBe(0);
+    expect((await getAssessment(P, ASSESSMENT_ID)).editable).toBe(false);
+    state.header = headerRow({ status: 'READY', send_claimed_at: new Date(0), send_claimed_by: 7, send_claim_active: 0 });
+    expect((await getAssessment(P, ASSESSMENT_ID)).editable).toBe(true);
+  });
+
+  it('#7: customerMissing in the view; the CCE sets a customer code (checked against fc_customers, audited)', async () => {
+    standardScenario();
+    state.header = headerRow({ customer_code: null, customer_name: null });
+    expect((await getAssessment(P, ASSESSMENT_ID)).customerMissing).toBe(true);
+    onSql(/FROM fc_customers WHERE customer_code = @code/, (inputs) => (inputs.code === 'C042' ? [{ customer_code: 'C042', customer_name: 'Beta Pte Ltd' }] : []));
+    expect(await code(save({ customerCode: 'NOPE' }))).toBe('INVALID');
+    expect(db.begins).toBe(0);
+    await save({ customerCode: 'C042' });
+    expect(update().inputs).toMatchObject({ customer_code: 'C042', customer_name: 'Beta Pte Ltd' });
+    expect(audit.patch).toHaveBeenCalledWith(actor, 'vehicle-checks', 'fc_damage_assessments', ASSESSMENT_ID,
+      { customer_code: 'C042' }, expect.anything(), { customer_code: '' }, expect.stringContaining('customer_code'));
+  });
+
+  it('#7: without a customer code in the body the stored customer is kept', async () => {
+    standardScenario();
+    state.header = headerRow();
+    await save();
+    expect(update().inputs).toMatchObject({ customer_code: 'C001', customer_name: 'Acme Pte Ltd' });
+  });
+
+  it('#11: reopen moves NO_CHARGE → DRAFT (audited); other statuses are refused', async () => {
+    standardScenario();
+    state.header = headerRow({ status: 'NO_CHARGE' });
+    await reopenAssessment(P, ASSESSMENT_ID, RV, actor);
+    expect(callsMatching(/UPDATE fc_damage_assessments SET status = 'DRAFT'/)[0]).toMatchObject({ tx: true });
+    expect(audit.action).toHaveBeenCalledWith(actor, expect.objectContaining({ summary: expect.stringContaining('Reopened') }));
+    state.header = headerRow({ status: 'DRAFT' });
+    expect(await code(reopenAssessment(P, ASSESSMENT_ID, RV, actor))).toBe('BAD_STATUS');
   });
 });

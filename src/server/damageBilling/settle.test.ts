@@ -37,7 +37,7 @@ const view = (over: Record<string, unknown> = {}) => ({
   id: ASSESSMENT_ID, ref: 'DMG-2026-00007', status: 'READY', rowVersion: RV, vehicleNumber: 'SGX1234A', agreementNo: 'AG-1',
   customerName: 'Acme Pte Ltd', customerCode: 'C001', subtotal: 200, gstRate: 0.09, gstAmount: 18, total: 218, canSign: true,
   suggestedStatus: 'Pending Repair', lines: [line],
-  recomputed: { lines: [{ ...line, approved: false, manual: false, lineKey: 'DENT' }], outOfDate: false },
+  recomputed: { lines: [{ ...line, approved: false, manual: false, lineKey: 'DENT' }], outOfDate: false, coarseMarkIds: [] },
   inputs: { vehicle: { model: 'Corolla' }, checkOutAt: null, capturedAt: null, diagramType: 'CAR', readings: { out: null, in: {} }, marks: [], photos: [] },
   ...over,
 });
@@ -52,7 +52,7 @@ beforeEach(() => {
   onSql(/FROM fc_damage_assessments a/, () => [header]);
   onSql(/FROM fc_damage_assessment_lines WHERE assessment_id/, [{ id: 'l1', kind: 'DENT', label: 'Dent', mark_ids: '[]', panel_ids: '[]', quantity: 1, amount: 200, raised: 0, sort: 0 }]);
   onSql(/SELECT COUNT\(\*\) AS cnt FROM fc_customer_charges/, [{ cnt: 3 }]);
-  onSql(/FROM vehicles WHERE vehicle_number/, [{ id: 'veh-1' }]);
+  onSql(/FROM vehicles WHERE/, [{ id: 'veh-1' }]);
   onSql(/FROM fc_customer_charges WITH \(UPDLOCK/, () => (charge ? [charge] : []));
   m.view.mockResolvedValue(view());
   m.store.mockResolvedValue(PDF_URL);
@@ -97,7 +97,7 @@ describe('sendSettlement', () => {
     const upd = callsMatching(/SET status = 'SENT'/)[0];
     expect(upd.tx).toBe(true);
     expect(upd.inputs).toMatchObject({ sent_to: 'ops@acme.sg, fin@acme.sg', charge_id: ins.inputs.id });
-    expect(db.commits).toBe(1);
+    expect(db.commits).toBe(2); // the send claim, then SENT + charge
     expect(m.audit).toHaveBeenCalledWith(actor, expect.objectContaining({ module: 'customer-charges', action: 'CREATE' }));
   });
 
@@ -156,7 +156,7 @@ describe('sendSettlement', () => {
     await sendSettlement(P, ASSESSMENT_ID, SEND, actor);
     expect(n).toBe(2);
     expect(db.rollbacks).toBe(1);
-    expect(db.commits).toBe(1);
+    expect(db.commits).toBe(2); // claim + the retried record
   });
 });
 
@@ -179,19 +179,29 @@ describe('recordOutcome', () => {
     expect(m.audit).toHaveBeenCalledWith(actor, expect.objectContaining({ module: 'customer-charges', oldValue: status, newValue: 'WAIVED' }));
   });
 
-  it('WAIVED leaves a PAID charge alone', async () => {
-    charge = { status: 'PAID', description: null, amount: 200, customer_code: 'C001' };
-    await recordOutcome(P, ASSESSMENT_ID, { rowVersion: RV, outcome: 'WAIVED', note: 'x' }, actor);
+  it.each([
+    ['WAIVED', 'PAID'], ['DISPUTED', 'PAID'], ['DISPUTED', 'WAIVED'], ['WAIVED', 'VOID'],
+  ])('#3: %s with a %s charge fails CHARGE_STATE (409) — nothing changes', async (outcome, status) => {
+    charge = { status, description: null, amount: 200, customer_code: 'C001' };
+    const err = await recordOutcome(P, ASSESSMENT_ID, { rowVersion: RV, outcome: outcome as 'WAIVED', note: 'x' }, actor).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'CHARGE_STATE', status: 409 });
     expect(callsMatching(/UPDATE fc_customer_charges/)).toHaveLength(0);
+    expect(callsMatching(/UPDATE fc_damage_assessments SET status = @status/)).toHaveLength(0);
+    expect(db.rollbacks).toBe(1);
   });
 
-  it('DISPUTED disputes only a SENT charge', async () => {
-    charge = { status: 'DRAFT', description: null, amount: 200, customer_code: 'C001' };
-    await recordOutcome(P, ASSESSMENT_ID, { rowVersion: RV, outcome: 'DISPUTED', note: 'Was there before' }, actor);
-    expect(callsMatching(/UPDATE fc_customer_charges/)).toHaveLength(0);
-    charge = { status: 'SENT', description: null, amount: 200, customer_code: 'C001' };
+  it.each(['DRAFT', 'SENT'])('#3: DISPUTED disputes a %s charge (a DRAFT must not stay sendable)', async (status) => {
+    charge = { status, description: null, amount: 200, customer_code: 'C001' };
     await recordOutcome(P, ASSESSMENT_ID, { rowVersion: RV, outcome: 'DISPUTED', note: 'Was there before' }, actor);
     expect(callsMatching(/SET status = 'DISPUTED'/)[0].inputs.description).toBe('Dispute: Was there before (DMG-2026-00007)');
+    expect(m.audit).toHaveBeenCalledWith(actor, expect.objectContaining({ module: 'customer-charges', oldValue: status, newValue: 'DISPUTED' }));
+  });
+
+  it.each([['DISPUTED', 'DISPUTED'], ['WAIVED', 'WAIVED']])('#3: %s with a charge already %s records the outcome, charge untouched', async (outcome, status) => {
+    charge = { status, description: null, amount: 200, customer_code: 'C001' };
+    await recordOutcome(P, ASSESSMENT_ID, { rowVersion: RV, outcome: outcome as 'WAIVED', note: 'x' }, actor);
+    expect(callsMatching(/UPDATE fc_customer_charges/)).toHaveLength(0);
+    expect(callsMatching(/UPDATE fc_damage_assessments SET status = @status/)[0].inputs.status).toBe(outcome);
   });
 
   it.each([
@@ -200,5 +210,77 @@ describe('recordOutcome', () => {
     header = headerRow({ status, charge_id: 'c-1' });
     expect(await code(recordOutcome(P, ASSESSMENT_ID, { rowVersion: rv, outcome: 'ACCEPTED', note: '' }, actor))).toBe(expected);
     expect(db.rollbacks).toBe(1);
+  });
+});
+
+describe('M5 review fixes — sign / send', () => {
+  const mailOrder = () => m.mail.mock.invocationCallOrder[0];
+
+  it('#1: sign and send refuse while a broad mark has no panel (COARSE_MARKS_UNASSIGNED)', async () => {
+    m.view.mockResolvedValue(view({ recomputed: { ...view().recomputed, coarseMarkIds: ['m9'] }, canSign: false }));
+    expect(await code(signAssessment(P, ASSESSMENT_ID, RV, actor))).toBe('COARSE_MARKS_UNASSIGNED');
+    expect(m.store).not.toHaveBeenCalled();
+    expect(await code(sendSettlement(P, ASSESSMENT_ID, SEND, actor))).toBe('COARSE_MARKS_UNASSIGNED');
+    expect(m.mail).not.toHaveBeenCalled();
+  });
+
+  it('#6: claims the send under UPDLOCK before emailing, then stamps mailed_at', async () => {
+    const order: string[] = [];
+    onSql(/SET send_claimed_at = GETDATE\(\)/, () => { order.push('claim'); return []; });
+    onSql(/SET mailed_at = GETDATE\(\)/, () => { order.push('mailed'); return []; });
+    m.mail.mockImplementation(async () => { order.push('mail'); return { messageId: 'x', accepted: [], rejected: [] }; });
+    await sendSettlement(P, ASSESSMENT_ID, SEND, actor);
+    expect(order).toEqual(['claim', 'mail', 'mailed']);
+    const claim = callsMatching(/SET send_claimed_at = GETDATE\(\)/)[0];
+    expect(claim).toMatchObject({ tx: true, inputs: { id: ASSESSMENT_ID, user_id: 7 } });
+    expect(callsMatching(/FROM fc_damage_assessments a WITH \(UPDLOCK, HOLDLOCK\)/).length).toBeGreaterThanOrEqual(1);
+    expect(mailOrder()).toBeGreaterThan(0);
+  });
+
+  it('#6: a concurrent second send → SEND_IN_PROGRESS, no email', async () => {
+    header = headerRow({ send_claimed_at: new Date(), send_claimed_by: 8, send_claim_active: 1, mailed_at: null });
+    expect(await code(sendSettlement(P, ASSESSMENT_ID, SEND, actor))).toBe('SEND_IN_PROGRESS');
+    expect(m.mail).not.toHaveBeenCalled();
+    expect(callsMatching(/INSERT INTO fc_customer_charges/)).toHaveLength(0);
+  });
+
+  it('#6: a retry after SEND_NOT_RECORDED does not re-email when the email went — it completes the commit (old rowVersion accepted)', async () => {
+    header = headerRow({ row_version: '0x00000000000007D9', send_claimed_at: new Date(), send_claimed_by: 7, send_claim_active: 1, mailed_at: new Date() });
+    await sendSettlement(P, ASSESSMENT_ID, SEND, actor);
+    expect(m.mail).not.toHaveBeenCalled();
+    expect(callsMatching(/SET send_claimed_at = GETDATE\(\)/)).toHaveLength(0);
+    expect(callsMatching(/INSERT INTO fc_customer_charges/)).toHaveLength(1);
+    expect(callsMatching(/SET status = 'SENT'/)).toHaveLength(1);
+  });
+
+  it('#6: a stale claim (10 min, never mailed) is taken over and the email goes', async () => {
+    header = headerRow({ send_claimed_at: new Date(0), send_claimed_by: 8, send_claim_active: 0, mailed_at: null });
+    await sendSettlement(P, ASSESSMENT_ID, SEND, actor);
+    expect(callsMatching(/SET send_claimed_at = GETDATE\(\)/)).toHaveLength(1);
+    expect(m.mail).toHaveBeenCalledTimes(1);
+  });
+
+  it('#6: an email failure releases the claim (only our own, only if not mailed)', async () => {
+    m.mail.mockRejectedValue(new Error('SMTP down'));
+    await expect(sendSettlement(P, ASSESSMENT_ID, SEND, actor)).rejects.toThrow('SMTP down');
+    const release = callsMatching(/SET send_claimed_at = NULL, send_claimed_by = NULL/)[0];
+    expect(release.inputs).toMatchObject({ id: ASSESSMENT_ID, user_id: 7 });
+    expect(release.sql).toContain('mailed_at IS NULL');
+  });
+
+  it('#6: sign refuses while a send is claimed', async () => {
+    header = headerRow({ send_claimed_at: new Date(), send_claimed_by: 8, send_claim_active: 1 });
+    expect(await code(signAssessment(P, ASSESSMENT_ID, RV, actor))).toBe('SEND_IN_PROGRESS');
+    expect(m.store).not.toHaveBeenCalled();
+  });
+});
+
+describe('M5 #10: the charge vehicle link normalises the plate on both sides', () => {
+  it('matches vehicles.vehicle_number with spaces / case removed', async () => {
+    header = headerRow({ vehicle_number: 'sgx 1234a' });
+    await sendSettlement(P, ASSESSMENT_ID, SEND, actor);
+    const q = callsMatching(/FROM vehicles WHERE/)[0];
+    expect(q.sql).toContain("UPPER(REPLACE(vehicle_number, ' ', ''))");
+    expect(q.inputs.plate).toBe('SGX1234A');
   });
 });

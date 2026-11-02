@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyAdjustments, canSign, EMPTY_OPTIONS, hasUnapprovedRaise, lineKeyOf, statusAfterSave, totalsOf,
+  applyAdjustments, canSign, DEFAULT_PRICE_NEEDED_MANAGER_THRESHOLD, EMPTY_OPTIONS, hasUnapprovedRaise, lineKeyOf, statusAfterSave, totalsOf,
   type AssessmentOptions,
 } from './adjustments';
+import { DEFAULT_RATES } from './defaultRates';
+import { priceAssessment } from './engine';
 import { saveAssessmentSchema } from './assessmentSchemas';
 import type { EngineLine } from './engine';
 
@@ -141,5 +143,75 @@ describe('saveAssessmentSchema', () => {
     expect(saveAssessmentSchema.safeParse({ ...base, lineEdits: [{ lineKey: 'FUEL', amount: -1 }] }).success).toBe(false);
     expect(saveAssessmentSchema.safeParse({ ...base, extra: 1 }).success).toBe(false);
     expect(saveAssessmentSchema.safeParse({ ...base, panelOverrides: { m1: 'Bonnet; DROP' } }).success).toBe(false);
+  });
+});
+
+describe('M5 review fixes', () => {
+  it('D2: pricing a "price needed" line above the threshold is a raise (needs a reason + manager); at or below is not', () => {
+    const at = applyAdjustments([CLEANING_NULL], opts({ lineEdits: [{ lineKey: 'CLEANING', amount: 300 }] }), 300);
+    expect(at.issues).toEqual([]);
+    expect(at.lines[0]).toMatchObject({ amount: 300, raised: false });
+    expect(applyAdjustments([CLEANING_NULL], opts({ lineEdits: [{ lineKey: 'CLEANING', amount: 300.01 }] }), 300).issues).toHaveLength(1);
+    const above = applyAdjustments([CLEANING_NULL], opts({ lineEdits: [{ lineKey: 'CLEANING', amount: 450, reason: 'heavy soiling' }] }), 300);
+    expect(above.lines[0]).toMatchObject({ amount: 450, engineAmount: null, raised: true, approved: false });
+    expect(hasUnapprovedRaise(above.lines)).toBe(true);
+    const approved = applyAdjustments([CLEANING_NULL], opts({
+      lineEdits: [{ lineKey: 'CLEANING', amount: 450, reason: 'heavy soiling' }], approvedRaises: { CLEANING: 450 },
+    }), 300);
+    expect(approved.lines[0]).toMatchObject({ raised: true, approved: true });
+  });
+
+  it('D2: the threshold defaults to $300', () => {
+    expect(DEFAULT_PRICE_NEEDED_MANAGER_THRESHOLD).toBe(300);
+    expect(applyAdjustments([CLEANING_NULL], opts({ lineEdits: [{ lineKey: 'CLEANING', amount: 301, reason: 'x' }] })).lines[0].raised).toBe(true);
+  });
+
+  it('#5: missing-item lines key by their rate code, so renaming the rate label keeps edits, removals and approvals', () => {
+    const rates = DEFAULT_RATES.map((r) => (r.code === 'KEY_REMOTE_SET' ? { ...r, rate: 80 } : r));
+    const run = (label: string) => priceAssessment({
+      marks: [], diagramType: 'CAR', compare: { fuelShortfallEighths: null, evDropPct: null, kmDriven: null, energy: 'FUEL' },
+      checklist: { cleanliness: null, missingItems: ['remoteKeySet', 'spareTyre'], warningLights: false },
+      rates: rates.map((r) => (r.code === 'KEY_REMOTE_SET' ? { ...r, label } : r)),
+      priceTable: 'ASIAN', mileageAllowanceKm: null, panelBeatingPanelIds: [],
+    }).lines;
+    const before = run('Remote key set');
+    const after = run('Remote / smart key (renamed)');
+    expect(before.map(lineKeyOf)).toEqual(['KEYS:KEY_REMOTE_SET', 'ACCESSORY:ACC_SPARE_TYRE']);
+    expect(after.map(lineKeyOf)).toEqual(before.map(lineKeyOf));
+    const o = opts({
+      lineEdits: [{ lineKey: 'KEYS:KEY_REMOTE_SET', amount: 120, reason: 'two fobs' }],
+      removedLines: [{ lineKey: 'ACCESSORY:ACC_SPARE_TYRE', reason: 'found in boot' }],
+      approvedRaises: { 'KEYS:KEY_REMOTE_SET': 120 },
+    });
+    const r = applyAdjustments(after, o);
+    expect(r.droppedKeys).toEqual([]);
+    expect(r.lines).toHaveLength(1);
+    expect(r.lines[0]).toMatchObject({ label: 'Missing: Remote / smart key (renamed)', amount: 120, raised: true, approved: true });
+    expect(r.removed.map((l) => l.lineKey)).toEqual(['ACCESSORY:ACC_SPARE_TYRE']);
+  });
+
+  it('#5: lines without a code keep the old keys (marks, then label)', () => {
+    expect(lineKeyOf(line({ kind: 'MANUAL', label: 'Missing item: torch', markIds: [], code: undefined }))).toBe('MANUAL:Missing item: torch');
+    expect(lineKeyOf(line({ kind: 'WORKSHOP_QUOTE', markIds: ['b', 'a'] }))).toBe('WORKSHOP_QUOTE:a,b');
+  });
+
+  it('#1: canSign is false while coarse marks have no panel', () => {
+    const priced = [{ amount: 1, raised: false, approved: false }];
+    expect(canSign('READY', priced, ['m9'])).toBe(false);
+    expect(canSign('READY', priced, [])).toBe(true);
+  });
+
+  it('#4: stickerPanels is part of the save body (0–99, nullable, default null)', () => {
+    const base = { rowVersion: '0x00000000000007D1', priceTable: 'ASIAN', mileageAllowanceKm: null };
+    expect(saveAssessmentSchema.parse(base).stickerPanels).toBeNull();
+    expect(saveAssessmentSchema.parse({ ...base, stickerPanels: 7 }).stickerPanels).toBe(7);
+    expect(saveAssessmentSchema.safeParse({ ...base, stickerPanels: -1 }).success).toBe(false);
+    expect(saveAssessmentSchema.safeParse({ ...base, stickerPanels: 1.5 }).success).toBe(false);
+  });
+
+  it('#7: the save body may carry a customer code (validated shape)', () => {
+    const base = { rowVersion: '0x00000000000007D1', priceTable: 'ASIAN', mileageAllowanceKm: null };
+    expect(saveAssessmentSchema.parse({ ...base, customerCode: ' C001 ' }).customerCode).toBe('C001');
+    expect(saveAssessmentSchema.safeParse({ ...base, customerCode: "C1'; DROP" }).success).toBe(false);
   });
 });

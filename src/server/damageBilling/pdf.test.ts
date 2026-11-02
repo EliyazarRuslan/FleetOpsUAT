@@ -2,7 +2,7 @@ import { inflateSync } from 'node:zlib';
 import sharp from 'sharp';
 import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
-import { buildSettlementLayout, MAX_PDF_PHOTOS, type SettlementPdfInput } from './pdfLayout';
+import { buildSettlementLayout, MAX_PDF_MARK_PHOTOS, MAX_PDF_PHOTOS, MAX_PDF_WALKAROUND_PHOTOS, selectPdfPhotos, type SettlementPdfInput } from './pdfLayout';
 import { renderSettlementPdf } from './pdf';
 
 vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -79,6 +79,27 @@ describe('buildSettlementLayout', () => {
     }));
     expect(l.photos).toHaveLength(MAX_PDF_PHOTOS);
     expect(l.readings[1]).toEqual(['Battery', '90%', '40%', '-50%']);
+  });
+});
+
+describe('M5 #8: photo slots', () => {
+  const mark = (i: number) => ({ id: `m${i}`, markId: 'm1', kind: 'MARK', angle: null, url: `/uploads/m/${i}.jpg`, takenAt: null });
+  const walk = (i: number) => ({ id: `w${i}`, markId: null, kind: 'WALKAROUND', angle: 'FRONT', url: `/uploads/w/${i}.jpg`, takenAt: null });
+
+  it('reserves walk-around slots: 30 mark + 10 walk-around photos → 16 + 8 within the 24 cap', () => {
+    expect([MAX_PDF_MARK_PHOTOS, MAX_PDF_WALKAROUND_PHOTOS, MAX_PDF_PHOTOS]).toEqual([16, 8, 24]);
+    const out = selectPdfPhotos([...Array.from({ length: 30 }, (_, i) => mark(i)), ...Array.from({ length: 10 }, (_, i) => walk(i))]);
+    expect(out.filter((p) => p.kind === 'WALKAROUND')).toHaveLength(8);
+    expect(out.filter((p) => p.kind === 'MARK')).toHaveLength(16);
+    const l = buildSettlementLayout(input({ photos: [...Array.from({ length: 30 }, (_, i) => mark(i)), walk(0)] }));
+    expect(l.photos.at(-1)!.caption).toContain('Walk-around');
+  });
+
+  it('unused slots go to the other kind (few marks → more walk-around, and the reverse)', () => {
+    const fewMarks = selectPdfPhotos([mark(0), mark(1), ...Array.from({ length: 30 }, (_, i) => walk(i))]);
+    expect([fewMarks.filter((p) => p.kind === 'MARK').length, fewMarks.length]).toEqual([2, 24]);
+    const fewWalks = selectPdfPhotos([...Array.from({ length: 30 }, (_, i) => mark(i)), walk(0)]);
+    expect([fewWalks.filter((p) => p.kind === 'MARK').length, fewWalks.length]).toEqual([23, 24]);
   });
 });
 

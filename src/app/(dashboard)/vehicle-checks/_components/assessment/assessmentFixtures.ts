@@ -22,7 +22,7 @@ export const VIEW: AssessmentView = {
   id: ASSESSMENT_ID, ref: 'DMG-2026-00012', conditionId: CONDITION_ID, vehicleNumber: 'SNB4821K', agreementNo: 'CBVL2512002',
   customerName: 'Acme Logistics', priceTable: 'ASIAN', mileageAllowanceKm: null, status: 'DRAFT',
   subtotal: 330, gstRate: 0.09, gstAmount: 29.7, total: 359.7, needsManager: false, rowVersion: ROW_VERSION,
-  options: { panelBeatingPanelIds: [], panelOverrides: {}, lineEdits: [], manualLines: [], removedLines: [], managerNote: null },
+  options: { panelBeatingPanelIds: [], panelOverrides: {}, lineEdits: [], manualLines: [], removedLines: [], managerNote: null, stickerPanels: null },
   recomputed: {
     lines: LINES, removed: [], coarseMarkIds: ['m3'],
     totals: { subtotal: 330, gst: 29.7, total: 359.7, priceNeeded: true }, outOfDate: false,
@@ -31,7 +31,7 @@ export const VIEW: AssessmentView = {
   canSign: false,
   customerCode: 'C001', signedBy: null, signedByName: null, signedAt: null, pdfReady: false, sentTo: [], sentAt: null,
   chargeId: null, charge: null, outcomeNote: null, suggestedStatus: 'Pending Repair', confirmedStatus: null,
-  workshopJobId: null, defaultRecipients: ['ops@acme.sg'],
+  workshopJobId: null, defaultRecipients: ['ops@acme.sg'], customerMissing: false, priceNeededManagerThreshold: 300,
   inputs: {
     diagramType: 'CAR',
     marks: [

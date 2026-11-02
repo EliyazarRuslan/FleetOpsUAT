@@ -32,12 +32,14 @@ const STATUS_HINT: Partial<Record<AssessmentView['status'], string>> = {
   PENDING_MANAGER: 'Waiting for a manager to approve the raise.',
   READY: 'Ready to sign.',
   SENT: 'Sent to the customer — record their answer.',
-  NO_CHARGE: 'Nothing billable — closed as no charge.',
+  NO_CHARGE: 'Nothing billable — closed as no charge. Reopen it to add a manual charge or a mileage allowance.',
 };
 
 function statusHint(view: AssessmentView, dirty: boolean): string {
   if (dirty) return 'Unsaved changes';
+  if (view.sendClaimActive) return 'Sending to the customer…';
   if (isSigned(view)) return 'Signed — ready to send.';
+  if (view.status === 'NO_CHARGE') return STATUS_HINT.NO_CHARGE ?? '';
   if (!view.editable) return `This assessment is ${view.status.toLowerCase().replace('_', ' ')} and can no longer be edited.`;
   return STATUS_HINT[view.status] ?? '';
 }
@@ -59,6 +61,16 @@ export default function AssessmentFooter({ view, editor, can, onReload }: Assess
           <ManagerActions view={view} actions={actions} dirty={editor.dirty} onError={onError} onDone={(m) => toast.success(m)} />
         )}
         {can.assess && view.editable && <EditorActions view={view} editor={editor} actions={actions} onError={onError} />}
+        {can.assess && view.status === 'NO_CHARGE' && (
+          <Button
+            variant="command"
+            size="sm"
+            loading={actions.reopen.isPending}
+            onClick={() => actions.reopen.mutate(view.rowVersion, { onSuccess: () => toast.success('Reopened as a draft'), onError })}
+          >
+            Reopen
+          </Button>
+        )}
         {(can.assess || can.send) && <SettleActions view={view} canSend={can.send} dirty={editor.dirty} onError={onError} />}
         {can.outcome && view.status === 'SENT' && <OutcomeActions view={view} onError={onError} />}
       </div>

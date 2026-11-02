@@ -64,6 +64,8 @@ export interface EngineLine {
   quantity: number;
   unitRate: number | null;
   amount: number | null;
+  /** Stable rate code behind a missing key / accessory line (its label follows the editable rate label). */
+  code?: string;
 }
 
 export interface EngineResult {
@@ -265,7 +267,8 @@ function checklistLines(c: EngineChecklist, rate: RateLookup): Priced[] {
       continue;
     }
     const { row, cents } = rate(known);
-    out.push(priced(itemKind(known), `Missing: ${row?.label ?? item}`, 1, cents));
+    const p = priced(itemKind(known), `Missing: ${row?.label ?? item}`, 1, cents);
+    out.push({ ...p, line: { ...p.line, code: known } });
   }
   if (c.warningLights) out.push(priced('WARNING_LIGHTS', 'Warning lights on', 1, rate(RATE_CODES.warningLights).cents));
   return out;

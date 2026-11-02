@@ -57,7 +57,9 @@ export default function AssessmentLines({ view, preview, dispatch, readOnly }: A
         <div key={g.id} className="flex flex-col">
           <h4 className="text-xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500">{g.title}</h4>
           <ul className="flex flex-col">
-            {g.lines.map((l) => <LineRow key={l.lineKey} line={l} numbers={numbers} readOnly={readOnly} dispatch={dispatch} />)}
+            {g.lines.map((l) => (
+              <LineRow key={l.lineKey} line={l} numbers={numbers} readOnly={readOnly} dispatch={dispatch} priceNeededThreshold={view.priceNeededManagerThreshold} />
+            ))}
           </ul>
         </div>
       ))}

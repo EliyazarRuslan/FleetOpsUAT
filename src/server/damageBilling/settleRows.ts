@@ -3,6 +3,7 @@
 // master id for the charge's vehicle link. Parameterised; read-only.
 import { sql } from '@/lib/db';
 import { validEmail } from '@/server/vehicleCondition/prefill';
+import { normalizePlate, PLATE_NORM_SQL } from '@/server/vehicleCondition/rows';
 import { rows, strOrNull } from '@/server/vendorPortal/sqlRows';
 import type { Exec } from './txn';
 
@@ -33,9 +34,9 @@ export async function defaultRecipients(exec: Exec, voucherId: number, customerC
   return [...new Set(emails)];
 }
 
-/** vehicles.id for the plate (the charge's vehicle link), or null. */
+/** vehicles.id for the plate (the charge's vehicle link), or null. Both sides normalised (spaces, case). */
 export async function vehicleIdOf(exec: Exec, plate: string): Promise<string | null> {
-  const r = rows(await exec().input('plate', sql.NVarChar(50), plate)
-    .query('SELECT TOP 1 id FROM vehicles WHERE vehicle_number = @plate'))[0];
+  const r = rows(await exec().input('plate', sql.NVarChar(50), normalizePlate(plate))
+    .query(`SELECT TOP 1 id FROM vehicles WHERE ${PLATE_NORM_SQL('vehicle_number')} = @plate`))[0];
   return strOrNull(r?.id);
 }

@@ -53,7 +53,7 @@ describe('confirmVehicleStatus', () => {
     expect(m.rowId).toHaveBeenCalledWith('SGX1234A');
     expect(m.patch).toHaveBeenCalledWith(user, 12, { status: 'Pending Repair' });
     const upd = callsMatching(/SET confirmed_status = @value/)[0];
-    expect(upd.tx).toBe(true);
+    expect(callsMatching(/SET updated_at = GETDATE\(\)\s+OUTPUT/)[0].tx).toBe(true); // claimed under the row lock first
     expect(upd.inputs.value).toBe('Pending Repair');
     expect(m.audit).toHaveBeenCalledWith(user, expect.objectContaining({ fieldName: 'confirmed_status', newValue: 'Pending Repair' }));
   });
@@ -98,5 +98,48 @@ describe('startWorkshopJob', () => {
     m.assign.mockRejectedValue(new ReleaseError('Workshop vendor not found', 404));
     const out = await startWorkshopJob(P, ASSESSMENT_ID, { rowVersion: RV, workshopName: 'A', vendorId: 'v2' }, user);
     expect(out).toMatchObject({ workshopJobId: 'w1', vendor: { ok: false, error: 'Workshop vendor not found' } });
+  });
+});
+
+describe('M5 #9: claim the row version before acting', () => {
+  const lockedRv = (rv: string) => onSql(/FROM fc_damage_assessments a WITH \(UPDLOCK, HOLDLOCK\)/, () => [{ ...header, row_version: rv }]);
+
+  it('a version that moved by the time of the lock → CONFLICT and no workshop job is created', async () => {
+    lockedRv('0x00000000000007D2');
+    expect(await code(startWorkshopJob(P, ASSESSMENT_ID, { rowVersion: RV, workshopName: 'A' }, user))).toBe('CONFLICT');
+    expect(m.checkIn).not.toHaveBeenCalled();
+  });
+
+  it('a version that moved by the time of the lock → CONFLICT and the availability status is not changed', async () => {
+    lockedRv('0x00000000000007D2');
+    expect(await code(confirmVehicleStatus(P, ASSESSMENT_ID, { rowVersion: RV, status: 'Available' }, user))).toBe('CONFLICT');
+    expect(m.patch).not.toHaveBeenCalled();
+  });
+
+  it('the claim (bumping row_version under the lock) happens before the job is created', async () => {
+    const order: string[] = [];
+    onSql(/SET updated_at = GETDATE\(\)\s+OUTPUT/, () => { order.push('claim'); return [{ row_version: '0x00000000000007D5' }]; });
+    m.checkIn.mockImplementation(async () => { order.push('job'); return { kind: 'CREATED', job: { id: 'w1' } }; });
+    await startWorkshopJob(P, ASSESSMENT_ID, { rowVersion: RV, workshopName: 'A' }, user);
+    expect(order).toEqual(['claim', 'job']);
+    expect(callsMatching(/SET updated_at = GETDATE\(\)\s+OUTPUT/)[0].tx).toBe(true);
+  });
+
+  it('a second start racing the first loses at the claim (the claim moved the version)', async () => {
+    let locks = 0;
+    onSql(/FROM fc_damage_assessments a WITH \(UPDLOCK, HOLDLOCK\)/, () => [{ ...header, row_version: ++locks === 1 ? RV : '0x00000000000007D5' }]);
+    await startWorkshopJob(P, ASSESSMENT_ID, { rowVersion: RV, workshopName: 'A' }, user);
+    expect(await code(startWorkshopJob(P, ASSESSMENT_ID, { rowVersion: RV, workshopName: 'A' }, user))).toBe('CONFLICT');
+    expect(m.checkIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('if storing the job id fails after the job was created, the job id is still returned, audited and logged', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onSql(/SET workshop_job_id = @value/, new Error('connection reset'));
+    const out = await startWorkshopJob(P, ASSESSMENT_ID, { rowVersion: RV, workshopName: 'A' }, user);
+    expect(out.workshopJobId).toBe('w1');
+    expect(m.audit).toHaveBeenCalledWith(user, expect.objectContaining({ fieldName: 'workshop_job_id', newValue: 'w1' }));
+    expect(String(err.mock.calls[0][0])).toContain('w1');
+    err.mockRestore();
   });
 });

@@ -9,7 +9,8 @@ import sharp from 'sharp';
 import { putUpload, readUploadByAppUrl } from '@/server/sharepoint/store';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { renderSettlementPdf } from './pdf';
-import { buildSettlementLayout, type SettlementPdfInput } from './pdfLayout';
+import type { EvidencePhoto } from './inputs';
+import { buildSettlementLayout, selectPdfPhotos, type SettlementPdfInput } from './pdfLayout';
 
 export const SETTLEMENT_BUCKET = 'damage-settlements';
 
@@ -27,14 +28,36 @@ export interface SettlementPdfDeps {
   read: (url: string) => Promise<Buffer | null>;
 }
 
-/** Phone photos are large: re-encode for print (≤1200 px, JPEG) so 24 of them stay well under the 10 MB mail cap. */
-async function printable(bytes: Buffer | null): Promise<Buffer | null> {
+/**
+ * Phone photos are large: re-encode for print (≤1200 px, JPEG) so 24 of them
+ * stay well under the 10 MB mail cap. A photo sharp cannot shrink is skipped
+ * (null) — never embedded at its original, unbounded size.
+ */
+export async function printable(bytes: Buffer | null): Promise<Buffer | null> {
   if (!bytes) return null;
   try {
     return await sharp(bytes).rotate().resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 72 }).toBuffer();
-  } catch {
-    return bytes; // not decodable here — the renderer tries it once more and skips it
+  } catch (error) {
+    console.error('[damage-settlement-pdf] photo could not be re-encoded — skipped:', error);
+    return null;
   }
+}
+
+/**
+ * Load the selected evidence photos in parallel and keep only the ones that
+ * loaded, in order — the layout is built from these, so photo numbers and the
+ * line refs ("Photo 3") match what is printed.
+ */
+export async function loadEvidencePhotos(
+  photos: readonly EvidencePhoto[], loadPhoto: SettlementPdfDeps['loadPhoto'],
+): Promise<{ photos: EvidencePhoto[]; bytes: Buffer[] }> {
+  const selected = selectPdfPhotos(photos);
+  const loaded = await Promise.all(selected.map((p) => loadPhoto(p.url).catch((error: unknown) => {
+    console.error('[damage-settlement-pdf] photo could not be loaded:', error);
+    return null;
+  })));
+  const kept = selected.flatMap((p, i) => (loaded[i] ? [{ photo: p, bytes: loaded[i]! }] : []));
+  return { photos: kept.map((k) => k.photo), bytes: kept.map((k) => k.bytes) };
 }
 
 const defaultDeps: SettlementPdfDeps = {
@@ -45,16 +68,13 @@ const defaultDeps: SettlementPdfDeps = {
   read: async (url) => (await readUploadByAppUrl(url))?.buffer ?? null,
 };
 
-/** Render the statement (photos loaded in parallel; missing ones skipped) and store it; returns the app url. */
+/** Render the statement (photos loaded first; missing ones dropped and the rest renumbered) and store it; returns the app url. */
 export async function renderAndStoreSettlement(
   assessmentId: string, input: SettlementPdfInput, deps: SettlementPdfDeps = defaultDeps,
 ): Promise<string> {
-  const layout = buildSettlementLayout(input);
-  const photos = await Promise.all(layout.photos.map((p) => deps.loadPhoto(p.url).catch((error: unknown) => {
-    console.error('[damage-settlement-pdf] photo could not be loaded:', error);
-    return null;
-  })));
-  const bytes = Buffer.from(await renderSettlementPdf(layout, photos));
+  const evidence = await loadEvidencePhotos(input.photos, deps.loadPhoto);
+  const layout = buildSettlementLayout({ ...input, photos: evidence.photos });
+  const bytes = Buffer.from(await renderSettlementPdf(layout, evidence.bytes));
   const url = await deps.store(`${SETTLEMENT_BUCKET}/${assessmentId}/${randomUUID()}.pdf`, bytes, input.vehicleNumber);
   if (!isSettlementPdfUrl(url, assessmentId)) throw new Error(`[damage-settlement-pdf] unexpected stored url ${url}`);
   return url;

@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toast } from '@/components/ui/Toast';
 import { isSigned } from '@/lib/damageBilling/settlement';
+import { coarseBlockReason } from '../../_lib/assessment/format';
 import { pdfHref, useSettleActions } from '../../_lib/assessment/settle';
 import type { AssessmentView } from '../../_lib/assessment/types';
 import SendSettlementDialog from './SendSettlementDialog';
@@ -17,13 +18,20 @@ interface SettleActionsProps {
   onError: (error: unknown) => void;
 }
 
+/** Pure: may the CCE sign now, and why not (broad marks first, then the general rule). */
+function signStateOf(view: AssessmentView, dirty: boolean): { signable: boolean; title: string | undefined } {
+  const coarse = coarseBlockReason(view);
+  const signable = view.status === 'READY' && view.canSign && coarse === null && !view.recomputed.outOfDate && !dirty;
+  return { signable, title: signable ? undefined : coarse ?? 'Every line priced, saved, and the rate card up to date' };
+}
+
 /** damage:send — sign a READY settlement (typed signature), then email it; "View PDF" once signed. */
 export default function SettleActions({ view, canSend, dirty, onError }: SettleActionsProps) {
   const actions = useSettleActions(view);
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const signed = isSigned(view);
-  const signable = view.status === 'READY' && view.canSign && !view.recomputed.outOfDate && !dirty;
+  const { signable, title: signTitle } = signStateOf(view, dirty);
 
   return (
     <>
@@ -38,7 +46,7 @@ export default function SettleActions({ view, canSend, dirty, onError }: SettleA
           size="sm"
           disabled={!signable || actions.sign.isPending}
           loading={actions.sign.isPending}
-          title={signable ? undefined : 'Every line priced, saved, and the rate card up to date'}
+          title={signTitle}
           onClick={() => setConfirming(true)}
         >
           {signed ? 'Sign again' : 'Sign'}

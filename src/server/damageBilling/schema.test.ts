@@ -92,6 +92,12 @@ describe('DAMAGE_BILLING_DDL', () => {
     expect(l).toContain('ISJSON(panel_ids) = 1');
   });
 
+  it('M5: send claim columns (#6) and the line rate code (#5)', () => {
+    const a = find('CREATE TABLE fc_damage_assessments');
+    for (const col of ['send_claimed_at DATETIME2 NULL', 'send_claimed_by INT NULL', 'mailed_at DATETIME2 NULL']) expect(a).toContain(col);
+    expect(find('CREATE TABLE fc_damage_assessment_lines')).toContain('code VARCHAR(60) NULL');
+  });
+
   it.each([
     ['IX_fc_damage_assessments_status ON', 'fc_damage_assessments (status'],
     ['IX_fc_damage_assessments_vehicle ON', 'fc_damage_assessments (vehicle_number'],

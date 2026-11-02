@@ -3,26 +3,33 @@
 // client's row_version first and runs its DB changes in one transaction under
 // UPDLOCK on the assessment row; every state change is audited.
 //
-// Send order: email first, then ONE transaction (status SENT, sent_to/at, the
-// charge, charge_id). A failed email changes nothing. If the commit fails after
-// the email went out, it is logged loudly and answered SEND_NOT_RECORDED (500):
-// sending again is safe — the charge is guarded on charge_id and created once.
+// Send order (M5 fix #6): CLAIM the send under UPDLOCK (send_claimed_at/by —
+// the assessment is frozen while the claim holds), email, stamp mailed_at,
+// then ONE transaction (status SENT, sent_to/at, the charge, charge_id). Only
+// the claimant emails; a concurrent send gets SEND_IN_PROGRESS. A failed email
+// releases the claim and changes nothing else. If the commit fails after the
+// email went out it is logged loudly and answered SEND_NOT_RECORDED (500):
+// sending again completes the commit WITHOUT re-emailing (mailed_at is set),
+// and the charge is guarded on charge_id and created once. A claim whose
+// email never went is stale after 10 minutes and may be taken over.
 import { sql } from '@/lib/db';
 import { canSign } from '@/lib/damageBilling/adjustments';
 import type { OutcomeInput, SendSettlementInput } from '@/lib/damageBilling/assessmentSchemas';
-import { CHARGE_DISPUTABLE, CHARGE_WAIVABLE, suggestedVehicleStatus } from '@/lib/damageBilling/settlement';
+import { CHARGE_WAIVABLE, OUTCOME_DISPUTABLE, suggestedVehicleStatus } from '@/lib/damageBilling/settlement';
 import { logActionAudit } from '@/server/audit';
 import { insertCharge } from '@/server/customerCharges';
 import { disputeChargeRow, readChargeStatus, waiveChargeRow } from '@/server/customerChargeStatus';
-import { getAssessment, MODULE, readExec, requireSchema, TABLE, type Actor, type AssessmentView, type Pool } from './assessments';
-import { readHeader, readLines, type AssessmentHeader } from './assessmentRows';
+import {
+  assertCoarseAssigned, getAssessment, MODULE, readExec, requireSchema, TABLE, type Actor, type AssessmentView, type Pool,
+} from './assessments';
+import { readHeader, readLines, sameVersion, type AssessmentHeader } from './assessmentRows';
 import { conflict, DamageBillingError } from './errors';
 import { renderAndStoreSettlement, readSettlementPdf } from './settlementPdf';
 import { sendSettlementEmail } from './settleEmail';
 import { vehicleIdOf } from './settleRows';
 import { inDamageTransaction, isUniqueViolation, type Exec } from './txn';
 
-export const sameVersion = (a: string, b: string): boolean => a.toUpperCase() === b.toUpperCase();
+export { sameVersion };
 
 /** Header by id with the client's row_version checked (outside a transaction). */
 export async function currentHeader(pool: Pool, id: string, rowVersion: string): Promise<AssessmentHeader> {
@@ -32,6 +39,9 @@ export async function currentHeader(pool: Pool, id: string, rowVersion: string):
   if (!sameVersion(header.rowVersion, rowVersion)) throw conflict();
   return header;
 }
+
+const sendInProgress = (): DamageBillingError =>
+  new DamageBillingError('SEND_IN_PROGRESS', 'This settlement is already being sent — wait a moment, then reload');
 
 const audit = (actor: Actor, id: string, summary: string, fieldName?: string, oldValue?: string, newValue?: string) =>
   logActionAudit(actor, { action: 'UPDATE', module: MODULE, recordTable: TABLE, recordId: id, summary, fieldName, oldValue, newValue });
@@ -45,9 +55,11 @@ const audit = (actor: Actor, id: string, summary: string, fieldName?: string, ol
  * READY. Signing again (still READY, not sent) replaces the PDF.
  */
 export async function signAssessment(pool: Pool, id: string, rowVersion: string, actor: Actor): Promise<AssessmentView> {
-  await currentHeader(pool, id, rowVersion);
+  const header = await currentHeader(pool, id, rowVersion);
+  if (header.sendClaimActive) throw sendInProgress();
   const view = await getAssessment(pool, id);
   if (view.status !== 'READY') throw new DamageBillingError('BAD_STATUS', `Only a ready assessment can be signed (this one is ${view.status})`);
+  assertCoarseAssigned(view.recomputed.coarseMarkIds, view.inputs.marks);
   if (!view.canSign || !canSign(view.status, view.recomputed.lines)) {
     throw new DamageBillingError('PRICE_NEEDED', 'Price every line and clear any raise waiting for a manager first');
   }
@@ -71,6 +83,7 @@ export async function signAssessment(pool: Pool, id: string, rowVersion: string,
     const locked = await readHeader(exec, id, true);
     if (!locked || !sameVersion(locked.rowVersion, view.rowVersion)) throw conflict();
     if (locked.status !== 'READY') throw new DamageBillingError('BAD_STATUS', `Only a ready assessment can be signed (this one is ${locked.status})`);
+    if (locked.sendClaimActive) throw sendInProgress();
     await exec()
       .input('id', sql.NVarChar(100), id)
       .input('user_id', sql.Int, actor.userId)
@@ -135,29 +148,97 @@ async function recordSentWithRetry(pool: Pool, header: AssessmentHeader, pdfUrl:
   }
 }
 
+type Claim = { mailed: boolean } | { done: true };
+
 /**
- * READY + signed → email the stored PDF to `to` / `cc`, then record SENT with
- * a DRAFT Customer Charge (source DAMAGE, amount = subtotal, tax = GST).
- * MailAttachmentTooLarge and mail failures propagate before anything changes.
+ * Take the send under the row lock. Already SENT → done; email already went
+ * (mailed_at) → complete the commit only; a live claim → SEND_IN_PROGRESS;
+ * else (no claim, or a stale one that never mailed) claim it for this user.
+ */
+async function claimSend(pool: Pool, id: string, pdfUrl: string, actor: Actor): Promise<Claim> {
+  return inDamageTransaction(pool, async (exec) => {
+    const locked = await readHeader(exec, id, true);
+    if (!locked) throw new DamageBillingError('NOT_FOUND', 'Assessment not found');
+    if (locked.status === 'SENT' && locked.chargeId) return { done: true };
+    if (locked.status !== 'READY' || locked.pdfUrl !== pdfUrl) throw conflict();
+    if (locked.mailedAt) return { mailed: true };
+    if (locked.sendClaimActive) throw sendInProgress();
+    await exec()
+      .input('id', sql.NVarChar(100), id)
+      .input('user_id', sql.Int, actor.userId)
+      .query(`
+        UPDATE fc_damage_assessments
+        SET send_claimed_at = GETDATE(), send_claimed_by = @user_id, mailed_at = NULL, updated_at = GETDATE()
+        WHERE id = @id`);
+    return { mailed: false };
+  }, 'send-claim');
+}
+
+/** The email failed: give the claim back (only ours, only while nothing was mailed). Best effort. */
+async function releaseClaim(pool: Pool, id: string, actor: Actor): Promise<void> {
+  await pool.request()
+    .input('id', sql.NVarChar(100), id)
+    .input('user_id', sql.Int, actor.userId)
+    .query(`
+      UPDATE fc_damage_assessments SET send_claimed_at = NULL, send_claimed_by = NULL, updated_at = GETDATE()
+      WHERE id = @id AND send_claimed_by = @user_id AND mailed_at IS NULL`)
+    .catch((error: unknown) => console.error(`[damage-billing] send claim release failed for ${id} (it goes stale in 10 minutes):`, error));
+}
+
+/** Remember that the email went, so no retry ever sends it again. Logged loudly when it cannot be stored. */
+async function markMailed(pool: Pool, id: string, ref: string): Promise<void> {
+  await pool.request()
+    .input('id', sql.NVarChar(100), id)
+    .query('UPDATE fc_damage_assessments SET mailed_at = GETDATE(), updated_at = GETDATE() WHERE id = @id')
+    .catch((error: unknown) => console.error(`[damage-billing] SETTLEMENT ${ref} (${id}) WAS EMAILED but mailed_at was not stored:`, error));
+}
+
+/** Header for a send: the client's version, except a retry whose email already went (the claim stamps moved it). */
+async function sendHeader(pool: Pool, id: string, rowVersion: string): Promise<AssessmentHeader> {
+  await requireSchema(pool);
+  const header = await readHeader(readExec(pool), id);
+  if (!header) throw new DamageBillingError('NOT_FOUND', 'Assessment not found');
+  const completingRetry = header.status === 'READY' && header.mailedAt !== null;
+  if (!completingRetry && !sameVersion(header.rowVersion, rowVersion)) throw conflict();
+  return header;
+}
+
+/**
+ * READY + signed → claim, email the stored PDF to `to` / `cc`, then record
+ * SENT with a DRAFT Customer Charge (source DAMAGE, amount = subtotal, tax =
+ * GST). MailAttachmentTooLarge and mail failures propagate (claim released).
  */
 export async function sendSettlement(pool: Pool, id: string, input: SendSettlementInput, actor: Actor): Promise<AssessmentView> {
-  const header = await currentHeader(pool, id, input.rowVersion);
+  const header = await sendHeader(pool, id, input.rowVersion);
   if (header.status !== 'READY') throw new DamageBillingError('BAD_STATUS', `Only a ready, signed assessment can be sent (this one is ${header.status})`);
   if (!header.signedAt || !header.pdfUrl) throw new DamageBillingError('NOT_SIGNED', 'Sign the settlement before sending it');
-  if (!header.customerCode) throw new DamageBillingError('NO_CUSTOMER', 'No customer is linked to this agreement, so no charge can be raised');
-  const pdf = await readSettlementPdf(id, header.pdfUrl);
-  if (!pdf) throw new DamageBillingError('PDF_MISSING', 'The signed PDF is missing — sign the settlement again');
+  if (!header.customerCode) throw new DamageBillingError('NO_CUSTOMER', 'No customer is linked to this agreement, so no charge can be raised — set the customer on the assessment');
+  if (header.sendClaimActive && !header.mailedAt) throw sendInProgress();
+  const view = await getAssessment(pool, id);
+  assertCoarseAssigned(view.recomputed.coarseMarkIds, view.inputs.marks);
+  const pdf = header.mailedAt ? null : await readSettlementPdf(id, header.pdfUrl);
+  if (!header.mailedAt && !pdf) throw new DamageBillingError('PDF_MISSING', 'The signed PDF is missing — sign the settlement again');
 
-  await sendSettlementEmail({ ref: header.ref, vehicleNumber: header.vehicleNumber, total: header.total }, pdf, input, actor);
-  await audit(actor, id, `Emailed settlement ${header.ref} to ${[...input.to, ...input.cc].join(', ')}`, 'SETTLEMENT_SENT', '',
-    JSON.stringify({ to: input.to, cc: input.cc }));
+  const claim = await claimSend(pool, id, header.pdfUrl, actor);
+  if ('done' in claim) return getAssessment(pool, id);
+  if (!claim.mailed) {
+    try {
+      await sendSettlementEmail({ ref: header.ref, vehicleNumber: header.vehicleNumber, total: header.total }, pdf!, input, actor);
+    } catch (error) {
+      await releaseClaim(pool, id, actor);
+      throw error;
+    }
+    await markMailed(pool, id, header.ref);
+    await audit(actor, id, `Emailed settlement ${header.ref} to ${[...input.to, ...input.cc].join(', ')}`, 'SETTLEMENT_SENT', '',
+      JSON.stringify({ to: input.to, cc: input.cc }));
+  }
 
   let recorded: Recorded;
   try {
     recorded = await recordSentWithRetry(pool, header, header.pdfUrl, input, actor);
   } catch (error) {
     console.error(`[damage-billing] SETTLEMENT ${header.ref} (${id}) WAS EMAILED BUT NOT RECORDED — status and charge unchanged; send again to record it:`, error);
-    throw new DamageBillingError('SEND_NOT_RECORDED', 'The email went out but the charge was not recorded — send it again to finish (the charge is created once)');
+    throw new DamageBillingError('SEND_NOT_RECORDED', 'The email went out but the charge was not recorded — send it again to finish (no second email is sent; the charge is created once)');
   }
   await audit(actor, id, `Sent ${header.ref}: status READY → SENT, charge ${recorded.chargeRef ?? recorded.chargeId}`, 'status', 'READY', 'SENT');
   if (recorded.created) {
@@ -173,22 +254,31 @@ export async function sendSettlement(pool: Pool, id: string, input: SendSettleme
 
 type ChargeChange = { from: string; to: string } | null;
 
-/** WAIVED waives an open charge; DISPUTED disputes it only when SENT (else the note is enough). */
+/**
+ * WAIVED waives the charge (DRAFT / SENT / DISPUTED); DISPUTED disputes it
+ * (DRAFT / SENT — a DRAFT must not stay sendable). A charge already in the
+ * target status is left as it is; any other status (e.g. PAID, or WAIVED for
+ * a dispute) cannot follow the outcome → CHARGE_STATE 409, nothing changes.
+ */
 async function linkCharge(exec: Exec, chargeId: string | null, input: OutcomeInput, actor: Actor, ref: string): Promise<ChargeChange> {
   if (!chargeId || input.outcome === 'ACCEPTED') return null;
   const tx = { request: () => exec() };
   const row = await readChargeStatus(tx, chargeId, true);
-  if (!row) return null;
+  if (!row || row.status === input.outcome) return null;
   const reason = `${input.note} (${ref})`.slice(0, 500);
   if (input.outcome === 'WAIVED' && CHARGE_WAIVABLE.includes(row.status)) {
     await waiveChargeRow(tx, chargeId, row, reason, actor.userId);
     return { from: row.status, to: 'WAIVED' };
   }
-  if (input.outcome === 'DISPUTED' && CHARGE_DISPUTABLE.includes(row.status)) {
+  if (input.outcome === 'DISPUTED' && OUTCOME_DISPUTABLE.includes(row.status)) {
     await disputeChargeRow(tx, chargeId, row, reason);
     return { from: row.status, to: 'DISPUTED' };
   }
-  return null;
+  throw new DamageBillingError(
+    'CHARGE_STATE',
+    `The linked customer charge is ${row.status}, so it cannot be ${input.outcome === 'WAIVED' ? 'waived' : 'disputed'} — sort the charge out under Customer charges first`,
+    undefined, { chargeStatus: row.status },
+  );
 }
 
 /** SENT → ACCEPTED | DISPUTED (note) | WAIVED (note), with the linked charge kept in step. */

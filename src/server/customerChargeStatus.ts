@@ -8,10 +8,10 @@
  * Callers pass an executor (pool or transaction). All SQL is parameterised.
  */
 import { sql } from '@/lib/db';
-import { CHARGE_DISPUTABLE, CHARGE_WAIVABLE } from '@/lib/damageBilling/settlement';
+import { CHARGE_DISPUTABLE, CHARGE_WAIVABLE, OUTCOME_DISPUTABLE } from '@/lib/damageBilling/settlement';
 import type { ChargeExecutor } from './customerCharges';
 
-export { CHARGE_DISPUTABLE, CHARGE_WAIVABLE };
+export { CHARGE_DISPUTABLE, CHARGE_WAIVABLE, OUTCOME_DISPUTABLE };
 
 export interface ChargeStatusRow {
   status: string;
@@ -59,7 +59,7 @@ export async function waiveChargeRow(
     `);
 }
 
-/** SENT → DISPUTED (caller checked eligibility). */
+/** SENT → DISPUTED (the /dispute route), or DRAFT / SENT → DISPUTED (damage settlement outcome). Caller checked eligibility. */
 export async function disputeChargeRow(
   exec: ChargeExecutor, id: string, row: Pick<ChargeStatusRow, 'description'>, reason: string,
 ): Promise<void> {

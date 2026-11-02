@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { baselineSide, buildPayload, marksFromBaseline, startState, type ConditionsSection, type PrefillSection } from './conditionApi';
-import { computeGate, gpsPayload } from './gateModel';
+import { computeGate, gpsPayload, walkaroundGateOf } from './gateModel';
 import { mark, uuid } from './conditionTestUtils';
 
 const START = { checkpoint: 'START' as const, odometer: 41200, energy: 'FUEL' as const, fuelEighths: 6, batteryPct: null, capturedAt: '2026-10-21T01:12:00.000Z' };
@@ -62,6 +62,17 @@ describe('gateModel', () => {
     expect(computeGate({ ...base, missingAngles: [] })).toMatchObject({ ready: true, progress: { filled: 3, total: 3 } });
     expect(computeGate({ ...base, confirmed: false, missingAngles: ['BOOT'] })).toMatchObject({ reason: 'Confirm the vehicle readings before signing.', progress: { filled: 1, total: 3 } });
     expect(computeGate(base)).toMatchObject({ ready: true, progress: { filled: 2, total: 2 } });
+  });
+  it('M5 #12: an angle whose shot is still uploading keeps the gate closed ("uploading"), so signing cannot hit a 409', () => {
+    const readings = { odometerKm: 41500, energy: 'FUEL' as const, fuelEighths: 5, batteryPct: null };
+    const base = { readings, confirmed: true, missingPhotoIds: [], numbers: new Map<string, number>(), missingAngles: [] };
+    expect(computeGate({ ...base, uploadingAngles: ['BOOT'] })).toEqual({
+      ready: false, reason: 'Walk-around photos still uploading — Boot / cargo. Wait a moment before signing.', markId: null, progress: { filled: 2, total: 3 },
+    });
+    expect(computeGate({ ...base, uploadingAngles: [] })).toMatchObject({ ready: true });
+    expect(computeGate({ ...base, missingAngles: ['FRONT'], uploadingAngles: ['BOOT'] }).reason).toMatch(/^Take the walk-around photos/);
+    expect(walkaroundGateOf(true, { missing: ['FRONT'], uploading: ['BOOT'] })).toEqual({ missingAngles: ['FRONT'], uploadingAngles: ['BOOT'] });
+    expect(walkaroundGateOf(false, { missing: ['FRONT'], uploading: ['BOOT'] })).toEqual({});
   });
   it('maps GPS results to the payload', () => {
     expect(gpsPayload(null)).toEqual({ status: 'UNAVAILABLE' });

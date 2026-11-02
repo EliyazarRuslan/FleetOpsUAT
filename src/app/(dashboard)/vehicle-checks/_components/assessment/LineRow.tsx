@@ -14,6 +14,7 @@ interface LineRowProps {
   numbers: ReadonlyMap<string, number>;
   readOnly: boolean;
   dispatch: (a: DraftAction) => void;
+  priceNeededThreshold: number;
 }
 
 function LineFlag({ line }: { line: AdjustedLine }) {
@@ -41,7 +42,7 @@ function LineMeta({ line, numbers }: { line: AdjustedLine; numbers: ReadonlyMap<
 
 
 /** One charge: engine vs current amount, flags, reasons, inline edit and remove. */
-export default function LineRow({ line, numbers, readOnly, dispatch }: LineRowProps) {
+export default function LineRow({ line, numbers, readOnly, dispatch, priceNeededThreshold }: LineRowProps) {
   const [mode, setMode] = useState<'view' | 'edit' | 'remove'>('view');
   const remove = () => (line.manual ? dispatch({ type: 'removeManual', id: line.lineKey.slice('manual:'.length) }) : setMode('remove'));
 
@@ -66,6 +67,7 @@ export default function LineRow({ line, numbers, readOnly, dispatch }: LineRowPr
       {mode === 'edit' && (
         <LineEditForm
           line={line}
+          priceNeededThreshold={priceNeededThreshold}
           onCancel={() => setMode('view')}
           onApply={(amount, reason) => {
             dispatch({ type: 'editLine', lineKey: line.lineKey, engineAmount: line.engineAmount, amount, reason });

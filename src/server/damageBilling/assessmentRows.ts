@@ -43,6 +43,12 @@ export interface AssessmentHeader {
   outcomeNote: string | null;
   confirmedStatus: string | null;
   workshopJobId: string | null;
+  /** M5 send claim (fix #6): who claimed the send, when, and when the email went. */
+  sendClaimedAt: string | null;
+  sendClaimedBy: number | null;
+  mailedAt: string | null;
+  /** A claim that still holds (mailed, or claimed < 10 min ago — DB clock): the assessment is frozen. */
+  sendClaimActive: boolean;
 }
 
 export interface StoredLine {
@@ -58,6 +64,8 @@ export interface StoredLine {
   adjustReason: string | null;
   raised: boolean;
   sort: number;
+  /** Rate code of a missing key / accessory line (its stable line key). */
+  code: string | null;
 }
 
 const optionsSchema = z.object({
@@ -68,7 +76,14 @@ const optionsSchema = z.object({
   removedLines: z.array(z.object({ lineKey: z.string(), reason: z.string() })).catch([]),
   approvedRaises: z.record(z.string(), z.number()).catch({}),
   managerNote: z.string().nullable().catch(null),
+  stickerPanels: z.number().int().min(0).max(99).nullable().catch(null),
 });
+
+/** row_version strings compare case-insensitively ('0x…' hex). */
+export const sameVersion = (a: string, b: string): boolean => a.toUpperCase() === b.toUpperCase();
+
+/** A send claim older than this with no email sent is stale and may be taken over. */
+export const SEND_CLAIM_STALE_MINUTES = 10;
 
 /** Defensive: bad JSON or shape → empty options (never throws). */
 export function parseOptions(raw: unknown): AssessmentOptions {
@@ -100,7 +115,11 @@ export const HEADER_SQL = `
          a.created_by_user_id, a.created_at, a.updated_at,
          CONVERT(VARCHAR(18), a.row_version, 1) AS row_version, o.options,
          a.signed_by_user_id, su.full_name AS signed_by_name, a.signed_at, a.pdf_url, a.sent_to, a.sent_at,
-         a.charge_id, a.outcome_note, a.confirmed_status, a.workshop_job_id
+         a.charge_id, a.outcome_note, a.confirmed_status, a.workshop_job_id,
+         a.send_claimed_at, a.send_claimed_by, a.mailed_at,
+         CASE WHEN a.send_claimed_at IS NOT NULL
+               AND (a.mailed_at IS NOT NULL OR a.send_claimed_at > DATEADD(MINUTE, -${SEND_CLAIM_STALE_MINUTES}, GETDATE()))
+              THEN 1 ELSE 0 END AS send_claim_active
   FROM fc_damage_assessments a
   LEFT JOIN fc_damage_assessment_options o ON o.assessment_id = a.id
   LEFT JOIN users su ON su.id = a.signed_by_user_id`;
@@ -140,6 +159,10 @@ export function mapHeader(r: Row): AssessmentHeader {
     outcomeNote: strOrNull(r.outcome_note),
     confirmedStatus: strOrNull(r.confirmed_status),
     workshopJobId: strOrNull(r.workshop_job_id),
+    sendClaimedAt: iso(r.send_claimed_at),
+    sendClaimedBy: intOrNull(r.send_claimed_by),
+    mailedAt: iso(r.mailed_at),
+    sendClaimActive: Boolean(r.send_claim_active),
   };
 }
 
@@ -162,7 +185,7 @@ export async function findAssessmentIdByCondition(exec: Exec, conditionId: strin
 
 export async function readLines(exec: Exec, assessmentId: string): Promise<StoredLine[]> {
   return rows(await exec().input('assessment_id', sql.NVarChar(100), assessmentId).query(`
-    SELECT id, kind, label, mark_ids, panel_ids, quantity, unit_rate, engine_amount, amount, adjust_reason, raised, sort
+    SELECT id, kind, label, mark_ids, panel_ids, quantity, unit_rate, engine_amount, amount, adjust_reason, raised, sort, code
     FROM fc_damage_assessment_lines WHERE assessment_id = @assessment_id ORDER BY sort, id`)).map((r) => ({
     id: String(r.id),
     kind: (LINE_KINDS as readonly string[]).includes(String(r.kind)) ? (String(r.kind) as LineKind) : 'MANUAL',
@@ -176,6 +199,7 @@ export async function readLines(exec: Exec, assessmentId: string): Promise<Store
     adjustReason: strOrNull(r.adjust_reason),
     raised: Boolean(r.raised),
     sort: Number(r.sort ?? 0),
+    code: strOrNull(r.code),
   }));
 }
 
@@ -198,13 +222,14 @@ export async function replaceLines(exec: Exec, assessmentId: string, lines: read
       .input(`amount${i}`, sql.Decimal(12, 2), l.amount)
       .input(`adjust_reason${i}`, sql.NVarChar(500), l.adjustReason?.slice(0, 500) ?? null)
       .input(`raised${i}`, sql.Bit, l.raised)
-      .input(`sort${i}`, sql.Int, i);
+      .input(`sort${i}`, sql.Int, i)
+      .input(`code${i}`, sql.VarChar(60), l.code ?? null);
     return `(@id${i}, @assessment_id, @kind${i}, @label${i}, @mark_ids${i}, @panel_ids${i}, @quantity${i}, @unit_rate${i},
-      @engine_amount${i}, @amount${i}, @adjust_reason${i}, @raised${i}, @sort${i})`;
+      @engine_amount${i}, @amount${i}, @adjust_reason${i}, @raised${i}, @sort${i}, @code${i})`;
   });
   await req.query(`
     INSERT INTO fc_damage_assessment_lines
-      (id, assessment_id, kind, label, mark_ids, panel_ids, quantity, unit_rate, engine_amount, amount, adjust_reason, raised, sort)
+      (id, assessment_id, kind, label, mark_ids, panel_ids, quantity, unit_rate, engine_amount, amount, adjust_reason, raised, sort, code)
     VALUES ${values.join(',\n      ')}`);
 }
 

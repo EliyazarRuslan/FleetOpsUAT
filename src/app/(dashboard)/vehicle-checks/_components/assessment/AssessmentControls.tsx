@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { AssessmentDraft, DraftAction } from '../../_lib/assessment/draft';
 import { parseAllowance } from '../../_lib/assessment/draft';
 import { DAMAGE_LABEL, VIEW_LABEL } from '../../_lib/format';
-import { dentedPanelsOf, markNumbers, panelOptionsOf, pickerMarksOf } from '../../_lib/assessment/format';
+import { dentedPanelsOf, markNumbers, panelOptionsOf, pickerMarksOf, unassignedCoarseMarks } from '../../_lib/assessment/format';
 import type { AssessmentView, PriceTable } from '../../_lib/assessment/types';
 import AssessmentPanel from './AssessmentPanel';
 
@@ -76,11 +76,14 @@ function PanelPicker({ view, draft, dispatch, readOnly }: ControlsProps) {
   const marks = pickerMarksOf(view, draft.panelOverrides);
   if (marks.length === 0) return null;
   const numbers = markNumbers(view.inputs.marks);
+  const unassigned = new Set(unassignedCoarseMarks(view, draft.panelOverrides).map((m) => m.id));
   const options = [{ value: '', label: 'Choose panel…' }, ...panelOptionsOf(view)];
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium text-charcoal">Panels for broad marks</legend>
-      <p className="text-xs text-neutral-500">These marks cover a broad area — pick the panel so they can be priced.</p>
+      <p className={cn('text-xs', unassigned.size > 0 ? 'font-medium text-[var(--status-warning-fg)]' : 'text-neutral-500')}>
+        These marks cover a broad area — pick the panel so they can be priced. Mark ready and Sign stay off until every one has a panel.
+      </p>
       {marks.map((m) => (
         <div key={m.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
           <span className="text-sm text-neutral-600">
@@ -93,6 +96,7 @@ function PanelPicker({ view, draft, dispatch, readOnly }: ControlsProps) {
             options={options}
             value={draft.panelOverrides[m.id] ?? ''}
             disabled={readOnly}
+            error={unassigned.has(m.id) ? 'Not billed until it has a panel' : undefined}
             onChange={(e) => dispatch({ type: 'panelOverride', markId: m.id, panelId: e.target.value || null })}
           />
         </div>
@@ -131,13 +135,34 @@ function PanelBeating({ view, draft, dispatch, readOnly }: ControlsProps) {
   );
 }
 
-/** Price table, mileage allowance and panel choices — the server re-prices these on save. */
+const STICKER_OPTIONS = [
+  { value: '', label: 'None' },
+  ...[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n} panel${n === 1 ? '' : 's'}` })),
+  { value: '7', label: '7 or more (price needed)' },
+];
+
+/** Logo sticker removal: the engine prices 1–6 panels by band; more is "price needed". */
+function StickerSelect({ draft, dispatch, readOnly }: ControlsProps) {
+  return (
+    <Select
+      label="Logo sticker removal — panels"
+      selectSize="sm"
+      options={STICKER_OPTIONS}
+      value={draft.stickerPanels === null ? '' : String(Math.min(draft.stickerPanels, 7))}
+      disabled={readOnly}
+      onChange={(e) => dispatch({ type: 'stickerPanels', value: e.target.value ? Number(e.target.value) : null })}
+    />
+  );
+}
+
+/** Price table, mileage allowance, sticker removal and panel choices — the server re-prices these on save. */
 export default function AssessmentControls(props: ControlsProps) {
   return (
     <AssessmentPanel title="Pricing">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start">
         <PriceTableSwitch {...props} />
         <AllowanceInput {...props} />
+        <StickerSelect {...props} />
       </div>
       <PanelPicker {...props} />
       <PanelBeating {...props} />

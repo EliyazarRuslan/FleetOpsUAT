@@ -4,8 +4,9 @@
 //
 // Sources: the condition + marks + photos and its baseline (vehicle condition
 // readers, compareWith for fuel / EV / km), the Close voucher's form_data
-// (cleanliness, missing keys / accessories, warning lights — present/missing
-// read from the template registry), fc_fleet_listing.model → price table, and
+// (cleanliness, missing keys / accessories — present on the Open leg AND
+// missing on the Close leg, both read from the same voucher's form_data —
+// and warning lights; present/missing read from the template registry), fc_fleet_listing.model → price table, and
 // the agreement → customer code + name.
 import { sql } from '@/lib/db';
 import { priceTableForVehicle, type VehiclePriceTableGuess } from '@/lib/damageBilling/brands';
@@ -28,6 +29,8 @@ import type { Exec } from './txn';
 
 /** The Close Rental leg of a rental voucher (registry: role CHECK_IN, baseline 'open'). */
 export const CLOSE_SECTION_KEY = 'close';
+/** The Open Rental leg: a missing key / accessory is billed only if it was present here (D3). */
+export const OPEN_SECTION_KEY = 'open';
 
 const RENTAL_TEMPLATES = VOUCHER_TEMPLATES.filter((t) => t.category === 'RENTAL');
 export const RENTAL_VOUCHER_TYPES: readonly string[] = RENTAL_TEMPLATES.map((t) => t.id);
@@ -57,17 +60,47 @@ export const MISSING_ANSWERS: Readonly<Record<string, readonly string[]>> = Obje
   }),
 );
 
-export function closeSectionOf(voucherType: string): VoucherSection | null {
+/** Every Open-leg "present" answer (the first option) per item key (feeds the list query, D3). */
+export const PRESENT_ANSWERS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  MISSING_ITEM_KEYS.map((key) => {
+    const answers = new Set<string>();
+    for (const t of RENTAL_TEMPLATES) {
+      const first = t.sections.find((s) => s.key === OPEN_SECTION_KEY)?.fields.find((f) => f.key === key)?.options?.[0];
+      if (first) answers.add(first);
+    }
+    return [key, [...answers]];
+  }),
+);
+
+function sectionOf(voucherType: string, key: string): VoucherSection | null {
   const t = RENTAL_TEMPLATES.find((x) => x.id === voucherType);
   if (!t) return null;
-  return withDamageBillingFields(t, true).sections.find((s) => s.key === CLOSE_SECTION_KEY) ?? null;
+  return withDamageBillingFields(t, true).sections.find((s) => s.key === key) ?? null;
 }
 
-/** Cleanliness / missing items / warning lights from the Close voucher answers. */
-export function checklistFrom(section: VoucherSection, data: VoucherFormData, conditionCleanliness: string | null): EngineChecklist {
+export const closeSectionOf = (voucherType: string): VoucherSection | null => sectionOf(voucherType, CLOSE_SECTION_KEY);
+export const openSectionOf = (voucherType: string): VoucherSection | null => sectionOf(voucherType, OPEN_SECTION_KEY);
+
+/** The item's answer is its first option ("present": YES). Unanswered or unknown values are not present. */
+export function isPresentAnswer(options: readonly string[] | undefined, value: unknown): boolean {
+  return Boolean(options?.length) && typeof value === 'string' && value.trim().toUpperCase() === options![0];
+}
+
+/**
+ * Cleanliness / missing items / warning lights from the voucher answers. A key
+ * or accessory is billed as missing only when the Open leg recorded it present
+ * AND the Close leg records it missing (user decision D3) — an Open answer that
+ * is absent or unknown never bills (the customer may never have had it).
+ */
+export function checklistFrom(
+  section: VoucherSection, data: VoucherFormData, conditionCleanliness: string | null, openSection: VoucherSection | null,
+): EngineChecklist {
   const missingItems = MISSING_ITEM_KEYS.filter((key) => {
     const field = section.fields.find((f) => f.key === key);
-    return field ? isMissingAnswer(field.options, data[voucherFieldValueKey(section.key, key)]) : false;
+    const openField = openSection?.fields.find((f) => f.key === key);
+    return field !== undefined && openField !== undefined
+      && isPresentAnswer(openField.options, data[voucherFieldValueKey(openSection!.key, key)])
+      && isMissingAnswer(field.options, data[voucherFieldValueKey(section.key, key)]);
   });
   const stored = conditionCleanliness?.trim().toUpperCase();
   const cleanliness = stored === 'CLEAN' || stored === 'DIRTY' || stored === 'ACCEPTABLE'
@@ -208,7 +241,7 @@ export async function loadAssessmentInputs(exec: Exec, conditionId: string): Pro
       energy: detail.energy,
     },
     compareDetail,
-    checklist: checklistFrom(section!, formData, detail.cleanliness),
+    checklist: checklistFrom(section!, formData, detail.cleanliness, openSectionOf(voucher!.type)),
     vehicle: { ...priceTableForVehicle(model, detail.diagramType), model },
     agreementNo,
     customerCode: customer.code,

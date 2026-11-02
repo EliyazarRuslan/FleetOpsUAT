@@ -37,18 +37,18 @@ const patch = (body: unknown, code = 'CLEANING', headers: Record<string, string>
 beforeEach(() => {
   vi.clearAllMocks();
   m.flag.mockReturnValue(true);
-  m.gst.mockResolvedValue(0.09);
+  m.gst.mockImplementation(async (key: string) => (key === 'damage_billing.price_needed_manager_threshold' ? 300 : 0.09));
   m.list.mockResolvedValue({ ready: true, rates: [ROW] });
   m.update.mockResolvedValue({ status: 'ok', rate: { ...ROW, rate: 40 } });
 });
 
 describe('GET /api/settings/damage-rates', () => {
-  it('returns the rate card and GST rate (super_admin, no-store)', async () => {
+  it('returns the rate card, GST rate and the "price needed" manager threshold (super_admin, no-store)', async () => {
     as('super_admin');
     const res = await GET(new NextRequest(URL));
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
-    expect(await res.json()).toEqual({ success: true, data: { rates: [ROW], gstRate: 0.09 } });
+    expect(await res.json()).toEqual({ success: true, data: { rates: [ROW], gstRate: 0.09, priceNeededManagerThreshold: 300 } });
   });
   it.each([['cce'], ['manager']])('%s → 403', async (role) => {
     as(role);

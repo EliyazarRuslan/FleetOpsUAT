@@ -3,7 +3,7 @@ vi.mock('@/lib/db', async () => (await import('./__fixtures__/fakeDb')).dbModule
 import { callsMatching, resetDb } from './__fixtures__/fakeDb';
 import { COND_IN, condRow, markRow, scenario } from './__fixtures__/scenario';
 import { DamageBillingError } from './errors';
-import { checklistFrom, closeSectionOf, isMissingAnswer, loadAssessmentInputs, MISSING_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
+import { checklistFrom, closeSectionOf, isMissingAnswer, loadAssessmentInputs, MISSING_ANSWERS, openSectionOf, RENTAL_VOUCHER_TYPES } from './inputs';
 
 const load = async () => {
   const { dbModule } = await import('./__fixtures__/fakeDb');
@@ -32,12 +32,27 @@ describe('registry-derived checklist rules', () => {
 
   it('checklist: missing items, voucher cleanliness fallback, warning lights', () => {
     const section = closeSectionOf('ccr-st-rental-passenger')!;
+    const open = openSectionOf('ccr-st-rental-passenger');
     const out = checklistFrom(section, {
+      'open.remoteKeySet': 'YES', 'open.floorMats': 'YES', 'open.spareTyre': 'YES',
       'close.remoteKeySet': 'NO', 'close.floorMats': 'MISSING', 'close.spareTyre': 'YES',
       'close.cleanliness': 'NO', 'close.warningLights': 'ON', 'open.digitalCard': 'NO',
-    }, null);
+    }, null, open);
     expect(out).toEqual({ cleanliness: 'DIRTY', missingItems: ['remoteKeySet', 'floorMats'], warningLights: true });
-    expect(checklistFrom(section, { 'close.cleanliness': 'NO' }, 'CLEAN').cleanliness).toBe('CLEAN');
+    expect(checklistFrom(section, { 'close.cleanliness': 'NO' }, 'CLEAN', open).cleanliness).toBe('CLEAN');
+  });
+
+  it('D3: a key / accessory is billed only when the Open leg had it AND the Close leg says missing', () => {
+    const section = closeSectionOf('ccr-st-rental-passenger')!;
+    const open = openSectionOf('ccr-st-rental-passenger');
+    const out = checklistFrom(section, {
+      'open.remoteKeySet': 'YES', 'close.remoteKeySet': 'NO', // had it, lost it → billed
+      'open.spareTyre': 'NO', 'close.spareTyre': 'NO', // never had it → not billed
+      'close.floorMats': 'MISSING', // Open unanswered → not billed
+      'open.carJackTools': 'MAYBE', 'close.carJackTools': 'NO', // Open unknown → not billed
+    }, null, open);
+    expect(out.missingItems).toEqual(['remoteKeySet']);
+    expect(checklistFrom(section, { 'open.remoteKeySet': 'YES', 'close.remoteKeySet': 'NO' }, null, null).missingItems).toEqual([]);
   });
 });
 
@@ -51,7 +66,7 @@ describe('loadAssessmentInputs', () => {
         { id: 'p3', mark_id: null, kind: 'WALKAROUND', angle: 'FRONT', url: '/uploads/c.jpg', created_at: null },
         { id: 'p4', mark_id: null, kind: 'WALKAROUND', angle: 'REAR', url: 'https://evil/x.jpg', created_at: null },
       ],
-      formData: { 'close.carJackTools': 'NO', 'close.cleanliness': 'YES' },
+      formData: { 'open.carJackTools': 'YES', 'close.carJackTools': 'NO', 'close.cleanliness': 'YES', 'close.spareTyre': 'NO' },
     });
     const out = await load();
     expect(out.marks.map((m) => [m.id, m.zoneLabel])).toEqual([['m1', 'Front door (L)'], ['m3', '']]);

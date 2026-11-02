@@ -132,5 +132,11 @@ export function useWalkaroundPhotos({
     [shots],
   );
 
-  return { shots, missing, capture };
+  /** Angles whose shot is still on its way up: not yet complete for the sign gate (the server would 409). */
+  const uploading = useMemo(
+    () => WALKAROUND_ANGLES.map((a) => a.code).filter((code) => shots[code]?.state === 'uploading'),
+    [shots],
+  );
+
+  return { shots, missing, uploading, capture };
 }

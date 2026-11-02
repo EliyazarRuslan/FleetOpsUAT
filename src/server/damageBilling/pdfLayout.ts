@@ -3,7 +3,8 @@
 // bodywork prints ONE package amount per line and never a per-panel price or
 // unit rate (decision 2026-10-23) — so no line on the statement carries a
 // rate × quantity breakdown at all. Photo evidence: NEW-mark photos first,
-// then the walk-around set, capped at MAX_PDF_PHOTOS.
+// then the walk-around set, capped at MAX_PDF_PHOTOS with slots reserved for
+// each (selectPdfPhotos) so the walk-around always shows.
 import { CHARGE_GROUPS } from '@/lib/damageBilling/settlement';
 import { panelLabel } from '@/lib/damageBilling/panels';
 import type { LineKind } from '@/lib/damageBilling/types';
@@ -14,6 +15,18 @@ import { TENANT } from '@/lib/tenant';
 import type { AssessmentInputs, EvidencePhoto } from './inputs';
 
 export const MAX_PDF_PHOTOS = 24;
+/** Slots each kind keeps when both overflow; slots one kind leaves unused go to the other. */
+export const MAX_PDF_MARK_PHOTOS = 16;
+export const MAX_PDF_WALKAROUND_PHOTOS = MAX_PDF_PHOTOS - MAX_PDF_MARK_PHOTOS;
+
+/** Up to 24 photos: mark photos first (up to 16 when the walk-around fills its 8), then the walk-around. */
+export function selectPdfPhotos<T extends Pick<EvidencePhoto, 'kind'>>(photos: readonly T[]): T[] {
+  const marks = photos.filter((p) => p.kind !== 'WALKAROUND');
+  const walks = photos.filter((p) => p.kind === 'WALKAROUND');
+  const walkTake = Math.min(walks.length, Math.max(MAX_PDF_WALKAROUND_PHOTOS, MAX_PDF_PHOTOS - marks.length));
+  const markTake = Math.min(marks.length, MAX_PDF_PHOTOS - walkTake);
+  return [...marks.slice(0, markTake), ...walks.slice(0, walkTake)];
+}
 
 export interface SettlementLine {
   kind: LineKind;
@@ -107,7 +120,7 @@ function lineNotes(line: SettlementLine, input: SettlementPdfInput, refs: Refs):
 }
 
 function photoList(input: SettlementPdfInput, markNo: ReadonlyMap<string, number>): SettlementLayout['photos'] {
-  return input.photos.slice(0, MAX_PDF_PHOTOS).map((p, i) => {
+  return selectPdfPhotos(input.photos).map((p, i) => {
     const mark = p.markId ? input.marks.find((m) => m.id === p.markId) : undefined;
     const what = mark
       ? `Mark ${markNo.get(mark.id)} · ${mark.zoneLabel || 'Unplaced'} · ${DAMAGE_WORD[mark.damageType] ?? 'damage'}`
@@ -118,7 +131,7 @@ function photoList(input: SettlementPdfInput, markNo: ReadonlyMap<string, number
 
 function photoNumbers(photos: readonly EvidencePhoto[]): Map<string, number[]> {
   const out = new Map<string, number[]>();
-  photos.slice(0, MAX_PDF_PHOTOS).forEach((p, i) => {
+  selectPdfPhotos(photos).forEach((p, i) => {
     if (p.markId) out.set(p.markId, [...(out.get(p.markId) ?? []), i + 1]);
   });
   return out;

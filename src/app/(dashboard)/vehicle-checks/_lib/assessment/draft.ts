@@ -20,6 +20,10 @@ export interface AssessmentDraft {
   lineEdits: LineEdit[];
   manualLines: ManualLine[];
   removedLines: RemovedLine[];
+  /** Logo sticker removal panels (null = none). */
+  stickerPanels: number | null;
+  /** Customer code typed by the CCE (null = keep the stored customer). */
+  customerCode: string | null;
 }
 
 export function draftFromView(v: AssessmentView): AssessmentDraft {
@@ -31,6 +35,8 @@ export function draftFromView(v: AssessmentView): AssessmentDraft {
     lineEdits: v.options.lineEdits.map((e) => ({ ...e })),
     manualLines: v.options.manualLines.map((m) => ({ ...m })),
     removedLines: v.options.removedLines.map((r) => ({ ...r })),
+    stickerPanels: v.options.stickerPanels ?? null,
+    customerCode: null,
   };
 }
 
@@ -43,7 +49,9 @@ export type DraftAction =
   | { type: 'removeLine'; lineKey: string; reason: string }
   | { type: 'restoreLine'; lineKey: string }
   | { type: 'addManual'; line: ManualLine }
-  | { type: 'removeManual'; id: string };
+  | { type: 'removeManual'; id: string }
+  | { type: 'stickerPanels'; value: number | null }
+  | { type: 'customerCode'; value: string };
 
 function withEdit(d: AssessmentDraft, a: Extract<DraftAction, { type: 'editLine' }>): AssessmentDraft {
   const others = d.lineEdits.filter((e) => e.lineKey !== a.lineKey);
@@ -76,6 +84,8 @@ export function draftReducer(d: AssessmentDraft, a: DraftAction): AssessmentDraf
     case 'restoreLine': return { ...d, removedLines: d.removedLines.filter((r) => r.lineKey !== a.lineKey) };
     case 'addManual': return { ...d, manualLines: [...d.manualLines, { ...a.line }] };
     case 'removeManual': return { ...d, manualLines: d.manualLines.filter((m) => m.id !== a.id) };
+    case 'stickerPanels': return { ...d, stickerPanels: a.value && a.value > 0 ? a.value : null };
+    case 'customerCode': return { ...d, customerCode: a.value.trim() || null };
   }
 }
 
@@ -90,6 +100,8 @@ export function saveBodyOf(d: AssessmentDraft, rowVersion: string) {
     lineEdits: d.lineEdits.map((e) => ({ lineKey: e.lineKey, amount: e.amount, ...(e.reason ? { reason: e.reason } : {}) })),
     manualLines: d.manualLines,
     removedLines: d.removedLines,
+    stickerPanels: d.stickerPanels,
+    ...(d.customerCode ? { customerCode: d.customerCode } : {}),
   };
 }
 
@@ -103,14 +115,16 @@ export function repriceNeeded(saved: AssessmentDraft, d: AssessmentDraft): boole
   return saved.priceTable !== d.priceTable
     || saved.mileageAllowanceKm !== d.mileageAllowanceKm
     || sortedIds(saved.panelBeatingPanelIds) !== sortedIds(d.panelBeatingPanelIds)
-    || sortedKeys(saved.panelOverrides) !== sortedKeys(d.panelOverrides);
+    || sortedKeys(saved.panelOverrides) !== sortedKeys(d.panelOverrides)
+    || saved.stickerPanels !== d.stickerPanels;
 }
 
 export function sameDraft(a: AssessmentDraft, b: AssessmentDraft): boolean {
   return !repriceNeeded(a, b)
     && byKey(a.lineEdits) === byKey(b.lineEdits)
     && byKey(a.removedLines) === byKey(b.removedLines)
-    && JSON.stringify(a.manualLines) === JSON.stringify(b.manualLines);
+    && JSON.stringify(a.manualLines) === JSON.stringify(b.manualLines)
+    && a.customerCode === b.customerCode;
 }
 
 const suffixOf = (key: string): number => Number(/#(\d+)$/.exec(key)?.[1] ?? 1);
@@ -127,7 +141,7 @@ export function engineLinesOf(v: AssessmentView): EngineLine[] {
     .sort((a, b) => suffixOf(a.l.lineKey) - suffixOf(b.l.lineKey) || a.i - b.i)
     .map(({ l }) => ({
       kind: l.kind, label: l.label, markIds: l.markIds, panelIds: l.panelIds,
-      quantity: l.quantity, unitRate: l.unitRate, amount: l.engineAmount,
+      quantity: l.quantity, unitRate: l.unitRate, amount: l.engineAmount, ...(l.code ? { code: l.code } : {}),
     }));
 }
 
@@ -150,7 +164,7 @@ export function previewOf(v: AssessmentView, d: AssessmentDraft): Preview {
     manualLines: d.manualLines,
     removedLines: d.removedLines,
     approvedRaises: approvedRaisesOf(v),
-  });
+  }, v.priceNeededManagerThreshold);
   return { result, totals: totalsOf(result.lines, v.gstRate) };
 }
 
@@ -158,16 +172,19 @@ export function previewOf(v: AssessmentView, d: AssessmentDraft): Preview {
 
 export type ChangeKind = 'same' | 'lower' | 'raise' | 'price' | 'clear';
 
-/** How an amount relates to the engine (rate card) amount. */
-export function changeKindOf(engineAmount: number | null, amount: number | null): ChangeKind {
+/**
+ * How an amount relates to the engine (rate card) amount. Pricing a "price
+ * needed" line above `priceNeededThreshold` is a raise (D2, mirrors adjustments.ts).
+ */
+export function changeKindOf(engineAmount: number | null, amount: number | null, priceNeededThreshold = Number.POSITIVE_INFINITY): ChangeKind {
   if (amount === null) return 'clear';
-  if (engineAmount === null) return 'price';
+  if (engineAmount === null) return amount > priceNeededThreshold ? 'raise' : 'price';
   if (amount < engineAmount) return 'lower';
   if (amount > engineAmount) return 'raise';
   return 'same';
 }
 
-/** Lowering or raising needs a reason; pricing a "price needed" line does not. */
+/** Lowering or raising needs a reason; pricing a "price needed" line (at or below the threshold) does not. */
 export const reasonRequired = (k: ChangeKind): boolean => k === 'lower' || k === 'raise';
 
 /** Typed amount → dollars; '' = no amount; undefined = not a valid amount. */

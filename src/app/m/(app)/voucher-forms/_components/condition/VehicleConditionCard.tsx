@@ -13,7 +13,7 @@ import ReadingsCard from './ReadingsCard';
 import { baselineSide, buildPayload, type ApiBaseline, type ApiMark, type StartState } from './conditionApi';
 import { useCarriedMarks } from './useCarriedMarks';
 import { clearConditionGate, gateKey, registerBeforeSign, setConditionGate } from './conditionGate';
-import { computeGate, gpsPayload } from './gateModel';
+import { computeGate, gpsPayload, walkaroundGateOf } from './gateModel';
 import type { Readings } from './readingsModel';
 import { saveReadingsConfirm } from './readingsConfirm';
 import { useConditionAutosave, type AutosaveStatus } from './useConditionAutosave';
@@ -84,7 +84,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
   // Damage billing: the walk-around set (required on CHECK_IN, optional on CHECK_OUT).
   const walkaroundOn = damageBillingEnabledInBrowserBundle() && walkaroundOffered(role);
   const walkaround = useWalkaroundPhotos({ conditionId, initial: props.serverPhotos, queued: props.queuedWalkaround });
-  const walkaroundGate = walkaroundOn && props.walkaroundRequired ? walkaround.missing : undefined;
+  const walkaroundGate = walkaroundGateOf(walkaroundOn && props.walkaroundRequired, walkaround);
 
   const marks = editor.marks.marks;
   const carried = useCarriedMarks({ marks, reconcile: editor.marks.reconcile, serverMarks: props.serverMarks, baseline });
@@ -99,7 +99,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
 
   const key = gateKey(voucherId, sectionKey);
   const gate = computeGate({
-    readings, confirmed, missingPhotoIds: editor.missingPhotoIds, numbers: editor.marks.numbers, missingAngles: walkaroundGate,
+    readings, confirmed, missingPhotoIds: editor.missingPhotoIds, numbers: editor.marks.numbers, ...walkaroundGate,
   });
   useEffect(() => {
     if (readOnly) clearConditionGate(key);

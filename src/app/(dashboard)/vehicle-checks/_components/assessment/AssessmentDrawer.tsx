@@ -14,6 +14,7 @@ import AssessmentFooter from './AssessmentFooter';
 import AssessmentHeader from './AssessmentHeader';
 import AssessmentLines from './AssessmentLines';
 import AssessmentTotals from './AssessmentTotals';
+import CustomerMissing from './CustomerMissing';
 import SettlementCard from './SettlementCard';
 import VehicleStatusCard from './VehicleStatusCard';
 
@@ -49,6 +50,7 @@ function AssessmentBody({ view, draft, preview, dispatch, readOnly, reprice, can
       <AssessmentEvidence view={view} />
       <div className="flex flex-col gap-4">
         <ManagerNote view={view} />
+        <CustomerMissing view={view} draft={draft} dispatch={dispatch} readOnly={readOnly} />
         <AssessmentControls view={view} draft={draft} dispatch={dispatch} readOnly={readOnly} />
         <AssessmentLines view={view} preview={preview} dispatch={dispatch} readOnly={readOnly} />
         <AssessmentTotals preview={preview} gstRate={view.gstRate} reprice={reprice} />

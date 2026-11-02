@@ -77,6 +77,12 @@ export const DAMAGE_BILLING_DDL: readonly string[] = [
      suggested_status NVARCHAR(50) NULL,
      confirmed_status NVARCHAR(50) NULL,
      workshop_job_id NVARCHAR(100) NULL,
+     -- Send claim (M5): taken under UPDLOCK before the email; mailed_at is set
+     -- once the email went, so a retry completes the commit without re-emailing.
+     -- A claim with no mailed_at older than 10 minutes is stale (taken over).
+     send_claimed_at DATETIME2 NULL,
+     send_claimed_by INT NULL,
+     mailed_at DATETIME2 NULL,
      created_by_user_id INT NULL,
      created_at DATETIME2 NOT NULL CONSTRAINT DF_fc_damage_assessments_created DEFAULT GETDATE(),
      updated_at DATETIME2 NOT NULL CONSTRAINT DF_fc_damage_assessments_updated DEFAULT GETDATE(),
@@ -113,6 +119,8 @@ export const DAMAGE_BILLING_DDL: readonly string[] = [
      adjust_reason NVARCHAR(500) NULL,
      raised BIT NOT NULL CONSTRAINT DF_fc_damage_lines_raised DEFAULT 0,
      sort INT NOT NULL CONSTRAINT DF_fc_damage_lines_sort DEFAULT 0,
+     -- Rate code of a missing key / accessory line: its stable line key (the label follows the editable rate label).
+     code VARCHAR(60) NULL,
      CONSTRAINT CK_fc_damage_assessment_lines_kind CHECK (kind IN (${inList(LINE_KINDS)})),
      CONSTRAINT CK_fc_damage_assessment_lines_marks CHECK (ISJSON(mark_ids) = 1),
      CONSTRAINT CK_fc_damage_assessment_lines_panels CHECK (ISJSON(panel_ids) = 1),

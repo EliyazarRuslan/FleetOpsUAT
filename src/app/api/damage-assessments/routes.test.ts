@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => ({
   user: vi.fn(), flag: vi.fn(), schema: vi.fn(), limit: vi.fn(),
-  list: vi.fn(), open: vi.fn(), get: vi.fn(), save: vi.fn(), approve: vi.fn(), sendBack: vi.fn(), ready: vi.fn(),
+  list: vi.fn(), open: vi.fn(), get: vi.fn(), save: vi.fn(), approve: vi.fn(), sendBack: vi.fn(), ready: vi.fn(), reopen: vi.fn(),
 }));
 vi.mock('@/lib/db', () => ({ getReadPool: vi.fn(async () => ({})), getPool: vi.fn(async () => ({})), sql: {} }));
 vi.mock('@/lib/auth', async (importOriginal) => ({
@@ -26,6 +26,7 @@ vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.limit }));
 vi.mock('@/server/damageBilling/assessmentList', () => ({ listToAssess: m.list }));
 vi.mock('@/server/damageBilling/assessments', () => ({
   openAssessment: m.open, getAssessment: m.get, saveAssessment: m.save, approveRaise: m.approve, sendBack: m.sendBack, markReady: m.ready,
+  reopenAssessment: m.reopen,
 }));
 
 import { DamageBillingError } from '@/server/damageBilling/errors';
@@ -34,6 +35,7 @@ import { GET as DETAIL, PATCH as SAVE } from './[id]/route';
 import { POST as APPROVE } from './[id]/approve/route';
 import { POST as SEND_BACK } from './[id]/send-back/route';
 import { POST as READY } from './[id]/ready/route';
+import { POST as REOPEN } from './[id]/reopen/route';
 
 const BASE = 'http://localhost/api/damage-assessments';
 const ID = '33333333-3333-4333-8333-333333333333';
@@ -57,6 +59,7 @@ const ROUTES: Record<string, Call> = {
   approve: () => APPROVE(write(`${BASE}/${ID}/approve`, 'POST', { rowVersion: RV }), params()),
   sendBack: () => SEND_BACK(write(`${BASE}/${ID}/send-back`, 'POST', { rowVersion: RV, note: 'Use list price' }), params()),
   ready: () => READY(write(`${BASE}/${ID}/ready`, 'POST', { rowVersion: RV }), params()),
+  reopen: () => REOPEN(write(`${BASE}/${ID}/reopen`, 'POST', { rowVersion: RV }), params()),
 };
 
 beforeEach(() => {
@@ -64,7 +67,7 @@ beforeEach(() => {
   m.flag.mockReturnValue(true);
   m.schema.mockResolvedValue(true);
   m.limit.mockResolvedValue({ allowed: true, resetIn: 0 });
-  for (const fn of [m.list, m.get, m.save, m.approve, m.sendBack, m.ready]) fn.mockResolvedValue({ id: ID });
+  for (const fn of [m.list, m.get, m.save, m.approve, m.sendBack, m.ready, m.reopen]) fn.mockResolvedValue({ id: ID });
   m.open.mockResolvedValue({ created: true, assessment: { id: ID } });
 });
 
@@ -76,6 +79,7 @@ describe('permission matrix', () => {
     ['open', 201, 201, 403, 403, 201],
     ['save', 200, 200, 403, 403, 200],
     ['ready', 200, 200, 403, 403, 200],
+    ['reopen', 200, 200, 403, 403, 200],
     ['approve', 403, 403, 200, 403, 200],
     ['sendBack', 403, 403, 200, 403, 200],
   ];
@@ -159,6 +163,19 @@ describe('writes', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('INVALID');
     expect(m.save).not.toHaveBeenCalled();
+  });
+
+  it('M5 #11: reopen passes the rowVersion and the actor; a bad body is 400', async () => {
+    as('cce');
+    expect((await ROUTES.reopen()).status).toBe(200);
+    expect(m.reopen).toHaveBeenCalledWith({}, ID, RV, expect.objectContaining({ userId: 5 }));
+    expect((await REOPEN(write(`${BASE}/${ID}/reopen`, 'POST', { rowVersion: 'x' }), params())).status).toBe(400);
+  });
+
+  it('M5: save passes stickerPanels and a hand-set customer code through', async () => {
+    as('cce');
+    await SAVE(write(`${BASE}/${ID}`, 'PATCH', { ...SAVE_BODY, stickerPanels: 3, customerCode: 'C042' }), params());
+    expect(m.save).toHaveBeenCalledWith({}, ID, expect.objectContaining({ stickerPanels: 3, customerCode: 'C042' }), expect.anything());
   });
 
   it('send-back needs a note', async () => {

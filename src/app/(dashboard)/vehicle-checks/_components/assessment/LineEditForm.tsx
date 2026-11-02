@@ -9,15 +9,18 @@ import type { AdjustedLine } from '../../_lib/assessment/types';
 
 interface LineEditFormProps {
   line: AdjustedLine;
+  /** Pricing a "price needed" line above this is a raise (D2). */
+  priceNeededThreshold: number;
   onApply: (amount: number | null, reason: string) => void;
   onCancel: () => void;
 }
 
 /** What the CCE is about to do, in the server's terms (mirrors adjustments.ts). */
-function noticeOf(kind: ChangeKind, engine: number | null): { tone: 'warning' | 'info'; text: string } | null {
+function noticeOf(kind: ChangeKind, engine: number | null, threshold: number): { tone: 'warning' | 'info'; text: string } | null {
+  if (kind === 'raise' && engine === null) return { tone: 'warning', text: `No rate card price and above ${money(threshold)} — needs manager approval before it can be signed.` };
   if (kind === 'raise') return { tone: 'warning', text: `Above the rate card (${money(engine)}) — needs manager approval before it can be signed.` };
   if (kind === 'lower') return { tone: 'info', text: `Below the rate card (${money(engine)}) — the reason is kept in the audit trail.` };
-  if (kind === 'price') return { tone: 'info', text: 'No rate card price — pricing it is not a raise.' };
+  if (kind === 'price') return { tone: 'info', text: `No rate card price — up to ${money(threshold)}, pricing it is not a raise.` };
   return null;
 }
 
@@ -27,14 +30,14 @@ const NOTICE_CLS = {
 } as const;
 
 /** Inline amount + reason editor for one line. */
-export default function LineEditForm({ line, onApply, onCancel }: LineEditFormProps) {
+export default function LineEditForm({ line, priceNeededThreshold, onApply, onCancel }: LineEditFormProps) {
   const id = useId();
   const [text, setText] = useState(line.amount === null ? '' : line.amount.toFixed(2));
   const [reason, setReason] = useState(line.adjustReason ?? '');
   const amount = parseAmount(text);
-  const kind = amount === undefined ? 'same' : changeKindOf(line.engineAmount, amount);
+  const kind = amount === undefined ? 'same' : changeKindOf(line.engineAmount, amount, priceNeededThreshold);
   const needsReason = reasonRequired(kind);
-  const notice = noticeOf(kind, line.engineAmount);
+  const notice = noticeOf(kind, line.engineAmount, priceNeededThreshold);
   const blocked = amount === undefined || (needsReason && reason.trim() === '');
 
   return (

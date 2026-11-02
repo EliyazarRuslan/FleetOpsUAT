@@ -209,7 +209,7 @@ describe('Assessment drawer', () => {
     expect(url).toBe(`/api/damage-assessments/${ASSESSMENT_ID}`);
     expect(JSON.parse(String(init?.body))).toEqual({
       rowVersion: ROW_VERSION, priceTable: 'ASIAN', mileageAllowanceKm: null, panelBeatingPanelIds: [], panelOverrides: {},
-      lineEdits: [{ lineKey: 'FUEL', amount: 20, reason: 'Goodwill' }], manualLines: [], removedLines: [],
+      lineEdits: [{ lineKey: 'FUEL', amount: 20, reason: 'Goodwill' }], manualLines: [], removedLines: [], stickerPanels: null,
     });
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Saved'));
   });
@@ -278,7 +278,7 @@ describe('Assessment drawer — settle (M4)', () => {
       return url.startsWith(`/api/damage-assessments/${ASSESSMENT_ID}`) ? { body: { success: true, data: v } } : undefined;
     };
   };
-  const ready = { status: 'READY' as const, canSign: true, recomputed: { ...VIEW.recomputed, totals: { ...VIEW.recomputed.totals, priceNeeded: false } } };
+  const ready = { status: 'READY' as const, canSign: true, recomputed: { ...VIEW.recomputed, coarseMarkIds: [], totals: { ...VIEW.recomputed.totals, priceNeeded: false } } };
   const signed = { ...ready, signedAt: '2026-10-26T04:00:00.000Z', signedByName: 'Siti Rahman', pdfReady: true, editable: true };
   const sent = { ...signed, status: 'SENT' as const, editable: false, sentAt: '2026-10-26T05:00:00.000Z', sentTo: ['ops@acme.sg'],
     charge: { id: 'c1', ref: 'CC-20261026-0004', status: 'DRAFT' } };
@@ -366,5 +366,78 @@ describe('Assessment drawer — settle (M4)', () => {
     serve(sent);
     const dialog = await openDrawer();
     expect((within(dialog).getByRole('button', { name: 'Confirm status' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('Assessment drawer — M5 review fixes', () => {
+  const serve = (over: Partial<typeof VIEW>) => {
+    const v = { ...VIEW, ...over };
+    override = (url) => (url.startsWith(`/api/damage-assessments/${ASSESSMENT_ID}`) ? { body: { success: true, data: v } } : undefined);
+  };
+  const priced = { ...VIEW.recomputed, totals: { ...VIEW.recomputed.totals, priceNeeded: false } };
+  const button = (dialog: HTMLElement, name: string) => within(dialog).getByRole('button', { name }) as HTMLButtonElement;
+  const saveBody = () => JSON.parse(String(calls((_, i) => i?.method === 'PATCH')[0][1]?.body));
+
+  it('#1: an unassigned broad mark disables Mark ready with the reason and flags its panel picker', async () => {
+    serve({ canSign: true, recomputed: priced });
+    const dialog = await openDrawer();
+    expect(button(dialog, 'Mark ready').disabled).toBe(true);
+    expect(button(dialog, 'Mark ready').title).toMatch(/Choose the panel for mark 3/);
+    expect(within(dialog).getByText(/Not billed until it has a panel/)).toBeTruthy();
+  });
+
+  it('#1: Sign is disabled while a broad mark has no panel', async () => {
+    perms.actions = ['damage:assess', 'damage:send'];
+    serve({ status: 'READY', canSign: true, recomputed: priced });
+    const dialog = await openDrawer();
+    expect(button(dialog, 'Sign').disabled).toBe(true);
+    expect(button(dialog, 'Sign').title).toMatch(/Choose the panel for mark 3/);
+  });
+
+  it('#2: out of date (rate card changed): Save is enabled with no edits and reprices', async () => {
+    serve({ status: 'READY', recomputed: { ...priced, outOfDate: true } });
+    const dialog = await openDrawer();
+    expect(button(dialog, 'Save').disabled).toBe(false);
+    fireEvent.click(button(dialog, 'Save'));
+    await waitFor(() => expect(calls((_, i) => i?.method === 'PATCH')).toHaveLength(1));
+  });
+
+  it('#4: logo sticker removal panels go into the save body', async () => {
+    const dialog = await openDrawer();
+    fireEvent.click(within(dialog).getByRole('combobox', { name: /Logo sticker removal — panels/ }));
+    fireEvent.click(await screen.findByRole('option', { name: '3 panels' }));
+    fireEvent.click(button(dialog, 'Save'));
+    await waitFor(() => expect(calls((_, i) => i?.method === 'PATCH')).toHaveLength(1));
+    expect(saveBody().stickerPanels).toBe(3);
+  });
+
+  it('#7: no customer: a warning and a customer code field that goes into the save body', async () => {
+    serve({ customerMissing: true, customerCode: null, customerName: null });
+    const dialog = await openDrawer();
+    expect(within(dialog).getByText(/No customer is linked to this agreement/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText(/^Customer code/), { target: { value: 'C042' } });
+    fireEvent.click(button(dialog, 'Save'));
+    await waitFor(() => expect(calls((_, i) => i?.method === 'PATCH')).toHaveLength(1));
+    expect(saveBody().customerCode).toBe('C042');
+  });
+
+  it('#11: NO_CHARGE: Reopen posts the rowVersion', async () => {
+    serve({ status: 'NO_CHARGE', editable: false, recomputed: { ...VIEW.recomputed, lines: [], coarseMarkIds: [] } });
+    nav.search = `tab=to-assess&assessment=${ASSESSMENT_ID}`;
+    renderPage();
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Reopen' }));
+    await waitFor(() => expect(calls((u) => u.endsWith('/reopen'))).toHaveLength(1));
+    expect(JSON.parse(String(calls((u) => u.endsWith('/reopen'))[0][1]?.body))).toEqual({ rowVersion: ROW_VERSION });
+  });
+
+  it('D2: pricing a "price needed" line above $300 needs a reason and a manager', async () => {
+    const dialog = await openDrawer();
+    const cleaning = editLine(dialog, 'Cleaning', '450');
+    expect(within(cleaning).getByText(/needs manager approval/)).toBeTruthy();
+    expect(button(cleaning, 'Apply').disabled).toBe(true);
+    fireEvent.change(within(cleaning).getByLabelText(/^Reason/), { target: { value: 'Biohazard clean' } });
+    fireEvent.click(button(cleaning, 'Apply'));
+    expect(within(lineItem(dialog, 'Cleaning')).getByText('Needs manager')).toBeTruthy();
   });
 });

@@ -11,7 +11,7 @@ import type { AssessmentListFilter } from '@/lib/damageBilling/assessmentSchemas
 import type { AssessmentStatus } from '@/lib/damageBilling/types';
 import { WARNING_LIGHTS_FIELD_KEY, WARNING_LIGHTS_ON } from '@/lib/vehicleVouchers/registry';
 import { intOrNull, iso, rows, strOrNull, type Row } from '@/server/vendorPortal/sqlRows';
-import { CLOSE_SECTION_KEY, MISSING_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
+import { CLOSE_SECTION_KEY, MISSING_ANSWERS, OPEN_SECTION_KEY, PRESENT_ANSWERS, RENTAL_VOUCHER_TYPES } from './inputs';
 import { DamageBillingError } from './errors';
 import { hasDamageBillingSchema } from './schema';
 
@@ -53,12 +53,12 @@ export interface AssessListPage {
 
 const KEY = /^[A-Za-z][A-Za-z0-9]*$/;
 /** JSON path for a voucher value key (`close.remoteKeySet`); keys come from the registry, never from input. */
-function jsonPath(fieldKey: string): string {
+function jsonPath(fieldKey: string, sectionKey: string = CLOSE_SECTION_KEY): string {
   if (!KEY.test(fieldKey)) throw new Error(`Bad voucher field key: ${fieldKey}`);
-  return `'$."${CLOSE_SECTION_KEY}.${fieldKey}"'`;
+  return `'$."${sectionKey}.${fieldKey}"'`;
 }
 
-const jv = (fieldKey: string) => `JSON_VALUE(j.fd, ${jsonPath(fieldKey)})`;
+const jv = (fieldKey: string, sectionKey?: string) => `JSON_VALUE(j.fd, ${jsonPath(fieldKey, sectionKey)})`;
 
 interface Bound { types: string; missing: string; bind: (req: sql.Request) => void }
 
@@ -69,13 +69,20 @@ function boundLists(): Bound {
     binds.push((r) => r.input(`vt${i}`, sql.VarChar(50), t));
     return `@vt${i}`;
   });
-  const missing = Object.entries(MISSING_ANSWERS).filter(([, answers]) => answers.length > 0).map(([key, answers], k) => {
-    const params = answers.map((a, i) => {
-      binds.push((r) => r.input(`mi${k}_${i}`, sql.VarChar(20), a));
-      return `@mi${k}_${i}`;
+  // D3: an item hints only when Open recorded it present AND Close records it missing.
+  const missing = Object.entries(MISSING_ANSWERS)
+    .filter(([key, answers]) => answers.length > 0 && (PRESENT_ANSWERS[key]?.length ?? 0) > 0)
+    .map(([key, answers], k) => {
+      const missingParams = answers.map((a, i) => {
+        binds.push((r) => r.input(`mi${k}_${i}`, sql.VarChar(20), a));
+        return `@mi${k}_${i}`;
+      });
+      const presentParams = PRESENT_ANSWERS[key].map((a, i) => {
+        binds.push((r) => r.input(`pi${k}_${i}`, sql.VarChar(20), a));
+        return `@pi${k}_${i}`;
+      });
+      return `(${jv(key)} IN (${missingParams.join(', ')}) AND ${jv(key, OPEN_SECTION_KEY)} IN (${presentParams.join(', ')}))`;
     });
-    return `${jv(key)} IN (${params.join(', ')})`;
-  });
   binds.push((r) => r.input('lights_on', sql.VarChar(10), WARNING_LIGHTS_ON));
   return {
     types: types.join(', '),

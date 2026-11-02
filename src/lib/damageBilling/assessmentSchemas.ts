@@ -33,6 +33,10 @@ export const saveAssessmentSchema = z.strictObject({
   })).max(30).default([])
     .refine((lines) => new Set(lines.map((l) => l.id)).size === lines.length, 'Duplicate manual line'),
   removedLines: z.array(z.strictObject({ lineKey, reason: reason.min(1, 'Give a reason') })).max(100).default([]),
+  /** Logo sticker removal: panels 0–99 (bands 1–6 priced; more is "price needed"); null = none. */
+  stickerPanels: z.number().int('Whole panels').min(0).max(99).nullable().default(null),
+  /** Customer code set by hand when the agreement has none (checked against the customer master). */
+  customerCode: z.string().trim().regex(/^[A-Za-z0-9 _./&-]{1,50}$/, 'Invalid customer code').optional(),
 });
 export type SaveAssessmentInput = z.infer<typeof saveAssessmentSchema>;
 

@@ -5,7 +5,7 @@ import {
   approvedRaisesOf, changeKindOf, draftFromView, draftReducer, engineLinesOf, parseAllowance, parseAmount, previewOf,
   reasonRequired, repriceNeeded, sameDraft, saveBodyOf,
 } from './draft';
-import { billableSummary, dentedPanelsOf, groupLines, markRefs, photoCaption, pickerMarksOf } from './format';
+import { billableSummary, dentedPanelsOf, groupLines, markRefs, photoCaption, pickerMarksOf, unassignedCoarseMarks } from './format';
 import { assessHref, assessStateFromParams, listFilterOf, tabItemsOf } from './urlState';
 import type { AssessmentView } from './types';
 
@@ -42,7 +42,7 @@ describe('draft', () => {
     const d = draftReducer(draftFromView(VIEW), { type: 'addManual', line: { id: 'ml1', label: 'Seat', amount: 40, reason: 'Torn' } });
     expect(saveBodyOf(d, '0x00000000000007D1')).toEqual({
       rowVersion: '0x00000000000007D1', priceTable: 'ASIAN', mileageAllowanceKm: null, panelBeatingPanelIds: [], panelOverrides: {},
-      lineEdits: [], manualLines: [{ id: 'ml1', label: 'Seat', amount: 40, reason: 'Torn' }], removedLines: [],
+      lineEdits: [], manualLines: [{ id: 'ml1', label: 'Seat', amount: 40, reason: 'Torn' }], removedLines: [], stickerPanels: null,
     });
   });
 
@@ -94,6 +94,45 @@ describe('draft', () => {
     expect(parseAllowance('1,500')).toBe(1500);
     expect(parseAllowance('')).toBeNull();
     expect(parseAllowance('1.5')).toBeUndefined();
+  });
+});
+
+describe('M5 review fixes (client mirror)', () => {
+  it('D2: pricing a "price needed" line above the view threshold is a raise in the preview and the edit form', () => {
+    expect(changeKindOf(null, 450, 300)).toBe('raise');
+    expect(changeKindOf(null, 300, 300)).toBe('price');
+    const d = draftReducer(draftFromView(VIEW), { type: 'editLine', lineKey: 'CLEANING', engineAmount: null, amount: 450, reason: 'Heavy' });
+    expect(previewOf(VIEW, d).result.lines.find((l) => l.lineKey === 'CLEANING')).toMatchObject({ raised: true, approved: false });
+    const low = previewOf({ ...VIEW, priceNeededManagerThreshold: 500 }, d);
+    expect(low.result.lines.find((l) => l.lineKey === 'CLEANING')).toMatchObject({ raised: false });
+  });
+
+  it('#4: sticker panels are a re-price choice and go into the save body', () => {
+    const base = draftFromView(VIEW);
+    const d = draftReducer(base, { type: 'stickerPanels', value: 3 });
+    expect(repriceNeeded(base, d)).toBe(true);
+    expect(saveBodyOf(d, '0x00000000000007D1').stickerPanels).toBe(3);
+  });
+
+  it('#7: a hand-set customer code is sent only when set, and makes the draft dirty', () => {
+    const base = draftFromView(VIEW);
+    expect(saveBodyOf(base, '0x00000000000007D1')).not.toHaveProperty('customerCode');
+    const d = draftReducer(base, { type: 'customerCode', value: ' C042 ' });
+    expect(saveBodyOf(d, '0x00000000000007D1').customerCode).toBe('C042');
+    expect(sameDraft(base, d)).toBe(false);
+    expect(draftReducer(d, { type: 'customerCode', value: '' }).customerCode).toBeNull();
+  });
+
+  it('#5: engine lines keep their rate code through the preview', () => {
+    const key = { ...VIEW.recomputed.lines[3], kind: 'KEYS' as const, label: 'Missing: Renamed key', lineKey: 'KEYS:KEY_REMOTE_SET', code: 'KEY_REMOTE_SET', amount: 80, engineAmount: 80 };
+    const view: AssessmentView = { ...VIEW, recomputed: { ...VIEW.recomputed, lines: [key] } };
+    expect(engineLinesOf(view)[0].code).toBe('KEY_REMOTE_SET');
+    expect(previewOf(view, draftFromView(view)).result.lines[0].lineKey).toBe('KEYS:KEY_REMOTE_SET');
+  });
+
+  it('#1: broad marks still without a panel in the draft', () => {
+    expect(unassignedCoarseMarks(VIEW, {}).map((m) => m.id)).toEqual(['m3']);
+    expect(unassignedCoarseMarks(VIEW, { m3: 'roof' })).toEqual([]);
   });
 });
 

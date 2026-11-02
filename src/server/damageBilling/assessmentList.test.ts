@@ -29,6 +29,8 @@ describe('listToAssess', () => {
     expect(call.sql).toContain('AND a.id IS NULL');
     expect(call.sql).toMatch(/ORDER BY c\.locked_at DESC, c\.id DESC/);
     expect(call.sql).toContain(`JSON_VALUE(j.fd, '$."close.remoteKeySet"') IN (`);
+    // D3: the hint needs the Open leg to have recorded the item present.
+    expect(call.sql).toContain(`JSON_VALUE(j.fd, '$."open.remoteKeySet"') IN (@pi`);
     expect(call.sql).toContain('ISJSON(v.form_data) = 1');
     expect(call.inputs).toMatchObject({ offset: ASSESS_PAGE_SIZE, page_size: ASSESS_PAGE_SIZE, lights_on: 'ON', vt0: RENTAL_VOUCHER_TYPES[0] });
     expect(out).toMatchObject({ total: 61, page: 2, counts: { toAssess: 61, needsManager: 2, open: 5 } });

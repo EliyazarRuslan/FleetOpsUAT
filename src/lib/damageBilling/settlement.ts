@@ -8,9 +8,12 @@ export const BODYWORK_KINDS: ReadonlySet<LineKind> = new Set(['SCRATCH', 'DENT',
 export const VEHICLE_STATUS_CHOICES = ['Available', 'Pending Repair'] as const;
 export type VehicleStatusChoice = (typeof VEHICLE_STATUS_CHOICES)[number];
 
-/** Available when nothing needs a workshop, else Pending Repair (spec §2 decision 4). */
-export function suggestedVehicleStatus(lines: readonly { kind: LineKind }[]): VehicleStatusChoice {
-  return lines.some((l) => BODYWORK_KINDS.has(l.kind)) ? 'Pending Repair' : 'Available';
+/**
+ * Available when nothing needs a workshop, else Pending Repair (spec §2
+ * decision 4). A broad (coarse) mark with no panel yet is bodywork too.
+ */
+export function suggestedVehicleStatus(lines: readonly { kind: LineKind }[], coarseMarkIds: readonly string[] = []): VehicleStatusChoice {
+  return coarseMarkIds.length > 0 || lines.some((l) => BODYWORK_KINDS.has(l.kind)) ? 'Pending Repair' : 'Available';
 }
 
 export const OUTCOMES = ['ACCEPTED', 'DISPUTED', 'WAIVED'] as const;
@@ -22,6 +25,11 @@ export const OUTCOME_NOTE_REQUIRED: ReadonlySet<Outcome> = new Set(['DISPUTED', 
 /** Customer charge statuses the waive / dispute linkage acts on (mirrors /api/customer-charges/[id]/waive|dispute). */
 export const CHARGE_WAIVABLE: readonly string[] = ['DRAFT', 'SENT', 'DISPUTED'];
 export const CHARGE_DISPUTABLE: readonly string[] = ['SENT'];
+/**
+ * A DISPUTED settlement outcome also disputes a DRAFT charge (it must not stay
+ * sendable) — the /customer-charges dispute route keeps CHARGE_DISPUTABLE.
+ */
+export const OUTCOME_DISPUTABLE: readonly string[] = ['DRAFT', 'SENT'];
 
 /** Charge groups on the Settlement Statement and the drawer, in print order. */
 export const CHARGE_GROUPS = [

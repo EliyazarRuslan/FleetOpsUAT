@@ -19,7 +19,7 @@ function mockFetch() {
       const row = RATES.find((r) => r.code === code)!;
       return { ok: true, json: async () => ({ success: true, data: { ...row, ...JSON.parse(String(init.body)) } }) };
     }
-    return { ok: true, json: async () => ({ success: true, data: { rates: RATES, gstRate: 0.09 } }) };
+    return { ok: true, json: async () => ({ success: true, data: { rates: RATES, gstRate: 0.09, priceNeededManagerThreshold: 300 } }) };
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -50,6 +50,8 @@ describe('DamageRatesSection', () => {
     expect(await screen.findByRole('heading', { name: 'Bodywork' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Cleaning' })).toBeInTheDocument();
     expect(screen.getByText(/Prices are before GST; settlements add GST at 9%/)).toBeInTheDocument();
+    // D2: the "price needed" manager threshold is shown read-only beside GST.
+    expect(screen.getByText(/Pricing a .Price needed. line above S\$300 needs a manager/)).toBeInTheDocument();
     const cleaning = screen.getByRole('textbox', { name: 'Rate for Cleaning' }).closest('tr')!;
     expect(within(cleaning).getByText('Price needed')).toBeInTheDocument();
     const scratch = screen.getByRole('textbox', { name: 'Rate for Scratch repair' }).closest('tr')!;

@@ -15,8 +15,11 @@ export async function GET(request: NextRequest) {
     if (!damageBillingEnabled()) return notFound();
     const card = await listRates(await getReadPool());
     if (!card.ready) return notFound();
-    const gstRate = await getNumberSetting('damage_billing.gst_rate');
-    return vendorJson({ success: true, data: { rates: card.rates, gstRate } });
+    const [gstRate, priceNeededManagerThreshold] = await Promise.all([
+      getNumberSetting('damage_billing.gst_rate'),
+      getNumberSetting('damage_billing.price_needed_manager_threshold'),
+    ]);
+    return vendorJson({ success: true, data: { rates: card.rates, gstRate, priceNeededManagerThreshold } });
   } catch (error) {
     return errorResponse(error, 'GET');
   }

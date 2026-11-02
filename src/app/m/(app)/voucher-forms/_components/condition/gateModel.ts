@@ -12,11 +12,13 @@ export function computeGate(args: {
   numbers: ReadonlyMap<string, number>;
   /** Walk-around angles still needed (damage billing, CHECK_IN); undefined = the set is not required here. */
   missingAngles?: readonly string[];
+  /** Walk-around angles whose shot is still uploading — not complete yet (signing now would 409). */
+  uploadingAngles?: readonly string[];
 }): ConditionGate {
-  const { readings, confirmed, missingPhotoIds, numbers, missingAngles } = args;
+  const { readings, confirmed, missingPhotoIds, numbers, missingAngles, uploadingAngles = [] } = args;
   const readingsOk = confirmed && readingsComplete(readings);
   const photosOk = missingPhotoIds.length === 0;
-  const walkaroundOk = (missingAngles?.length ?? 0) === 0;
+  const walkaroundOk = (missingAngles?.length ?? 0) === 0 && (missingAngles === undefined || uploadingAngles.length === 0);
   const progress = missingAngles
     ? { filled: Number(readingsOk) + Number(photosOk) + Number(walkaroundOk), total: 3 }
     : { filled: Number(readingsOk) + Number(photosOk), total: 2 };
@@ -33,11 +35,22 @@ export function computeGate(args: {
     const which = n.length === 1 ? `mark ${n[0]}` : `marks ${n.join(', ')}`;
     return { ready: false, reason: `Major damage needs a photo — ${which}.`, markId: missingPhotoIds[0], progress };
   }
-  if (!walkaroundOk) {
+  if (!walkaroundOk && (missingAngles?.length ?? 0) > 0) {
     const which = walkaroundAngleList(missingAngles ?? []);
     return { ready: false, reason: `Take the walk-around photos before signing — ${which} still needed.`, markId: null, progress };
   }
+  if (!walkaroundOk) {
+    const which = walkaroundAngleList(uploadingAngles);
+    return { ready: false, reason: `Walk-around photos still uploading — ${which}. Wait a moment before signing.`, markId: null, progress };
+  }
   return { ready: true, reason: null, markId: null, progress };
+}
+
+/** The walk-around part of the gate: undefined angles when the set is not required here. */
+export function walkaroundGateOf(
+  required: boolean, walkaround: { missing: readonly string[]; uploading: readonly string[] },
+): { missingAngles?: readonly string[]; uploadingAngles?: readonly string[] } {
+  return required ? { missingAngles: walkaround.missing, uploadingAngles: walkaround.uploading } : {};
 }
 
 /** GPS as the condition payload carries it. */

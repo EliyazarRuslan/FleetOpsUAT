@@ -4,6 +4,7 @@
 // scripts/add-vendor-portal.ts. While the table is absent every read returns
 // the default and writes are refused.
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { DEFAULT_PRICE_NEEDED_MANAGER_THRESHOLD } from '@/lib/damageBilling/adjustments';
 import { DEFAULT_GST_RATE } from '@/lib/damageBilling/engine';
 
 export const APP_SETTINGS = {
@@ -17,6 +18,8 @@ export type BooleanSettingKey = keyof typeof APP_SETTINGS;
 export const NUMBER_SETTINGS = {
   /** GST on damage settlements (spec 2026-10-26 §2 decision 3). No editor yet — set in SQL. */
   'damage_billing.gst_rate': { default: DEFAULT_GST_RATE, min: 0, max: 1 },
+  /** Pricing a "price needed" line above this (SGD, pre-GST) needs a manager (user decision D2, 2026-11-02). No editor — set in SQL. */
+  'damage_billing.price_needed_manager_threshold': { default: DEFAULT_PRICE_NEEDED_MANAGER_THRESHOLD, min: 0, max: 100_000 },
 } as const satisfies Record<string, { default: number; min: number; max: number }>;
 
 export type NumberSettingKey = keyof typeof NUMBER_SETTINGS;

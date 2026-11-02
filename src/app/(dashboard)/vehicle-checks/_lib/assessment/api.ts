@@ -78,7 +78,7 @@ export function useOpenAssessment() {
   });
 }
 
-/** Save / approve / send back / mark ready for one assessment. */
+/** Save / approve / send back / mark ready / reopen (NO_CHARGE → DRAFT) for one assessment. */
 export function useAssessmentActions(id: string | null) {
   const qc = useQueryClient();
   const settle = (view: AssessmentView) => {
@@ -107,5 +107,9 @@ export function useAssessmentActions(id: string | null) {
     mutationFn: (rowVersion: string) => postJson<AssessmentView>(itemUrl(target(), '/ready'), { rowVersion }, "Couldn't mark it ready"),
     onSuccess: settle,
   });
-  return { save, approve, sendBack, ready };
+  const reopen = useMutation({
+    mutationFn: (rowVersion: string) => postJson<AssessmentView>(itemUrl(target(), '/reopen'), { rowVersion }, "Couldn't reopen it"),
+    onSuccess: settle,
+  });
+  return { save, approve, sendBack, ready, reopen };
 }

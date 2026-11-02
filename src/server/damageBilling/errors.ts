@@ -16,7 +16,10 @@ export type DamageBillingErrorCode =
   | 'PDF_MISSING'
   | 'NOT_ON_REGISTER'
   | 'WORKSHOP_ACTIVE'
-  | 'SEND_NOT_RECORDED';
+  | 'SEND_NOT_RECORDED'
+  | 'COARSE_MARKS_UNASSIGNED'
+  | 'CHARGE_STATE'
+  | 'SEND_IN_PROGRESS';
 
 export type DamageBillingErrorStatus = 400 | 404 | 409 | 500 | 503;
 
@@ -42,6 +45,12 @@ const STATUS: Record<DamageBillingErrorCode, DamageBillingErrorStatus> = {
   // The email went out but the status flip + charge did not commit: retry
   // is safe (the charge is guarded on charge_id and created once).
   SEND_NOT_RECORDED: 500,
+  // M5: a broad mark has no panel yet (it would go unbilled); the linked
+  // customer charge cannot move with the outcome (e.g. PAID); another send
+  // holds the claim (or the email went and the commit is pending).
+  COARSE_MARKS_UNASSIGNED: 409,
+  CHARGE_STATE: 409,
+  SEND_IN_PROGRESS: 409,
 };
 
 export interface DamageBillingIssue {

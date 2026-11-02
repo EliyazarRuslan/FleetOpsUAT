@@ -6,9 +6,11 @@
 // - an engine-priced line edited ABOVE its engine amount;
 // - a CCE manual line above $0 — otherwise removing an engine line and
 //   re-adding it by hand at a higher amount would skip the manager.
+// - pricing a "price needed" line (engine amount null) ABOVE the manager
+//   threshold (setting damage_billing.price_needed_manager_threshold, default
+//   $300 — user decision D2, 2026-11-02).
 // NOT a raise:
-// - pricing a "price needed" line (engine amount null) at any amount — the
-//   rate card has no figure to exceed;
+// - pricing a "price needed" line at or below that threshold;
 // - lowering or removing a line (needs a reason instead).
 // A raise the manager approved stays approved while the amount stays at or
 // below the approved amount; anything higher is a new raise.
@@ -33,12 +35,17 @@ export interface AssessmentOptions {
   approvedRaises: Record<string, number>;
   /** Last send-back note from the manager. */
   managerNote: string | null;
+  /** Panels carrying logo stickers to remove (engine bands 1–6; more = price needed); null = none. */
+  stickerPanels: number | null;
 }
 
 export const EMPTY_OPTIONS: AssessmentOptions = {
   panelBeatingPanelIds: [], panelOverrides: {}, lineEdits: [], manualLines: [], removedLines: [],
-  approvedRaises: {}, managerNote: null,
+  approvedRaises: {}, managerNote: null, stickerPanels: null,
 };
+
+/** Pricing a "price needed" line above this needs a manager (D2); the server reads the live setting. */
+export const DEFAULT_PRICE_NEEDED_MANAGER_THRESHOLD = 300;
 
 export interface AdjustedLine extends EngineLine {
   /** Stable identity across saves (see lineKeyOf). */
@@ -72,11 +79,13 @@ const SINGLE_KINDS: ReadonlySet<LineKind> = new Set([
 /**
  * Line identity that survives a recompute: the kind for one-per-assessment
  * kinds (so a "lower the scratch package" edit survives a panel being added),
- * else the marks it covers, else its label (missing items).
+ * else the marks it covers, else the rate code (missing keys / accessories —
+ * the label follows the editable rate label), else its label.
  */
-export function lineKeyOf(line: Pick<EngineLine, 'kind' | 'label' | 'markIds'>): string {
+export function lineKeyOf(line: Pick<EngineLine, 'kind' | 'label' | 'markIds'> & { code?: string | null }): string {
   if (SINGLE_KINDS.has(line.kind)) return line.kind;
   if (line.markIds.length > 0) return `${line.kind}:${[...line.markIds].sort().join(',')}`;
+  if (line.code) return `${line.kind}:${line.code}`;
   return `${line.kind}:${line.label}`;
 }
 
@@ -99,6 +108,7 @@ function keyed(lines: readonly EngineLine[]): { key: string; line: EngineLine }[
 
 function editLine(
   key: string, line: EngineLine, edit: LineEdit | undefined, opts: AssessmentOptions, issues: AdjustIssue[], path: string,
+  threshold: number,
 ): AdjustedLine {
   const base: AdjustedLine = {
     ...line, lineKey: key, engineAmount: line.amount, adjustReason: null, raised: false, approved: false, manual: false,
@@ -111,7 +121,7 @@ function editLine(
   const reason = clean(edit.reason);
   const engine = line.amount;
   const lowered = engine !== null && edit.amount < engine;
-  const raised = engine !== null && edit.amount > engine;
+  const raised = engine === null ? edit.amount > threshold : edit.amount > engine;
   if (lowered && !reason) issues.push({ path, message: `${line.label}: give a reason for lowering the price` });
   if (raised && !reason) issues.push({ path, message: `${line.label}: give a reason for raising the price` });
   const approvedAt = opts.approvedRaises[key];
@@ -145,8 +155,13 @@ function manualLines(opts: AssessmentOptions, issues: AdjustIssue[]): AdjustedLi
   });
 }
 
-/** Replay the CCE's edits, removals and manual lines on a fresh engine run. */
-export function applyAdjustments(engineLines: readonly EngineLine[], opts: AssessmentOptions): AdjustResult {
+/**
+ * Replay the CCE's edits, removals and manual lines on a fresh engine run.
+ * `priceNeededThreshold`: pricing a "price needed" line above it is a raise.
+ */
+export function applyAdjustments(
+  engineLines: readonly EngineLine[], opts: AssessmentOptions, priceNeededThreshold = DEFAULT_PRICE_NEEDED_MANAGER_THRESHOLD,
+): AdjustResult {
   const issues: AdjustIssue[] = [];
   const edits = new Map(opts.lineEdits.map((e, i) => [e.lineKey, { e, i }]));
   const removals = new Map(opts.removedLines.map((r, i) => [r.lineKey, { r, i }]));
@@ -160,10 +175,10 @@ export function applyAdjustments(engineLines: readonly EngineLine[], opts: Asses
     if (rem) {
       const reason = clean(rem.r.reason);
       if (!reason) issues.push({ path: `removedLines.${rem.i}`, message: `${line.label}: give a reason for removing it` });
-      removed.push({ ...editLine(key, line, undefined, opts, issues, ''), removeReason: reason ?? '' });
+      removed.push({ ...editLine(key, line, undefined, opts, issues, '', priceNeededThreshold), removeReason: reason ?? '' });
       continue;
     }
-    lines.push(editLine(key, line, ed?.e, opts, issues, `lineEdits.${ed?.i ?? 0}`));
+    lines.push(editLine(key, line, ed?.e, opts, issues, `lineEdits.${ed?.i ?? 0}`, priceNeededThreshold));
   }
   const droppedKeys = [...new Set([...edits.keys(), ...removals.keys()])].filter((k) => !used.has(k));
   return { lines: [...lines, ...manualLines(opts, issues)], removed, issues, droppedKeys };
@@ -196,9 +211,15 @@ export function statusAfterSave(current: AssessmentStatus, unapprovedRaise: bool
   return current;
 }
 
-/** Signing (M4) needs every line priced and no raise waiting for a manager. */
-export function canSign(status: AssessmentStatus, lines: readonly Pick<AdjustedLine, 'amount' | 'raised' | 'approved'>[]): boolean {
+/**
+ * Signing (M4) needs every line priced, no raise waiting for a manager and
+ * every broad (coarse) mark assigned to a panel — else it is silently unbilled.
+ */
+export function canSign(
+  status: AssessmentStatus, lines: readonly Pick<AdjustedLine, 'amount' | 'raised' | 'approved'>[], coarseMarkIds: readonly string[] = [],
+): boolean {
   return (status === 'DRAFT' || status === 'READY')
+    && coarseMarkIds.length === 0
     && lines.length > 0
     && lines.every((l) => l.amount !== null)
     && !hasUnapprovedRaise(lines);

@@ -39,3 +39,10 @@ describe('settle schemas', () => {
     expect(workshopStartSchema.parse({ rowVersion: RV, workshopName: ' A ' }).workshopName).toBe('A');
   });
 });
+
+describe('M5 review fixes', () => {
+  it('#1: unassigned coarse marks count as bodywork → Pending Repair', () => {
+    expect(suggestedVehicleStatus([{ kind: 'FUEL' }], ['m9'])).toBe('Pending Repair');
+    expect(suggestedVehicleStatus([{ kind: 'FUEL' }], [])).toBe('Available');
+  });
+});

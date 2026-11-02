@@ -2,8 +2,11 @@
 // the suggested availability status through the SAME server logic as
 // PATCH /api/vehicle-availability (its field permission included), and start a
 // BODY_WORK workshop job through the same logic as POST /api/workshop, with an
-// optional vendor to open the vendor-portal quote. Both store what they did on
-// the assessment (confirmed_status / workshop_job_id) under its row_version.
+// optional vendor to open the vendor-portal quote. Both CLAIM the client's
+// row_version under the row lock first (bumping it, so a racing second click
+// loses before acting), then act, then store what they did on the assessment
+// (confirmed_status / workshop_job_id) — a conflict never orphans a job, and a
+// created job's id is recorded even if the row moved on meanwhile (M5 #9).
 import { sql } from '@/lib/db';
 import type { VehicleStatusInput, WorkshopStartInput } from '@/lib/damageBilling/assessmentSchemas';
 import { AuthError } from '@/lib/auth';
@@ -13,21 +16,40 @@ import { assignVendor, ReleaseError, type ReleaseResult } from '@/server/vendorP
 import { checkInWorkshopJob } from '@/server/workshop/checkIn';
 import type { AuthUser } from '@/types/auth';
 import { getAssessment, MODULE, TABLE, type AssessmentView, type Pool } from './assessments';
-import { readHeader } from './assessmentRows';
+import { readHeader, type AssessmentHeader } from './assessmentRows';
 import { conflict, DamageBillingError } from './errors';
 import { currentHeader, sameVersion } from './settle';
 import { inDamageTransaction } from './txn';
 
-/** Store one column on the assessment under its row lock + the version the client saw. */
-async function stamp(pool: Pool, id: string, rowVersion: string, column: 'confirmed_status' | 'workshop_job_id', value: string, label: string): Promise<void> {
+/**
+ * Claim the version the client saw: under the row lock check it (and `guard`),
+ * then bump row_version so a racing second request fails here, before acting.
+ */
+async function claim(pool: Pool, id: string, rowVersion: string, label: string, guard?: (h: AssessmentHeader) => void): Promise<void> {
   await inDamageTransaction(pool, async (exec) => {
     const locked = await readHeader(exec, id, true);
     if (!locked || !sameVersion(locked.rowVersion, rowVersion)) throw conflict();
+    guard?.(locked);
     await exec()
+      .input('id', sql.NVarChar(100), id)
+      .query(`UPDATE fc_damage_assessments SET updated_at = GETDATE()
+        OUTPUT CONVERT(VARCHAR(18), inserted.row_version, 1) AS row_version
+        WHERE id = @id`);
+  }, `${label}-claim`);
+}
+
+/** Record what was done (after the claim — no version check, so it is never lost to a later edit). */
+async function stamp(pool: Pool, id: string, column: 'confirmed_status' | 'workshop_job_id', value: string): Promise<boolean> {
+  try {
+    await pool.request()
       .input('id', sql.NVarChar(100), id)
       .input('value', sql.NVarChar(100), value)
       .query(`UPDATE fc_damage_assessments SET ${column} = @value, updated_at = GETDATE() WHERE id = @id`);
-  }, label);
+    return true;
+  } catch (error) {
+    console.error(`[damage-billing] ${column} = ${value} was done but could not be stored on assessment ${id}:`, error);
+    return false;
+  }
 }
 
 /** Set fc_vehicle_availability.status for the plate (field permission enforced) and remember it. */
@@ -38,12 +60,13 @@ export async function confirmVehicleStatus(pool: Pool, id: string, input: Vehicl
   }
   const rowId = await findAvailabilityRowId(header.vehicleNumber);
   if (rowId === null) throw new DamageBillingError('NOT_ON_REGISTER', `${header.vehicleNumber} is not on the vehicle availability register`);
+  await claim(pool, id, input.rowVersion, 'vehicle-status');
   const result = await patchVehicleAvailability(user, rowId, { status: input.status });
   if (!result.ok) {
     if (result.status === 403) throw new AuthError(result.error, 403);
     throw new DamageBillingError(result.status === 404 ? 'NOT_ON_REGISTER' : 'INVALID', result.error);
   }
-  await stamp(pool, id, input.rowVersion, 'confirmed_status', input.status, 'vehicle-status');
+  await stamp(pool, id, 'confirmed_status', input.status);
   await logActionAudit(user, {
     action: 'UPDATE', module: MODULE, recordTable: TABLE, recordId: id, fieldName: 'confirmed_status',
     oldValue: header.confirmedStatus ?? '', newValue: input.status,
@@ -75,9 +98,13 @@ async function releaseVendor(workshopJobId: string, vendorId: string | undefined
  */
 export async function startWorkshopJob(pool: Pool, id: string, input: WorkshopStartInput, user: AuthUser): Promise<WorkshopStarted> {
   const header = await currentHeader(pool, id, input.rowVersion);
-  if (header.workshopJobId) {
-    throw new DamageBillingError('WORKSHOP_ACTIVE', 'A workshop job was already started from this assessment', undefined, { workshopJobId: header.workshopJobId });
-  }
+  const alreadyStarted = (h: AssessmentHeader) => {
+    if (h.workshopJobId) {
+      throw new DamageBillingError('WORKSHOP_ACTIVE', 'A workshop job was already started from this assessment', undefined, { workshopJobId: h.workshopJobId });
+    }
+  };
+  alreadyStarted(header);
+  await claim(pool, id, input.rowVersion, 'workshop', alreadyStarted);
   const result = await checkInWorkshopJob(user, {
     vehicleNumber: header.vehicleNumber, workshopName: input.workshopName, repairType: 'BODY_WORK',
     notes: `Damage settlement ${header.ref}`,
@@ -91,7 +118,8 @@ export async function startWorkshopJob(pool: Pool, id: string, input: WorkshopSt
     );
   }
   const workshopJobId = result.job.id;
-  await stamp(pool, id, input.rowVersion, 'workshop_job_id', workshopJobId, 'workshop');
+  // Even when this cannot be stored the job stands: the id is audited and returned (one active job per vehicle).
+  await stamp(pool, id, 'workshop_job_id', workshopJobId);
   await logActionAudit(user, {
     action: 'UPDATE', module: MODULE, recordTable: TABLE, recordId: id, fieldName: 'workshop_job_id', newValue: workshopJobId,
     summary: `${header.ref}: started BODY_WORK job ${workshopJobId} at ${input.workshopName}`,

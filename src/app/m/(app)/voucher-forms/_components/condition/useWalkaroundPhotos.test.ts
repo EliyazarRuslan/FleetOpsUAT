@@ -67,6 +67,19 @@ describe('useWalkaroundPhotos', () => {
       .toEqual([walkaroundPhotoId(COND, 'FRONT'), walkaroundPhotoId(COND, 'FRONT')]);
   });
 
+  it('M5 #12: a shot still uploading is reported as uploading (the sign gate waits for it)', async () => {
+    const { hook, upload } = setup();
+    let finish: (v: { urls: string[]; queued: number; rejected: never[] }) => void = () => {};
+    upload.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    let pending: Promise<void> = Promise.resolve();
+    act(() => { pending = hook.result.current.capture('BOOT', file()); });
+    await vi.waitFor(() => expect(upload).toHaveBeenCalled());
+    expect(hook.result.current.shots.BOOT?.state).toBe('uploading');
+    expect(hook.result.current.uploading).toEqual(['BOOT']);
+    await act(async () => { finish({ urls: ['/uploads/b.jpg'], queued: 0, rejected: [] }); await pending; });
+    expect(hook.result.current.uploading).toEqual([]);
+  });
+
   it('starts queued shots (page reopened offline) as waiting / set aside; a set-aside one never hides a server shot', () => {
     const { hook } = setup({
       initial: [{ id: 'w1', kind: 'WALKAROUND', angle: 'LEFT', url: '/uploads/l.jpg' }],

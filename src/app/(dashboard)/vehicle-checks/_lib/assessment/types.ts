@@ -111,6 +111,12 @@ export interface AssessmentView {
   confirmedStatus: string | null;
   workshopJobId: string | null;
   defaultRecipients: string[];
+  /** M5: no customer on the agreement — the CCE sets one before sending. */
+  customerMissing: boolean;
+  /** M5 (D2): pricing a "price needed" line above this needs a manager. */
+  priceNeededManagerThreshold: number;
+  /** M5: a send is in progress (the assessment is frozen until it is recorded). */
+  sendClaimActive?: boolean;
   inputs: {
     diagramType: DiagramType;
     marks: AssessmentMark[];

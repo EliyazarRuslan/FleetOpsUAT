@@ -5,7 +5,7 @@
  * the vehicle moves to WORKSHOP best-effort; audited. Callers own the
  * permission check (workshop::check-in).
  */
-import type { WorkshopJob } from '@prisma/client';
+import type { Vehicle, WorkshopJob } from '@prisma/client';
 import { db } from '@/server/db';
 import { logActionAudit } from '@/server/audit';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
@@ -32,9 +32,23 @@ export type CheckInResult =
 
 type Actor = Pick<AuthUser, 'userId' | 'email' | 'fullName'>;
 
+/**
+ * The vehicle for a plate: the exact match first (unchanged for plates typed
+ * as stored), else both sides normalised — spaces removed, upper-case — so
+ * "SGX 1234 A" and "sgx1234a" find the same vehicle.
+ */
+async function findVehicleByPlate(vehicleNumber: string): Promise<Vehicle | null> {
+  const exact = await db.vehicle.findUnique({ where: { vehicleNumber } });
+  if (exact) return exact;
+  const plate = vehicleNumber.trim().toUpperCase().replace(/\s+/g, '');
+  if (!plate) return null;
+  const hit = await db.$queryRaw<{ id: string }[]>`SELECT TOP 1 id FROM vehicles WHERE UPPER(REPLACE(vehicle_number, ' ', '')) = ${plate}`;
+  return hit[0] ? db.vehicle.findUnique({ where: { id: hit[0].id } }) : null;
+}
+
 export async function checkInWorkshopJob(user: Actor, input: CheckInInput): Promise<CheckInResult> {
   const { vehicleNumber, workshopName, repairType, mileageIn, estimatedReadyAt, notes, jobId } = input;
-  const vehicle = await db.vehicle.findUnique({ where: { vehicleNumber } });
+  const vehicle = await findVehicleByPlate(vehicleNumber);
   if (!vehicle) return { kind: 'VEHICLE_NOT_FOUND' };
 
   // Dedupe: one active workshop job per vehicle, whatever the workshop

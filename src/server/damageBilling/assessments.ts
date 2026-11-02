@@ -19,12 +19,13 @@ import type { AssessmentStatus, PriceTable } from '@/lib/damageBilling/types';
 import { getNumberSetting } from '@/server/appSettings';
 import { logActionAudit, logPatchAudit } from '@/server/audit';
 import {
-  findAssessmentIdByCondition, readHeader, readLines, replaceLines, writeOptions, type AssessmentHeader, type StoredLine,
+  findAssessmentIdByCondition, readHeader, readLines, replaceLines, sameVersion, writeOptions, type AssessmentHeader, type StoredLine,
 } from './assessmentRows';
 import { conflict, DamageBillingError } from './errors';
 import { loadAssessmentInputs, type AssessmentInputs } from './inputs';
 import { listRates } from './rates';
 import { allocateAssessmentRef } from './refNo';
+import { rows, trimmedOrNull } from '@/server/vendorPortal/sqlRows';
 import { defaultRecipients, readLinkedCharge, type LinkedCharge } from './settleRows';
 import { hasDamageBillingSchema } from './schema';
 import { inDamageTransaction, isUniqueViolation, type Exec } from './txn';
@@ -47,12 +48,23 @@ async function loadRates(pool: Pool): Promise<RateRow[]> {
   return card.rates;
 }
 
+/** The settings pricing depends on: GST and the "price needed" manager threshold (D2). */
+export interface PricingSettings { gstRate: number; priceNeededThreshold: number }
+
+export async function loadPricingSettings(): Promise<PricingSettings> {
+  const [gstRate, priceNeededThreshold] = await Promise.all([
+    getNumberSetting('damage_billing.gst_rate'),
+    getNumberSetting('damage_billing.price_needed_manager_threshold'),
+  ]);
+  return { gstRate, priceNeededThreshold };
+}
+
 interface PricingParams { priceTable: PriceTable; mileageAllowanceKm: number | null; options: AssessmentOptions }
 
 export interface Priced { engine: EngineResult; adjusted: AdjustResult; totals: AssessmentTotals }
 
 /** Engine run + replayed adjustments for one set of CCE choices. */
-export function price(inputs: AssessmentInputs, p: PricingParams, rates: readonly RateRow[], gstRate: number): Priced {
+export function price(inputs: AssessmentInputs, p: PricingParams, rates: readonly RateRow[], settings: PricingSettings): Priced {
   const engine = priceAssessment({
     marks: inputs.marks.map((m) => ({ ...m, panelOverride: p.options.panelOverrides[m.id] ?? null })),
     diagramType: inputs.diagramType,
@@ -62,10 +74,25 @@ export function price(inputs: AssessmentInputs, p: PricingParams, rates: readonl
     priceTable: p.priceTable,
     mileageAllowanceKm: p.mileageAllowanceKm,
     panelBeatingPanelIds: p.options.panelBeatingPanelIds,
-    gstRate,
+    stickerPanels: p.options.stickerPanels ?? 0,
+    gstRate: settings.gstRate,
   });
-  const adjusted = applyAdjustments(engine.lines, p.options);
-  return { engine, adjusted, totals: totalsOf(adjusted.lines, gstRate) };
+  const adjusted = applyAdjustments(engine.lines, p.options, settings.priceNeededThreshold);
+  return { engine, adjusted, totals: totalsOf(adjusted.lines, settings.gstRate) };
+}
+
+/** Broad (coarse) marks with no panel would go unbilled: refuse until the CCE assigns them (fix #1). */
+export function assertCoarseAssigned(coarseMarkIds: readonly string[], marks: AssessmentInputs['marks']): void {
+  if (coarseMarkIds.length === 0) return;
+  const issues = coarseMarkIds.map((id) => {
+    const m = marks.find((x) => x.id === id);
+    return { path: `panelOverrides.${id}`, message: `${m?.zoneLabel || 'Broad mark'}: choose the panel it is on` };
+  });
+  throw new DamageBillingError(
+    'COARSE_MARKS_UNASSIGNED',
+    `Choose the panel for ${coarseMarkIds.length === 1 ? 'the broad mark' : `${coarseMarkIds.length} broad marks`} first — otherwise ${coarseMarkIds.length === 1 ? 'it is' : 'they are'} not billed`,
+    issues, { markIds: coarseMarkIds.join(',') },
+  );
 }
 
 // ---------------------------------------------------------------- read
@@ -80,6 +107,10 @@ export interface AssessmentView extends Omit<AssessmentHeader, 'options' | 'pdfU
   charge: LinkedCharge | null;
   /** Prefill for the send dialog (voucher customer copy email, then customer master). */
   defaultRecipients: string[];
+  /** No customer on the agreement: the CCE must set one before sending (fix #7). */
+  customerMissing: boolean;
+  /** Pricing a "price needed" line above this needs a manager (D2) — the drawer preview mirrors it. */
+  priceNeededManagerThreshold: number;
   /** Persisted lines (authoritative once SENT). */
   lines: StoredLine[];
   /** Fresh engine run with the stored options and today's rate card. */
@@ -100,40 +131,48 @@ const sameAmounts = (stored: readonly StoredLine[], fresh: readonly AdjustedLine
   stored.length === fresh.length
   && stored.every((s, i) => s.kind === fresh[i].kind && s.amount === fresh[i].amount && s.label === fresh[i].label);
 
+/** Stored lines and header totals still match a fresh computation (else the rate card / GST moved: fix #2). */
+const storedMatches = (header: AssessmentHeader, stored: readonly StoredLine[], fresh: Priced): boolean =>
+  sameAmounts(stored, fresh.adjusted.lines)
+  && header.subtotal === fresh.totals.subtotal && header.gstAmount === fresh.totals.gst && header.total === fresh.totals.total;
+
 export async function getAssessment(pool: Pool, id: string): Promise<AssessmentView> {
   await requireSchema(pool);
   const exec = readExec(pool);
   const header = await readHeader(exec, id);
   if (!header) throw new DamageBillingError('NOT_FOUND', 'Assessment not found');
-  const [lines, inputs, rates, gstRate, charge, recipients] = await Promise.all([
+  const [lines, inputs, rates, settings, charge, recipients] = await Promise.all([
     readLines(exec, id),
     loadAssessmentInputs(exec, header.conditionId),
     loadRates(pool),
-    getNumberSetting('damage_billing.gst_rate'),
+    loadPricingSettings(),
     readLinkedCharge(exec, header.chargeId),
     defaultRecipients(exec, header.voucherId, header.customerCode),
   ]);
-  const fresh = price(inputs, header, rates, gstRate);
+  const fresh = price(inputs, header, rates, settings);
   const { approvedRaises: _approved, ...options } = header.options;
   const { pdfUrl, ...rest } = header;
-  const editable = EDITABLE_STATUSES.has(header.status);
+  // A claimed send freezes the assessment until it is recorded (or the claim goes stale).
+  const editable = EDITABLE_STATUSES.has(header.status) && !header.sendClaimActive;
   return {
     ...rest,
     options,
     pdfReady: pdfUrl !== null,
-    suggestedStatus: suggestedVehicleStatus(lines),
+    suggestedStatus: suggestedVehicleStatus(lines, fresh.engine.coarseMarkIds),
     charge,
     defaultRecipients: recipients,
+    customerMissing: header.customerCode === null,
+    priceNeededManagerThreshold: settings.priceNeededThreshold,
     lines,
     recomputed: {
       lines: fresh.adjusted.lines,
       removed: fresh.adjusted.removed,
       coarseMarkIds: fresh.engine.coarseMarkIds,
       totals: fresh.totals,
-      outOfDate: editable && !sameAmounts(lines, fresh.adjusted.lines),
+      outOfDate: editable && !storedMatches(header, lines, fresh),
     },
     editable,
-    canSign: canSign(header.status, fresh.adjusted.lines),
+    canSign: canSign(header.status, fresh.adjusted.lines, fresh.engine.coarseMarkIds),
     inputs: {
       diagramType: inputs.diagramType, marks: inputs.marks, readings: inputs.readings, compareDetail: inputs.compareDetail,
       checklist: inputs.checklist, vehicle: inputs.vehicle, photos: inputs.photos,
@@ -145,7 +184,7 @@ export async function getAssessment(pool: Pool, id: string): Promise<AssessmentV
 // ---------------------------------------------------------------- open
 
 async function insertAssessment(
-  exec: Exec, id: string, inputs: AssessmentInputs, priced: Priced, status: AssessmentStatus, gstRate: number, actor: Actor,
+  exec: Exec, id: string, inputs: AssessmentInputs, priced: Priced, status: AssessmentStatus, settings: PricingSettings, actor: Actor,
 ): Promise<string> {
   const ref = await allocateAssessmentRef(exec);
   await exec()
@@ -160,7 +199,7 @@ async function insertAssessment(
     .input('price_table', sql.VarChar(12), inputs.vehicle.priceTable)
     .input('status', sql.VarChar(16), status)
     .input('subtotal', sql.Decimal(12, 2), priced.totals.subtotal)
-    .input('gst_rate', sql.Decimal(5, 4), gstRate)
+    .input('gst_rate', sql.Decimal(5, 4), settings.gstRate)
     .input('gst_amount', sql.Decimal(12, 2), priced.totals.gst)
     .input('total', sql.Decimal(12, 2), priced.totals.total)
     .input('user_id', sql.Int, actor.userId)
@@ -185,10 +224,10 @@ export async function openAssessment(pool: Pool, conditionId: string, actor: Act
   const existing = await findAssessmentIdByCondition(readExec(pool), conditionId);
   if (existing) return { created: false, assessment: await getAssessment(pool, existing) };
 
-  const [inputs, rates, gstRate] = await Promise.all([
-    loadAssessmentInputs(readExec(pool), conditionId), loadRates(pool), getNumberSetting('damage_billing.gst_rate'),
+  const [inputs, rates, settings] = await Promise.all([
+    loadAssessmentInputs(readExec(pool), conditionId), loadRates(pool), loadPricingSettings(),
   ]);
-  const priced = price(inputs, { priceTable: inputs.vehicle.priceTable, mileageAllowanceKm: null, options: EMPTY_OPTIONS }, rates, gstRate);
+  const priced = price(inputs, { priceTable: inputs.vehicle.priceTable, mileageAllowanceKm: null, options: EMPTY_OPTIONS }, rates, settings);
   const billable = priced.adjusted.lines.length > 0 || priced.engine.coarseMarkIds.length > 0;
   const status: AssessmentStatus = billable ? 'DRAFT' : 'NO_CHARGE';
 
@@ -198,7 +237,7 @@ export async function openAssessment(pool: Pool, conditionId: string, actor: Act
       const dup = await findAssessmentIdByCondition(exec, conditionId, true);
       if (dup) return { id: dup, ref: null };
       const id = randomUUID();
-      return { id, ref: await insertAssessment(exec, id, inputs, priced, status, gstRate, actor) };
+      return { id, ref: await insertAssessment(exec, id, inputs, priced, status, settings, actor) };
     }, 'open');
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
@@ -271,8 +310,23 @@ function nextOptions(header: AssessmentHeader, input: SaveAssessmentInput, dropp
     removedLines: input.removedLines.filter((r) => !dropped.has(r.lineKey)),
     approvedRaises: header.options.approvedRaises,
     managerNote: header.options.managerNote,
+    stickerPanels: input.stickerPanels && input.stickerPanels > 0 ? input.stickerPanels : null,
   };
 }
+
+interface Customer { code: string | null; name: string | null }
+
+/** The customer after this save: a hand-set code must exist on the customer master (fix #7). */
+async function customerAfterSave(pool: Pool, header: AssessmentHeader, code: string | undefined): Promise<Customer> {
+  if (code === undefined || code === header.customerCode) return { code: header.customerCode, name: header.customerName };
+  const r = rows(await pool.request().input('code', sql.NVarChar(50), code)
+    .query('SELECT TOP 1 customer_code, customer_name FROM fc_customers WHERE customer_code = @code'))[0];
+  if (!r) throw new DamageBillingError('INVALID', `Customer ${code} is not on the customer master`, [{ path: 'customerCode', message: 'Unknown customer code' }]);
+  return { code: trimmedOrNull(r.customer_code) ?? code, name: trimmedOrNull(r.customer_name) };
+}
+
+const sendInProgress = (): DamageBillingError =>
+  new DamageBillingError('SEND_IN_PROGRESS', 'This settlement is being sent — wait for it to finish, then reload');
 
 async function auditChanges(actor: Actor, id: string, changes: readonly AuditChange[], statusFrom: string, statusTo: string): Promise<void> {
   const all = statusFrom === statusTo ? changes : [...changes, { field: 'status', from: statusFrom, to: statusTo, reason: null }];
@@ -291,29 +345,39 @@ export async function saveAssessment(pool: Pool, id: string, input: SaveAssessme
   const header = await readHeader(readExec(pool), id);
   if (!header) throw new DamageBillingError('NOT_FOUND', 'Assessment not found');
   if (!EDITABLE_STATUSES.has(header.status)) throw new DamageBillingError('BAD_STATUS', `A ${header.status} assessment can no longer be edited`);
-  if (header.rowVersion.toUpperCase() !== input.rowVersion.toUpperCase()) throw conflict();
+  if (header.sendClaimActive) throw sendInProgress();
+  if (!sameVersion(header.rowVersion, input.rowVersion)) throw conflict();
 
-  const [inputs, rates, gstRate] = await Promise.all([
-    loadAssessmentInputs(readExec(pool), header.conditionId), loadRates(pool), getNumberSetting('damage_billing.gst_rate'),
+  const [inputs, rates, settings, stored, customer] = await Promise.all([
+    loadAssessmentInputs(readExec(pool), header.conditionId), loadRates(pool), loadPricingSettings(),
+    readLines(readExec(pool), id), customerAfterSave(pool, header, input.customerCode),
   ]);
   validatePanelChoices(inputs, input);
-  const probe = price(inputs, { priceTable: input.priceTable, mileageAllowanceKm: input.mileageAllowanceKm, options: nextOptions(header, input, new Set()) }, rates, gstRate);
+  const probe = price(inputs, { priceTable: input.priceTable, mileageAllowanceKm: input.mileageAllowanceKm, options: nextOptions(header, input, new Set()) }, rates, settings);
   if (probe.adjusted.issues.length) throw new DamageBillingError('INVALID', probe.adjusted.issues[0].message, probe.adjusted.issues);
   const next: PricingParams = {
     priceTable: input.priceTable,
     mileageAllowanceKm: input.mileageAllowanceKm,
     options: nextOptions(header, input, new Set(probe.adjusted.droppedKeys)),
   };
-  const priced = price(inputs, next, rates, gstRate);
-  const changes = diffChanges(header, price(inputs, header, rates, gstRate), next, priced);
+  const priced = price(inputs, next, rates, settings);
+  const changes = [
+    ...diffChanges(header, price(inputs, header, rates, settings), next, priced),
+    ...(customer.code !== header.customerCode
+      ? [{ field: 'customer_code', from: header.customerCode ?? '', to: customer.code ?? '', reason: null }]
+      : []),
+  ];
   const optionsChanged = JSON.stringify(header.options) !== JSON.stringify(next.options);
+  // What is stored no longer matches today's rate card / GST: the save reprices it, so a signature cannot stand.
+  const repriced = !storedMatches(header, stored, priced);
   const unapproved = hasUnapprovedRaise(priced.adjusted.lines);
-  const status = statusAfterSave(header.status, unapproved, changes.length > 0 || optionsChanged);
+  const status = statusAfterSave(header.status, unapproved, changes.length > 0 || optionsChanged || repriced);
 
   await inDamageTransaction(pool, async (exec) => {
     const locked = await readHeader(exec, id, true);
-    if (!locked || locked.rowVersion.toUpperCase() !== input.rowVersion.toUpperCase()) throw conflict();
+    if (!locked || !sameVersion(locked.rowVersion, input.rowVersion)) throw conflict();
     if (!EDITABLE_STATUSES.has(locked.status)) throw new DamageBillingError('BAD_STATUS', `A ${locked.status} assessment can no longer be edited`);
+    if (locked.sendClaimActive) throw sendInProgress();
     const r = await exec()
       .input('id', sql.NVarChar(100), id)
       .input('rv', sql.VarChar(18), locked.rowVersion)
@@ -321,13 +385,16 @@ export async function saveAssessment(pool: Pool, id: string, input: SaveAssessme
       .input('allowance', sql.Int, next.mileageAllowanceKm)
       .input('status', sql.VarChar(16), status)
       .input('subtotal', sql.Decimal(12, 2), priced.totals.subtotal)
-      .input('gst_rate', sql.Decimal(5, 4), gstRate)
+      .input('gst_rate', sql.Decimal(5, 4), settings.gstRate)
       .input('gst_amount', sql.Decimal(12, 2), priced.totals.gst)
       .input('total', sql.Decimal(12, 2), priced.totals.total)
       .input('needs_manager', sql.Bit, unapproved)
+      .input('customer_code', sql.NVarChar(50), customer.code)
+      .input('customer_name', sql.NVarChar(200), customer.name?.slice(0, 200) ?? null)
       .query(`
         UPDATE fc_damage_assessments
         SET price_table = @price_table, mileage_allowance_km = @allowance, status = @status,
+            customer_code = @customer_code, customer_name = @customer_name,
             subtotal = @subtotal, gst_rate = @gst_rate, gst_amount = @gst_amount, total = @total,
             needs_manager = @needs_manager,
             -- A signature (and its PDF) only stands while the assessment stays READY unchanged.
@@ -366,7 +433,7 @@ async function transition(pool: Pool, id: string, rowVersion: string, actor: Act
   const done = await inDamageTransaction(pool, async (exec) => {
     const header = await readHeader(exec, id, true);
     if (!header) throw new DamageBillingError('NOT_FOUND', 'Assessment not found');
-    if (header.rowVersion.toUpperCase() !== rowVersion.toUpperCase()) throw conflict();
+    if (!sameVersion(header.rowVersion, rowVersion)) throw conflict();
     if (!t.from.includes(header.status)) throw new DamageBillingError('BAD_STATUS', `Cannot ${t.label} a ${header.status} assessment`);
     const change = await t.apply(exec, header);
     const req = exec().input('id', sql.NVarChar(100), id).input('user_id', sql.Int, actor.userId);
@@ -418,8 +485,20 @@ export function sendBack(pool: Pool, id: string, rowVersion: string, note: strin
   });
 }
 
-/** CCE: DRAFT with every line priced and no unapproved raise → READY (signing is M4). */
-export function markReady(pool: Pool, id: string, rowVersion: string, actor: Actor): Promise<AssessmentView> {
+/**
+ * CCE: DRAFT with every line priced, no unapproved raise and every broad mark
+ * on a panel → READY. The coarse check prices the version the client saw
+ * (the transition re-checks that version under the row lock).
+ */
+export async function markReady(pool: Pool, id: string, rowVersion: string, actor: Actor): Promise<AssessmentView> {
+  await requireSchema(pool);
+  const header = await readHeader(readExec(pool), id);
+  if (header && header.status === 'DRAFT' && sameVersion(header.rowVersion, rowVersion)) {
+    const [inputs, rates, settings] = await Promise.all([
+      loadAssessmentInputs(readExec(pool), header.conditionId), loadRates(pool), loadPricingSettings(),
+    ]);
+    assertCoarseAssigned(price(inputs, header, rates, settings).engine.coarseMarkIds, inputs.marks);
+  }
   return transition(pool, id, rowVersion, actor, {
     label: 'mark ready',
     from: ['DRAFT'],
@@ -431,5 +510,15 @@ export function markReady(pool: Pool, id: string, rowVersion: string, actor: Act
       return { set: `status = 'READY'` };
     },
     summary: (h) => `Marked ${h.ref} ready to sign`,
+  });
+}
+
+/** CCE: reopen a NO_CHARGE assessment → DRAFT, to add a manual line or a mileage allowance (fix #11). */
+export function reopenAssessment(pool: Pool, id: string, rowVersion: string, actor: Actor): Promise<AssessmentView> {
+  return transition(pool, id, rowVersion, actor, {
+    label: 'reopen',
+    from: ['NO_CHARGE'],
+    apply: async () => ({ set: `status = 'DRAFT'` }),
+    summary: (h) => `Reopened ${h.ref}: status NO_CHARGE → DRAFT`,
   });
 }

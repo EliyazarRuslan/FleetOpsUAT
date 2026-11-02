@@ -14,7 +14,11 @@ const QUERY_KEY = ['settings', 'damage-rates'] as const;
 interface RateCard {
   rates: RateRow[];
   gstRate: number;
+  /** Pricing a "price needed" line above this needs a manager (read-only here; set in SQL). */
+  priceNeededManagerThreshold: number;
 }
+
+const sgd = (n: number): string => `S$${n.toLocaleString('en-SG', { maximumFractionDigits: 2 })}`;
 
 interface RatePatch {
   rate: number | null;
@@ -59,12 +63,13 @@ function DamageRatesPane() {
   });
 
   const gst = query.data ? formatGstPercent(query.data.gstRate) : '…';
+  const threshold = query.data ? sgd(query.data.priceNeededManagerThreshold) : '…';
 
   return (
     <SettingsSection
       eyebrow="Billing"
       title="Damage rate card"
-      description={<>Rates used to price close-rental damage settlements. Prices are before GST; settlements add GST at {gst}. A blank rate shows as &ldquo;Price needed&rdquo; until it is filled in.</>}
+      description={<>Rates used to price close-rental damage settlements. Prices are before GST; settlements add GST at {gst}. A blank rate shows as &ldquo;Price needed&rdquo; until it is filled in. Pricing a &ldquo;Price needed&rdquo; line above {threshold} needs a manager.</>}
     >
       {query.isError && <ErrorBanner message={query.error instanceof Error ? query.error.message : 'Failed to load'} onRetry={() => query.refetch()} />}
       {query.isLoading && (

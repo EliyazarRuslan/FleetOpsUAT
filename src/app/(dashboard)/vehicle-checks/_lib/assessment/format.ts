@@ -117,6 +117,21 @@ export function pickerMarksOf(v: AssessmentView, overrides: Readonly<Record<stri
   return v.inputs.marks.filter((m) => ids.has(m.id));
 }
 
+/** Why signing / marking ready is blocked by broad marks with no panel (saved state), or null. */
+export function coarseBlockReason(v: AssessmentView): string | null {
+  const ids = v.recomputed.coarseMarkIds;
+  if (ids.length === 0) return null;
+  const numbers = markNumbers(v.inputs.marks);
+  const n = ids.map((id) => numbers.get(id)).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
+  return `Choose the panel for ${n.length === 1 ? `mark ${n[0]}` : `marks ${n.join(', ')}`} first — broad marks are not billed until then`;
+}
+
+/** Broad (coarse) marks the server could not price that still have no panel in the draft (fix #1). */
+export function unassignedCoarseMarks(v: AssessmentView, overrides: Readonly<Record<string, string>>): AssessmentMark[] {
+  const ids = new Set(v.recomputed.coarseMarkIds.filter((id) => !overrides[id]));
+  return v.inputs.marks.filter((m) => ids.has(m.id));
+}
+
 export const panelOptionsOf = (v: AssessmentView): { value: string; label: string }[] =>
   bodyPanelsFor(v.inputs.diagramType).map((p) => ({ value: p.panelId, label: p.panelLabel }));
 
