@@ -150,6 +150,38 @@ describe('mutateTableViews: same-tab serialization', () => {
     await expect(second).resolves.toMatchObject({ views: [{ name: 'After' }] });
   });
 
+  it('a hung request that times out fails its write and the lane proceeds', async () => {
+    const controllers: AbortController[] = [];
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const c = new AbortController();
+      controllers.push(c);
+      return c.signal;
+    });
+    let gets = 0;
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') return Promise.resolve(new Response(JSON.stringify({ success: true })));
+      gets += 1;
+      if (gets === 1) {
+        // The first GET hangs until its timeout signal fires.
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+        });
+      }
+      return Promise.resolve(new Response(JSON.stringify({ success: true, data: { key: 'k', value: null } })));
+    }));
+    try {
+      const qc = new QueryClient();
+      const hung = mutateTableViews(qc, 1, 'test-table', opSetActive(null));
+      const next = mutateTableViews(qc, 1, 'test-table', opCreate('After', STD, UUID_B, NOW));
+      await vi.waitFor(() => expect(controllers).toHaveLength(1));
+      controllers[0].abort(new DOMException('signal timed out', 'TimeoutError'));
+      await expect(hung).rejects.toThrow(/timed out/);
+      await expect(next).resolves.toMatchObject({ views: [{ name: 'After' }] });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('does not serialize across users or tables', async () => {
     const server = slowFirstPut();
     const qc = new QueryClient();
