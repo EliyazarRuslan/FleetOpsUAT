@@ -69,10 +69,12 @@ function MessageItem({ message, assistantName }: { message: AssistantMessage; as
 
 function Thinking() {
   return (
-    <div className="flex items-center gap-1 py-1" aria-label="Assistant is replying" role="status">
-      <span className="size-1.5 animate-pulse rounded-full bg-neutral-400 [animation-delay:0ms]" />
-      <span className="size-1.5 animate-pulse rounded-full bg-neutral-400 [animation-delay:150ms]" />
-      <span className="size-1.5 animate-pulse rounded-full bg-neutral-400 [animation-delay:300ms]" />
+    // Plain text inside the log (no nested live region): the log announces it once.
+    <div className="flex items-center gap-1 py-1">
+      <span className="sr-only">Assistant is replying</span>
+      <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-neutral-400 [animation-delay:0ms]" />
+      <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-neutral-400 [animation-delay:150ms]" />
+      <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-neutral-400 [animation-delay:300ms]" />
     </div>
   );
 }

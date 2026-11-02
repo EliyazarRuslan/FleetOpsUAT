@@ -481,3 +481,22 @@ describe('request caps (M2)', () => {
     expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(64 * 1024);
   });
 });
+
+describe('pending reply indicator (L1)', () => {
+  it('uses visually hidden text inside the log, not a nested status region', async () => {
+    let release: (r: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { release = resolve; }));
+    renderPanel();
+    openPanel();
+    typeAndEnter('hi');
+    const log = screen.getByRole('log');
+    expect(within(log).queryByRole('status')).toBeNull();
+    const pending = within(log).getByText('Assistant is replying');
+    expect(pending.className).toContain('sr-only');
+    await act(async () => {
+      release(new Response(JSON.stringify({ success: true, data: { reply: 'done' } }), { status: 200 }));
+    });
+    await screen.findByText('done');
+    expect(within(log).queryByText('Assistant is replying')).toBeNull();
+  });
+});

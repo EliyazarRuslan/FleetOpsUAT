@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { buildRequestTurns } from './requestTurns';
 import { MAX_HISTORY, historyKey, readStored, writeStored, type AssistantTabConfig } from './assistantTabs';
 
@@ -113,10 +113,14 @@ export function useAssistantConversation(tab: AssistantTabConfig, userId: number
     writeStored(storageKey, JSON.stringify(state.messages.slice(-MAX_HISTORY)));
   }, [state.messages, storageKey]);
 
-  const { messages, isSending } = state;
+  // Synchronous in-flight guard: two sends in one tick (a double Enter) both
+  // see the stale isSending=false, so state alone cannot stop the second.
+  const inFlight = useRef(false);
+  const { messages } = state;
   const send = useCallback(async (text: string) => {
     const content = text.trim();
-    if (!content || isSending) return;
+    if (!content || inFlight.current) return;
+    inFlight.current = true;
     const message: AssistantMessage = { id: makeMessageId(), role: 'user', content };
     dispatch({ type: 'sent', message });
     try {
@@ -124,8 +128,10 @@ export function useAssistantConversation(tab: AssistantTabConfig, userId: number
       dispatch({ type: 'replied', message: { id: makeMessageId(), role: 'assistant', content: reply } });
     } catch (err) {
       dispatch({ type: 'failed', error: err instanceof Error ? err.message : 'The assistant could not answer.' });
+    } finally {
+      inFlight.current = false;
     }
-  }, [isSending, messages, tab.endpoint]);
+  }, [messages, tab.endpoint]);
 
   const setDraft = useCallback((value: string) => dispatch({ type: 'draft', value }), []);
   const clear = useCallback(() => dispatch({ type: 'cleared' }), []);
