@@ -1,4 +1,5 @@
 import { DEFAULT_PALETTE, type PaletteId } from './palettes';
+import type { ResolvedMode, ThemeMode } from './theme';
 
 /**
  * Palette lives on <html> so body-level portals (dialogs, toasts) inherit it.
@@ -12,4 +13,35 @@ export function applyPalette(id: PaletteId): void {
 
 export function clearPalette(): void {
   delete document.documentElement.dataset.palette;
+}
+
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+export function resolveMode(mode: ThemeMode, systemDark: boolean): ResolvedMode {
+  if (mode === 'system') return systemDark ? 'dark' : 'light';
+  return mode;
+}
+
+/** Light is "no attribute"; dark sets `<html data-mode="dark">` (src/app/dark.css). */
+export function applyMode(mode: ResolvedMode): void {
+  const root = document.documentElement;
+  if (mode === 'dark') root.dataset.mode = 'dark';
+  else delete root.dataset.mode;
+}
+
+export function clearMode(): void {
+  delete document.documentElement.dataset.mode;
+}
+
+export function systemPrefersDark(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(DARK_QUERY).matches;
+}
+
+/** Subscribe to OS dark-mode changes. Returns the unsubscribe function. */
+export function watchSystemMode(onChange: (dark: boolean) => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(DARK_QUERY);
+  const listener = (event: { matches: boolean }) => onChange(event.matches);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
 }

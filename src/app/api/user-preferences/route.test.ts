@@ -40,8 +40,13 @@ describe('PUT /api/user-preferences — ui:theme', () => {
     expect(res.status).toBe(400);
     expect(m.query).not.toHaveBeenCalled();
   });
-  it('rejects dark mode until it ships', async () => {
-    expect((await put({ key: 'ui:theme', value: { palette: 'teal-slate', mode: 'dark' } })).status).toBe(400);
+  it.each(['dark', 'system'])('saves %s mode', async (mode) => {
+    expect((await put({ key: 'ui:theme', value: { palette: 'teal-slate', mode } })).status).toBe(200);
+  });
+  it('rejects an unknown mode without touching the DB', async () => {
+    const res = await put({ key: 'ui:theme', value: { palette: 'teal-slate', mode: 'sepia' } });
+    expect(res.status).toBe(400);
+    expect(m.query).not.toHaveBeenCalled();
   });
   it('leaves other keys unvalidated', async () => {
     expect((await put({ key: 'replacements:collapsed', value: ['a'] })).status).toBe(200);

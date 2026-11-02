@@ -6,16 +6,13 @@ import { useTheme } from '@/components/providers/useTheme';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { DEFAULT_PALETTE, paletteName } from '@/lib/theme/palettes';
 import { IconButton } from './IconButton';
+import { ModeRadioGroup } from './ModeRadioGroup';
 import { PaletteGrid } from './PaletteGrid';
 
-const MODES = [
-  { id: 'light', label: 'Light', available: true },
-  { id: 'dark', label: 'Dark', available: false },
-  { id: 'system', label: 'System', available: false },
-] as const;
+const MODE_SUFFIX = { light: '', dark: ' · Dark', system: ' · System' } as const;
 
 export function ThemePicker() {
-  const { theme, choosePalette } = useTheme();
+  const { theme, choosePalette, chooseMode } = useTheme();
   const { activeOverlay, setActiveOverlay } = useOverlay();
   const open = activeOverlay === 'theme';
   const panelRef = useRef<HTMLDivElement>(null);
@@ -31,7 +28,7 @@ export function ThemePicker() {
     <div className="relative">
       <IconButton
         ref={triggerRef}
-        label={`Theme: ${paletteName(theme.palette)}`}
+        label={`Theme: ${paletteName(theme.palette)}${MODE_SUFFIX[theme.mode]}`}
         active={open}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -58,23 +55,7 @@ export function ThemePicker() {
 
             <div className="px-4 pt-3">
               <p className="text-3xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500">Mode</p>
-              <div role="radiogroup" aria-label="Mode" className="mt-1.5 flex overflow-hidden rounded-md border border-warm-border text-xs">
-                {MODES.map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode.id === theme.mode}
-                    aria-disabled={!mode.available}
-                    tabIndex={mode.available ? 0 : -1}
-                    onClick={(event) => { if (!mode.available) event.preventDefault(); }}
-                    className="flex-1 py-1.5 text-center aria-checked:bg-[var(--color-primary-50)] aria-checked:font-semibold aria-disabled:cursor-not-allowed aria-disabled:text-neutral-500"
-                  >
-                    {mode.label}
-                    {!mode.available && <span className="ml-1 text-3xs">soon</span>}
-                  </button>
-                ))}
-              </div>
+              <ModeRadioGroup value={theme.mode} onChange={(mode) => void chooseMode(mode)} />
             </div>
 
             <div className="px-4 pb-4 pt-3">

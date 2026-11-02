@@ -68,12 +68,17 @@ describe('GET /api/auth/me theme', () => {
   });
   it.each([
     ['an extra key', '{"palette":"teal-slate","mode":"light","x":1}'],
-    ['dark mode', '{"palette":"teal-slate","mode":"dark"}'],
+    ['an unknown mode', '{"palette":"teal-slate","mode":"sepia"}'],
     ['malformed JSON', '{oops'],
   ])('returns the default for a stored value with %s', async (_label, value) => {
     m.prefQuery.mockResolvedValue({ recordset: [{ value }] });
     const body = await (await call()).json();
     expect(body.data.theme).toEqual({ palette: 'paper-gold', mode: 'light' });
+  });
+  it.each(['dark', 'system'])('returns a stored %s mode', async (mode) => {
+    m.prefQuery.mockResolvedValue({ recordset: [{ value: JSON.stringify({ palette: 'teal-slate', mode }) }] });
+    const body = await (await call()).json();
+    expect(body.data.theme).toEqual({ palette: 'teal-slate', mode });
   });
   it('falls back to the default when the theme read times out', async () => {
     vi.useFakeTimers();

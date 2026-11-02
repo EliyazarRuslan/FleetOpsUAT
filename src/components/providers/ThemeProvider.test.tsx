@@ -30,7 +30,7 @@ function Capture({ onReady }: { onReady: (c: Choose) => void }) {
 const html = () => document.documentElement;
 
 beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response('{"success":true}', { status: 200 }))));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); toast.mockReset(); delete html().dataset.palette; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); toast.mockReset(); delete html().dataset.palette; delete html().dataset.mode; });
 
 describe('ThemeProvider', () => {
   it('applies the initial palette to <html> and clears it on unmount', () => {
@@ -134,5 +134,104 @@ describe('ThemeProvider', () => {
     expect(screen.getByTestId('palette').textContent).toBe('graphite');
     expect(toast).toHaveBeenCalledWith("Couldn't save theme. Try again.", 'error');
     err.mockRestore();
+  });
+
+});
+
+function ModeProbe() {
+  const { theme, chooseMode } = useTheme();
+  return (
+    <>
+      <span data-testid="mode">{theme.mode}</span>
+      <button type="button" onClick={() => void chooseMode('dark')}>dark</button>
+      <button type="button" onClick={() => void chooseMode('system')}>system</button>
+    </>
+  );
+}
+
+function mockSystemDark(initial: boolean) {
+  let listener: ((event: { matches: boolean }) => void) | null = null;
+  const mql = {
+    matches: initial,
+    addEventListener: vi.fn((_t: string, fn: (event: { matches: boolean }) => void) => { listener = fn; }),
+    removeEventListener: vi.fn(() => { listener = null; }),
+  };
+  vi.stubGlobal('matchMedia', vi.fn(() => mql));
+  return { mql, emit: (matches: boolean) => { mql.matches = matches; listener?.({ matches }); } };
+}
+
+describe('ThemeProvider mode', () => {
+  it('applies an initial dark mode and clears data-mode on unmount', () => {
+    const { unmount } = render(<ThemeProvider initial={{ palette: 'paper-gold', mode: 'dark' }}><ModeProbe /></ThemeProvider>);
+    expect(html().dataset.mode).toBe('dark');
+    unmount();
+    expect(html().dataset.mode).toBeUndefined();
+  });
+  it('chooseMode applies instantly and saves the whole theme', async () => {
+    render(<ThemeProvider initial={{ palette: 'ruby-wine', mode: 'light' }}><ModeProbe /></ThemeProvider>);
+    expect(html().dataset.mode).toBeUndefined();
+    await act(async () => screen.getByText('dark').click());
+    expect(html().dataset.mode).toBe('dark');
+    expect(fetch).toHaveBeenCalledWith('/api/user-preferences', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ key: 'ui:theme', value: { palette: 'ruby-wine', mode: 'dark' } }),
+    }));
+  });
+  it('chooseMode reverts and toasts when the save fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ThemeProvider initial={{ palette: 'paper-gold', mode: 'light' }}><ModeProbe /></ThemeProvider>);
+    await act(async () => screen.getByText('dark').click());
+    expect(screen.getByTestId('mode').textContent).toBe('light');
+    expect(html().dataset.mode).toBeUndefined();
+    expect(toast).toHaveBeenCalledWith("Couldn't save theme. Try again.", 'error');
+    err.mockRestore();
+  });
+  it('system follows the OS preference and removes its listener on unmount', () => {
+    const media = mockSystemDark(true);
+    const { unmount } = render(<ThemeProvider initial={{ palette: 'paper-gold', mode: 'system' }}><ModeProbe /></ThemeProvider>);
+    expect(html().dataset.mode).toBe('dark');
+    act(() => media.emit(false));
+    expect(html().dataset.mode).toBeUndefined();
+    act(() => media.emit(true));
+    expect(html().dataset.mode).toBe('dark');
+    unmount();
+    expect(media.mql.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
+    expect(html().dataset.mode).toBeUndefined();
+  });
+  it('stops following the OS once the user picks an explicit mode', async () => {
+    const media = mockSystemDark(false);
+    render(<ThemeProvider initial={{ palette: 'paper-gold', mode: 'system' }}><ModeProbe /></ThemeProvider>);
+    await act(async () => screen.getByText('dark').click());
+    expect(media.mql.removeEventListener).toHaveBeenCalled();
+    act(() => media.emit(false));
+    expect(html().dataset.mode).toBe('dark');
+  });
+  it('mode and palette picks share one save chain', async () => {
+    let resolveFirst: (r: Response) => void = () => {};
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(new Promise<Response>((res) => { resolveFirst = res; }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const api: { current: ReturnType<typeof useTheme> | null } = { current: null };
+    function Grab() {
+      const ctx = useTheme();
+      useEffect(() => { api.current = ctx; }, [ctx]);
+      return null;
+    }
+    render(<ThemeProvider initial={{ palette: 'graphite', mode: 'light' }}><Grab /></ThemeProvider>);
+    let a: Promise<void> = Promise.resolve();
+    let b: Promise<void> = Promise.resolve();
+    await act(async () => {
+      a = api.current!.chooseMode('dark');
+      b = api.current!.choosePalette('teal-slate');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveFirst(new Response('{}', { status: 200 }));
+      await Promise.all([a, b]);
+    });
+    const values = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body).value);
+    expect(values).toEqual([{ palette: 'graphite', mode: 'dark' }, { palette: 'teal-slate', mode: 'dark' }]);
   });
 });

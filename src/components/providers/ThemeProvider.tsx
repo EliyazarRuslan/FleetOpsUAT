@@ -1,17 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { toast } from '@/components/ui/Toast';
-import { applyPalette, clearPalette } from '@/lib/theme/dom';
-import { THEME_PREF_KEY, type ThemePref } from '@/lib/theme/theme';
+import { applyMode, applyPalette, clearMode, clearPalette, resolveMode, systemPrefersDark, watchSystemMode } from '@/lib/theme/dom';
+import { THEME_PREF_KEY, type ThemeMode, type ThemePref } from '@/lib/theme/theme';
 import type { PaletteId } from '@/lib/theme/palettes';
 import { ThemeContext } from './useTheme';
 
+const noopUnsubscribe = () => {};
+const serverPrefersDark = () => false;
+
 /**
  * Owns the signed-in user's theme. `initial` comes from /api/auth/me, which
- * the dashboard layout awaits before rendering — so the palette is on <html>
- * before the shell paints. Choosing a palette applies instantly, then saves;
- * a failed save reverts and toasts.
+ * the dashboard layout awaits before rendering — so the palette and mode are
+ * on <html> before the shell paints. Choosing a palette or mode applies
+ * instantly, then saves; a failed save reverts and toasts.
  */
 export function ThemeProvider({ initial, children }: { initial: ThemePref; children: ReactNode }) {
   const [theme, setTheme] = useState<ThemePref>(initial);
@@ -19,8 +22,17 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
   const saveSeq = useRef(0);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
 
-  // Layout effect (not useEffect) so the palette is on <html> before the first
-  // paint — otherwise the gold default flashes for one frame. Safe from SSR
+  // Only `system` listens to the OS; switching away unsubscribes.
+  const following = theme.mode === 'system';
+  const subscribe = useCallback(
+    (onChange: () => void) => (following ? watchSystemMode(onChange) : noopUnsubscribe),
+    [following],
+  );
+  const systemDark = useSyncExternalStore(subscribe, systemPrefersDark, serverPrefersDark);
+  const resolvedMode = resolveMode(theme.mode, systemDark);
+
+  // Layout effect (not useEffect) so palette and mode are on <html> before the
+  // first paint — otherwise light/gold flashes for one frame. Safe from SSR
   // warnings: this provider only renders client-side, after the dashboard
   // layout's /api/auth/me fetch resolves.
   useLayoutEffect(() => {
@@ -28,12 +40,21 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     applyPalette(theme.palette);
   }, [theme]);
 
-  useEffect(() => clearPalette, []);
+  useLayoutEffect(() => {
+    applyMode(resolvedMode);
+  }, [resolvedMode]);
 
-  const choosePalette = useCallback(async (palette: PaletteId) => {
+  // Leaving the dashboard (login, /m, public routes) returns to the light default.
+  useEffect(() => () => {
+    clearPalette();
+    clearMode();
+  }, []);
+
+  /** Optimistically apply `patch`, then save it behind any earlier picks. */
+  const commit = useCallback(async (patch: Partial<ThemePref>) => {
     const previous = themeRef.current;
-    if (previous.palette === palette) return;
-    const next: ThemePref = { ...previous, palette };
+    const next: ThemePref = { ...previous, ...patch };
+    if (next.palette === previous.palette && next.mode === previous.mode) return;
     // Sync the ref now (not after re-render) so back-to-back picks chain.
     themeRef.current = next;
     const seq = ++saveSeq.current;
@@ -62,6 +83,9 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     await saveChain.current;
   }, []);
 
-  const value = useMemo(() => ({ theme, choosePalette }), [theme, choosePalette]);
+  const choosePalette = useCallback((palette: PaletteId) => commit({ palette }), [commit]);
+  const chooseMode = useCallback((mode: ThemeMode) => commit({ mode }), [commit]);
+
+  const value = useMemo(() => ({ theme, choosePalette, chooseMode }), [theme, choosePalette, chooseMode]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

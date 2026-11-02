@@ -18,9 +18,13 @@ describe('theme schema', () => {
   it('accepts a known palette in light mode', () => {
     expect(themeSchema.safeParse({ palette: 'teal-slate', mode: 'light' }).success).toBe(true);
   });
-  it('rejects unknown palettes, dark mode (not shipped) and extra keys', () => {
+  it.each(['dark', 'system'])('accepts %s mode', (mode) => {
+    expect(themeSchema.safeParse({ palette: 'teal-slate', mode }).success).toBe(true);
+  });
+  it('rejects unknown palettes, unknown modes and extra keys', () => {
     expect(themeSchema.safeParse({ palette: 'neon', mode: 'light' }).success).toBe(false);
-    expect(themeSchema.safeParse({ palette: 'teal-slate', mode: 'dark' }).success).toBe(false);
+    expect(themeSchema.safeParse({ palette: 'teal-slate', mode: 'sepia' }).success).toBe(false);
+    expect(themeSchema.safeParse({ palette: 'teal-slate' }).success).toBe(false);
     expect(themeSchema.safeParse({ palette: 'teal-slate', mode: 'light', x: 1 }).success).toBe(false);
   });
   it('parseTheme falls back to the default on bad input', () => {
