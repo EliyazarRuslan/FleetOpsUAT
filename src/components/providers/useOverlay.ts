@@ -4,7 +4,7 @@
 
 import { createContext, use } from 'react';
 
-export type OverlayName = 'chat' | 'account' | 'backlog' | null;
+export type OverlayName = 'chat' | 'account' | 'backlog' | 'theme' | 'search' | null;
 
 export interface OverlayContextValue {
   activeOverlay: OverlayName;
