@@ -12,7 +12,7 @@ export default function RecoveryTypeModal({ vehicleNumber, onClose, onSelect }: 
   return (
     <Dialog isOpen onClose={onClose} variant="modal" size="sm" ariaLabelledBy="recovery-type-modal-title">
       <div className="border-b-[3px] border-[var(--color-gb-alert)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
-        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-gb-alert)]">
+        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--status-danger-fg)]">
           Dispatch · Recovery
         </p>
         <h2 id="recovery-type-modal-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
@@ -30,7 +30,7 @@ export default function RecoveryTypeModal({ vehicleNumber, onClose, onSelect }: 
           <button
             type="button"
             onClick={() => onSelect('ACCIDENT')}
-            className="interactive group flex items-start gap-3 rounded-lg border border-amber-300/60 bg-amber-50 px-4 py-3 text-left hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+            className="interactive group flex items-start gap-3 rounded-lg border border-[var(--status-warning-border)]/60 bg-[var(--status-warning-bg)] px-4 py-3 text-left hover:bg-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
           >
             <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-amber-500 text-white">
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -38,7 +38,7 @@ export default function RecoveryTypeModal({ vehicleNumber, onClose, onSelect }: 
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-amber-700">ACCIDENT</p>
+              <p className="font-display text-sm font-bold text-[var(--status-warning-fg)]">ACCIDENT</p>
               <p className="mt-0.5 text-xs text-neutral-600">
                 Collision / damage. Triggers claims workflow + tow if needed.
               </p>
@@ -56,7 +56,7 @@ export default function RecoveryTypeModal({ vehicleNumber, onClose, onSelect }: 
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-[var(--color-gb-alert)]">BREAKDOWN</p>
+              <p className="font-display text-sm font-bold text-[var(--status-danger-fg)]">BREAKDOWN</p>
               <p className="mt-0.5 text-xs text-neutral-600">
                 Mechanical failure. Standard recovery + workshop dispatch.
               </p>

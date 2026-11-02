@@ -22,8 +22,8 @@ export interface PoolBoardVehicle {
 const UNKNOWN_STATUS = 'Unknown';
 
 function daysOutClass(days: number): string {
-  if (days >= 7) return 'font-semibold text-[var(--color-danger)]';
-  if (days >= 3) return 'font-semibold text-[var(--color-warning)]';
+  if (days >= 7) return 'font-semibold text-[var(--status-danger-fg)]';
+  if (days >= 3) return 'font-semibold text-[var(--status-warning-fg)]';
   return 'font-semibold text-neutral-600';
 }
 

@@ -194,10 +194,10 @@ export default function CronSettingsSection() {
       description="Background job schedules (5-field cron). Changes are picked up by the scheduler within a minute — no restart needed."
     >
       {isLoading && <p className="text-sm text-neutral-500">Loading scheduled jobs…</p>}
-      {isError && <p className="text-sm text-red-600">Failed to load scheduled jobs.</p>}
+      {isError && <p className="text-sm text-[var(--status-danger-fg)]">Failed to load scheduled jobs.</p>}
 
       {payload && !payload.tableReady && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-fg)]">
           <p className="font-semibold">Settings table not migrated yet</p>
           <p className="mt-1">
             Schedules below come from environment variables / defaults and are read-only until you run{' '}

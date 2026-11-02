@@ -27,7 +27,7 @@ function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
         aria-label={`Sort by ${label}`}
       >
         {label}
-        <span className={`text-3xs leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
+        <span className={`text-3xs leading-none ${active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-300'}`}>
           {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
         </span>
       </button>
@@ -76,7 +76,7 @@ export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, 
             return (
               <Fragment key={v.id}>
                 <tr
-                  className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                  className={`cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30'}`}
                   tabIndex={0}
                   onClick={() => onExpand(isExpanded ? null : v.id)}
                   onKeyDown={(e) => {

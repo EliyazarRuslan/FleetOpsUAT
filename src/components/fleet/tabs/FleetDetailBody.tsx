@@ -48,7 +48,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
             }}
             disabled={!canEdit('keysTotal')}
             title={canEdit('keysTotal') ? undefined : 'Not permitted for your role'}
-            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)] disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
         <div>
@@ -65,7 +65,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
             }}
             disabled={!canEdit('keysHanded')}
             title={canEdit('keysHanded') ? undefined : 'Not permitted for your role'}
-            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)] disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
         <div>
@@ -86,7 +86,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
             }}
             disabled={!canEdit('datePassKey')}
             title={canEdit('datePassKey') ? undefined : 'Not permitted for your role'}
-            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)] disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
         <div>
@@ -101,7 +101,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
             }}
             disabled={!canEdit('dateReturnKey')}
             title={canEdit('dateReturnKey') ? undefined : 'Not permitted for your role'}
-            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)] disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
         <div className="col-span-2">
@@ -116,7 +116,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
             }}
             disabled={!canEdit('keyRemarks')}
             title={canEdit('keyRemarks') ? undefined : 'Not permitted for your role'}
-            className="mt-0.5 block w-full resize-y rounded border border-neutral-200 px-1.5 py-1 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="mt-0.5 block w-full resize-y rounded border border-neutral-200 px-1.5 py-1 text-xs text-neutral-700 focus:border-[var(--status-warning-border)] focus:outline-none focus:ring-1 focus:ring-[var(--status-warning-border)] disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
       </div>
@@ -146,7 +146,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
           <span className="text-xs text-neutral-500">{s(v.customerName)}</span>
           <div className="ml-auto flex items-center gap-3">
             {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge>}
-            {s(v.servicingDaysToDue) && <span className={`text-xs font-mono font-bold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
+            {s(v.servicingDaysToDue) && <span className={`text-xs font-mono font-bold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
             {s(v.ltaDaysToDue) && <span className="text-xs font-mono text-neutral-500">LTA {s(v.ltaDaysToDue)}d</span>}
             {s(v.avpDaysToDue) && <span className="text-xs font-mono text-neutral-500">AVP {s(v.avpDaysToDue)}d</span>}
           </div>

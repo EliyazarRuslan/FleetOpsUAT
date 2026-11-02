@@ -173,7 +173,7 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
         <DrawerSkeleton />
       ) : isError || !bill ? (
         <div className="px-6 py-10 text-center">
-          <p className="text-sm text-red-700">{error instanceof Error ? error.message : 'Failed to load bill'}</p>
+          <p className="text-sm text-[var(--status-danger-fg)]">{error instanceof Error ? error.message : 'Failed to load bill'}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>Retry</Button>
         </div>
       ) : (
@@ -322,7 +322,7 @@ function SubmittedBillActions({ bill, working, canSubmit, onSubmit }: {
   if (!bill.workflowStatus) {
     return (
       <div className="space-y-3 border-t border-[var(--color-warm-border)] pt-4">
-        <p className="text-sm text-[var(--color-warning)]">Approval could not be found. Retry submission to check or start approval.</p>
+        <p className="text-sm text-[var(--status-warning-fg)]">Approval could not be found. Retry submission to check or start approval.</p>
         <Button onClick={onSubmit} loading={working} disabled={!canSubmit} title={canSubmit ? undefined : 'Not permitted for your role'}>Retry submission</Button>
       </div>
     );
@@ -376,7 +376,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
 
   if (bill.status === 'REJECTED') {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-fg)]">
         <span className="font-semibold">Rejected.</span>{' '}
         {bill.rejectionReason ? bill.rejectionReason : 'No reason provided.'}
       </div>
@@ -554,9 +554,9 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
               <span className="mt-1 size-2.5 shrink-0 rounded-full bg-red-500" aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-red-700">Rejected</p>
+              <p className="text-sm font-semibold text-[var(--status-danger-fg)]">Rejected</p>
               {bill.rejectionReason && (
-                <p className="mt-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700">
+                <p className="mt-1 rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2 py-1 text-xs text-[var(--status-danger-fg)]">
                   {bill.rejectionReason}
                 </p>
               )}

@@ -130,7 +130,7 @@ export default function NewQuotationForm({
               onClick={() => removeItem(it.key)}
               disabled={items.length === 1}
               aria-label={`Remove item ${idx + 1}`}
-              className="justify-self-end text-neutral-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-neutral-400 p-1 rounded transition-colors"
+              className="justify-self-end text-neutral-400 hover:text-[var(--status-danger-fg)] disabled:opacity-30 disabled:hover:text-neutral-400 p-1 rounded transition-colors"
             >
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -192,7 +192,7 @@ export default function NewQuotationForm({
           Cancel
         </Button>
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
     </form>
   );
 }

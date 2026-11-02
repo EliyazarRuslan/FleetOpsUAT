@@ -109,7 +109,7 @@ export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () 
     );
 
   return (
-    <div className="space-y-4 border-t border-amber-100 bg-amber-50/20 px-4 py-4" onClick={(e) => e.stopPropagation()}>
+    <div className="space-y-4 border-t border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/20 px-4 py-4" onClick={(e) => e.stopPropagation()}>
       {/* Lifecycle actions + band move */}
       <div className="flex flex-wrap items-center gap-2">
         {onAction &&
@@ -151,7 +151,7 @@ export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () 
           </label>
         )}
       </div>
-      {error && <p className="text-xs font-medium text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="text-xs font-medium text-[var(--status-danger-fg)]">{error}</p>}
 
       {/* Lifecycle trail */}
       <div className="flex flex-wrap items-center gap-2 text-2xs text-neutral-500">

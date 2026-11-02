@@ -40,8 +40,8 @@ function BadgeOrDash({ status }: { status: string | null }) {
 function CompletionSection({ data, job }: { data: DetailData; job: JobDetail }) {
   return (
     <Section title="Completion">
-      <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3">
-        <p className="text-2xs font-semibold uppercase tracking-label text-emerald-700">
+      <div className="rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)]/60 px-4 py-3">
+        <p className="text-2xs font-semibold uppercase tracking-label text-[var(--status-success-fg)]">
           Completed by
         </p>
         <p className="mt-0.5 font-display text-base font-bold text-ink">

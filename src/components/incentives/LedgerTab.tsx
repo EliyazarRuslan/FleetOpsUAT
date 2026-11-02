@@ -168,7 +168,7 @@ export default function LedgerTab() {
           <Button
             variant="ghost"
             size="compact"
-            className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+            className="bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-border)]"
             loading={isBusy(row.id, 'approve')}
             disabled={anyPendingForRow || !canDo('ledger-approve')}
             title={canDo('ledger-approve') ? undefined : 'Not permitted for your role'}
@@ -180,7 +180,7 @@ export default function LedgerTab() {
           <Button
             variant="ghost"
             size="compact"
-            className="bg-red-50 text-red-700 hover:bg-red-100"
+            className="bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)]"
             loading={isBusy(row.id, 'reject')}
             disabled={anyPendingForRow || !canDo('ledger-reject')}
             title={canDo('ledger-reject') ? undefined : 'Not permitted for your role'}
@@ -197,7 +197,7 @@ export default function LedgerTab() {
         <Button
           variant="ghost"
           size="compact"
-          className="bg-blue-50 text-blue-700 hover:bg-blue-100"
+          className="bg-[var(--status-info-bg)] text-[var(--status-info-fg)] hover:bg-[var(--status-info-border)]"
           loading={isBusy(row.id, 'paid')}
           disabled={anyPendingForRow || !canDo('ledger-paid')}
           title={canDo('ledger-paid') ? undefined : 'Not permitted for your role'}

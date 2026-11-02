@@ -183,7 +183,7 @@ export default function PhotoUpload({
           </div>
 
           {upload.isError && (
-            <p className="text-xs text-red-600" role="alert">{upload.error.message}</p>
+            <p className="text-xs text-[var(--status-danger-fg)]" role="alert">{upload.error.message}</p>
           )}
         </div>
       )}

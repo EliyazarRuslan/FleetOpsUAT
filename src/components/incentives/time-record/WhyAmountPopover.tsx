@@ -76,7 +76,7 @@ function AmountBreakdown({ cell }: { cell: AutoCell }) {
 const STAT_TONE = {
   default: 'text-ink',
   strong: 'text-ink font-extrabold',
-  danger: 'text-[var(--color-danger)]',
+  danger: 'text-[var(--status-danger-fg)]',
   muted: 'text-neutral-400',
 } as const;
 

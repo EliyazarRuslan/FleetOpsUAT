@@ -103,7 +103,7 @@ function TimesheetStatus({
   return (
     <>
       {employeesQuery.isError && (
-        <div className="card p-6 text-sm text-[var(--color-danger)]">
+        <div className="card p-6 text-sm text-[var(--status-danger-fg)]">
           {employeesQuery.error instanceof Error ? employeesQuery.error.message : 'Failed to load employees'}
         </div>
       )}
@@ -111,7 +111,7 @@ function TimesheetStatus({
         <div className="card flex justify-center p-10"><Spinner size="lg" /></div>
       )}
       {timesheetQuery.isError && (
-        <div className="card p-6 text-sm text-[var(--color-danger)]">
+        <div className="card p-6 text-sm text-[var(--status-danger-fg)]">
           {timesheetQuery.error instanceof Error ? timesheetQuery.error.message : 'Failed to load timesheet'}
         </div>
       )}

@@ -258,7 +258,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
               </div>
             </section>
 
-            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
+            {error && <p className="rounded-lg bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">{error}</p>}
           </div>
 
           {/* Servicing & compliance snapshot — same right rail as Add New Job. */}

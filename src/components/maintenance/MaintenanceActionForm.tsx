@@ -204,7 +204,7 @@ export default function MaintenanceActionForm({
       {mutation.error && (
         <p
           role="alert"
-          className="rounded-md border border-danger p-3 text-sm text-danger"
+          className="rounded-md border border-danger p-3 text-sm text-[var(--status-danger-fg)]"
         >
           {mutation.error.message}
         </p>

@@ -34,11 +34,11 @@ export default function Field({
       {label && (
         <label htmlFor={htmlFor} className="label-th">
           {label}
-          {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
+          {required && <span className="ml-1 text-[var(--status-danger-fg)]">*</span>}
         </label>
       )}
       {children}
-      {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
       {hint && !error && <p className="text-xs text-neutral-400">{hint}</p>}
     </div>
   );

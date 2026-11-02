@@ -66,7 +66,7 @@ export default function DriverCard({ driver, onStatusChange }: DriverCardProps) 
             <p className="font-semibold text-ink">{driver.name}</p>
             <p className="text-xs text-neutral-500">
               {driver.totalJobs} jobs • {completionPct}% done
-              {driver.incentiveEarned > 0 && <span className="ml-1 text-emerald-600 font-medium">${driver.incentiveEarned}</span>}
+              {driver.incentiveEarned > 0 && <span className="ml-1 text-[var(--status-success-fg)] font-medium">${driver.incentiveEarned}</span>}
             </p>
           </div>
         </div>

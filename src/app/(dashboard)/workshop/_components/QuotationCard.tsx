@@ -25,12 +25,12 @@ function QuotationMeta({ q, assignedApproverName }: { q: Quotation; assignedAppr
         <span>Subtotal {fmtMoney(q.subtotal)}</span>
         <span>GST {fmtMoney(q.taxAmount)}</span>
         {q.status === 'PENDING' && assignedApproverName && (
-          <span className="font-medium text-amber-700">Awaiting: {assignedApproverName}</span>
+          <span className="font-medium text-[var(--status-warning-fg)]">Awaiting: {assignedApproverName}</span>
         )}
       </div>
       {q.notes && <p className="text-xs text-neutral-500">{q.notes}</p>}
       {q.status === 'REJECTED' && q.rejectionReason && (
-        <p className="text-xs text-red-600">Rejected: {q.rejectionReason}</p>
+        <p className="text-xs text-[var(--status-danger-fg)]">Rejected: {q.rejectionReason}</p>
       )}
     </>
   );
@@ -153,7 +153,7 @@ export default function QuotationCard({
           onReject={onReject}
         />
       )}
-      {decisionError && <p className="text-xs text-red-600">{decisionError}</p>}
+      {decisionError && <p className="text-xs text-[var(--status-danger-fg)]">{decisionError}</p>}
     </div>
   );
 }

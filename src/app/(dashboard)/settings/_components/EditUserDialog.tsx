@@ -31,7 +31,7 @@ const inputCls =
 
 /** Consistent required-field marker shared across every required label. */
 const RequiredMark = () => (
-  <span aria-hidden="true" className="ml-0.5 font-semibold text-red-500">
+  <span aria-hidden="true" className="ml-0.5 font-semibold text-[var(--status-danger-fg)]">
     *
   </span>
 );
@@ -119,7 +119,7 @@ export default function EditUserDialog({
           {selfEdit && <p className="mt-1 text-xs text-neutral-400">You cannot change your own status.</p>}
         </div>
 
-        {error && <p className="sm:col-span-2 text-xs text-red-600">{error}</p>}
+        {error && <p className="sm:col-span-2 text-xs text-[var(--status-danger-fg)]">{error}</p>}
       </div>
     </Dialog>
   );

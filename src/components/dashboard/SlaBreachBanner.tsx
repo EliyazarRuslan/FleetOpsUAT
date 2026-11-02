@@ -74,8 +74,8 @@ export default function SlaBreachBanner() {
 
   const hasBreach = summary.breach > 0;
   const tone = hasBreach
-    ? 'border-red-300 bg-red-50 text-red-900'
-    : 'border-amber-300 bg-amber-50 text-amber-900';
+    ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]'
+    : 'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]';
   const dotTone = hasBreach ? 'bg-red-500' : 'bg-amber-500';
 
   return (

@@ -201,7 +201,7 @@ export default function SlotTablePanel({
                         className={`w-full text-left px-4 py-3 transition-colors ${
                           needsYouFilter && !isMatch ? 'opacity-30' : ''
                         } ${
-                          needsYouFilter && isMatch ? 'bg-red-50/40' : ''
+                          needsYouFilter && isMatch ? 'bg-[var(--status-danger-bg)]/40' : ''
                         } ${TASK_ROW[s(j.taskStatus)] ?? 'hover:bg-neutral-50/50'}`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -465,8 +465,8 @@ export default function SlotTablePanel({
                           className={`cursor-pointer transition-colors ${freshCls} ${
                             needsYouFilter && !isMatch ? 'opacity-30' : ''
                           } ${
-                            needsYouFilter && isMatch ? 'bg-red-50/40' : ''
-                          } ${TASK_ROW[s(j.taskStatus)] ?? (isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50')}`}
+                            needsYouFilter && isMatch ? 'bg-[var(--status-danger-bg)]/40' : ''
+                          } ${TASK_ROW[s(j.taskStatus)] ?? (isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50')}`}
                           onClick={() => setExpandedId(isExpanded ? null : j.id)}
                         >
                           <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>

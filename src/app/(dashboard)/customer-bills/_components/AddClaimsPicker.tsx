@@ -76,7 +76,7 @@ export function ClaimsPickList({
   }
   if (isError) {
     return (
-      <div className="flex items-center justify-between gap-2 text-sm text-red-700">
+      <div className="flex items-center justify-between gap-2 text-sm text-[var(--status-danger-fg)]">
         <span>{error instanceof Error ? error.message : 'Failed to load claims'}</span>
         <Button variant="ghost" size="compact" onClick={() => refetch()}>Retry</Button>
       </div>

@@ -76,7 +76,7 @@ export default function VehicleMovementHistoryTab() {
             </thead>
             <tbody className="divide-y divide-neutral-100">
               {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-amber-50/30 transition-colors">
+                <tr key={r.id} className="hover:bg-[var(--status-warning-bg)]/30 transition-colors">
                   <td className="px-4 py-3">
                     <p className="font-semibold text-ink">{r.vehicleNumber ?? '—'}</p>
                     <p className="text-xs text-neutral-400 truncate max-w-[180px]">{r.vehicleModel ?? '—'}</p>
@@ -85,8 +85,8 @@ export default function VehicleMovementHistoryTab() {
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                         r.movement === 'RETURNED'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-sky-50 text-sky-700'
+                          ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
+                          : 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]'
                       }`}
                     >
                       {r.movement === 'RETURNED' ? 'Returned' : 'Rented Out'}

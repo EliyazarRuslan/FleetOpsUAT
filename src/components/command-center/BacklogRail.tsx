@@ -211,7 +211,7 @@ function PromoteAction({
         e.stopPropagation();
         onPromote?.(job.id);
       }}
-      className="interactive inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-surface-raised px-2 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
+      className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--status-success-border)] bg-surface-raised px-2 py-1 text-xs font-semibold text-[var(--status-success-fg)] transition-colors hover:bg-[var(--status-success-bg)]"
       title="Promote to a slot"
       aria-label={`Promote ${job.vehicleNumber || noun} to a slot`}
     >
@@ -534,7 +534,7 @@ function WaitListSection({
                   const count = counts[key];
                   const tone =
                     key === 'critical' && count > 0 && !active
-                      ? 'border-red-200 text-red-700 bg-red-50/40'
+                      ? 'border-[var(--status-danger-border)] text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)]/40'
                       : active
                       ? 'border-charcoal bg-charcoal text-white'
                       : 'border-neutral-200 text-neutral-600 bg-surface-raised';
@@ -637,25 +637,25 @@ function CriticalGroup({
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <div className="border-b border-red-100 bg-red-50/30">
+    <div className="border-b border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/30">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="interactive flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left"
       >
-        <span className="inline-flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wide text-red-800">
+        <span className="inline-flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wide text-[var(--status-danger-fg)]">
           <svg className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
           Critical · 7+ days
         </span>
-        <span className="rounded-full bg-red-200 px-1.5 text-3xs font-bold tabular-nums text-red-900">
+        <span className="rounded-full bg-[var(--status-danger-border)] px-1.5 text-3xs font-bold tabular-nums text-[var(--status-danger-fg)]">
           {jobs.length}
         </span>
       </button>
       {open && (
-        <ul className="divide-y divide-red-100/60">
+        <ul className="divide-y divide-[var(--status-danger-border)]/60">
           {jobs.map((j) => (
             <WaitJobRow
               key={j.id}
@@ -715,7 +715,7 @@ function WaitJobRow({
               )}
               {job.replRejected && (
                 <span
-                  className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-amber-700"
+                  className="shrink-0 rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--status-warning-fg)]"
                   title="Customer rejected the replacement vehicle — re-plan this job"
                 >
                   Repl. Rejected
@@ -738,7 +738,7 @@ function WaitJobRow({
                 e.stopPropagation();
                 onPromote?.(job.id);
               }}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-surface-raised px-2 py-1 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50"
+              className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--status-info-border)] bg-surface-raised px-2 py-1 text-xs font-semibold text-[var(--status-info-fg)] transition-colors hover:bg-[var(--status-info-bg)]"
               title="Promote to a slot"
               aria-label={`Promote ${job.vehicleNumber || 'job'} to a slot`}
             >
@@ -754,7 +754,7 @@ function WaitJobRow({
                   e.stopPropagation();
                   onCancel(job.id);
                 }}
-                className="interactive inline-flex items-center gap-1 rounded-md border border-red-200 bg-surface-raised px-2 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
+                className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--status-danger-border)] bg-surface-raised px-2 py-1 text-xs font-semibold text-[var(--status-danger-fg)] transition-colors hover:bg-[var(--status-danger-bg)]"
                 title="Cancel and remove from wait list"
                 aria-label={`Cancel ${job.vehicleNumber || 'job'} and remove from wait list`}
               >

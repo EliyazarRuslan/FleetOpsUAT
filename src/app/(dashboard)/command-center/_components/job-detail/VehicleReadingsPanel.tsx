@@ -48,7 +48,7 @@ function ReadingRow({ r }: { r: ReadingView }) {
         <p className="text-3xs text-neutral-500">
           {[r.capturedBy, fmtSgDateTime(r.capturedAt)].filter(Boolean).join(' · ')}
           {stale && (
-            <span className="ml-1.5 rounded-sm bg-[var(--color-warning)]/10 px-1 py-px font-bold uppercase text-[var(--color-warning)]">
+            <span className="ml-1.5 rounded-sm bg-[var(--color-warning)]/10 px-1 py-px font-bold uppercase text-[var(--status-warning-fg)]">
               Old photo
             </span>
           )}
@@ -82,7 +82,7 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
       <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">Dashboard checks</span>
       <div className="mt-1.5 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 py-1">
         {isLoading && <p className="py-2 text-xs text-neutral-400">Loading…</p>}
-        {isError && <p className="py-2 text-xs text-[var(--color-danger)]">Could not load dashboard checks.</p>}
+        {isError && <p className="py-2 text-xs text-[var(--status-danger-fg)]">Could not load dashboard checks.</p>}
         {!isLoading && !isError && readings.length === 0 && (
           <p className="py-2 text-xs text-neutral-400">No dashboard checks filed yet.</p>
         )}

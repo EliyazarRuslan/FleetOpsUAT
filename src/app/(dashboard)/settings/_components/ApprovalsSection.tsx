@@ -92,7 +92,7 @@ export default function ApprovalsSection() {
       description={`Users allowed to approve or reject workshop quotations. A quotation routed to a specific person can only be decided by them (or a super admin). Empty list = role-based approval.${approvers.length ? ` · ${approvers.length} approver${approvers.length === 1 ? '' : 's'}` : ''}`}
     >
       {isError && <ErrorBanner message="Failed to load approvers" onRetry={() => refetch()} />}
-      {actionError && <p className="mb-3 text-xs font-medium text-red-600">{actionError}</p>}
+      {actionError && <p className="mb-3 text-xs font-medium text-[var(--status-danger-fg)]">{actionError}</p>}
 
       {/* Add approver */}
       <div className="mb-4 flex flex-wrap items-end gap-2">

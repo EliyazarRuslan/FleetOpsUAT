@@ -19,11 +19,11 @@ export default function PoolStatsCards({ stats, statsLoading, statusFilter, onFi
     <div className="signature-stats grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
       {[
         { label: 'Total', value: stats.total, color: 'text-ink', status: '' },
-        { label: 'Available', value: stats.available, color: 'text-emerald-600', status: 'Available' },
-        { label: 'Replacement Out', value: stats.replacementOut, color: 'text-amber-600', status: 'Replacement' },
-        { label: 'Workshop', value: stats.workshop, color: 'text-violet-600', status: 'Workshop' },
-        { label: 'Reserved', value: stats.reserved, color: 'text-blue-600', status: 'Reserved For Replacement' },
-        { label: 'Short Term', value: stats.shortTerm, color: 'text-orange-600', status: 'Short Term' },
+        { label: 'Available', value: stats.available, color: 'text-[var(--status-success-fg)]', status: 'Available' },
+        { label: 'Replacement Out', value: stats.replacementOut, color: 'text-[var(--status-warning-fg)]', status: 'Replacement' },
+        { label: 'Workshop', value: stats.workshop, color: 'text-[var(--status-violet-fg)]', status: 'Workshop' },
+        { label: 'Reserved', value: stats.reserved, color: 'text-[var(--status-info-fg)]', status: 'Reserved For Replacement' },
+        { label: 'Short Term', value: stats.shortTerm, color: 'text-[var(--status-warning-fg)]', status: 'Short Term' },
       ].map((st) => {
         const active = st.status !== '' && statusFilter === st.status;
         return (

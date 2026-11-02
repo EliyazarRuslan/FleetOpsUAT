@@ -39,7 +39,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 /** Green dot + label for "Configured" / boolean states. */
 function StatusValue({ ok, label }: { ok: boolean; label?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${ok ? 'text-emerald-700' : 'text-neutral-500'}`}>
+    <span className={`inline-flex items-center gap-1.5 ${ok ? 'text-[var(--status-success-fg)]' : 'text-neutral-500'}`}>
       <span className={`size-1.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-neutral-300'}`} aria-hidden />
       {label ?? (ok ? 'Configured' : 'Not configured')}
     </span>
@@ -101,7 +101,7 @@ export default function EmailSettingsSection() {
       description="Outbound mailer configuration for FleetOps. Sensitive values are managed via server environment variables."
     >
       {isLoading && <p className="text-sm text-neutral-500">Loading mailer status…</p>}
-      {isError && <p className="text-sm text-red-600">Failed to load email settings.</p>}
+      {isError && <p className="text-sm text-[var(--status-danger-fg)]">Failed to load email settings.</p>}
 
       {cfg && (
         <div className="space-y-4">

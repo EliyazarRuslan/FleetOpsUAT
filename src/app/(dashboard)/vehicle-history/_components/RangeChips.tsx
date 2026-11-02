@@ -131,7 +131,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
               </div>
 
               {draftInvalid && (
-                <p role="alert" className="text-xs text-[var(--color-danger)]">
+                <p role="alert" className="text-xs text-[var(--status-danger-fg)]">
                   The start date is after the end date.
                 </p>
               )}

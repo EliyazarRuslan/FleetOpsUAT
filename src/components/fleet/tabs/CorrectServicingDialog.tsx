@@ -30,7 +30,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
   const short = trimmed.length < MIN_REASON;
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="label-th">Reason for correction <span className="text-red-500">*</span></span>
+      <span className="label-th">Reason for correction <span className="text-[var(--status-danger-fg)]">*</span></span>
       <textarea
         aria-label="Reason for correction"
         value={reason}
@@ -50,7 +50,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
 /** The server refused the mileage as above the latest odometer; the CCE can override. */
 function ConflictNotice({ message }: { message: string }) {
   return (
-    <div role="alert" className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-cream)] px-3 py-2 text-sm text-[var(--color-warning)]">
+    <div role="alert" className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-cream)] px-3 py-2 text-sm text-[var(--status-warning-fg)]">
       {message}
     </div>
   );
@@ -86,10 +86,10 @@ export default function CorrectServicingDialog({ vehicle, isOpen, onClose }: {
       <div className="space-y-4 px-6 py-5">
         <FigureInputs mileage={f.mileage} setMileage={f.setMileage} date={f.date} setDate={f.setDate} />
         <p className="text-xs text-neutral-500">{odometerLine(f.hint)}</p>
-        {f.fieldError && <p role="alert" className="text-xs text-[var(--color-danger)]">{f.fieldError}</p>}
+        {f.fieldError && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{f.fieldError}</p>}
         <ReasonField reason={f.reason} trimmed={f.trimmed} setReason={f.setReason} />
         {f.conflict && <ConflictNotice message={f.conflict} />}
-        {f.error && <p role="alert" className="text-sm text-[var(--color-danger)]">{f.error}</p>}
+        {f.error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{f.error}</p>}
         <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4">
           <Button variant="outline" onClick={onClose} disabled={f.saving}>Cancel</Button>
           {f.conflict

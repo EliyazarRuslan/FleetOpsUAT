@@ -262,7 +262,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                         onRowClick(b);
                       }
                     }}
-                    className="border-b border-neutral-50 cursor-pointer hover:bg-amber-50/40 focus-visible:outline-none focus-visible:bg-amber-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)] transition-colors"
+                    className="border-b border-neutral-50 cursor-pointer hover:bg-[var(--status-warning-bg)]/40 focus-visible:outline-none focus-visible:bg-[var(--status-warning-bg)]/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)] transition-colors"
                   >
                     <td className="px-4 py-3 font-bold text-primary-accessible whitespace-nowrap">{b.billRef}</td>
                     <td className="px-4 py-3">

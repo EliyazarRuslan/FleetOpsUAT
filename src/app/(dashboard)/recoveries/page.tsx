@@ -64,7 +64,7 @@ export default function RecoveriesPage() {
             type="button"
             onClick={() => setShowAddBreakdown(true)}
             title="Add a Recovery/Breakdown job — goes onto the planner's Breakdown slot and opens a case here"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)] transition-colors"
           >
             <span className="size-1.5 rounded-full bg-red-600" aria-hidden />
             Recovery/Breakdown
@@ -174,14 +174,14 @@ function RecoveryFeedback({ loadFailed, hasData, retrying, onRetry, closeError }
     {loadFailed && (
       <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 border-[var(--color-danger)]/30 p-4">
         <div>
-          <p className="text-sm font-semibold text-[var(--color-danger)]">Could not refresh recovery cases</p>
+          <p className="text-sm font-semibold text-[var(--status-danger-fg)]">Could not refresh recovery cases</p>
           <p className="mt-1 text-xs text-neutral-600">{hasData ? 'Showing the last available data. Case status may have changed.' : 'Check your connection and try again. No case status has been confirmed.'}</p>
         </div>
         <Button variant="outline" loading={retrying} onClick={onRetry}>Retry</Button>
       </div>
     )}
     {closeError && (
-      <div role="alert" className="card p-4 text-sm text-[var(--color-danger)]">
+      <div role="alert" className="card p-4 text-sm text-[var(--status-danger-fg)]">
         Could not close the case. {closeError.message || 'Please try again.'} Your case remains in the list until closing is confirmed.
       </div>
     )}

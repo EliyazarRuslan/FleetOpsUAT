@@ -94,7 +94,7 @@ export function FilterRow({
 export function DegradedSourceBanner({ report }: { report: UtilizationReport }) {
   if (report.source !== 'fleet-listing-mirror') return null;
   return (
-    <div className="card border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-800">
+    <div className="card border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/70 p-4 text-xs text-[var(--status-warning-fg)]">
       <span className="font-bold uppercase tracking-label">Degraded source.</span>{' '}
       Live MX (Fabric) mirror unreachable — showing the nightly Fleet Listing sync
       {report.mirrorSyncedAt ? ` (synced ${fmtAsOf(report.mirrorSyncedAt)})` : ''}. Grouping falls back to
@@ -108,11 +108,11 @@ export function DegradedSourceBanner({ report }: { report: UtilizationReport }) 
 export function ConflictsBanner({ conflicts }: { conflicts: UtilizationVehicle[] }) {
   if (conflicts.length === 0) return null;
   return (
-    <div className="card border-amber-200 bg-amber-50/70 p-4">
-      <p className="text-xs font-bold text-amber-800">
+    <div className="card border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/70 p-4">
+      <p className="text-xs font-bold text-[var(--status-warning-fg)]">
         {conflicts.length} conflict{conflicts.length > 1 ? 's' : ''} — MX shows HIRED and FleetOps shows Replacement out
       </p>
-      <p className="mb-2 mt-0.5 text-xs text-amber-700">Same vehicle in two revenue states. Counted once (not double), but ops should reconcile these.</p>
+      <p className="mb-2 mt-0.5 text-xs text-[var(--status-warning-fg)]">Same vehicle in two revenue states. Counted once (not double), but ops should reconcile these.</p>
       <VehicleChips vehicles={conflicts} />
     </div>
   );
@@ -121,11 +121,11 @@ export function ConflictsBanner({ conflicts }: { conflicts: UtilizationVehicle[]
 export function UnknownPlatesBanner({ unknownPlates }: { unknownPlates: UtilizationReport['unknownPlates'] }) {
   if (unknownPlates.length === 0) return null;
   return (
-    <div className="card border-red-200 bg-red-50/60 p-4">
-      <p className="text-xs font-bold text-red-700">
+    <div className="card border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/60 p-4">
+      <p className="text-xs font-bold text-[var(--status-danger-fg)]">
         {unknownPlates.length} FleetOps replacement plate{unknownPlates.length > 1 ? 's' : ''} not in the MX eligible fleet
       </p>
-      <p className="mb-2 mt-0.5 text-xs text-red-600">Excluded from every count — fix the plate or the MX asset record.</p>
+      <p className="mb-2 mt-0.5 text-xs text-[var(--status-danger-fg)]">Excluded from every count — fix the plate or the MX asset record.</p>
       <div className="flex flex-wrap gap-1.5">
         {unknownPlates.map((u) => (
           <span key={u.plate} className="rounded-md bg-surface-raised/70 px-2 py-1 font-mono text-xs font-semibold text-ink">
@@ -174,7 +174,7 @@ export function RatesTable({
                 </td>
                 <td className="py-2 pr-3 text-right tabular-nums">{g.total}</td>
                 <td className="py-2 pr-3 text-right tabular-nums">{g.mxHired}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-[var(--color-warning)]">{g.foReplacement + g.foShortTerm > 0 ? `+${g.foReplacement + g.foShortTerm}` : '—'}</td>
+                <td className="py-2 pr-3 text-right tabular-nums text-[var(--status-warning-fg)]">{g.foReplacement + g.foShortTerm > 0 ? `+${g.foReplacement + g.foShortTerm}` : '—'}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-neutral-500">{g.committed || '—'}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-neutral-500">{g.mxRate}%</td>
                 <td className="py-2 text-right font-semibold tabular-nums text-ink">{g.combinedRate}%</td>
@@ -184,7 +184,7 @@ export function RatesTable({
               <td className="py-2 pr-3">TOTAL</td>
               <td className="py-2 pr-3 text-right tabular-nums">{t.total}</td>
               <td className="py-2 pr-3 text-right tabular-nums">{t.mxHired}</td>
-              <td className="py-2 pr-3 text-right tabular-nums text-[var(--color-warning)]">+{foOut}</td>
+              <td className="py-2 pr-3 text-right tabular-nums text-[var(--status-warning-fg)]">+{foOut}</td>
               <td className="py-2 pr-3 text-right tabular-nums text-neutral-500">{t.committed}</td>
               <td className="py-2 pr-3 text-right tabular-nums text-neutral-500">{t.mxRate}%</td>
               <td className="py-2 text-right tabular-nums">{t.combinedRate}%</td>

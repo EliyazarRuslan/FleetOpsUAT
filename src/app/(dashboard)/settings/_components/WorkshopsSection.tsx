@@ -128,7 +128,7 @@ export default function WorkshopsSection() {
             aria-label="Search workshops"
             className="h-9 sm:h-8 w-40 rounded-lg border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
           />
-          {error && <span className="text-xs text-red-600 basis-full sm:basis-auto">{error}</span>}
+          {error && <span className="text-xs text-[var(--status-danger-fg)] basis-full sm:basis-auto">{error}</span>}
         </form>
       }
     >
@@ -184,7 +184,7 @@ export default function WorkshopsSection() {
                     aria-label={w.status === 'INACTIVE' ? `Reactivate ${w.label}` : `Deactivate ${w.label}`}
                     className={`interactive shrink-0 rounded-lg border px-2.5 py-1 text-3xs font-extrabold uppercase tracking-label disabled:opacity-50 ${
                       w.status === 'INACTIVE'
-                        ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                        ? 'border-[var(--status-success-border)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-bg)]'
                         : 'border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-ink'
                     }`}
                   >

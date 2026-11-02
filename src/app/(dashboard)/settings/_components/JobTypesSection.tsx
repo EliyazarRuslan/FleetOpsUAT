@@ -148,7 +148,7 @@ export default function JobTypesSection() {
           >
             Add
           </Button>
-          {error && <span className="text-xs text-red-600 basis-full sm:basis-auto">{error}</span>}
+          {error && <span className="text-xs text-[var(--status-danger-fg)] basis-full sm:basis-auto">{error}</span>}
         </form>
       }
     >

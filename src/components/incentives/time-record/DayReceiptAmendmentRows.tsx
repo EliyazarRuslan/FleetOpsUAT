@@ -64,9 +64,9 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
   return (
     <tr className="text-xs">
       <td className={`${SUB} font-semibold text-ink`} colSpan={RECEIPT_COLUMNS - 2}>
-        <span aria-hidden className="mr-1 text-[var(--color-warning)]">↳</span>
+        <span aria-hidden className="mr-1 text-[var(--status-warning-fg)]">↳</span>
         <span className="tabular-nums">{`${sign}${delta.detailsDelta} detail · $${fmtMoney(Math.abs(delta.amountDelta))}`}</span>
-        <span className={`ml-2 ${CHIP} bg-[var(--color-warning)]/10 text-[var(--color-warning)]`}>{delta.approvalStatus}</span>
+        <span className={`ml-2 ${CHIP} bg-[var(--color-warning)]/10 text-[var(--status-warning-fg)]`}>{delta.approvalStatus}</span>
         <span className="ml-2 font-normal italic text-neutral-600">“{delta.reason}”</span>
       </td>
       <td className={`${SUB} text-right`} colSpan={2}>
@@ -77,7 +77,7 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
               disabled={deciding}
               onClick={() => onDecide(delta.id, 'approve')}
               aria-label="Approve delta"
-              className={`${DECIDE} text-[var(--color-success)] hover:bg-[var(--color-success)]/10`}
+              className={`${DECIDE} text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10`}
             >
               Approve
             </button>
@@ -86,7 +86,7 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
               disabled={deciding}
               onClick={() => onDecide(delta.id, 'reject')}
               aria-label="Reject delta"
-              className={`${DECIDE} text-[var(--color-danger)] hover:bg-red-50`}
+              className={`${DECIDE} text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]`}
             >
               Reject
             </button>

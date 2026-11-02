@@ -43,7 +43,7 @@ function daysInWsCell(r: AccidentRow): ReactNode {
   if (r.daysInWs == null) return <span className="text-neutral-300">—</span>;
   const danger = r.daysInWs > DAYS_IN_WS_DANGER;
   return (
-    <span className={`font-mono tabular-nums ${danger ? 'font-semibold text-[var(--color-danger)]' : 'text-neutral-600'}`}>
+    <span className={`font-mono tabular-nums ${danger ? 'font-semibold text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}>
       {r.daysInWs}d{r.dateReturn ? ' · back' : ''}
     </span>
   );
@@ -54,7 +54,7 @@ function estReadyCell(r: AccidentRow): ReactNode {
   const label = displayDate(String(r.estReadyDate).slice(0, 10));
   if (r.isOverdue) {
     return (
-      <span className="font-semibold text-[var(--color-danger)]" title="Past the estimated ready date">
+      <span className="font-semibold text-[var(--status-danger-fg)]" title="Past the estimated ready date">
         {label} ⚠
       </span>
     );
@@ -223,7 +223,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                     return (
                       <Fragment key={r.id}>
                         <tr
-                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30'}`}
                           onClick={() => toggleRow(r.id)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
@@ -295,7 +295,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                         type="button"
                         onClick={() => toggleRow(r.id)}
                         aria-expanded={isExpanded}
-                        className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-amber-50/40' : ''}`}
+                        className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : ''}`}
                       >
                         <span className="flex items-center gap-2">
                           <span className="font-bold text-ink">{r.vehicleNo}</span>
@@ -303,7 +303,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                             <StatusBadge tone={claimTypeTone(r.claimType)} size="sm">{r.claimType}</StatusBadge>
                           )}
                           {r.isOverdue && (
-                            <span className="text-3xs font-bold uppercase text-[var(--color-danger)]">Overdue</span>
+                            <span className="text-3xs font-bold uppercase text-[var(--status-danger-fg)]">Overdue</span>
                           )}
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-neutral-500">

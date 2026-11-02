@@ -201,7 +201,7 @@ export default function JobCompletedPage() {
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-sm font-bold text-ink">{r.vehicleNumber ?? '—'}</span>
             {r.source === 'RECOVERY' && (
-              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700">Recovery</span>
+              <span className="rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-[var(--status-warning-fg)]">Recovery</span>
             )}
           </div>
           <div className="text-xs text-neutral-500">{r.vehicleModel ?? '—'}</div>
@@ -265,7 +265,7 @@ export default function JobCompletedPage() {
               }}
               disabled={!canApproveReopen}
               title={canApproveReopen ? undefined : 'Not permitted for your role'}
-              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-amber-100"
+              className="rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-[var(--status-warning-fg)] transition-colors hover:bg-[var(--status-warning-border)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[var(--status-warning-border)]"
             >
               Pending Approval
             </button>

@@ -77,7 +77,7 @@ function SelectLabel({ htmlFor, label, required }: { htmlFor?: string; label: st
   return (
     <label htmlFor={htmlFor} className="label-th">
       {label}
-      {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
+      {required && <span className="ml-1 text-[var(--status-danger-fg)]">*</span>}
     </label>
   );
 }
@@ -344,7 +344,7 @@ export default function Select({
           onHover={setActiveIdx}
         />
       )}
-      {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
     </div>
   );
 }

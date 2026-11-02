@@ -82,7 +82,7 @@ export default function ClaimReviewModal({ claimId, onClose }: ClaimReviewModalP
         ) : isError || !claim ? (
           <div
             role="alert"
-            className="flex flex-col items-center gap-3 rounded-xl border border-red-100 bg-red-50/60 px-6 py-10 text-center"
+            className="flex flex-col items-center gap-3 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/60 px-6 py-10 text-center"
           >
             <p className="text-sm font-semibold text-ink">Failed to load claim</p>
             <p className="text-xs text-neutral-500">

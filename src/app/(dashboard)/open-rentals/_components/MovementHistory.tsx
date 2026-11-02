@@ -47,7 +47,7 @@ export default function MovementHistory({ vehicleNumber, enabled = true }: Movem
 
   if (isError) {
     return (
-      <p className="text-sm text-amber-700">
+      <p className="text-sm text-[var(--status-warning-fg)]">
         {error instanceof Error ? error.message : 'Could not load movement history.'}
       </p>
     );

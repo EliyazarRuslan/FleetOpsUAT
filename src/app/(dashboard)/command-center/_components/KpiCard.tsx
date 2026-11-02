@@ -10,7 +10,7 @@ interface KpiCardProps {
 
 /** Compact lane shortcut; the button scrolls to its existing section. */
 export default function KpiCard({ label, value, accent = false, danger = false, onClick }: KpiCardProps) {
-  const valueColor = danger ? 'text-danger' : 'text-ink';
+  const valueColor = danger ? 'text-[var(--status-danger-fg)]' : 'text-ink';
   const body = (
     <dl className="flex items-center gap-2">
       <dt className="text-sm font-medium text-neutral-600">{label}</dt>

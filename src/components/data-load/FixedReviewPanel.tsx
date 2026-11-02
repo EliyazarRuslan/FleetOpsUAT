@@ -44,13 +44,13 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
         {preview.newCount != null && (
           <>
             <span className="text-neutral-400" aria-hidden>·</span>
-            <span className="text-emerald-700">{preview.newCount.toLocaleString('en-SG')} new</span>
+            <span className="text-[var(--status-success-fg)]">{preview.newCount.toLocaleString('en-SG')} new</span>
           </>
         )}
         {preview.updateCount != null && (
           <>
             <span className="text-neutral-400" aria-hidden>·</span>
-            <span className="text-sky-700">{preview.updateCount.toLocaleString('en-SG')} will update</span>
+            <span className="text-[var(--status-info-fg)]">{preview.updateCount.toLocaleString('en-SG')} will update</span>
           </>
         )}
       </div>
@@ -110,11 +110,11 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
         </div>
       )}
 
-      <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3">
-        <svg className="size-5 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+      <div className="flex items-start gap-3 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/60 px-4 py-3">
+        <svg className="size-5 shrink-0 text-[var(--status-warning-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
         </svg>
-        <p className="text-xs text-amber-800">{commitNote}</p>
+        <p className="text-xs text-[var(--status-warning-fg)]">{commitNote}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

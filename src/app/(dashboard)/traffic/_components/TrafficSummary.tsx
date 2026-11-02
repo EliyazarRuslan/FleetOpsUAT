@@ -21,11 +21,11 @@ export default function TrafficSummary({ summary, isPending }: TrafficSummaryPro
           <p className="signature-label text-xs font-semibold uppercase text-neutral-400">Active Drivers</p>
         </div>
         <div className="card signature-stat p-4 text-center">
-          <p className="signature-value text-2xl font-semibold text-emerald-600">{summary.completedCount}</p>
+          <p className="signature-value text-2xl font-semibold text-[var(--status-success-fg)]">{summary.completedCount}</p>
           <p className="signature-label text-xs font-semibold uppercase text-neutral-400">Completed</p>
         </div>
         <div className="card signature-stat p-4 text-center" data-tone={summary.unassignedCount > 0 ? 'critical' : 'neutral'}>
-          <p className={`signature-value text-2xl font-semibold ${summary.unassignedCount > 0 ? 'text-red-600' : 'text-neutral-400'}`}>
+          <p className={`signature-value text-2xl font-semibold ${summary.unassignedCount > 0 ? 'text-[var(--status-danger-fg)]' : 'text-neutral-400'}`}>
             {summary.unassignedCount}
           </p>
           <p className="signature-label text-xs font-semibold uppercase text-neutral-400">Unassigned</p>

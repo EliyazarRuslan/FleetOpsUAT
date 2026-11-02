@@ -64,7 +64,7 @@ export default function ReportDashboardPage() {
       />
 
       {downloadError && (
-        <p role="alert" className="rounded-lg border border-[var(--color-danger)] bg-surface-raised px-4 py-3 text-sm text-[var(--color-danger)]">
+        <p role="alert" className="rounded-lg border border-[var(--color-danger)] bg-surface-raised px-4 py-3 text-sm text-[var(--status-danger-fg)]">
           {downloadError}
         </p>
       )}

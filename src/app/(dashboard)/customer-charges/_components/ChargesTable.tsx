@@ -104,7 +104,7 @@ export default function ChargesTable(props: TableProps) {
             </thead>
             <tbody>
               {charges.map((c) => (
-                <tr key={c.id} className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors">
+                <tr key={c.id} className="border-b border-neutral-50 hover:bg-[var(--status-warning-bg)]/30 transition-colors">
                   <td className="px-4 py-3 font-bold text-primary-accessible">{c.charge_ref}</td>
                   <td className="px-4 py-3 text-neutral-600 text-xs font-mono">{sourceLabel(c)}</td>
                   <td className="px-4 py-3">

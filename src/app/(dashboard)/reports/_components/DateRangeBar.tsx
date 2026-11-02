@@ -60,7 +60,7 @@ export default function DateRangeBar({ from, to, onChange, onResetToMonth, error
         </div>
 
         <p className="text-sm text-neutral-500 sm:ml-auto">
-          {error ? <span className="font-medium text-[var(--color-danger)]">{error}</span> : fmtRangeLabel(from, to)}
+          {error ? <span className="font-medium text-[var(--status-danger-fg)]">{error}</span> : fmtRangeLabel(from, to)}
         </p>
 
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

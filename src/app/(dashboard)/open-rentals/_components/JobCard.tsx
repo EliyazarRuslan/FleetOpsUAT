@@ -134,7 +134,7 @@ function JobCard(props: JobCardProps) {
   const { urgent } = flags;
 
   return (
-    <div className={`card p-5 ${urgent ? 'border-red-200 bg-red-50/20' : ''}`}>
+    <div className={`card p-5 ${urgent ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/20' : ''}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -183,7 +183,7 @@ function JobCardDetails({ job, tab, flags }: { job: OpenRentalJob; tab: OpenRent
         </p>
       )}
       {tab === 'accepted' && job.openRentalAcceptedAt && (
-        <p className="mt-1 text-xs text-emerald-700">Accepted {formatTime(job.openRentalAcceptedAt)}</p>
+        <p className="mt-1 text-xs text-[var(--status-success-fg)]">Accepted {formatTime(job.openRentalAcceptedAt)}</p>
       )}
     </>
   );

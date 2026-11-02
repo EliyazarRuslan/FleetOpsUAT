@@ -65,9 +65,9 @@ export default function RosterTodayButton() {
 }
 
 function PillLabel({ data, isError }: { data: RosterSlotsToday | undefined; isError: boolean }) {
-  if (isError) return <span className="text-[var(--color-warning)]">Roster unavailable</span>;
+  if (isError) return <span className="text-[var(--status-warning-fg)]">Roster unavailable</span>;
   if (!data) return <span>No. 1 SRT: …</span>;
-  if (!data.main) return <span className="text-[var(--color-warning)]">No roster today</span>;
+  if (!data.main) return <span className="text-[var(--status-warning-fg)]">No roster today</span>;
   return (
     <span>
       No. 1 SRT: <span className="text-[var(--color-primary-accessible)]">{data.main.name}</span>
@@ -126,7 +126,7 @@ function RosterTodayDialog({
 function RosterTodayBody({ data, isError }: { data: RosterSlotsToday | undefined; isError: boolean }) {
   if (isError) {
     return (
-      <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+      <p className="rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
         Could not load today&apos;s roster.
       </p>
     );

@@ -191,7 +191,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
             />
             <AssignmentSection form={form} set={set} breakdownFlow={breakdownFlow} ccrRoster={ccrRoster} jobPic={jobPic} />
 
-            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
+            {error && <p className="rounded-lg bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">{error}</p>}
           </div>
 
           {/* Fleet servicing & compliance snapshot — read-only, appears once

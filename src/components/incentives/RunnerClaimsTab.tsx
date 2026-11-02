@@ -129,9 +129,9 @@ export default function RunnerClaimsTab() {
       </div>
 
       {actionError && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-medium text-red-700">
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-xl text-sm font-medium text-[var(--status-danger-fg)]">
           <span>{actionError}</span>
-          <Button variant="ghost" size="compact" onClick={() => setActionError('')} className="shrink-0 text-red-400 hover:text-red-600" aria-label="Dismiss error">
+          <Button variant="ghost" size="compact" onClick={() => setActionError('')} className="shrink-0 text-red-400 hover:text-[var(--status-danger-fg)]" aria-label="Dismiss error">
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
           </Button>
         </div>

@@ -151,7 +151,7 @@ function CreateVehicleDialog({
           ))}
         </div>
         {create.isError && (
-          <p className="text-xs text-red-600" role="alert">
+          <p className="text-xs text-[var(--status-danger-fg)]" role="alert">
             {create.error.message}
           </p>
         )}

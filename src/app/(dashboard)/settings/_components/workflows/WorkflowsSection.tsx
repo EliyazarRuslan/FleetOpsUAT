@@ -244,7 +244,7 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
       <div className="grid gap-3 px-6 py-4">
         <div className="min-w-0">
           <label htmlFor="proc-key" className="label-th">
-            Process key<span aria-hidden className="ml-0.5 font-semibold text-red-500">*</span>
+            Process key<span aria-hidden className="ml-0.5 font-semibold text-[var(--status-danger-fg)]">*</span>
           </label>
           <input
             id="proc-key"
@@ -259,7 +259,7 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
         </div>
         <div className="min-w-0">
           <label htmlFor="proc-name" className="label-th">
-            Name<span aria-hidden className="ml-0.5 font-semibold text-red-500">*</span>
+            Name<span aria-hidden className="ml-0.5 font-semibold text-[var(--status-danger-fg)]">*</span>
           </label>
           <input
             id="proc-name"
@@ -274,7 +274,7 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
         </div>
         <div className="min-w-0">
           <label htmlFor="proc-object" className="label-th">
-            Object type<span aria-hidden className="ml-0.5 font-semibold text-red-500">*</span>
+            Object type<span aria-hidden className="ml-0.5 font-semibold text-[var(--status-danger-fg)]">*</span>
           </label>
           <select
             id="proc-object"
@@ -302,7 +302,7 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
             className="mt-1 w-full min-w-0 rounded-lg border border-neutral-200 px-3 py-2 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           />
         </div>
-        {actionError && <p className="text-xs text-red-600">{actionError}</p>}
+        {actionError && <p className="text-xs text-[var(--status-danger-fg)]">{actionError}</p>}
       </div>
     </Dialog>
   );

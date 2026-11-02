@@ -207,7 +207,7 @@ export default function InspectionsPage() {
       key: 'damage_count',
       header: 'Damages',
       cell: (row) => (
-        <span className={row.damage_count > 0 ? 'text-red-600 font-bold text-sm' : 'text-sm font-medium'}>
+        <span className={row.damage_count > 0 ? 'text-[var(--status-danger-fg)] font-bold text-sm' : 'text-sm font-medium'}>
           {row.damage_count}
         </span>
       ),
@@ -426,7 +426,7 @@ function CreateInspectionModal({
     <Modal open={true} onClose={onClose} title="New Inspection" size="md">
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-sm font-medium text-red-700">
+          <div className="p-3 bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-2xl text-sm font-medium text-[var(--status-danger-fg)]">
             {error}
           </div>
         )}

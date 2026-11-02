@@ -27,7 +27,7 @@ function DetailHeader({ data, job }: { data: DetailData | undefined; job: JobDet
       <h2 className="font-display text-lg font-bold tracking-tight text-ink">
         {job?.vehicleNumber ?? 'Job detail'}
         {data?.source === 'RECOVERY' && (
-          <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700 align-middle">
+          <span className="ml-2 rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-[var(--status-warning-fg)] align-middle">
             Recovery
           </span>
         )}
@@ -48,12 +48,12 @@ function LoadingState() {
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger)]">
+    <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-fg)]">
       {message}
       <button
         type="button"
         onClick={onRetry}
-        className="interactive ml-2 rounded-sm border border-[var(--color-danger)]/40 bg-surface-raised px-2 py-0.5 text-xs font-semibold text-[var(--color-danger)] hover:bg-surface-raised/80"
+        className="interactive ml-2 rounded-sm border border-[var(--color-danger)]/40 bg-surface-raised px-2 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-surface-raised/80"
       >
         Retry
       </button>

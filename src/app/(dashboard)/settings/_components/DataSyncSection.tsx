@@ -93,9 +93,9 @@ export default function DataSyncSection() {
       title="Data Sync"
       description="Import and refresh data from external sources. Most jobs are safe to re-run."
     >
-      <div className="card p-5 flex items-start gap-4 border-amber-200 bg-amber-50/30">
-        <div className="size-10 flex items-center justify-center rounded-lg bg-amber-100 shrink-0">
-          <svg className="size-5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <div className="card p-5 flex items-start gap-4 border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/30">
+        <div className="size-10 flex items-center justify-center rounded-lg bg-[var(--status-warning-bg)] shrink-0">
+          <svg className="size-5 text-[var(--status-warning-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z" />
           </svg>
         </div>
@@ -117,7 +117,7 @@ export default function DataSyncSection() {
               type="button"
               disabled={syncing !== null}
               onClick={() => setConfirmWipeOpen(true)}
-              className="h-8 rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+              className="h-8 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 text-xs font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
             >
               {syncing === 'workshop-wipe' ? 'Wiping…' : 'Wipe & Resync'}
             </button>
@@ -188,7 +188,7 @@ export default function DataSyncSection() {
           );
         })}
       </div>
-      {result && <p className="text-xs text-emerald-600 bg-emerald-50 rounded-lg px-3 py-2">{result}</p>}
+      {result && <p className="text-xs text-[var(--status-success-fg)] bg-[var(--status-success-bg)] rounded-lg px-3 py-2">{result}</p>}
 
       <ConfirmDialog
         open={confirmWipeOpen}

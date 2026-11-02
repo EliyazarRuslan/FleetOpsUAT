@@ -33,7 +33,7 @@ export function ReceiptStatus({ query, receipt }: { query: UseQueryResult<ApiRes
     <>
       {query.isLoading && <div className="flex justify-center py-4"><Spinner size="sm" /></div>}
       {query.isError && (
-        <p className="py-2 text-xs text-[var(--color-danger)]">
+        <p className="py-2 text-xs text-[var(--status-danger-fg)]">
           {query.error instanceof Error ? query.error.message : 'Failed to load day'}
         </p>
       )}
@@ -240,7 +240,7 @@ function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
         <td className={FOOT} />
       </tr>
       {totals.deductions > 0 && (
-        <tr className="bg-[var(--color-cream)]/60 text-[var(--color-danger)]">
+        <tr className="bg-[var(--color-cream)]/60 text-[var(--status-danger-fg)]">
           <td className={`${TD} font-semibold`} colSpan={RECEIPT_COLUMNS - 2}>Deductions</td>
           <td className={`${TD} text-right font-semibold tabular-nums`}>−{fmtMoney(totals.deductions)}</td>
           <td className={TD} />

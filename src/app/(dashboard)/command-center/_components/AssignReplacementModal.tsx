@@ -84,21 +84,21 @@ function SwapBanner({
   onReleasedStatus: (v: string) => void;
 }) {
   return (
-    <div className="border-b border-amber-200 bg-amber-50/70 px-5 py-3">
+    <div className="border-b border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/70 px-5 py-3">
       <div className="flex items-start gap-2.5">
-        <svg className="mt-0.5 size-4 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+        <svg className="mt-0.5 size-4 shrink-0 text-[var(--status-warning-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
         </svg>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-amber-800">
+          <p className="text-xs font-semibold text-[var(--status-warning-fg)]">
             {chain.activeCover} currently covers {chain.root} — assigning a new vehicle releases it automatically.
           </p>
-          <label className="mt-2 flex items-center gap-1.5 text-xs text-amber-800">
+          <label className="mt-2 flex items-center gap-1.5 text-xs text-[var(--status-warning-fg)]">
             {chain.activeCover} goes to
             <select
               value={releasedStatus}
               onChange={(e) => onReleasedStatus(e.target.value)}
-              className="h-7 rounded-md border border-amber-200 bg-surface-raised px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+              className="h-7 rounded-md border border-[var(--status-warning-border)] bg-surface-raised px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
             >
               <option value="Workshop">Workshop</option>
               <option value="Available">Available</option>
@@ -171,7 +171,7 @@ function ReasonPicker({
             }`}
           />
           {noteMissing && (
-            <p className="mt-1 text-2xs font-semibold text-[var(--color-danger)]">
+            <p className="mt-1 text-2xs font-semibold text-[var(--status-danger-fg)]">
               Describe the reason before assigning.
             </p>
           )}
@@ -245,7 +245,7 @@ function CandidateList({
     );
   }
   if (error) {
-    return <div className="px-5 py-8 text-center text-sm text-red-600">Failed to load vehicles</div>;
+    return <div className="px-5 py-8 text-center text-sm text-[var(--status-danger-fg)]">Failed to load vehicles</div>;
   }
   if (rows.length === 0) {
     return (
@@ -257,7 +257,7 @@ function CandidateList({
   return (
     <ul className="divide-y divide-neutral-100">
       {rows.map((v) => (
-        <li key={v.key} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-amber-50/40">
+        <li key={v.key} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-[var(--status-warning-bg)]/40">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-bold text-ink text-sm">{v.vehicle || '—'}</span>

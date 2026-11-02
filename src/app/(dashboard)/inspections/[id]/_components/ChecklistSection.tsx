@@ -29,7 +29,7 @@ function PassFailToggle({
           aria-pressed={value === 'pass'}
           className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-lg font-bold transition-colors touch-manipulation border ${
             value === 'pass'
-              ? 'bg-green-100 text-green-800 border-green-400 ring-2 ring-green-300'
+              ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)] ring-2 ring-[var(--status-success-border)]'
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
@@ -45,7 +45,7 @@ function PassFailToggle({
           aria-pressed={value === 'fail'}
           className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-lg font-bold transition-colors touch-manipulation border ${
             value === 'fail'
-              ? 'bg-red-100 text-red-800 border-red-400 ring-2 ring-red-300'
+              ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)] ring-2 ring-[var(--status-danger-border)]'
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >

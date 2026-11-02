@@ -28,7 +28,7 @@ export default function SaveBar({ count, saving, error, onSave }: SaveBarProps) 
         className={`size-2 shrink-0 rounded-full ${error && !saving ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-primary)]'} ${saving ? 'animate-pulse' : ''}`}
         aria-hidden="true"
       />
-      <span className={`text-xs font-semibold ${error && !saving ? 'text-[var(--color-danger)]' : 'text-[var(--color-primary-accessible)]'}`}>
+      <span className={`text-xs font-semibold ${error && !saving ? 'text-[var(--status-danger-fg)]' : 'text-[var(--color-primary-accessible)]'}`}>
         {saving ? 'Saving…' : error || 'Auto-saving…'}
       </span>
       {error && !saving && onSave && (

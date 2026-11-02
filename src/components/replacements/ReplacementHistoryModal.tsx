@@ -84,7 +84,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
           {chain.sourceMakeModel && (
             <span className="text-xs text-neutral-500 truncate">· {chain.sourceMakeModel}</span>
           )}
-          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-semibold">
+          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] px-2.5 py-0.5 text-xs font-semibold">
             {total} replacement{total === 1 ? '' : 's'}
           </span>
         </div>
@@ -125,7 +125,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <span className="text-xs text-neutral-500 truncate">· {ev.makeModel}</span>
                   )}
                   {ev.isActive && (
-                    <span className="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-2xs font-semibold">
+                    <span className="inline-block rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] px-2 py-0.5 text-2xs font-semibold">
                       Active
                     </span>
                   )}
@@ -140,7 +140,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                 </div>
 
                 {ev.replacedVehicle && (
-                  <p className="mt-1 text-xs text-amber-700">
+                  <p className="mt-1 text-xs text-[var(--status-warning-fg)]">
                     Took over from <span className="font-semibold">{ev.replacedVehicle}</span>
                     {reason.code || reason.note ? ` · ${reason.label}` : ''}
                   </p>
@@ -267,15 +267,15 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
 
         {/* Summary */}
         {hasQuery && !isLoading && !isError && chains.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-amber-50 border border-amber-100 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] px-4 py-3">
             <div>
-              <p className="label-section text-amber-700">Vehicles tracked</p>
-              <p className="text-lg font-bold text-amber-900">{chains.length}</p>
+              <p className="label-section text-[var(--status-warning-fg)]">Vehicles tracked</p>
+              <p className="text-lg font-bold text-[var(--status-warning-fg)]">{chains.length}</p>
             </div>
-            <div className="h-8 w-px bg-amber-200" />
+            <div className="h-8 w-px bg-[var(--status-warning-border)]" />
             <div>
-              <p className="label-section text-amber-700">Total replacements</p>
-              <p className="text-lg font-bold text-amber-900">{total}</p>
+              <p className="label-section text-[var(--status-warning-fg)]">Total replacements</p>
+              <p className="text-lg font-bold text-[var(--status-warning-fg)]">{total}</p>
             </div>
           </div>
         )}

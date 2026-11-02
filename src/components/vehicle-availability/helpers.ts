@@ -27,7 +27,7 @@ export function normalizeStatusKey(value: string): string {
 export function daysOutClass(daysOut: string | null): string {
   const n = Number(daysOut);
   return Number.isFinite(n) && n > DAYS_OUT_DANGER_THRESHOLD
-    ? 'font-mono tabular-nums font-semibold text-[var(--color-danger)]'
+    ? 'font-mono tabular-nums font-semibold text-[var(--status-danger-fg)]'
     : 'font-mono tabular-nums text-neutral-600';
 }
 
@@ -35,8 +35,8 @@ export function contractEndClass(value: string | null): string {
   const t = parseIsoDateMs(value);
   if (t == null) return 'text-neutral-600';
   const now = Date.now();
-  if (t < now) return 'font-semibold text-[var(--color-danger)]';
-  if (t - now <= CONTRACT_END_SOON_DAYS * DAY_MS) return 'font-medium text-amber-600';
+  if (t < now) return 'font-semibold text-[var(--status-danger-fg)]';
+  if (t - now <= CONTRACT_END_SOON_DAYS * DAY_MS) return 'font-medium text-[var(--status-warning-fg)]';
   return 'text-neutral-600';
 }
 

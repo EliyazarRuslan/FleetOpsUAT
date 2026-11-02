@@ -27,12 +27,12 @@ interface QuotationsListSectionProps extends RowActions {
 
 const ACTION_SIZE = { row: 'compact', card: 'sm' } as const;
 const APPROVE_CLS = {
-  row: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100',
-  card: 'flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100',
+  row: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-border)]',
+  card: 'flex-1 bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-border)]',
 } as const;
 const REJECT_CLS = {
-  row: 'bg-red-50 text-red-700 hover:bg-red-100',
-  card: 'flex-1 bg-red-50 text-red-700 hover:bg-red-100',
+  row: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)]',
+  card: 'flex-1 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)]',
 } as const;
 
 /** Approve / Reject pair; `layout` picks the table-row or mobile-card sizing. */
@@ -69,7 +69,7 @@ function QuotationsTable({ quotations, ...actions }: RowActions & { quotations: 
         </thead>
         <tbody>
           {quotations.map(q => (
-            <tr key={q.id} className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors">
+            <tr key={q.id} className="border-b border-neutral-50 hover:bg-[var(--status-warning-bg)]/30 transition-colors">
               <td className="px-4 py-3 font-bold text-[var(--color-primary-accessible)]">{q.quotation_ref}</td>
               <td className="px-4 py-3 text-neutral-700 font-medium">{q.customer_name || '-'}</td>
               <td className="px-4 py-3 text-neutral-600">{q.vehicle_regno || '-'}</td>

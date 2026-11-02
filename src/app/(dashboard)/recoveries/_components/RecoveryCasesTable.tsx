@@ -115,7 +115,7 @@ export default function RecoveryCasesTable({ cases, onCloseCase, closingCaseId }
           const isExpanded = expandedId === c.id;
           const toggle = () => setExpandedId(isExpanded ? null : c.id);
           return (
-            <div key={c.id} className={c.urgency === 'URGENT' ? 'bg-red-50/30' : ''}>
+            <div key={c.id} className={c.urgency === 'URGENT' ? 'bg-[var(--status-danger-bg)]/30' : ''}>
               <div className="px-4 py-3">
                 {/* Only the summary block toggles — the actions sit outside it
                     so no control ends up nested inside the disclosure. */}
@@ -188,7 +188,7 @@ export default function RecoveryCasesTable({ cases, onCloseCase, closingCaseId }
               return (
                 <Fragment key={c.id}>
                   <tr
-                    className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : c.urgency === 'URGENT' ? 'bg-red-50/30 hover:bg-red-50/60' : 'hover:bg-neutral-50/50'}`}
+                    className={`cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : c.urgency === 'URGENT' ? 'bg-[var(--status-danger-bg)]/30 hover:bg-[var(--status-danger-bg)]/60' : 'hover:bg-neutral-50/50'}`}
                     onClick={toggle}
                     onKeyDown={(e) => { if (e.target === e.currentTarget) activateOnKey(toggle)(e); }}
                     tabIndex={0}
@@ -273,7 +273,7 @@ function SrtPoolCell({
   }
   if (!holderName) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-semibold tracking-wide text-amber-700 uppercase">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-2xs font-semibold tracking-wide text-[var(--status-warning-fg)] uppercase">
         <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-amber-500" />
         Unclaimed
       </span>
@@ -282,9 +282,9 @@ function SrtPoolCell({
   const lifecycle = (recoveryStatus ?? 'DISPATCHED').toUpperCase();
   const tone =
     lifecycle === 'RECOVERED'
-      ? 'bg-emerald-100 text-emerald-700'
+      ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
       : lifecycle === 'ONSITE'
-        ? 'bg-blue-100 text-blue-700'
+        ? 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]'
         : 'bg-neutral-100 text-neutral-500';
   return (
     <span className="inline-flex items-center gap-1.5">

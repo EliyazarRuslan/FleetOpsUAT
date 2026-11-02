@@ -38,8 +38,8 @@ function PanelHeader({ vehicleNumber, isLoading, count }: { vehicleNumber: strin
 
 function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center space-y-2">
-      <p className="text-xs text-red-600">{message}</p>
+    <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4 text-center space-y-2">
+      <p className="text-xs text-[var(--status-danger-fg)]">{message}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>Retry</Button>
     </div>
   );

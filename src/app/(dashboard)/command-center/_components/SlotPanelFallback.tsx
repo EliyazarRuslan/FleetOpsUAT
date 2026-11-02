@@ -22,7 +22,7 @@ export default function SlotPanelFallback({ state, isFetching, refetch, onAdd }:
   if (state === 'error') {
     return (
       <div className="border border-t-0 border-warm-border rounded-b-lg bg-surface-raised p-4 text-center text-sm text-neutral-500">
-        <span className="text-red-600">Failed to load</span>
+        <span className="text-[var(--status-danger-fg)]">Failed to load</span>
         <button
           type="button"
           onClick={() => refetch()}

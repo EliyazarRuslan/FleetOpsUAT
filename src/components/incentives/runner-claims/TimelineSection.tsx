@@ -93,7 +93,7 @@ export default function TimelineSection({ t }: { t: ClaimTimeline }) {
                   </p>
                 )}
                 {it.note && (
-                  <p className="mt-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700">
+                  <p className="mt-1 rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2 py-1 text-xs text-[var(--status-danger-fg)]">
                     {it.note}
                   </p>
                 )}

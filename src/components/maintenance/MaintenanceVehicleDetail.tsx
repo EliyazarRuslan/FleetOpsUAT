@@ -80,12 +80,12 @@ export default function MaintenanceVehicleDetail({
       </div>
       {query.isPending && <p role="status">Loading maintenance records…</p>}
       {query.error && (
-        <p role="alert" className="card p-5 text-danger">
+        <p role="alert" className="card p-5 text-[var(--status-danger-fg)]">
           {query.error.message}
         </p>
       )}
       {saved && (
-        <p role="status" className="text-sm font-medium text-success">
+        <p role="status" className="text-sm font-medium text-[var(--status-success-fg)]">
           Maintenance information saved.
         </p>
       )}

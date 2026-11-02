@@ -103,7 +103,7 @@ export default function AIMaintenance() {
             {list.map(item => (
               <tr key={item.assetnum} className="border-b border-neutral-100 hover:bg-neutral-50">
                 <td className="px-4 py-3">
-                  <Link href={`/fleet/${item.assetnum}`} className="text-blue-600 hover:underline font-medium">{item.gb_regno || item.assetnum}</Link>
+                  <Link href={`/fleet/${item.assetnum}`} className="text-[var(--status-info-fg)] hover:underline font-medium">{item.gb_regno || item.assetnum}</Link>
                 </td>
                 <td className="px-4 py-3 truncate max-w-[200px]">{item.description}</td>
                 <td className="px-4 py-3">

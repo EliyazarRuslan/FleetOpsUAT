@@ -152,7 +152,7 @@ export default function DispatchToMobileModal({
           {isLoading ? (
             <p className="py-6 text-center text-sm text-neutral-500">Loading drivers…</p>
           ) : loadError ? (
-            <p className="py-6 text-center text-sm text-red-600">
+            <p className="py-6 text-center text-sm text-[var(--status-danger-fg)]">
               {(loadError as Error).message}
             </p>
           ) : users.length === 0 ? (
@@ -186,7 +186,7 @@ export default function DispatchToMobileModal({
                         <div className="text-sm font-medium text-ink">{u.fullName}</div>
                         <div className="text-xs text-neutral-500">{u.email}</div>
                         {disabled && (
-                          <div className="mt-1 text-xs text-red-600">
+                          <div className="mt-1 text-xs text-[var(--status-danger-fg)]">
                             No web user — provision before dispatching.
                           </div>
                         )}

@@ -71,7 +71,7 @@ export default function IncentiveViewTable({
             </tr>
           ))}
           {otherDeductions > 0 && (
-            <tr className="bg-red-50/50 text-[var(--color-danger)]">
+            <tr className="bg-[var(--status-danger-bg)]/50 text-[var(--status-danger-fg)]">
               <td className={CELL} />
               <td className={`${CELL} text-xs font-semibold`}>Less job / day deductions</td>
               <td className={`${CELL} text-right font-semibold tabular-nums`}>−{fmtMoney(otherDeductions)}</td>
@@ -116,7 +116,7 @@ function AutoAmount({ cell, type, onWhy }: { cell: AutoCell; type: string; onWhy
       {cell.deduction > 0 ? (
         <>
           <span className="text-xs text-neutral-400 line-through">{fmtMoney(cell.gross)}</span>
-          <span className="text-xs font-semibold text-[var(--color-danger)]">−{fmtMoney(cell.deduction)}</span>
+          <span className="text-xs font-semibold text-[var(--status-danger-fg)]">−{fmtMoney(cell.deduction)}</span>
           <span className="font-semibold text-ink">{fmtMoney(cell.net)}</span>
         </>
       ) : (

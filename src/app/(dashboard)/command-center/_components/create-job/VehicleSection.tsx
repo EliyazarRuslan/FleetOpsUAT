@@ -31,7 +31,7 @@ export default function VehicleSection({ form, set, lookupState, onLookup }: Veh
             required
           />
           {lookupState === 'loading' && <p className="mt-1 text-2xs text-neutral-400">Looking up fleet record…</p>}
-          {lookupState === 'hit' && <p className="mt-1 text-2xs text-emerald-600">Fleet record found — details filled in.</p>}
+          {lookupState === 'hit' && <p className="mt-1 text-2xs text-[var(--status-success-fg)]">Fleet record found — details filled in.</p>}
           {lookupState === 'miss' && <p className="mt-1 text-2xs text-neutral-400">No fleet record for this plate.</p>}
         </div>
         <div>

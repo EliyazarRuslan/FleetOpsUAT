@@ -71,11 +71,11 @@ export default function SubmitSection({
             <div key={item.label} className="flex items-center justify-between py-2 border-b border-neutral-100 last:border-0">
               <span className="text-sm font-medium text-neutral-700">{item.label}</span>
               <div className="flex items-center gap-2">
-                <span className={`text-sm font-semibold ${item.ok ? 'text-green-700' : 'text-amber-600'}`}>
+                <span className={`text-sm font-semibold ${item.ok ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-warning-fg)]'}`}>
                   {item.value}
                 </span>
                 {item.ok ? (
-                  <svg className="size-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="size-5 text-[var(--status-success-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 ) : (
@@ -89,13 +89,13 @@ export default function SubmitSection({
         </div>
 
         {!canSubmit && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm font-medium text-amber-700">
+          <div className="p-3 bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] rounded-lg text-sm font-medium text-[var(--status-warning-fg)]">
             Please record the mileage reading before submitting.
           </div>
         )}
 
         {submitError && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm font-medium text-red-700">
+          <div className="p-3 bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-lg text-sm font-medium text-[var(--status-danger-fg)]">
             {submitError}
           </div>
         )}

@@ -128,7 +128,7 @@ export default function MaintenanceWorkspace() {
           )}
           {query.error && (
             <div role="alert" className="card p-5">
-              <p className="text-danger">{query.error.message}</p>
+              <p className="text-[var(--status-danger-fg)]">{query.error.message}</p>
               <button
                 type="button"
                 className={`${buttonClass} mt-3`}
@@ -204,7 +204,7 @@ export default function MaintenanceWorkspace() {
                             {vehicle.plans.some(
                               (plan) => plan.assessment.mileageNeedsUpdate,
                             ) && (
-                              <p className="mt-1 text-xs font-medium text-warning">
+                              <p className="mt-1 text-xs font-medium text-[var(--status-warning-fg)]">
                                 Mileage update needed
                               </p>
                             )}

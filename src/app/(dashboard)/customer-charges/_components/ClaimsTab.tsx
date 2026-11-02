@@ -256,7 +256,7 @@ export default function ClaimsTab() {
                           setActiveClaimId(c.id);
                         }
                       }}
-                      className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-amber-50/30 focus-visible:bg-amber-50/40 focus-visible:outline-none"
+                      className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-[var(--status-warning-bg)]/30 focus-visible:bg-[var(--status-warning-bg)]/40 focus-visible:outline-none"
                       aria-label={`Review claim ${c.claimRef}`}
                     >
                       <td className="px-4 py-3 font-bold text-primary-accessible">{c.claimRef}</td>

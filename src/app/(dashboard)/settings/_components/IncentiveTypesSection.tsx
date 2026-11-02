@@ -46,7 +46,7 @@ export default function IncentiveTypesSection() {
       {query.isLoading ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : query.isError ? (
-        <p className="text-sm text-[var(--color-danger)]">
+        <p className="text-sm text-[var(--status-danger-fg)]">
           {query.error instanceof Error ? query.error.message : 'Failed to load'}
         </p>
       ) : (

@@ -64,7 +64,7 @@ export default function ClaimAllowanceCard({
       {!collapsed && (
         <div id={`claim-allowance-${jobId}`} className="px-4 py-3">
           {isLoading && <p className="text-xs text-neutral-400">Loading claims…</p>}
-          {isError && <p className="text-xs text-red-600">Failed to load claim submissions.</p>}
+          {isError && <p className="text-xs text-[var(--status-danger-fg)]">Failed to load claim submissions.</p>}
           {!isLoading && !isError && subs.length === 0 && (
             <p className="text-xs text-neutral-400">No claim submitted yet — the CCR/SRT files it from the mobile form.</p>
           )}

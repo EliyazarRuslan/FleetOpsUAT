@@ -57,7 +57,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         aria-label={`Edit ${field}`}
         className={variant === 'box'
           ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs hover:border-ink'
-          : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200'}
+          : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
         onClick={() => {
           setDraft(value);
           setEditing(true);
@@ -84,8 +84,8 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         }
       }}
       className={variant === 'box'
-        ? 'flex min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
-        : 'w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
+        ? 'flex min-h-8 w-full rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
+        : 'w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
     />
   );
 }

@@ -269,13 +269,13 @@ export default function BreakdownClaimsTab() {
       </div>
 
       {actionError && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-2.5 text-sm font-medium text-[var(--status-danger-fg)]">
           <span>{actionError}</span>
           <Button
             variant="ghost"
             size="compact"
             onClick={() => setActionError('')}
-            className="shrink-0 text-red-400 hover:text-red-600"
+            className="shrink-0 text-red-400 hover:text-[var(--status-danger-fg)]"
             aria-label="Dismiss error"
           >
             <svg

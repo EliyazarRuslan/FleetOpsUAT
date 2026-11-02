@@ -88,7 +88,7 @@ function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
         {fields.map((f) => (
           <div key={f.key} className={f.required ? 'sm:col-span-2' : ''}>
             <label htmlFor={`create-${f.key}`} className="label-th block mb-1">
-              {f.label}{f.required && <span className="ml-0.5 text-red-500">*</span>}
+              {f.label}{f.required && <span className="ml-0.5 text-[var(--status-danger-fg)]">*</span>}
             </label>
             <input
               id={`create-${f.key}`}
@@ -102,7 +102,7 @@ function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
           </div>
         ))}
       </div>
-      {create.isError && <p className="text-xs text-red-600">{create.error.message}</p>}
+      {create.isError && <p className="text-xs text-[var(--status-danger-fg)]">{create.error.message}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose} disabled={create.isPending}>Cancel</Button>
         <Button type="submit" variant="primary" disabled={create.isPending || missingRequired} loading={create.isPending}>
@@ -163,7 +163,7 @@ function EditableCell({
     return (
       <button
         type="button"
-        className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors min-w-[2rem] inline-block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] transition-colors min-w-[2rem] inline-block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         onClick={() => {
           setDraft(String(value ?? ''));
           setEditing(true);
@@ -193,7 +193,7 @@ function EditableCell({
           setEditing(false);
         }}
         onBlur={() => setEditing(false)}
-        className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+        className="w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
       />
     );
   }
@@ -210,7 +210,7 @@ function EditableCell({
           if (e.key === 'Escape') cancel();
           if (e.key === 'Enter') commit();
         }}
-        className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+        className="w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
       >
         <option value="">-</option>
         {column.options.map((opt) => (
@@ -232,7 +232,7 @@ function EditableCell({
         if (e.key === 'Escape') cancel();
         if (e.key === 'Enter') commit();
       }}
-      className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      className="w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
     />
   );
 }
@@ -302,7 +302,7 @@ function MobileCard({
                 <div key={col.key} className="flex items-start gap-2">
                   <span className="text-xs text-neutral-400 w-24 shrink-0 pt-0.5">
                     {col.label}
-                    <span className="ml-0.5 text-amber-500" title="Editable">*</span>
+                    <span className="ml-0.5 text-[var(--status-warning-fg)]" title="Editable">*</span>
                   </span>
                   <div className="flex-1 min-w-0">
                     <EditableCell value={val} column={col} rowId={String(item.id)} onSave={onSave} disabled={!canEdit(col.key)} />
@@ -481,7 +481,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
           />
           <span className="text-xs text-neutral-500 whitespace-nowrap sm:ml-auto">
             {sorted.length}{debouncedSearch.trim() ? ` / ${allItems.length}` : ''} records
-            {saving && <span className="ml-2 text-amber-600">Saving…</span>}
+            {saving && <span className="ml-2 text-[var(--status-warning-fg)]">Saving…</span>}
           </span>
           {createFields && createFields.length > 0 && (
             <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ Create New</Button>
@@ -505,8 +505,8 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
                       aria-label={`Sort by ${col.label}`}
                     >
                       {col.label}
-                      {col.editable && <span className="text-amber-500" title="Editable">*</span>}
-                      <span className={`text-3xs leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
+                      {col.editable && <span className="text-[var(--status-warning-fg)]" title="Editable">*</span>}
+                      <span className={`text-3xs leading-none ${active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-300'}`}>
                         {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
                       </span>
                     </button>
@@ -517,7 +517,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
           </thead>
           <tbody className="divide-y divide-neutral-100">
             {items.map((item, i) => (
-              <tr key={String(item.id ?? i)} className="hover:bg-amber-50/30">
+              <tr key={String(item.id ?? i)} className="hover:bg-[var(--status-warning-bg)]/30">
                 {columns.map((col, j) => {
                   const raw = item[col.key];
                   const badge = col.badge?.(raw);

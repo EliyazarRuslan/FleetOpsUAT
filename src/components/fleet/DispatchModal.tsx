@@ -40,7 +40,7 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect, flowLa
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-[var(--color-gb-alert)]">URGENT</p>
+              <p className="font-display text-sm font-bold text-[var(--status-danger-fg)]">URGENT</p>
               <p className="mt-0.5 text-xs text-neutral-600">
                 Create detailing job in the current time slot (or Wait List if the slot is full).
               </p>

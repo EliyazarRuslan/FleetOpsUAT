@@ -58,7 +58,7 @@ function LocateStrip({
 }) {
   const eyebrow = 'text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
   if (loading) return <p className={eyebrow}>Searching all tabs…</p>;
-  if (error) return <p className="text-xs font-medium text-[var(--color-danger)]">Cross-tab search unavailable right now.</p>;
+  if (error) return <p className="text-xs font-medium text-[var(--status-danger-fg)]">Cross-tab search unavailable right now.</p>;
   if (groups.length === 0) {
     return <p className={eyebrow}>No vehicle matching &ldquo;{q}&rdquo; in any tab</p>;
   }

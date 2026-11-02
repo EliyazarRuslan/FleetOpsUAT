@@ -37,7 +37,7 @@ export default function RecordChip({ recordId, table }: { recordId: string | nul
         {shortRecordId(recordId)}
       </span>
       {copied ? (
-        <svg aria-hidden className="size-3 shrink-0 text-[var(--color-success)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+        <svg aria-hidden className="size-3 shrink-0 text-[var(--status-success-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
         </svg>
       ) : (

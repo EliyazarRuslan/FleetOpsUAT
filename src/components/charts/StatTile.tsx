@@ -11,9 +11,9 @@ export interface StatTileProps {
 // Accent → value text color + left-bar fill. Mirrors FleetDashboard HealthStat.
 const ACCENT_MAP: Record<NonNullable<StatTileProps['accent']>, { v: string; bar: string }> = {
   charcoal: { v: 'text-ink', bar: 'bg-ink' },
-  red: { v: 'text-red-600', bar: 'bg-red-500' },
-  amber: { v: 'text-amber-600', bar: 'bg-amber-500' },
-  green: { v: 'text-emerald-600', bar: 'bg-emerald-500' },
+  red: { v: 'text-[var(--status-danger-fg)]', bar: 'bg-red-500' },
+  amber: { v: 'text-[var(--status-warning-fg)]', bar: 'bg-amber-500' },
+  green: { v: 'text-[var(--status-success-fg)]', bar: 'bg-emerald-500' },
 };
 
 // ── StatTile — accent-bar hero stat ───────────────────────────────────────
@@ -33,7 +33,7 @@ export default function StatTile({ label, value, sub, accent = 'charcoal', href 
   );
   const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised pl-5 pr-4 py-4';
   return href ? (
-    <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
+    <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
   ) : (
     <div className={base} data-tone={accent}>{inner}</div>
   );

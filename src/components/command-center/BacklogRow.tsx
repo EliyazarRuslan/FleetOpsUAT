@@ -53,7 +53,7 @@ export default function BacklogRow({
           }
         }}
         aria-label={`${j.vehicleNumber || 'Unknown vehicle'}${j.company ? ` — ${j.company}` : ''}`}
-        className={`interactive w-full cursor-pointer px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/70'}`}
+        className={`interactive w-full cursor-pointer px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/70'}`}
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">

@@ -351,8 +351,8 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                         <tr
                           className={
                             expandable
-                              ? `cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`
-                              : 'transition-colors hover:bg-amber-50/30'
+                              ? `cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30'}`
+                              : 'transition-colors hover:bg-[var(--status-warning-bg)]/30'
                           }
                           onClick={expandable ? () => toggleRow(r.id) : undefined}
                           onKeyDown={
@@ -440,7 +440,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                         type="button"
                         onClick={() => toggleRow(r.id)}
                         aria-expanded={isExpanded}
-                        className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-amber-50/40' : ''}`}
+                        className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : ''}`}
                       >
                         <span className="flex items-center gap-2">
                           <span className="font-bold text-ink">{r.vehicleNo}</span>

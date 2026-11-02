@@ -157,7 +157,7 @@ export default function ReturnVehiclesSection({
                 return (
                   <Fragment key={j.id}>
                     <tr
-                      className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                      className={`cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
                       onClick={() => setExpandedId(isExpanded ? null : j.id)}
                     >
                       <td className="px-3 py-2.5">
@@ -170,7 +170,7 @@ export default function ReturnVehiclesSection({
                               const day = rtrDayNumber(j.readyReturnAt);
                               if (day == null) return null;
                               // Red from Day 4 — pending return >3 days (mirrors the RTR_AGED SLA rule).
-                              const tone = day >= 4 ? 'bg-red-100 text-red-800' : 'bg-neutral-100 text-neutral-600';
+                              const tone = day >= 4 ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]' : 'bg-neutral-100 text-neutral-600';
                               return (
                                 <span
                                   className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-3xs font-bold tabular-nums ${tone}`}

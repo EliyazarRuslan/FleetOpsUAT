@@ -149,7 +149,7 @@ export default function RepairCompletedPage() {
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : r.id)}
-                      className={`w-full text-left px-4 py-3 transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                      className={`w-full text-left px-4 py-3 transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
@@ -196,7 +196,7 @@ export default function RepairCompletedPage() {
                     return (
                       <Fragment key={r.id}>
                         <tr
-                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30'}`}
                           tabIndex={0}
                           onClick={() => setExpandedId(isExpanded ? null : r.id)}
                           onKeyDown={(e) => {
@@ -261,7 +261,7 @@ function ExpandedDetail({ row }: { row: AccidentRow }) {
         {row.mxAccidentNo && <span className="text-xs text-neutral-500 font-mono">MX #{row.mxAccidentNo}</span>}
         <span className="text-xs text-neutral-400">|</span>
         <span className="text-xs text-neutral-500">{row.currentCustomer || row.customer || '—'}</span>
-        {row.section && <span className="ml-auto rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-700">{row.section}</span>}
+        {row.section && <span className="ml-auto rounded px-2 py-0.5 text-xs font-semibold bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">{row.section}</span>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

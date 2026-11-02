@@ -61,7 +61,7 @@ export default function DispatchTriggers({ vehicleNumber, mode, pending, canRetu
             type="button"
             onClick={open('rental')}
             disabled={pending}
-            className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-1 text-xs font-semibold text-[var(--status-info-fg)] hover:bg-[var(--status-info-border)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
             title="Assign to a customer → Open Rental in Command Center"
           >
             <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />

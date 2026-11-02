@@ -30,7 +30,7 @@ export default function FleetDashboard() {
   );
 
   if (isError || !data?.data) return (
-    <div className="p-8 text-center text-sm text-red-600">Failed to load fleet dashboard</div>
+    <div className="p-8 text-center text-sm text-[var(--status-danger-fg)]">Failed to load fleet dashboard</div>
   );
 
   const d = data.data;

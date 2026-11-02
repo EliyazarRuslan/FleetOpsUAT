@@ -10,7 +10,7 @@ export function SectionHeader({ eyebrow, title, action }: { eyebrow: string; tit
   return (
     <div className="flex items-end justify-between gap-3">
       <div>
-        <p className="text-3xs font-bold uppercase tracking-[0.14em] text-amber-600">{eyebrow}</p>
+        <p className="text-3xs font-bold uppercase tracking-[0.14em] text-[var(--status-warning-fg)]">{eyebrow}</p>
         <h2 className="mt-0.5 text-lg font-bold text-ink">{title}</h2>
       </div>
       {action}
@@ -25,9 +25,9 @@ export function HealthStat({ label, value, sub, accent = 'charcoal', href }: {
 }) {
   const accentMap = {
     charcoal: { v: 'text-ink', bar: 'bg-ink' },
-    red: { v: 'text-red-600', bar: 'bg-red-500' },
-    amber: { v: 'text-amber-600', bar: 'bg-amber-500' },
-    green: { v: 'text-emerald-600', bar: 'bg-emerald-500' },
+    red: { v: 'text-[var(--status-danger-fg)]', bar: 'bg-red-500' },
+    amber: { v: 'text-[var(--status-warning-fg)]', bar: 'bg-amber-500' },
+    green: { v: 'text-[var(--status-success-fg)]', bar: 'bg-emerald-500' },
   }[(value === 0 || value === '0') && (accent === 'red' || accent === 'amber') ? 'charcoal' : accent];
   const inner = (
     <>
@@ -39,7 +39,7 @@ export function HealthStat({ label, value, sub, accent = 'charcoal', href }: {
   );
   const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised pl-5 pr-4 py-4';
   return href ? (
-    <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
+    <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
   ) : (
     <div className={base} data-tone={accent}>{inner}</div>
   );
@@ -51,8 +51,8 @@ export function WorklistCard({ title, accent, total, rows, href }: {
   title: string; accent: 'red' | 'amber'; total: number; rows: WorklistRow[]; href: string;
 }) {
   const headTone = total === 0 ? 'bg-neutral-50 text-neutral-600 border-neutral-200' : accent === 'red'
-    ? 'bg-red-50 text-red-700 border-red-100'
-    : 'bg-amber-50 text-amber-700 border-amber-100';
+    ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]'
+    : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]';
   const allClear = total === 0;
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised">
@@ -61,7 +61,7 @@ export function WorklistCard({ title, accent, total, rows, href }: {
         <span className="rounded-full bg-surface-raised/70 px-2 py-0.5 text-xs font-bold">{total}</span>
       </div>
       {allClear ? (
-        <div className="flex flex-1 items-center justify-center gap-2 px-4 py-8 text-xs text-emerald-600">
+        <div className="flex flex-1 items-center justify-center gap-2 px-4 py-8 text-xs text-[var(--status-success-fg)]">
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
           All clear
         </div>
@@ -77,7 +77,7 @@ export function WorklistCard({ title, accent, total, rows, href }: {
             ))}
           </ul>
           {total > rows.length && (
-            <a href={href} className="mt-auto block border-t border-neutral-100 px-4 py-2 text-center text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+            <a href={href} className="mt-auto block border-t border-neutral-100 px-4 py-2 text-center text-xs font-semibold text-[var(--status-warning-fg)] transition-colors hover:bg-[var(--status-warning-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
               View all {total} →
             </a>
           )}

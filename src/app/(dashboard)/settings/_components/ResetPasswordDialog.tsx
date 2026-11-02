@@ -62,7 +62,7 @@ export default function ResetPasswordDialog({
         )}
 
         {done ? (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+          <p className="rounded-lg bg-[var(--status-success-bg)] px-3 py-2 text-xs font-medium text-[var(--status-success-fg)]">
             Password updated. Share it with the user securely.
           </p>
         ) : (
@@ -100,7 +100,7 @@ export default function ResetPasswordDialog({
                 autoComplete="new-password"
                 className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
               />
-              {mismatch && <p className="mt-1 text-xs text-red-600">Passwords do not match.</p>}
+              {mismatch && <p className="mt-1 text-xs text-[var(--status-danger-fg)]">Passwords do not match.</p>}
             </div>
 
             <label className="flex items-center gap-2 text-xs text-neutral-600">
@@ -113,7 +113,7 @@ export default function ResetPasswordDialog({
               Require change on next web login
             </label>
 
-            {error && <p className="text-xs text-red-600">{error}</p>}
+            {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
           </>
         )}
       </div>

@@ -192,7 +192,7 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
           placeholder="Optional remarks"
         />
 
-        {formError && <p className="text-xs font-medium text-red-600">{formError}</p>}
+        {formError && <p className="text-xs font-medium text-[var(--status-danger-fg)]">{formError}</p>}
 
         <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
           <Button type="button" variant="outline" onClick={handleClose} disabled={submitting}>

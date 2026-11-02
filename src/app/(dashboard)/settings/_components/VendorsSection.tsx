@@ -296,7 +296,7 @@ const inputCls = 'w-full rounded-lg border border-neutral-200 bg-surface-raised 
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="label-th mb-1 block">{label}{required && <span className="text-red-500"> *</span>}</span>
+      <span className="label-th mb-1 block">{label}{required && <span className="text-[var(--status-danger-fg)]"> *</span>}</span>
       {children}
     </label>
   );

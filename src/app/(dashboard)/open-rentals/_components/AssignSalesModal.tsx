@@ -121,11 +121,11 @@ export default function AssignSalesModal({ open, jobId, jobTitle, onClose, canSu
         {assigneesIsPending ? (
           <p className="text-sm text-neutral-500">Loading customer service users…</p>
         ) : assigneesIsError ? (
-          <p className="text-sm text-red-600">
+          <p className="text-sm text-[var(--status-danger-fg)]">
             Could not load customer service users. Please try again.
           </p>
         ) : assigneesIsSuccess && assignees.length === 0 ? (
-          <p className="text-sm text-amber-700">
+          <p className="text-sm text-[var(--status-warning-fg)]">
             No active Customer Service users found. Add users with the Customer Service role in Settings.
           </p>
         ) : (

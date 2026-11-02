@@ -41,7 +41,7 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== value) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(value); setEditing(false); } }}
         className={variant === 'box'
-          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-ink focus:outline-none'
+          ? 'min-h-8 w-full rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs focus:border-ink focus:outline-none'
           : 'h-6 w-full rounded border border-neutral-300 bg-surface-raised px-1.5 text-xs focus:border-ink focus:outline-none'}
       />
     );
@@ -92,7 +92,7 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
         onBlur={() => { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(toISO(value)); setEditing(false); } }}
         className={variant === 'box'
-          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-ink focus:outline-none'
+          ? 'min-h-8 w-full rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1 text-xs focus:border-ink focus:outline-none'
           : 'h-6 w-full rounded border border-neutral-300 bg-surface-raised px-1.5 text-xs focus:border-ink focus:outline-none'}
       />
     );
@@ -141,7 +141,7 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }}
         className={variant === 'box'
-          ? 'w-full min-h-[3.25rem] resize-y rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs focus:border-ink focus:outline-none'
+          ? 'w-full min-h-[3.25rem] resize-y rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2.5 py-1.5 text-xs focus:border-ink focus:outline-none'
           : 'w-full rounded border border-neutral-300 bg-surface-raised px-2 py-1.5 text-xs focus:border-ink focus:outline-none min-h-[60px] resize-y'}
       />
     );

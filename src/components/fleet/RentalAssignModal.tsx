@@ -122,7 +122,7 @@ export default function RentalAssignModal({
             disabled={!canSubmit}
             loading={isPending}
             onClick={() => onConfirm(customer)}
-            className="border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
+            className="border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-fg)] hover:bg-[var(--status-info-border)]"
           >
             Assign &amp; Dispatch
           </Button>

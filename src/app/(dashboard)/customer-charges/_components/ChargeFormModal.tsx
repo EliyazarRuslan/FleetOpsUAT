@@ -297,7 +297,7 @@ export default function ChargeFormModal({ open, charge, onClose }: ChargeFormMod
           placeholder="Optional notes"
         />
 
-        {error && <p className="text-xs font-medium text-red-600">{error}</p>}
+        {error && <p className="text-xs font-medium text-[var(--status-danger-fg)]">{error}</p>}
 
         <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
           <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>

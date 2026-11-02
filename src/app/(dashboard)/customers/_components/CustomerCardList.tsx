@@ -20,7 +20,7 @@ export default function CustomerCardList({ customers, expandedId, expandedCode, 
             <button
               type="button"
               onClick={() => onToggle(c)}
-              className={`w-full text-left px-4 py-3 transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+              className={`w-full text-left px-4 py-3 transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">

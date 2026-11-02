@@ -54,7 +54,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
       {isLoading ? (
         <div className="flex justify-center py-4"><Spinner size="sm" /></div>
       ) : isError ? (
-        <p className="text-xs text-red-600">Failed to load history</p>
+        <p className="text-xs text-[var(--status-danger-fg)]">Failed to load history</p>
       ) : rows.length === 0 ? (
         <p className="text-xs text-neutral-400">No workshop visits recorded.</p>
       ) : (

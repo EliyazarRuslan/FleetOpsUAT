@@ -187,11 +187,11 @@ export default function PromoteModal({
                   ? 'Past cutoff · override'
                   : `${remaining} left`;
                 const statusClass = full || (pastCutoff && !canOverrideCutoff)
-                  ? 'text-[var(--color-gb-alert)]'
+                  ? 'text-[var(--status-danger-fg)]'
                   : pastCutoff
-                  ? 'text-[var(--color-warning)]'
+                  ? 'text-[var(--status-warning-fg)]'
                   : !uncapped && remaining <= 2
-                  ? 'text-[var(--color-warning)]'
+                  ? 'text-[var(--status-warning-fg)]'
                   : 'text-neutral-500';
                 return (
                   <button
@@ -218,7 +218,7 @@ export default function PromoteModal({
 
           {overriding && slot && (
             <div className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-warning)]/5 p-3">
-              <p className="text-xs font-semibold text-[var(--color-warning)]">
+              <p className="text-xs font-semibold text-[var(--status-warning-fg)]">
                 Cutoff {fmtCutoff(SLOT_CUTOFFS_MIN[slot])} has passed for this slot today.
               </p>
               <label htmlFor="promote-override-reason" className="label-section mt-2 block text-[var(--color-gb-ink-soft)]">

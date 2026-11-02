@@ -15,8 +15,8 @@ interface EmptyStateProps {
 
 const TONE_ICON_BG: Record<string, string> = {
   neutral: 'bg-neutral-100 text-neutral-400',
-  success: 'bg-emerald-100 text-emerald-600',
-  error: 'bg-red-100 text-red-600',
+  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  error: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
 };
 
 const DEFAULT_ICON = (

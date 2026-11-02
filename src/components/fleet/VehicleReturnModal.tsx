@@ -45,7 +45,7 @@ export default function VehicleReturnModal({
             disabled={!returnDate || isPending}
             loading={isPending}
             onClick={() => onConfirm(returnDate)}
-            className="border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+            className="border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-border)]"
           >
             Confirm Return
           </Button>

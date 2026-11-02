@@ -42,7 +42,7 @@ function DueBadge({ iso, overdue }: { iso: string; overdue: boolean }) {
     <span
       className={cn(
         'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold',
-        overdue ? 'bg-red-50 text-red-700' : 'bg-neutral-50 text-neutral-700',
+        overdue ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]' : 'bg-neutral-50 text-neutral-700',
       )}
       suppressHydrationWarning
     >
@@ -59,7 +59,7 @@ export function FollowUpRow({ followUp, busy, onEdit, onDone, onCancel }: RowPro
 
   return (
     <tr
-      className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors cursor-pointer"
+      className="border-b border-neutral-50 hover:bg-[var(--status-warning-bg)]/30 transition-colors cursor-pointer"
       tabIndex={0}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button')) return;
@@ -95,7 +95,7 @@ export function FollowUpRow({ followUp, busy, onEdit, onDone, onCancel }: RowPro
                 size="compact"
                 onClick={onDone}
                 disabled={busy}
-                className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                className="bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-border)]"
               >
                 Done
               </Button>
@@ -104,7 +104,7 @@ export function FollowUpRow({ followUp, busy, onEdit, onDone, onCancel }: RowPro
                 size="compact"
                 onClick={onCancel}
                 disabled={busy}
-                className="bg-red-50 text-red-700 hover:bg-red-100"
+                className="bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)]"
               >
                 Cancel
               </Button>
@@ -149,7 +149,7 @@ export function FollowUpCard({ followUp, busy, onEdit, onDone, onCancel }: RowPr
               size="sm"
               onClick={onDone}
               disabled={busy}
-              className="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              className="flex-1 bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-border)]"
             >
               Done
             </Button>
@@ -158,7 +158,7 @@ export function FollowUpCard({ followUp, busy, onEdit, onDone, onCancel }: RowPr
               size="sm"
               onClick={onCancel}
               disabled={busy}
-              className="flex-1 bg-red-50 text-red-700 hover:bg-red-100"
+              className="flex-1 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)]"
             >
               Cancel
             </Button>

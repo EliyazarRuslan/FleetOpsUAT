@@ -51,7 +51,7 @@ function SortableTh({
         className="label-th interactive flex w-full items-center gap-1 p-3 text-left"
       >
         {label}
-        <span className={active ? 'text-amber-600' : 'text-neutral-300'} aria-hidden>
+        <span className={active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-300'} aria-hidden>
           {active ? (sort.dir === 1 ? '▲' : '▼') : '⇅'}
         </span>
       </button>
@@ -133,7 +133,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
             {pageRows.map((r) => (
               <Fragment key={r.id}>
               <tr
-                className={`cursor-pointer transition-colors ${expandedId === r.id ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                className={`cursor-pointer transition-colors ${expandedId === r.id ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30'}`}
                 onClick={() => toggleRow(r.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -238,7 +238,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
               type="button"
               onClick={() => toggleRow(r.id)}
               aria-expanded={expandedId === r.id}
-              className={`interactive block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-amber-50/40' : ''}`}
+              className={`interactive block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-[var(--status-warning-bg)]/40' : ''}`}
             >
               <span className="flex items-center gap-2">
                 <span className="font-bold text-ink">{r.vehicleNo}</span>

@@ -46,12 +46,12 @@ export default function ExtendCoverPanel({
         </label>
       </fieldset>
       {coverMode === 'swap' && (
-        <label className="flex items-center gap-1.5 text-xs text-amber-800">
+        <label className="flex items-center gap-1.5 text-xs text-[var(--status-warning-fg)]">
           {roots} goes to
           <select
             value={releasedStatus}
             onChange={(e) => onReleasedStatus(e.target.value)}
-            className="h-7 rounded-md border border-amber-200 bg-surface-raised px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+            className="h-7 rounded-md border border-[var(--status-warning-border)] bg-surface-raised px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
           >
             <option value="Workshop">Workshop</option>
             <option value="Available">Available</option>

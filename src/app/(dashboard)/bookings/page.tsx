@@ -156,7 +156,7 @@ export default function BookingsPage() {
               <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
               <Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating...' : 'Create Booking'}</Button>
             </div>
-            {createMutation.isError && <p className="sm:col-span-2 lg:col-span-4 text-xs text-red-600">{createMutation.error.message}</p>}
+            {createMutation.isError && <p className="sm:col-span-2 lg:col-span-4 text-xs text-[var(--status-danger-fg)]">{createMutation.error.message}</p>}
           </form>
         </div>
       )}
@@ -231,7 +231,7 @@ export default function BookingsPage() {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {bookings.map((b) => (
-                    <tr key={b.id} className="hover:bg-amber-50/30 transition-colors">
+                    <tr key={b.id} className="hover:bg-[var(--status-warning-bg)]/30 transition-colors">
                       <td className="px-4 py-3 font-semibold text-ink">{b.assetnum}</td>
                       <td className="px-4 py-3 text-neutral-600 max-w-[180px] lg:max-w-none">
                         <div className="font-medium truncate">{b.customer_name}</div>

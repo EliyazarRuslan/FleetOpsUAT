@@ -277,10 +277,10 @@ export default function OpenRentalsPage() {
 
 function SummaryTile({ label, value, tone }: { label: string; value: number; tone: 'success' | 'info' | 'warning' }) {
   const colorClass = tone === 'success'
-    ? 'text-emerald-700'
+    ? 'text-[var(--status-success-fg)]'
     : tone === 'warning'
-      ? 'text-amber-700'
-      : 'text-sky-700';
+      ? 'text-[var(--status-warning-fg)]'
+      : 'text-[var(--status-info-fg)]';
   return (
     <div className="card signature-stat p-4 text-center" data-tone={tone}>
       <p className={`signature-value text-2xl font-semibold ${value > 0 ? colorClass : 'text-neutral-400'}`}>{value}</p>

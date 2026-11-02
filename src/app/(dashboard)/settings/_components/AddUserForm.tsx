@@ -49,7 +49,7 @@ export default function AddUserForm({ onSubmit, onCancel, isPending, error }: Ad
           <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
           <Button type="submit" disabled={isPending} loading={isPending}>Create User</Button>
         </div>
-        {error && <p className="col-span-full text-xs text-red-600">{error}</p>}
+        {error && <p className="col-span-full text-xs text-[var(--status-danger-fg)]">{error}</p>}
       </form>
     </div>
   );

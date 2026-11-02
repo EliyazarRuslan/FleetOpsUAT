@@ -24,10 +24,10 @@ export function DayDateCells({
   return (
     <>
       <td className={`${CELL} w-16 pl-3 text-left font-semibold text-ink`}>{dateLabel}</td>
-      <td className={`${CELL} w-14 text-left text-xs font-semibold whitespace-nowrap ${isSunday ? 'text-[var(--color-danger)]' : 'text-neutral-500'}`}>
+      <td className={`${CELL} w-14 text-left text-xs font-semibold whitespace-nowrap ${isSunday ? 'text-[var(--status-danger-fg)]' : 'text-neutral-500'}`}>
         {DOW_LABELS[d.weekday]}
         {d.publicHoliday && (
-          <span className="ml-1 rounded bg-[var(--color-warning)]/15 px-1 py-px text-[9px] font-bold text-[var(--color-warning)]">PH</span>
+          <span className="ml-1 rounded bg-[var(--color-warning)]/15 px-1 py-px text-[9px] font-bold text-[var(--status-warning-fg)]">PH</span>
         )}
         {d.rosterSlot != null && (
           <span className="ml-1.5 inline-flex align-middle">
@@ -47,7 +47,7 @@ export function DayTimeCells({ d, worked, hasOt }: { d: TimesheetDay; worked: bo
       <td className={`${CELL} ${hasOt ? OT_HIGHLIGHT : ''}`}>{d.otTimeIn}</td>
       <td className={`${CELL} ${hasOt ? OT_HIGHLIGHT : ''}`}>
         {d.otTimeOut}
-        {d.otCapped && <span className="ml-0.5 text-3xs text-[var(--color-warning)]" title="Past midnight — capped">†</span>}
+        {d.otCapped && <span className="ml-0.5 text-3xs text-[var(--status-warning-fg)]" title="Past midnight — capped">†</span>}
       </td>
     </>
   );
@@ -73,7 +73,7 @@ export function DayRemarksCell({ d, remarks }: { d: TimesheetDay; remarks: strin
       {remarks}
       {deducted > 0 && (
         <span
-          className="ml-1 rounded bg-red-50 px-1 py-px text-3xs font-bold text-[var(--color-danger)] tabular-nums"
+          className="ml-1 rounded bg-[var(--status-danger-bg)] px-1 py-px text-3xs font-bold text-[var(--status-danger-fg)] tabular-nums"
           title={d.deductionRemarks ?? 'Deductions this day — open the day for the receipt'}
         >
           −${fmtMoney(deducted)}

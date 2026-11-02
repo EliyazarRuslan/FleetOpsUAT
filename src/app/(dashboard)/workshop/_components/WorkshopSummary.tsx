@@ -121,7 +121,7 @@ export default function WorkshopSummary() {
                     {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string */}
                     <span
                       suppressHydrationWarning
-                      className={`shrink-0 text-xs font-medium ${isOverdue(j.estimatedReadyAt) ? 'text-red-600' : 'text-neutral-600'}`}
+                      className={`shrink-0 text-xs font-medium ${isOverdue(j.estimatedReadyAt) ? 'text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}
                     >
                       {formatReadyDate(j.estimatedReadyAt)}
                       {isOverdue(j.estimatedReadyAt) && ' · overdue'}
@@ -152,7 +152,7 @@ export default function WorkshopSummary() {
                     <span className="min-w-0 flex-1 truncate font-semibold text-ink" title={w.workshopName}>{w.workshopName}</span>
                     <span className="shrink-0 tabular-nums">{w.active} active</span>
                     <span aria-hidden>·</span>
-                    <span className={`shrink-0 tabular-nums ${w.avgDays >= 7 ? 'text-[var(--color-danger)] font-medium' : w.avgDays >= 3 ? 'text-[var(--color-warning)]' : ''}`}>
+                    <span className={`shrink-0 tabular-nums ${w.avgDays >= 7 ? 'text-[var(--status-danger-fg)] font-medium' : w.avgDays >= 3 ? 'text-[var(--status-warning-fg)]' : ''}`}>
                       {w.avgDays}d avg
                     </span>
                   </li>

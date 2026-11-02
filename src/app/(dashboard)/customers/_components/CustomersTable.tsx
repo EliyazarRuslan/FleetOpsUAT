@@ -28,7 +28,7 @@ export default function CustomersTable({ customers, expandedId, expandedCode, on
             return (
               <Fragment key={c.id}>
                 <tr
-                  className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                  className={`cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30'}`}
                   tabIndex={0}
                   onClick={() => onToggle(c)}
                   onKeyDown={(e) => {

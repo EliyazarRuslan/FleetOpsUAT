@@ -28,7 +28,7 @@ function FieldGrid({ form, onChange, idPrefix }: { form: CceForm; onChange: Fiel
       {FIELDS.map((f) => (
         <div key={f.key} className={f.key === 'fullName' ? 'sm:col-span-2' : ''}>
           <label htmlFor={`${idPrefix}-${f.key}`} className="label-th block mb-1">
-            {f.label}{f.required && <span className="ml-0.5 text-red-500">*</span>}
+            {f.label}{f.required && <span className="ml-0.5 text-[var(--status-danger-fg)]">*</span>}
           </label>
           <input
             id={`${idPrefix}-${f.key}`}
@@ -62,7 +62,7 @@ export function CceAddForm({
   return (
     <form onSubmit={onSubmit} className="card p-4 space-y-3">
       <FieldGrid form={form} onChange={onChange} idPrefix="cce-add" />
-      {mutation.isError && <p className="text-xs text-red-600">{mutation.error.message}</p>}
+      {mutation.isError && <p className="text-xs text-[var(--status-danger-fg)]">{mutation.error.message}</p>}
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={mutation.isPending || form.fullName.trim().length === 0} loading={mutation.isPending}>
           {mutation.isPending ? 'Adding…' : 'Create'}
@@ -207,7 +207,7 @@ export function CceEditDialog({
         >
           <h3 className="text-base font-semibold text-ink">Edit CCE user</h3>
           <FieldGrid form={form} onChange={onChange} idPrefix="cce-edit" />
-          {mutation.isError && <p className="text-xs text-red-600">{mutation.error.message}</p>}
+          {mutation.isError && <p className="text-xs text-[var(--status-danger-fg)]">{mutation.error.message}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
             <Button type="submit" variant="primary" disabled={mutation.isPending || form.fullName.trim().length === 0} loading={mutation.isPending}>
@@ -244,7 +244,7 @@ export function CceRemoveDialog({
           <p className="mt-2 text-xs text-neutral-600">
             <span className="font-semibold text-ink">{target.fullName}</span> will be hidden from CCE pickers. Existing records referencing this CCE stay untouched.
           </p>
-          {mutation.isError && <p className="mt-3 text-xs text-red-600">{mutation.error?.message}</p>}
+          {mutation.isError && <p className="mt-3 text-xs text-[var(--status-danger-fg)]">{mutation.error?.message}</p>}
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
             <Button variant="destructive" onClick={() => mutation.mutate(target.id)} disabled={mutation.isPending} loading={mutation.isPending}>

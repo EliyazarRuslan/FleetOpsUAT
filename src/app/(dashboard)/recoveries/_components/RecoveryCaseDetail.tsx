@@ -133,8 +133,8 @@ export default function RecoveryCaseDetail({
       )}
 
       {c.mobileReport && (
-        <div className="rounded-lg border border-amber-100 bg-amber-50/40 px-3 py-2">
-          <p className="label-th mb-1 text-amber-700">Mobile report</p>
+        <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/40 px-3 py-2">
+          <p className="label-th mb-1 text-[var(--status-warning-fg)]">Mobile report</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600">
             <span className="font-medium text-ink">{c.mobileReport.jobType}</span>
             {c.mobileReport.callerName && (

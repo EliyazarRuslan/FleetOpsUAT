@@ -30,7 +30,7 @@ function HopReasons({ hops }: { hops: ChainHop[] }) {
           <dd className="min-w-0 flex-1 text-neutral-600">
             <span className="break-words">{hop.reasonLabel}</span>
             {hop.isActive ? (
-              <span className="ml-1.5 font-semibold text-[var(--color-success)]">· current</span>
+              <span className="ml-1.5 font-semibold text-[var(--status-success-fg)]">· current</span>
             ) : (
               hop.days != null && <span className="ml-1.5 text-neutral-400">· {dayLabel(hop.days)}</span>
             )}
@@ -144,7 +144,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
             {hops.map((hop) => (
               <Fragment key={hop.eventId}>
                 <span aria-hidden className="text-neutral-300">→</span>
-                <span className={hop.isActive ? 'font-bold text-[var(--color-success)]' : 'font-semibold text-neutral-600'}>
+                <span className={hop.isActive ? 'font-bold text-[var(--status-success-fg)]' : 'font-semibold text-neutral-600'}>
                   {hop.coveringVehicle}
                   <span className="ml-0.5 font-normal text-neutral-400">
                     ({hop.isActive ? 'current' : dayLabel(hop.days) || '—'})

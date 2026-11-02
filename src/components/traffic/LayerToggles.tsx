@@ -33,9 +33,9 @@ export function LayerToggles({
         : `Updated ${new Date(dataUpdatedAt).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}`;
 
   const statusColorCls = isError
-    ? 'text-[var(--color-danger)]'
+    ? 'text-[var(--status-danger-fg)]'
     : datamallConfigured === false
-      ? 'text-[var(--color-warning)]'
+      ? 'text-[var(--status-warning-fg)]'
       : 'text-neutral-400';
 
   const buttons: [LayerKey, string][] = [

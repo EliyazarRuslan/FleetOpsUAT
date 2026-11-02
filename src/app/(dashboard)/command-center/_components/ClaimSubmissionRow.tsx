@@ -142,7 +142,7 @@ export default function ClaimSubmissionRow({ s, canAmend, onAmend }: {
       <ClaimReportList reports={s.reports} canAmend={canAmend} onAmend={onAmend} />
       <ClaimDeltaList deltas={s.deltas} />
       {s.overtimeReason && <p className="mt-1 text-2xs italic text-neutral-500">OT: “{s.overtimeReason}”</p>}
-      {s.rejectionReason && <p className="mt-1 text-2xs italic text-red-700/80">Rejected: “{s.rejectionReason}”</p>}
+      {s.rejectionReason && <p className="mt-1 text-2xs italic text-[var(--status-danger-fg)]/80">Rejected: “{s.rejectionReason}”</p>}
     </div>
   );
 }

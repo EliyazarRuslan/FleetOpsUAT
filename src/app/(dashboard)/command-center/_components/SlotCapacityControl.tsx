@@ -170,7 +170,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
             </button>
           </div>
           {draft < count && (
-            <p className="mt-2 text-2xs font-semibold text-[var(--color-danger)]">
+            <p className="mt-2 text-2xs font-semibold text-[var(--status-danger-fg)]">
               {count} jobs already booked — the lane will read over capacity.
             </p>
           )}

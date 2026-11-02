@@ -40,7 +40,7 @@ export default function JobDetailPanel({ jobId, handleSave, setSendTarget }: Job
   if (isError || !data?.data) {
     return (
       <div className="border-t border-neutral-200 bg-surface-raised px-4 py-3 text-center text-xs">
-        <span className="text-red-600">Failed to load job details</span>
+        <span className="text-[var(--status-danger-fg)]">Failed to load job details</span>
         <button
           type="button"
           onClick={() => refetch()}

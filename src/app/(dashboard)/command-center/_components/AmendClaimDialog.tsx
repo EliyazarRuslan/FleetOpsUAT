@@ -123,7 +123,7 @@ export default function AmendClaimDialog({
           </select>
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="label-th">Reason for change <span className="text-red-500">*</span></span>
+          <span className="label-th">Reason for change <span className="text-[var(--status-danger-fg)]">*</span></span>
           <textarea
             aria-label="Reason for change"
             value={reason}
@@ -137,7 +137,7 @@ export default function AmendClaimDialog({
             {trimmed.length < MIN_REASON ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
           </span>
         </label>
-        {error && <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{error}</p>}
         <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4">
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button loading={saving} disabled={!canSave} onClick={handleSave} aria-label="Save amendment">

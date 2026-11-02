@@ -64,7 +64,7 @@ export default function CapacityBar({
 
   if (compact) {
     return (
-      <span aria-label={`Capacity ${count} of ${max}`} className={`text-xs font-medium tabular-nums ${over ? 'text-danger' : 'text-neutral-600'} ${passed ? 'opacity-50' : ''}`}>
+      <span aria-label={`Capacity ${count} of ${max}`} className={`text-xs font-medium tabular-nums ${over ? 'text-[var(--status-danger-fg)]' : 'text-neutral-600'} ${passed ? 'opacity-50' : ''}`}>
         {label}
       </span>
     );

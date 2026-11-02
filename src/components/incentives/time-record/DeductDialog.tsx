@@ -88,7 +88,7 @@ export default function DeductDialog({
         <dl className="flex items-baseline justify-between rounded-lg bg-[var(--color-cream)]/70 px-3 py-2 text-xs">
           <dt className="text-neutral-500">Line amount · left to deduct</dt>
           <dd className="font-semibold text-ink tabular-nums">
-            ${fmtMoney(line.amount)} · <span className="text-[var(--color-success)]">${fmtMoney(remaining)}</span>
+            ${fmtMoney(line.amount)} · <span className="text-[var(--status-success-fg)]">${fmtMoney(remaining)}</span>
           </dd>
         </dl>
         <label className="block">
@@ -119,7 +119,7 @@ export default function DeductDialog({
             required
           />
         </label>
-        <p className="min-h-4 text-xs text-[var(--color-danger)]" aria-live="polite">
+        <p className="min-h-4 text-xs text-[var(--status-danger-fg)]" aria-live="polite">
           {amount !== '' || remarks !== '' ? error ?? '' : ''}
         </p>
         <div className="flex justify-end gap-2">

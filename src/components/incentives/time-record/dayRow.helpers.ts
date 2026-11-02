@@ -17,7 +17,7 @@ export interface DayRowFlags {
 }
 
 function rowBackground(d: TimesheetDay, isSunday: boolean, isSaturday: boolean): string {
-  if (d.publicHoliday) return 'bg-amber-50';
+  if (d.publicHoliday) return 'bg-[var(--status-warning-bg)]';
   if (isSunday) return 'bg-neutral-50';
   if (isSaturday) return 'bg-[var(--color-cream)]/60';
   return 'bg-surface-raised';

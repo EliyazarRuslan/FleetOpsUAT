@@ -18,7 +18,7 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
         type="button"
         aria-label="Edit estimated ready date"
         title="Click to edit"
-        className="interactive -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="interactive -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         onClick={() => { setDraft(toDateInput(value)); setEditing(true); }}
       >
         {value
@@ -45,7 +45,7 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
         if (e.key === 'Enter') commit();
         if (e.key === 'Escape') { setDraft(toDateInput(value)); setEditing(false); }
       }}
-      className="w-[8.5rem] rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="w-[8.5rem] rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
     />
   );
 }
@@ -61,7 +61,7 @@ export function EditableNextJob({ value, onSave }: { value: string | null; onSav
         type="button"
         aria-label="Edit next workshop job"
         title="Click to edit"
-        className="interactive -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="interactive -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         onClick={() => { setDraft(value ?? ''); setEditing(true); }}
       >
         {value
@@ -90,7 +90,7 @@ export function EditableNextJob({ value, onSave }: { value: string | null; onSav
         if (e.key === 'Enter') commit();
         if (e.key === 'Escape') { setDraft(value ?? ''); setEditing(false); }
       }}
-      className="w-[10rem] rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="w-[10rem] rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
     />
   );
 }

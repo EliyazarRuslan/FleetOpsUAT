@@ -286,7 +286,7 @@ export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
                       </td>
                     </tr>
                     {!collapsed.has(name) && groupRows.map((r) => (
-                      <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
+                      <tr key={r.id} className="transition-colors hover:bg-[var(--status-warning-bg)]/30">
                         <td className="px-3 py-2.5 font-bold text-ink">{r.vehicleNo}</td>
                         <td className="max-w-[240px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
                           {displayText(r.makeModel)}

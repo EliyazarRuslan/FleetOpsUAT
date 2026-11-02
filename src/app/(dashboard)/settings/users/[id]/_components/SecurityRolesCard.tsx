@@ -54,7 +54,7 @@ export default function SecurityRolesCard({
                     disabled={lockedOn}
                     aria-label={`Remove role ${humanizeRole(r)}`}
                     title={lockedOn ? 'At least one role is required' : undefined}
-                    className="interactive rounded-md p-1 text-neutral-400 hover:text-[var(--color-danger)] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="interactive rounded-md p-1 text-neutral-400 hover:text-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

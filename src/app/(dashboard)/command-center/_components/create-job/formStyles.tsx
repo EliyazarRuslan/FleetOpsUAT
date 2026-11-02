@@ -6,7 +6,7 @@ export const TEXTAREA_CLS = 'w-full rounded-lg border border-neutral-200 px-3 py
 export const CARD_CLS = 'card p-5';
 
 // Hoisted: static asterisk used to mark required form fields.
-export const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
+export const REQ_MARK = <span className="text-[var(--status-danger-fg)]" aria-hidden="true">*</span>;
 
 /** Every section reads the flat form record and writes back one key at a time. */
 export interface FormSectionProps {

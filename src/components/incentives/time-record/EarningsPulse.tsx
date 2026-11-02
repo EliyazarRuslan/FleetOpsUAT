@@ -94,7 +94,7 @@ function DeltaBadge({ delta }: { delta: PulseDelta | null }) {
 
 function SourceChip({ label, value, gold, negative }: { label: string; value: number; gold?: boolean; negative?: boolean }) {
   const shell = negative
-    ? 'border-red-200 bg-red-50 text-[var(--color-danger)]'
+    ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]'
     : gold
       ? 'border-[var(--color-primary)]/50 bg-[var(--color-primary)]/10 text-ink'
       : 'border-[var(--color-warm-border)] bg-[var(--color-cream)]/70 text-ink';

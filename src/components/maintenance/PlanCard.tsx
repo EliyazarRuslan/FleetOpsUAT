@@ -75,7 +75,7 @@ export default function PlanCard({
         </p>
       )}
       {plan.assessment.mileageNeedsUpdate && (
-        <p className="text-sm font-medium text-warning">
+        <p className="text-sm font-medium text-[var(--status-warning-fg)]">
           Mileage update needed
         </p>
       )}

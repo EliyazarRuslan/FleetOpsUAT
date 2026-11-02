@@ -63,14 +63,14 @@ export default function SystemSection() {
           <div className="space-y-1.5 text-xs text-neutral-600">
             <div className="flex justify-between"><span className="text-neutral-400">Server</span><span className="font-mono text-xs">{db?.server ?? 'GBITR01V'}</span></div>
             <div className="flex justify-between"><span className="text-neutral-400">User</span><span>{db?.user ?? 'ReadUser'}</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">Encrypt</span><span className={db?.encrypt ? 'text-emerald-700 font-medium' : ''}>{db ? (db.encrypt ? 'On' : 'Off') : 'On'}</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Encrypt</span><span className={db?.encrypt ? 'text-[var(--status-success-fg)] font-medium' : ''}>{db ? (db.encrypt ? 'On' : 'Off') : 'On'}</span></div>
           </div>
         </div>
 
         <div className="card p-5">
           <div className="flex items-center gap-3 mb-3">
-            <div className="size-9 flex items-center justify-center rounded-lg bg-emerald-100">
-              <svg className="size-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12h.008v.007H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
+            <div className="size-9 flex items-center justify-center rounded-lg bg-[var(--status-success-bg)]">
+              <svg className="size-4 text-[var(--status-success-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12h.008v.007H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
             </div>
             <div>
               <p className="text-sm font-semibold text-ink">Real-time</p>

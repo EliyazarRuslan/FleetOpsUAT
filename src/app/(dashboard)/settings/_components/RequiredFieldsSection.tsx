@@ -135,9 +135,9 @@ export default function RequiredFieldsSection() {
       title="Required Fields"
       description="Choose which fields must be filled before a form can be submitted. Applies to the mobile forms and the web screens that mirror them; changes reach phones within a minute."
     >
-      {error && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+      {error && <p role="alert" className="mb-3 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">{error}</p>}
       {isLoading && <p className="text-sm text-neutral-500">Loading…</p>}
-      {isError && <p className="text-sm text-[var(--color-danger)]">Could not load required-field rules.</p>}
+      {isError && <p className="text-sm text-[var(--status-danger-fg)]">Could not load required-field rules.</p>}
       <div className="space-y-5">
         {(data ?? []).map((form) => (
           <section key={form.key} aria-labelledby={`rules-${form.key}`} className="rounded-xl border border-[var(--color-warm-border)] bg-surface-raised">

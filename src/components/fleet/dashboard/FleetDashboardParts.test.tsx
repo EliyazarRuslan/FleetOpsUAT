@@ -10,7 +10,7 @@ it('does not style a zero alert count as danger', () => {
 });
 it('retains danger for a nonzero count', () => {
   render(<HealthStat label="Critical" value={2} accent="red" />);
-  expect(screen.getByText('2').className).toContain('text-red-600');
+  expect(screen.getByText('2').className).toContain('text-[var(--status-danger-fg)]');
 });
 it('uses a neutral header for an empty risk worklist', () => {
   render(<WorklistCard title="Critical" accent="red" total={0} rows={[]} href="/fleet" />);

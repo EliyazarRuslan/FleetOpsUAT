@@ -28,7 +28,7 @@ export default function Textarea({
           className="label-th"
         >
           {label}
-          {required && <span className="ml-1 text-red-500">*</span>}
+          {required && <span className="ml-1 text-[var(--status-danger-fg)]">*</span>}
         </label>
       )}
       <textarea
@@ -41,11 +41,11 @@ export default function Textarea({
           'w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink',
           'placeholder:text-neutral-400 transition-colors resize-y',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
-          error ? 'border-red-400' : '',
+          error ? 'border-[var(--status-danger-border)]' : '',
         )}
         {...rest}
       />
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
     </div>
   );
 }

@@ -156,8 +156,8 @@ export default function WorkshopPage() {
       )}
 
       {updateMutation.isPending && <p role="status" className="text-sm">Saving workshop change…</p>}
-      {updateMutation.isSuccess && <p role="status" className="text-sm text-[var(--color-success)]">Workshop change saved.</p>}
-      {updateMutation.isError && <div role="alert" className="card p-4 text-sm text-[var(--color-danger)]"><p>Change not saved: {errorMessage(updateMutation.error, 'Please retry')}. Your attempted change is retained.</p><div className="mt-2 flex gap-2"><Button onClick={() => { if (updateMutation.variables) updateMutation.mutate(updateMutation.variables); }}>Retry save</Button><Button variant="outline" onClick={() => updateMutation.reset()}>Discard attempted change</Button></div></div>}
+      {updateMutation.isSuccess && <p role="status" className="text-sm text-[var(--status-success-fg)]">Workshop change saved.</p>}
+      {updateMutation.isError && <div role="alert" className="card p-4 text-sm text-[var(--status-danger-fg)]"><p>Change not saved: {errorMessage(updateMutation.error, 'Please retry')}. Your attempted change is retained.</p><div className="mt-2 flex gap-2"><Button onClick={() => { if (updateMutation.variables) updateMutation.mutate(updateMutation.variables); }}>Retry save</Button><Button variant="outline" onClick={() => updateMutation.reset()}>Discard attempted change</Button></div></div>}
       <fieldset disabled={updateMutation.isPending || updateMutation.isError} className="min-w-0">
       <legend className="sr-only">Workshop jobs</legend>
       <WorkshopJobsList

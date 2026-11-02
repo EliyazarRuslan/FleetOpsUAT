@@ -69,7 +69,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         type="button"
         aria-label={`Edit ${field}`}
         // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is the default-state color; on hover text shifts to amber-900 paired with bg-amber-50
-        className="interactive w-full min-h-[1.2rem] cursor-pointer rounded px-1 py-0.5 text-left text-xs text-neutral-700 hover:text-amber-900 whitespace-pre-wrap break-words transition-colors hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200"
+        className="interactive w-full min-h-[1.2rem] cursor-pointer rounded px-1 py-0.5 text-left text-xs text-neutral-700 hover:text-[var(--status-warning-fg)] whitespace-pre-wrap break-words transition-colors hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]"
         onClick={() => {
           setDraft(value);
           setEditing(true);
@@ -95,7 +95,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         }
       }}
       rows={3}
-      className="w-full resize-y rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="w-full resize-y rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
     />
   );
 }

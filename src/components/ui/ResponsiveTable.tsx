@@ -133,7 +133,7 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
       role="alert"
       className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,white)] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,white)] px-6 py-10 text-center"
     >
-      <div className="flex size-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--color-danger)]">
+      <div className="flex size-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]">
         <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 3h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
         </svg>

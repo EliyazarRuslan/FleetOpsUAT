@@ -59,12 +59,12 @@ export default function RunnerTimeline({ jobId }: Props) {
 
   if (isError) {
     return (
-      <div className="rounded-lg border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
+      <div className="rounded-lg border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
         Could not load runner timeline.
         <button
           type="button"
           onClick={() => refetch()}
-          className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-surface-raised px-1.5 py-0.5 font-semibold text-[var(--color-gb-alert)] hover:bg-surface-raised/80"
+          className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-surface-raised px-1.5 py-0.5 font-semibold text-[var(--status-danger-fg)] hover:bg-surface-raised/80"
         >
           Retry
         </button>
@@ -177,7 +177,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
           <span className="ml-2 hidden text-2xs text-neutral-500 sm:inline">{summary}</span>
         </span>
         {token.revokedAt && (
-          <span className="shrink-0 rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-label text-[var(--color-gb-alert)]">
+          <span className="shrink-0 rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-label text-[var(--status-danger-fg)]">
             Revoked
           </span>
         )}

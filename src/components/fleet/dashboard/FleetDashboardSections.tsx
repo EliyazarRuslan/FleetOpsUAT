@@ -256,15 +256,15 @@ export function AccidentSummarySection({ accidents }: { accidents: Kpis['acciden
             <p className="text-xs text-neutral-500">Total Cases</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-red-600">{accidents.active}</p>
+            <p className="text-2xl font-bold text-[var(--status-danger-fg)]">{accidents.active}</p>
             <p className="text-xs text-neutral-500">Active / Open</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-blue-600">{accidents.recoverable}</p>
+            <p className="text-2xl font-bold text-[var(--status-info-fg)]">{accidents.recoverable}</p>
             <p className="text-xs text-neutral-500">Recoverable</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-amber-600">{accidents.nonClaimable}</p>
+            <p className="text-2xl font-bold text-[var(--status-warning-fg)]">{accidents.nonClaimable}</p>
             <p className="text-xs text-neutral-500">Non-Claimable</p>
           </div>
           <div className="text-center">
@@ -272,7 +272,7 @@ export function AccidentSummarySection({ accidents }: { accidents: Kpis['acciden
             <p className="text-xs text-neutral-500">Avg Days in WS</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-red-600">{accidents.longStay}</p>
+            <p className="text-2xl font-bold text-[var(--status-danger-fg)]">{accidents.longStay}</p>
             <p className="text-xs text-neutral-500">&gt;30 Days in WS</p>
           </div>
         </div>

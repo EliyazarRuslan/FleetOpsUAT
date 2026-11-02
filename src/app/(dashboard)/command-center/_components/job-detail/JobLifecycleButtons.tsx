@@ -47,7 +47,7 @@ export default function JobLifecycleButtons({ status, vehicleNumber, slotLabel, 
         type="button"
         onClick={onCancel}
         disabled={status === 'CANCELLED' || status === 'COMPLETED'}
-        className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-3xs font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive inline-flex h-6 items-center rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2 text-3xs font-extrabold uppercase tracking-label text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)] disabled:cursor-not-allowed disabled:opacity-40"
         title={cancelTitle(status)}
         aria-label={`Cancel job ${vehicleNumber || ''} (${slotLabel})`}
       >

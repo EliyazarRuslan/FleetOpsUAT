@@ -101,7 +101,7 @@ export default function AssignRegisterModal({ vehicleNumber, isPending, onConfir
               ))}
             </select>
             {categoriesQuery.isError && (
-              <span className="mt-1 block text-xs text-red-600">Categories unavailable — vehicle will be Unallocated.</span>
+              <span className="mt-1 block text-xs text-[var(--status-danger-fg)]">Categories unavailable — vehicle will be Unallocated.</span>
             )}
           </label>
         )}

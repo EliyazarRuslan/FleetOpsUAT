@@ -246,7 +246,7 @@ function StepEditor({ processId, step, steps }: StepEditorProps) {
           type="button"
           onClick={handleRemove}
           disabled={busy}
-          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] disabled:opacity-50"
         >
           Remove
         </button>
@@ -339,7 +339,7 @@ function StepEditor({ processId, step, steps }: StepEditorProps) {
         Requires approval
       </label>
 
-      {actionError && <p className="text-xs text-red-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-[var(--status-danger-fg)]">{actionError}</p>}
     </li>
   );
 }
@@ -439,7 +439,7 @@ function AddStepForm({
           </select>
         </div>
       </div>
-      {actionError && <p className="text-xs text-red-600">{actionError}</p>}
+      {actionError && <p className="text-xs text-[var(--status-danger-fg)]">{actionError}</p>}
       <div className="flex justify-end gap-2">
         <Button
           type="button"

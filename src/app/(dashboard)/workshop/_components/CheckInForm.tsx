@@ -55,7 +55,7 @@ export default function CheckInForm({ draft, onPatch, onSubmit, onCancel, isPend
           </Button>
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
         </div>
-        {error !== null && <p className="col-span-4 text-xs text-red-500">{error}</p>}
+        {error !== null && <p className="col-span-4 text-xs text-[var(--status-danger-fg)]">{error}</p>}
       </form>
     </div>
   );

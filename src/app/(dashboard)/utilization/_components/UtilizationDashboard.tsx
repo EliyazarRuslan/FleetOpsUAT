@@ -59,7 +59,7 @@ export default function UtilizationDashboard() {
   }
   if (isError || !report) {
     return (
-      <div className="card border-red-200 bg-red-50/60 p-5 text-sm text-red-700">
+      <div className="card border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/60 p-5 text-sm text-[var(--status-danger-fg)]">
         Failed to load the utilization report (MX mirror may be unreachable).{' '}
         <button type="button" onClick={() => refetch()} className="interactive font-semibold underline underline-offset-2">Retry</button>
       </div>

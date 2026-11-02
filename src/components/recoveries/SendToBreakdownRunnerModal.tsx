@@ -223,7 +223,7 @@ export default function SendToBreakdownRunnerModal({
           </div>
 
           {error && (
-            <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
+            <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
               {error}
             </div>
           )}
@@ -295,7 +295,7 @@ function BreakdownRunnerHeader({
 function PhoneValidityHint({ phone, valid }: { phone: string; valid: boolean }) {
   if (!phone || valid) return null;
   return (
-    <p className="mt-1 text-2xs text-[var(--color-gb-alert)]">
+    <p className="mt-1 text-2xs text-[var(--status-danger-fg)]">
       Enter at least 8 digits (country code + number).
     </p>
   );

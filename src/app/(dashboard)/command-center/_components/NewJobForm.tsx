@@ -57,7 +57,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
   };
 
   return (
-    <tr className="bg-emerald-50/60">
+    <tr className="bg-[var(--status-success-bg)]/60">
       <td colSpan={11} className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-32">
@@ -77,7 +77,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
             <input id="new-job-pic" value={jobPic} readOnly className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-600 focus:outline-none" />
           </div>
           <div className="shrink-0">
-            <span className="label-th block mb-1" id="new-job-repl-label">Repl. Vehicle<span className="text-red-500" aria-hidden="true">*</span></span>
+            <span className="label-th block mb-1" id="new-job-repl-label">Repl. Vehicle<span className="text-[var(--status-danger-fg)]" aria-hidden="true">*</span></span>
             <div role="group" aria-labelledby="new-job-repl-label" className="inline-flex h-9 sm:h-7 overflow-hidden rounded-lg border border-neutral-200 bg-surface-raised">
               <button
                 type="button"
@@ -104,7 +104,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
           </Button>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           {maxSlots && <span className="text-xs text-neutral-400">{currentCount}/{maxSlots} slots used</span>}
-          {error && <span className="text-xs text-red-600 font-semibold">{error}</span>}
+          {error && <span className="text-xs text-[var(--status-danger-fg)] font-semibold">{error}</span>}
         </div>
       </td>
     </tr>

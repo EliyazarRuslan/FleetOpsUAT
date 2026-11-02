@@ -80,7 +80,7 @@ export function ApprovalFooter({
     <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm">
       <StatusBadge status={status} />
       {rejectionReason && (
-        <p className="mt-2 text-xs text-red-700">
+        <p className="mt-2 text-xs text-[var(--status-danger-fg)]">
           <span className="font-semibold">Reason:</span> {rejectionReason}
         </p>
       )}

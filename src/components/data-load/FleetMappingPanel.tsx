@@ -88,18 +88,18 @@ export default function FleetMappingPanel({
         <span className="text-neutral-400" aria-hidden>·</span>
         <span className="text-neutral-600">{preview.totalRows.toLocaleString('en-SG')} rows</span>
         <span className="text-neutral-400" aria-hidden>·</span>
-        <span className="text-emerald-700">{preview.newCount.toLocaleString('en-SG')} new</span>
+        <span className="text-[var(--status-success-fg)]">{preview.newCount.toLocaleString('en-SG')} new</span>
         <span className="text-neutral-400" aria-hidden>·</span>
-        <span className="text-sky-700">{preview.updateCount.toLocaleString('en-SG')} will update</span>
+        <span className="text-[var(--status-info-fg)]">{preview.updateCount.toLocaleString('en-SG')} will update</span>
       </div>
 
       {/* Required-field guard */}
       {!vehicleNoMapped && (
-        <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3" role="alert">
-          <svg className="size-5 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+        <div className="flex items-start gap-3 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/60 px-4 py-3" role="alert">
+          <svg className="size-5 shrink-0 text-[var(--status-warning-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
           </svg>
-          <p className="text-xs text-amber-800">
+          <p className="text-xs text-[var(--status-warning-fg)]">
             Map one column to <span className="font-semibold">Vehicle No</span> before importing — it&rsquo;s the key
             used to match existing vehicles.
           </p>
@@ -172,7 +172,7 @@ export default function FleetMappingPanel({
                     return (
                       <th key={header} className="whitespace-nowrap px-4 py-2 text-xs font-semibold text-ink">
                         {field?.label ?? mapping[header]}
-                        {field?.required && <span className="ml-1 text-amber-600">*</span>}
+                        {field?.required && <span className="ml-1 text-[var(--status-warning-fg)]">*</span>}
                         <span className="ml-1.5 font-normal text-neutral-400">({header})</span>
                       </th>
                     );
