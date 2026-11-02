@@ -28,7 +28,7 @@ export function BoardColumn({
   return (
     <section className="flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border border-neutral-200 bg-[var(--color-surface)]/60">
       <div className="flex items-center gap-3 border-b-[3px] border-[var(--color-primary)] bg-[var(--color-charcoal)] px-4 py-2.5">
-        <span className="truncate text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">
+        <span className="truncate text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary-on-dark)]">
           {label}
         </span>
         <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-neutral-200">

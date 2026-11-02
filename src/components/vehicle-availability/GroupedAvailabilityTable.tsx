@@ -253,7 +253,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
           aria-expanded={open}
           className="interactive flex flex-1 items-center gap-3 text-left"
         >
-          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{name}</span>
+          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary-on-dark)]">{name}</span>
           <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
           <svg
             className={`size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}

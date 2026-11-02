@@ -196,7 +196,7 @@ function ExchangeDialog({
         role="document"
       >
         <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
             Vehicle Exchange
           </p>
           <h2 id="exchange-title" className="font-display mt-1 text-xl font-semibold tracking-tight">

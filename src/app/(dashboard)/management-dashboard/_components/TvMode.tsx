@@ -105,7 +105,7 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
   return (
     <header className="flex flex-wrap items-baseline justify-between gap-4">
       <div className="flex items-baseline gap-4">
-        <span className="label-eyebrow text-[var(--color-primary)]">GOLDBELL</span>
+        <span className="label-eyebrow text-[var(--color-primary-on-dark)]">GOLDBELL</span>
         <span className="text-sm font-semibold tracking-[var(--tracking-label)] text-white/70">FleetOps</span>
       </div>
       <h1 className="text-2xl font-bold text-white">{title}</h1>

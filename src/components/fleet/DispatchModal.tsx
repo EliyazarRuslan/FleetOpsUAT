@@ -14,7 +14,7 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect, flowLa
   return (
     <Dialog isOpen onClose={onClose} variant="modal" size="sm" ariaLabelledBy="dispatch-modal-title">
       <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
-        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-on-dark)]">
           Dispatch · {flowLabel}
         </p>
         <h2 id="dispatch-modal-title" className="font-display mt-1 text-xl font-semibold tracking-tight">

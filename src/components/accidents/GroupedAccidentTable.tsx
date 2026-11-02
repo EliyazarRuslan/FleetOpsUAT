@@ -180,7 +180,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
         aria-expanded={open}
         className="interactive flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5 text-left"
       >
-        <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">
+        <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary-on-dark)]">
           {sectionLabel(key)}
         </span>
         <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>

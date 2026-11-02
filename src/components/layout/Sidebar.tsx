@@ -17,7 +17,7 @@ export default function Sidebar({ userRoles, collapsed }: SidebarProps) {
         <img src={TENANT.logo.svg} alt={TENANT.name} className="size-8 shrink-0" />
         {!collapsed && (
           <div className="flex flex-col leading-none">
-            <span className="text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">{TENANT.name}</span>
+            <span className="text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-on-dark)]">{TENANT.name}</span>
             <span className="font-display mt-0.5 text-sm font-extrabold tracking-tight">FleetOps</span>
           </div>
         )}

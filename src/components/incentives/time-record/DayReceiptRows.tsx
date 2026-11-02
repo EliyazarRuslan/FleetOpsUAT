@@ -138,7 +138,7 @@ export function IncentiveLineRow({ line, canEdit, onDeduct }: { line: Exclude<Le
   return (
     <tr className="bg-[var(--color-cream)]/40">
       <td className={`${TD} whitespace-nowrap`}>
-        <span className="rounded-sm bg-charcoal px-1.5 py-px font-mono text-3xs font-bold text-[var(--color-primary)]">
+        <span className="rounded-sm bg-charcoal px-1.5 py-px font-mono text-3xs font-bold text-[var(--color-primary-on-dark)]">
           {INCENTIVE_ICON[line.kind]}
         </span>
       </td>

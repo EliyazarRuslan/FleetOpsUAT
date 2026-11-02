@@ -272,7 +272,7 @@ function BreakdownRunnerHeader({
 }: Pick<Props, 'vehicleNumber' | 'customerName' | 'severity'>) {
   return (
     <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
         Send to CCR/SRT · Breakdown
       </p>
       <h2

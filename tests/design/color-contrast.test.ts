@@ -116,3 +116,48 @@ describe('every palette keeps enhanced contrast', () => {
     expect(contrast('--color-primary-on-dark', '--color-charcoal')).toBeGreaterThanOrEqual(7);
   });
 });
+
+describe('accent text routes through palette-safe tokens', () => {
+  it('primary Button label uses --color-on-primary', () => {
+    const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
+    expect(button).toContain('text-[var(--color-on-primary)]');
+    expect(button).not.toMatch(/border-\[var\(--color-primary\)\] text-\[var\(--color-charcoal\)\]/);
+  });
+
+  it('accent text on charcoal surfaces uses --color-primary-on-dark', () => {
+    const files = [
+      'src/components/layout/Sidebar.tsx',
+      'src/components/fleet/DispatchModal.tsx',
+      'src/app/(dashboard)/management-dashboard/_components/TvMode.tsx',
+      'src/components/incentives/time-record/DayReceiptRows.tsx',
+      'src/components/incentives/time-record/EarningsPulse.tsx',
+      'src/components/incentives/TimesheetTab.tsx',
+      'src/components/replacements/BoardLayout.tsx',
+      'src/app/(dashboard)/replacements/_components/PoolTableLg.tsx',
+      'src/components/accidents/GroupedAccidentTable.tsx',
+      'src/components/vehicle-availability/GroupedAvailabilityTable.tsx',
+      'src/components/vehicle-availability/StandbyVehicleTab.tsx',
+    ];
+    for (const file of files) {
+      expect(readFileSync(file, 'utf8'), file).toContain('text-[var(--color-primary-on-dark)]');
+    }
+  });
+
+  it('modal eyebrows on the light --color-band-bg header use --color-primary-accessible', () => {
+    const files = [
+      'src/components/command-center/JobExpandModal.tsx',
+      'src/components/command-center/PromoteModal.tsx',
+      'src/components/command-center/SendToRunnerModal.tsx',
+      'src/app/(dashboard)/command-center/_components/AssignReplacementModal.tsx',
+      'src/app/(dashboard)/open-rentals/_components/ExchangeButton.tsx',
+      'src/components/recoveries/SrtFormModal.tsx',
+      'src/components/recoveries/SendToBreakdownRunnerModal.tsx',
+      'src/components/fleet/tabs/LastServicingField.tsx',
+    ];
+    for (const file of files) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, file).toContain('text-[var(--color-primary-accessible)]');
+      expect(src, file).not.toMatch(/uppercase[^"]*text-\[var\(--color-primary\)\]/);
+    }
+  });
+});

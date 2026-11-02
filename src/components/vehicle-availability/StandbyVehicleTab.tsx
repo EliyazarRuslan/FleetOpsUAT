@@ -88,7 +88,7 @@ function Band({ name, count, open, onToggle }: { name: string; count: number; op
       aria-expanded={open}
       className="interactive flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5 text-left"
     >
-      <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{name}</span>
+      <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary-on-dark)]">{name}</span>
       <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
       <svg
         className={`ml-auto size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}

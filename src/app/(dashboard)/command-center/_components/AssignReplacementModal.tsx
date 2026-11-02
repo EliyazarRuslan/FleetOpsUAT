@@ -58,7 +58,7 @@ interface ChainInfo {
 function ModalHeader({ chain, sourceVehicleNumber }: { chain: ChainInfo | undefined; sourceVehicleNumber: string }) {
   return (
     <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
         Assign Replacement
       </p>
       <h2 id="assign-replacement-title" className="font-display mt-1 text-xl font-semibold tracking-tight">

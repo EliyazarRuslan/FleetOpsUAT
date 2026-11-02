@@ -65,7 +65,7 @@ const aliasMap: Record<Variant, CanonicalVariant> = {
 const variantClasses: Record<CanonicalVariant, string> = {
   primary: cn(
     // rest
-    'border border-[var(--color-primary)] text-[var(--color-charcoal)] shadow-sm',
+    'border border-[var(--color-primary)] text-[var(--color-on-primary)] shadow-sm',
     // hover (inline style handles the base gradient; hover swaps the gradient)
     'hover:shadow-md hover:[background:linear-gradient(180deg,var(--color-primary-lighter)_0%,var(--color-primary-light)_100%)]',
     // active

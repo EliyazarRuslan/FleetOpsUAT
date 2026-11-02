@@ -29,7 +29,7 @@ export default function EarningsPulse({ pulse }: { pulse: EarningsPulseData }) {
     <section className="card overflow-hidden" aria-labelledby="earnings-pulse-title">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b-[3px] border-[var(--color-primary)] bg-charcoal px-5 py-3">
         <div>
-          <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary)] uppercase">Earnings Pulse</p>
+          <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-on-dark)] uppercase">Earnings Pulse</p>
           <h2 id="earnings-pulse-title" className="font-display text-base font-semibold text-white">
             Month to date · {pulse.month}
           </h2>
@@ -77,7 +77,7 @@ function DeltaBadge({ delta }: { delta: PulseDelta | null }) {
   }
   const tone =
     delta.direction === 'up'
-      ? 'text-[var(--color-primary)]'
+      ? 'text-[var(--color-primary-on-dark)]'
       : delta.direction === 'down'
         ? 'text-red-300'
         : 'text-white/70';

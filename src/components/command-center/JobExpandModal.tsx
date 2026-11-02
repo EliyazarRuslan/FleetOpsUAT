@@ -144,7 +144,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
 function JobExpandTitle({ job }: { job: JobExpandData }) {
   return (
     <>
-      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
         Detailing Job
         {job.timeSlotLabel ? ` · ${job.timeSlotLabel}` : ''}
       </p>

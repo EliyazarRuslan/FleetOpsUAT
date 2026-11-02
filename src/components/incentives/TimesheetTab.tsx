@@ -261,8 +261,8 @@ export default function TimesheetTab() {
                   <th className="rounded-tl-lg px-3 py-2 text-left" colSpan={2}>Date / Day</th>
                   <th className="w-20 px-2 py-2">Time In</th>
                   <th className="w-20 px-2 py-2">Time Out</th>
-                  <th className="w-24 px-2 py-2 text-[var(--color-primary)]">OT Time In</th>
-                  <th className="w-24 px-2 py-2 text-[var(--color-primary)]">OT Time Out</th>
+                  <th className="w-24 px-2 py-2 text-[var(--color-primary-on-dark)]">OT Time In</th>
+                  <th className="w-24 px-2 py-2 text-[var(--color-primary-on-dark)]">OT Time Out</th>
                   <th className="px-2 py-2 text-left">Reason for OT / Job Number</th>
                   <th className="w-28 px-2 py-2">No. of Detailing</th>
                   <th className="w-28 px-2 py-2">No. of Recovery</th>

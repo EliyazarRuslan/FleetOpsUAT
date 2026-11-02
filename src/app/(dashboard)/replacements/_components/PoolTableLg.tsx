@@ -36,7 +36,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
             aria-expanded={!collapsed}
             className="interactive flex flex-1 items-center gap-3 text-left"
           >
-            <span className="text-[13px] font-bold uppercase tracking-section text-[var(--color-primary)]">{groupName}</span>
+            <span className="text-[13px] font-bold uppercase tracking-section text-[var(--color-primary-on-dark)]">{groupName}</span>
             <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{rowCount}</span>
             <svg
               className={`size-3 text-neutral-500 transition-transform ${collapsed ? '' : 'rotate-90'}`}
