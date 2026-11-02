@@ -1,0 +1,50 @@
+'use client';
+
+import { useId } from 'react';
+import type { ViewSort } from '@/lib/tableViews/schema';
+
+interface DefaultSortControlProps {
+  columns: Array<{ key: string; label: string }>;
+  value: ViewSort;
+  onChange: (next: ViewSort) => void;
+}
+
+const SELECT = 'h-11 w-full min-w-0 rounded-lg border border-warm-border bg-surface-raised px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]';
+
+/**
+ * The view's default sort for tables whose header sort is per panel. Every
+ * panel starts from it when a view is applied; re-sorting a panel is a
+ * session-only tweak that is never saved.
+ */
+export default function DefaultSortControl({ columns, value, onChange }: DefaultSortControlProps) {
+  const id = useId();
+  return (
+    <fieldset>
+      <legend className="label-th mb-2">Default sort</legend>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <label htmlFor={`${id}-col`} className="sr-only">Default sort column</label>
+        <select
+          id={`${id}-col`}
+          value={value?.key ?? ''}
+          onChange={(e) => onChange(e.target.value ? { key: e.target.value, dir: value?.dir ?? 'asc' } : null)}
+          className={SELECT}
+        >
+          <option value="">Board order</option>
+          {columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+        </select>
+        <label htmlFor={`${id}-dir`} className="sr-only">Default sort direction</label>
+        <select
+          id={`${id}-dir`}
+          value={value?.dir ?? 'asc'}
+          disabled={!value}
+          onChange={(e) => value && onChange({ key: value.key, dir: e.target.value === 'desc' ? 'desc' : 'asc' })}
+          className={`${SELECT} disabled:opacity-50`}
+        >
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+      </div>
+      <p className="mt-2 text-xs text-neutral-500">Column header sorts are temporary; set the default sort here.</p>
+    </fieldset>
+  );
+}

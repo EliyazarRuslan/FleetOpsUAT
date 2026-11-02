@@ -12,6 +12,7 @@ import {
   saveFleetTab,
 } from '@/components/fleet/tabs/tabPersistence';
 import FleetListingTab from '@/components/fleet/tabs/FleetListingTab';
+import { FLEET_LISTING_TABLE_ID } from '@/components/fleet/tabs/fleetListing.columns';
 // LtaInspectionTab replaced by GenericFleetTab with inline editing
 import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
 import VehicleMovementHistoryTab from '@/components/fleet/tabs/VehicleMovementHistoryTab';
@@ -93,7 +94,7 @@ function FleetPageInner() {
       <div className="card overflow-hidden p-0">
         {activeTab === 'fleet-listing' && <FleetListingTab excludeCustomer="IDLE" initialSearch={searchSeed} />}
         {activeTab === 'idle-vehicle' && <FleetListingTab customerFilter="IDLE" dispatchMode="idle" initialSearch={searchSeed} />}
-        {activeTab === 'cce-fleet-listing' && <FleetListingTab />}
+        {activeTab === 'cce-fleet-listing' && <FleetListingTab viewsTableId={FLEET_LISTING_TABLE_ID} />}
         {activeTab === 'lta-inspection' && (
           <GenericFleetTab
             apiUrl="/api/fleet/lta-inspections"

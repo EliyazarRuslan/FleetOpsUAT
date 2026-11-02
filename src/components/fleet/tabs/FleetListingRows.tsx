@@ -3,34 +3,50 @@
 import { Fragment } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import DispatchCell from '@/components/fleet/DispatchCell';
+import ResizableTh from '@/components/table-views/ResizableTh';
+import type { UseTableViewsResult } from '@/hooks/useTableViews';
+import type { ResolvedColumn } from '@/lib/tableViews/types';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import FleetDetailBody from './FleetDetailBody';
 import { EditArea, EditCell, InfoCell } from './FleetInlineEditors';
 import LastServicingField from './LastServicingField';
 import { s, servicingBadge, vehicleTypeTone } from './fleetListing.helpers';
+import { FLEET_CELLS, type FleetCellContext } from './fleetListing.cells';
+import { FLEET_COLUMN_KEYS, type FleetColumnKey } from './fleetListing.columns';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
 export type SortDir = 'asc' | 'desc';
+
+const SORT_BUTTON_CLASS = 'interactive flex w-full items-center gap-1 p-3 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400';
+
+/** Header sort control — click to toggle asc/desc. */
+function SortButton({ label, columnKey, sortKey, sortDir, onSort }: {
+  label: string; columnKey: string; sortKey: string; sortDir: SortDir; onSort: (key: string) => void;
+}) {
+  const active = sortKey === columnKey;
+  return (
+    <button
+      type="button"
+      onClick={() => onSort(columnKey)}
+      className={SORT_BUTTON_CLASS}
+      aria-label={`Sort by ${label}`}
+    >
+      {label}
+      <span className={`text-3xs leading-none ${active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-300'}`}>
+        {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
+      </span>
+    </button>
+  );
+}
 
 // Sortable column header — click to toggle asc/desc.
 function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
   label: string; columnKey: string; sortKey: string; sortDir: SortDir;
   onSort: (key: string) => void; className?: string;
 }) {
-  const active = sortKey === columnKey;
   return (
     <th className={`p-0 text-left label-th ${className ?? ''}`}>
-      <button
-        type="button"
-        onClick={() => onSort(columnKey)}
-        className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-        aria-label={`Sort by ${label}`}
-      >
-        {label}
-        <span className={`text-3xs leading-none ${active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-300'}`}>
-          {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
-        </span>
-      </button>
+      <SortButton label={label} columnKey={columnKey} sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
     </th>
   );
 }
@@ -45,33 +61,80 @@ interface RowsProps {
   dispatchMode: 'fleet' | 'idle';
 }
 
+/** What the desktop table needs from useTableViews when saved views are on. */
+export type FleetTableViews = Pick<UseTableViewsResult, 'columns' | 'tableClassName' | 'setColumnWidth' | 'resetColumnWidth'>;
+
 interface DesktopTableProps extends RowsProps {
   sortKey: string;
   sortDir: SortDir;
   onSort: (key: string) => void;
+  /** Saved views + resizable columns. Absent = the classic fixed 8-column table. */
+  views?: FleetTableViews;
 }
 
+function ViewsHeader({ views, sortKey, sortDir, onSort }: { views: FleetTableViews } & Pick<DesktopTableProps, 'sortKey' | 'sortDir' | 'onSort'>) {
+  const tableWidth = views.columns.reduce((sum, c) => sum + c.width, 0);
+  const ariaSort = (c: ResolvedColumn) => {
+    if (!c.sortable) return undefined;
+    if (sortKey !== c.key) return 'none' as const;
+    return sortDir === 'asc' ? 'ascending' as const : 'descending' as const;
+  };
+  return (
+    <tr>
+      {views.columns.map((c) => (
+        <ResizableTh
+          key={c.key}
+          column={c}
+          tableWidth={tableWidth}
+          onResize={views.setColumnWidth}
+          onResetWidth={views.resetColumnWidth}
+          ariaSort={ariaSort(c)}
+          className={c.sortable ? 'p-0 text-left label-th' : 'p-3 text-left label-th'}
+        >
+          {c.sortable
+            ? <SortButton label={c.label} columnKey={c.key} sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+            : c.label}
+        </ResizableTh>
+      ))}
+    </tr>
+  );
+}
+
+function LegacyHeader({ sortKey, sortDir, onSort }: Pick<DesktopTableProps, 'sortKey' | 'sortDir' | 'onSort'>) {
+  return (
+    <tr>
+      <SortableTh label="Vehicle" columnKey="vehicleNumber" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="w-28" />
+      <SortableTh label="Customer" columnKey="customerName" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+      <SortableTh label="Model" columnKey="model" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+      <SortableTh label="CCE" columnKey="cceOwner" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+      <SortableTh label="Backup" columnKey="backupCce" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+      <SortableTh label="Salesperson" columnKey="salesman" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+      <SortableTh label="Servicing" columnKey="servicingOverdue" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="w-28" />
+      <th className="p-3 text-left label-th w-56">Dispatch</th>
+    </tr>
+  );
+}
+
+const LEGACY_CELLS = FLEET_COLUMN_KEYS.map((key) => ({ key, extra: '' }));
+
 /** Desktop / Tablet table — gold list-page header band. */
-export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, canEdit, dispatchMode, sortKey, sortDir, onSort }: DesktopTableProps) {
+export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, canEdit, dispatchMode, sortKey, sortDir, onSort, views }: DesktopTableProps) {
+  const cells = views
+    ? views.columns.map((c) => ({ key: c.key as FleetColumnKey, extra: `fc-cw-${c.index}` }))
+    : LEGACY_CELLS;
   return (
     <div className="crm-list-table hidden md:block overflow-x-auto">
-      <table className="w-full text-xs">
+      <table className={views ? `${views.tableClassName} text-xs` : 'w-full text-xs'}>
         <thead>
-          <tr>
-            <SortableTh label="Vehicle" columnKey="vehicleNumber" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="w-28" />
-            <SortableTh label="Customer" columnKey="customerName" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="Model" columnKey="model" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="CCE" columnKey="cceOwner" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="Backup" columnKey="backupCce" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="Salesperson" columnKey="salesman" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-            <SortableTh label="Servicing" columnKey="servicingOverdue" sortKey={sortKey} sortDir={sortDir} onSort={onSort} className="w-28" />
-            <th className="p-3 text-left label-th w-56">Dispatch</th>
-          </tr>
+          {views
+            ? <ViewsHeader views={views} sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+            : <LegacyHeader sortKey={sortKey} sortDir={sortDir} onSort={onSort} />}
         </thead>
         <tbody className="divide-y divide-neutral-100">
           {vehicles.map((v) => {
             const isExpanded = expandedId === v.id;
             const svcBadge = servicingBadge(s(v.servicingOverdue));
+            const ctx: FleetCellContext = { isExpanded, svcBadge, dispatchMode, fixed: Boolean(views) };
 
             return (
               <Fragment key={v.id}>
@@ -87,35 +150,12 @@ export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, 
                     }
                   }}
                 >
-                  <td className="px-3 py-2.5">
-                    <span className="flex items-center gap-1.5">
-                      <svg className={`size-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                      <span className="font-bold text-ink">{s(v.vehicleNumber)}</span>
-                      {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 text-neutral-600 max-w-[200px] truncate" title={s(v.customerName)}>{s(v.customerName) || '—'}</td>
-                  <td className="px-3 py-2.5 text-neutral-600 max-w-[200px] truncate" title={s(v.model)}>{s(v.model) || '—'}</td>
-                  <td className="px-3 py-2.5 text-neutral-700 font-medium">{s(v.cceOwner) || '—'}</td>
-                  <td className="px-3 py-2.5 text-neutral-500">{s(v.backupCce) || '—'}</td>
-                  <td className="px-3 py-2.5 text-neutral-500">{displaySalesperson(s(v.salesman))}</td>
-                  <td className="px-3 py-2.5">
-                    {svcBadge ? <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge> : <span className="text-neutral-300">—</span>}
-                  </td>
-                  <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                    <DispatchCell
-                      vehicleNumber={s(v.vehicleNumber)}
-                      vehicleModel={s(v.model)}
-                      customerName={s(v.customerName)}
-                      cceOwner={s(v.cceOwner)}
-                      mode={dispatchMode}
-                    />
-                  </td>
+                  {cells.map(({ key, extra }) => FLEET_CELLS[key](v, ctx, extra))}
                 </tr>
 
                 {isExpanded && (
                   <tr>
-                    <td colSpan={8} className="p-0" onClick={(e) => e.stopPropagation()}>
+                    <td colSpan={cells.length} className="p-0" onClick={(e) => e.stopPropagation()}>
                       <FleetDetailBody v={v} svcBadge={svcBadge} handleSave={handleSave} canEdit={canEdit} />
                     </td>
                   </tr>

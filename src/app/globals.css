@@ -2,6 +2,8 @@
 @import "./palettes.css";
 /* After palettes.css: equal specificity, so the dark canvas/border wins. */
 @import "./dark.css";
+/* Saved table views: resizable fixed-layout tables (.fc-rt / .fc-cw-N). */
+@import "./table-views.css";
 
 @theme {
   /* =====================================================================

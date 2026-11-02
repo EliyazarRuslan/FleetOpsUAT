@@ -12,11 +12,13 @@ interface NewJobFormProps {
   maxSlots?: number;
   onClose: () => void;
   onCreated: () => void;
+  /** Visible column count of the slot table, so the row spans it. */
+  colSpan?: number;
 }
 
 /** Inline single-row "add a job" form rendered in a table row. */
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- small inline form; 3 fields + 2 async-state hooks; reducer would inflate this 26-line form
-export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated }: NewJobFormProps) {
+export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated, colSpan = 11 }: NewJobFormProps) {
   // TODO: refactor to useReducer (5 useState — form fields + save/error state)
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [company, setCompany] = useState('');
@@ -58,7 +60,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
 
   return (
     <tr className="bg-[var(--status-success-bg)]/60">
-      <td colSpan={11} className="px-4 py-3">
+      <td colSpan={colSpan} className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-32">
             <label htmlFor="new-job-vehicle-number" className="label-th block mb-1">Vehicle Number</label>
