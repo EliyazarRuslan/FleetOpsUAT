@@ -127,7 +127,7 @@ export default function ChatBubble() {
         aria-label={open ? 'Close assistant' : 'Open assistant'}
         aria-expanded={open}
 
-        className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2 csp-static-af8156a863c4"
+        className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2 lg:hidden csp-static-af8156a863c4"
       >
         {open ? (
           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

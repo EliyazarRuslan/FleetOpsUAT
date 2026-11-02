@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/layout/Sidebar';
-import Header from '@/components/layout/Header';
+import TopBar from '@/components/layout/topbar/TopBar';
 import AccessGuard from '@/components/layout/AccessGuard';
 import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
+import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { DEFAULT_THEME, type ThemePref } from '@/lib/theme/theme';
 import ChatBubble from '@/components/chat/ChatBubble';
 import ToastContainer from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
@@ -21,6 +23,7 @@ interface UserData {
   roles?: Role[];
   branch_id: number | null;
   must_change_password: boolean;
+  theme?: ThemePref;
 }
 
 export default function DashboardLayout({
@@ -137,6 +140,7 @@ export default function DashboardLayout({
 
   return (
     <QueryProvider>
+      <ThemeProvider initial={user.theme ?? DEFAULT_THEME}>
       <OverlayProvider>
         <SocketListener />
         <div
@@ -145,7 +149,7 @@ export default function DashboardLayout({
         >
           <Sidebar userRoles={user.roles ?? [user.role]} collapsed={sidebarCollapsed} />
           <div className="flex flex-1 flex-col overflow-hidden">
-            <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
+            <TopBar user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
             <main
               className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-ea8b74a9ced0"
 
@@ -157,6 +161,7 @@ export default function DashboardLayout({
         <ChatBubble />
         <ToastContainer />
       </OverlayProvider>
+      </ThemeProvider>
     </QueryProvider>
   );
 }

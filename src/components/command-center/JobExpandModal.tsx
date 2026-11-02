@@ -140,7 +140,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   return createPortal(modal, document.body);
 }
 
-/** Eyebrow, plate, model and status pills inside the dark header band. */
+/** Eyebrow, plate, model and status pills inside the light header band. */
 function JobExpandTitle({ job }: { job: JobExpandData }) {
   return (
     <>
