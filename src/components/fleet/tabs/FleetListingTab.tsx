@@ -73,8 +73,8 @@ interface FleetListingTabProps {
   excludeCustomer?: string;
   /** Dispatch button set: 'fleet' (Recovery + Non-Recovery) or 'idle' (Rental only). */
   dispatchMode?: 'fleet' | 'idle';
-  /** Seeds the search box (the top-bar search's `/fleet?q=` deep link). Read
-   *  on mount only — the parent keys the tab on it to reseed. */
+  /** Seeds the search box (the top-bar search's `/fleet?q=` deep link). A new
+   *  value reseeds in place — no remount, so staged edits survive. */
   initialSearch?: string;
 }
 
@@ -91,6 +91,15 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const limit = FLEET_LISTING_PAGE_SIZE;
+  // Reseed on a new deep-link value during render (as useDateDeepLink does).
+  const [seenSeed, setSeenSeed] = useState(initialSearch);
+  if (initialSearch !== seenSeed) {
+    setSeenSeed(initialSearch);
+    if (initialSearch) {
+      setSearch(initialSearch);
+      setPage(1);
+    }
+  }
 
   const editableFields = useEditableFields('fleet-listing');
   const canEdit = (f: string) => editableFields === null || editableFields.has(f);
