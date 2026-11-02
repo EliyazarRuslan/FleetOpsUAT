@@ -17,6 +17,7 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
   const [theme, setTheme] = useState<ThemePref>(initial);
   const themeRef = useRef(theme);
   const saveSeq = useRef(0);
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
 
   // Layout effect (not useEffect) so the palette is on <html> before the first
   // paint — otherwise the gold default flashes for one frame. Safe from SSR
@@ -37,21 +38,26 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     themeRef.current = next;
     const seq = ++saveSeq.current;
     setTheme(next);
-    try {
-      const res = await fetch('/api/user-preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: THEME_PREF_KEY, value: next }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    } catch (err) {
-      console.error('[theme] save failed:', err);
-      // A newer pick supersedes this one; its own outcome decides the UI.
-      if (seq !== saveSeq.current) return;
-      themeRef.current = previous;
-      setTheme(previous);
-      toast("Couldn't save theme. Try again.", 'error');
-    }
+    // Each PUT waits for the previous one so the server applies them in pick order.
+    const save = async () => {
+      try {
+        const res = await fetch('/api/user-preferences', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: THEME_PREF_KEY, value: next }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch (err) {
+        console.error('[theme] save failed:', err);
+        // A newer pick supersedes this one; its own outcome decides the UI.
+        if (seq !== saveSeq.current) return;
+        themeRef.current = previous;
+        setTheme(previous);
+        toast("Couldn't save theme. Try again.", 'error');
+      }
+    };
+    saveChain.current = saveChain.current.then(save);
+    await saveChain.current;
   }, []);
 
   const value = useMemo(() => ({ theme, choosePalette }), [theme, choosePalette]);

@@ -88,17 +88,40 @@ describe('ThemeProvider', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<ThemeProvider initial={{ palette: 'graphite', mode: 'light' }}><Capture onReady={setChoose} /></ThemeProvider>);
     let first: Promise<void> = Promise.resolve();
+    let second: Promise<void> = Promise.resolve();
     await act(async () => {
       first = choose('teal-slate');
-      await choose('ruby-wine');
+      second = choose('ruby-wine');
     });
     await act(async () => {
       rejectFirst(new Error('late'));
-      await first;
+      await Promise.all([first, second]);
     });
     expect(screen.getByTestId('palette').textContent).toBe('ruby-wine');
     expect(html().dataset.palette).toBe('ruby-wine');
     expect(toast).not.toHaveBeenCalled();
     err.mockRestore();
+  });
+  it('serializes saves: the second PUT waits for the first to resolve', async () => {
+    let resolveFirst: (r: Response) => void = () => {};
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(new Promise<Response>((res) => { resolveFirst = res; }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ThemeProvider initial={{ palette: 'graphite', mode: 'light' }}><Capture onReady={setChoose} /></ThemeProvider>);
+    let first: Promise<void> = Promise.resolve();
+    let second: Promise<void> = Promise.resolve();
+    await act(async () => {
+      first = choose('teal-slate');
+      second = choose('ruby-wine');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveFirst(new Response('{}', { status: 200 }));
+      await Promise.all([first, second]);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body).value.palette);
+    expect(bodies).toEqual(['teal-slate', 'ruby-wine']);
   });
 });

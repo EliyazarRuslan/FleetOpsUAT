@@ -60,7 +60,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
     const { key, value } = parsed.data;
-    if (key === THEME_PREF_KEY && !themeSchema.safeParse(value).success) {
+    if (key.toLowerCase() === THEME_PREF_KEY && !themeSchema.safeParse(value).success) {
       return NextResponse.json({ success: false, error: 'Invalid theme' }, { status: 400 });
     }
     const serialized = JSON.stringify(value ?? null);

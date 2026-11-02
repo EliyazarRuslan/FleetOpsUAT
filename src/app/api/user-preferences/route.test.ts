@@ -35,6 +35,11 @@ describe('PUT /api/user-preferences — ui:theme', () => {
     expect((await res.json()).error).toBe('Invalid theme');
     expect(m.query).not.toHaveBeenCalled();
   });
+  it('validates the theme key case-insensitively', async () => {
+    const res = await put({ key: 'UI:THEME', value: { palette: 'neon', mode: 'light' } });
+    expect(res.status).toBe(400);
+    expect(m.query).not.toHaveBeenCalled();
+  });
   it('rejects dark mode until it ships', async () => {
     expect((await put({ key: 'ui:theme', value: { palette: 'teal-slate', mode: 'dark' } })).status).toBe(400);
   });
