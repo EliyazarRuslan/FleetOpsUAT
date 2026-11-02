@@ -120,6 +120,10 @@ export async function getAdminView(): Promise<AiProvidersAdminView> {
   const kid = currentKid();
   const usedBy = usedByMap(assignments);
   invalidateLocalAiCache();
+  // Known trade-off (security review LOW 6, accepted): the usage status runs the
+  // real resolver, which decrypts each assigned key in memory to prove it still
+  // opens. The plaintext is discarded here and never reaches the view; a
+  // kid-only check would be cheaper but would miss tampered ciphertext.
   const usages = await Promise.all(AI_USAGES.map((u) => usageView(u, assignments.get(u))));
   return {
     secretsKeyConfigured: kid !== null,
