@@ -41,10 +41,10 @@ const ICON_PILL_CLASSES: Record<NonNullable<StatCardProps['color']>, string> = {
 // status-token washes diluted toward white so the card shell stays airy.
 const TONE_CLASSES: Record<string, string> = {
   neutral: '',
-  ready: 'bg-[color-mix(in_srgb,var(--status-success-bg)_30%,white)]',
-  warning: 'bg-[color-mix(in_srgb,var(--status-warning-bg)_30%,white)]',
-  critical: 'bg-[color-mix(in_srgb,var(--status-danger-bg)_30%,white)]',
-  info: 'bg-[color-mix(in_srgb,var(--status-info-bg)_30%,white)]',
+  ready: 'bg-[color-mix(in_srgb,var(--status-success-bg)_30%,var(--color-surface-raised))]',
+  warning: 'bg-[color-mix(in_srgb,var(--status-warning-bg)_30%,var(--color-surface-raised))]',
+  critical: 'bg-[color-mix(in_srgb,var(--status-danger-bg)_30%,var(--color-surface-raised))]',
+  info: 'bg-[color-mix(in_srgb,var(--status-info-bg)_30%,var(--color-surface-raised))]',
 };
 
 /** Signed trend line shared by both card styles. */

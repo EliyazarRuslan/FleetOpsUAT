@@ -289,7 +289,7 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
     <li className="relative text-xs">
       <span
         aria-hidden="true"
-        className="absolute -left-[1.05rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"
+        className="absolute -left-[1.05rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-surface-raised"
       />
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-semibold text-ink">{label}</span>

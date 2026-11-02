@@ -131,7 +131,7 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,white)] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,white)] px-6 py-10 text-center"
+      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,var(--color-surface-raised))] px-6 py-10 text-center"
     >
       <div className="flex size-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]">
         <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -357,7 +357,7 @@ export default function ResponsiveTable<T>({
                 className={cn(
                   'px-4 py-3',
                   clickable && 'cursor-pointer transition-colors active:bg-neutral-50',
-                  isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,white)]',
+                  isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,var(--color-surface-raised))]',
                 )}
               >
                 <div className="flex items-start gap-3">
@@ -465,9 +465,9 @@ export default function ResponsiveTable<T>({
                       className={cn(
                         'transition-colors',
                         clickable && (variant === 'list'
-                          ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--status-warning-bg)_20%,white)]'
+                          ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--status-warning-bg)_20%,var(--color-surface-raised))]'
                           : 'cursor-pointer hover:bg-neutral-50/60'),
-                        isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,white)]',
+                        isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,var(--color-surface-raised))]',
                       )}
                     >
                       {expandable && (

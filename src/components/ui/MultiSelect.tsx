@@ -175,7 +175,7 @@ export default function MultiSelect({
           return (
             <span
               key={v}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,white)] px-2.5 py-1 text-xs font-medium text-ink"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,var(--color-surface-raised))] px-2.5 py-1 text-xs font-medium text-ink"
             >
               {labelOf.get(v) ?? v}
               <button

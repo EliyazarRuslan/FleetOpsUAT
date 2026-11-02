@@ -54,6 +54,11 @@ describe('dark-mode source guards (dashboard scope)', () => {
     expect(offenders(new RegExp(`${START}bg-white(?!/)${END}`, 'g'))).toEqual([]);
   });
 
+  it('card-matching halos and fade masks use surface-raised, not white', () => {
+    expect(offenders(new RegExp(`${START}(?:from|ring)-white${END}`, 'g'))).toEqual([]);
+    expect(offenders(/color-mix\(in_srgb,[^\s"'`]*,white\)/g)).toEqual([]);
+  });
+
   it('light translucent white overlays use bg-surface-raised/NN', () => {
     const allow = (file: string) => file.endsWith('vehicle-history/_components/PhotoLightbox.tsx');
     expect(offenders(new RegExp(`${START}bg-white/(?:[5-9]\\d)${END}`, 'g'), allow)).toEqual([]);

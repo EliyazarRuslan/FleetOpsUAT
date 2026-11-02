@@ -54,7 +54,7 @@ export default function Input({
           sizeClasses[inputSize],
           // Muted, non-editable look — same pattern as the dashboard read-only fields.
           readOnly ? 'bg-neutral-50 text-neutral-600' : '',
-          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]' : '',
+          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]' : '',
         )}
         {...rest}
       />

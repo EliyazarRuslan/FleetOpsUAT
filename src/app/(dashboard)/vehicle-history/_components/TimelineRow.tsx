@@ -26,7 +26,7 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
     <li className="relative">
       <span
         aria-hidden
-        className={cn('absolute -left-[25px] top-3 size-2.5 rounded-full ring-4 ring-white', TYPE_DOT[event.type])}
+        className={cn('absolute -left-[25px] top-3 size-2.5 rounded-full ring-4 ring-surface-raised', TYPE_DOT[event.type])}
       />
 
       <div className="border-b border-[var(--color-warm-border)] py-3 last:border-b-0">

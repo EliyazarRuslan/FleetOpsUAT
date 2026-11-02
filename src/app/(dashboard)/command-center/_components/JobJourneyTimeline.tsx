@@ -79,7 +79,7 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
         {visible.map((e) => (
           <li key={`${e.kind}-${e.at ?? 'na'}-${e.label}`} className="relative">
             <span
-              className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-white ${KIND_DOT[e.kind] ?? 'bg-neutral-300'}`}
+              className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-surface-raised ${KIND_DOT[e.kind] ?? 'bg-neutral-300'}`}
               aria-hidden
             />
             <p className="text-xs font-semibold leading-snug text-ink">{e.label}</p>

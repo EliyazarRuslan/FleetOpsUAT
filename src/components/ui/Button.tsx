@@ -88,8 +88,8 @@ const variantClasses: Record<CanonicalVariant, string> = {
   // backgrounds strengthen from a white-diluted tint to the full status bg to
   // a fg-shifted press state, and borders strengthen toward the status hue.
   danger: cn(
-    'border border-[color-mix(in_srgb,var(--color-danger)_22%,white)] bg-[color-mix(in_srgb,var(--status-danger-bg)_40%,white)] text-[var(--status-danger-fg)]',
-    'hover:border-[color-mix(in_srgb,var(--color-danger)_42%,white)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]',
+    'border border-[color-mix(in_srgb,var(--color-danger)_22%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_40%,var(--color-surface-raised))] text-[var(--status-danger-fg)]',
+    'hover:border-[color-mix(in_srgb,var(--color-danger)_42%,var(--color-surface-raised))] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]',
     'active:border-[var(--color-danger)] active:bg-[color-mix(in_srgb,var(--status-danger-bg)_88%,var(--color-danger))] active:text-[var(--status-danger-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-danger-fg)_20%,transparent)]',
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
@@ -97,8 +97,8 @@ const variantClasses: Record<CanonicalVariant, string> = {
   // border ramp comes from --color-gb-gold (static brand amber): warning is
   // semantic and must not follow the selected palette accent.
   warning: cn(
-    'border border-[color-mix(in_srgb,var(--color-gb-gold)_50%,white)] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,white)] text-[var(--status-warning-fg)]',
-    'hover:border-[color-mix(in_srgb,var(--color-gb-gold)_70%,white)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
+    'border border-[color-mix(in_srgb,var(--color-gb-gold)_50%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,var(--color-surface-raised))] text-[var(--status-warning-fg)]',
+    'hover:border-[color-mix(in_srgb,var(--color-gb-gold)_70%,var(--color-surface-raised))] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
     'active:border-[var(--color-gb-gold)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_60%,var(--color-gb-gold))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),

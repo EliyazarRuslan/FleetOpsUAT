@@ -89,7 +89,7 @@ export default function AIPage() {
           </div>
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-white to-transparent md:hidden"
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-surface-raised to-transparent md:hidden"
           />
         </div>
 

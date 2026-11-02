@@ -63,7 +63,7 @@ function deriveSelection(
 
 function triggerStateClass(open: boolean, error: string | undefined): string {
   if (open) return 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]';
-  if (error) return 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]';
+  if (error) return 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]';
   return 'border-neutral-200 hover:border-[var(--color-warm-border)]';
 }
 

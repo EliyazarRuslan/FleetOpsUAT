@@ -165,7 +165,7 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
         <li key={`${ev.type}-${ev.createdAt ?? 'na'}-${ev.status ?? ''}-${ev.runnerName ?? ''}`} className="relative">
           <span
             aria-hidden="true"
-            className="absolute -left-[1.45rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"
+            className="absolute -left-[1.45rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-surface-raised"
           />
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-sm font-semibold text-ink">{eventLabel(ev)}</span>

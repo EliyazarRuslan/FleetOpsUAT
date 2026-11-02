@@ -160,5 +160,5 @@ export function generateFormError(form: GenerateForm): string | null {
 /** Row styling derived from the view-model; kept out of the component so the JSX stays flat. */
 export function rowClasses(row: RosterRowVm): string {
   const tint = row.tone === 'weekday' ? 'bg-surface-raised' : 'bg-[var(--color-cream)]';
-  return `border-t border-[var(--color-warm-border)] ${tint} transition-colors hover:bg-[color-mix(in_srgb,var(--color-primary)_6%,white)]`;
+  return `border-t border-[var(--color-warm-border)] ${tint} transition-colors hover:bg-[color-mix(in_srgb,var(--color-primary)_6%,var(--color-surface-raised))]`;
 }
