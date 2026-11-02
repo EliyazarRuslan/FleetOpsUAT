@@ -1,3 +1,5 @@
+import { fmtDisplayDate } from '@/lib/display';
+
 const SG_TIME_ZONE = 'Asia/Singapore';
 
 // Hoisted so the timeline builds one formatter, not one per row.
@@ -10,13 +12,6 @@ const DAY_TIME = new Intl.DateTimeFormat('en-SG', {
   hour12: false,
 });
 
-const DAY_ONLY = new Intl.DateTimeFormat('en-SG', {
-  timeZone: SG_TIME_ZONE,
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-});
-
 /** "22 Jul, 14:05" — the exact time an event landed, in SGT. */
 export function formatEventTime(at: string): string {
   const date = new Date(at);
@@ -24,12 +19,10 @@ export function formatEventTime(at: string): string {
   return DAY_TIME.format(date);
 }
 
-/** "22 Jul 2026" — used for the "since" line under the header. */
+/** "22 Jul 2026" (SGT, "Sep" not "Sept") — the "since" line under the header. Invalid → "—". */
 export function formatDay(at: string | null): string {
-  if (!at) return '—';
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return '—';
-  return DAY_ONLY.format(date);
+  if (!at || Number.isNaN(new Date(at).getTime())) return '—';
+  return fmtDisplayDate(at);
 }
 
 /**

@@ -35,8 +35,8 @@ export interface RecordHeaderProps {
   related?: { label: string; href: string }[];
   /** Essential actions (Reopen/Cancel/Reschedule/status select). */
   actions?: ReactNode;
-  /** 'inline' = row-expansion strip; 'dialog' = content for a dialog's header band. */
-  density?: 'inline' | 'dialog';
+  /** 'inline' = row-expansion strip; 'page' = a page's identity band; 'dialog' = content for a dialog's header band. */
+  density?: 'inline' | 'page' | 'dialog';
   className?: string;
 }
 
@@ -46,6 +46,12 @@ const STYLES = {
     eyebrow: 'text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]',
     title: 'text-sm font-bold text-ink',
     context: 'text-xs text-neutral-500',
+  },
+  page: {
+    root: '',
+    eyebrow: 'text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]',
+    title: 'mt-1.5 text-tabular text-2xl font-semibold tracking-tight text-ink',
+    context: 'mt-1 text-sm text-neutral-600',
   },
   dialog: {
     root: 'pr-10',
@@ -100,7 +106,7 @@ export default function RecordHeader({
         {eyebrow && <p className={st.eyebrow}>{eyebrow}</p>}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <Title id={titleId} className={cn('min-w-0 break-words', st.title)}>{title}</Title>
-          {density === 'inline' && hasStatuses && <><Statuses statuses={statuses} />{badges}</>}
+          {density !== 'dialog' && hasStatuses && <><Statuses statuses={statuses} />{badges}</>}
         </div>
         {items.length > 0 && (
           <p data-testid="record-header-context" className={cn('flex min-w-0 flex-wrap items-center gap-x-1.5 break-words', st.context)}>

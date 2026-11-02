@@ -56,6 +56,13 @@ it('labels vehicle identity fields individually', () => {
   expect(screen.getByText('Customer')).toBeTruthy();
   expect(screen.getByText('CCE')).toBeTruthy();
 });
+it('shows a missing identity fact as an em dash named "Not recorded", with the plate as the h2', () => {
+  render(<VehicleHeaderCard vehicleNumber="TEST123" loading={false} summary={{ vehicle: { vehicleNumber: 'TEST123', model: 'Test car', company: null, cceOwner: '', status: 'ACTIVE' }, totalEvents: 2, firstEventAt: '2026-09-02T02:24:00Z', counts }} />);
+  expect(screen.getByRole('heading', { level: 2, name: 'TEST123' })).toBeTruthy();
+  expect(screen.getAllByText('Not recorded')).toHaveLength(2);
+  expect(screen.getByText('Active')).toBeTruthy();
+  expect(screen.getByText('since 02 Sep 2026')).toBeTruthy();
+});
 it('removes unnecessary pagination and gives event actions visible labels', () => {
   render(<HistoryTimeline {...timeline} />);
   expect(screen.queryByRole('button', { name: 'Newer' })).toBeNull();

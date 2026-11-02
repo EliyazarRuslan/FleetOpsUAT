@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { humanizeKey, isRenderablePhoto } from './format';
+import { formatDay, humanizeKey, isRenderablePhoto } from './format';
 
 describe('isRenderablePhoto', () => {
   it('accepts the two upload paths the timeline sources emit', () => {
@@ -21,5 +21,18 @@ describe('humanizeKey', () => {
     expect(humanizeKey('workshop_name')).toBe('Workshop name');
     expect(humanizeKey('cceOwner')).toBe('Cce Owner');
     expect(humanizeKey('scope')).toBe('Scope');
+  });
+});
+
+describe('formatDay', () => {
+  it('renders the Singapore date as "dd Mon yyyy" with "Sep"', () => {
+    expect(formatDay('2026-09-02T02:24:00Z')).toBe('02 Sep 2026');
+    expect(formatDay('2026-11-02T16:05:00Z')).toBe('03 Nov 2026');
+  });
+
+  it('keeps the em dash for missing or invalid input', () => {
+    expect(formatDay(null)).toBe('—');
+    expect(formatDay('')).toBe('—');
+    expect(formatDay('not a date')).toBe('—');
   });
 });
