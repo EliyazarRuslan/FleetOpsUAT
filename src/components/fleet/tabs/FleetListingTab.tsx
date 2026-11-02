@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, type ComponentProps } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import SaveBar from '@/components/ui/SaveBar';
@@ -84,6 +84,63 @@ interface FleetListingTabProps {
   viewsTableId?: string;
 }
 
+async function fetchFleet(queryString: string): Promise<FleetResponse> {
+  const res = await fetch(`/api/fleet?${queryString}`);
+  if (!res.ok) throw new Error('Failed');
+  return res.json();
+}
+
+async function patchFleetRow(id: string, fields: Record<string, unknown>): Promise<void> {
+  const res = await fetch('/api/fleet', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...fields }) });
+  if (!res.ok) throw new Error('Save failed');
+}
+
+function applyFleetOptimistic(old: unknown, id: string, field: string, value: unknown): unknown {
+  const data = old as FleetResponse | undefined;
+  if (!data) return old;
+  return { ...data, data: data.data.map((v) => v.id === id ? { ...v, [field]: value } : v) };
+}
+
+type FleetDesktopTableProps = ComponentProps<typeof FleetDesktopTable>;
+
+interface FleetListingResultsProps extends Omit<FleetDesktopTableProps, 'vehicles'> {
+  isLoading: boolean;
+  isError: boolean;
+  vehicles: FleetDesktopTableProps['vehicles'];
+  page: number;
+  meta: { total: number; totalPages: number };
+  pageSize: number;
+  onPage: ComponentProps<typeof TablePager>['onPage'];
+}
+
+function FleetListingResults({ isLoading, isError, vehicles, page, meta, pageSize, onPage, ...table }: FleetListingResultsProps) {
+  if (isLoading) return <div className="flex items-center justify-center py-16"><Spinner size="sm" /></div>;
+  if (isError) return <div className="px-4 py-8"><EmptyState tone="error" title="Failed to load fleet" /></div>;
+  if (vehicles.length === 0) return <div className="px-4 py-8"><EmptyState title="No vehicles match" description="Adjust filters." /></div>;
+  return (
+    <>
+      <FleetDesktopTable vehicles={vehicles} {...table} />
+
+      <FleetMobileCards
+        vehicles={vehicles}
+        expandedId={table.expandedId}
+        onExpand={table.onExpand}
+        handleSave={table.handleSave}
+        canEdit={table.canEdit}
+        dispatchMode={table.dispatchMode}
+      />
+
+      <TablePager
+        page={page}
+        pageCount={meta.totalPages}
+        pageSize={pageSize}
+        total={meta.total}
+        onPage={onPage}
+      />
+    </>
+  );
+}
+
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter/pagination/edit slices are independent (search triggers refetch, edit is local row state)
 export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet', initialSearch = '', viewsTableId }: FleetListingTabProps = {}) {
   // TODO: refactor to useReducer (6 useState — related filter/pagination state)
@@ -150,24 +207,13 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
 
   const { data, isLoading, isError, refetch } = useQuery<FleetResponse>({
     queryKey: listKey,
-    queryFn: async () => {
-      const res = await fetch(`/api/fleet?${queryString}`);
-      if (!res.ok) throw new Error('Failed');
-      return res.json();
-    },
+    queryFn: () => fetchFleet(queryString),
   });
 
   const { stage: handleSave, save, discard, isDirty, count, saving, error } = useStagedEdits({
     queryKey: ['fleet-listing'],
-    patchRow: async (id, fields) => {
-      const res = await fetch('/api/fleet', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...fields }) });
-      if (!res.ok) throw new Error('Save failed');
-    },
-    applyOptimistic: (old, id, field, value) => {
-      const data = old as FleetResponse | undefined;
-      if (!data) return old;
-      return { ...data, data: data.data.map((v) => v.id === id ? { ...v, [field]: value } : v) };
-    },
+    patchRow: patchFleetRow,
+    applyOptimistic: applyFleetOptimistic,
   });
 
   useUnsavedGuard(isDirty);
@@ -184,6 +230,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
 
   const vehicles = data?.data ?? [];
   const meta = data?.meta ?? { total: 0, page: 1, limit: 100, totalPages: 0 };
+  const shownViews = viewsTableId ? views : undefined;
 
   return (
     <>
@@ -202,7 +249,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
         onCreate={() => setShowCreate(true)}
         total={meta.total}
         saving={saving}
-        views={viewsTableId ? views : undefined}
+        views={shownViews}
       />
 
       <CreateVehicleModal
@@ -214,45 +261,24 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
         onCreated={() => { void refetch(); }}
       />
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-16"><Spinner size="sm" /></div>
-      ) : isError ? (
-        <div className="px-4 py-8"><EmptyState tone="error" title="Failed to load fleet" /></div>
-      ) : vehicles.length === 0 ? (
-        <div className="px-4 py-8"><EmptyState title="No vehicles match" description="Adjust filters." /></div>
-      ) : (
-        <>
-          <FleetDesktopTable
-            vehicles={vehicles}
-            expandedId={expandedId}
-            onExpand={setExpandedId}
-            handleSave={handleSave}
-            canEdit={canEdit}
-            dispatchMode={dispatchMode}
-            sortKey={sortKey}
-            sortDir={sortDir}
-            onSort={handleSort}
-            views={viewsTableId ? views : undefined}
-          />
-
-          <FleetMobileCards
-            vehicles={vehicles}
-            expandedId={expandedId}
-            onExpand={setExpandedId}
-            handleSave={handleSave}
-            canEdit={canEdit}
-            dispatchMode={dispatchMode}
-          />
-
-          <TablePager
-            page={page}
-            pageCount={meta.totalPages}
-            pageSize={limit}
-            total={meta.total}
-            onPage={setPage}
-          />
-        </>
-      )}
+      <FleetListingResults
+        isLoading={isLoading}
+        isError={isError}
+        vehicles={vehicles}
+        expandedId={expandedId}
+        onExpand={setExpandedId}
+        handleSave={handleSave}
+        canEdit={canEdit}
+        dispatchMode={dispatchMode}
+        sortKey={sortKey}
+        sortDir={sortDir}
+        onSort={handleSort}
+        views={shownViews}
+        page={page}
+        meta={meta}
+        pageSize={limit}
+        onPage={setPage}
+      />
     </>
   );
 }

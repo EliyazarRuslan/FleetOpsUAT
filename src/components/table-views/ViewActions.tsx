@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { MAX_VIEW_NAME, MAX_VIEWS, viewNameProblem } from '@/lib/tableViews/schema';
 import type { UseTableViewsResult } from '@/hooks/useTableViews';
+import type { NamedView } from '@/lib/tableViews/schema';
 
 interface ViewActionsProps {
   views: UseTableViewsResult;
@@ -13,27 +14,95 @@ interface ViewActionsProps {
   onRequestReset: () => void;
 }
 
+interface SaveAsFormProps {
+  views: UseTableViewsResult;
+  inputId: string;
+  canWrite: boolean;
+  name: string;
+  setName: (name: string) => void;
+}
+
+function SaveAsForm({ views, inputId, canWrite, name, setName }: SaveAsFormProps) {
+  const atLimit = views.views.length >= MAX_VIEWS;
+  const problem = name ? viewNameProblem(name, views.views) : null;
+  const saveAs = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || problem) return;
+    if (await views.saveAsNew(name)) setName('');
+  };
+  return (
+    <form onSubmit={saveAs} className="space-y-2">
+      <Input
+        label="Save as new view"
+        id={inputId}
+        inputSize="md"
+        value={name}
+        maxLength={MAX_VIEW_NAME}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="View name"
+        error={problem ?? undefined}
+        hint={atLimit ? `You can keep up to ${MAX_VIEWS} saved views. Delete one first.` : undefined}
+        disabled={!canWrite || atLimit}
+      />
+      <Button type="submit" variant="secondary" size="sm" disabled={!canWrite || atLimit || !name.trim() || !!problem}>
+        Save as new view
+      </Button>
+    </form>
+  );
+}
+
+interface ActiveViewManageProps {
+  views: UseTableViewsResult;
+  active: NamedView;
+  inputId: string;
+  canWrite: boolean;
+  renameTo: string | null;
+  setRenameTo: (name: string | null) => void;
+  onRequestDelete: () => void;
+}
+
+function ActiveViewManage({ views, active, inputId, canWrite, renameTo, setRenameTo, onRequestDelete }: ActiveViewManageProps) {
+  if (renameTo === null) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button variant="ghost" size="sm" disabled={!canWrite} onClick={() => setRenameTo(active.name)}>Rename</Button>
+        <Button variant="danger" size="sm" disabled={!canWrite} onClick={onRequestDelete}>Delete</Button>
+      </div>
+    );
+  }
+  const problem = viewNameProblem(renameTo, views.views, active.id);
+  const rename = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (problem) return;
+    if (await views.renameView(active.id, renameTo)) setRenameTo(null);
+  };
+  return (
+    <form onSubmit={rename} className="space-y-2">
+      <Input
+        label="New name"
+        id={inputId}
+        inputSize="md"
+        value={renameTo}
+        maxLength={MAX_VIEW_NAME}
+        onChange={(e) => setRenameTo(e.target.value)}
+        error={problem ?? undefined}
+      />
+      <div className="flex gap-2">
+        <Button type="submit" variant="secondary" size="sm" disabled={!canWrite || !!problem}>Save name</Button>
+        <Button variant="ghost" size="sm" onClick={() => setRenameTo(null)}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
 /** Explicit persistence: Update, Save as new, Rename, Delete, Discard, Reset. Never auto-saves. */
 export default function ViewActions({ views, onRequestDelete, onRequestReset }: ViewActionsProps) {
   const baseId = useId();
+  // Drafts live here so they survive the active view briefly disappearing.
   const [newName, setNewName] = useState('');
   const [renameTo, setRenameTo] = useState<string | null>(null);
   const canWrite = views.status === 'ready' && !views.saving;
   const active = views.activeView;
-  const atLimit = views.views.length >= MAX_VIEWS;
-  const newProblem = newName ? viewNameProblem(newName, views.views) : null;
-  const renameProblem = renameTo !== null && active ? viewNameProblem(renameTo, views.views, active.id) : null;
-
-  const saveAs = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newName.trim() || newProblem) return;
-    if (await views.saveAsNew(newName)) setNewName('');
-  };
-  const rename = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!active || renameTo === null || renameProblem) return;
-    if (await views.renameView(active.id, renameTo)) setRenameTo(null);
-  };
 
   return (
     <div className="space-y-4">
@@ -49,47 +118,18 @@ export default function ViewActions({ views, onRequestDelete, onRequestReset }: 
         <Button variant="ghost" size="sm" disabled={views.saving} onClick={onRequestReset}>Reset to Standard</Button>
       </div>
 
-      <form onSubmit={saveAs} className="space-y-2">
-        <Input
-          label="Save as new view"
-          id={`${baseId}-new`}
-          inputSize="md"
-          value={newName}
-          maxLength={MAX_VIEW_NAME}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="View name"
-          error={newProblem ?? undefined}
-          hint={atLimit ? `You can keep up to ${MAX_VIEWS} saved views. Delete one first.` : undefined}
-          disabled={!canWrite || atLimit}
-        />
-        <Button type="submit" variant="secondary" size="sm" disabled={!canWrite || atLimit || !newName.trim() || !!newProblem}>
-          Save as new view
-        </Button>
-      </form>
+      <SaveAsForm views={views} inputId={`${baseId}-new`} canWrite={canWrite} name={newName} setName={setNewName} />
 
       {active && (
-        renameTo === null ? (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" size="sm" disabled={!canWrite} onClick={() => setRenameTo(active.name)}>Rename</Button>
-            <Button variant="danger" size="sm" disabled={!canWrite} onClick={onRequestDelete}>Delete</Button>
-          </div>
-        ) : (
-          <form onSubmit={rename} className="space-y-2">
-            <Input
-              label="New name"
-              id={`${baseId}-rename`}
-              inputSize="md"
-              value={renameTo}
-              maxLength={MAX_VIEW_NAME}
-              onChange={(e) => setRenameTo(e.target.value)}
-              error={renameProblem ?? undefined}
-            />
-            <div className="flex gap-2">
-              <Button type="submit" variant="secondary" size="sm" disabled={!canWrite || !!renameProblem}>Save name</Button>
-              <Button variant="ghost" size="sm" onClick={() => setRenameTo(null)}>Cancel</Button>
-            </div>
-          </form>
-        )
+        <ActiveViewManage
+          views={views}
+          active={active}
+          inputId={`${baseId}-rename`}
+          canWrite={canWrite}
+          renameTo={renameTo}
+          setRenameTo={setRenameTo}
+          onRequestDelete={onRequestDelete}
+        />
       )}
     </div>
   );

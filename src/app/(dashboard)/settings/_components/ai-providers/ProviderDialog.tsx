@@ -27,6 +27,41 @@ interface ProviderDialogProps {
 const INPUT_CLASS =
   'dashboard-control interactive h-9 w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
 
+type Failure = { message: string; test: ProbeResultView | null };
+
+interface FormRulesInput {
+  provider: AiProviderView | null;
+  type: AiProviderType;
+  name: string;
+  endpoint: string;
+  apiKey: string;
+  modelId: string;
+  saving: boolean;
+}
+
+/** Which fields are required right now, and whether the form may submit. */
+function formRules({ provider, type, name, endpoint, apiKey, modelId, saving }: FormRulesInput) {
+  // Client-side hint only; the server enforces the same rule on the normalised endpoint.
+  const effectiveEndpoint = endpoint.trim().replace(/\/+$/, '') || (type === 'openai_compatible' ? '' : DEFAULT_ENDPOINT_HINT[type]);
+  const connectionChanged = provider !== null && (type !== provider.type || effectiveEndpoint !== provider.endpoint);
+  const keyRequired = provider === null || connectionChanged;
+  const endpointRequired = type === 'openai_compatible';
+  const canSubmit =
+    !saving && name.trim() !== '' && modelId.trim() !== '' && (!keyRequired || apiKey.trim() !== '') && (!endpointRequired || endpoint.trim() !== '');
+  let keyHelp = 'Leave blank to keep the saved key.';
+  if (keyRequired) keyHelp = connectionChanged ? 'Endpoint changed, re-enter the API key.' : 'Stored encrypted; it is never shown again.';
+  return { connectionChanged, keyRequired, endpointRequired, canSubmit, keyHelp };
+}
+
+function FailurePanel({ failure }: { failure: Failure }) {
+  return (
+    <div className="space-y-2" aria-live="polite">
+      <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{failure.message}</p>
+      {failure.test && <ProbeResultPanel test={failure.test} />}
+    </div>
+  );
+}
+
 /**
  * Add/Edit dialog. "Test and save" runs the live synthetic probe on the
  * server; nothing is stored unless it passes. The key lives only in this
@@ -41,16 +76,11 @@ export default function ProviderDialog({ provider, allowedHosts, onClose, onSave
   const [modelId, setModelId] = useState(provider?.modelId ?? '');
   const [displayAlias, setDisplayAlias] = useState(provider?.displayAlias ?? '');
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<{ message: string; test: ProbeResultView | null } | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
 
   const editing = provider !== null;
-  // Client-side hint only; the server enforces the same rule on the normalised endpoint.
-  const effectiveEndpoint = endpoint.trim().replace(/\/+$/, '') || (type === 'openai_compatible' ? '' : DEFAULT_ENDPOINT_HINT[type]);
-  const connectionChanged = editing && (type !== provider.type || effectiveEndpoint !== provider.endpoint);
-  const keyRequired = !editing || connectionChanged;
-  const endpointRequired = type === 'openai_compatible';
-  const canSubmit =
-    !saving && name.trim() !== '' && modelId.trim() !== '' && (!keyRequired || apiKey.trim() !== '') && (!endpointRequired || endpoint.trim() !== '');
+  const { connectionChanged, keyRequired, endpointRequired, canSubmit, keyHelp } =
+    formRules({ provider, type, name, endpoint, apiKey, modelId, saving });
 
   const close = () => {
     setApiKey('');
@@ -80,9 +110,6 @@ export default function ProviderDialog({ provider, allowedHosts, onClose, onSave
 
   const titleId = `${ids}-title`;
   const formId = `${ids}-form`;
-  const keyHelp = keyRequired
-    ? connectionChanged ? 'Endpoint changed, re-enter the API key.' : 'Stored encrypted; it is never shown again.'
-    : 'Leave blank to keep the saved key.';
 
   return (
     <Dialog
@@ -155,12 +182,7 @@ export default function ProviderDialog({ provider, allowedHosts, onClose, onSave
           <input id={`${ids}-alias`} className={INPUT_CLASS} value={displayAlias} maxLength={100} onChange={(e) => setDisplayAlias(e.target.value)} />
         </Field>
 
-        {failure && (
-          <div className="space-y-2" aria-live="polite">
-            <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{failure.message}</p>
-            {failure.test && <ProbeResultPanel test={failure.test} />}
-          </div>
-        )}
+        {failure && <FailurePanel failure={failure} />}
       </form>
     </Dialog>
   );

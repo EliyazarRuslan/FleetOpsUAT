@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Suspense, useState } from 'react';
+import { Suspense, useState, type ComponentProps } from 'react';
 import { useSearchParams } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
@@ -28,6 +28,64 @@ function readCodeParam(raw: string | null): string | null {
   return code || null;
 }
 
+const CUSTOMERS_LIMIT = 100;
+
+async function fetchCustomers(search: string, page: number): Promise<CustomersResponse> {
+  const params = new URLSearchParams({ page: String(page), limit: String(CUSTOMERS_LIMIT) });
+  if (search) params.set('q', search);
+  const res = await fetch(`/api/customers?${params}`);
+  if (!res.ok) throw new Error('Failed');
+  return res.json();
+}
+
+function findByCode(customers: Customer[], code: string): Customer | undefined {
+  const wanted = code.toUpperCase();
+  return customers.find((c) => c.code?.trim().toUpperCase() === wanted);
+}
+
+interface CustomersResultsProps {
+  isError: boolean;
+  initialLoad: boolean;
+  customers: Customer[];
+  search: string;
+  page: number;
+  meta: CustomersMeta;
+  onPage: ComponentProps<typeof CustomersPager>['onPage'];
+  onRetry: () => void;
+  expansion: { expandedId: string | null; expandedCode: string | null; onToggle: (c: Customer) => void };
+}
+
+function CustomersResults({ isError, initialLoad, customers, search, page, meta, onPage, onRetry, expansion }: CustomersResultsProps) {
+  if (isError) {
+    return (
+      <EmptyState
+        bare
+        tone="error"
+        title="Couldn't load customers"
+        description="The customers service returned an error. Check your connection and try again."
+        action={<Button variant="secondary" onClick={onRetry}>Retry</Button>}
+      />
+    );
+  }
+  if (initialLoad) return <CustomersSkeleton />;
+  if (customers.length === 0) {
+    return (
+      <EmptyState
+        bare
+        title="No customers match your filters"
+        description={search ? 'Try clearing the search or using a shorter query.' : 'No customers are registered yet.'}
+      />
+    );
+  }
+  return (
+    <>
+      <CustomerCardList customers={customers} {...expansion} />
+      <CustomersTable customers={customers} {...expansion} />
+      <CustomersPager page={page} limit={CUSTOMERS_LIMIT} meta={meta} onPage={onPage} />
+    </>
+  );
+}
+
 function CustomersPageInner() {
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
   const searchParams = useSearchParams();
@@ -48,23 +106,15 @@ function CustomersPageInner() {
       setPendingCode(codeParam);
     }
   }
-  const limit = 100;
-
   const { data, isLoading, isError, refetch } = useQuery<CustomersResponse>({
     queryKey: ['customers', search, page],
-    queryFn: async () => {
-      const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-      if (search) params.set('q', search);
-      const res = await fetch(`/api/customers?${params}`);
-      if (!res.ok) throw new Error('Failed');
-      return res.json();
-    },
+    queryFn: () => fetchCustomers(search, page),
   });
 
   const customers = data?.data ?? [];
   if (pendingCode && data) {
     setPendingCode(null);
-    const match = customers.find((c) => c.code?.trim().toUpperCase() === pendingCode.toUpperCase());
+    const match = findByCode(customers, pendingCode);
     if (match) {
       setExpandedId(match.id);
       setExpandedCode(match.code);
@@ -107,29 +157,17 @@ function CustomersPageInner() {
           <span className="text-xs text-neutral-400 whitespace-nowrap sm:ml-auto">{totalLabel} customers</span>
         </div>
 
-        {isError ? (
-          <EmptyState
-            bare
-            tone="error"
-            title="Couldn't load customers"
-            description="The customers service returned an error. Check your connection and try again."
-            action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
-          />
-        ) : initialLoad ? (
-          <CustomersSkeleton />
-        ) : customers.length === 0 ? (
-          <EmptyState
-            bare
-            title="No customers match your filters"
-            description={search ? 'Try clearing the search or using a shorter query.' : 'No customers are registered yet.'}
-          />
-        ) : (
-          <>
-            <CustomerCardList customers={customers} {...expansion} />
-            <CustomersTable customers={customers} {...expansion} />
-            <CustomersPager page={page} limit={limit} meta={meta} onPage={setPage} />
-          </>
-        )}
+        <CustomersResults
+          isError={isError}
+          initialLoad={initialLoad}
+          customers={customers}
+          search={search}
+          page={page}
+          meta={meta}
+          onPage={setPage}
+          onRetry={() => refetch()}
+          expansion={expansion}
+        />
       </div>
     </div>
   );
