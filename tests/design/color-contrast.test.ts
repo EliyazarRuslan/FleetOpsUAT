@@ -311,6 +311,17 @@ describe('dark mode tokens (src/app/dark.css)', () => {
       expect(hexContrast(dark, darkToken('--color-surface-raised')), `slot ${i + 1}`).toBeGreaterThanOrEqual(3);
     });
   });
+  it('warning Button pressed state keeps its label ≥4.5:1 in both themes', () => {
+    const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
+    const pct = Number(button.match(/active:bg-\[color-mix\(in_srgb,var\(--status-warning-bg\)_(\d+)%,var\(--color-gb-gold\)\)\]/)?.[1]);
+    expect(pct).toBeGreaterThanOrEqual(75);
+    const mix = (a: string, b: string, p: number) => '#' + [1, 3, 5]
+      .map((i) => Math.round(p * parseInt(a.slice(i, i + 2), 16) + (1 - p) * parseInt(b.slice(i, i + 2), 16)).toString(16).padStart(2, '0'))
+      .join('');
+    const gold = token('--color-gb-gold');
+    expect(hexContrast(token('--status-warning-fg'), mix(token('--status-warning-bg'), gold, pct / 100))).toBeGreaterThanOrEqual(4.5);
+    expect(hexContrast(darkToken('--status-warning-fg'), mix(darkToken('--status-warning-bg'), gold, pct / 100))).toBeGreaterThanOrEqual(4.5);
+  });
   it('popovers sit visibly above cards', () => {
     expect(token('--color-surface-overlay')).toBe('#FFFFFF');
     expect(luminance(darkToken('--color-surface-overlay'))).toBeGreaterThan(luminance(darkToken('--color-surface-raised')));

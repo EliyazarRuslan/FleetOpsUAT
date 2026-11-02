@@ -99,7 +99,7 @@ const variantClasses: Record<CanonicalVariant, string> = {
   warning: cn(
     'border border-[color-mix(in_srgb,var(--color-gb-gold)_50%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,var(--color-surface-raised))] text-[var(--status-warning-fg)]',
     'hover:border-[color-mix(in_srgb,var(--color-gb-gold)_70%,var(--color-surface-raised))] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
-    'active:border-[var(--color-gb-gold)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_60%,var(--color-gb-gold))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
+    'active:border-[var(--color-gb-gold)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_78%,var(--color-gb-gold))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
     'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Ghost is command-styled text without the resting background/border — on
