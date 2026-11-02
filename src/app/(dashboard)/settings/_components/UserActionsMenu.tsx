@@ -121,7 +121,7 @@ export default function UserActionsMenu({
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={ariaLabel}
-          className="flex size-7 items-center justify-center rounded-md border border-neutral-200 text-neutral-500 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="flex size-7 items-center justify-center rounded-md border border-neutral-200 text-neutral-500 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <svg className="size-4" fill="currentColor" viewBox="0 0 20 20" aria-hidden>
             <circle cx="10" cy="4" r="1.5" />
@@ -149,7 +149,7 @@ export default function UserActionsMenu({
               type="button"
               role="menuitem"
               onClick={() => runAndClose(onResetPassword)}
-              className="block w-full px-3 py-2 text-left text-sm text-neutral-600 hover:bg-neutral-50 hover:text-charcoal focus-visible:bg-neutral-50 focus-visible:outline-none"
+              className="block w-full px-3 py-2 text-left text-sm text-neutral-600 hover:bg-neutral-50 hover:text-ink focus-visible:bg-neutral-50 focus-visible:outline-none"
             >
               Reset password
             </button>
@@ -163,7 +163,7 @@ export default function UserActionsMenu({
                 'block w-full px-3 py-2 text-left text-sm focus-visible:outline-none',
                 changeStatusDisabled
                   ? 'cursor-not-allowed text-neutral-300'
-                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-charcoal focus-visible:bg-neutral-50',
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-ink focus-visible:bg-neutral-50',
               )}
             >
               {changeStatusLabel}

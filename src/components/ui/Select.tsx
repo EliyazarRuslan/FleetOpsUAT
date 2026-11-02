@@ -68,8 +68,8 @@ function triggerStateClass(open: boolean, error: string | undefined): string {
 }
 
 function optionStateClass(selected: boolean, active: boolean): string {
-  if (selected) return 'bg-[var(--color-primary-50)] font-semibold text-charcoal';
-  if (active) return 'bg-[var(--color-muted-bg)] text-neutral-800';
+  if (selected) return 'bg-[var(--color-primary-50)] font-semibold text-ink';
+  if (active) return 'bg-[var(--color-muted-bg)] text-ink';
   return 'text-neutral-700';
 }
 
@@ -316,7 +316,7 @@ export default function Select({
           sizeClasses[selectSize],
         )}
       >
-        <span className={cn('truncate', selectedLabel ? 'text-neutral-900' : 'text-neutral-400')}>
+        <span className={cn('truncate', selectedLabel ? 'text-ink' : 'text-neutral-400')}>
           {selectedLabel || placeholder || 'Select…'}
         </span>
         <svg

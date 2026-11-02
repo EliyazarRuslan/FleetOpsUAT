@@ -23,7 +23,7 @@ export function PoolAssignCell({ v, assignVehicle, isAssigning, onAssign, canEdi
           type="button"
           onClick={() => onAssign(v.id)}
           disabled={!canEdit('replacementFor') || !canAssign}
-          className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
+          className="size-5 rounded border-2 border-neutral-300 hover:border-ink hover:bg-charcoal/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
           title={!canAssign ? NO_ACTION_TITLE : canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
         >
           {isAssigning ? (
@@ -54,7 +54,7 @@ export function PoolStatusSelect({ v, canEdit, onSave }: PoolStatusSelectProps) 
       disabled={!canEdit('status')}
       title={canEdit('status') ? undefined : NO_EDIT_TITLE}
       onChange={(e) => onSave(v.id, 'status', e.target.value)}
-      className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${poolStatusPill(v.status)} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
+      className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-1 ${poolStatusPill(v.status)} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
     >
       {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
     </select>

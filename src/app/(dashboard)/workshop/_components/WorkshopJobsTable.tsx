@@ -46,7 +46,7 @@ function JobRow({ job: j, actions }: { job: WorkshopJob; actions: JobRowActions 
         <button
           type="button"
           title={`Show all jobs for ${j.vehicle.vehicleNumber}`}
-          className="interactive cursor-pointer rounded font-semibold text-charcoal hover:text-amber-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          className="interactive cursor-pointer rounded font-semibold text-ink hover:text-amber-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           onClick={() => actions.onSearchVehicle(j.vehicle.vehicleNumber)}
         >
           {j.vehicle.vehicleNumber}

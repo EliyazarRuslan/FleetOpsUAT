@@ -181,7 +181,7 @@ export default function AnalyticsPage() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="label-eyebrow">Activity</p>
-            <h2 className="mt-1 text-lg font-semibold text-charcoal">Jobs created · last 30 days</h2>
+            <h2 className="mt-1 text-lg font-semibold text-ink">Jobs created · last 30 days</h2>
           </div>
           {!hasRealTrend && (
             <StatusBadge size="sm">Projection</StatusBadge>
@@ -196,7 +196,7 @@ export default function AnalyticsPage() {
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="card p-6">
           <p className="label-eyebrow">Pipeline</p>
-          <h2 className="mt-1 text-lg font-semibold text-charcoal">Jobs by status</h2>
+          <h2 className="mt-1 text-lg font-semibold text-ink">Jobs by status</h2>
           <div className="mt-5">
             <Donut items={analytics.jobsByStatus.map((j) => ({ label: j.status, count: j.count }))} />
           </div>
@@ -205,7 +205,7 @@ export default function AnalyticsPage() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="label-eyebrow">Demand</p>
-              <h2 className="mt-1 text-lg font-semibold text-charcoal">Jobs by day & hour</h2>
+              <h2 className="mt-1 text-lg font-semibold text-ink">Jobs by day & hour</h2>
             </div>
             {!hasRealHeat && (
               <StatusBadge size="sm">Projection</StatusBadge>
@@ -221,7 +221,7 @@ export default function AnalyticsPage() {
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="card p-6">
           <p className="label-eyebrow">Fleet</p>
-          <h2 className="mt-1 text-lg font-semibold text-charcoal">Vehicles by type</h2>
+          <h2 className="mt-1 text-lg font-semibold text-ink">Vehicles by type</h2>
           <div className="mt-5">
             <BarList items={analytics.vehiclesByType.map((v) => ({ label: v.type, count: v.count }))} />
           </div>
@@ -229,7 +229,7 @@ export default function AnalyticsPage() {
 
         <div className="card p-6">
           <p className="label-eyebrow">Operations</p>
-          <h2 className="mt-1 text-lg font-semibold text-charcoal">Jobs by type</h2>
+          <h2 className="mt-1 text-lg font-semibold text-ink">Jobs by type</h2>
           <div className="mt-5">
             <BarList items={analytics.jobsByType.map((j) => ({ label: j.type, count: j.count }))} />
           </div>
@@ -237,7 +237,7 @@ export default function AnalyticsPage() {
 
         <div className="card p-6">
           <p className="label-eyebrow">Fleet Health</p>
-          <h2 className="mt-1 text-lg font-semibold text-charcoal">Vehicle status distribution</h2>
+          <h2 className="mt-1 text-lg font-semibold text-ink">Vehicle status distribution</h2>
           <div className="mt-5">
             <BarList
               items={analytics.statusBreakdown.map((s) => ({ label: s.code, count: s.count }))}
@@ -249,7 +249,7 @@ export default function AnalyticsPage() {
         {analytics.servicingOverdue.length > 0 && (
           <div className="card p-6">
             <p className="label-eyebrow">Servicing</p>
-            <h2 className="mt-1 text-lg font-semibold text-charcoal">Servicing alert levels</h2>
+            <h2 className="mt-1 text-lg font-semibold text-ink">Servicing alert levels</h2>
             <div className="mt-5">
               <BarList
                 items={analytics.servicingOverdue.map((s) => ({ label: String(s.level), count: s.count }))}

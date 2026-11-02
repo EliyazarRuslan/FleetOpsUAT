@@ -145,7 +145,7 @@ export default function StatusMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel ?? 'Change status'}
-        className="inline-flex items-center gap-1 rounded-full hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="inline-flex items-center gap-1 rounded-full hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         {trigger}
         <svg className="size-3 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -190,9 +190,9 @@ export default function StatusMenu({
                 className={cn(
                   'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                   selected
-                    ? 'bg-[var(--color-primary-50)] font-semibold text-charcoal'
+                    ? 'bg-[var(--color-primary-50)] font-semibold text-ink'
                     : active
-                      ? 'bg-[var(--color-muted-bg)] text-neutral-800'
+                      ? 'bg-[var(--color-muted-bg)] text-ink'
                       : 'text-neutral-600',
                 )}
               >

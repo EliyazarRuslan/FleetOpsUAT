@@ -50,7 +50,7 @@ export function PanelCaption({ id, title, note, tone = 'light' }: {
   tone?: 'light' | 'dark';
 }) {
   return (
-    <p id={id} className={`text-xs font-semibold ${tone === 'dark' ? 'text-white' : 'text-charcoal'}`}>
+    <p id={id} className={`text-xs font-semibold ${tone === 'dark' ? 'text-white' : 'text-ink'}`}>
       {title}
       {note && <span className={`ml-1 font-normal ${tone === 'dark' ? 'text-white/50' : 'text-neutral-400'}`}> · {note}</span>}
     </p>

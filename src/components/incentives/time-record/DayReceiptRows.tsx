@@ -77,7 +77,7 @@ export function LineAmount({ line }: { line: LedgerLine }) {
   return (
     <span className="inline-flex flex-col items-end leading-tight">
       <span className="text-3xs text-neutral-400 line-through tabular-nums">{fmtMoney(line.amount)}</span>
-      <span className="font-semibold text-charcoal tabular-nums">{fmtMoney(remaining)}</span>
+      <span className="font-semibold text-ink tabular-nums">{fmtMoney(remaining)}</span>
     </span>
   );
 }
@@ -144,7 +144,7 @@ export function IncentiveLineRow({ line, canEdit, onDeduct }: { line: Exclude<Le
       </td>
       <td className={TD}><CategoryTag category={line.category} /></td>
       <td className={TD} colSpan={7}>
-        <span className="font-medium text-charcoal">{lineLabel(line)}</span>
+        <span className="font-medium text-ink">{lineLabel(line)}</span>
         {line.evidence.note && <span className="ml-2 text-xs text-neutral-500">{line.evidence.note}</span>}
         {line.evidence.jobRefs.map((ref) => (
           <span key={ref} className="ml-1 rounded-sm bg-neutral-100 px-1.5 py-px font-mono text-3xs text-neutral-500">{ref}</span>

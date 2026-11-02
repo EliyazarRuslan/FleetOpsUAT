@@ -98,19 +98,19 @@ export function MapLayers({ layers, sortedBands, incidents, cameras, fleetMarker
             <dl className="m-0 space-y-0.5 text-xs">
               <div>
                 <dt className="inline text-neutral-400">CCR/SRT </dt>
-                <dd className="inline m-0 font-bold text-charcoal">{m.userName || '—'}</dd>
+                <dd className="inline m-0 font-bold text-ink">{m.userName || '—'}</dd>
               </div>
               <div>
                 <dt className="inline text-neutral-400">Vehicle </dt>
-                <dd className="inline m-0 font-semibold text-charcoal">{m.vehicle || '—'}</dd>
+                <dd className="inline m-0 font-semibold text-ink">{m.vehicle || '—'}</dd>
               </div>
               <div>
                 <dt className="inline text-neutral-400">Model </dt>
-                <dd className="inline m-0 text-charcoal">{m.vehicleModel || '—'}</dd>
+                <dd className="inline m-0 text-ink">{m.vehicleModel || '—'}</dd>
               </div>
               <div>
                 <dt className="inline text-neutral-400">Job </dt>
-                <dd className="inline m-0 font-mono text-charcoal">{m.jobNumber || '—'}</dd>
+                <dd className="inline m-0 font-mono text-ink">{m.jobNumber || '—'}</dd>
               </div>
               <p className="m-0 pt-0.5 text-neutral-400">
                 {m.ageMin === 0 ? 'just now' : `${m.ageMin} min ago`}

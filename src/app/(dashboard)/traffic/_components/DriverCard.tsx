@@ -26,7 +26,7 @@ function DriverJobRow({ job: j, onStatusChange }: DriverJobRowProps) {
   return (
     <div className="flex items-center gap-2 rounded-lg bg-neutral-50 px-3 py-2">
       <span className="text-xs font-medium text-neutral-500 w-12">{j.time}</span>
-      <span className="text-xs font-medium text-charcoal truncate flex-1">{j.vehicle}</span>
+      <span className="text-xs font-medium text-ink truncate flex-1">{j.vehicle}</span>
       {j.driverType && (
         <StatusBadge status={j.driverType} size="sm" />
       )}
@@ -63,7 +63,7 @@ export default function DriverCard({ driver, onStatusChange }: DriverCardProps) 
             {driver.name.charAt(0)}
           </div>
           <div>
-            <p className="font-semibold text-charcoal">{driver.name}</p>
+            <p className="font-semibold text-ink">{driver.name}</p>
             <p className="text-xs text-neutral-500">
               {driver.totalJobs} jobs • {completionPct}% done
               {driver.incentiveEarned > 0 && <span className="ml-1 text-emerald-600 font-medium">${driver.incentiveEarned}</span>}

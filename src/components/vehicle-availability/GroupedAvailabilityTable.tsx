@@ -301,7 +301,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                 <button
                   type="button"
                   onClick={() => handleSort('vehicleNo')}
-                  className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${sort?.field === 'vehicleNo' ? 'text-charcoal' : ''}`}
+                  className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-ink ${sort?.field === 'vehicleNo' ? 'text-ink' : ''}`}
                   title="Sort by Vehicle"
                 >
                   Vehicle
@@ -320,7 +320,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                     <button
                       type="button"
                       onClick={() => handleSort(c.sortField!)}
-                      className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${sort?.field === c.sortField ? 'text-charcoal' : ''}`}
+                      className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-ink ${sort?.field === c.sortField ? 'text-ink' : ''}`}
                       title={`Sort by ${c.label}`}
                     >
                       {c.label}
@@ -381,7 +381,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                                 </svg>
                               )}
-                              <span className="truncate font-bold text-charcoal">{r.vehicleNo}</span>
+                              <span className="truncate font-bold text-ink">{r.vehicleNo}</span>
                             </span>
                             {r.colour?.trim() && (
                               <span className={`block truncate text-2xs text-neutral-400 ${expandable ? 'pl-[18px]' : ''}`}>
@@ -443,7 +443,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                         className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-amber-50/40' : ''}`}
                       >
                         <span className="flex items-center gap-2">
-                          <span className="font-bold text-charcoal">{r.vehicleNo}</span>
+                          <span className="font-bold text-ink">{r.vehicleNo}</span>
                           {r.status?.trim() && (
                             <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
                               {r.status}

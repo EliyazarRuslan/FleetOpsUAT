@@ -165,7 +165,7 @@ export default function AreaTrend({
         {keys.map((k) => (
           <li key={k.key} className="flex items-center gap-1.5 text-xs text-neutral-500">
             <CspSpan className="inline-block size-2.5 rounded-sm" style={{ background: k.color }} />
-            <span className="font-medium text-charcoal">{k.label}</span>
+            <span className="font-medium text-ink">{k.label}</span>
             {hover !== null && <span className="tabular-nums text-neutral-400">{readValue(series[hover].values[k.key] ?? 0)}</span>}
           </li>
         ))}

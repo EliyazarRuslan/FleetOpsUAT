@@ -92,7 +92,7 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
           onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
-          className="min-w-0 flex-1 bg-transparent text-charcoal placeholder:text-neutral-500 focus:outline-none"
+          className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-neutral-500 focus:outline-none"
         />
         <kbd className="hidden rounded-sm border border-warm-border px-1.5 text-3xs text-neutral-500 sm:inline">⌘K</kbd>
       </label>
@@ -107,7 +107,7 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
               aria-selected={index === activeIndex}
               onMouseDown={(event) => { event.preventDefault(); go(item.href); }}
               onMouseEnter={() => setActiveIndex(index)}
-              className="cursor-pointer px-3 py-2 text-sm text-charcoal aria-selected:bg-[var(--color-primary-50)] aria-selected:text-[var(--color-primary-accessible)]"
+              className="cursor-pointer px-3 py-2 text-sm text-ink aria-selected:bg-[var(--color-primary-50)] aria-selected:text-[var(--color-primary-accessible)]"
             >
               {item.label}
             </li>

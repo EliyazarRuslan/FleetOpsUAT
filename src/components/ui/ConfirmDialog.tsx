@@ -69,7 +69,7 @@ export default function ConfirmDialog({
             {variantIcons[variant]}
           </div>
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-neutral-900">{title}</h3>
+            <h3 className="text-base font-semibold text-ink">{title}</h3>
             {description && (
               <p className="mt-1.5 text-sm text-neutral-500 leading-relaxed">{description}</p>
             )}

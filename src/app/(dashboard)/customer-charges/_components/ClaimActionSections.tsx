@@ -149,7 +149,7 @@ export function RejectSection({
         maxLength={500}
         placeholder="e.g. Receipt photo unclear — please resubmit."
         disabled={pending}
-        className="mt-3 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+        className="mt-3 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="outline" onClick={onCancel} disabled={pending}>
@@ -199,7 +199,7 @@ export function ApprovedSection({
       {promotedChargeId ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-neutral-600">Charge created:</span>
-          <span className="font-mono font-semibold text-neutral-800">{promotedChargeId}</span>
+          <span className="font-mono font-semibold text-ink">{promotedChargeId}</span>
           <Link
             href="/customer-charges"
             className="font-medium text-[var(--color-primary-dark)] underline-offset-2 hover:underline"
@@ -246,7 +246,7 @@ export function TerminalSection({ claim }: { claim: CustomerClaimDto }) {
       {claim.status === 'BILLED' && claim.chargeId && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="text-neutral-600">Charge:</span>
-          <span className="font-mono font-semibold text-neutral-800">{claim.chargeId}</span>
+          <span className="font-mono font-semibold text-ink">{claim.chargeId}</span>
           <Link
             href="/customer-charges"
             className="font-medium text-[var(--color-primary-dark)] underline-offset-2 hover:underline"

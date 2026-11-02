@@ -80,7 +80,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
       <div className="bg-neutral-50 border-b border-neutral-200 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="label-section text-neutral-400">Original Vehicle</span>
-          <span className="font-bold text-sm text-charcoal">{chain.sourceVehicle}</span>
+          <span className="font-bold text-sm text-ink">{chain.sourceVehicle}</span>
           {chain.sourceMakeModel && (
             <span className="text-xs text-neutral-500 truncate">· {chain.sourceMakeModel}</span>
           )}
@@ -120,7 +120,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
               {/* Event content */}
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-semibold text-sm text-charcoal">{ev.poolVehicle ?? '—'}</span>
+                  <span className="font-semibold text-sm text-ink">{ev.poolVehicle ?? '—'}</span>
                   {ev.makeModel && (
                     <span className="text-xs text-neutral-500 truncate">· {ev.makeModel}</span>
                   )}
@@ -241,7 +241,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
       header={
         <div>
           <p className="label-section text-neutral-400">Replacement Pool</p>
-          <h2 className="text-lg font-semibold text-charcoal">Replacement History</h2>
+          <h2 className="text-lg font-semibold text-ink">Replacement History</h2>
           <p className="text-xs text-neutral-500 mt-0.5">
             Track the full chain of replacement vehicles assigned to a customer
           </p>

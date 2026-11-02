@@ -90,7 +90,7 @@ export default function CheckOutModal({
       ariaLabel="Check out vehicle"
       header={
         <div>
-          <p className="text-base font-semibold text-charcoal">Check Out Vehicle</p>
+          <p className="text-base font-semibold text-ink">Check Out Vehicle</p>
           <p className="mt-0.5 text-xs text-neutral-500">
             {vehicleNumber ?? '—'}
             {jobTitle ? ` · ${jobTitle}` : ''}

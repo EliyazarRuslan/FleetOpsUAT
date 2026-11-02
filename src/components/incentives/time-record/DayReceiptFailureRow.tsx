@@ -36,7 +36,7 @@ export function DayReceiptFailureRow({
     <tr className="text-xs">
       <td className="border-t border-dashed border-red-100 bg-red-50/40 px-2 py-1.5 pl-6" colSpan={RECEIPT_COLUMNS - 1}>
         <span aria-hidden className="mr-1 text-[var(--color-danger)]">⤷</span>
-        <span className="font-semibold text-charcoal">Failed {fmtSgTime(f.at)}</span>
+        <span className="font-semibold text-ink">Failed {fmtSgTime(f.at)}</span>
         {f.by && <span className="text-neutral-600"> by {f.by}</span>}
         <span className="mx-1.5 text-neutral-300">·</span>
         <span className="italic text-neutral-700">{f.reason ? `“${f.reason}”` : 'No reason given'}</span>

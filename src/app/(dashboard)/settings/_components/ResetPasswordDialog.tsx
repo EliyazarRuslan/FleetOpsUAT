@@ -41,7 +41,7 @@ export default function ResetPasswordDialog({
       variant="modal"
       size="sm"
       ariaLabel="Reset password"
-      header={<h3 className="text-sm font-semibold text-charcoal">Reset Password</h3>}
+      header={<h3 className="text-sm font-semibold text-ink">Reset Password</h3>}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="command" size="sm" onClick={onClose} disabled={isPending}>
@@ -56,7 +56,7 @@ export default function ResetPasswordDialog({
       <div className="space-y-4 px-6 py-4">
         {target && (
           <div className="rounded-lg bg-neutral-50 p-3">
-            <p className="text-sm font-semibold text-charcoal">{target.full_name}</p>
+            <p className="text-sm font-semibold text-ink">{target.full_name}</p>
             <p className="text-xs text-neutral-500">{target.email}</p>
           </div>
         )}
@@ -77,7 +77,7 @@ export default function ResetPasswordDialog({
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={8}
                   autoComplete="new-password"
-                  className="h-9 w-full rounded-lg border border-neutral-200 px-3 pr-14 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+                  className="h-9 w-full rounded-lg border border-neutral-200 px-3 pr-14 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
                 />
                 <button
                   type="button"
@@ -98,7 +98,7 @@ export default function ResetPasswordDialog({
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 autoComplete="new-password"
-                className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+                className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
               />
               {mismatch && <p className="mt-1 text-xs text-red-600">Passwords do not match.</p>}
             </div>

@@ -18,7 +18,7 @@ function KpiFigure({ kpi, lead }: KpiFigureProps) {
       <p className="signature-label label-eyebrow text-[var(--color-band-fg-muted)]">{kpi.label}</p>
       {kpi.available ? (
         <p
-          className={`signature-value mt-2 font-semibold leading-none tabular-nums text-charcoal ${lead ? 'text-4xl sm:text-5xl' : 'text-2xl sm:text-3xl'}`}
+          className={`signature-value mt-2 font-semibold leading-none tabular-nums text-ink ${lead ? 'text-4xl sm:text-5xl' : 'text-2xl sm:text-3xl'}`}
         >
           {formatValue(animated, kpi.format)}
         </p>

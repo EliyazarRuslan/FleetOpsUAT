@@ -48,9 +48,9 @@ export default function Input({
         required={required}
         readOnly={readOnly}
         className={cn(
-          'dashboard-control w-full rounded-lg border border-neutral-200 bg-white text-neutral-900',
+          'dashboard-control w-full rounded-lg border border-neutral-200 bg-white text-ink',
           'placeholder:text-neutral-400 transition-all duration-200',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
           sizeClasses[inputSize],
           // Muted, non-editable look — same pattern as the dashboard read-only fields.
           readOnly ? 'bg-neutral-50 text-neutral-600' : '',

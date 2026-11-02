@@ -46,7 +46,7 @@ export default function SecurityRolesCard({
           <tbody className="divide-y divide-neutral-100">
             {roles.map((r) => (
               <tr key={r}>
-                <td className="px-6 py-3 text-charcoal">{humanizeRole(r)}</td>
+                <td className="px-6 py-3 text-ink">{humanizeRole(r)}</td>
                 <td className="px-4 py-3 text-right">
                   <button
                     type="button"

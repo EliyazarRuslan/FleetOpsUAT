@@ -164,7 +164,7 @@ export default function ReturnVehiclesSection({
                         <span className="flex items-center gap-1.5">
                           <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                           <span className="min-w-0 leading-tight">
-                            <span className="block text-sm font-semibold text-charcoal">{j.vehicleNumber || '—'}</span>
+                            <span className="block text-sm font-semibold text-ink">{j.vehicleNumber || '—'}</span>
                             {j.vehicleModel && <span className="block max-w-[120px] truncate text-xs text-neutral-400">{j.vehicleModel}</span>}
                             {(() => {
                               const day = rtrDayNumber(j.readyReturnAt);
@@ -211,7 +211,7 @@ export default function ReturnVehiclesSection({
                                 {/* Collect-back leg only: how far the CCR has got on the return visit. */}
                                 {isReturnVehicleScope(p.scope) && <VisitDots pair={p} />}
                                 {p.ccr?.trim() ? (
-                                  <span className="truncate text-3xs font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                  <span className="truncate text-3xs font-extrabold uppercase tracking-label text-ink">{p.ccr.trim()}</span>
                                 ) : (
                                   <span className="text-neutral-300">—</span>
                                 )}

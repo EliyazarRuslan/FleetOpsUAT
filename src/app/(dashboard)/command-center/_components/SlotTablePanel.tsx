@@ -131,7 +131,7 @@ export default function SlotTablePanel({
       {/* Quiet section header, collapsible. The capacity
           control sits beside the collapse button, not inside it. */}
       <div
-        className={`planner-slot-heading flex w-full flex-wrap items-center justify-between gap-3 rounded-t-lg bg-white px-4 py-3 text-charcoal border border-warm-border sm:flex-nowrap ${collapsed ? 'rounded-b-lg' : ''}`}
+        className={`planner-slot-heading flex w-full flex-wrap items-center justify-between gap-3 rounded-t-lg bg-white px-4 py-3 text-ink border border-warm-border sm:flex-nowrap ${collapsed ? 'rounded-b-lg' : ''}`}
       >
         <button
           type="button"
@@ -207,7 +207,7 @@ export default function SlotTablePanel({
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <p className="font-bold text-charcoal text-sm">{s(j.vehicleNumber) || '—'}</p>
+                              <p className="font-bold text-ink text-sm">{s(j.vehicleNumber) || '—'}</p>
                               {s(j.taskStatus) && (
                                 <StatusBadge tone={s(j.taskStatus) === 'DONE' ? 'success' : 'warning'} size="sm">
                                   {s(j.taskStatus) === 'DONE' ? 'Done' : 'To Do'}
@@ -251,7 +251,7 @@ export default function SlotTablePanel({
                               <select
                                 value={j.status}
                                 onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-                                className={`h-9 w-full rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${statusTintClass(j.status)}`}
+                                className={`h-9 w-full rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-ink focus:outline-none ${statusTintClass(j.status)}`}
                               >
                                 {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                               </select>
@@ -259,7 +259,7 @@ export default function SlotTablePanel({
                             <FieldRow label="Replacement">
                               {s(j.replacementVehicle) ? (
                                 <span className="inline-flex flex-wrap items-center gap-1.5">
-                                  <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                  <span className="text-xs font-semibold text-ink">{s(j.replacementVehicle)}</span>
                                   <ChainChip root={s(j.vehicleNumber)} summary={chains.get(s(j.vehicleNumber).toUpperCase())} />
                                   <RemoveReplacementButton
                                     replacementVehicle={s(j.replacementVehicle)}
@@ -274,7 +274,7 @@ export default function SlotTablePanel({
                                   <button
                                     type="button"
                                     onClick={() => handleSave(j.id, 'replacementDecision', '')}
-                                    className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                    className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
                                     aria-label={`Undo no-replacement decision for ${s(j.vehicleNumber) || 'job'}`}
                                   >
                                     undo
@@ -298,7 +298,7 @@ export default function SlotTablePanel({
                                   <button
                                     type="button"
                                     onClick={() => handleSave(j.id, 'replacementDecision', '')}
-                                    className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                    className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
                                     aria-label={`Undo replacement-needed decision for ${s(j.vehicleNumber) || 'job'}`}
                                   >
                                     undo
@@ -320,7 +320,7 @@ export default function SlotTablePanel({
                                     type="button"
                                     onClick={() => handleSave(j.id, 'replacementDecision', 'NONE')}
                                     disabled={!s(j.vehicleNumber)}
-                                    className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal"
+                                    className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
                                     title="No replacement needed"
                                     aria-label={`No replacement needed for ${s(j.vehicleNumber) || 'job'}`}
                                   >
@@ -476,7 +476,7 @@ export default function SlotTablePanel({
                             <span className="flex items-center gap-1.5">
                               <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                               <span className="min-w-0 leading-tight">
-                                <span className="block text-sm font-semibold text-charcoal">{s(j.vehicleNumber) || '—'}</span>
+                                <span className="block text-sm font-semibold text-ink">{s(j.vehicleNumber) || '—'}</span>
                                 {s(j.vehicleModel) && (
                                   <span className="block max-w-[120px] truncate text-xs text-neutral-400" title={s(j.vehicleModel)}>
                                     {s(j.vehicleModel)}
@@ -550,7 +550,7 @@ export default function SlotTablePanel({
                                             title={p.completed ? 'Completed by the assigned CCR' : `Assigned to ${p.ccr.trim()} — in progress`}
                                             aria-label={p.completed ? 'Completed by the assigned CCR' : `Assigned to ${p.ccr.trim()} — in progress`}
                                           />
-                                          <span className="truncate text-3xs font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                          <span className="truncate text-3xs font-extrabold uppercase tracking-label text-ink">{p.ccr.trim()}</span>
                                         </>
                                       ) : (
                                         <span className="text-neutral-300">—</span>
@@ -572,7 +572,7 @@ export default function SlotTablePanel({
                             {s(j.replacementVehicle) ? (
                               <div className="min-w-0 leading-tight">
                                 <span className="flex flex-wrap items-center gap-1">
-                                  <span className="whitespace-nowrap font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                  <span className="whitespace-nowrap font-semibold text-ink">{s(j.replacementVehicle)}</span>
                                   <ChainChip root={s(j.vehicleNumber)} summary={chains.get(s(j.vehicleNumber).toUpperCase())} />
                                 </span>
                                 {s(j.replacementVehicleModel) && (
@@ -598,7 +598,7 @@ export default function SlotTablePanel({
                                 <button
                                   type="button"
                                   onClick={() => handleSave(j.id, 'replacementDecision', '')}
-                                  className="interactive shrink-0 text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                  className="interactive shrink-0 text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
                                   aria-label={`Undo no-replacement decision for ${s(j.vehicleNumber) || 'job'}`}
                                 >
                                   undo
@@ -622,7 +622,7 @@ export default function SlotTablePanel({
                                 <button
                                   type="button"
                                   onClick={() => handleSave(j.id, 'replacementDecision', '')}
-                                  className="interactive shrink-0 text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                  className="interactive shrink-0 text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
                                   aria-label={`Undo replacement-needed decision for ${s(j.vehicleNumber) || 'job'}`}
                                 >
                                   undo
@@ -644,7 +644,7 @@ export default function SlotTablePanel({
                                   type="button"
                                   onClick={() => handleSave(j.id, 'replacementDecision', 'NONE')}
                                   disabled={!s(j.vehicleNumber)}
-                                  className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal"
+                                  className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
                                   title="No replacement needed"
                                   aria-label={`No replacement needed for ${s(j.vehicleNumber) || 'job'}`}
                                 >
@@ -674,7 +674,7 @@ export default function SlotTablePanel({
                               onClick={() => setEditJob(j)}
                               title="Edit job details"
                               aria-label={`Edit job ${s(j.vehicleNumber) || ''}`}
-                              className="interactive inline-flex size-7 items-center justify-center rounded-md border border-neutral-200 bg-white text-neutral-500 hover:border-charcoal hover:text-charcoal"
+                              className="interactive inline-flex size-7 items-center justify-center rounded-md border border-neutral-200 bg-white text-neutral-500 hover:border-ink hover:text-ink"
                             >
                               <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />

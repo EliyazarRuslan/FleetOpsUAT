@@ -68,7 +68,7 @@ function CategorySelect({ row }: { row: StandbyRow }) {
       onChange={(e) => {
         if (e.target.value !== current) mutation.mutate(e.target.value);
       }}
-      className="h-6 w-full max-w-[11rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+      className="h-6 w-full max-w-[11rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
     >
       {!current && <option value="">{STANDBY_UNCATEGORISED}</option>}
       {options.map((c) => (
@@ -287,7 +287,7 @@ export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
                     </tr>
                     {!collapsed.has(name) && groupRows.map((r) => (
                       <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
-                        <td className="px-3 py-2.5 font-bold text-charcoal">{r.vehicleNo}</td>
+                        <td className="px-3 py-2.5 font-bold text-ink">{r.vehicleNo}</td>
                         <td className="max-w-[240px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
                           {displayText(r.makeModel)}
                         </td>
@@ -327,7 +327,7 @@ export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
                   {groupRows.map((r) => (
                     <div key={r.id} className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-charcoal">{r.vehicleNo}</span>
+                        <span className="font-bold text-ink">{r.vehicleNo}</span>
                         {r.status?.trim() && (
                           <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
                             {r.status}

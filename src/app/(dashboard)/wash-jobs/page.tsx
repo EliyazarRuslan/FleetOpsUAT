@@ -77,7 +77,7 @@ export default function WashJobsPage() {
 
       {showCreate && (
         <div className="card p-5">
-          <h3 className="text-sm font-semibold text-charcoal">Schedule Vehicle Wash</h3>
+          <h3 className="text-sm font-semibold text-ink">Schedule Vehicle Wash</h3>
           <form
             onSubmit={(e) => {
               // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
@@ -134,7 +134,7 @@ export default function WashJobsPage() {
                   {jobs.map((j) => (
                     <tr key={j.id} className="hover:bg-amber-50/30 transition-colors">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
+                        <p className="font-semibold text-ink">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
                         <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
                       </td>
                       <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
@@ -157,7 +157,7 @@ export default function WashJobsPage() {
                 <div key={j.id} className="px-4 py-3 space-y-2">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
+                      <p className="font-semibold text-ink">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
                       <p className="text-xs text-neutral-500 truncate">{j.sourceVehicle?.model}</p>
                     </div>
                     <StatusBadge status={j.status} size="sm" className="shrink-0" />

@@ -23,7 +23,7 @@ export default function CloseIntakeDialog({ open, pending, onClose, onConfirm }:
     >
       <div className="p-5 space-y-4">
         <div>
-          <h3 className="text-base font-semibold text-charcoal">Close intake</h3>
+          <h3 className="text-base font-semibold text-ink">Close intake</h3>
           <p className="mt-1 text-sm text-neutral-500">
             Close this intake without routing? This marks it CLOSED and it cannot be edited
             afterwards.

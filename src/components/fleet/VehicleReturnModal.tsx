@@ -34,7 +34,7 @@ export default function VehicleReturnModal({
       variant="modal"
       size="sm"
       ariaLabel={`Return ${vehicleNumber}`}
-      header={<h3 className="text-sm font-semibold text-charcoal">Vehicle Return — {vehicleNumber}</h3>}
+      header={<h3 className="text-sm font-semibold text-ink">Vehicle Return — {vehicleNumber}</h3>}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="command" size="sm" onClick={onClose}>
@@ -62,7 +62,7 @@ export default function VehicleReturnModal({
             type="date"
             value={returnDate}
             onChange={(e) => setReturnDate(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-charcoal focus:outline-none"
+            className="mt-1 block w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-ink focus:outline-none"
           />
         </label>
       </div>

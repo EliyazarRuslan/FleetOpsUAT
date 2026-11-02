@@ -65,7 +65,7 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
   return (
     <li className="flex items-center gap-4 border-t border-[var(--color-warm-border)] py-3 first:border-t-0">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-charcoal">
+        <p className="text-sm font-medium text-ink">
           {field.label}
           {field.locked && (
             <span className="ml-2 rounded-sm bg-neutral-100 px-1.5 py-px text-3xs font-bold uppercase tracking-label text-neutral-500">Always required</span>
@@ -142,7 +142,7 @@ export default function RequiredFieldsSection() {
         {(data ?? []).map((form) => (
           <section key={form.key} aria-labelledby={`rules-${form.key}`} className="rounded-xl border border-[var(--color-warm-border)] bg-white">
             <header className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3">
-              <h3 id={`rules-${form.key}`} className="text-sm font-semibold text-charcoal">{form.label}</h3>
+              <h3 id={`rules-${form.key}`} className="text-sm font-semibold text-ink">{form.label}</h3>
               <p className="text-xs text-neutral-500">{form.description}</p>
             </header>
             <ul className="px-4">

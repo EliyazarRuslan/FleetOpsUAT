@@ -121,7 +121,7 @@ export default function JobTypesSection() {
                 className={`interactive rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                   category === t.key
                     ? 'bg-[var(--color-charcoal)] text-white'
-                    : 'text-neutral-500 hover:text-charcoal'
+                    : 'text-neutral-500 hover:text-ink'
                 }`}
               >
                 {t.label}
@@ -133,7 +133,7 @@ export default function JobTypesSection() {
             onChange={(e) => setNewLabel(e.target.value)}
             placeholder={category === 'RECOVERY' ? 'New recovery job type, e.g. Winching' : 'New job type, e.g. Tyre Change'}
             aria-label="New job type"
-            className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none sm:w-64 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
+            className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none sm:w-64 rounded-lg border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
           />
           <Button
             type="submit"
@@ -174,20 +174,20 @@ export default function JobTypesSection() {
                     onChange={(e) => setEditLabel(e.target.value)}
                     aria-label={`Rename ${t.label}`}
                     autoFocus
-                    className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
                   />
                   <button type="submit" disabled={renameType.isPending} className="interactive rounded-lg bg-[var(--color-primary)] px-2.5 py-1 text-xs font-bold text-black disabled:opacity-50">Save</button>
                   <button type="button" onClick={() => setEditingId(null)} className="interactive rounded-lg border border-neutral-200 px-2.5 py-1 text-xs text-neutral-600">Cancel</button>
                 </form>
               ) : (
                 <>
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-charcoal">{t.label}</span>
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">{t.label}</span>
                   <button
                     type="button"
                     onClick={() => { setEditingId(t.id); setEditLabel(t.label); }}
                     title={`Rename ${t.label}`}
                     aria-label={`Rename ${t.label}`}
-                    className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
+                    className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
                   >
                     <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />

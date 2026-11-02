@@ -127,7 +127,7 @@ export default function JobDetailExpanded({
           carried-forward hops, reschedules, return. */}
       <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
         <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-          <h4 className="text-xs font-semibold text-charcoal">Job Journey</h4>
+          <h4 className="text-xs font-semibold text-ink">Job Journey</h4>
         </div>
         <div className="px-4 py-3">
           <JobJourneyTimeline jobId={j.id} />

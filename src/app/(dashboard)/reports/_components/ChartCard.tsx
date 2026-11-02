@@ -20,7 +20,7 @@ export default function ChartCard({ title, eyebrow, span, children }: ChartCardP
     <figure className={`card flex min-w-0 flex-col overflow-hidden ${SPAN_CLASS[span]}`}>
       <figcaption className="border-b border-[var(--color-warm-border)] px-5 py-3">
         {eyebrow && <p className="label-eyebrow text-[var(--color-primary-accessible)]">{eyebrow}</p>}
-        <h3 className="mt-0.5 text-sm font-semibold text-charcoal">{title}</h3>
+        <h3 className="mt-0.5 text-sm font-semibold text-ink">{title}</h3>
       </figcaption>
       <div className="min-w-0 flex-1 px-5 py-4">{children}</div>
     </figure>

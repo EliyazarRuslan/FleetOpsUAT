@@ -168,7 +168,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
       >
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotTone(status, active)}`} />
         <span className="min-w-0 flex-1 truncate">
-          <span className="text-sm font-semibold tracking-tight text-charcoal">
+          <span className="text-sm font-semibold tracking-tight text-ink">
             {token.runnerName || 'Unnamed runner'}
           </span>
           {token.runnerPhone && (
@@ -292,7 +292,7 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
         className="absolute -left-[1.05rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"
       />
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-semibold text-charcoal">{label}</span>
+        <span className="font-semibold text-ink">{label}</span>
         {event.remarks && <span className="text-neutral-500">· {event.remarks}</span>}
       </div>
       <p className="font-mono text-3xs uppercase tracking-label text-neutral-400">

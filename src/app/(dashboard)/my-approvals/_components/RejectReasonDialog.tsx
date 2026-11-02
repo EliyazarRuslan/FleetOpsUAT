@@ -41,7 +41,7 @@ export default function RejectReasonDialog({
       ariaLabelledBy={`${idPrefix}-title`}
       blockBackdropClose
       header={
-        <h2 id={`${idPrefix}-title`} className="text-base font-semibold text-charcoal">
+        <h2 id={`${idPrefix}-title`} className="text-base font-semibold text-ink">
           Reject request
         </h2>
       }
@@ -64,9 +64,9 @@ export default function RejectReasonDialog({
     >
       <form id={`${idPrefix}-form`} onSubmit={onSubmit} className="px-6 py-4">
         <p className="mb-3 text-sm text-neutral-600">
-          Rejecting <span className="font-medium text-charcoal">{itemTitle(item)}</span>. This
+          Rejecting <span className="font-medium text-ink">{itemTitle(item)}</span>. This
           will be returned to{' '}
-          <span className="font-medium text-charcoal">
+          <span className="font-medium text-ink">
             {initiatorLabel(item)}
           </span>
           .

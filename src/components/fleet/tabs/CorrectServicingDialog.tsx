@@ -79,7 +79,7 @@ export default function CorrectServicingDialog({ vehicle, isOpen, onClose }: {
       header={
         <div className="min-w-0">
           <p className="text-[length:var(--text-3xs)] font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-neutral-400">Correct last servicing</p>
-          <h2 className="truncate text-base font-semibold text-neutral-900">{vehicle.vehicleNumber}</h2>
+          <h2 className="truncate text-base font-semibold text-ink">{vehicle.vehicleNumber}</h2>
         </div>
       }
     >

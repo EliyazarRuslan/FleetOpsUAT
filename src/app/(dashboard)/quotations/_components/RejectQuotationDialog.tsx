@@ -20,7 +20,7 @@ export default function RejectQuotationDialog({ isOpen, reason, onReasonChange, 
     <Dialog isOpen={isOpen} onClose={onClose} size="sm">
       <div className="p-5 space-y-4">
         <div>
-          <h3 className="text-base font-semibold text-charcoal">Reject Quotation</h3>
+          <h3 className="text-base font-semibold text-ink">Reject Quotation</h3>
           <p className="mt-1 text-sm text-neutral-500">Please provide a reason for rejecting this quotation.</p>
         </div>
         <Textarea

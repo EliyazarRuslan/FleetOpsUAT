@@ -24,7 +24,7 @@ export function EditCell({ value, rowId, field, onSave, disabled = false }: { va
   );
 
   if (!editing) return (
-    <button type="button" className="interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
+    <button type="button" className="interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-ink" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
       {value || <span className="text-neutral-300">-</span>}
     </button>
   );
@@ -51,7 +51,7 @@ export function EditDate({ label, value, rowId, field, onSave, disabled = false 
   if (!editing) return (
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
-      <button type="button" className="interactive mt-0.5 flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs text-neutral-700 hover:border-charcoal" onClick={() => setEditing(true)} aria-label={`Edit ${field}`} title="Click to edit date">
+      <button type="button" className="interactive mt-0.5 flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs text-neutral-700 hover:border-ink" onClick={() => setEditing(true)} aria-label={`Edit ${field}`} title="Click to edit date">
         {value || <span className="text-neutral-300">-</span>}
       </button>
     </div>
@@ -99,7 +99,7 @@ export function EditArea({ value, rowId, field, onSave, disabled = false }: { va
   );
 
   if (!editing) return (
-    <button type="button" className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
+    <button type="button" className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
       {value || <span className="text-neutral-300 italic">-</span>}
     </button>
   );

@@ -33,14 +33,14 @@ export default function ExtendCoverPanel({
   const plate = candidate.vehicle ?? '';
   return (
     <div className="space-y-3 px-5 py-4">
-      <p className="text-sm font-semibold text-charcoal">{plate} currently covers {roots}.</p>
+      <p className="text-sm font-semibold text-ink">{plate} currently covers {roots}.</p>
       <fieldset className="space-y-2">
         <legend className="sr-only">How should {plate} be assigned?</legend>
-        <label className="flex items-start gap-2 text-xs text-charcoal">
+        <label className="flex items-start gap-2 text-xs text-ink">
           <input type="radio" name="cover-mode" value="extend" checked={coverMode === 'extend'} onChange={() => onCoverMode('extend')} className="mt-0.5" />
           <span><span className="font-semibold">Also cover {target}</span> — keeps covering {roots}.</span>
         </label>
-        <label className="flex items-start gap-2 text-xs text-charcoal">
+        <label className="flex items-start gap-2 text-xs text-ink">
           <input type="radio" name="cover-mode" value="swap" checked={coverMode === 'swap'} onChange={() => onCoverMode('swap')} className="mt-0.5" />
           <span><span className="font-semibold">Move to {target}</span> — releases {roots}.</span>
         </label>
@@ -51,7 +51,7 @@ export default function ExtendCoverPanel({
           <select
             value={releasedStatus}
             onChange={(e) => onReleasedStatus(e.target.value)}
-            className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+            className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
           >
             <option value="Workshop">Workshop</option>
             <option value="Available">Available</option>
@@ -63,7 +63,7 @@ export default function ExtendCoverPanel({
         <button
           type="button"
           onClick={onCancel}
-          className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+          className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           Back
         </button>

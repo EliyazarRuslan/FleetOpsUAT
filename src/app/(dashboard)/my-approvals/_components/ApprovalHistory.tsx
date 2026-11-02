@@ -128,7 +128,7 @@ export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistory
             <div className="flex-1 pb-0.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <StatusBadge status={actionLabel(rec.action)} size="sm" />
-                <span className="text-xs font-medium text-charcoal">
+                <span className="text-xs font-medium text-ink">
                   {rec.actorName ?? 'System'}
                 </span>
                 <span className="text-2xs text-neutral-400">

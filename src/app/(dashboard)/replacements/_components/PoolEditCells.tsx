@@ -41,8 +41,8 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== value) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(value); setEditing(false); } }}
         className={variant === 'box'
-          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-charcoal focus:outline-none'
-          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none'}
+          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-ink focus:outline-none'
+          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-ink focus:outline-none'}
       />
     );
   }
@@ -50,7 +50,7 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
     <button
       type="button"
       className={variant === 'box'
-        ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal'
+        ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-ink'
         : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0'}
       onClick={() => setEditing(true)}
       title="Click to edit"
@@ -92,8 +92,8 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
         onBlur={() => { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(toISO(value)); setEditing(false); } }}
         className={variant === 'box'
-          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-charcoal focus:outline-none'
-          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none'}
+          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-ink focus:outline-none'
+          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-ink focus:outline-none'}
       />
     );
   }
@@ -101,7 +101,7 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
     <button
       type="button"
       className={variant === 'box'
-        ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal'
+        ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-ink'
         : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0'}
       onClick={() => { setDraft(toISO(value)); setEditing(true); }}
       title="Click to edit date"
@@ -141,8 +141,8 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }}
         className={variant === 'box'
-          ? 'w-full min-h-[3.25rem] resize-y rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs focus:border-charcoal focus:outline-none'
-          : 'w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-xs focus:border-charcoal focus:outline-none min-h-[60px] resize-y'}
+          ? 'w-full min-h-[3.25rem] resize-y rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs focus:border-ink focus:outline-none'
+          : 'w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-xs focus:border-ink focus:outline-none min-h-[60px] resize-y'}
       />
     );
   }
@@ -150,7 +150,7 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
     <button
       type="button"
       className={variant === 'box'
-        ? 'interactive block min-h-[3.25rem] w-full whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal'
+        ? 'interactive block min-h-[3.25rem] w-full whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink'
         : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 text-xs text-neutral-700 whitespace-pre-wrap text-left bg-transparent border-0 w-full'}
       onClick={() => setEditing(true)}
       title="Click to edit"

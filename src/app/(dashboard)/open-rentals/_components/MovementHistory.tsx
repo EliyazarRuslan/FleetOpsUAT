@@ -71,10 +71,10 @@ export default function MovementHistory({ vehicleNumber, enabled = true }: Movem
           </div>
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600">
             {ev.mileageReading != null && (
-              <span><span className="font-semibold text-charcoal">Mileage:</span> {ev.mileageReading.toLocaleString()} km</span>
+              <span><span className="font-semibold text-ink">Mileage:</span> {ev.mileageReading.toLocaleString()} km</span>
             )}
-            {ev.fuelLevel && <span><span className="font-semibold text-charcoal">Fuel:</span> {ev.fuelLevel}</span>}
-            {ev.performedByName && <span><span className="font-semibold text-charcoal">By:</span> {ev.performedByName}</span>}
+            {ev.fuelLevel && <span><span className="font-semibold text-ink">Fuel:</span> {ev.fuelLevel}</span>}
+            {ev.performedByName && <span><span className="font-semibold text-ink">By:</span> {ev.performedByName}</span>}
             {ev.voucherRef && <span className="text-primary-accessible"><span className="font-semibold">Voucher:</span> {ev.voucherRef}</span>}
           </div>
           {ev.notes && <p className="mt-1 text-xs text-neutral-500">{ev.notes}</p>}

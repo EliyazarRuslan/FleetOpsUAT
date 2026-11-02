@@ -118,8 +118,8 @@ export default function RoleRail({ roles, selected, onSelect }: RoleRailProps) {
                   aria-current={isActive ? 'true' : undefined}
                   className={`interactive flex min-h-10 min-w-0 flex-1 items-center gap-2 border-l-2 px-3 py-2 text-left text-xs transition-colors lg:min-h-0 ${
                     isActive
-                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-charcoal'
-                      : 'border-transparent font-medium text-neutral-500 hover:bg-[var(--color-muted-bg)] hover:text-charcoal'
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-ink'
+                      : 'border-transparent font-medium text-neutral-500 hover:bg-[var(--color-muted-bg)] hover:text-ink'
                   }`}
                 >
                   <span className={`size-1.5 shrink-0 rounded-full ${dotClass(r.key)}`} aria-hidden />
@@ -142,7 +142,7 @@ export default function RoleRail({ roles, selected, onSelect }: RoleRailProps) {
                   <IconButton
                     label={`Hide role ${roleLabel(r)} (users keep access; restorable)`}
                     onClick={() => handleHide(r)}
-                    hoverClass="hover:bg-neutral-100 hover:text-charcoal"
+                    hoverClass="hover:bg-neutral-100 hover:text-ink"
                     path="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"
                   />
                 )}
@@ -166,7 +166,7 @@ export default function RoleRail({ roles, selected, onSelect }: RoleRailProps) {
                 placeholder="e.g. Claims Officer"
                 aria-label="New role name"
                 autoFocus
-                className="h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-3 text-xs focus:border-charcoal focus:outline-none"
+                className="h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-3 text-xs focus:border-ink focus:outline-none"
               />
               <div className="flex gap-2">
                 <button

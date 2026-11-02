@@ -71,7 +71,7 @@ export default function ChecklistSection({
   return (
     <div className="space-y-4">
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Condition Checks</h2>
+        <h2 className="mb-4 text-sm font-semibold text-ink">Condition Checks</h2>
         <div className="divide-y divide-neutral-100">
           <PassFailToggle
             label="Exterior Condition"
@@ -107,7 +107,7 @@ export default function ChecklistSection({
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Cleanliness &amp; Other</h2>
+        <h2 className="mb-4 text-sm font-semibold text-ink">Cleanliness &amp; Other</h2>
         <div className="space-y-5">
           <StarRating
             label="Cleanliness Interior"

@@ -14,7 +14,7 @@ import {
 } from './ledger.helpers';
 import { putAdjustment, type LedgerLine } from './types';
 
-const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none';
+const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm focus:border-ink focus:outline-none';
 const LABEL = 'mb-1 block text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
 
 /**
@@ -80,14 +80,14 @@ export default function DeductDialog({
           <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)] uppercase">
             Deduct from line
           </p>
-          <p className="mt-0.5 font-display text-base font-semibold text-charcoal">{lineLabel(line)}</p>
+          <p className="mt-0.5 font-display text-base font-semibold text-ink">{lineLabel(line)}</p>
         </div>
       }
     >
       <div className="space-y-4 px-6 py-5">
         <dl className="flex items-baseline justify-between rounded-lg bg-[var(--color-cream)]/70 px-3 py-2 text-xs">
           <dt className="text-neutral-500">Line amount · left to deduct</dt>
-          <dd className="font-semibold text-charcoal tabular-nums">
+          <dd className="font-semibold text-ink tabular-nums">
             ${fmtMoney(line.amount)} · <span className="text-[var(--color-success)]">${fmtMoney(remaining)}</span>
           </dd>
         </dl>

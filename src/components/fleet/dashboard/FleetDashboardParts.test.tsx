@@ -6,7 +6,7 @@ import { HealthStat, WorklistCard } from './FleetDashboardParts';
 afterEach(cleanup);
 it('does not style a zero alert count as danger', () => {
   render(<HealthStat label="Critical" value={0} accent="red" />);
-  expect(screen.getByText('0').className).toContain('text-charcoal');
+  expect(screen.getByText('0').className).toContain('text-ink');
 });
 it('retains danger for a nonzero count', () => {
   render(<HealthStat label="Critical" value={2} accent="red" />);

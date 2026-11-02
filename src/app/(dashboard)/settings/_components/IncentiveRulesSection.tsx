@@ -252,7 +252,7 @@ function RuleRow({
 
   return (
     <tr className="hover:bg-neutral-50/50">
-      <td className="px-4 py-2.5 font-mono font-semibold text-charcoal">{rule.jobType}</td>
+      <td className="px-4 py-2.5 font-mono font-semibold text-ink">{rule.jobType}</td>
       <td className="px-4 py-2.5 text-neutral-700">{roleLabel(rule.role)}</td>
       <td className="px-4 py-2.5">
         <input
@@ -262,7 +262,7 @@ function RuleRow({
           onChange={(e) => setLabel(e.target.value)}
           placeholder="—"
           maxLength={120}
-          className="h-8 w-full min-w-0 rounded-md border border-neutral-200 px-2.5 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+          className="h-8 w-full min-w-0 rounded-md border border-neutral-200 px-2.5 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
         />
       </td>
       <td className="px-4 py-2.5 text-right">
@@ -276,7 +276,7 @@ function RuleRow({
             aria-label={`Amount for ${rule.jobType} · ${roleLabel(rule.role)}`}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="h-8 w-20 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            className="h-8 w-20 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           />
         </div>
       </td>
@@ -328,7 +328,7 @@ function RuleMobileRow({
     <div>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-mono text-sm font-semibold text-charcoal">{rule.jobType}</p>
+          <p className="font-mono text-sm font-semibold text-ink">{rule.jobType}</p>
           <p className="mt-0.5 text-xs text-neutral-500">{roleLabel(rule.role)}</p>
           <p className="text-2xs text-neutral-400">Current: {formatCurrency(rule.amount)}</p>
         </div>
@@ -348,7 +348,7 @@ function RuleMobileRow({
             onChange={(e) => setLabel(e.target.value)}
             placeholder="—"
             maxLength={120}
-            className="h-9 w-full rounded-md border border-neutral-200 px-2.5 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            className="h-9 w-full rounded-md border border-neutral-200 px-2.5 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           />
         </label>
         <label className="flex w-24 flex-col gap-1">
@@ -360,7 +360,7 @@ function RuleMobileRow({
             min="0"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="h-9 w-full rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            className="h-9 w-full rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           />
         </label>
         <Button
@@ -400,7 +400,7 @@ function ActiveToggle({
       aria-label={`${active ? 'Deactivate' : 'Activate'} rule ${label}`}
       disabled={disabled}
       onClick={onToggle}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50 ${
         active ? 'bg-[var(--color-primary)]' : 'bg-neutral-300'
       }`}
     >
@@ -459,7 +459,7 @@ function AddRuleForm({
             onChange={(e) => setJobType(e.target.value)}
             placeholder="e.g. RECOVERY"
             maxLength={60}
-            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           />
         </label>
         <Select
@@ -479,7 +479,7 @@ function AddRuleForm({
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="0.00"
-            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-right font-mono text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -490,7 +490,7 @@ function AddRuleForm({
             onChange={(e) => setLabel(e.target.value)}
             placeholder="e.g. Recovery callout"
             maxLength={120}
-            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           />
         </label>
       </div>

@@ -24,7 +24,7 @@ function HopReasons({ hops }: { hops: ChainHop[] }) {
     <dl className="mt-2.5 space-y-1.5 border-t border-[var(--color-warm-border)] pt-2.5">
       {hops.map((hop) => (
         <div key={hop.eventId} className="flex items-baseline gap-2 text-2xs">
-          <dt className="w-[72px] shrink-0 font-semibold tabular-nums text-charcoal">
+          <dt className="w-[72px] shrink-0 font-semibold tabular-nums text-ink">
             {hop.coveringVehicle}
           </dt>
           <dd className="min-w-0 flex-1 text-neutral-600">
@@ -111,7 +111,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
         aria-expanded={open}
         aria-label={`${label} for ${root} — show cover history`}
         title={`${root} has been covered by ${hopCount} vehicles — click for the trail`}
-        className="interactive inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--color-charcoal)] hover:bg-[var(--color-primary)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+        className="interactive inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-ink hover:bg-[var(--color-primary)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
       >
         <svg className="size-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
@@ -129,7 +129,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
           open
           aria-label={`Cover history for ${root}`}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
-          className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
+          className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-ink shadow-xl animate-fade-in"
         >
           <p className="text-3xs font-bold uppercase tracking-eyebrow text-neutral-500">
             Cover history
@@ -140,7 +140,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
 
           {/* The trail: A → B (5d) → C (2d) → D (current). */}
           <p className="mt-2 flex flex-wrap items-baseline gap-x-1 gap-y-0.5 text-2xs leading-snug">
-            <span className="font-bold text-charcoal">{root}</span>
+            <span className="font-bold text-ink">{root}</span>
             {hops.map((hop) => (
               <Fragment key={hop.eventId}>
                 <span aria-hidden className="text-neutral-300">→</span>

@@ -27,7 +27,7 @@ interface EditUserDialogProps {
 }
 
 const inputCls =
-  'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+  'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 /** Consistent required-field marker shared across every required label. */
 const RequiredMark = () => (
@@ -71,7 +71,7 @@ export default function EditUserDialog({
       variant="modal"
       size="sm"
       ariaLabel="Edit user"
-      header={<h3 className="text-sm font-semibold text-charcoal">Edit User</h3>}
+      header={<h3 className="text-sm font-semibold text-ink">Edit User</h3>}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="command" size="sm" onClick={onClose} disabled={isPending}>

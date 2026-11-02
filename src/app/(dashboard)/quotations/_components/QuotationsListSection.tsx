@@ -119,7 +119,7 @@ function QuotationCardList({ quotations, ...actions }: RowActions & { quotations
               {q.wo_num && <><span className="text-neutral-300">|</span><span>WO: {q.wo_num}</span></>}
             </div>
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-sm font-bold text-neutral-900">{formatCurrency(q.total_amount)}</span>
+              <span className="text-sm font-bold text-ink">{formatCurrency(q.total_amount)}</span>
               <span className="text-xs text-neutral-400">{q.item_count} item{q.item_count !== 1 ? 's' : ''}</span>
             </div>
             {isPendingStatus(q.status) && (

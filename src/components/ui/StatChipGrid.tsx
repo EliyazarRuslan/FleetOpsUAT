@@ -13,7 +13,7 @@ export interface StatChip {
 
 // Value color routed through the §9 status tokens — never raw palette classes.
 const TONE_VALUE_CLASS: Record<ChipTone, string> = {
-  neutral: 'text-charcoal',
+  neutral: 'text-ink',
   success: 'text-[var(--status-success-fg)]',
   warning: 'text-[var(--status-warning-fg)]',
   danger: 'text-[var(--status-danger-fg)]',

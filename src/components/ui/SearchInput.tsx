@@ -34,9 +34,9 @@ export default function SearchInput({ inputSize = 'sm', className, type = 'text'
       <input
         type={type}
         className={cn(
-          'w-full rounded-lg border border-neutral-200 bg-white text-neutral-900',
+          'w-full rounded-lg border border-neutral-200 bg-white text-ink',
           'placeholder:text-neutral-400 transition-all duration-200',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
           sizeClasses[inputSize],
         )}
         {...rest}

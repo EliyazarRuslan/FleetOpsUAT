@@ -74,7 +74,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
               <span className="text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-600">
                 {TYPE_LABEL[type]}
               </span>
-              <span className="text-tabular text-sm font-semibold text-charcoal">{known ? count : '—'}</span>
+              <span className="text-tabular text-sm font-semibold text-ink">{known ? count : '—'}</span>
             </button>
           );
         })}

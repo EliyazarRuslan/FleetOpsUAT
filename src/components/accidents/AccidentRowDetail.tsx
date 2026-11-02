@@ -139,7 +139,7 @@ export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () 
               onChange={(e) => {
                 if (e.target.value !== section) onSave(row.id, 'section', e.target.value);
               }}
-              className="h-7 max-w-[16rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 disabled:cursor-not-allowed disabled:opacity-60"
+              className="h-7 max-w-[16rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {!sections.some((s) => s.key === section) && <option value={section}>{section}</option>}
               {sections.map((s) => (

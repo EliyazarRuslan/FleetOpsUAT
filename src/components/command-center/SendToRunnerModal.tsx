@@ -176,7 +176,7 @@ export default function SendToRunnerModal({
               id="runner-name"
               value={runnerName}
               onChange={(e) => pickRunner(e.target.value)}
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
               disabled={submitting}
             >
               <option value="">(select)</option>

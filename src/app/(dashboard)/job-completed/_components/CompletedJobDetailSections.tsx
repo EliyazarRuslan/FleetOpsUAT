@@ -9,7 +9,7 @@ import type { DetailData, JobDetail, ReportSnapshot, Submission, TimelineEvent }
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h3 className="mb-2 font-display text-sm font-semibold text-charcoal">{title}</h3>
+      <h3 className="mb-2 font-display text-sm font-semibold text-ink">{title}</h3>
       {children}
     </section>
   );
@@ -27,7 +27,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div>
       <p className="label-th text-2xs text-neutral-400">{label}</p>
-      <div className="mt-0.5 text-sm text-neutral-800 break-words">{children}</div>
+      <div className="mt-0.5 text-sm text-ink break-words">{children}</div>
     </div>
   );
 }
@@ -44,7 +44,7 @@ function CompletionSection({ data, job }: { data: DetailData; job: JobDetail }) 
         <p className="text-2xs font-semibold uppercase tracking-label text-emerald-700">
           Completed by
         </p>
-        <p className="mt-0.5 font-display text-base font-bold text-charcoal">
+        <p className="mt-0.5 font-display text-base font-bold text-ink">
           {data.completedBy ?? data.runnerName ?? job.pickUpBy ?? DASH}
         </p>
         <p className="mt-1 text-xs text-neutral-600">
@@ -168,7 +168,7 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
             className="absolute -left-[1.45rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"
           />
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-sm font-semibold text-charcoal">{eventLabel(ev)}</span>
+            <span className="text-sm font-semibold text-ink">{eventLabel(ev)}</span>
           </div>
           {ev.remarks && <p className="text-xs text-neutral-500">{ev.remarks}</p>}
           <p className="font-mono text-3xs uppercase tracking-label text-neutral-400">

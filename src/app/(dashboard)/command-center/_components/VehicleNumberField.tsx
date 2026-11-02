@@ -106,7 +106,7 @@ export default function VehicleNumberField({ id, value, onChange, onPick, onBlur
                 onClick={() => pick(sugg)}
                 className="interactive flex w-full items-baseline gap-2 px-3 py-2 text-left text-xs hover:bg-[var(--color-primary)]/10"
               >
-                <span className="font-mono font-bold text-charcoal">{sugg.plate}</span>
+                <span className="font-mono font-bold text-ink">{sugg.plate}</span>
                 <span className="min-w-0 truncate text-neutral-500">
                   {[sugg.model, sugg.customer].filter(Boolean).join(' · ')}
                 </span>

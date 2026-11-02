@@ -154,7 +154,7 @@ export default function PromoteModal({
                   onChange={(e) => {
                     if (e.target.value) setDate(e.target.value);
                   }}
-                  className="flex-1 bg-transparent text-sm text-charcoal outline-none font-mono"
+                  className="flex-1 bg-transparent text-sm text-ink outline-none font-mono"
                 />
                 {date !== todayIso && date !== tomorrowIso && (
                   <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
@@ -232,7 +232,7 @@ export default function PromoteModal({
                 rows={2}
                 required
                 placeholder="e.g. Customer arrived late, workshop accepted"
-                className="mt-1 w-full resize-none rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
+                className="mt-1 w-full resize-none rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
               />
               <p className="mt-1 text-3xs text-neutral-500">Recorded in the audit trail.</p>
             </div>

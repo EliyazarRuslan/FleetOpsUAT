@@ -21,7 +21,7 @@ interface Props {
 const UNALLOCATED = '';
 
 const fieldClass =
-  'mt-1 block w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none';
+  'mt-1 block w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm focus:border-ink focus:outline-none';
 
 /**
  * Place a Fleet Listing vehicle into one of the Vehicle Availability &
@@ -52,7 +52,7 @@ export default function AssignRegisterModal({ vehicleNumber, isPending, onConfir
       size="sm"
       ariaLabel={`Assign ${vehicleNumber} to a register`}
       header={
-        <h3 className="text-sm font-semibold text-charcoal">Availability / Replacement — {vehicleNumber}</h3>
+        <h3 className="text-sm font-semibold text-ink">Availability / Replacement — {vehicleNumber}</h3>
       }
       footer={
         <div className="flex justify-end gap-2">

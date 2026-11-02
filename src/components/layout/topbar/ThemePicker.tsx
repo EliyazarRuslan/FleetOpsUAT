@@ -46,7 +46,7 @@ export function ThemePicker() {
             ref={panelRef}
             role="dialog"
             aria-label="Theme"
-            className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-lg border border-warm-border bg-surface-raised text-charcoal shadow-[var(--shadow-overlay)]"
+            className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-lg border border-warm-border bg-surface-raised text-ink shadow-[var(--shadow-overlay)]"
           >
             <div className="flex items-center justify-between border-b border-warm-border px-4 py-3">
               <p className="text-sm font-semibold">Theme</p>
@@ -67,7 +67,7 @@ export function ThemePicker() {
               <button
                 type="button"
                 onClick={() => void choosePalette(DEFAULT_PALETTE)}
-                className="text-xs font-medium text-neutral-600 hover:text-charcoal"
+                className="text-xs font-medium text-neutral-600 hover:text-ink"
               >
                 Reset to Paper gold
               </button>

@@ -97,7 +97,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
   return (
     <tr className="hover:bg-neutral-50/50">
       <td className="px-4 py-2.5">
-        <div className="font-medium text-charcoal">{row.vehicleNumber}</div>
+        <div className="font-medium text-ink">{row.vehicleNumber}</div>
         {row.model && <div className="text-xs text-neutral-400">{row.model}</div>}
       </td>
 
@@ -109,7 +109,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
           onChange={(e) => onStatusChange(row, e.target.value as LtaStatus)}
           className={cn(
             'h-7 rounded-full border px-2.5 text-xs font-semibold appearance-none',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
             'disabled:cursor-not-allowed',
             tone,
           )}
@@ -159,8 +159,8 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
               }
             }}
             className={cn(
-              'h-7 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs text-neutral-900',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+              'h-7 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs text-ink',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
             )}
             placeholder="Add remarks…"
           />
@@ -192,7 +192,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
           aria-label={`Documents for ${row.vehicleNumber}`}
           className={cn(
             'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
-            'text-charcoal hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50',
+            'text-ink hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50',
           )}
         >
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

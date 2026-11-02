@@ -37,9 +37,9 @@ interface CalendarDayCellProps {
 function cellClassName(cell: MonthCell, isToday: boolean, isSelected: boolean): string {
   return cn(
     'interactive flex min-h-[52px] flex-col gap-1 rounded-lg border p-1.5 text-left sm:min-h-[88px] sm:p-2',
-    'transition-colors hover:border-charcoal/40',
+    'transition-colors hover:border-ink/40',
     isSelected
-      ? 'border-charcoal bg-[var(--color-primary-100)]'
+      ? 'border-ink bg-[var(--color-primary-100)]'
       : 'border-[var(--color-warm-border)]',
     !isSelected && (isWeekendColumn(cell.weekday) ? 'bg-[var(--color-muted-bg)]' : 'bg-white'),
     isToday && 'ring-2 ring-[var(--color-primary)] ring-offset-1',
@@ -51,7 +51,7 @@ function cellClassName(cell: MonthCell, isToday: boolean, isSelected: boolean): 
 function dayNumberClassName(cell: MonthCell, isToday: boolean): string {
   return cn(
     'text-xs text-tabular',
-    cell.inMonth ? 'font-semibold text-charcoal' : 'text-neutral-500',
+    cell.inMonth ? 'font-semibold text-ink' : 'text-neutral-500',
     isToday && 'text-[var(--color-primary-accessible)]',
   );
 }
@@ -90,7 +90,7 @@ export default function CalendarDayCell({
           {cell.day}
         </span>
         {total > 0 && (
-          <span className="font-display text-sm leading-none font-bold text-charcoal text-tabular">
+          <span className="font-display text-sm leading-none font-bold text-ink text-tabular">
             {total}
           </span>
         )}

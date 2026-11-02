@@ -33,7 +33,7 @@ export default function EmptyState({ icon, tone = 'neutral', title, description,
         {icon ?? DEFAULT_ICON}
       </div>
       <div>
-        <p className="text-base font-semibold text-charcoal">{title}</p>
+        <p className="text-base font-semibold text-ink">{title}</p>
         {description && <p className="mt-1 text-sm text-neutral-500">{description}</p>}
       </div>
       {action && <div className="mt-2">{action}</div>}

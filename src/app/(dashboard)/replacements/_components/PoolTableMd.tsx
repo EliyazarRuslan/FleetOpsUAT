@@ -38,7 +38,7 @@ function PoolRowMd({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
         <td className="px-3 py-2.5">
           <span className="flex items-center gap-1.5 min-w-0">
             <ExpandChevron isExpanded={isExpanded} />
-            <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
+            <span className="font-bold text-ink truncate">{v.vehicle}</span>
           </span>
         </td>
         <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>

@@ -126,7 +126,7 @@ export default function CreateQuotationForm({ onClose, onCreated }: { onClose: (
         <div className="mt-4 flex flex-col items-end gap-1 text-sm">
           <div className="flex gap-8"><span className="text-neutral-500 font-medium">Subtotal:</span><span className="font-bold text-neutral-700 w-28 text-right">{formatCurrency(subtotal)}</span></div>
           <div className="flex gap-8"><span className="text-neutral-500 font-medium">Tax (9%):</span><span className="font-bold text-neutral-700 w-28 text-right">{formatCurrency(tax)}</span></div>
-          <div className="flex gap-8 border-t border-neutral-200 pt-1 mt-1"><span className="text-neutral-900 font-bold">Total:</span><span className="font-bold text-neutral-900 w-28 text-right">{formatCurrency(total)}</span></div>
+          <div className="flex gap-8 border-t border-neutral-200 pt-1 mt-1"><span className="text-ink font-bold">Total:</span><span className="font-bold text-ink w-28 text-right">{formatCurrency(total)}</span></div>
         </div>
       </div>
 

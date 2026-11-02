@@ -90,7 +90,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
       <figcaption className="mt-3 flex items-center justify-between gap-3 text-xs text-neutral-500">
         <span>
           {hover ? (
-            <><span className="font-semibold text-charcoal">{data.rows[hover.r]} · {data.cols[hover.c]}</span> — {hovered} {unit}</>
+            <><span className="font-semibold text-ink">{data.rows[hover.r]} · {data.cols[hover.c]}</span> — {hovered} {unit}</>
           ) : 'Hover a cell to inspect'}
         </span>
         <span className="flex shrink-0 items-center gap-1">

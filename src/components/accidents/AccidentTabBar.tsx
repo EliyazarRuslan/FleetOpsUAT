@@ -23,7 +23,7 @@ export default function AccidentTabBar({ activeTab, onTabChange, activeCount }: 
             }}
             aria-pressed={isActive}
             className={`interactive shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-              isActive ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:bg-white/50 hover:text-charcoal'
+              isActive ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:bg-white/50 hover:text-ink'
             }`}
           >
             {tab.label}

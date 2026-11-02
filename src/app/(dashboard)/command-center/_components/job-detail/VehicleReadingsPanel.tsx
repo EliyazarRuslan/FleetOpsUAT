@@ -36,11 +36,11 @@ function ReadingRow({ r }: { r: ReadingView }) {
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-charcoal">
+        <p className="text-xs font-semibold text-ink">
           {who} <span className="font-normal text-neutral-500">· {point}</span>
           {r.vehicleNo && <span className="ml-1 font-mono text-3xs text-neutral-500">{r.vehicleNo}</span>}
         </p>
-        <p className="font-mono text-xs tabular-nums text-charcoal">
+        <p className="font-mono text-xs tabular-nums text-ink">
           {formatKm(r.odometer)} km <span className="text-neutral-300">·</span>{' '}
           {r.energy === 'EV' ? 'Battery ' : 'Fuel '}
           {formatEnergy(r)}
@@ -94,7 +94,7 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
           </ul>
         )}
         {usage && (
-          <p className="border-t border-[var(--color-warm-border)] py-2 text-xs font-semibold text-charcoal">
+          <p className="border-t border-[var(--color-warm-border)] py-2 text-xs font-semibold text-ink">
             Replacement on loan: {formatKm(usage.km)} km driven{usage.energy ? ` · ${usage.energy}` : ''}
           </p>
         )}

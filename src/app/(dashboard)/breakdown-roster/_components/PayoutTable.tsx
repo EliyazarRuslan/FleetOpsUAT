@@ -11,7 +11,7 @@ function CellView({ cell }: { cell: PayoutCell }) {
   if (cell.days === 0) return <td className={`${NUM} text-neutral-300`}>—</td>;
   return (
     <td className={NUM}>
-      <span className="font-semibold text-charcoal">{cell.days}d</span>
+      <span className="font-semibold text-ink">{cell.days}d</span>
       <span className="ml-1 text-xs text-neutral-500">{formatCurrency(cell.amount)}</span>
     </td>
   );
@@ -21,14 +21,14 @@ function PayoutRowView({ row }: { row: PayoutRow }) {
   const days = row.workingDays.WEEKDAY + row.workingDays.SAT + row.workingDays.SUNPH;
   return (
     <tr className="border-t border-[var(--color-warm-border)] bg-white transition-colors hover:bg-[color-mix(in_srgb,var(--color-primary)_6%,white)]">
-      <td className="px-4 py-2.5 text-sm font-medium text-charcoal">{row.name}</td>
+      <td className="px-4 py-2.5 text-sm font-medium text-ink">{row.name}</td>
       <td className={`${NUM} text-neutral-600`} title={`${row.workingDays.WEEKDAY} weekday · ${row.workingDays.SAT} Sat · ${row.workingDays.SUNPH} Sun/PH`}>{days}</td>
       {DAY_TYPES.map((dt) => ROSTER_SLOTS.map((slot) => <CellView key={`${dt}-${slot}`} cell={row.cells[slot][dt]} />))}
-      <td className={`${NUM} text-charcoal`}>{formatCurrency(row.dutyAmount)}</td>
+      <td className={`${NUM} text-ink`}>{formatCurrency(row.dutyAmount)}</td>
       <td className={`${NUM} ${row.adjustments === 0 ? 'text-neutral-300' : row.adjustments > 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]'}`}>
         {row.adjustments === 0 ? '—' : fmtSigned(row.adjustments, formatCurrency)}
       </td>
-      <td className={`${NUM} font-semibold text-charcoal`}>{formatCurrency(row.total)}</td>
+      <td className={`${NUM} font-semibold text-ink`}>{formatCurrency(row.total)}</td>
     </tr>
   );
 }
@@ -42,9 +42,9 @@ function TotalsRow({ rows }: { rows: readonly PayoutRow[] }) {
       {DAY_TYPES.map((dt) => ROSTER_SLOTS.map((slot) => (
         <td key={`${dt}-${slot}`} className={`${NUM} font-semibold text-neutral-600`}>{t.days[slot][dt] > 0 ? `${t.days[slot][dt]}d` : '—'}</td>
       )))}
-      <td className={`${NUM} font-semibold text-charcoal`}>{formatCurrency(t.dutyAmount)}</td>
-      <td className={`${NUM} font-semibold text-charcoal`}>{t.adjustments === 0 ? '—' : fmtSigned(t.adjustments, formatCurrency)}</td>
-      <td className={`${NUM} font-bold text-charcoal`}>{formatCurrency(t.total)}</td>
+      <td className={`${NUM} font-semibold text-ink`}>{formatCurrency(t.dutyAmount)}</td>
+      <td className={`${NUM} font-semibold text-ink`}>{t.adjustments === 0 ? '—' : fmtSigned(t.adjustments, formatCurrency)}</td>
+      <td className={`${NUM} font-bold text-ink`}>{formatCurrency(t.total)}</td>
     </tr>
   );
 }

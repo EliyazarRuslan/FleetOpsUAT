@@ -100,7 +100,7 @@ export default function SyncStatusSection() {
           type="button"
           onClick={() => refetch()}
           disabled={loading}
-          className="h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
+          className="h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 disabled:opacity-50"
         >
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
@@ -136,7 +136,7 @@ export default function SyncStatusSection() {
                       className="border-t border-neutral-100 hover:bg-neutral-50/60"
                     >
                       <td className="px-3 py-2">
-                        <p className="font-semibold text-charcoal">{label}</p>
+                        <p className="font-semibold text-ink">{label}</p>
                         <p className="text-2xs text-neutral-400 font-mono">{r.source}</p>
                       </td>
                       <td className="px-3 py-2">
@@ -145,7 +145,7 @@ export default function SyncStatusSection() {
                         </StatusBadge>
                       </td>
                       <td className="px-3 py-2">
-                        <p className="text-charcoal">{formatRelative(r.lastSyncedAt)}</p>
+                        <p className="text-ink">{formatRelative(r.lastSyncedAt)}</p>
                         <p className="text-2xs text-neutral-400">{formatAbsolute(r.lastSyncedAt)}</p>
                       </td>
                       <td className="px-3 py-2 text-right font-mono">
@@ -158,7 +158,7 @@ export default function SyncStatusSection() {
                         <button
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : r.source)}
-                          className={`text-xs font-medium ${isError ? 'text-red-700' : 'text-charcoal'} hover:underline`}
+                          className={`text-xs font-medium ${isError ? 'text-red-700' : 'text-ink'} hover:underline`}
                         >
                           {isOpen ? 'Hide' : isError ? 'View error' : 'View'}
                         </button>

@@ -63,7 +63,7 @@ export default function BacklogRow({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                 </svg>
               )}
-              <p className="truncate text-sm font-semibold text-charcoal">{j.vehicleNumber || '—'}</p>
+              <p className="truncate text-sm font-semibold text-ink">{j.vehicleNumber || '—'}</p>
               {pill}
             </div>
             <p className="truncate text-xs text-neutral-500">{j.company || '—'}</p>

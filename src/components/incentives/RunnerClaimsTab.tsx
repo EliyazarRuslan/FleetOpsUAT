@@ -161,7 +161,7 @@ export default function RunnerClaimsTab() {
         size="lg"
         header={
           selected ? (
-            <h2 className="truncate text-base font-semibold text-neutral-900">
+            <h2 className="truncate text-base font-semibold text-ink">
               Claim #{selected.id} · {selected.job.vehicleNumber ?? '—'}
             </h2>
           ) : undefined
@@ -188,7 +188,7 @@ export default function RunnerClaimsTab() {
         onClose={() => setConfirmReject(null)}
         variant="modal"
         size="sm"
-        header={<h2 className="text-base font-semibold text-neutral-900">Reject claim</h2>}
+        header={<h2 className="text-base font-semibold text-ink">Reject claim</h2>}
       >
         <div className="px-6 py-5 space-y-4">
           <p className="text-sm text-neutral-600">Reason is shown to runner.</p>

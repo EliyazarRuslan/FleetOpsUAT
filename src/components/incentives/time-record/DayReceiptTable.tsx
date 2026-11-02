@@ -224,7 +224,7 @@ function LineWithDeductions({
   );
 }
 
-const FOOT = `${TD} font-semibold text-charcoal`;
+const FOOT = `${TD} font-semibold text-ink`;
 
 function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
   const { totals } = receipt;
@@ -246,10 +246,10 @@ function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
           <td className={TD} />
         </tr>
       )}
-      <tr className="bg-[var(--color-cream)] text-charcoal">
-        <td className="border-t-2 border-charcoal px-2 py-1.5 text-sm font-extrabold" colSpan={RECEIPT_COLUMNS - 2}>Net for the day</td>
-        <td className="border-t-2 border-charcoal px-2 py-1.5 text-right text-sm font-extrabold tabular-nums">{fmtMoney(totals.net)}</td>
-        <td className="border-t-2 border-charcoal" />
+      <tr className="bg-[var(--color-cream)] text-ink">
+        <td className="border-t-2 border-ink px-2 py-1.5 text-sm font-extrabold" colSpan={RECEIPT_COLUMNS - 2}>Net for the day</td>
+        <td className="border-t-2 border-ink px-2 py-1.5 text-right text-sm font-extrabold tabular-nums">{fmtMoney(totals.net)}</td>
+        <td className="border-t-2 border-ink" />
       </tr>
     </>
   );

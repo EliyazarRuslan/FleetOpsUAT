@@ -83,7 +83,7 @@ function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
       onSubmit={(e) => { e.preventDefault(); if (!missingRequired) create.mutate(); }}
       className="p-6 space-y-4 w-[min(92vw,34rem)]"
     >
-      <h3 className="text-base font-semibold text-charcoal">{title}</h3>
+      <h3 className="text-base font-semibold text-ink">{title}</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map((f) => (
           <div key={f.key} className={f.required ? 'sm:col-span-2' : ''}>
@@ -97,7 +97,7 @@ function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
               value={form[f.key] ?? ''}
               onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
               placeholder={f.placeholder}
-              className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+              className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
             />
           </div>
         ))}
@@ -268,7 +268,7 @@ function MobileCard({
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="interactive flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal rounded"
+        className="interactive flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded"
       >
         <svg
           className={`h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
@@ -281,7 +281,7 @@ function MobileCard({
             clipRule="evenodd"
           />
         </svg>
-        <span className="font-bold text-charcoal text-sm truncate">{titleValue}</span>
+        <span className="font-bold text-ink text-sm truncate">{titleValue}</span>
         {statusBadge && (
           <StatusBadge tone={statusBadge.tone} size="sm" className="ml-auto shrink-0 rounded-md">
             {statusBadge.text}
@@ -501,7 +501,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
                     <button
                       type="button"
                       onClick={() => handleSort(col.key)}
-                      className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                       aria-label={`Sort by ${col.label}`}
                     >
                       {col.label}
@@ -540,7 +540,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
                   return (
                     <CspTd
                       key={j}
-                      className={`px-3 py-2.5 ${j === 0 ? 'font-bold text-charcoal' : 'text-neutral-600'} ${col.maxWidth ? 'truncate' : ''}`}
+                      className={`px-3 py-2.5 ${j === 0 ? 'font-bold text-ink' : 'text-neutral-600'} ${col.maxWidth ? 'truncate' : ''}`}
                       style={col.maxWidth ? { maxWidth: col.maxWidth } : undefined}
                     >
                       {badge ? (

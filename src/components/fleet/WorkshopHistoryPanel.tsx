@@ -47,7 +47,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h4 className="text-xs font-semibold text-charcoal">Workshop History</h4>
+        <h4 className="text-xs font-semibold text-ink">Workshop History</h4>
         {rows.length > 0 && <span className="text-xs text-neutral-400">{rows.length} visit{rows.length !== 1 ? 's' : ''}</span>}
       </div>
 
@@ -68,7 +68,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-sm font-semibold text-charcoal">{j.workshopName}</span>
+                    <span className="text-sm font-semibold text-ink">{j.workshopName}</span>
                     <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-neutral-500">
                       <span>{j.repairType?.replace(/_/g, ' ')}</span>
                       {j.workOrderNumber && <span>WO #{j.workOrderNumber}</span>}

@@ -93,7 +93,7 @@ export default function MaintenanceVehicleDetail({
         <>
           <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
             <div>
-              <h2 className="text-2xl font-semibold text-charcoal">
+              <h2 className="text-2xl font-semibold text-ink">
                 {vehicle.vehicleNumber}
               </h2>
               <p className="text-sm text-neutral-600">

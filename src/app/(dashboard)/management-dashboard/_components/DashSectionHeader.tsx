@@ -16,7 +16,7 @@ export default function DashSectionHeader({ eyebrow, title, action }: Props) {
     <div className="flex items-end justify-between gap-3">
       <div>
         <p className="label-eyebrow text-[var(--color-primary-accessible)]">{eyebrow}</p>
-        <h2 className="mt-0.5 text-lg font-bold text-charcoal">{title}</h2>
+        <h2 className="mt-0.5 text-lg font-bold text-ink">{title}</h2>
       </div>
       {action}
     </div>

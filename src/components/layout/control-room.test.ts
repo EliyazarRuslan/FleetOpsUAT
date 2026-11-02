@@ -39,6 +39,6 @@ describe('Control Room presentation contract', () => {
   it('pairs band foregrounds with their surface tokens without leaking onto light cards', () => {
     expect(source('src/app/(dashboard)/breakdown-roster/_components/RosterGrid.tsx')).toContain('text-base font-semibold text-[var(--color-band-fg)]');
     expect(source('src/app/(dashboard)/reports/_components/ReportGroup.tsx')).not.toContain('label-eyebrow');
-    expect(source('src/components/command-center/BacklogRail.tsx').match(/bg-neutral-200 text-charcoal/g) ?? []).toHaveLength(3);
+    expect(source('src/components/command-center/BacklogRail.tsx').match(/bg-neutral-200 text-ink/g) ?? []).toHaveLength(3);
   });
 });

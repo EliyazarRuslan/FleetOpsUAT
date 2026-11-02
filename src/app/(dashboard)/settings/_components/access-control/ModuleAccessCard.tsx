@@ -53,7 +53,7 @@ export default function ModuleAccessCard({
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
-          <span className={`min-w-0 truncate text-sm font-semibold ${canView ? 'text-charcoal' : 'text-neutral-400'}`}>
+          <span className={`min-w-0 truncate text-sm font-semibold ${canView ? 'text-ink' : 'text-neutral-400'}`}>
             {mod.label}
           </span>
         </button>
@@ -215,7 +215,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               aria-checked={item.granted}
               className={`interactive flex min-h-10 items-center gap-2 rounded-lg bg-white px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
                 item.granted
-                  ? 'text-charcoal ring-[var(--status-success-fg)]/40'
+                  ? 'text-ink ring-[var(--status-success-fg)]/40'
                   : 'text-neutral-500 ring-[var(--color-warm-border)] hover:ring-neutral-300'
               }`}
             >

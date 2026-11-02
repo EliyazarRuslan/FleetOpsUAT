@@ -78,7 +78,7 @@ const mobileCard = (r: CompletedJob) => (
   <div>
     <div className="flex items-start justify-between gap-2">
       <div>
-        <p className="font-mono text-sm font-bold text-neutral-900">{r.vehicleNumber ?? '—'}</p>
+        <p className="font-mono text-sm font-bold text-ink">{r.vehicleNumber ?? '—'}</p>
         <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
         <p className="mt-0.5 text-2xs text-neutral-400">
           {formatDate(r.jobDate)} · {r.timeSlot ? SLOT_LABEL[r.timeSlot] ?? r.timeSlot : ''}
@@ -89,7 +89,7 @@ const mobileCard = (r: CompletedJob) => (
     <div className="mt-2 flex items-center justify-between">
       <span className="text-xs text-neutral-500">CCR/SRT: {r.pickUpBy ?? '—'}</span>
       {r.tripAllowanceTotal != null && (
-        <span className="font-mono text-sm font-bold text-neutral-900">
+        <span className="font-mono text-sm font-bold text-ink">
           {formatCurrency(r.tripAllowanceTotal)}
         </span>
       )}
@@ -199,7 +199,7 @@ export default function JobCompletedPage() {
       cell: (r) => (
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-sm font-bold text-neutral-800">{r.vehicleNumber ?? '—'}</span>
+            <span className="font-mono text-sm font-bold text-ink">{r.vehicleNumber ?? '—'}</span>
             {r.source === 'RECOVERY' && (
               <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700">Recovery</span>
             )}

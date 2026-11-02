@@ -55,7 +55,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
             className="account-menu absolute right-0 top-full z-50 mt-2 w-60 rounded-lg border border-warm-border py-1"
           >
             <div className="border-b border-warm-border px-4 py-3">
-              <p className="truncate text-sm font-semibold text-charcoal">{user.full_name}</p>
+              <p className="truncate text-sm font-semibold text-ink">{user.full_name}</p>
               <p className="text-xs text-neutral-600">{roleLabel}</p>
               <p className="truncate text-xs text-neutral-600">{user.email}</p>
             </div>
@@ -65,7 +65,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
               rel="noopener noreferrer"
               role="menuitem"
               onClick={close}
-              className="flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-charcoal hover:bg-muted-bg"
+              className="flex min-h-[40px] w-full items-center gap-2 px-4 py-2 text-sm text-ink hover:bg-muted-bg"
             >
               User Guide
             </a>

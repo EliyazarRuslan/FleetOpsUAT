@@ -77,7 +77,7 @@ export default function Donut({
             className={`flex items-center justify-between gap-2 rounded px-2 py-1 cursor-default transition-colors ${hover === i ? 'bg-neutral-100' : ''}`}>
             <span className="flex items-center gap-2 min-w-0">
               <CspSpan className="size-2.5 rounded-full shrink-0" style={{ background: a.color }} />
-              <span className="truncate font-medium text-charcoal">{a.label.replace(/_/g, ' ')}</span>
+              <span className="truncate font-medium text-ink">{a.label.replace(/_/g, ' ')}</span>
             </span>
             <span className="shrink-0 text-neutral-500 tabular-nums">{readValue(a.count)} <span className="text-neutral-300">· {a.pct}%</span></span>
           </li>

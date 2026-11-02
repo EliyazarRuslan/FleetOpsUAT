@@ -68,7 +68,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
             className={cn(
               CHIP_BASE,
               active
-                ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-charcoal'
+                ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
                 : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
             )}
           >
@@ -89,7 +89,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
           className={cn(
             CHIP_BASE,
             custom
-              ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-charcoal'
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
               : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
           )}
         >
@@ -114,7 +114,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                   type="date"
                   value={draft.from}
                   onChange={(event) => setDraft((previous) => ({ ...previous, from: event.target.value }))}
-                  className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-2 text-sm text-charcoal"
+                  className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-2 text-sm text-ink"
                 />
               </div>
               <div>
@@ -126,7 +126,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                   type="date"
                   value={draft.to}
                   onChange={(event) => setDraft((previous) => ({ ...previous, to: event.target.value }))}
-                  className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-2 text-sm text-charcoal"
+                  className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-2 text-sm text-ink"
                 />
               </div>
 

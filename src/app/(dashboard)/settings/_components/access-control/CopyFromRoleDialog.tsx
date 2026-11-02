@@ -60,12 +60,12 @@ export default function CopyFromRoleDialog({
     >
       <div className="p-6">
         <p className="label-eyebrow">Access control</p>
-        <h3 className="mt-1 text-base font-semibold text-charcoal">
+        <h3 className="mt-1 text-base font-semibold text-ink">
           Copy permissions into {roleLabel(target)}
         </h3>
         <p className="mt-1 text-xs text-neutral-500">
           Every module, field and action grant is cloned from the source role.
-          {' '}<strong className="font-semibold text-charcoal">{roleLabel(target)}</strong>’s current grants are replaced.
+          {' '}<strong className="font-semibold text-ink">{roleLabel(target)}</strong>’s current grants are replaced.
         </p>
 
         <label htmlFor="copy-from-role" className="label-th mt-5 block">Source role</label>
@@ -74,7 +74,7 @@ export default function CopyFromRoleDialog({
           value={source}
           onChange={(e) => setSource(e.target.value)}
           disabled={pending}
-          className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs text-charcoal focus:border-charcoal focus:outline-none"
+          className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs text-ink focus:border-ink focus:outline-none"
         >
           <option value="">Select a role…</option>
           {sources.map((r) => (

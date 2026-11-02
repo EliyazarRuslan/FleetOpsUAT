@@ -36,7 +36,7 @@ export default function IncentiveTypesSection() {
   return (
     <div className="card space-y-6 p-5">
       <div>
-        <h3 className="font-semibold text-charcoal">Incentive Types</h3>
+        <h3 className="font-semibold text-ink">Incentive Types</h3>
         <p className="text-xs text-neutral-500">
           Options offered in each incentive table&apos;s type dropdown on the Incentives record
           sheet. Inactive types stay on saved months but stop being offered.

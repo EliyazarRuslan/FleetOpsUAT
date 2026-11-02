@@ -38,7 +38,7 @@ export default function SignaturesSection({
   return (
     <div className="space-y-4">
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Overall Notes</h2>
+        <h2 className="mb-4 text-sm font-semibold text-ink">Overall Notes</h2>
         <Textarea
           value={data.overall_notes || ''}
           onChange={(e) => updateField('overall_notes', e.target.value)}
@@ -49,7 +49,7 @@ export default function SignaturesSection({
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Inspector Signature</h2>
+        <h2 className="mb-4 text-sm font-semibold text-ink">Inspector Signature</h2>
         <SignatureCanvas
           onSave={(url) => saveSignature('inspector_signature', url)}
           existingSignature={data.inspector_signature ? `/api/files/${data.inspector_signature}` : undefined}
@@ -58,7 +58,7 @@ export default function SignaturesSection({
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Customer Signature</h2>
+        <h2 className="mb-4 text-sm font-semibold text-ink">Customer Signature</h2>
         {data.customer_acknowledged && data.customer_signature ? (
           <div className="space-y-2">
             <div className="border border-neutral-200 rounded-lg p-4 bg-neutral-50">

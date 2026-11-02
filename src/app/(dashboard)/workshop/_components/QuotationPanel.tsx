@@ -28,7 +28,7 @@ interface QuotationPanelProps {
 function PanelHeader({ vehicleNumber, isLoading, count }: { vehicleNumber: string; isLoading: boolean; count: number }) {
   return (
     <div>
-      <h3 className="text-sm font-semibold text-charcoal">Quotations — {vehicleNumber}</h3>
+      <h3 className="text-sm font-semibold text-ink">Quotations — {vehicleNumber}</h3>
       <p className="text-xs text-neutral-400">
         {isLoading ? 'Loading…' : `${count} quotation${count === 1 ? '' : 's'}`}
       </p>

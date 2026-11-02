@@ -150,7 +150,7 @@ export default function BreakdownClaimsTab() {
       header: 'Vehicle',
       cell: (r) => (
         <div>
-          <div className="font-mono text-sm font-bold text-neutral-800">
+          <div className="font-mono text-sm font-bold text-ink">
             {r.vehicleNumber ?? '—'}
           </div>
           <div className="text-xs text-neutral-500">{r.company ?? '—'}</div>
@@ -218,7 +218,7 @@ export default function BreakdownClaimsTab() {
     <div>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-mono text-sm font-bold text-neutral-900">
+          <p className="font-mono text-sm font-bold text-ink">
             {r.vehicleNumber ?? '—'}
           </p>
           <p className="mt-0.5 text-xs text-neutral-500">
@@ -324,7 +324,7 @@ export default function BreakdownClaimsTab() {
         size="lg"
         header={
           selected ? (
-            <h2 className="truncate text-base font-semibold text-neutral-900">
+            <h2 className="truncate text-base font-semibold text-ink">
               Breakdown #{selected.id}
               {selected.jobRef ? ` · ${selected.jobRef}` : ''}
               {' · '}
@@ -355,7 +355,7 @@ export default function BreakdownClaimsTab() {
         variant="modal"
         size="sm"
         header={
-          <h2 className="text-base font-semibold text-neutral-900">
+          <h2 className="text-base font-semibold text-ink">
             Reject breakdown submission
           </h2>
         }

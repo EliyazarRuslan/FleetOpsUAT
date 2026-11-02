@@ -95,7 +95,7 @@ function CreateVehicleDialog({
       variant="modal"
       size={size}
       ariaLabel={title}
-      header={<h3 className="text-base font-semibold text-charcoal">{title}</h3>}
+      header={<h3 className="text-base font-semibold text-ink">{title}</h3>}
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="command" onClick={onClose} disabled={create.isPending}>

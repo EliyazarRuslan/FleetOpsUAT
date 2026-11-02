@@ -169,7 +169,7 @@ export default function KanbanBoard({
                           className="interactive w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-left transition-colors hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="font-mono text-sm font-bold text-charcoal truncate">
+                            <p className="font-mono text-sm font-bold text-ink truncate">
                               {j.vehicleNumber || '—'}
                             </p>
                             <span className={`shrink-0 rounded-full px-2 py-0.5 text-3xs font-semibold uppercase tracking-label ${statusCls}`}>

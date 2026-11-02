@@ -18,7 +18,7 @@ interface DraftType {
 }
 
 const pill =
-  'h-10 rounded-full border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-charcoal focus:outline-none';
+  'h-10 rounded-full border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-ink focus:outline-none';
 
 /**
  * One incentive table's type list (DETAILING or RECOVERY) — view as pills,
@@ -70,7 +70,7 @@ export default function IncentiveTypeCategoryEditor({
         <div className="flex items-baseline gap-2">
           <h4
             id={`incentive-types-${category}`}
-            className="text-sm font-extrabold tracking-[var(--tracking-label)] text-charcoal uppercase"
+            className="text-sm font-extrabold tracking-[var(--tracking-label)] text-ink uppercase"
           >
             {title}
           </h4>
@@ -96,7 +96,7 @@ export default function IncentiveTypeCategoryEditor({
               key={t.id}
               className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm ${
                 t.active
-                  ? 'border-[var(--color-warm-border)] bg-white text-charcoal'
+                  ? 'border-[var(--color-warm-border)] bg-white text-ink'
                   : 'border-dashed border-neutral-300 bg-neutral-50 text-neutral-400 line-through'
               }`}
             >

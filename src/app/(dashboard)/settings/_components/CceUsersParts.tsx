@@ -18,7 +18,7 @@ const FIELDS: { key: keyof CceForm; label: string; type?: string; required?: boo
   { key: 'workPhone', label: 'Work Phone', type: 'tel', placeholder: '+65 6xxx xxxx' },
 ];
 
-const inputClass = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+const inputClass = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 type FieldChange = (k: keyof CceForm, v: string) => void;
 
@@ -92,7 +92,7 @@ function CceUsersTable({
         {users.map((u) => (
           <li key={u.id} className="px-4 py-3 space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-charcoal text-sm">{u.fullName}</span>
+              <span className="font-semibold text-ink text-sm">{u.fullName}</span>
               <div className="flex shrink-0 gap-1.5">
                 <button type="button" onClick={() => onEdit(u)} className="rounded-md border border-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50">Edit</button>
                 <Button variant="danger" size="compact" onClick={() => onRemove(u)}>Remove</Button>
@@ -124,14 +124,14 @@ function CceUsersTable({
           <tbody className="divide-y divide-neutral-100">
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-neutral-50/50">
-                <td className="px-4 py-2.5 font-semibold text-charcoal">{u.fullName}</td>
+                <td className="px-4 py-2.5 font-semibold text-ink">{u.fullName}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.cce || <span className="text-neutral-300">—</span>}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.email || <span className="text-neutral-300">—</span>}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.mobile || <span className="text-neutral-300">—</span>}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.workPhone || <span className="text-neutral-300">—</span>}</td>
                 <td className="px-4 py-2.5 text-right">
                   <div className="inline-flex gap-1.5">
-                    <button type="button" onClick={() => onEdit(u)} className="rounded-md border border-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Edit</button>
+                    <button type="button" onClick={() => onEdit(u)} className="rounded-md border border-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">Edit</button>
                     <Button variant="danger" size="compact" onClick={() => onRemove(u)}>Remove</Button>
                   </div>
                 </td>
@@ -205,7 +205,7 @@ export function CceEditDialog({
           onSubmit={(e) => { e.preventDefault(); if (form.fullName.trim()) mutation.mutate({ id: row.id, form }); }}
           className="p-6 space-y-4 w-[min(92vw,32rem)]"
         >
-          <h3 className="text-base font-semibold text-charcoal">Edit CCE user</h3>
+          <h3 className="text-base font-semibold text-ink">Edit CCE user</h3>
           <FieldGrid form={form} onChange={onChange} idPrefix="cce-edit" />
           {mutation.isError && <p className="text-xs text-red-600">{mutation.error.message}</p>}
           <div className="flex justify-end gap-2">
@@ -240,9 +240,9 @@ export function CceRemoveDialog({
     >
       {target && (
         <div className="p-6">
-          <h3 className="text-base font-semibold text-charcoal">Remove CCE user?</h3>
+          <h3 className="text-base font-semibold text-ink">Remove CCE user?</h3>
           <p className="mt-2 text-xs text-neutral-600">
-            <span className="font-semibold text-charcoal">{target.fullName}</span> will be hidden from CCE pickers. Existing records referencing this CCE stay untouched.
+            <span className="font-semibold text-ink">{target.fullName}</span> will be hidden from CCE pickers. Existing records referencing this CCE stay untouched.
           </p>
           {mutation.isError && <p className="mt-3 text-xs text-red-600">{mutation.error?.message}</p>}
           <div className="mt-5 flex justify-end gap-2">

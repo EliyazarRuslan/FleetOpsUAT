@@ -44,7 +44,7 @@ export default function ReasonDialog({ title, message, confirmLabel, tone = 'pri
       aria-label={title}
     >
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl animate-fade-in">
-        <h3 className="text-sm font-semibold text-charcoal">{title}</h3>
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
         <p className="mt-1 text-xs text-neutral-500">{message}</p>
         <Textarea
           id="reason-dialog-input"

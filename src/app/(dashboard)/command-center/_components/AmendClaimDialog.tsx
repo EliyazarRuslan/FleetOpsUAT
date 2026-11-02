@@ -102,7 +102,7 @@ export default function AmendClaimDialog({
       header={
         <div className="min-w-0">
           <p className="text-[length:var(--text-3xs)] font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-neutral-400">Amend claim</p>
-          <h2 className="truncate text-base font-semibold text-neutral-900">
+          <h2 className="truncate text-base font-semibold text-ink">
             {`${jobLabel ?? jobId}${visitLabel(report?.visitSeq ?? null)} · ${plural(current)}`}
           </h2>
         </div>

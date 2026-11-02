@@ -10,7 +10,7 @@ function stopBubble(e: React.MouseEvent | React.KeyboardEvent): void {
 }
 
 const SECONDARY_BUTTON =
-  'interactive inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium text-neutral-600 hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+  'interactive inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium text-neutral-600 hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 interface Props {
   vehicleNumber: string;
@@ -34,7 +34,7 @@ export default function DispatchTriggers({ vehicleNumber, mode, pending, canRetu
             value=""
             ariaLabel={`Dispatch ${vehicleNumber}`}
             disabled={pending}
-            trigger={<span className="inline-flex min-h-9 items-center rounded-md border border-[var(--color-warm-border)] bg-[var(--color-primary-50)] px-2.5 text-xs font-semibold text-charcoal">Dispatch</span>}
+            trigger={<span className="inline-flex min-h-9 items-center rounded-md border border-[var(--color-warm-border)] bg-[var(--color-primary-50)] px-2.5 text-xs font-semibold text-ink">Dispatch</span>}
             options={[
               { value: 'recovery', label: 'Recovery' },
               { value: 'detailing', label: 'Non-Recovery' },

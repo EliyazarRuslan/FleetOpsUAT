@@ -57,7 +57,7 @@ export default function ReasonDialog({
     <Dialog isOpen={open} onClose={onClose} size="sm">
       <div className="p-5 space-y-4">
         <div>
-          <h3 className="text-base font-semibold text-charcoal">{title}</h3>
+          <h3 className="text-base font-semibold text-ink">{title}</h3>
           <p className="mt-1 text-sm text-neutral-500">{description}</p>
         </div>
         <Textarea

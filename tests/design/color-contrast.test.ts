@@ -204,7 +204,7 @@ function tsxFiles(dir: string): string[] {
 }
 
 const ACCENT_FILLS = new Set(['bg-primary', 'bg-[var(--color-primary)]', 'bg-[var(--color-primary-dark)]']);
-const CHARCOAL_TEXT = new Set(['text-charcoal', 'text-[var(--color-charcoal)]']);
+const CHARCOAL_TEXT = new Set(['text-charcoal', 'text-[var(--color-charcoal)]', 'text-ink']);
 
 describe('labels on accent fills use --color-on-primary', () => {
   it('no className string pairs an accent fill with charcoal text', () => {

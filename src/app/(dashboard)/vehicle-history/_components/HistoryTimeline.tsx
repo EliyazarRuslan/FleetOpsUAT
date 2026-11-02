@@ -80,7 +80,7 @@ export default function HistoryTimeline({
           <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
             Timeline
           </p>
-          <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-charcoal">Activity history</h2>
+          <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-ink">Activity history</h2>
           <p className="band-caption mt-1 text-xs text-neutral-500">Newest first · All times SGT (UTC+8)</p>
         </div>
         {actions}
@@ -222,7 +222,7 @@ function PagerButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="interactive inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-semibold text-charcoal hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
+      className="interactive inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
     >
       {loading && <Spinner size="sm" />}
       {label}

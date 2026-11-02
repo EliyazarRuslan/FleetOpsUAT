@@ -62,15 +62,15 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-32">
             <label htmlFor="new-job-vehicle-number" className="label-th block mb-1">Vehicle Number</label>
-            <input id="new-job-vehicle-number" ref={vehicleInputRef} value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input id="new-job-vehicle-number" ref={vehicleInputRef} value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-ink focus:outline-none" />
           </div>
           <div className="min-w-0 flex-1 basis-40">
             <label htmlFor="new-job-company" className="label-th block mb-1">Company</label>
-            <input id="new-job-company" value={company} onChange={(e) => setCompany(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input id="new-job-company" value={company} onChange={(e) => setCompany(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-ink focus:outline-none" />
           </div>
           <div className="min-w-0 flex-1 basis-40">
             <label htmlFor="new-job-scope" className="label-th block mb-1">Job Scope</label>
-            <input id="new-job-scope" value={jobScope} onChange={(e) => setJobScope(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input id="new-job-scope" value={jobScope} onChange={(e) => setJobScope(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-ink focus:outline-none" />
           </div>
           <div className="min-w-0 flex-1 basis-32">
             <label htmlFor="new-job-pic" className="label-th block mb-1">Job PIC</label>

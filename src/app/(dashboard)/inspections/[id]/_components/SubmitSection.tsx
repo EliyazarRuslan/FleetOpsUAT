@@ -47,7 +47,7 @@ export default function SubmitSection({
   if (!isEditable) {
     return (
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-charcoal">Inspection Submitted</h2>
+        <h2 className="mb-4 text-sm font-semibold text-ink">Inspection Submitted</h2>
         <p className="text-sm font-medium text-neutral-500">
           This inspection has been submitted and is no longer editable.
           Current status:{' '}
@@ -62,7 +62,7 @@ export default function SubmitSection({
   return (
     <section className="card p-5">
       <div className="mb-4">
-        <h2 className="text-sm font-semibold text-charcoal">Submit Inspection</h2>
+        <h2 className="text-sm font-semibold text-ink">Submit Inspection</h2>
         <p className="mt-0.5 text-xs text-neutral-500">Review completion status before submitting</p>
       </div>
       <div className="space-y-4">

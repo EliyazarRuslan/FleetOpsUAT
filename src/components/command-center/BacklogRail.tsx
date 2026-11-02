@@ -272,7 +272,7 @@ function CancelledSection({
             <p className="text-xs leading-tight opacity-60">Reopen sends the job back to the Wait List</p>
           </div>
         </div>
-        <span className="rounded-full bg-neutral-200 text-charcoal px-2 py-0.5 text-xs font-bold tabular-nums">
+        <span className="rounded-full bg-neutral-200 text-ink px-2 py-0.5 text-xs font-bold tabular-nums">
           {jobs.length}
         </span>
       </button>
@@ -503,7 +503,7 @@ function WaitListSection({
             </span>
           )}
         </div>
-        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200 text-charcoal">
+        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200 text-ink">
           {totalShown}{totalShown !== jobs.length && <span className="opacity-70">/{jobs.length}</span>}
         </span>
       </button>
@@ -523,7 +523,7 @@ function WaitListSection({
                 onChange={(e) => { setSearch(e.target.value); setPage(0); }}
                 placeholder="Search vehicle, company, scope…"
                 aria-label="Search wait list"
-                className="h-7 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs placeholder:text-neutral-400 focus:border-charcoal focus:outline-none"
+                className="h-7 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs placeholder:text-neutral-400 focus:border-ink focus:outline-none"
               />
 
               {/* Age filter chips */}
@@ -562,7 +562,7 @@ function WaitListSection({
                   value={sort}
                   onChange={(e) => { setSort(e.target.value as SortKey); setPage(0); }}
                   aria-label="Sort wait list"
-                  className="h-6 rounded-md border border-neutral-200 bg-white px-1.5 text-2xs focus:border-charcoal focus:outline-none"
+                  className="h-6 rounded-md border border-neutral-200 bg-white px-1.5 text-2xs focus:border-ink focus:outline-none"
                 >
                   <option value="oldest">Oldest first</option>
                   <option value="newest">Newest first</option>
@@ -702,7 +702,7 @@ function WaitJobRow({
           className="interactive min-w-0 flex-1 cursor-pointer text-left transition-colors hover:bg-neutral-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
         >
           <div className="flex items-center gap-1.5 min-w-0">
-              <p className="truncate text-sm font-semibold text-charcoal">
+              <p className="truncate text-sm font-semibold text-ink">
                 {job.vehicleNumber || '—'}
               </p>
               {bucket && (
@@ -827,7 +827,7 @@ function BacklogSection({
             {subtitle && <p className="text-xs leading-tight opacity-80">{subtitle}</p>}
           </div>
         </div>
-        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200 text-charcoal">
+        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200 text-ink">
           {jobs.length}
         </span>
       </button>

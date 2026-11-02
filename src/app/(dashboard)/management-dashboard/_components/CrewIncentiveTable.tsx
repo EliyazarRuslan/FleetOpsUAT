@@ -23,12 +23,12 @@ export default function CrewIncentiveTable({ crew }: { crew: CrewIncentive[] }) 
         <tbody>
           {crew.map((row) => (
             <tr key={row.mobileUserId} className="border-t border-[var(--color-warm-border)]">
-              <th scope="row" className="max-w-[14rem] truncate py-2 pl-3 pr-2 text-left text-xs font-semibold text-charcoal" title={row.name}>{row.name}</th>
+              <th scope="row" className="max-w-[14rem] truncate py-2 pl-3 pr-2 text-left text-xs font-semibold text-ink" title={row.name}>{row.name}</th>
               <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-600">{money(row.detailing)}</td>
               <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-600">{money(row.recovery)}</td>
               <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-500">{money(row.rosterDuty)}</td>
               <td className="px-2 py-2 text-right text-xs tabular-nums text-[var(--status-danger-fg)]">{row.deductions ? money(row.deductions) : '—'}</td>
-              <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-charcoal">{money(row.total)}</td>
+              <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-ink">{money(row.total)}</td>
               <td className="whitespace-nowrap px-2 py-2 text-right align-middle">
                 <Link href="/incentives" className="interactive rounded-sm text-3xs font-semibold text-[var(--color-primary-accessible)] hover:underline">
                   Open ledger

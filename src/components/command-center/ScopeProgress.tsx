@@ -137,7 +137,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
               {pair.workshop.trim()}
             </span>
           )}
-          <span className="text-sm font-semibold tracking-tight text-charcoal">
+          <span className="text-sm font-semibold tracking-tight text-ink">
             {pair.scope.trim() || '—'}
           </span>
           {pair.ccr?.trim() && (

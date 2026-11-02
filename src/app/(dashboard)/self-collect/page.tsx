@@ -140,7 +140,7 @@ export default function SelfCollectPage() {
       header: 'Vehicle',
       cell: (j) => (
         <div>
-          <div className="font-mono text-sm font-bold text-neutral-800">
+          <div className="font-mono text-sm font-bold text-ink">
             {j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? '—'}
           </div>
           <div className="text-xs text-neutral-500">
@@ -211,7 +211,7 @@ export default function SelfCollectPage() {
     <div>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-mono text-sm font-bold text-neutral-900 truncate">
+          <p className="font-mono text-sm font-bold text-ink truncate">
             {j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? j.title}
           </p>
           <p className="mt-0.5 text-xs text-neutral-500 truncate">{j.title}</p>

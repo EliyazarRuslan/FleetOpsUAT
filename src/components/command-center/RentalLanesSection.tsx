@@ -28,7 +28,7 @@ function DuplicateAction({ job, onDuplicate }: { job: BacklogJob; onDuplicate: (
         e.stopPropagation();
         onDuplicate();
       }}
-      className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs font-semibold text-charcoal transition-colors hover:bg-neutral-50"
+      className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs font-semibold text-ink transition-colors hover:bg-neutral-50"
       title="Duplicate into Open Rental, Close Rental or Safekeeping"
       aria-label={`Duplicate ${job.vehicleNumber || 'rental job'}`}
     >
@@ -94,7 +94,7 @@ export default function RentalLanesSection({
             <p className="text-xs leading-tight opacity-80">Open Rental · Close Rental · Safekeeping Vehicle</p>
           </div>
         </div>
-        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200 text-charcoal">{total}</span>
+        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200 text-ink">{total}</span>
       </button>
 
       {collapsed ? null : (

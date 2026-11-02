@@ -111,7 +111,7 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'disabled:bg-transparent disabled:text-neutral-400',
   ),
   link: cn(
-    'bg-transparent text-[var(--color-charcoal)] underline-offset-2',
+    'bg-transparent text-ink underline-offset-2',
     'hover:underline hover:text-[var(--color-primary-accessible)]',
     'disabled:text-neutral-400 disabled:no-underline',
   ),

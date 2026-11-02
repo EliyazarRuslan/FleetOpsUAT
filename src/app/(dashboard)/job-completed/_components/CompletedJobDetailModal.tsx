@@ -24,7 +24,7 @@ function DetailHeader({ data, job }: { data: DetailData | undefined; job: JobDet
       <p className="text-2xs font-semibold uppercase tracking-eyebrow text-neutral-400">
         Completed Job
       </p>
-      <h2 className="font-display text-lg font-bold tracking-tight text-charcoal">
+      <h2 className="font-display text-lg font-bold tracking-tight text-ink">
         {job?.vehicleNumber ?? 'Job detail'}
         {data?.source === 'RECOVERY' && (
           <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700 align-middle">

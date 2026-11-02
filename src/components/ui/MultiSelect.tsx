@@ -175,7 +175,7 @@ export default function MultiSelect({
           return (
             <span
               key={v}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,white)] px-2.5 py-1 text-xs font-medium text-charcoal"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,white)] px-2.5 py-1 text-xs font-medium text-ink"
             >
               {labelOf.get(v) ?? v}
               <button
@@ -211,7 +211,7 @@ export default function MultiSelect({
           // Suppress the global unlayered *:focus-visible outline — the wrapper
           // control already paints the gold focus ring.
 
-          className="min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-neutral-900 placeholder:text-neutral-400 focus:ring-0 disabled:cursor-not-allowed csp-static-32dc532dccb1"
+          className="min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-ink placeholder:text-neutral-400 focus:ring-0 disabled:cursor-not-allowed csp-static-32dc532dccb1"
         />
         <svg className="mr-1 size-4 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
@@ -259,9 +259,9 @@ export default function MultiSelect({
                 className={cn(
                   'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                   isSel
-                    ? 'bg-[var(--color-primary-50)] font-semibold text-charcoal'
+                    ? 'bg-[var(--color-primary-50)] font-semibold text-ink'
                     : active
-                      ? 'bg-[var(--color-muted-bg)] text-neutral-800'
+                      ? 'bg-[var(--color-muted-bg)] text-ink'
                       : 'text-neutral-700',
                 )}
               >

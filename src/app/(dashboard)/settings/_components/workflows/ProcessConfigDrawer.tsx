@@ -27,9 +27,9 @@ interface ProcessConfigDrawerProps {
 }
 
 const selectCls =
-  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus-visible:border-charcoal focus-visible:outline-none';
+  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus-visible:border-ink focus-visible:outline-none';
 const inputCls =
-  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus-visible:border-charcoal focus-visible:outline-none';
+  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus-visible:border-ink focus-visible:outline-none';
 
 const ASSIGNEE_TYPES: { value: AssigneeType; label: string }[] = [
   { value: 'PERSON', label: 'Person' },
@@ -62,7 +62,7 @@ export default function ProcessConfigDrawer({ process, onClose }: ProcessConfigD
         process && (
           <div className="min-w-0">
             <p className="label-eyebrow">{process.objectType}</p>
-            <h3 className="mt-0.5 truncate text-sm font-semibold text-charcoal">{process.name}</h3>
+            <h3 className="mt-0.5 truncate text-sm font-semibold text-ink">{process.name}</h3>
             <p className="mt-0.5 truncate text-xs text-neutral-500">
               {process.processKey} · rev {process.revision}
             </p>
@@ -237,7 +237,7 @@ function StepEditor({ processId, step, steps }: StepEditorProps) {
             <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-3xs font-semibold text-neutral-600">
               {step.sequence}
             </span>
-            <span className="truncate text-sm font-semibold text-charcoal">{step.name}</span>
+            <span className="truncate text-sm font-semibold text-ink">{step.name}</span>
             <StatusBadge tone="info" size="sm">{step.stepType}</StatusBadge>
           </div>
           <p className="mt-1 truncate text-xs text-neutral-500">{step.stepKey}</p>
@@ -334,7 +334,7 @@ function StepEditor({ processId, step, steps }: StepEditorProps) {
           checked={step.requiresApproval}
           onChange={(e) => patch({ requiresApproval: e.target.checked })}
           disabled={busy}
-          className="size-3.5 rounded border-neutral-300 text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+          className="size-3.5 rounded border-neutral-300 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
         />
         Requires approval
       </label>
@@ -399,7 +399,7 @@ function AddStepForm({
 
   return (
     <form onSubmit={handleSubmit} className="card space-y-3 p-4">
-      <p className="text-xs font-semibold text-charcoal">New step (sequence {nextSequence})</p>
+      <p className="text-xs font-semibold text-ink">New step (sequence {nextSequence})</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0">
           <label htmlFor="new-step-key" className="label-th block mb-1">Step key</label>

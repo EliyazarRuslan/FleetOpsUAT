@@ -98,7 +98,7 @@ function SwapBanner({
             <select
               value={releasedStatus}
               onChange={(e) => onReleasedStatus(e.target.value)}
-              className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+              className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
             >
               <option value="Workshop">Workshop</option>
               <option value="Available">Available</option>
@@ -141,7 +141,7 @@ function ReasonPicker({
           id="assign-reason-code"
           value={reasonCode}
           onChange={(e) => onReasonCode(e.target.value as ReplacementReasonCode)}
-          className="h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+          className="h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
         >
           {REPLACEMENT_REASON_CODES.map((code) => (
             <option key={code} value={code}>{REPLACEMENT_REASON_LABELS[code]}</option>
@@ -204,14 +204,14 @@ function SourceTabBar({
             onClick={() => onTab(t.key)}
             className={`interactive relative -mb-px shrink-0 whitespace-nowrap rounded-t-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
               active
-                ? 'border-neutral-200 border-b-white bg-white text-charcoal'
-                : 'border-transparent text-neutral-500 hover:text-charcoal'
+                ? 'border-neutral-200 border-b-white bg-white text-ink'
+                : 'border-transparent text-neutral-500 hover:text-ink'
             }`}
           >
             {t.label}
             <span
               className={`ml-1.5 rounded-full px-1.5 py-0.5 text-3xs font-bold tabular-nums ${
-                active ? 'bg-[var(--color-primary)]/15 text-charcoal' : 'bg-neutral-100 text-neutral-500'
+                active ? 'bg-[var(--color-primary)]/15 text-ink' : 'bg-neutral-100 text-neutral-500'
               }`}
             >
               {count}
@@ -260,7 +260,7 @@ function CandidateList({
         <li key={v.key} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-amber-50/40">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-charcoal text-sm">{v.vehicle || '—'}</span>
+              <span className="font-bold text-ink text-sm">{v.vehicle || '—'}</span>
               {v.tag && (
                 <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600">{v.tag}</span>
               )}
@@ -282,7 +282,7 @@ function CandidateList({
               {v.company && <span>🏢 {v.company}</span>}
               {v.contractEnd && <span>Contract end: {v.contractEnd}</span>}
               {v.coverLoad && v.coverLoad.roots.length > 0 && (
-                <span className="font-semibold text-charcoal">
+                <span className="font-semibold text-ink">
                   covers {v.coverLoad.roots.map((r) => r.rootVehicle).join(', ')}
                 </span>
               )}
@@ -634,7 +634,7 @@ export default function AssignReplacementModal({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search vehicle, model, colour, location, company..."
-            className="h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+            className="h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-ink focus:outline-none"
           />
           <p className="mt-1.5 text-xs text-neutral-500">
             Showing {rows.length}{' '}
@@ -659,7 +659,7 @@ export default function AssignReplacementModal({
           <button
             type="button"
             onClick={onClose}
-            className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+            className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
           >
             Cancel
           </button>

@@ -34,7 +34,7 @@ export default function ApprovalCardSummary({ item }: ApprovalCardSummaryProps) 
       </div>
       {/* Vehicle + job number when the object could be resolved; the raw
           id is the fallback, and stays available as the tooltip. */}
-      <p className="mt-1.5 truncate text-sm font-semibold text-charcoal" title={item.objectId}>
+      <p className="mt-1.5 truncate text-sm font-semibold text-ink" title={item.objectId}>
         {itemTitle(item)}
       </p>
       {item.subtitle && (

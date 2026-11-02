@@ -127,9 +127,9 @@ export default function QuotationCard({
   return (
     <div className="rounded-xl border border-neutral-200 p-4 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold text-charcoal text-sm">{q.quotationRef}</p>
+        <p className="font-semibold text-ink text-sm">{q.quotationRef}</p>
         <StatusBadge status={q.status} size="sm" />
-        <span className="ml-auto text-sm font-semibold text-charcoal tabular-nums">{fmtMoney(q.totalAmount)}</span>
+        <span className="ml-auto text-sm font-semibold text-ink tabular-nums">{fmtMoney(q.totalAmount)}</span>
       </div>
       <QuotationMeta q={q} assignedApproverName={assignedApproverName} />
 
@@ -138,7 +138,7 @@ export default function QuotationCard({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="text-xs font-medium text-neutral-500 hover:text-charcoal transition-colors"
+        className="text-xs font-medium text-neutral-500 hover:text-ink transition-colors"
       >
         {expanded ? '▾ Hide' : '▸ Show'} {q.items.length} item{q.items.length === 1 ? '' : 's'}
       </button>

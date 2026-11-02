@@ -76,7 +76,7 @@ export default function ApproveReopenDialog({
               </svg>
             </div>
             <div className="flex-1">
-              <h3 className="text-base font-semibold text-charcoal">Approve reopen</h3>
+              <h3 className="text-base font-semibold text-ink">Approve reopen</h3>
               <p className="mt-1 text-xs text-neutral-600">
                 The job will be moved back to In Progress and removed from the completed list.
               </p>
@@ -84,7 +84,7 @@ export default function ApproveReopenDialog({
           </div>
 
           <div className="mt-4 rounded-lg bg-neutral-50 p-3">
-            <p className="font-mono text-xs font-semibold text-charcoal">
+            <p className="font-mono text-xs font-semibold text-ink">
               {target.vehicleNumber ?? '—'}
             </p>
             <p className="mt-1 text-xs text-neutral-500">

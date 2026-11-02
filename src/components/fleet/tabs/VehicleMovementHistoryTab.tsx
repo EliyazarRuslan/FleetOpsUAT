@@ -52,7 +52,7 @@ export default function VehicleMovementHistoryTab() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search plate or customer..."
-          className="h-8 w-full max-w-xs rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+          className="h-8 w-full max-w-xs rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-ink focus:outline-none"
         />
       </div>
 
@@ -78,7 +78,7 @@ export default function VehicleMovementHistoryTab() {
               {rows.map((r) => (
                 <tr key={r.id} className="hover:bg-amber-50/30 transition-colors">
                   <td className="px-4 py-3">
-                    <p className="font-semibold text-charcoal">{r.vehicleNumber ?? '—'}</p>
+                    <p className="font-semibold text-ink">{r.vehicleNumber ?? '—'}</p>
                     <p className="text-xs text-neutral-400 truncate max-w-[180px]">{r.vehicleModel ?? '—'}</p>
                   </td>
                   <td className="px-4 py-3">

@@ -31,7 +31,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div className="space-y-1">
       <p className="text-xs font-semibold uppercase tracking-section text-neutral-400">{label}</p>
-      <div className="text-sm text-charcoal">{children}</div>
+      <div className="text-sm text-ink">{children}</div>
     </div>
   );
 }
@@ -51,7 +51,7 @@ function CardHead({ eyebrow, title, description }: { eyebrow: string; title: str
   return (
     <div>
       <p className="text-xs font-semibold uppercase tracking-section text-neutral-400">{eyebrow}</p>
-      <h3 className="mt-0.5 text-base font-semibold text-charcoal">{title}</h3>
+      <h3 className="mt-0.5 text-base font-semibold text-ink">{title}</h3>
       <p className="mt-1 text-xs text-neutral-500">{description}</p>
     </div>
   );
@@ -170,7 +170,7 @@ export default function EmailSettingsSection() {
                 onChange={(e) => setTestTo(e.target.value)}
                 placeholder="recipient@example.com"
                 disabled={!cfg.enabled || testMutation.isPending}
-                className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:bg-neutral-50"
+                className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-neutral-50"
               />
               <button
                 type="submit"

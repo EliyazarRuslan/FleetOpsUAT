@@ -62,9 +62,9 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
     },
   });
   const fleetInfo = lookupData?.success ? lookupData.data ?? null : null;
-  const inputCls = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none';
+  const inputCls = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none';
   const labelCls = 'label-th mb-1 block';
-  const textareaCls = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y';
+  const textareaCls = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-ink focus:outline-none resize-y';
   const cardCls = 'card p-5';
 
   const dirty = FIELDS.some((k) => form[k] !== initial[k]);
@@ -115,7 +115,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
         </div>
 
         <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10 shrink-0">
-          <h2 className="text-base sm:text-lg font-semibold text-charcoal truncate pr-2">
+          <h2 className="text-base sm:text-lg font-semibold text-ink truncate pr-2">
             Edit Job: {s(job.vehicleNumber) || '—'}
           </h2>
           <button

@@ -17,7 +17,7 @@ import {
 } from './useWorkflowAdmin';
 
 const inputCls =
-  'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+  'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 /**
  * Workflows settings section — Maximo "Processes" list. Lists every workflow
@@ -82,7 +82,7 @@ export default function WorkflowsSection() {
                 {processes.map((p) => (
                   <tr key={p.id} className="hover:bg-neutral-50/50">
                     <td className="px-4 py-2.5">
-                      <div className="font-semibold text-charcoal">{p.name}</div>
+                      <div className="font-semibold text-ink">{p.name}</div>
                       <div className="text-neutral-400">{p.processKey}</div>
                     </td>
                     <td className="px-4 py-2.5 text-neutral-600">{p.description || '—'}</td>
@@ -229,7 +229,7 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
       size="sm"
       ariaLabel="New workflow process"
       blockBackdropClose={createProcess.isPending}
-      header={<h3 className="text-sm font-semibold text-charcoal">New Process</h3>}
+      header={<h3 className="text-sm font-semibold text-ink">New Process</h3>}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="command" size="sm" onClick={handleClose} disabled={createProcess.isPending}>
@@ -299,7 +299,7 @@ function CreateProcessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () 
             onChange={(e) => setDescription(e.target.value)}
             rows={2}
             maxLength={500}
-            className="mt-1 w-full min-w-0 rounded-lg border border-neutral-200 px-3 py-2 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            className="mt-1 w-full min-w-0 rounded-lg border border-neutral-200 px-3 py-2 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
           />
         </div>
         {actionError && <p className="text-xs text-red-600">{actionError}</p>}

@@ -23,7 +23,7 @@ interface TablePagerProps {
 }
 
 const cellBase =
-  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 /** Page numbers to render: sliding window around the current page with edge
  *  pages pinned; `null` marks an ellipsis gap. */
@@ -75,7 +75,7 @@ export default function TablePager({ page, pageCount, onPage, total, pageSize, l
               className={cn(
                 cellBase,
                 p === page
-                  ? 'border border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-charcoal'
+                  ? 'border border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-ink'
                   : 'text-neutral-600 hover:bg-neutral-50',
               )}
             >

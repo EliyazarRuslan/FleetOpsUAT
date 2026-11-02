@@ -33,14 +33,14 @@ export default function MobileUserSheet({
       {target && (
         <div className="p-5 space-y-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-charcoal">User</h3>
+            <h3 className="text-base font-semibold text-ink">User</h3>
             <button type="button" onClick={onClose} className="size-8 rounded-lg hover:bg-neutral-100 flex items-center justify-center" aria-label="Close">
               <svg className="size-4 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
           </div>
 
           <div className="rounded-lg bg-neutral-50 p-4 space-y-1">
-            <p className="text-sm font-semibold text-charcoal">{displayName(target)}</p>
+            <p className="text-sm font-semibold text-ink">{displayName(target)}</p>
             <p className="text-xs text-neutral-500">{target.email}</p>
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <RoleBadges roles={userRoles(target)} />

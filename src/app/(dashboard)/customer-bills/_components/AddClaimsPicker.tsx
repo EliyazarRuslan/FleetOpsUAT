@@ -125,7 +125,7 @@ function ClaimPickRow({
             <span className="block truncate text-xs text-neutral-500 mt-0.5">{claim.description || '—'}</span>
           </span>
         </span>
-        <span className="shrink-0 font-semibold text-neutral-800 tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
+        <span className="shrink-0 font-semibold text-ink tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
       </label>
     </li>
   );

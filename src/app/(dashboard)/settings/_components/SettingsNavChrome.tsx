@@ -37,7 +37,7 @@ export function SettingsSidebarNav({
             placeholder="Find a setting…"
             value={filter}
             onChange={(e) => onFilterChange(e.target.value)}
-            className="h-8 w-full rounded-lg border border-neutral-200 bg-white pl-8 pr-2 text-xs text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none"
+            className="h-8 w-full rounded-lg border border-neutral-200 bg-white pl-8 pr-2 text-xs text-ink placeholder:text-neutral-400 focus:border-ink focus:outline-none"
           />
         </div>
       </div>
@@ -62,7 +62,7 @@ export function SettingsSidebarNav({
                       type="button"
                       onClick={() => onSelect(item.id)}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'}`}
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-neutral-100 text-ink' : 'text-neutral-500 hover:bg-neutral-50 hover:text-ink'}`}
                     >
                       <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
@@ -135,7 +135,7 @@ export function SettingsMobileSelect({
           id="settings-section"
           value={activeId}
           onChange={(e) => onSelect(e.target.value)}
-          className="w-full appearance-none rounded-lg border border-neutral-200 bg-white px-3 py-2.5 pr-9 text-sm font-medium text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="w-full appearance-none rounded-lg border border-neutral-200 bg-white px-3 py-2.5 pr-9 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {GROUP_ORDER.map((group) => {
             const groupItems = items.filter((i) => i.group === group);

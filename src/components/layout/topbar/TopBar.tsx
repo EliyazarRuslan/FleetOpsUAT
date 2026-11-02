@@ -61,7 +61,7 @@ export default function TopBar({ user, sidebarCollapsed, onToggleSidebar }: TopB
         <p className="hidden min-w-0 shrink-0 items-center gap-2 text-sm text-neutral-500 md:flex">
           <span>FleetOps</span>
           <span aria-hidden="true">/</span>
-          <span className="truncate font-medium text-charcoal">{title}</span>
+          <span className="truncate font-medium text-ink">{title}</span>
         </p>
 
         <PageSearch userRoles={roles} />

@@ -9,7 +9,7 @@ import type { ClaimListRow } from './types';
 /** Detail count plus an "amended ×N" marker once the figures were changed after filing. */
 function DetailsCell({ row }: { row: ClaimListRow }) {
   return (
-    <span className="font-mono text-sm text-neutral-800">
+    <span className="font-mono text-sm text-ink">
       {row.numDetails ?? '—'}
       {row.amendmentCount > 0 && (
         <span className="ml-1 text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-primary-accessible)]">
@@ -33,7 +33,7 @@ export default function ClaimsTable({ rows, loading, onReview }: ClaimsTableProp
       header: 'Vehicle',
       cell: (r) => (
         <div>
-          <div className="font-mono text-sm font-bold text-neutral-800">{r.vehicleNumber ?? '—'}</div>
+          <div className="font-mono text-sm font-bold text-ink">{r.vehicleNumber ?? '—'}</div>
           <div className="text-xs text-neutral-500">{r.company ?? '—'}</div>
         </div>
       ),
@@ -66,7 +66,7 @@ export default function ClaimsTable({ rows, loading, onReview }: ClaimsTableProp
       key: 'total',
       header: 'Total',
       cell: (r) => (
-        <span className="font-mono font-semibold text-neutral-800">
+        <span className="font-mono font-semibold text-ink">
           {r.tripAllowanceTotal != null ? formatCurrency(r.tripAllowanceTotal) : '—'}
         </span>
       ),
@@ -109,7 +109,7 @@ export default function ClaimsTable({ rows, loading, onReview }: ClaimsTableProp
     <div>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-mono font-bold text-sm text-neutral-900">{r.vehicleNumber ?? '—'}</p>
+          <p className="font-mono font-bold text-sm text-ink">{r.vehicleNumber ?? '—'}</p>
           <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
           <p className="mt-0.5 text-2xs text-neutral-400">
             CCR: {r.runnerName ?? '—'} · {r.photoCount} photo{r.photoCount === 1 ? '' : 's'}
@@ -119,7 +119,7 @@ export default function ClaimsTable({ rows, loading, onReview }: ClaimsTableProp
       </div>
       <div className="mt-2 flex items-center justify-between">
         <span className="flex items-baseline gap-2">
-          <span className="font-mono text-sm font-bold text-neutral-900">
+          <span className="font-mono text-sm font-bold text-ink">
             {r.tripAllowanceTotal != null ? formatCurrency(r.tripAllowanceTotal) : '—'}
           </span>
           <DetailsCell row={r} />

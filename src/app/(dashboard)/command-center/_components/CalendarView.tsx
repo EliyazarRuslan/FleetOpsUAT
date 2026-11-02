@@ -101,7 +101,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
           >
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
           </button>
-          <h2 className="font-display min-w-[9.5rem] text-center text-base font-semibold tracking-tight text-charcoal">
+          <h2 className="font-display min-w-[9.5rem] text-center text-base font-semibold tracking-tight text-ink">
             {fmtMonthLabel(month)}
           </h2>
           <button
@@ -118,7 +118,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
           type="button"
           onClick={() => setMonth(monthSg())}
           title="Jump to this month"
-          className="interactive rounded-lg bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-charcoal"
+          className="interactive rounded-lg bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-ink"
         >
           Today
         </button>
@@ -126,11 +126,11 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
         <dl className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-neutral-500">
           <div className="flex items-center gap-1.5">
             <dt className="uppercase tracking-label">Jobs</dt>
-            <dd className="font-semibold text-charcoal text-tabular">{summary.totalJobs}</dd>
+            <dd className="font-semibold text-ink text-tabular">{summary.totalJobs}</dd>
           </div>
           <div className="flex items-center gap-1.5">
             <dt className="uppercase tracking-label">Busiest</dt>
-            <dd className="font-semibold text-charcoal text-tabular">
+            <dd className="font-semibold text-ink text-tabular">
               {summary.busiestDate
                 ? `${fmtIsoDayLabel(summary.busiestDate, { day: 'numeric', month: 'short' })} · ${summary.busiestTotal}`
                 : '—'}
@@ -138,7 +138,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
           </div>
           <div className="flex items-center gap-1.5">
             <dt className="uppercase tracking-label" title="Days where every timed lane is at or over capacity">Days full</dt>
-            <dd className="font-semibold text-charcoal text-tabular">{summary.daysAtCapacity}</dd>
+            <dd className="font-semibold text-ink text-tabular">{summary.daysAtCapacity}</dd>
           </div>
         </dl>
       </div>

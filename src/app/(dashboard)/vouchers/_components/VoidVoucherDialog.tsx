@@ -40,7 +40,7 @@ export default function VoidVoucherDialog({
     >
       <div className="p-5 space-y-4">
         <div>
-          <h3 className="text-base font-semibold text-charcoal">Void voucher {target?.ref}</h3>
+          <h3 className="text-base font-semibold text-ink">Void voucher {target?.ref}</h3>
           <p className="mt-1 text-sm text-neutral-500">Provide a reason for voiding this voucher.</p>
         </div>
         <Textarea

@@ -57,7 +57,7 @@ export default function MaintenanceWorkspace() {
         <p className="text-xs font-semibold uppercase tracking-eyebrow text-primary-accessible">
           Fleet care
         </p>
-        <h1 className="mt-2 text-2xl font-semibold text-charcoal">
+        <h1 className="mt-2 text-2xl font-semibold text-ink">
           Preventive Maintenance
         </h1>
         <p className="mt-2 text-sm text-neutral-600">

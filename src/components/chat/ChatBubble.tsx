@@ -127,7 +127,7 @@ export default function ChatBubble() {
         aria-label={open ? 'Close assistant' : 'Open assistant'}
         aria-expanded={open}
 
-        className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2 lg:hidden csp-static-af8156a863c4"
+        className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-2 lg:hidden csp-static-af8156a863c4"
       >
         {open ? (
           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -153,7 +153,7 @@ export default function ChatBubble() {
           <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50 px-4 py-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-eyebrow text-primary-accessible">FleetOps</p>
-              <p className="text-sm font-semibold text-charcoal">Assistant</p>
+              <p className="text-sm font-semibold text-ink">Assistant</p>
             </div>
             <div className="flex items-center gap-1">
               <button
@@ -187,7 +187,7 @@ export default function ChatBubble() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.847.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
                   </svg>
                 </div>
-                <p className="text-sm font-medium text-charcoal">Ask me anything</p>
+                <p className="text-sm font-medium text-ink">Ask me anything</p>
                 <p className="text-xs text-neutral-500 max-w-[240px]">
                   Live jobs, breakdowns, plates, and how to use the app.
                 </p>
@@ -200,7 +200,7 @@ export default function ChatBubble() {
                   className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
                     m.role === 'user'
                       ? 'bg-charcoal text-white'
-                      : 'bg-neutral-100 text-charcoal'
+                      : 'bg-neutral-100 text-ink'
                   }`}
                 >
                   {m.content}
@@ -244,7 +244,7 @@ export default function ChatBubble() {
                 rows={1}
                 disabled={isSending}
                 maxLength={4000}
-                className="flex-1 resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/10 disabled:opacity-60 csp-static-8209f7e50296"
+                className="flex-1 resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60 csp-static-8209f7e50296"
 
               />
               <button

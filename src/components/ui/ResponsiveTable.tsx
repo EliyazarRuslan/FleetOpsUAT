@@ -139,7 +139,7 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
         </svg>
       </div>
       <div>
-        <p className="text-sm font-semibold text-charcoal">Failed to load</p>
+        <p className="text-sm font-semibold text-ink">Failed to load</p>
         <p className="mt-0.5 text-xs text-neutral-500">{message}</p>
       </div>
       {onRetry && (

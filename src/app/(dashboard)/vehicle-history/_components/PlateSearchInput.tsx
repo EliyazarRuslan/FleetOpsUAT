@@ -121,7 +121,7 @@ export default function PlateSearchInput({
         aria-autocomplete="list"
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         className={cn(
-          'w-full rounded-lg border border-[var(--color-warm-border)] bg-white font-semibold tracking-label text-charcoal placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400',
+          'w-full rounded-lg border border-[var(--color-warm-border)] bg-white font-semibold tracking-label text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400',
           'transition-shadow focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2',
           hero ? 'h-11 pl-12 pr-4 text-sm' : 'h-11 pl-10 pr-3 text-sm',
         )}
@@ -152,7 +152,7 @@ export default function PlateSearchInput({
                   index === activeIndex && 'bg-[var(--color-primary-50)]',
                 )}
               >
-                <span className="text-tabular text-sm font-bold text-charcoal">{suggestion.vehicleNumber}</span>
+                <span className="text-tabular text-sm font-bold text-ink">{suggestion.vehicleNumber}</span>
                 {suggestion.model && <span className="min-w-0 truncate text-xs text-neutral-500">{suggestion.model}</span>}
               </button>
             </li>

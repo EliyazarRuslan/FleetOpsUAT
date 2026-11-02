@@ -43,7 +43,7 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={`failed-history-${jobId}`}
-        className="interactive flex items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wider text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+        className="interactive flex items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wider text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
       >
         <svg className={`size-3 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -56,7 +56,7 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
         {failures.map((f) => (
           <div key={`${f.workshop}-${f.scope}-${f.at}`} className="px-3 py-1.5 text-xs">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <span className="font-semibold text-charcoal">{f.workshop || '—'}</span>
+              <span className="font-semibold text-ink">{f.workshop || '—'}</span>
               <span className="min-w-0 flex-1 truncate text-neutral-600" title={f.scope}>{f.scope || '—'}</span>
               <span className="text-3xs font-extrabold uppercase tracking-label text-red-700">
                 {f.ccr || 'Unassigned'}

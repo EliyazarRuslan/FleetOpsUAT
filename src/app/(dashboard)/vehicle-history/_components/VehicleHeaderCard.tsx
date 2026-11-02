@@ -31,7 +31,7 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
             </p>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-3">
-              <h2 className="text-tabular text-2xl font-semibold tracking-tight text-charcoal">{vehicleNumber}</h2>
+              <h2 className="text-tabular text-2xl font-semibold tracking-tight text-ink">{vehicleNumber}</h2>
               {vehicle?.status && <StatusBadge status={vehicle.status} />}
             </div>
 
@@ -58,7 +58,7 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
         ) : (
           <>
             <span>
-              <span className="text-tabular font-semibold text-charcoal">{summary?.totalEvents ?? 0}</span> events reported by summary{summary?.failedSources?.length ? ' · incomplete' : ''}
+              <span className="text-tabular font-semibold text-ink">{summary?.totalEvents ?? 0}</span> events reported by summary{summary?.failedSources?.length ? ' · incomplete' : ''}
             </span>
             {summary?.firstEventAt && <span>since {formatDay(summary.firstEventAt)}</span>}
           </>

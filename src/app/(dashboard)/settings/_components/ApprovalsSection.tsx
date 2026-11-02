@@ -102,7 +102,7 @@ export default function ApprovalsSection() {
             id="approver-user"
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value)}
-            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-xs focus-visible:border-charcoal focus-visible:outline-none"
+            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-xs focus-visible:border-ink focus-visible:outline-none"
           >
             <option value="">(select user)</option>
             {candidates.map((u) => (
@@ -145,7 +145,7 @@ export default function ApprovalsSection() {
             <tbody className="divide-y divide-neutral-100">
               {approvers.map((a) => (
                 <tr key={a.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal">{a.name}</td>
+                  <td className="px-4 py-2.5 font-semibold text-ink">{a.name}</td>
                   <td className="px-4 py-2.5 text-neutral-600">{a.email}</td>
                   <td className="px-4 py-2.5 text-right">
                     <Button

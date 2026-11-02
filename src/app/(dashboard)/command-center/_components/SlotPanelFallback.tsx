@@ -27,7 +27,7 @@ export default function SlotPanelFallback({ state, isFetching, refetch, onAdd }:
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="ml-2 font-semibold text-charcoal underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
+          className="ml-2 font-semibold text-ink underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
         >
           {isFetching ? 'Retrying…' : 'Retry'}
         </button>
@@ -37,7 +37,7 @@ export default function SlotPanelFallback({ state, isFetching, refetch, onAdd }:
   return (
     <div className="border border-t-0 border-warm-border rounded-b-lg bg-white px-4 py-6 text-center text-sm text-neutral-500">
       No jobs in this slot. Click + to add
-      <button type="button" onClick={onAdd} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
+      <button type="button" onClick={onAdd} className="ml-2 not-italic text-ink font-semibold hover:underline">+ Add</button>
     </div>
   );
 }

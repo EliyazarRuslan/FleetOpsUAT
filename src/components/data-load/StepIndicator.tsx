@@ -37,7 +37,7 @@ export default function StepIndicator({ labels, activeIndex }: StepIndicatorProp
                 i + 1
               )}
             </span>
-            <span className={cn('text-xs font-medium truncate', state === 'current' ? 'text-charcoal' : 'text-neutral-400')}>
+            <span className={cn('text-xs font-medium truncate', state === 'current' ? 'text-ink' : 'text-neutral-400')}>
               {label}
             </span>
             {i < labels.length - 1 && <span aria-hidden className="hidden sm:block h-px w-8 bg-neutral-200" />}

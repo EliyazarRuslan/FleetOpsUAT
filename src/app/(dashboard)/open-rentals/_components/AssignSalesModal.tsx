@@ -115,7 +115,7 @@ export default function AssignSalesModal({ open, jobId, jobTitle, onClose, canSu
     <Modal open={open} onClose={onClose} title="Assign Sales Exec" size="sm">
       <div className="space-y-4">
         <p className="text-sm text-neutral-600">
-          Job <span className="font-semibold text-charcoal">{jobTitle}</span>
+          Job <span className="font-semibold text-ink">{jobTitle}</span>
         </p>
 
         {assigneesIsPending ? (

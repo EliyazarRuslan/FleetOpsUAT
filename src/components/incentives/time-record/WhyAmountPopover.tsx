@@ -37,7 +37,7 @@ export default function WhyAmountPopover({
           <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)] uppercase">
             Why this amount · {category === 'RECOVERY' ? 'Recovery' : 'Detailing'}
           </p>
-          <p className="mt-0.5 font-display text-base font-semibold text-charcoal">{type}</p>
+          <p className="mt-0.5 font-display text-base font-semibold text-ink">{type}</p>
         </div>
       }
       footer={
@@ -74,8 +74,8 @@ function AmountBreakdown({ cell }: { cell: AutoCell }) {
 }
 
 const STAT_TONE = {
-  default: 'text-charcoal',
-  strong: 'text-charcoal font-extrabold',
+  default: 'text-ink',
+  strong: 'text-ink font-extrabold',
   danger: 'text-[var(--color-danger)]',
   muted: 'text-neutral-400',
 } as const;
@@ -98,11 +98,11 @@ function EvidenceItem({ row, onOpen }: { row: EvidenceRow; onOpen: () => void })
         onClick={onOpen}
         className="interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-primary)]/5"
       >
-        <span className="w-14 shrink-0 text-xs font-semibold text-charcoal tabular-nums">{fmtDayShort(row.date)}</span>
+        <span className="w-14 shrink-0 text-xs font-semibold text-ink tabular-nums">{fmtDayShort(row.date)}</span>
         <span className="w-8 shrink-0 text-3xs font-semibold text-neutral-400">{DOW_LABELS[weekday]}</span>
         <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">{row.label}</span>
         {row.amount != null && (
-          <span className="shrink-0 text-xs font-semibold text-charcoal tabular-nums">{fmtMoney(row.amount)}</span>
+          <span className="shrink-0 text-xs font-semibold text-ink tabular-nums">{fmtMoney(row.amount)}</span>
         )}
       </button>
     </li>

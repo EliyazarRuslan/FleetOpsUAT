@@ -217,7 +217,7 @@ export default function LedgerTab() {
       header: 'Person',
       cell: (r) => (
         <div>
-          <div className="text-sm font-semibold text-neutral-800">{r.driverName ?? '—'}</div>
+          <div className="text-sm font-semibold text-ink">{r.driverName ?? '—'}</div>
           <div className="text-xs text-neutral-500">
             {r.jobId ? <span className="font-mono">{r.jobId}</span> : '—'}
           </div>
@@ -241,7 +241,7 @@ export default function LedgerTab() {
       header: 'Amount',
       alignClass: 'text-right',
       cell: (r) => (
-        <span className="font-mono font-semibold text-neutral-800">{formatCurrency(r.amount)}</span>
+        <span className="font-mono font-semibold text-ink">{formatCurrency(r.amount)}</span>
       ),
     },
     {
@@ -283,7 +283,7 @@ export default function LedgerTab() {
     <div>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold text-neutral-900">{r.driverName ?? '—'}</p>
+          <p className="truncate text-sm font-bold text-ink">{r.driverName ?? '—'}</p>
           <p className="mt-0.5 text-xs text-neutral-500">
             {humanizeJobType(r.jobType)} · {roleLabel(r.role)}
           </p>
@@ -292,7 +292,7 @@ export default function LedgerTab() {
         <StatusBadge status={r.status} />
       </div>
       <div className="mt-2 flex items-center justify-between">
-        <span className="font-mono text-sm font-bold text-neutral-900">{formatCurrency(r.amount)}</span>
+        <span className="font-mono text-sm font-bold text-ink">{formatCurrency(r.amount)}</span>
         <span className="font-mono text-xs text-neutral-400">{r.periodMonth ?? '—'}</span>
       </div>
       {(r.status === 'PENDING' || r.status === 'APPROVED') && (
@@ -320,7 +320,7 @@ export default function LedgerTab() {
             type="month"
             value={periodMonth}
             onChange={(e) => setPeriodMonth(e.target.value)}
-            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -334,7 +334,7 @@ export default function LedgerTab() {
             onChange={(e) => setJobType(e.target.value)}
             placeholder="e.g. RECOVERY"
             maxLength={60}
-            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-ink placeholder:text-neutral-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
           />
         </div>
       </div>

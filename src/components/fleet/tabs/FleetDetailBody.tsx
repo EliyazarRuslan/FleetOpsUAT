@@ -20,7 +20,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
   return (
     <div className="rounded-lg border border-neutral-200 overflow-hidden">
       <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between">
-        <h4 className="text-xs font-semibold text-charcoal">Keys</h4>
+        <h4 className="text-xs font-semibold text-ink">Keys</h4>
         <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-label text-neutral-600">
           <input
             type="checkbox"
@@ -71,7 +71,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
         <div>
           <span className="label-th text-neutral-400">On Hand</span>
           {/* Computed (total − handed) — read-only grey box, matches InfoCell. */}
-          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 font-mono text-sm font-bold text-neutral-800">{onHand}</div>
+          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 font-mono text-sm font-bold text-ink">{onHand}</div>
         </div>
         <div />
         <div>
@@ -140,7 +140,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
       <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
         {/* Header strip with key metrics */}
         <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
-          <span className="text-sm font-bold text-charcoal">{s(v.vehicleNumber)}</span>
+          <span className="text-sm font-bold text-ink">{s(v.vehicleNumber)}</span>
           <span className="text-xs text-neutral-500">{s(v.model)}</span>
           <span className="text-xs text-neutral-400">|</span>
           <span className="text-xs text-neutral-500">{s(v.customerName)}</span>
@@ -159,7 +159,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
             {/* Operations Card */}
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
               <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                <h4 className="text-xs font-semibold text-charcoal">Operations</h4>
+                <h4 className="text-xs font-semibold text-ink">Operations</h4>
               </div>
               <div className="px-4 py-3 grid grid-cols-2 gap-3">
                 <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} disabled={!canEdit('workshop')} /></div></div>
@@ -172,7 +172,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
             {/* Servicing Card */}
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
               <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                <h4 className="text-xs font-semibold text-charcoal">Servicing</h4>
+                <h4 className="text-xs font-semibold text-ink">Servicing</h4>
               </div>
               <div className="px-4 py-3">
                 <div className="grid grid-cols-3 gap-3 text-xs">
@@ -195,7 +195,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
             {/* Inspections Card */}
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
               <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                <h4 className="text-xs font-semibold text-charcoal">Inspections & Compliance</h4>
+                <h4 className="text-xs font-semibold text-ink">Inspections & Compliance</h4>
               </div>
               <div className="px-4 py-3 grid grid-cols-3 gap-3">
                 <EditDate label="LTA Open" value={s(v.ltaOpenDate)} rowId={v.id} field="ltaOpenDate" onSave={handleSave} />
@@ -217,7 +217,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
             {/* Registration Card */}
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
               <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                <h4 className="text-xs font-semibold text-charcoal">Registration & Contract</h4>
+                <h4 className="text-xs font-semibold text-ink">Registration & Contract</h4>
               </div>
               <div className="px-4 py-3 grid grid-cols-3 gap-3">
                 <InfoCell label="Reg Date" value={v.regDate} />
@@ -239,7 +239,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
             {/* Remarks Card */}
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
               <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
+                <h4 className="text-xs font-semibold text-ink">Remarks</h4>
               </div>
               <div className="px-4 py-3 space-y-3">
                 <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} disabled={!canEdit('warrantyRemarks')} /></div>

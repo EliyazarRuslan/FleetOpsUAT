@@ -24,7 +24,7 @@ export default function CustomerCardList({ customers, expandedId, expandedCode, 
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold text-charcoal text-sm">{c.name || '—'}</p>
+                  <p className="font-bold text-ink text-sm">{c.name || '—'}</p>
                   <p className="text-xs font-mono text-neutral-500 mt-0.5">{c.code}</p>
                 </div>
                 <span className="shrink-0 inline-block rounded-md bg-[var(--status-info-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-info-fg)]">{c.agreementCount}</span>
@@ -42,17 +42,17 @@ export default function CustomerCardList({ customers, expandedId, expandedCode, 
             {isExpanded && (
               <div className="border-t border-neutral-200 bg-white p-4 space-y-3">
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div><span className="text-neutral-500">Salesperson</span><p className="text-charcoal mt-0.5">{displaySalesperson(c.salesman)}</p></div>
-                  <div><span className="text-neutral-500">Agreements</span><p className="text-charcoal mt-0.5 font-semibold">{c.agreementCount}</p></div>
-                  <div><span className="text-neutral-500">First Contract</span><p className="text-charcoal mt-0.5">{fmtDate(c.earliestStart)}</p></div>
-                  <div><span className="text-neutral-500">Latest End</span><p className="text-charcoal mt-0.5">{fmtDate(c.latestEnd)}</p></div>
+                  <div><span className="text-neutral-500">Salesperson</span><p className="text-ink mt-0.5">{displaySalesperson(c.salesman)}</p></div>
+                  <div><span className="text-neutral-500">Agreements</span><p className="text-ink mt-0.5 font-semibold">{c.agreementCount}</p></div>
+                  <div><span className="text-neutral-500">First Contract</span><p className="text-ink mt-0.5">{fmtDate(c.earliestStart)}</p></div>
+                  <div><span className="text-neutral-500">Latest End</span><p className="text-ink mt-0.5">{fmtDate(c.latestEnd)}</p></div>
                 </div>
                 {c.address && (
                   <div className="text-xs"><span className="text-neutral-500">Address</span><p className="text-neutral-700 mt-0.5">{c.address}</p></div>
                 )}
                 {expandedCode && (
                   <div className="pt-2 border-t border-neutral-100">
-                    <p className="text-xs font-bold text-charcoal mb-2">Agreements</p>
+                    <p className="text-xs font-bold text-ink mb-2">Agreements</p>
                     <AgreementDetail code={expandedCode} />
                   </div>
                 )}

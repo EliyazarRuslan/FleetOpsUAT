@@ -23,7 +23,7 @@ function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
       <button
         type="button"
         onClick={() => onSort(columnKey)}
-        className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         aria-label={`Sort by ${label}`}
       >
         {label}
@@ -90,7 +90,7 @@ export function FleetDesktopTable({ vehicles, expandedId, onExpand, handleSave, 
                   <td className="px-3 py-2.5">
                     <span className="flex items-center gap-1.5">
                       <svg className={`size-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                      <span className="font-bold text-charcoal">{s(v.vehicleNumber)}</span>
+                      <span className="font-bold text-ink">{s(v.vehicleNumber)}</span>
                       {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
                     </span>
                   </td>
@@ -154,7 +154,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
               <div className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <svg className={`size-3 text-neutral-400 transition-transform shrink-0 ${expandedId === v.id ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                  <span className="font-bold text-charcoal text-sm">{s(v.vehicleNumber)}</span>
+                  <span className="font-bold text-ink text-sm">{s(v.vehicleNumber)}</span>
                   {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
                 </span>
                 <p className="text-xs text-neutral-500 truncate mt-0.5">{s(v.customerName) || '—'}</p>
@@ -185,7 +185,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                 {/* Operations */}
                 <div className="rounded-lg border border-neutral-200 overflow-hidden">
                   <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-charcoal">Operations</h4>
+                    <h4 className="text-xs font-semibold text-ink">Operations</h4>
                   </div>
                   <div className="px-3 py-2 grid grid-cols-2 gap-2">
                     <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} disabled={!canEdit('workshop')} /></div></div>
@@ -197,7 +197,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                 {/* Servicing */}
                 <div className="rounded-lg border border-neutral-200 overflow-hidden">
                   <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-charcoal">Servicing</h4>
+                    <h4 className="text-xs font-semibold text-ink">Servicing</h4>
                   </div>
                   <div className="px-3 py-2 space-y-2">
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -213,7 +213,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                 {/* Remarks */}
                 <div className="rounded-lg border border-neutral-200 overflow-hidden">
                   <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
+                    <h4 className="text-xs font-semibold text-ink">Remarks</h4>
                   </div>
                   <div className="px-3 py-2 space-y-2">
                     <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} disabled={!canEdit('warrantyRemarks')} /></div>

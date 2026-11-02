@@ -95,7 +95,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
       header={
         <div>
           <p className="label-section text-neutral-400">Replacement Pool</p>
-          <h2 className="text-lg font-semibold text-charcoal">Driver Custody</h2>
+          <h2 className="text-lg font-semibold text-ink">Driver Custody</h2>
           <p className="text-xs text-neutral-500 mt-0.5">
             Trace who physically drove a vehicle — enter the plate and the time on a summons
           </p>
@@ -184,7 +184,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                 <tbody className="divide-y divide-neutral-100">
                   {rows.map((r) => (
                     <tr key={r.id} className="align-top">
-                      <td className="px-3 py-2.5 font-semibold text-charcoal">{r.driverName}</td>
+                      <td className="px-3 py-2.5 font-semibold text-ink">{r.driverName}</td>
                       <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap">{r.vehicleNo}</td>
                       <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{fmtTime(r.outAt)}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">

@@ -67,8 +67,8 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
         className={cn(
           'snap-start shrink-0 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap',
           isActive
-            ? 'bg-white text-charcoal shadow-sm'
-            : 'text-neutral-500 hover:text-charcoal hover:bg-white/50',
+            ? 'bg-white text-ink shadow-sm'
+            : 'text-neutral-500 hover:text-ink hover:bg-white/50',
         )}
       >
         {tab.label}
@@ -108,8 +108,8 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
                 className={cn(
                   'shrink-0 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap inline-flex items-center gap-1',
                   activeInOverflow
-                    ? 'bg-white text-charcoal shadow-sm'
-                    : 'text-neutral-500 hover:text-charcoal hover:bg-white/50',
+                    ? 'bg-white text-ink shadow-sm'
+                    : 'text-neutral-500 hover:text-ink hover:bg-white/50',
                 )}
               >
                 {activeInOverflow ? (
@@ -136,7 +136,7 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
                         onClick={() => { onTabChange(tab.id); setMoreOpen(false); }}
                         className={cn(
                           'flex w-full items-center justify-between gap-2 px-3 py-2 text-xs sm:text-sm font-medium transition-colors',
-                          isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-600 hover:bg-neutral-50',
+                          isActive ? 'bg-neutral-100 text-ink' : 'text-neutral-600 hover:bg-neutral-50',
                         )}
                       >
                         <span className="truncate">{tab.label}</span>

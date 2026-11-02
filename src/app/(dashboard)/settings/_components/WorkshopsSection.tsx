@@ -106,7 +106,7 @@ export default function WorkshopsSection() {
             onChange={(e) => setNewLabel(e.target.value)}
             placeholder="New workshop, e.g. VICOM (SIN MING)"
             aria-label="New workshop"
-            className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none sm:w-64 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
+            className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none sm:w-64 rounded-lg border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
           />
           <Button
             type="submit"
@@ -126,7 +126,7 @@ export default function WorkshopsSection() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search…"
             aria-label="Search workshops"
-            className="h-9 sm:h-8 w-40 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
+            className="h-9 sm:h-8 w-40 rounded-lg border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
           />
           {error && <span className="text-xs text-red-600 basis-full sm:basis-auto">{error}</span>}
         </form>
@@ -154,14 +154,14 @@ export default function WorkshopsSection() {
                     onChange={(e) => setEditLabel(e.target.value)}
                     aria-label={`Rename ${w.label}`}
                     autoFocus
-                    className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
                   />
                   <button type="submit" disabled={renameWorkshop.isPending} className="interactive rounded-lg bg-[var(--color-primary)] px-2.5 py-1 text-xs font-bold text-black disabled:opacity-50">Save</button>
                   <button type="button" onClick={() => setEditingId(null)} className="interactive rounded-lg border border-neutral-200 px-2.5 py-1 text-xs text-neutral-600">Cancel</button>
                 </form>
               ) : (
                 <>
-                  <span className={`min-w-0 flex-1 truncate text-xs font-medium ${w.status === 'INACTIVE' ? 'text-neutral-400 line-through decoration-neutral-300' : 'text-charcoal'}`}>{w.label}</span>
+                  <span className={`min-w-0 flex-1 truncate text-xs font-medium ${w.status === 'INACTIVE' ? 'text-neutral-400 line-through decoration-neutral-300' : 'text-ink'}`}>{w.label}</span>
                   <StatusBadge tone={w.status === 'INACTIVE' ? 'neutral' : 'success'} size="sm" className="shrink-0">
                     {w.status === 'INACTIVE' ? 'Inactive' : 'Active'}
                   </StatusBadge>
@@ -170,7 +170,7 @@ export default function WorkshopsSection() {
                     onClick={() => { setEditingId(w.id); setEditLabel(w.label); }}
                     title={`Rename ${w.label}`}
                     aria-label={`Rename ${w.label}`}
-                    className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
+                    className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
                   >
                     <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
@@ -185,7 +185,7 @@ export default function WorkshopsSection() {
                     className={`interactive shrink-0 rounded-lg border px-2.5 py-1 text-3xs font-extrabold uppercase tracking-label disabled:opacity-50 ${
                       w.status === 'INACTIVE'
                         ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
-                        : 'border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'
+                        : 'border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-ink'
                     }`}
                   >
                     {w.status === 'INACTIVE' ? 'Activate' : 'Deactivate'}

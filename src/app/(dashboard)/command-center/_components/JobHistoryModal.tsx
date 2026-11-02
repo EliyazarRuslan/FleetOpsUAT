@@ -62,7 +62,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
     >
       <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl animate-scale-in">
         <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
-          <h3 className="text-sm font-semibold text-charcoal">
+          <h3 className="text-sm font-semibold text-ink">
             History{vehicleNumber ? ` — ${vehicleNumber}` : ''}
           </h3>
           <button
@@ -89,7 +89,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
                   {i < visible.length - 1 && <span className="w-px flex-1 bg-neutral-200" aria-hidden />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-charcoal">{e.label}</p>
+                  <p className="text-xs font-semibold text-ink">{e.label}</p>
                   {e.detail && <p className="mt-0.5 text-xs text-neutral-600">{e.detail}</p>}
                   <p className="mt-0.5 text-2xs text-neutral-400">
                     {new Date(e.at).toLocaleString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}

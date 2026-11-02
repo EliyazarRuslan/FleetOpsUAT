@@ -138,7 +138,7 @@ export default function DispatchToMobileModal({
     >
       <div className="w-full max-w-md rounded-2xl bg-white shadow-xl animate-scale-in">
         <div className="border-b border-neutral-100 px-5 py-4">
-          <h2 id="dispatch-modal-title" className="text-base font-semibold text-charcoal">
+          <h2 id="dispatch-modal-title" className="text-base font-semibold text-ink">
             {title}
           </h2>
           <p className="mt-0.5 text-xs text-neutral-500">
@@ -183,7 +183,7 @@ export default function DispatchToMobileModal({
                       aria-pressed={selected === u.id}
                     >
                       <div>
-                        <div className="text-sm font-medium text-charcoal">{u.fullName}</div>
+                        <div className="text-sm font-medium text-ink">{u.fullName}</div>
                         <div className="text-xs text-neutral-500">{u.email}</div>
                         {disabled && (
                           <div className="mt-1 text-xs text-red-600">
@@ -207,7 +207,7 @@ export default function DispatchToMobileModal({
             type="button"
             onClick={onClose}
             disabled={dispatchMutation.isPending}
-            className="rounded-lg border border-neutral-200 px-3 py-1.5 text-sm font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-60"
+            className="rounded-lg border border-neutral-200 px-3 py-1.5 text-sm font-medium text-ink hover:bg-neutral-50 disabled:opacity-60"
           >
             Cancel
           </button>

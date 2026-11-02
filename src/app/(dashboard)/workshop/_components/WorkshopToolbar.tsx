@@ -65,7 +65,7 @@ export default function WorkshopToolbar({
             type="button"
             aria-pressed={groupBy === o.value}
             onClick={() => onGroupByChange(o.value)}
-            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${groupBy === o.value ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'}`}
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${groupBy === o.value ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'}`}
           >
             {o.label}
           </button>

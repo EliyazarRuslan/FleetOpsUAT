@@ -58,9 +58,9 @@ export default function CrewLeaderboard({ rows }: { rows: CrewRow[] }) {
             {sorted.map((row) => (
               <tr key={row.mobileUserId} className={`border-t border-[var(--color-warm-border)] ${row.rank === 1 ? 'dash-rank-1 border-l-4 border-l-[var(--color-primary)]' : ''}`}>
                 <td className="py-2 pl-3 pr-2"><RankChip rank={row.rank} /></td>
-                <th scope="row" className="max-w-[12rem] truncate px-2 py-2 text-left text-xs font-semibold text-charcoal" title={row.name}>{row.name}</th>
+                <th scope="row" className="max-w-[12rem] truncate px-2 py-2 text-left text-xs font-semibold text-ink" title={row.name}>{row.name}</th>
                 <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-600">{int(row.assigned)}</td>
-                <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-charcoal">{int(row.completed)}</td>
+                <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-ink">{int(row.completed)}</td>
                 <td className="px-2 py-2 text-right text-xs"><PctBar value={row.completionPct} /></td>
                 <td className="px-2 py-2 text-right text-xs"><SplitBar detailing={row.detailing} recovery={row.recovery} /></td>
                 <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-600">{dec1(row.avgPerWorkedDay)}</td>

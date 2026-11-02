@@ -72,7 +72,7 @@ function Field({ label, value, mono = false }: { label: string; value: unknown; 
   return (
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
-      <p className={`text-charcoal mt-0.5 ${mono ? 'font-mono text-xs' : 'text-xs'} whitespace-pre-wrap break-words`}>
+      <p className={`text-ink mt-0.5 ${mono ? 'font-mono text-xs' : 'text-xs'} whitespace-pre-wrap break-words`}>
         {str !== '' ? str : '—'}
       </p>
     </div>
@@ -83,7 +83,7 @@ function GroupCard({ title, children, span }: { title: string; children: React.R
   return (
     <div className={`rounded-lg border border-neutral-200 overflow-hidden ${span ?? ''}`}>
       <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-        <h4 className="text-xs font-semibold text-charcoal">{title}</h4>
+        <h4 className="text-xs font-semibold text-ink">{title}</h4>
       </div>
       <div className="px-4 py-3 grid grid-cols-2 gap-3">{children}</div>
     </div>
@@ -153,7 +153,7 @@ export default function RepairCompletedPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="font-bold text-charcoal text-sm">{r.vehicleNumber || '—'}</p>
+                          <p className="font-bold text-ink text-sm">{r.vehicleNumber || '—'}</p>
                           <p className="text-xs font-mono text-neutral-500 mt-0.5">{r.mxAccidentNo || '—'}</p>
                         </div>
                         <span className="shrink-0 text-xs text-neutral-500">{fmtDate(r.dateOfAccident)}</span>
@@ -209,7 +209,7 @@ export default function RepairCompletedPage() {
                           <td className="px-4 py-2.5">
                             <span className="flex items-center gap-1.5">
                               <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                              <span className="font-bold text-charcoal">{r.vehicleNumber || '—'}</span>
+                              <span className="font-bold text-ink">{r.vehicleNumber || '—'}</span>
                             </span>
                           </td>
                           <td className="px-4 py-2.5 font-mono text-xs text-neutral-600">{r.mxAccidentNo || '—'}</td>
@@ -257,7 +257,7 @@ function ExpandedDetail({ row }: { row: AccidentRow }) {
     <>
       {/* Identity strip */}
       <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100 flex-wrap">
-        <span className="text-sm font-bold text-charcoal">{row.vehicleNumber || '—'}</span>
+        <span className="text-sm font-bold text-ink">{row.vehicleNumber || '—'}</span>
         {row.mxAccidentNo && <span className="text-xs text-neutral-500 font-mono">MX #{row.mxAccidentNo}</span>}
         <span className="text-xs text-neutral-400">|</span>
         <span className="text-xs text-neutral-500">{row.currentCustomer || row.customer || '—'}</span>

@@ -83,7 +83,7 @@ function hitSummary(hits: LocateHit[]): string {
 function TabHitChip({ group, isCurrent, onJump }: { group: LocateGroup; isCurrent: boolean; onJump: (tab: LocateTab) => void }) {
   const tone = isCurrent
     ? 'border-charcoal bg-charcoal text-white'
-    : 'border-[var(--color-warm-border)] bg-white text-charcoal hover:border-[var(--color-primary)] hover:bg-[var(--color-cream)]';
+    : 'border-[var(--color-warm-border)] bg-white text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-cream)]';
   return (
     <button
       type="button"

@@ -40,7 +40,7 @@ export default function EarningsPulse({ pulse }: { pulse: EarningsPulseData }) {
       <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="min-w-0">
           <p className="text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">Net incentives earned</p>
-          <p className="mt-1 font-display text-2xl font-extrabold leading-none text-charcoal tabular-nums">
+          <p className="mt-1 font-display text-2xl font-extrabold leading-none text-ink tabular-nums">
             <span className="mr-1 text-lg font-semibold text-neutral-400">$</span>
             {fmtMoney(pulse.monthToDate)}
           </p>
@@ -59,7 +59,7 @@ export default function EarningsPulse({ pulse }: { pulse: EarningsPulseData }) {
             </p>
             <p className="text-xs text-neutral-600">
               Projected by {fmtDayShort(lastDayOfMonth(pulse.month))}:{' '}
-              <span className="font-semibold text-charcoal tabular-nums">${fmtMoney(pulse.projectedMonthEnd)}</span>
+              <span className="font-semibold text-ink tabular-nums">${fmtMoney(pulse.projectedMonthEnd)}</span>
             </p>
           </div>
           <Sparkline bars={bars} />
@@ -96,8 +96,8 @@ function SourceChip({ label, value, gold, negative }: { label: string; value: nu
   const shell = negative
     ? 'border-red-200 bg-red-50 text-[var(--color-danger)]'
     : gold
-      ? 'border-[var(--color-primary)]/50 bg-[var(--color-primary)]/10 text-charcoal'
-      : 'border-[var(--color-warm-border)] bg-[var(--color-cream)]/70 text-charcoal';
+      ? 'border-[var(--color-primary)]/50 bg-[var(--color-primary)]/10 text-ink'
+      : 'border-[var(--color-warm-border)] bg-[var(--color-cream)]/70 text-ink';
   return (
     <li className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${shell}`}>
       {gold && <CrownIcon className="size-3 text-[var(--color-primary-dark)]" />}

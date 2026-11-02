@@ -32,7 +32,7 @@ export default function SortableTh({ column, label, sort, onSort, className = ''
         }
         className="interactive group flex w-full items-center gap-1 p-3 text-left uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/50"
       >
-        <span className={active ? 'text-charcoal' : ''}>{label}</span>
+        <span className={active ? 'text-ink' : ''}>{label}</span>
         <svg
           className={`size-3 shrink-0 transition-all ${
             active

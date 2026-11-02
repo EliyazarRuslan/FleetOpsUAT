@@ -143,7 +143,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
                 }}
                 tabIndex={0}
               >
-                <td className="px-3 py-2.5 font-bold text-charcoal">
+                <td className="px-3 py-2.5 font-bold text-ink">
                   <span className="flex items-center gap-1.5">
                     <svg
                       className={`size-3 shrink-0 text-neutral-400 transition-transform ${expandedId === r.id ? 'rotate-90' : ''}`}
@@ -241,7 +241,7 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
               className={`interactive block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-amber-50/40' : ''}`}
             >
               <span className="flex items-center gap-2">
-                <span className="font-bold text-charcoal">{r.vehicleNo}</span>
+                <span className="font-bold text-ink">{r.vehicleNo}</span>
                 {r.status?.trim() && (
                   <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
                     {r.status}

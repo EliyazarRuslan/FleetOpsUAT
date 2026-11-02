@@ -82,7 +82,7 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
               className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-white ${KIND_DOT[e.kind] ?? 'bg-neutral-300'}`}
               aria-hidden
             />
-            <p className="text-xs font-semibold leading-snug text-charcoal">{e.label}</p>
+            <p className="text-xs font-semibold leading-snug text-ink">{e.label}</p>
             <p className="text-2xs text-neutral-400">
               {fmtAt(e.at)}
               {e.detail ? ` · ${e.detail}` : ''}

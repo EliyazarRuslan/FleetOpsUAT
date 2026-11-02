@@ -84,7 +84,7 @@ export default function FleetMappingPanel({
     <div className="space-y-4">
       {/* Summary line */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[#FDFBF8] px-4 py-3 text-sm">
-        <span className="font-semibold text-charcoal">{fileName}</span>
+        <span className="font-semibold text-ink">{fileName}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
         <span className="text-neutral-600">{preview.totalRows.toLocaleString('en-SG')} rows</span>
         <span className="text-neutral-400" aria-hidden>·</span>
@@ -119,7 +119,7 @@ export default function FleetMappingPanel({
             return (
               <div key={header} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <label htmlFor={selectId} className="truncate text-sm font-medium text-charcoal">
+                  <label htmlFor={selectId} className="truncate text-sm font-medium text-ink">
                     {header}
                   </label>
                 </div>
@@ -133,7 +133,7 @@ export default function FleetMappingPanel({
                     onChange={(e) => onHeaderTargetChange(header, e.target.value)}
                     disabled={committing}
                     className={cn(
-                      'h-9 w-full rounded-lg border bg-white px-3 text-sm text-charcoal',
+                      'h-9 w-full rounded-lg border bg-white px-3 text-sm text-ink',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
                       'disabled:opacity-50',
                       isRequiredMatch ? 'border-[var(--color-primary)]' : 'border-neutral-200',
@@ -170,7 +170,7 @@ export default function FleetMappingPanel({
                   {mappedHeaders.map((header) => {
                     const field = fieldByKey.get(mapping[header]);
                     return (
-                      <th key={header} className="whitespace-nowrap px-4 py-2 text-xs font-semibold text-charcoal">
+                      <th key={header} className="whitespace-nowrap px-4 py-2 text-xs font-semibold text-ink">
                         {field?.label ?? mapping[header]}
                         {field?.required && <span className="ml-1 text-amber-600">*</span>}
                         <span className="ml-1.5 font-normal text-neutral-400">({header})</span>

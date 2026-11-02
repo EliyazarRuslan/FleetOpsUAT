@@ -187,7 +187,7 @@ export default function SendToBreakdownRunnerModal({
               id="breakdown-runner-name"
               value={runnerName}
               onChange={(e) => handleRunnerSelect(e.target.value)}
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
               disabled={submitting || runnersLoading}
             >
               <option value="">
@@ -215,7 +215,7 @@ export default function SendToBreakdownRunnerModal({
               value={runnerPhone}
               onChange={(e) => setRunnerPhone(e.target.value)}
               placeholder="+65 8123 4567"
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 font-mono text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 font-mono text-sm text-ink outline-none focus:border-[var(--color-primary)]"
               autoComplete="off"
               disabled={submitting}
             />

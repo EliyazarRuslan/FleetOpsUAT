@@ -318,8 +318,8 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
               <dd className="font-semibold text-neutral-700 tabular-nums">{formatCurrency(tax)}</dd>
             </div>
             <div className="flex justify-between border-t border-neutral-200 pt-1 mt-1">
-              <dt className="text-neutral-900 font-bold">Total</dt>
-              <dd className="font-bold text-neutral-900 tabular-nums">{formatCurrency(total)}</dd>
+              <dt className="text-ink font-bold">Total</dt>
+              <dd className="font-bold text-ink tabular-nums">{formatCurrency(total)}</dd>
             </div>
           </dl>
         </section>
@@ -479,7 +479,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
                     <span className="block truncate text-xs text-neutral-500 mt-0.5">{claim.description || '—'}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block font-semibold text-neutral-800 tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
+                    <span className="block font-semibold text-ink tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
                     <span className="text-2xs font-semibold text-[var(--color-primary-dark)]">{picked ? 'Added' : 'Add'}</span>
                   </span>
                 </button>

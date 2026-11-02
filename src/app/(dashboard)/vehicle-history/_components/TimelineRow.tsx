@@ -73,7 +73,7 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
                 {metaEntries.map(([key, value]) => (
                   <div key={key} className="min-w-0">
                     <dt className="label-th">{humanizeKey(key)}</dt>
-                    <dd className="mt-0.5 break-words text-sm text-charcoal">{value}</dd>
+                    <dd className="mt-0.5 break-words text-sm text-ink">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -118,7 +118,7 @@ function RowSummary({ event, expandable, expanded = false }: { event: VehicleTim
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="min-w-0 text-base font-semibold leading-snug text-charcoal">{event.title}</p>
+        <p className="min-w-0 text-base font-semibold leading-snug text-ink">{event.title}</p>
         {expandable && (
           <span className="shrink-0 text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
             {expanded ? 'Hide details' : 'Show details'}

@@ -87,4 +87,4 @@ export const lineTotalCents = (it: DraftItem) =>
 export const lineTotal = (it: DraftItem) => lineTotalCents(it) / 100;
 
 export const draftInputCls =
-  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1';
+  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';

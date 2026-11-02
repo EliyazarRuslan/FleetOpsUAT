@@ -111,7 +111,7 @@ export default function RentalAssignModal({
       variant="modal"
       size="sm"
       ariaLabel={`Rental — ${vehicleNumber}`}
-      header={<h3 className="text-sm font-semibold text-charcoal">Rental — {vehicleNumber}</h3>}
+      header={<h3 className="text-sm font-semibold text-ink">Rental — {vehicleNumber}</h3>}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="command" size="sm" onClick={onClose}>
@@ -159,7 +159,7 @@ export default function RentalAssignModal({
               aria-expanded={showList}
               aria-controls="rental-customer-listbox"
               aria-autocomplete="list"
-              className="mt-1 block w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-charcoal focus:outline-none"
+              className="mt-1 block w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-ink focus:outline-none"
             />
             {showList && (
               <ul
@@ -180,7 +180,7 @@ export default function RentalAssignModal({
                       i === activeIndex ? 'bg-neutral-50' : ''
                     }`}
                   >
-                    <span className="font-medium text-charcoal">{s.name}</span>
+                    <span className="font-medium text-ink">{s.name}</span>
                     {s.code && (
                       <span className="ml-2 text-xs text-neutral-400">{s.code}</span>
                     )}

@@ -10,7 +10,7 @@ export interface StatTileProps {
 
 // Accent → value text color + left-bar fill. Mirrors FleetDashboard HealthStat.
 const ACCENT_MAP: Record<NonNullable<StatTileProps['accent']>, { v: string; bar: string }> = {
-  charcoal: { v: 'text-charcoal', bar: 'bg-charcoal' },
+  charcoal: { v: 'text-ink', bar: 'bg-ink' },
   red: { v: 'text-red-600', bar: 'bg-red-500' },
   amber: { v: 'text-amber-600', bar: 'bg-amber-500' },
   green: { v: 'text-emerald-600', bar: 'bg-emerald-500' },

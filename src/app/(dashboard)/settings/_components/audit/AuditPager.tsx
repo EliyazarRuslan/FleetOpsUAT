@@ -14,7 +14,7 @@ function PageButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="interactive rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-1 text-xs text-charcoal hover:bg-[var(--color-muted-bg)] disabled:opacity-40"
+      className="interactive rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-1 text-xs text-ink hover:bg-[var(--color-muted-bg)] disabled:opacity-40"
     >
       {children}
     </button>

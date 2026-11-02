@@ -81,9 +81,9 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
                   className={`interactive flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-neutral-50 ${isCurrent ? 'opacity-60' : ''}`}
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >
-                  <span className="w-24 shrink-0 text-xs font-semibold tabular-nums text-charcoal">{fmtDate(h.jobDate)}</span>
+                  <span className="w-24 shrink-0 text-xs font-semibold tabular-nums text-ink">{fmtDate(h.jobDate)}</span>
                   <span className="w-24 shrink-0 truncate font-mono text-2xs text-neutral-500">{slotLabel}</span>
-                  <span className="w-28 shrink-0 truncate text-sm font-semibold text-charcoal">{h.vehicleNumber || '—'}</span>
+                  <span className="w-28 shrink-0 truncate text-sm font-semibold text-ink">{h.vehicleNumber || '—'}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
                     {[h.company, h.jobScope].filter(Boolean).join(' · ') || '—'}
                   </span>

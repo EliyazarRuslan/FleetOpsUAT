@@ -13,11 +13,11 @@ export default function TrafficSummary({ summary, isPending }: TrafficSummaryPro
     return (
       <div className="signature-stats grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="card signature-stat p-4 text-center">
-          <p className="signature-value text-2xl font-semibold text-charcoal">{summary.totalJobs}</p>
+          <p className="signature-value text-2xl font-semibold text-ink">{summary.totalJobs}</p>
           <p className="signature-label text-xs font-semibold uppercase text-neutral-400">Total Jobs</p>
         </div>
         <div className="card signature-stat p-4 text-center">
-          <p className="signature-value text-2xl font-semibold text-charcoal">{summary.totalDrivers}</p>
+          <p className="signature-value text-2xl font-semibold text-ink">{summary.totalDrivers}</p>
           <p className="signature-label text-xs font-semibold uppercase text-neutral-400">Active Drivers</p>
         </div>
         <div className="card signature-stat p-4 text-center">

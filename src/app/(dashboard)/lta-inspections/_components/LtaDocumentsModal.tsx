@@ -128,13 +128,13 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
         <div className="flex items-start justify-between border-b border-neutral-100 px-5 py-4">
           <div>
             <p className="label-eyebrow text-[var(--color-primary-dark)]">LTA Documents</p>
-            <h2 className="mt-0.5 text-base font-semibold text-charcoal">{inspection.vehicleNumber}</h2>
+            <h2 className="mt-0.5 text-base font-semibold text-ink">{inspection.vehicleNumber}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-charcoal"
+            className="rounded-lg p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-ink"
           >
             <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -150,7 +150,7 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
               value={docType}
               onChange={(e) => setDocType(e.target.value)}
               disabled={uploading}
-              className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+              className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {DOC_TYPE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -194,14 +194,14 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
                     </svg>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-charcoal" title={d.originalName}>{d.originalName}</p>
+                    <p className="truncate text-sm font-medium text-ink" title={d.originalName}>{d.originalName}</p>
                     <p className="text-xs text-neutral-400">{docTypeLabel(d.docType)} · {fmtSize(d.sizeBytes)}</p>
                   </div>
                   <a
                     href={d.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-neutral-100"
+                    className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-neutral-100"
                   >
                     View
                   </a>

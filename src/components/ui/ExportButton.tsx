@@ -40,7 +40,7 @@ export default function ExportButton({ items, label = 'Export all', disabled = f
       <button ref={triggerRef} type="button" onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         disabled={disabled} title={title}
-        className="interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 py-2 text-sm font-medium text-charcoal disabled:cursor-not-allowed disabled:opacity-50">
+        className="interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 py-2 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:opacity-50">
         <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" /></svg>
         {label}
         <svg className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>

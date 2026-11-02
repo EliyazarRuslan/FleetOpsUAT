@@ -49,7 +49,7 @@ function ClaimDeltaList({ deltas }: { deltas: ClaimDelta[] }) {
     <ul className="mt-1.5 space-y-0.5">
       {deltas.map((d) => (
         <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-neutral-600">
-          <span className="font-semibold text-charcoal" aria-hidden="true">Δ</span>
+          <span className="font-semibold text-ink" aria-hidden="true">Δ</span>
           <span className="tabular-nums">{signed(d.detailsDelta)} {plural(d.detailsDelta, 'detail')}</span>
           <span aria-hidden="true">·</span>
           <span className="tabular-nums">{fmtMoney(d.amountDelta)}</span>
@@ -81,7 +81,7 @@ function ClaimReportList({ reports, canAmend, onAmend }: {
               <button
                 type="button"
                 onClick={() => onAmend(r)}
-                className="interactive rounded px-1 text-xs font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+                className="interactive rounded px-1 text-xs font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
                 aria-label={`Amend claim${r.visitSeq != null ? ` for visit ${r.visitSeq}` : ''}`}
               >
                 Amend
@@ -105,7 +105,7 @@ function fmtOvertime(s: ClaimSubmission): string {
 function ClaimHeader({ s }: { s: ClaimSubmission }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="text-xs font-semibold text-charcoal">{s.submittedBy ?? 'Unknown'}</span>
+      <span className="text-xs font-semibold text-ink">{s.submittedBy ?? 'Unknown'}</span>
       <span className="text-2xs tabular-nums text-neutral-500">{fmtAt(s.submittedAt)}</span>
       {s.approvalStatus && <StatusBadge status={s.approvalStatus} size="sm" />}
       {s.amendmentCount > 0 && (

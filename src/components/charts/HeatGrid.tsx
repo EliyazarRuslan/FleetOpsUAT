@@ -82,7 +82,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
       <div className="mt-3 flex items-center justify-between text-xs text-neutral-500">
         <span>
           {hover ? (
-            <><span className="font-semibold text-charcoal">{days[hover.d]} {String(hover.h).padStart(2, '0')}:00</span> · {matrix[hover.d]?.[hover.h] ?? 0} {unit}</>
+            <><span className="font-semibold text-ink">{days[hover.d]} {String(hover.h).padStart(2, '0')}:00</span> · {matrix[hover.d]?.[hover.h] ?? 0} {unit}</>
           ) : (
             <>Hover a cell to inspect</>
           )}

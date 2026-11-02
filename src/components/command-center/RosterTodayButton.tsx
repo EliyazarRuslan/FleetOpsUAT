@@ -97,7 +97,7 @@ function RosterTodayDialog({
       ariaLabel="Today's breakdown roster"
       header={
         <div>
-          <p className="font-display text-sm font-semibold text-charcoal">Breakdown Roster — today</p>
+          <p className="font-display text-sm font-semibold text-ink">Breakdown Roster — today</p>
           <p className="mt-0.5 text-2xs text-neutral-500">
             {data ? `${fmtIsoDate(data.date)} · duty week ${dutyWeekLabel(data.dutyWeekStart)}` : '…'}
           </p>
@@ -165,7 +165,7 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
         {SLOT_SHORT[slot]}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-sm font-semibold ${person ? 'text-charcoal' : 'text-neutral-400'}`}>
+        <span className={`block truncate text-sm font-semibold ${person ? 'text-ink' : 'text-neutral-400'}`}>
           {person?.name ?? 'Not rostered'}
         </span>
         <span className="block truncate text-2xs text-neutral-400">{SLOT_LABEL[slot]}</span>

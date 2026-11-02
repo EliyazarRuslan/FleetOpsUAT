@@ -100,7 +100,7 @@ export default function DataSyncSection() {
           </svg>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-charcoal">Backfill Workshop from Detailing</p>
+          <p className="text-sm font-semibold text-ink">Backfill Workshop from Detailing</p>
           <p className="text-xs text-neutral-600 mt-0.5">
             Scan all detailing jobs with &ldquo;Send To Workshop&rdquo; set and create matching Workshop jobs. Safe to re-run.
           </p>
@@ -109,7 +109,7 @@ export default function DataSyncSection() {
               type="button"
               disabled={syncing !== null}
               onClick={runWorkshopBackfill}
-              className="h-8 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+              className="h-8 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
             </button>
@@ -170,16 +170,16 @@ export default function DataSyncSection() {
           return (
             <div key={item.id} className="card p-5 flex items-start gap-4">
               <div className="size-10 flex items-center justify-center rounded-lg bg-neutral-100 shrink-0">
-                <svg className="size-5 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d={item.icon} /></svg>
+                <svg className="size-5 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d={item.icon} /></svg>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-charcoal">{item.label}</p>
+                <p className="text-sm font-semibold text-ink">{item.label}</p>
                 <p className="text-xs text-neutral-500 mt-0.5">{item.desc}</p>
                 <button
                   type="button"
                   disabled={syncing !== null}
                   onClick={runImport}
-                  className="mt-3 h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
+                  className="mt-3 h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 disabled:opacity-50"
                 >
                   {syncing === item.id ? 'Syncing…' : 'Run Import'}
                 </button>

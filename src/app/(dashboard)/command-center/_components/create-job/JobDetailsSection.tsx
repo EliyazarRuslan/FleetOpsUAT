@@ -54,7 +54,7 @@ export default function JobDetailsSection({ form, set, workshops, jobTypes, scop
                   value={r.workshop}
                   onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, workshop: e.target.value } : p)))}
                   title={r.workshop || undefined}
-                  className="h-9 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+                  className="h-9 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-ink focus:outline-none"
                 />
                 <input
                   aria-label={`Job scope ${i + 1}`}
@@ -62,7 +62,7 @@ export default function JobDetailsSection({ form, set, workshops, jobTypes, scop
                   list="cj-scope-options"
                   value={r.scope}
                   onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, scope: e.target.value } : p)))}
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-ink focus:outline-none"
                 />
                 {scopePairs.length > 1 && (
                   <button
@@ -83,7 +83,7 @@ export default function JobDetailsSection({ form, set, workshops, jobTypes, scop
               type="button"
               onClick={() => setScopePairs((prev) => (prev.length >= 10 ? prev : [...prev, { workshop: '', scope: '' }]))}
               disabled={scopePairs.length >= 10}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-charcoal hover:text-charcoal disabled:opacity-40"
+              className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink disabled:opacity-40"
             >
               <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

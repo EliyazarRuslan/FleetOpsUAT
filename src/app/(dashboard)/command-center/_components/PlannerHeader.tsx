@@ -33,7 +33,7 @@ export default function PlannerHeader({ date, setDate, onAddJob, canCreate = tru
   return (
     <section aria-label="Planner controls" className="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-charcoal sm:text-2xl">Command Center</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Command Center</h1>
         <p className="mt-1 text-sm text-neutral-500">Daily detailing, dispatch and vehicle movements.</p>
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-2">
@@ -41,12 +41,12 @@ export default function PlannerHeader({ date, setDate, onAddJob, canCreate = tru
           <button type="button" onClick={() => setDate(addDaysIso(date, -1))} className="interactive inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-warm-border bg-white hover:bg-muted-bg" aria-label="Previous day">
             <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" /></svg>
           </button>
-          <input type="date" aria-label="Planner date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11 min-w-0 rounded-sm border border-warm-border bg-white px-3 text-sm font-medium text-charcoal" />
+          <input type="date" aria-label="Planner date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11 min-w-0 rounded-sm border border-warm-border bg-white px-3 text-sm font-medium text-ink" />
           <button type="button" onClick={() => setDate(addDaysIso(date, 1))} className="interactive inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-warm-border bg-white hover:bg-muted-bg" aria-label="Next day">
             <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" /></svg>
           </button>
         </div>
-        <button type="button" onClick={() => setDate(todayIso)} aria-pressed={date === todayIso} className="interactive min-h-11 rounded-sm border border-warm-border bg-white px-3 text-sm font-medium text-charcoal hover:bg-muted-bg">Today</button>
+        <button type="button" onClick={() => setDate(todayIso)} aria-pressed={date === todayIso} className="interactive min-h-11 rounded-sm border border-warm-border bg-white px-3 text-sm font-medium text-ink hover:bg-muted-bg">Today</button>
         {canCreate && (
           <button type="button" onClick={onAddJob} className="interactive inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-primary-dark">
             <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14m7-7H5" /></svg>
@@ -63,14 +63,14 @@ export function PlannerFilters({ pics, picFilter, setPicFilter, view, setView }:
   return (
     <div className="planner-commandbar flex min-w-0 max-w-full flex-wrap items-center gap-2">
       {pics.length > 0 && (
-        <select aria-label="Filter by Job PIC" value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-11 min-w-0 max-w-full rounded-sm border border-warm-border bg-white px-3 text-sm text-charcoal">
+        <select aria-label="Filter by Job PIC" value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-11 min-w-0 max-w-full rounded-sm border border-warm-border bg-white px-3 text-sm text-ink">
           <option value="">All Job PICs</option>
           {pics.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       )}
       <div className="flex max-w-full gap-1" role="group" aria-label="Planner view">
         {VIEW_TABS.map((tab) => (
-          <button key={tab.key} type="button" aria-pressed={view === tab.key} onClick={() => setView(tab.key)} className="planner-view interactive inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-3 text-xs font-semibold text-neutral-500 hover:bg-muted-bg hover:text-charcoal" title={tab.title}>
+          <button key={tab.key} type="button" aria-pressed={view === tab.key} onClick={() => setView(tab.key)} className="planner-view interactive inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-3 text-xs font-semibold text-neutral-500 hover:bg-muted-bg hover:text-ink" title={tab.title}>
             <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d={tab.icon} /></svg>
             {tab.label}
           </button>

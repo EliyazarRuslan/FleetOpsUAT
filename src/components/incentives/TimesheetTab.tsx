@@ -246,7 +246,7 @@ export default function TimesheetTab() {
             <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)] uppercase">
               Employee Monthly Time Record
             </p>
-            <p className="mt-1 text-xl font-extrabold tracking-wide text-charcoal">{monthYearLine(month)}</p>
+            <p className="mt-1 text-xl font-extrabold tracking-wide text-ink">{monthYearLine(month)}</p>
             <p className="mt-0.5 text-xs text-neutral-500">
               {ts.employee.name.toUpperCase()}
               {ts.employee.employeeCode ? ` · ${ts.employee.employeeCode}` : ''} · GBCR
@@ -343,8 +343,8 @@ function DayRow({
         <DayDateCells d={d} isSunday={isSunday} dateLabel={dateCell(d.date)} />
         <DayTimeCells d={d} worked={worked} hasOt={hasOt} />
         <DayOtReasonCell d={d} />
-        <td className={`${CELL} font-semibold text-charcoal`}>{detailingCount > 0 ? detailingCount : ''}</td>
-        <td className={`${CELL} font-semibold text-charcoal`}>{recoveryCount > 0 ? recoveryCount : ''}</td>
+        <td className={`${CELL} font-semibold text-ink`}>{detailingCount > 0 ? detailingCount : ''}</td>
+        <td className={`${CELL} font-semibold text-ink`}>{recoveryCount > 0 ? recoveryCount : ''}</td>
         <DayRemarksCell d={d} remarks={remarks} />
       </tr>
       {editing && (

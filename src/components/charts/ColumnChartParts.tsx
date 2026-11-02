@@ -56,19 +56,19 @@ export function ColumnTooltip({ layout, hoverIdx, datum, series, stacked, valueF
       style={{ left: `${((padL + hoverIdx * slotW + slotW / 2) / W) * 100}%`, top: 0 }}
       aria-hidden
     >
-      <p className="text-xs font-semibold text-charcoal">{shownLabels[hoverIdx]}</p>
+      <p className="text-xs font-semibold text-ink">{shownLabels[hoverIdx]}</p>
       <ul className="mt-1 space-y-0.5">
         {series.map((s) => (
           <li key={s.key} className="flex items-center gap-2 text-xs whitespace-nowrap">
             <CspSpan aria-hidden className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} />
             {series.length > 1 && <span className="text-neutral-500">{s.label}</span>}
-            <span className="ml-auto font-semibold tabular-nums text-charcoal">{valueFormat(datum.values[s.key] ?? 0)}</span>
+            <span className="ml-auto font-semibold tabular-nums text-ink">{valueFormat(datum.values[s.key] ?? 0)}</span>
           </li>
         ))}
       </ul>
       {stacked && series.length > 1 && (
         <p className="mt-1 border-t border-[var(--color-warm-border)] pt-1 text-xs text-neutral-500">
-          Total <span className="font-semibold tabular-nums text-charcoal">{valueFormat(totals[hoverIdx])}</span>
+          Total <span className="font-semibold tabular-nums text-ink">{valueFormat(totals[hoverIdx])}</span>
         </p>
       )}
     </CspDiv>
@@ -83,7 +83,7 @@ export function ColumnLegend({ series }: { series: ColumnSeries[] }) {
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5 text-xs">
           <CspSpan aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: s.color }} />
-          <span className="font-medium text-charcoal">{s.label}</span>
+          <span className="font-medium text-ink">{s.label}</span>
         </li>
       ))}
     </ul>

@@ -50,7 +50,7 @@ export default function SearchToolbar({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search vehicle, company, scope, driver, detail ID..."
-            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-charcoal focus:outline-none"
+            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-ink focus:outline-none"
           />
           {isLoading && (
             <span className="absolute inset-y-0 right-2 flex items-center">

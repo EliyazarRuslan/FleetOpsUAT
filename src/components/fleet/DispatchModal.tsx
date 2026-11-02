@@ -70,7 +70,7 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect, flowLa
           <button
             type="button"
             onClick={onClose}
-            className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+            className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
           >
             Cancel
           </button>

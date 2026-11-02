@@ -309,7 +309,7 @@ export default function ClaimsTab() {
                   <StatusBadge tone={CATEGORY_TONE[c.category]} size="sm">
                     {humanizeCategory(c.category)}
                   </StatusBadge>
-                  <span className="text-sm font-bold tabular-nums text-neutral-900">
+                  <span className="text-sm font-bold tabular-nums text-ink">
                     {formatCurrency(Number(c.amount))}
                   </span>
                 </div>

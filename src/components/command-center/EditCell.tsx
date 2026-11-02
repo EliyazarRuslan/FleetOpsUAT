@@ -56,7 +56,7 @@ export default function EditCell({ value, jobId, field, onSave, variant = 'inlin
         type="button"
         aria-label={`Edit ${field}`}
         className={variant === 'box'
-          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal'
+          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-ink'
           : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200'}
         onClick={() => {
           setDraft(value);

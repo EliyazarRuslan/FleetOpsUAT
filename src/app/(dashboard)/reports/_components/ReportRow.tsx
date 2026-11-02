@@ -48,7 +48,7 @@ export default function ReportRow({
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-charcoal">{report.label}</p>
+        <p className="text-sm font-semibold text-ink">{report.label}</p>
         <p className="mt-0.5 text-sm text-neutral-500">{report.description}</p>
       </div>
 
@@ -71,7 +71,7 @@ export default function ReportRow({
           onClick={onDownload}
           disabled={disabled || downloading}
           title={disabled ? disabledReason : `Download ${report.label} as Excel`}
-          className="interactive inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-charcoal hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--color-warm-border)] disabled:hover:bg-white"
+          className="interactive inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--color-warm-border)] disabled:hover:bg-white"
         >
           {downloading ? (
             <Spinner size="sm" />

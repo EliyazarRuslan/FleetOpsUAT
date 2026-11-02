@@ -198,7 +198,7 @@ export default function VendorsSection() {
                 ) : (
                   vendors.map((v) => (
                     <tr key={v.id} className="hover:bg-neutral-50/50">
-                      <td className="px-4 py-2.5 font-medium text-charcoal">{v.name}</td>
+                      <td className="px-4 py-2.5 font-medium text-ink">{v.name}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.contactPerson || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.phone || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-600 max-w-[220px] truncate" title={v.services ?? ''}>{v.services || '—'}</td>
@@ -229,7 +229,7 @@ export default function VendorsSection() {
         size="md"
         ariaLabel={editing ? 'Edit vendor' : 'Add vendor'}
         blockBackdropClose
-        header={<h2 className="text-base font-semibold text-charcoal">{editing ? 'Edit vendor' : `Add ${activeType.toLowerCase()} vendor`}</h2>}
+        header={<h2 className="text-base font-semibold text-ink">{editing ? 'Edit vendor' : `Add ${activeType.toLowerCase()} vendor`}</h2>}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -262,7 +262,7 @@ export default function VendorsSection() {
               <input aria-label="Services" value={form.services} onChange={(e) => setForm((f) => ({ ...f, services: e.target.value }))} placeholder="e.g. panel, spray, mechanical" className={inputCls} />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm text-charcoal sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2">
             <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} className="size-4 rounded border-neutral-300" />
             Active
           </label>
@@ -275,7 +275,7 @@ export default function VendorsSection() {
         onClose={() => setConfirmRemove(null)}
         size="sm"
         ariaLabel="Delete vendor"
-        header={<h2 className="text-base font-semibold text-charcoal">Delete vendor</h2>}
+        header={<h2 className="text-base font-semibold text-ink">Delete vendor</h2>}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setConfirmRemove(null)}>Cancel</Button>
@@ -291,7 +291,7 @@ export default function VendorsSection() {
   );
 }
 
-const inputCls = 'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const inputCls = 'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (

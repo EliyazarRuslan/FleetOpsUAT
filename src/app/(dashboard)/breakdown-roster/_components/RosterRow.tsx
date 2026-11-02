@@ -23,7 +23,7 @@ const SLOT_FIELDS: readonly { slot: RosterSlot; field: Exclude<RosterField, 'rem
 
 const CELL = 'px-3 py-1.5 align-middle';
 const INPUT =
-  'h-7 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+  'h-7 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-xs text-ink placeholder:text-neutral-400 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 interface SlotCellProps {
   row: RosterRowVm;
@@ -38,7 +38,7 @@ function SlotCell({ row, slot, field, crew, canEdit, onStage }: SlotCellProps) {
   const value = row.day?.[field] ?? null;
   if (!canEdit) {
     const name = crewName(crew, value);
-    return <td className={`${CELL} text-sm ${name ? 'text-charcoal' : 'text-neutral-400'}`}>{name || '—'}</td>;
+    return <td className={`${CELL} text-sm ${name ? 'text-ink' : 'text-neutral-400'}`}>{name || '—'}</td>;
   }
   return (
     <td className={CELL}>
@@ -86,7 +86,7 @@ export default function RosterRow({ row, crew, canEdit, onStage }: RowProps) {
         </div>
       </td>
       <td className={`${CELL} w-20 tabular-nums`}>
-        <span className={`text-sm ${row.isToday ? 'font-bold text-charcoal' : 'font-medium text-neutral-700'}`}>{row.dayNum}</span>
+        <span className={`text-sm ${row.isToday ? 'font-bold text-ink' : 'font-medium text-neutral-700'}`}>{row.dayNum}</span>
         {row.isToday && <span className="ml-1.5 text-3xs font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--color-primary-accessible)]">Today</span>}
       </td>
       {SLOT_FIELDS.map(({ slot, field }) => (

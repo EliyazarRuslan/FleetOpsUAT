@@ -72,7 +72,7 @@ export default function TimelineSection({ t }: { t: ClaimTimeline }) {
                 {!isLast && <span className="mt-1 flex-1 w-px bg-neutral-200 csp-static-e8441cfc61bd"  />}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-neutral-800">{it.title}</p>
+                <p className="text-sm font-semibold text-ink">{it.title}</p>
                 {it.who && (
                   <p className="text-xs text-neutral-600">by {it.who}</p>
                 )}

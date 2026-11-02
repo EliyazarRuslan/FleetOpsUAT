@@ -99,7 +99,7 @@ export default function DamagesSection({
   return (
     <section className="card p-5">
       <div className="mb-4">
-        <h2 className="text-sm font-semibold text-charcoal">Vehicle Damage</h2>
+        <h2 className="text-sm font-semibold text-ink">Vehicle Damage</h2>
         <p className="mt-0.5 text-xs text-neutral-500">
           {data.damages.length} damage{data.damages.length !== 1 ? 's' : ''} recorded
         </p>
@@ -166,7 +166,7 @@ export default function DamagesSection({
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="size-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
-                    <span className="text-sm font-semibold text-neutral-900 capitalize">{d.damage_type.replace('_', ' ')}</span>
+                    <span className="text-sm font-semibold text-ink capitalize">{d.damage_type.replace('_', ' ')}</span>
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold ${SEVERITY_COLOR[d.severity] || 'bg-neutral-100 text-neutral-700'}`}>{d.severity}</span>
                     <span className="text-xs font-medium text-neutral-400 capitalize">{d.diagram_view} view</span>
                     {d.is_pre_existing && <StatusBadge tone="warning" size="sm">Pre-existing</StatusBadge>}

@@ -65,20 +65,20 @@ export default function UploadDropzone({
         {previewing ? (
           <Spinner size="md" />
         ) : (
-          <svg className="size-6 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+          <svg className="size-6 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M7.5 8.25L12 3.75m0 0l4.5 4.5M12 3.75v12.75" />
           </svg>
         )}
       </div>
       {previewing ? (
         <div>
-          <p className="text-sm font-semibold text-charcoal">Reading {fileName ?? 'workbook'}…</p>
+          <p className="text-sm font-semibold text-ink">Reading {fileName ?? 'workbook'}…</p>
           <p className="text-xs text-neutral-500 mt-0.5">{previewingSubtitle}</p>
         </div>
       ) : (
         <>
           <div>
-            <p className="text-sm font-semibold text-charcoal">Drag &amp; drop your spreadsheet here</p>
+            <p className="text-sm font-semibold text-ink">Drag &amp; drop your spreadsheet here</p>
             <p className="text-xs text-neutral-500 mt-0.5">{idleSubtitle}</p>
           </div>
           <Button type="button" variant="primary" size="sm" onClick={() => inputRef.current?.click()}>

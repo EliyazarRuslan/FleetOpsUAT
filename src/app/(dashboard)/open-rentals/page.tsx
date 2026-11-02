@@ -189,8 +189,8 @@ export default function OpenRentalsPage() {
               className={
                 'px-4 py-2 text-sm font-medium border-b-2 transition-colors ' +
                 (active
-                  ? 'border-charcoal text-charcoal'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-800')
+                  ? 'border-ink text-ink'
+                  : 'border-transparent text-neutral-500 hover:text-ink')
               }
             >
               {TAB_LABELS[tab]}

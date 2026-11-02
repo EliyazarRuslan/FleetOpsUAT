@@ -97,7 +97,7 @@ export default function WorkshopSummary() {
           {statuses.map((s) => (
             <div key={s.status} className="card signature-stat signature-metric-stack flex items-center justify-between gap-2 p-3">
               <StatusBadge status={s.status} size="sm" />
-              <p className="signature-value text-xl font-semibold text-charcoal tabular-nums">{s.count}</p>
+              <p className="signature-value text-xl font-semibold text-ink tabular-nums">{s.count}</p>
             </div>
           ))}
         </div>
@@ -115,7 +115,7 @@ export default function WorkshopSummary() {
                 {readySoon.map((j) => (
                   <li key={j.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                     <span className="min-w-0 truncate">
-                      <span className="font-semibold text-charcoal">{j.vehicleNumber}</span>
+                      <span className="font-semibold text-ink">{j.vehicleNumber}</span>
                       <span className="ml-2 text-xs text-neutral-400">{j.workshopName}</span>
                     </span>
                     {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string */}
@@ -138,7 +138,7 @@ export default function WorkshopSummary() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-label text-neutral-500">Busiest workshop groups</h3>
                 {workshops.length > 5 && (
-                  <button type="button" aria-expanded={showAll} aria-controls="workshop-load-list" onClick={() => setShowAll(!showAll)} className="interactive min-h-9 rounded-md px-2 text-xs font-semibold text-charcoal underline underline-offset-4">
+                  <button type="button" aria-expanded={showAll} aria-controls="workshop-load-list" onClick={() => setShowAll(!showAll)} className="interactive min-h-9 rounded-md px-2 text-xs font-semibold text-ink underline underline-offset-4">
                     {showAll ? 'Show busiest five' : `View all ${workshops.length} workshop groups`}
                   </button>
                 )}
@@ -149,7 +149,7 @@ export default function WorkshopSummary() {
                     key={w.workshopName}
                     className="flex items-center gap-2 py-2 text-xs text-neutral-600"
                   >
-                    <span className="min-w-0 flex-1 truncate font-semibold text-charcoal" title={w.workshopName}>{w.workshopName}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold text-ink" title={w.workshopName}>{w.workshopName}</span>
                     <span className="shrink-0 tabular-nums">{w.active} active</span>
                     <span aria-hidden>·</span>
                     <span className={`shrink-0 tabular-nums ${w.avgDays >= 7 ? 'text-[var(--color-danger)] font-medium' : w.avgDays >= 3 ? 'text-[var(--color-warning)]' : ''}`}>

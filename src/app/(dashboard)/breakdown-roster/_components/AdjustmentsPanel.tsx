@@ -28,7 +28,7 @@ function AdjustmentLine({ adj, canAdjust, onDelete }: { adj: RosterAdjustment; c
         {fmtSigned(adj.amount, formatCurrency)}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-charcoal">{adj.reason}</p>
+        <p className="text-sm text-ink">{adj.reason}</p>
         <p className="text-2xs text-neutral-400">{adj.createdBy ? `${adj.createdBy} · ` : ''}{fmtSgDate(adj.createdAt)}</p>
       </div>
       {canAdjust && (
@@ -63,7 +63,7 @@ export default function AdjustmentsPanel({ month, adjustments, crew, canAdjust }
       <div className="flex items-center justify-between border-b border-[var(--color-warm-border)] px-4 py-3">
         <div>
           <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">Adjustments</p>
-          <h2 className="text-sm font-semibold text-charcoal">{adjustments.length === 0 ? 'None this month' : `${adjustments.length} this month`}</h2>
+          <h2 className="text-sm font-semibold text-ink">{adjustments.length === 0 ? 'None this month' : `${adjustments.length} this month`}</h2>
         </div>
       </div>
       {groups.length > 0 && (

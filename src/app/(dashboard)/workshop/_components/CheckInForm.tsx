@@ -29,7 +29,7 @@ export default function CheckInForm({ draft, onPatch, onSubmit, onCancel, isPend
 
   return (
     <div className="card p-5">
-      <h3 className="text-sm font-semibold text-charcoal">Check-in Vehicle to Workshop</h3>
+      <h3 className="text-sm font-semibold text-ink">Check-in Vehicle to Workshop</h3>
       <form
         onSubmit={(e) => {
           // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission

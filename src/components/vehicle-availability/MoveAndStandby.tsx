@@ -104,7 +104,7 @@ export function MoveMenu({ context }: { context: MoveContext }) {
           mutation.mutate(target);
         }
       }}
-      className="interactive h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+      className="interactive h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-ink hover:border-ink disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
     >
       <option value="">{mutation.isPending ? 'Moving…' : 'Move to…'}</option>
       {context.kind === 'availability' && (
@@ -172,7 +172,7 @@ export function StandbyVehButton({ vehicleNo, source }: { vehicleNo: string; sou
         e.target.value = '';
         mutation.mutate(category);
       }}
-      className="interactive h-7 w-28 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+      className="interactive h-7 w-28 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-ink hover:border-ink disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
     >
       <option value="">{mutation.isPending ? 'Adding…' : 'Standby Veh…'}</option>
       {STANDBY_CATEGORIES.map((c) => (

@@ -34,7 +34,7 @@ export default function BarList({ items, colorFn, valueFormat }: BarListProps) {
             className={`-mx-2 rounded-md px-2 py-1 transition-colors ${isHover ? 'bg-[var(--color-muted-bg)]' : ''}`}
           >
             <dl className="flex items-center justify-between text-sm">
-              <dt className="min-w-0 truncate font-medium text-charcoal">{item.label.replace(/_/g, ' ')}</dt>
+              <dt className="min-w-0 truncate font-medium text-ink">{item.label.replace(/_/g, ' ')}</dt>
               <dd className="shrink-0 pl-3 text-neutral-500 tabular-nums">
                 {valueFormat ? valueFormat(item.count) : item.count}
                 {isHover && total > 0 && (

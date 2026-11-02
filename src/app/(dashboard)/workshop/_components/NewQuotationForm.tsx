@@ -81,7 +81,7 @@ export default function NewQuotationForm({
       }}
       className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-4 space-y-3"
     >
-      <h4 className="text-sm font-semibold text-charcoal">New Quotation</h4>
+      <h4 className="text-sm font-semibold text-ink">New Quotation</h4>
 
       {/* Line items */}
       <div className="space-y-2">
@@ -147,7 +147,7 @@ export default function NewQuotationForm({
       <div className="ml-auto w-full sm:w-56 space-y-1 text-xs text-neutral-600">
         <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{fmtMoney(subtotal)}</span></div>
         <div className="flex justify-between"><span>GST (9%)</span><span className="tabular-nums">{fmtMoney(gst)}</span></div>
-        <div className="flex justify-between border-t border-neutral-200 pt-1 text-sm font-semibold text-charcoal">
+        <div className="flex justify-between border-t border-neutral-200 pt-1 text-sm font-semibold text-ink">
           <span>Total</span><span className="tabular-nums">{fmtMoney(total)}</span>
         </div>
       </div>
@@ -168,7 +168,7 @@ export default function NewQuotationForm({
             id={approverSelectId}
             value={approverId}
             onChange={(e) => setApproverId(e.target.value)}
-            className="h-9 w-full max-w-72 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs focus-visible:border-charcoal focus-visible:outline-none"
+            className="h-9 w-full max-w-72 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs focus-visible:border-ink focus-visible:outline-none"
           >
             <option value="">Any approver</option>
             {approvers.map((a) => (

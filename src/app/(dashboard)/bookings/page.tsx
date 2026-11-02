@@ -126,7 +126,7 @@ export default function BookingsPage() {
 
       {showCreate && (
         <div className="card p-5">
-          <h3 className="text-sm font-semibold text-charcoal">Create Booking</h3>
+          <h3 className="text-sm font-semibold text-ink">Create Booking</h3>
           <form
             onSubmit={(e) => {
               // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
@@ -232,7 +232,7 @@ export default function BookingsPage() {
                 <tbody className="divide-y divide-neutral-100">
                   {bookings.map((b) => (
                     <tr key={b.id} className="hover:bg-amber-50/30 transition-colors">
-                      <td className="px-4 py-3 font-semibold text-charcoal">{b.assetnum}</td>
+                      <td className="px-4 py-3 font-semibold text-ink">{b.assetnum}</td>
                       <td className="px-4 py-3 text-neutral-600 max-w-[180px] lg:max-w-none">
                         <div className="font-medium truncate">{b.customer_name}</div>
                         <div className="text-xs text-neutral-400 truncate">{b.customer_code}</div>
@@ -243,7 +243,7 @@ export default function BookingsPage() {
                         {fmtFull(b.end_date)}
                       </td>
                       <td className="hidden lg:table-cell px-4 py-3 text-neutral-600 whitespace-nowrap">{b.daily_rate ? `$${b.daily_rate}/day` : '—'}</td>
-                      <td className="px-4 py-3 font-medium text-charcoal whitespace-nowrap">{b.total_amount ? `$${b.total_amount.toLocaleString()}` : '—'}</td>
+                      <td className="px-4 py-3 font-medium text-ink whitespace-nowrap">{b.total_amount ? `$${b.total_amount.toLocaleString()}` : '—'}</td>
                       <td className="px-4 py-3">
                         <StatusMenu
                           value={b.status}
@@ -266,7 +266,7 @@ export default function BookingsPage() {
                 <div key={b.id} className="px-4 py-3 space-y-2">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-charcoal">{b.assetnum}</p>
+                      <p className="font-semibold text-ink">{b.assetnum}</p>
                       <p className="text-xs text-neutral-500 truncate">{b.customer_name}</p>
                       <p className="text-xs text-neutral-400">{b.customer_code}</p>
                     </div>
@@ -285,7 +285,7 @@ export default function BookingsPage() {
                       {fmtFull(b.end_date)}
                     </span>
                     {b.daily_rate && <span>${b.daily_rate}/day</span>}
-                    {b.total_amount && <span className="font-medium text-charcoal">${b.total_amount.toLocaleString()}</span>}
+                    {b.total_amount && <span className="font-medium text-ink">${b.total_amount.toLocaleString()}</span>}
                   </div>
                   {b.notes && <p className="text-xs text-neutral-500 line-clamp-2">{b.notes}</p>}
                 </div>

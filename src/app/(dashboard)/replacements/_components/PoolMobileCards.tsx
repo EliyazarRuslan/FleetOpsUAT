@@ -59,14 +59,14 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
       <button
         type="button"
         onClick={() => onToggleExpanded(isExpanded ? null : v.id)}
-        className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-[-2px]"
+        className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-[-2px]"
         aria-expanded={isExpanded}
       >
         {/* Top row: vehicle + status */}
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <ExpandChevron isExpanded={isExpanded} />
-            <span className="font-bold text-sm text-charcoal truncate">{v.vehicle}</span>
+            <span className="font-bold text-sm text-ink truncate">{v.vehicle}</span>
           </div>
           <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${poolStatusPill(v.status)}`}>
             {v.status}
@@ -80,7 +80,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
 
         {/* Secondary: assigned-to + date */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 min-w-0">
-          {v.dateReadyToReturn && <span className="w-full font-medium text-charcoal">Ready to Return: {formatDate(v.dateReadyToReturn)}</span>}
+          {v.dateReadyToReturn && <span className="w-full font-medium text-ink">Ready to Return: {formatDate(v.dateReadyToReturn)}</span>}
           {v.replacementFor && (
             <span className="min-w-0 truncate">
               <span className="text-neutral-400">For:</span>{' '}

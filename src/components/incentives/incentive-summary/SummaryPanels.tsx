@@ -33,7 +33,7 @@ export function PeriodSelector({
         type="month"
         value={periodMonth}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+        className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
       <p className="text-xs text-neutral-500">
         {periodMonth ? `Showing ${periodMonth}` : 'Showing all periods'}
@@ -98,7 +98,7 @@ function TotalCell({
         {label}
       </span>
       <span
-        className={`signature-value font-mono font-bold tabular-nums ${accent ? 'text-xl text-charcoal' : 'text-lg text-neutral-800'}`}
+        className={`signature-value font-mono font-bold tabular-nums ${accent ? 'text-xl text-ink' : 'text-lg text-ink'}`}
       >
         {value}
       </span>
@@ -120,7 +120,7 @@ export function Leaderboard({
   return (
     <section className="rounded-2xl border border-neutral-200 bg-white p-5 lg:col-span-3">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-base font-semibold text-charcoal">Leaderboard</h3>
+        <h3 className="text-base font-semibold text-ink">Leaderboard</h3>
         <span className="label-eyebrow">By person</span>
       </div>
       {byPerson.length === 0 ? (
@@ -152,12 +152,12 @@ export function Leaderboard({
                     {idx < 3 ? idx + 1 : initials(p.name)}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-neutral-800">{p.name}</p>
+                    <p className="truncate text-sm font-semibold text-ink">{p.name}</p>
                     <p className="text-2xs text-neutral-500">
                       {p.count} entr{p.count === 1 ? 'y' : 'ies'}
                     </p>
                   </div>
-                  <span className="font-mono text-sm font-bold text-neutral-900">
+                  <span className="font-mono text-sm font-bold text-ink">
                     {formatCurrency(p.total)}
                   </span>
                 </div>
@@ -178,7 +178,7 @@ export function ByTypeChart({ byType, typeMax }: { byType: TypeSummary[]; typeMa
   return (
     <section className="rounded-2xl border border-neutral-200 bg-white p-5 lg:col-span-2">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-base font-semibold text-charcoal">By job type</h3>
+        <h3 className="text-base font-semibold text-ink">By job type</h3>
         <span className="label-eyebrow">Breakdown</span>
       </div>
       {byType.length === 0 ? (
@@ -193,7 +193,7 @@ export function ByTypeChart({ byType, typeMax }: { byType: TypeSummary[]; typeMa
                   <span className="truncate text-sm font-medium text-neutral-700">
                     {humanizeJobType(t.jobType)}
                   </span>
-                  <span className="font-mono text-sm font-semibold text-neutral-900">
+                  <span className="font-mono text-sm font-semibold text-ink">
                     {formatCurrency(t.total)}
                   </span>
                 </div>

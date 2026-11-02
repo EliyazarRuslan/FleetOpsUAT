@@ -39,7 +39,7 @@ export function SalespersonAddForm({
           onChange={(e) => onNameChange(e.target.value.toUpperCase())}
           placeholder="e.g. JANE TAN"
           maxLength={100}
-          className="flex-1 min-w-0 h-9 rounded-lg border border-neutral-200 px-3 text-xs uppercase focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+          className="flex-1 min-w-0 h-9 rounded-lg border border-neutral-200 px-3 text-xs uppercase focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
         />
         <Button
           type="submit"
@@ -101,7 +101,7 @@ function SalespersonsTable({
               const isEditing = editingId === row.id;
               return (
                 <tr key={row.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal uppercase">
+                  <td className="px-4 py-2.5 font-semibold text-ink uppercase">
                     {isEditing ? (
                       <input
                         ref={(el) => { el?.focus(); }}
@@ -114,7 +114,7 @@ function SalespersonsTable({
                         }}
                         maxLength={100}
                         aria-label={`Rename ${row.name}`}
-                        className="h-8 w-full min-w-0 rounded-md border border-neutral-300 bg-white px-2.5 text-xs uppercase focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+                        className="h-8 w-full min-w-0 rounded-md border border-neutral-300 bg-white px-2.5 text-xs uppercase focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
                       />
                     ) : (
                       row.name

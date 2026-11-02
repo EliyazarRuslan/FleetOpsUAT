@@ -36,13 +36,13 @@ export default function JobDetailsCard({
   return (
     <div className="rounded-lg border border-neutral-200 overflow-hidden lg:col-span-3">
       <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold text-charcoal">Job Details</h4>
+        <h4 className="text-xs font-semibold text-ink">Job Details</h4>
         <button
           type="button"
           onClick={onShowHistory}
           title="Job history — comments, status updates and actions"
           aria-label={`View history for ${s(j.vehicleNumber) || 'job'}`}
-          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
+          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-ink hover:text-ink"
         >
           <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />

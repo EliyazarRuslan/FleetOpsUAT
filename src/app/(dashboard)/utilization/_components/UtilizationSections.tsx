@@ -22,7 +22,7 @@ export function Panel({ eyebrow, title, sub, children }: { eyebrow: string; titl
   return (
     <section className="card p-5">
       <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">{eyebrow}</p>
-      <h2 className="font-display mt-0.5 text-base font-semibold text-charcoal">{title}</h2>
+      <h2 className="font-display mt-0.5 text-base font-semibold text-ink">{title}</h2>
       {sub && <p className="mt-0.5 text-xs text-neutral-500">{sub}</p>}
       <div className="mt-4">{children}</div>
     </section>
@@ -33,7 +33,7 @@ function VehicleChips({ vehicles }: { vehicles: UtilizationVehicle[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {vehicles.map((v) => (
-        <span key={v.plate} className="inline-flex items-center gap-1 rounded-md bg-white/70 px-2 py-1 font-mono text-xs font-semibold text-charcoal">
+        <span key={v.plate} className="inline-flex items-center gap-1 rounded-md bg-white/70 px-2 py-1 font-mono text-xs font-semibold text-ink">
           {v.plate}
           {v.covers && <span className="font-sans font-normal text-neutral-500">→ {v.covers}</span>}
         </span>
@@ -69,7 +69,7 @@ export function FilterRow({
             type="button"
             aria-pressed={product === p}
             onClick={() => onProduct(p)}
-            className={`interactive rounded-md px-3 py-1.5 text-xs font-semibold ${product === p ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'}`}
+            className={`interactive rounded-md px-3 py-1.5 text-xs font-semibold ${product === p ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'}`}
           >
             {p === 'ALL' ? 'All Products' : p}
           </button>
@@ -128,7 +128,7 @@ export function UnknownPlatesBanner({ unknownPlates }: { unknownPlates: Utilizat
       <p className="mb-2 mt-0.5 text-xs text-red-600">Excluded from every count — fix the plate or the MX asset record.</p>
       <div className="flex flex-wrap gap-1.5">
         {unknownPlates.map((u) => (
-          <span key={u.plate} className="rounded-md bg-white/70 px-2 py-1 font-mono text-xs font-semibold text-charcoal">
+          <span key={u.plate} className="rounded-md bg-white/70 px-2 py-1 font-mono text-xs font-semibold text-ink">
             {u.plate}{u.covers ? <span className="font-sans font-normal text-neutral-500"> → {u.covers}</span> : null}
           </span>
         ))}
@@ -168,7 +168,7 @@ export function RatesTable({
           <tbody className="divide-y divide-neutral-100">
             {groups.map((g) => (
               <tr key={`${g.product}-${g.subgroup}`} className="hover:bg-neutral-50/60">
-                <td className="py-2 pr-3 font-semibold text-charcoal">
+                <td className="py-2 pr-3 font-semibold text-ink">
                   {g.subgroup}
                   {product === 'ALL' && <span className="ml-1.5 font-normal text-neutral-400">{g.product}</span>}
                 </td>
@@ -177,10 +177,10 @@ export function RatesTable({
                 <td className="py-2 pr-3 text-right tabular-nums text-[var(--color-warning)]">{g.foReplacement + g.foShortTerm > 0 ? `+${g.foReplacement + g.foShortTerm}` : '—'}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-neutral-500">{g.committed || '—'}</td>
                 <td className="py-2 pr-3 text-right tabular-nums text-neutral-500">{g.mxRate}%</td>
-                <td className="py-2 text-right font-semibold tabular-nums text-charcoal">{g.combinedRate}%</td>
+                <td className="py-2 text-right font-semibold tabular-nums text-ink">{g.combinedRate}%</td>
               </tr>
             ))}
-            <tr className="border-t-2 border-neutral-300 font-bold text-charcoal">
+            <tr className="border-t-2 border-neutral-300 font-bold text-ink">
               <td className="py-2 pr-3">TOTAL</td>
               <td className="py-2 pr-3 text-right tabular-nums">{t.total}</td>
               <td className="py-2 pr-3 text-right tabular-nums">{t.mxHired}</td>
@@ -215,7 +215,7 @@ export function TrendPanel({
             type="button"
             aria-pressed={trendDays === d}
             onClick={() => onTrendDays(d)}
-            className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${trendDays === d ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'}`}
+            className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${trendDays === d ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'}`}
           >
             {d}d
           </button>
@@ -258,7 +258,7 @@ export function AdjustmentsPanel({ adjustments }: { adjustments: UtilizationVehi
             <tbody className="divide-y divide-neutral-100">
               {adjustments.map((v) => (
                 <tr key={v.plate} className="hover:bg-neutral-50/60">
-                  <td className="py-2 pr-3 font-mono font-semibold text-charcoal">{v.plate}</td>
+                  <td className="py-2 pr-3 font-mono font-semibold text-ink">{v.plate}</td>
                   <td className="py-2 pr-3">
                     <StatusBadge tone={v.foCategory === 'replacement' ? 'warning' : 'info'} size="sm">
                       {v.foCategory === 'replacement' ? 'Replacement' : 'Short Term'}
@@ -291,7 +291,7 @@ export function CommittedPanel({ committed }: { committed: UtilizationVehicle[] 
     >
       <div className="flex flex-wrap gap-1.5">
         {committed.map((v) => (
-          <span key={v.plate} className="inline-flex items-center gap-1.5 rounded-md bg-neutral-100 px-2 py-1 font-mono text-xs font-semibold text-charcoal">
+          <span key={v.plate} className="inline-flex items-center gap-1.5 rounded-md bg-neutral-100 px-2 py-1 font-mono text-xs font-semibold text-ink">
             {v.plate}
             <span className="font-sans font-normal text-neutral-500">{v.subgroup}</span>
             {v.covers && <span className="font-sans font-normal text-neutral-500">→ {v.covers}</span>}

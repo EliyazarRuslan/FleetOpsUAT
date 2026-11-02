@@ -31,7 +31,7 @@ export default function Modal({
   children,
 }: ModalProps) {
   const headerContent = title ? (
-    <h2 className="text-base font-semibold text-neutral-900">{title}</h2>
+    <h2 className="text-base font-semibold text-ink">{title}</h2>
   ) : undefined;
 
   return (

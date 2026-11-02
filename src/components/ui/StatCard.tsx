@@ -84,7 +84,7 @@ function RichStatBody({ heading, displayValue, sub, trend, icon, pillClass }: Bo
           </svg>
         </div>
       </div>
-      <dd className="signature-value mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-charcoal">
+      <dd className="signature-value mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-ink">
         {displayValue}
       </dd>
       {sub && <dd className="signature-detail mt-2 text-sm text-neutral-600">{sub}</dd>}
@@ -101,7 +101,7 @@ function SimpleStatBody({ heading, displayValue, sub, trend }: BodyProps) {
         {heading}
       </dt>
       <div className="signature-reading mt-2 flex items-end justify-between gap-2">
-        <dd className="signature-value text-3xl font-bold tracking-tight tabular-nums text-charcoal">
+        <dd className="signature-value text-3xl font-bold tracking-tight tabular-nums text-ink">
           {displayValue}
         </dd>
         {sub && <dd className="signature-detail text-right text-xs leading-tight text-neutral-500">{sub}</dd>}
@@ -155,7 +155,7 @@ export default function StatCard({
   const shellClass = cn(
     'crm-card signature-stat transition-colors',
     TONE_CLASSES[tone],
-    onClick && 'cursor-pointer hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+    onClick && 'cursor-pointer hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
   );
 
   const displayValue = typeof value === 'number' ? value.toLocaleString() : value;

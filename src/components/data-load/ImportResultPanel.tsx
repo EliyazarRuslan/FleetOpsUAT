@@ -35,7 +35,7 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
             </svg>
           </div>
           <div>
-            <p className="text-sm font-semibold text-charcoal">Import complete</p>
+            <p className="text-sm font-semibold text-ink">Import complete</p>
             <p className="text-xs text-neutral-500 mt-0.5">{fileName}</p>
           </div>
         </div>

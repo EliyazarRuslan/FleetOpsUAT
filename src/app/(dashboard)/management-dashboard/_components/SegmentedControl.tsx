@@ -35,7 +35,7 @@ export default function SegmentedControl<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.key)}
             className={`interactive shrink-0 rounded-sm px-3 py-1 text-xs font-semibold disabled:cursor-not-allowed ${
-              active ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:bg-white/60 hover:text-charcoal'
+              active ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:bg-white/60 hover:text-ink'
             }`}
           >
             {option.label}

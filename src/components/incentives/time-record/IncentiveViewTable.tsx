@@ -6,7 +6,7 @@ import { autoCell, fmtMoney, unattributedDeductions, whyAmount, type AutoCell } 
 import type { AutoAmountsView, IncentiveCategory, IncentiveRow, TimesheetDay } from './types';
 
 const CELL = 'border-b border-[var(--color-warm-border)] px-3 py-1.5 text-sm';
-const FOOT = 'border-t-2 border-charcoal px-3 py-1.5';
+const FOOT = 'border-t-2 border-ink px-3 py-1.5';
 
 interface RowView {
   row: IncentiveRow;
@@ -63,7 +63,7 @@ export default function IncentiveViewTable({
           {views.map((v, i) => (
             <tr key={v.row.incentiveType} className="bg-white">
               <td className={`${CELL} text-center text-neutral-400`}>{i + 1}</td>
-              <td className={`${CELL} font-medium text-charcoal`}>{v.row.incentiveType}</td>
+              <td className={`${CELL} font-medium text-ink`}>{v.row.incentiveType}</td>
               <td className={`${CELL} text-right tabular-nums`}>
                 {v.auto ? <AutoAmount cell={v.auto} type={v.row.incentiveType} onWhy={() => setWhy(v)} /> : v.value != null ? fmtMoney(v.value) : ''}
               </td>
@@ -78,7 +78,7 @@ export default function IncentiveViewTable({
               <td className={CELL} />
             </tr>
           )}
-          <tr className="bg-[var(--color-cream)]/70 font-bold text-charcoal">
+          <tr className="bg-[var(--color-cream)]/70 font-bold text-ink">
             <td className={FOOT} />
             <td className={`${FOOT} text-right`}>Total</td>
             <td className={`${FOOT} text-right tabular-nums`}>{totalCcr ? fmtMoney(totalCcr) : ''}</td>
@@ -117,7 +117,7 @@ function AutoAmount({ cell, type, onWhy }: { cell: AutoCell; type: string; onWhy
         <>
           <span className="text-xs text-neutral-400 line-through">{fmtMoney(cell.gross)}</span>
           <span className="text-xs font-semibold text-[var(--color-danger)]">−{fmtMoney(cell.deduction)}</span>
-          <span className="font-semibold text-charcoal">{fmtMoney(cell.net)}</span>
+          <span className="font-semibold text-ink">{fmtMoney(cell.net)}</span>
         </>
       ) : (
         <span>{fmtMoney(cell.net)}</span>

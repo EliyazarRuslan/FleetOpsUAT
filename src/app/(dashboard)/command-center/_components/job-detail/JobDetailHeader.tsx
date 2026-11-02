@@ -20,7 +20,7 @@ export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, hand
   const vehicleNumber = s(j.vehicleNumber);
   return (
     <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
-      <span className="text-sm font-bold text-charcoal">{vehicleNumber}</span>
+      <span className="text-sm font-bold text-ink">{vehicleNumber}</span>
       <span className="text-xs text-neutral-500">{s(j.vehicleModel)}</span>
       <span className="text-xs text-neutral-400">|</span>
       <span className="text-xs text-neutral-500">{s(j.company)}</span>
@@ -48,7 +48,7 @@ export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, hand
           aria-label={`Status for ${vehicleNumber || 'job'}`}
           value={j.status}
           onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-          className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${statusTintClass(j.status)}`}
+          className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-ink focus:outline-none ${statusTintClass(j.status)}`}
         >
           {/* Statuses outside the standard cycle (e.g. READY_RETURN) still
               need a visible option, else the select misreports the value. */}

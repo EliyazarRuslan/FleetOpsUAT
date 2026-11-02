@@ -53,7 +53,7 @@ export default function ClaimReviewModal({ claimId, onClose }: ClaimReviewModalP
 
   const headerNode = (
     <div className="min-w-0">
-      <h2 className="truncate text-base font-semibold text-neutral-900">
+      <h2 className="truncate text-base font-semibold text-ink">
         {claim ? `Claim ${claim.claimRef}` : 'Field claim'}
       </h2>
       {claim && (
@@ -84,7 +84,7 @@ export default function ClaimReviewModal({ claimId, onClose }: ClaimReviewModalP
             role="alert"
             className="flex flex-col items-center gap-3 rounded-xl border border-red-100 bg-red-50/60 px-6 py-10 text-center"
           >
-            <p className="text-sm font-semibold text-charcoal">Failed to load claim</p>
+            <p className="text-sm font-semibold text-ink">Failed to load claim</p>
             <p className="text-xs text-neutral-500">
               {error instanceof Error ? error.message : 'The claim could not be retrieved.'}
             </p>

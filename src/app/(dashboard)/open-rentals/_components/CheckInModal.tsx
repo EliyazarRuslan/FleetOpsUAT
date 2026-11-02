@@ -104,7 +104,7 @@ export default function CheckInModal({
       ariaLabel="Check in vehicle"
       header={
         <div>
-          <p className="text-base font-semibold text-charcoal">
+          <p className="text-base font-semibold text-ink">
             {moveToIdle ? 'Close Rental — Check In' : 'Check In Vehicle'}
           </p>
           <p className="mt-0.5 text-xs text-neutral-500">{vehicleNumber ?? '—'}</p>
@@ -127,7 +127,7 @@ export default function CheckInModal({
       <div className="space-y-6 px-6 py-5">
         <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} canEdit={canEdit} />
         <section className="border-t border-neutral-100 pt-4">
-          <h3 className="mb-2 text-sm font-semibold text-charcoal">Movement history</h3>
+          <h3 className="mb-2 text-sm font-semibold text-ink">Movement history</h3>
           <MovementHistory vehicleNumber={vehicleNumber} enabled={open} />
         </section>
       </div>

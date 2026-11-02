@@ -38,7 +38,7 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[#FDFBF8] px-4 py-3 text-sm">
-        <span className="font-semibold text-charcoal">{fileName}</span>
+        <span className="font-semibold text-ink">{fileName}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
         <span className="text-neutral-600">{preview.totalRows.toLocaleString('en-SG')} rows</span>
         {preview.newCount != null && (
@@ -64,7 +64,7 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
           {preview.tabs.map((t) => (
             <div key={t.name} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-charcoal">{t.name}</p>
+                <p className="text-sm font-medium text-ink">{t.name}</p>
                 {t.detail && <p className="text-xs text-neutral-500 mt-0.5">{t.detail}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -89,7 +89,7 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
               <thead>
                 <tr className="border-b border-neutral-100 text-left">
                   {preview.sample.headers.map((h) => (
-                    <th key={h} className="whitespace-nowrap px-4 py-2 text-xs font-semibold text-charcoal">{h}</th>
+                    <th key={h} className="whitespace-nowrap px-4 py-2 text-xs font-semibold text-ink">{h}</th>
                   ))}
                 </tr>
               </thead>

@@ -37,7 +37,7 @@ export default function PlanCard({
   return (
     <article className="card flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-charcoal">
+        <h3 className="font-semibold text-ink">
           {CATEGORY_LABELS[plan.category]}
         </h3>
         <DueBadge status={plan.assessment.status} />

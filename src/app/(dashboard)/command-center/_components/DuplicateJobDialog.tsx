@@ -73,7 +73,7 @@ export default function DuplicateJobDialog({
       header={
         <div>
           <p className="text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">Duplicate job</p>
-          <p className="font-mono text-base font-semibold text-charcoal">{target.vehicleNumber ?? '—'}</p>
+          <p className="font-mono text-base font-semibold text-ink">{target.vehicleNumber ?? '—'}</p>
         </div>
       }
       footer={
@@ -89,7 +89,7 @@ export default function DuplicateJobDialog({
     >
       <div className="flex flex-col gap-3 px-6 py-4">
         <p className="text-xs text-neutral-500">
-          Same vehicle and customer. Now in <span className="font-semibold text-charcoal">{RENTAL_STATE_LABEL[target.lane]}</span> — pick
+          Same vehicle and customer. Now in <span className="font-semibold text-ink">{RENTAL_STATE_LABEL[target.lane]}</span> — pick
           where the copy goes.
         </p>
         <div role="radiogroup" aria-label="Duplicate into" className="flex flex-col gap-2">
@@ -107,7 +107,7 @@ export default function DuplicateJobDialog({
                   : 'border-neutral-200 hover:border-[var(--color-primary)]/50',
               )}
             >
-              <span className="block text-sm font-semibold text-charcoal">{RENTAL_STATE_LABEL[l]}</span>
+              <span className="block text-sm font-semibold text-ink">{RENTAL_STATE_LABEL[l]}</span>
               <span className="block text-xs text-neutral-500">{LANE_HINT[l]}</span>
             </button>
           ))}

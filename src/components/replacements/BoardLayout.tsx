@@ -63,7 +63,7 @@ interface BoardCardProps {
 export function BoardCard({ plate, makeModel, colour, tag, covers, meta }: BoardCardProps) {
   return (
     <div className="rounded-md border border-neutral-200 bg-white px-3 py-2 transition-shadow hover:shadow-md">
-      <p className="truncate font-mono text-sm font-bold text-charcoal">{plate}</p>
+      <p className="truncate font-mono text-sm font-bold text-ink">{plate}</p>
       {makeModel?.trim() && <p className="mt-0.5 truncate text-xs text-neutral-600">{makeModel}</p>}
       {colour?.trim() && <p className="truncate text-2xs text-neutral-400">{colour}</p>}
       {(tag?.trim() || covers?.trim()) && (

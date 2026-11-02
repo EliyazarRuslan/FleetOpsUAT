@@ -156,7 +156,7 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
   const header = (
     <div className="min-w-0">
       <p className="label-th">Bill Request</p>
-      <h2 className="truncate text-lg font-bold text-charcoal">{bill?.billRef ?? (isPending ? 'Loading…' : 'Bill')}</h2>
+      <h2 className="truncate text-lg font-bold text-ink">{bill?.billRef ?? (isPending ? 'Loading…' : 'Bill')}</h2>
     </div>
   );
 
@@ -220,7 +220,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
       <aside className="border-b lg:border-b-0 lg:border-r border-neutral-100 bg-[var(--color-muted-bg)] px-6 py-5 space-y-5">
         <div>
           <p className="label-th">Customer</p>
-          <p className="mt-1 text-base font-semibold text-charcoal">{bill.customerName}</p>
+          <p className="mt-1 text-base font-semibold text-ink">{bill.customerName}</p>
           <p className="font-mono text-xs text-neutral-400">{bill.customerCode}</p>
         </div>
 
@@ -267,7 +267,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
                     </td>
                     <td className="px-4 py-3 text-right text-neutral-600 tabular-nums">{line.quantity}</td>
                     <td className="px-4 py-3 text-right text-neutral-600 tabular-nums">{formatCurrency(line.unitPrice)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-neutral-800 tabular-nums">{formatCurrency(line.totalPrice)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-ink tabular-nums">{formatCurrency(line.totalPrice)}</td>
                   </tr>
                 ))}
                 {sortedLines.length === 0 && (
@@ -288,8 +288,8 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
               <dd className="font-semibold text-neutral-700 tabular-nums w-28 text-right">{formatCurrency(bill.taxAmount)}</dd>
             </div>
             <div className="flex justify-between gap-8 border-t border-neutral-200 pt-1 mt-1">
-              <dt className="text-neutral-900 font-bold">Total</dt>
-              <dd className="font-bold text-neutral-900 tabular-nums w-28 text-right">{formatCurrency(bill.totalAmount)}</dd>
+              <dt className="text-ink font-bold">Total</dt>
+              <dd className="font-bold text-ink tabular-nums w-28 text-right">{formatCurrency(bill.totalAmount)}</dd>
             </div>
           </dl>
         </section>
@@ -532,7 +532,7 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
                 {!isLast && <span className="mt-1 w-px flex-1 bg-neutral-200 csp-static-67866c9f632b"  aria-hidden />}
               </div>
               <div className="min-w-0 flex-1 pb-1">
-                <p className={`text-sm font-semibold ${reached ? 'text-neutral-800' : 'text-neutral-400'}`}>{step.label}</p>
+                <p className={`text-sm font-semibold ${reached ? 'text-ink' : 'text-neutral-400'}`}>{step.label}</p>
                 {stamp ? (
                   <p
                     className="mt-0.5 text-2xs uppercase tracking-section text-neutral-400"

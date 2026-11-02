@@ -139,7 +139,7 @@ export default function ChargesTable(props: TableProps) {
             <div className="mt-2 text-sm font-medium text-neutral-700">{c.customer_name || '—'}</div>
             <div className="mt-1 flex items-center justify-between">
               <StatusBadge tone="neutral" size="sm">{humanizeCategory(c.category)}</StatusBadge>
-              <span className="text-sm font-bold text-neutral-900 tabular-nums">{formatCurrency(Number(c.amount))}</span>
+              <span className="text-sm font-bold text-ink tabular-nums">{formatCurrency(Number(c.amount))}</span>
             </div>
             <div className="mt-3 border-t border-neutral-100 pt-3">
               <RowActions {...props} c={c} />

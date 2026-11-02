@@ -303,7 +303,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             onBlur={() => commit(rows)}
             disabled={!canEditScopes}
             title={canEditScopes ? r.workshop || undefined : 'Not permitted for your role'}
-            className="h-8 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="h-8 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
           <input
             aria-label={`Job scope ${i + 1}`}
@@ -314,7 +314,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             onBlur={() => commit(rows)}
             disabled={!canEditScopes}
             title={canEditScopes ? undefined : 'Not permitted for your role'}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
           <button
             type="button"
@@ -345,7 +345,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => clearCcr(i)}
                   title="Clear assignment — back to the CCR button (doesn't revoke a sent link)"
                   aria-label={`Clear CCR assignment for workshop entry ${i + 1}`}
-                  className="interactive flex shrink-0 items-center px-1.5 text-charcoal/50 hover:bg-[var(--color-primary)]/30 hover:text-charcoal"
+                  className="interactive flex shrink-0 items-center px-1.5 text-ink/50 hover:bg-[var(--color-primary)]/30 hover:text-ink"
                 >
                   <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -356,7 +356,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => setPending({ type: 'reassign', index: i })}
                   title={`Assigned to ${r.ccr.trim()} — click to reassign`}
                   aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
-                  className="interactive min-w-0 flex-1 truncate px-1 text-3xs font-extrabold uppercase tracking-label text-charcoal hover:bg-[var(--color-primary)]/35"
+                  className="interactive min-w-0 flex-1 truncate px-1 text-3xs font-extrabold uppercase tracking-label text-ink hover:bg-[var(--color-primary)]/35"
                 >
                   {r.ccr.trim()}
                 </button>
@@ -428,7 +428,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         onClick={addRow}
         disabled={rows.length >= MAX_PAIRS || !canEditScopes}
         title={canEditScopes ? undefined : 'Not permitted for your role'}
-        className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-charcoal hover:text-charcoal disabled:opacity-40"
+        className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink disabled:opacity-40"
       >
         <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

@@ -5,7 +5,7 @@ import Button from '@/components/ui/Button';
 import RolePicker from './RolePicker';
 
 const inputCls =
-  'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+  'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 
 interface AddUserFormProps {
@@ -26,7 +26,7 @@ export default function AddUserForm({ onSubmit, onCancel, isPending, error }: Ad
 
   return (
     <div className="card p-5">
-      <h3 className="text-sm font-semibold text-charcoal">Add New User</h3>
+      <h3 className="text-sm font-semibold text-ink">Add New User</h3>
       {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form, TanStack mutation, no SSR submit */}
       <form onSubmit={(e) => {
         e.preventDefault();

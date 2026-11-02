@@ -277,7 +277,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-neutral-800 tabular-nums whitespace-nowrap">
+                    <td className="px-4 py-3 text-right font-semibold text-ink tabular-nums whitespace-nowrap">
                       {formatCurrency(b.totalAmount)}
                     </td>
                     <td className="px-4 py-3 text-neutral-600 font-mono text-xs whitespace-nowrap">{formatDate(b.createdAt)}</td>
@@ -311,7 +311,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
               </div>
               {hint && <p className="mt-1.5 text-2xs text-neutral-400 italic">{hint}</p>}
               <div className="mt-2 flex items-center justify-between">
-                <span className="text-sm font-bold text-neutral-900 tabular-nums">{formatCurrency(b.totalAmount)}</span>
+                <span className="text-sm font-bold text-ink tabular-nums">{formatCurrency(b.totalAmount)}</span>
                 <span className="text-xs text-neutral-400">{ageLabel(b.createdAt)} · {formatDate(b.createdAt)}</span>
               </div>
             </button>

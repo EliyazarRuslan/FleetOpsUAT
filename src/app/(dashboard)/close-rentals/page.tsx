@@ -136,7 +136,7 @@ export default function CloseRentalsPage() {
 
       {/* Vehicle lookup */}
       <section className="card p-5">
-        <h2 className="text-sm font-semibold text-charcoal">Find a vehicle to check in</h2>
+        <h2 className="text-sm font-semibold text-ink">Find a vehicle to check in</h2>
         <p className="mt-1 text-xs text-neutral-500">
           Search by vehicle number to view its movement history and record a return.
         </p>
@@ -158,7 +158,7 @@ export default function CloseRentalsPage() {
           <div className="mt-5 border-t border-neutral-100 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="text-base font-semibold text-charcoal">{activeVehicle}</span>
+                <span className="text-base font-semibold text-ink">{activeVehicle}</span>
                 {!eventsPending && !eventsError && statusBadge}
               </div>
               <Button
@@ -182,7 +182,7 @@ export default function CloseRentalsPage() {
 
       {/* Vehicles currently out (best-effort job list) */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-charcoal">Vehicles currently out</h2>
+        <h2 className="text-sm font-semibold text-ink">Vehicles currently out</h2>
         {jobsIsError ? (
           <ErrorInlineAlert message="Live rental list is unavailable. Use the vehicle lookup above to check in a return." />
         ) : outJobs.length === 0 ? (
@@ -238,11 +238,11 @@ function OutVehicleCard({ job, onCheckIn, onView, canCheckIn = true }: OutVehicl
   return (
     <div className="card p-5">
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-base font-semibold text-charcoal truncate">{job.title}</span>
+        <span className="text-base font-semibold text-ink truncate">{job.title}</span>
         <StatusBadge status={job.status} size="sm" />
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
-        <span><span className="font-semibold text-charcoal">Vehicle:</span> {vehicle ?? '—'}{model ? ` · ${model}` : ''}</span>
+        <span><span className="font-semibold text-ink">Vehicle:</span> {vehicle ?? '—'}{model ? ` · ${model}` : ''}</span>
         {job.branchCode && <span><span className="font-semibold">Branch:</span> {job.branchCode}</span>}
         {job.coordinatorName && <span><span className="font-semibold">Customer:</span> {job.coordinatorName}</span>}
         <span>Due: {job.scheduledEndAt ? formatDate(job.scheduledEndAt) : '—'}</span>

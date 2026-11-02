@@ -79,7 +79,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--color-warm-border)] px-5 py-3">
         <div className="min-w-0 flex-1">
           <p className="label-eyebrow text-[var(--color-primary-accessible)]">Underlying rows</p>
-          <h2 id="report-detail-heading" className="mt-0.5 text-sm font-semibold text-charcoal">
+          <h2 id="report-detail-heading" className="mt-0.5 text-sm font-semibold text-ink">
             {sheet.name}
           </h2>
         </div>
@@ -91,7 +91,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="interactive inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-charcoal hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
+          className="interactive inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
         >
           {open ? 'Hide rows' : 'Show rows'}
           <svg
@@ -135,7 +135,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
                             <button
                               type="button"
                               onClick={() => toggleSort(column.key)}
-                              className={`interactive label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-charcoal ${numeric ? 'justify-end' : 'justify-start'}`}
+                              className={`interactive label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-ink ${numeric ? 'justify-end' : 'justify-start'}`}
                             >
                               {column.label}
                               <span aria-hidden className={`text-3xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300'}`}>

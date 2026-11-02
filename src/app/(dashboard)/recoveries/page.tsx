@@ -110,7 +110,7 @@ export default function RecoveriesPage() {
           <div className="mt-3 space-y-2">
             {resolvedCases.slice(0, 20).map((c) => (
               <div key={c.id} className="card flex items-center gap-4 p-4 opacity-70">
-                <span className="font-semibold text-charcoal text-sm">{c.vehicle.vehicleNumber}</span>
+                <span className="font-semibold text-ink text-sm">{c.vehicle.vehicleNumber}</span>
                 <span className="text-xs text-neutral-500 truncate flex-1">{c.summary}</span>
                 {c.mobilePhotos && c.mobilePhotos.length > 0 && (
                   <div className="flex items-center gap-1">

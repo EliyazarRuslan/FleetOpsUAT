@@ -47,9 +47,9 @@ export function PaletteGrid({ value, onChange }: { value: PaletteId; onChange: (
             <span
               aria-hidden="true"
               data-swatch={palette.id}
-              className="palette-swatch h-10 w-full rounded-sm border border-warm-border group-aria-checked:ring-2 group-aria-checked:ring-charcoal group-aria-checked:ring-offset-2"
+              className="palette-swatch h-10 w-full rounded-sm border border-warm-border group-aria-checked:ring-2 group-aria-checked:ring-ink group-aria-checked:ring-offset-2"
             />
-            <span aria-hidden="true" className="text-3xs leading-tight text-neutral-600 group-aria-checked:font-semibold group-aria-checked:text-charcoal">
+            <span aria-hidden="true" className="text-3xs leading-tight text-neutral-600 group-aria-checked:font-semibold group-aria-checked:text-ink">
               {palette.name}
             </span>
           </button>

@@ -85,14 +85,14 @@ function CronJobCard({ job }: { job: CronJob }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-charcoal">{job.label}</h3>
+            <h3 className="text-base font-semibold text-ink">{job.label}</h3>
             <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-2xs font-semibold uppercase tracking-section text-neutral-500">
               {SOURCE_LABEL[job.source]}
             </span>
           </div>
           <p className="mt-1 text-xs text-neutral-500">{job.description}</p>
         </div>
-        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-charcoal">
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-ink">
           <input
             type="checkbox"
             checked={enabled}
@@ -118,7 +118,7 @@ function CronJobCard({ job }: { job: CronJob }) {
             onChange={(e) => setSchedule(e.target.value)}
             placeholder={job.defaultSchedule}
             spellCheck={false}
-            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 font-mono text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 font-mono text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           <p className="text-2xs text-neutral-400">
             5-field cron • default <span className="font-mono">{job.defaultSchedule}</span>
@@ -138,7 +138,7 @@ function CronJobCard({ job }: { job: CronJob }) {
             onChange={(e) => setTimezone(e.target.value)}
             placeholder="Asia/Singapore"
             spellCheck={false}
-            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           <p className="text-2xs text-neutral-400">IANA name, e.g. Asia/Singapore</p>
         </div>
@@ -147,7 +147,7 @@ function CronJobCard({ job }: { job: CronJob }) {
       <div className="mt-4 flex flex-col gap-3 border-t border-neutral-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-xs text-neutral-500">
           <span className="font-semibold uppercase tracking-section text-neutral-400">Next run</span>{' '}
-          <span className="font-medium text-charcoal">{formatNextRun(job.nextRun)}</span>
+          <span className="font-medium text-ink">{formatNextRun(job.nextRun)}</span>
           {!job.enabled && <span className="ml-1 text-neutral-400">(disabled)</span>}
           {job.updatedAt && (
             <span className="ml-3 text-neutral-400">

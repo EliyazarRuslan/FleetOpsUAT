@@ -20,7 +20,7 @@ export function IconButton({ label, active = false, className = '', children, re
       title={label}
       data-active={active ? 'true' : undefined}
       className={cn(
-        'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-warm-border bg-surface-raised text-charcoal transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] data-[active=true]:border-[var(--color-primary)] data-[active=true]:bg-[var(--color-primary-50)] data-[active=true]:text-[var(--color-primary-accessible)]',
+        'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-warm-border bg-surface-raised text-ink transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] data-[active=true]:border-[var(--color-primary)] data-[active=true]:bg-[var(--color-primary-50)] data-[active=true]:text-[var(--color-primary-accessible)]',
         className,
       )}
       {...rest}

@@ -29,7 +29,7 @@ export default function DeltaRejectDialog({
       onClose={onClose}
       variant="modal"
       size="sm"
-      header={<h2 className="text-base font-semibold text-neutral-900">Reject claim delta</h2>}
+      header={<h2 className="text-base font-semibold text-ink">Reject claim delta</h2>}
     >
       <div className="space-y-4 px-6 py-5">
         <p className="text-sm text-neutral-600">The original claim stays as approved; only the top-up is refused. Reason is shown to the runner.</p>

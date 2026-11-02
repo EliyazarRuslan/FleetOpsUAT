@@ -11,7 +11,7 @@ export function SectionHeader({ eyebrow, title, action }: { eyebrow: string; tit
     <div className="flex items-end justify-between gap-3">
       <div>
         <p className="text-3xs font-bold uppercase tracking-[0.14em] text-amber-600">{eyebrow}</p>
-        <h2 className="mt-0.5 text-lg font-bold text-charcoal">{title}</h2>
+        <h2 className="mt-0.5 text-lg font-bold text-ink">{title}</h2>
       </div>
       {action}
     </div>
@@ -24,7 +24,7 @@ export function HealthStat({ label, value, sub, accent = 'charcoal', href }: {
   accent?: 'charcoal' | 'red' | 'amber' | 'green'; href?: string;
 }) {
   const accentMap = {
-    charcoal: { v: 'text-charcoal', bar: 'bg-charcoal' },
+    charcoal: { v: 'text-ink', bar: 'bg-ink' },
     red: { v: 'text-red-600', bar: 'bg-red-500' },
     amber: { v: 'text-amber-600', bar: 'bg-amber-500' },
     green: { v: 'text-emerald-600', bar: 'bg-emerald-500' },
@@ -70,7 +70,7 @@ export function WorklistCard({ title, accent, total, rows, href }: {
           <ul className="divide-y divide-neutral-100">
             {rows.map((r) => (
               <li key={`${r.plate}-${r.sub}`} className="flex items-center gap-3 px-4 py-2">
-                <span className="font-mono text-xs font-bold text-charcoal">{r.plate}</span>
+                <span className="font-mono text-xs font-bold text-ink">{r.plate}</span>
                 <span className="min-w-0 flex-1 truncate text-xs text-neutral-500" title={r.sub}>{r.sub}</span>
                 <StatusBadge tone={r.trailTone} size="sm" className="shrink-0 rounded-md">{r.trail}</StatusBadge>
               </li>
@@ -93,7 +93,7 @@ export function AlertBar({ label, levels }: { label: string; levels: { name: str
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-charcoal">{label}</span>
+        <span className="text-xs font-semibold text-ink">{label}</span>
         <span className="text-xs text-neutral-500">{total} total</span>
       </div>
       <div className="flex h-5 w-full overflow-hidden rounded-full bg-neutral-100">
@@ -141,7 +141,7 @@ export function CceWorkload({ rows }: { rows: DashboardData['charts']['cceWorklo
         const due = Number(r.svcOverdue);
         return (
           <li key={String(r.cce)} className="flex items-center gap-3">
-            <span className="w-28 shrink-0 truncate text-xs font-semibold text-charcoal" title={String(r.cce)}>{r.cce}</span>
+            <span className="w-28 shrink-0 truncate text-xs font-semibold text-ink" title={String(r.cce)}>{r.cce}</span>
             <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-neutral-100">
               <CspDiv className="h-full rounded-md bg-charcoal/80" style={{ width: `${(vehicles / maxVehicles) * 100}%` }} />
               <span className="absolute inset-y-0 left-2 flex items-center text-3xs font-bold text-white mix-blend-difference">{vehicles}</span>

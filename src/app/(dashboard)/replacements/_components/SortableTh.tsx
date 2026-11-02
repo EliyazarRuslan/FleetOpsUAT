@@ -20,7 +20,7 @@ export function SortableTh({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${active ? 'text-charcoal' : ''}`}
+        className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-ink ${active ? 'text-ink' : ''}`}
         title={`Sort by ${label}`}
       >
         <span className="text-left">{label}</span>

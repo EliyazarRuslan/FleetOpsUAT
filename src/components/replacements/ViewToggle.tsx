@@ -21,7 +21,7 @@ export default function ViewToggle({
         aria-pressed={view === 'table'}
         onClick={() => onChange('table')}
         className={`interactive inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold ${
-          view === 'table' ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'
+          view === 'table' ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'
         }`}
         title="Table view"
       >
@@ -35,7 +35,7 @@ export default function ViewToggle({
         aria-pressed={view === 'board'}
         onClick={() => onChange('board')}
         className={`interactive inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold ${
-          view === 'board' ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'
+          view === 'board' ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'
         }`}
         title="Board view"
       >

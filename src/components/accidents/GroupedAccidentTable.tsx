@@ -245,7 +245,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                               >
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                               </svg>
-                              <span className="truncate font-bold text-charcoal">{r.vehicleNo}</span>
+                              <span className="truncate font-bold text-ink">{r.vehicleNo}</span>
                             </span>
                             {r.vehicleModel?.trim() && r.vehicleModel.trim() !== r.vehicleNo && (
                               <span className="block truncate pl-[18px] text-2xs text-neutral-400">{r.vehicleModel}</span>
@@ -298,7 +298,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                         className={`interactive block w-full px-4 py-3 text-left ${isExpanded ? 'bg-amber-50/40' : ''}`}
                       >
                         <span className="flex items-center gap-2">
-                          <span className="font-bold text-charcoal">{r.vehicleNo}</span>
+                          <span className="font-bold text-ink">{r.vehicleNo}</span>
                           {r.claimType?.trim() && (
                             <StatusBadge tone={claimTypeTone(r.claimType)} size="sm">{r.claimType}</StatusBadge>
                           )}

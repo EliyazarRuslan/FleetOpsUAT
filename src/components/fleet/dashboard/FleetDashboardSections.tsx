@@ -124,7 +124,7 @@ export function AccountabilitySection({ kpis, cceWorkload }: { kpis: Kpis; cceWo
       <SectionHeader eyebrow="Accountability" title="CCE Workload & Compliance" />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <p className="mb-3 text-xs font-semibold text-charcoal">Vehicles per CCE <span className="font-normal text-neutral-400">· ranked by overdue burden</span></p>
+          <p className="mb-3 text-xs font-semibold text-ink">Vehicles per CCE <span className="font-normal text-neutral-400">· ranked by overdue burden</span></p>
           <CceWorkload rows={cceWorkload} />
         </div>
         <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4">
@@ -168,7 +168,7 @@ export function CompositionSection({ charts }: { charts: DashboardData['charts']
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {/* Status Pie */}
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <p className="mb-3 text-xs font-semibold text-charcoal">Vehicle Status Distribution</p>
+          <p className="mb-3 text-xs font-semibold text-ink">Vehicle Status Distribution</p>
           <figure role="img" aria-label={statusSummary}>
           <ResponsiveContainer width="100%" height={240}>
             <PieChart>
@@ -206,7 +206,7 @@ export function CompositionSection({ charts }: { charts: DashboardData['charts']
 
         {/* Top Models Bar */}
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <p className="mb-3 text-xs font-semibold text-charcoal">Top 10 Vehicle Models</p>
+          <p className="mb-3 text-xs font-semibold text-ink">Top 10 Vehicle Models</p>
           <figure role="img" aria-label={topModelsSummary}>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={charts.topModels} layout="vertical" margin={{ left: 10, right: 20 }}>
@@ -221,7 +221,7 @@ export function CompositionSection({ charts }: { charts: DashboardData['charts']
 
         {/* Replacement Pool */}
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <p className="mb-3 text-xs font-semibold text-charcoal">Vehicles Out (Replacement Pool)</p>
+          <p className="mb-3 text-xs font-semibold text-ink">Vehicles Out (Replacement Pool)</p>
           {charts.replacementPool.length > 0 ? (
             <figure role="img" aria-label={replacementSummary}>
             <ResponsiveContainer width="100%" height={240}>
@@ -252,7 +252,7 @@ export function AccidentSummarySection({ accidents }: { accidents: Kpis['acciden
       <div className="rounded-xl border border-neutral-200 bg-white p-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           <div className="text-center">
-            <p className="text-2xl font-bold text-charcoal">{accidents.total}</p>
+            <p className="text-2xl font-bold text-ink">{accidents.total}</p>
             <p className="text-xs text-neutral-500">Total Cases</p>
           </div>
           <div className="text-center">
@@ -268,7 +268,7 @@ export function AccidentSummarySection({ accidents }: { accidents: Kpis['acciden
             <p className="text-xs text-neutral-500">Non-Claimable</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-charcoal">{accidents.avgDaysInWs}</p>
+            <p className="text-2xl font-bold text-ink">{accidents.avgDaysInWs}</p>
             <p className="text-xs text-neutral-500">Avg Days in WS</p>
           </div>
           <div className="text-center">

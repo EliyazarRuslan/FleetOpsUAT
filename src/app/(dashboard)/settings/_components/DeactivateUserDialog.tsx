@@ -45,7 +45,7 @@ export default function DeactivateUserDialog({
               </svg>
             </div>
             <div className="flex-1">
-              <h3 className="text-base font-semibold text-charcoal">
+              <h3 className="text-base font-semibold text-ink">
                 {deactivating ? 'Deactivate user?' : 'Reactivate user?'}
               </h3>
               <p className="mt-1 text-xs text-neutral-600">
@@ -57,7 +57,7 @@ export default function DeactivateUserDialog({
           </div>
 
           <div className="mt-4 rounded-lg bg-neutral-50 p-3">
-            <p className="text-xs font-semibold text-charcoal">{target.full_name}</p>
+            <p className="text-xs font-semibold text-ink">{target.full_name}</p>
             <p className="text-xs text-neutral-500">{target.email}</p>
             <p className="mt-1 text-xs text-neutral-500">Role: {target.role.replace(/_/g, ' ')}</p>
           </div>

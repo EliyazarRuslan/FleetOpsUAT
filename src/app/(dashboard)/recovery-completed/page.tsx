@@ -177,7 +177,7 @@ export default function RecoveryCompletedPage() {
                     className="interactive cursor-pointer"
                   >
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-semibold text-charcoal">{r.vehicle_number ?? '—'}</span>
+                      <span className="font-semibold text-ink">{r.vehicle_number ?? '—'}</span>
                       <span className="font-mono text-xs text-neutral-400">{r.detail_id ?? ''}</span>
                     </div>
                     <p className="mt-0.5 text-xs text-neutral-500">
@@ -218,7 +218,7 @@ export default function RecoveryCompletedPage() {
                         onKeyDown={activateOnKey(toggle)}
                         className="interactive cursor-pointer bg-white hover:bg-neutral-50"
                       >
-                        <td className="px-3 py-2.5 font-semibold text-charcoal">
+                        <td className="px-3 py-2.5 font-semibold text-ink">
                           <span className="flex items-center gap-1.5">
                             <svg
                               className={`size-3 shrink-0 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`}
@@ -321,7 +321,7 @@ function ExpandedDetail({
       {r.photo_urls.length > 0 && (
         <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
           <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-            <h4 className="text-xs font-semibold text-charcoal">Attachments · {r.photo_urls.length}</h4>
+            <h4 className="text-xs font-semibold text-ink">Attachments · {r.photo_urls.length}</h4>
           </div>
           <div className="px-4 py-3">
             <AttachmentGrid
@@ -337,7 +337,7 @@ function ExpandedDetail({
           reviewable after the job leaves the board. */}
       <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
         <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-          <h4 className="text-xs font-semibold text-charcoal">
+          <h4 className="text-xs font-semibold text-ink">
             CCR/SRT Progress
             {r.detail_id && (
               <span className="ml-2 font-mono text-2xs font-semibold tracking-wider text-neutral-500">· {r.detail_id}</span>
@@ -353,7 +353,7 @@ function ExpandedDetail({
 
       <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
         <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-          <h4 className="text-xs font-semibold text-charcoal">Job Journey</h4>
+          <h4 className="text-xs font-semibold text-ink">Job Journey</h4>
         </div>
         <div className="px-4 py-3">
           <JobJourneyTimeline jobId={r.id} />

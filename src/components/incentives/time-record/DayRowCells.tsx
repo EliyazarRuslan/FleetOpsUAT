@@ -23,7 +23,7 @@ export function DayDateCells({
 }) {
   return (
     <>
-      <td className={`${CELL} w-16 pl-3 text-left font-semibold text-charcoal`}>{dateLabel}</td>
+      <td className={`${CELL} w-16 pl-3 text-left font-semibold text-ink`}>{dateLabel}</td>
       <td className={`${CELL} w-14 text-left text-xs font-semibold whitespace-nowrap ${isSunday ? 'text-[var(--color-danger)]' : 'text-neutral-500'}`}>
         {DOW_LABELS[d.weekday]}
         {d.publicHoliday && (

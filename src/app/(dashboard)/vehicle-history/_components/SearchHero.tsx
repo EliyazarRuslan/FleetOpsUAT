@@ -10,7 +10,7 @@ export default function SearchHero({ onSelect, selected = false }: { onSelect: (
   return (
     <section className="space-y-3">
       <div className="signature-page-header">
-        <h1 className="text-2xl font-semibold tracking-tight text-charcoal">Vehicle History</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Vehicle History</h1>
         <p className="mt-1 text-sm text-neutral-600">Search a vehicle to view its operational history.</p>
       </div>
       <div className="card p-4">

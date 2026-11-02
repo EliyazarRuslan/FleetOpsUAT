@@ -83,10 +83,10 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
     <Modal open onClose={onClose} title="Request quotation from workshop">
       {link ? (
         <div className="space-y-4">
-          <p className="text-sm text-neutral-600">Send this private link to the workshop for <span className="font-semibold text-charcoal">{link.vehicle}</span>. Valid 7 days.</p>
+          <p className="text-sm text-neutral-600">Send this private link to the workshop for <span className="font-semibold text-ink">{link.vehicle}</span>. Valid 7 days.</p>
           <div className="break-all rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3 text-xs text-neutral-700">{link.url}</div>
           <div className="flex gap-2">
-            <button type="button" onClick={copy} className="interactive flex-1 rounded-lg border border-neutral-200 bg-white py-2 text-sm font-semibold text-charcoal hover:bg-neutral-50">Copy link</button>
+            <button type="button" onClick={copy} className="interactive flex-1 rounded-lg border border-neutral-200 bg-white py-2 text-sm font-semibold text-ink hover:bg-neutral-50">Copy link</button>
             <button type="button" onClick={whatsapp} className="interactive flex-1 rounded-lg bg-[var(--color-primary)] py-2 text-sm font-bold text-black hover:bg-[var(--color-primary-dark)]">Share via WhatsApp</button>
           </div>
           <button type="button" onClick={() => setLink(null)} className="text-sm font-semibold text-[var(--color-primary-accessible)] hover:underline">← Pick another job</button>
@@ -98,7 +98,7 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search vehicle or workshop…"
             aria-label="Search workshop jobs"
-            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
+            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-sm focus:border-ink focus:outline-none"
           />
           <div className="max-h-[50vh] divide-y divide-neutral-100 overflow-y-auto">
             {loading ? (
@@ -109,7 +109,7 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
               rows.map((j) => (
                 <div key={j.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-charcoal">{reg(j)}</p>
+                    <p className="text-sm font-semibold text-ink">{reg(j)}</p>
                     <p className="truncate text-xs text-neutral-500">{j.workshopName ?? '—'} · {j.status}</p>
                   </div>
                   <button

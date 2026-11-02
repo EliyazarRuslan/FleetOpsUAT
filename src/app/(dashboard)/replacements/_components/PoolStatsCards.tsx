@@ -18,7 +18,7 @@ export default function PoolStatsCards({ stats, statsLoading, statusFilter, onFi
   return (
     <div className="signature-stats grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
       {[
-        { label: 'Total', value: stats.total, color: 'text-charcoal', status: '' },
+        { label: 'Total', value: stats.total, color: 'text-ink', status: '' },
         { label: 'Available', value: stats.available, color: 'text-emerald-600', status: 'Available' },
         { label: 'Replacement Out', value: stats.replacementOut, color: 'text-amber-600', status: 'Replacement' },
         { label: 'Workshop', value: stats.workshop, color: 'text-violet-600', status: 'Workshop' },

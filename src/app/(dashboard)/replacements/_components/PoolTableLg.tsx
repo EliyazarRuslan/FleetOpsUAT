@@ -106,7 +106,7 @@ function PoolRowLg({ v, row }: PoolRowLgProps) {
         <td className="px-3 py-2.5">
           <span className="flex items-center gap-1.5 min-w-0">
             <ExpandChevron isExpanded={isExpanded} />
-            <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
+            <span className="font-bold text-ink truncate">{v.vehicle}</span>
           </span>
         </td>
         <td className="px-3 py-2.5 min-w-0" title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>

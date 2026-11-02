@@ -14,7 +14,7 @@ export default function UserDetailHeader({ target }: { target: UserRow }) {
         <UserAvatar name={displayName(target)} />
         <div>
           <p className="label-th">Administration</p>
-          <h1 className="text-xl font-bold text-charcoal">{displayName(target)}</h1>
+          <h1 className="text-xl font-bold text-ink">{displayName(target)}</h1>
           <p className="mt-0.5 text-sm text-neutral-500">
             {target.email}
             {roles.length > 0 && ` · ${roles.map(humanizeRole).join(', ')}`}

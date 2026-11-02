@@ -80,7 +80,7 @@ export default function ReportsPage() {
           <>
             Open a report as an interactive dashboard, or take the workbook. Both read the planner,
             the incentive ledger and the failure log over{' '}
-            <span className="font-medium text-charcoal">{fmtRangeLabel(range.from, range.to)}</span>,
+            <span className="font-medium text-ink">{fmtRangeLabel(range.from, range.to)}</span>,
             except today&apos;s board which always reads live.
           </>
         }

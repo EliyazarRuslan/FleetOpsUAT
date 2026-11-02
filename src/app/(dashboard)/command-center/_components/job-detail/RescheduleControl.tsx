@@ -35,14 +35,14 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         aria-label="Move to another date"
         value={draftDate}
         onChange={(e) => setDraftDate(e.target.value)}
-        className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded w-28"
+        className="h-6 border-none bg-transparent text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 rounded w-28"
         title="Pick a date, then press Reschedule"
       />
       <select
         aria-label="Move to another time slot"
         value={draftSlot}
         onChange={(e) => setDraftSlot(e.target.value)}
-        className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded"
+        className="h-6 border-none bg-transparent text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 rounded"
         title="Pick a slot, then press Reschedule"
       >
         {/* A lane outside SLOT_META (legacy or blank time_slot) still
