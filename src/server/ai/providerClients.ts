@@ -41,9 +41,14 @@ function guardedFetch(t: Pick<AiTarget, 'source'>, opts: ClientOptions, timeoutM
 
 export function anthropicClient(t: AiTarget, opts: ClientOptions = {}): Anthropic {
   const timeoutMs = opts.timeoutMs ?? RUNTIME_CLIENT.timeoutMs;
+  // Every option the SDK would otherwise read from ambient env is pinned, so
+  // only the resolved target's key ever reaches the provider.
   return new Anthropic({
     apiKey: t.apiKey,
+    authToken: null,
     baseURL: t.endpoint,
+    defaultHeaders: {},
+    logLevel: 'warn',
     fetch: guardedFetch(t, opts, timeoutMs),
     maxRetries: opts.maxRetries ?? RUNTIME_CLIENT.maxRetries,
     timeout: timeoutMs,
@@ -55,7 +60,11 @@ export function openaiClient(t: AiTarget, opts: ClientOptions = {}): OpenAI {
   const timeoutMs = opts.timeoutMs ?? RUNTIME_CLIENT.timeoutMs;
   return new OpenAI({
     apiKey: t.apiKey,
+    organization: null,
+    project: null,
     baseURL: t.endpoint,
+    defaultHeaders: {},
+    logLevel: 'warn',
     fetch: guardedFetch(t, opts, timeoutMs),
     maxRetries: opts.maxRetries ?? RUNTIME_CLIENT.maxRetries,
     timeout: timeoutMs,
