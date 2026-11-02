@@ -19,6 +19,9 @@ const serverPrefersDark = () => false;
 export function ThemeProvider({ initial, children }: { initial: ThemePref; children: ReactNode }) {
   const [theme, setTheme] = useState<ThemePref>(initial);
   const themeRef = useRef(theme);
+  // Last theme the server confirmed; a failed save reverts here, not to an
+  // earlier pick that may itself never have been saved.
+  const savedRef = useRef(initial);
   const saveSeq = useRef(0);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
 
@@ -71,12 +74,13 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
           body: JSON.stringify({ key: THEME_PREF_KEY, value: next }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        savedRef.current = next;
       } catch (err) {
         console.error('[theme] save failed:', err);
         // A newer pick supersedes this one; its own outcome decides the UI.
         if (seq !== saveSeq.current) return;
-        themeRef.current = previous;
-        setTheme(previous);
+        themeRef.current = savedRef.current;
+        setTheme(savedRef.current);
         toast("Couldn't save theme. Try again.", 'error');
       }
     };

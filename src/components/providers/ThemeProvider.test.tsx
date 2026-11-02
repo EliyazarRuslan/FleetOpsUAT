@@ -82,6 +82,21 @@ describe('ThemeProvider', () => {
     expect(toast).toHaveBeenCalledTimes(1);
     err.mockRestore();
   });
+  it('reverts to the last SAVED theme when two rapid picks both fail', async () => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(new Response('{}', { status: 500 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ThemeProvider initial={{ palette: 'graphite', mode: 'light' }}><Capture onReady={setChoose} /></ThemeProvider>);
+    await act(async () => {
+      await Promise.all([choose('teal-slate'), choose('ruby-wine')]);
+    });
+    expect(screen.getByTestId('palette').textContent).toBe('graphite');
+    expect(html().dataset.palette).toBe('graphite');
+    expect(toast).toHaveBeenCalledTimes(1);
+    err.mockRestore();
+  });
   it('ignores a stale save failure when a newer pick exists', async () => {
     let rejectFirst: (e: Error) => void = () => {};
     const fetchMock = vi.fn()
