@@ -434,3 +434,32 @@ describe('per-user history (H1)', () => {
     installLocalStorageStub();
   });
 });
+
+describe('General tab sensitive-data notice (M1)', () => {
+  const NOTICE = "Sent to an external AI service. Don't paste customer, staff or vehicle details, passwords or confidential documents.";
+
+  it('shows a persistent notice above the composer hint on General only', async () => {
+    renderPanel();
+    openPanel();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
+    const notice = screen.getByText(NOTICE);
+    expect(composer().getAttribute('aria-describedby')).toBe(notice.id);
+    const hint = screen.getByText('Enter to send · Shift+Enter for a new line');
+    expect(notice.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Still there once the conversation has started.
+    typeAndEnter('hello');
+    await screen.findByText('/api/ai/general answered: hello');
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+  });
+
+  it('suggests a reminder template rather than a customer-specific draft', () => {
+    expect(GENERAL.suggestions).toEqual([
+      'Draft a polite overdue-return reminder template',
+      'Summarise this text into three bullet points',
+      'Explain what a vehicle replacement agreement usually covers',
+    ]);
+    expect(GENERAL.notice).toBeTruthy();
+    expect(FLEETOPS.notice).toBeUndefined();
+  });
+});

@@ -114,6 +114,7 @@ export default function AssistantConversationView({ tab, conversation, firstName
         inputId={inputId}
         value={draft}
         placeholder={tab.placeholder}
+        notice={tab.notice}
         isSending={isSending}
         onChange={setDraft}
         onSend={() => void send(draft)}

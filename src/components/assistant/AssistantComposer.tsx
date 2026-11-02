@@ -7,13 +7,15 @@ interface AssistantComposerProps {
   inputId: string;
   value: string;
   placeholder: string;
+  /** Persistent muted line above the key hint. */
+  notice?: string;
   isSending: boolean;
   onChange: (value: string) => void;
   onSend: () => void;
 }
 
 /** Message box: Enter sends, Shift+Enter inserts a new line. */
-export default function AssistantComposer({ inputId, value, placeholder, isSending, onChange, onSend }: AssistantComposerProps) {
+export default function AssistantComposer({ inputId, value, placeholder, notice, isSending, onChange, onSend }: AssistantComposerProps) {
   const canSend = !isSending && value.trim().length > 0;
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -31,6 +33,7 @@ export default function AssistantComposer({ inputId, value, placeholder, isSendi
             id={inputId}
             data-assistant-composer=""
             aria-label="Message to assistant"
+            aria-describedby={notice ? `${inputId}-notice` : undefined}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
@@ -49,6 +52,7 @@ export default function AssistantComposer({ inputId, value, placeholder, isSendi
             <SendIcon />
           </button>
         </div>
+        {notice && <p id={`${inputId}-notice`} className="mt-2 text-2xs text-neutral-500">{notice}</p>}
         <p className="mt-2 text-center text-2xs text-neutral-500">Enter to send · Shift+Enter for a new line</p>
       </div>
     </div>

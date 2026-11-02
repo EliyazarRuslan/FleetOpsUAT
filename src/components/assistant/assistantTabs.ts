@@ -12,6 +12,8 @@ export interface AssistantTabConfig {
   /** Header scope pill: `live` = FleetOps data, `none` = muted, no data. */
   scope: { tone: 'live' | 'none'; label: string };
   suggestions: readonly string[];
+  /** Persistent muted line above the composer hint (e.g. a data-handling warning). */
+  notice?: string;
 }
 
 /*
@@ -62,8 +64,11 @@ export const ASSISTANT_TABS: readonly [AssistantTabConfig, AssistantTabConfig] =
     placeholder: 'Ask anything…',
     description: 'Writing, summaries and general questions. No FleetOps data.',
     scope: { tone: 'none', label: 'No FleetOps data' },
+    // The General provider may be an external service: keep personal and
+    // confidential data out of it.
+    notice: "Sent to an external AI service. Don't paste customer, staff or vehicle details, passwords or confidential documents.",
     suggestions: [
-      'Draft a polite reminder to a customer about an overdue return',
+      'Draft a polite overdue-return reminder template',
       'Summarise this text into three bullet points',
       'Explain what a vehicle replacement agreement usually covers',
     ],
