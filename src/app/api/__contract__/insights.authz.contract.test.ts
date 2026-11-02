@@ -88,7 +88,11 @@ vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowe
 vi.mock('@/server/chatTools', () => ({ CHAT_TOOLS: [], runChatTool: vi.fn(async () => ({})) }));
 // Authenticated pass-cases would otherwise call the live LLM (Anthropic or
 // OpenAI fallback) and time out / spend tokens when a key is in local env.
+vi.mock('@/server/ai/providerResolver', () => ({
+  resolveAiTarget: vi.fn(async () => ({ kind: 'ok', target: { source: 'env', providerName: 'stub' } })),
+}));
 vi.mock('@/server/chatLlm', () => ({
+  AiProviderCallError: class AiProviderCallError extends Error {},
   configuredChatProvider: vi.fn(() => 'openai'),
   runAssistantChat: vi.fn(async () => ({
     reply: 'ok',

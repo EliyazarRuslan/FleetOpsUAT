@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { configuredChatProvider, runAssistantChat } from '@/server/chatLlm';
+import { AiProviderCallError, runAssistantChat } from '@/server/chatLlm';
+import { resolveAiTarget } from '@/server/ai/providerResolver';
 
 import { TENANT } from '@/lib/tenant';
 const messageSchema = z.object({
@@ -62,9 +63,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!configuredChatProvider()) {
+    const resolved = await resolveAiTarget('ops_assistant');
+    if (resolved.kind === 'unconfigured') {
       return NextResponse.json(
         { success: false, error: 'Chat service not configured' },
+        { status: 503 },
+      );
+    }
+    if (resolved.kind === 'assignment-error') {
+      // An explicit assignment that cannot be used never falls back to env.
+      const name = resolved.providerName ? ` "${resolved.providerName}"` : '';
+      return NextResponse.json(
+        {
+          success: false,
+          error: `The Operations Assistant's AI provider${name} cannot be used: ${resolved.problem} Ask an administrator to check Settings → AI Providers.`,
+        },
         { status: 503 },
       );
     }
@@ -78,10 +91,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { reply, usage } = await runAssistantChat({
-      system: buildSystemPrompt(),
-      messages: parsed.data.messages,
-    });
+    const { reply, usage } = await runAssistantChat(
+      { system: buildSystemPrompt(), messages: parsed.data.messages },
+      resolved.target,
+    );
 
     return NextResponse.json({
       success: true,
@@ -90,6 +103,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    if (error instanceof AiProviderCallError) {
+      // Already logged (redacted) by chatLlm; no retry against env or another provider.
+      return NextResponse.json({ success: false, error: error.message }, { status: 502 });
     }
     console.error('[chat] Error:', error);
     return NextResponse.json(
