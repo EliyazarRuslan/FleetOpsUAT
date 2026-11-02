@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTableViews, type UseTableViewsResult } from './useTableViews';
+import { hasUnsavedChanges } from './useUnsavedGuard';
 import type { ViewSort } from '@/lib/tableViews/schema';
 import type { TablePermissions } from '@/lib/tableViews/types';
 import { LOADED_ALL, LOADED_NONE, LOADING, TEST_CONFIG, UUID_A, UUID_B, namedView } from '@/test/tableViewsFixtures';
@@ -195,6 +196,18 @@ describe('useTableViews: editing and saving', () => {
     // What is on screen stays; it is now unsaved against Standard.
     expect(latest.r?.columns.find((c) => c.key === 'customer')?.width).toBe(300);
     expect(latest.r?.isDirty).toBe(true);
+  });
+
+  it('registers with the unsaved-changes counter only while the layout is dirty', async () => {
+    const server: ServerState = { userId: 5, docs: {}, calls: [] };
+    const { latest, utils } = await ready(server);
+    act(() => utils.getByTestId('sort').click());
+    expect(latest.r?.dirtyReasons).toEqual(['sort']);
+    expect(hasUnsavedChanges()).toBe(false);
+    act(() => latest.r!.setColumnWidth('customer', 260));
+    expect(hasUnsavedChanges()).toBe(true);
+    act(() => latest.r!.discardChanges());
+    expect(hasUnsavedChanges()).toBe(false);
   });
 
   it('discard returns to the baseline', async () => {

@@ -2,6 +2,7 @@
 import React, { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 
 /**
  * Fleet page ?tab= sync vs unsaved edits. The top-bar search navigates to
@@ -12,6 +13,7 @@ const m = vi.hoisted(() => ({
   params: new URLSearchParams(),
   replace: vi.fn(),
   dirty: false,
+  layoutDirty: false,
   mounts: [] as string[],
   unmounts: [] as string[],
 }));
@@ -36,6 +38,8 @@ vi.mock('@/components/fleet/tabs/FleetTabBar', () => ({
 /** Listing stand-in that records its lifecycle, so a remount (= lost edits) is visible. */
 function ListingStub({ customerFilter, initialSearch }: { customerFilter?: string; initialSearch?: string }) {
   const name = customerFilter === 'IDLE' ? 'idle-vehicle' : 'fleet-listing';
+  // Unsaved view-layout changes (useTableViews registers this same guard).
+  useUnsavedGuard(m.layoutDirty, 'You have unsaved column changes. Leave without saving?');
   useEffect(() => {
     m.mounts.push(name);
     return () => { m.unmounts.push(name); };
@@ -57,6 +61,7 @@ function navigate(query: string) {
 beforeEach(() => {
   m.params = new URLSearchParams('tab=idle-vehicle');
   m.dirty = false;
+  m.layoutDirty = false;
   m.mounts = [];
   m.unmounts = [];
   sessionStorage.clear();
@@ -130,5 +135,51 @@ describe('fleet ?tab= sync with unsaved edits', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(listing()).toBe('idle-vehicle|');
     expect(m.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('fleet tab switch with unsaved view-layout changes', () => {
+  /** Mark the mounted listing's layout dirty (its guard re-registers on rerender). */
+  function dirtyLayout() {
+    m.layoutDirty = true;
+    act(() => { view.rerender(<FleetPage />); });
+  }
+
+  it('layout-only dirty: a tab button prompts once; cancel keeps the tab', () => {
+    dirtyLayout();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('button', { name: 'tab fleet-listing' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(listing()).toBe('idle-vehicle|');
+    expect(m.unmounts).toEqual([]);
+    expect(m.replace).not.toHaveBeenCalled();
+  });
+
+  it('layout-only dirty: confirm switches the tab', () => {
+    dirtyLayout();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'tab fleet-listing' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(listing()).toBe('fleet-listing|');
+  });
+
+  it('layout-only dirty: a ?tab= navigation prompts; cancel keeps the tab', () => {
+    dirtyLayout();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    navigate('tab=fleet-listing');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(listing()).toBe('idle-vehicle|');
+    expect(m.replace).toHaveBeenCalledWith('/fleet?tab=idle-vehicle', { scroll: false });
+  });
+
+  it('staged edits and layout both dirty: exactly one prompt', () => {
+    m.dirty = true;
+    dirtyLayout();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'tab fleet-listing' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    navigate('tab=fleet-listing');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(listing()).toBe('fleet-listing|');
   });
 });

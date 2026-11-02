@@ -65,10 +65,10 @@ function FleetPageInner() {
   }, [tabParam, router]);
 
   // Switching tabs unmounts the active tab, which would silently drop staged
-  // edits — confirm first when the current tab has unsaved changes.
+  // edits or unsaved view-layout (column) changes — confirm once first.
   const handleTabChange = (id: string) => {
     if (id === activeTab) return;
-    if (hasUnsavedStagedEdits() && !window.confirm('You have unsaved changes. Switch tab without saving?')) {
+    if ((hasUnsavedStagedEdits() || hasUnsavedChanges()) && !window.confirm('You have unsaved changes. Switch tab without saving?')) {
       return;
     }
     setActiveTab(id);
