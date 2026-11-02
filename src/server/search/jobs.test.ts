@@ -60,10 +60,31 @@ describe('searchJobs', () => {
     await searchJobs(term as string, 5);
     const a = queries[0];
     expect(inputOf(a, 'refPrefixOn')).toEqual({ name: 'refPrefixOn', type: 'Bit', value: on });
-    expect(a.text).toMatch(/WHERE @refPrefixOn = 1 AND detail_id LIKE @refPrefix/);
-    expect(a.text).toMatch(/WHERE @refPrefixOn = 1 AND pitstop_order_id LIKE @refPrefix/);
+    expect(a.text).toMatch(/WHERE \(@refPrefixOn = 1 AND detail_id LIKE @refPrefix\) OR detail_id = @ref\b/);
+    expect(a.text).toMatch(/WHERE \(@refPrefixOn = 1 AND pitstop_order_id LIKE @refPrefix\) OR pitstop_order_id = @ref\b/);
     // A short generic term never falls through to a %contains% scan either.
     if (!on) expect(queries.some(isContains)).toBe(false);
+  });
+
+  it('a short exact Pitstop number still matches with the prefix gate off', async () => {
+    // Emulate SQL Server over one job whose Pitstop order no. is "123".
+    const PITSTOP = '123';
+    const JOB = job('p1', 0, { detail_id: 'CRSVC00777', pitstop_order_id: PITSTOP });
+    withRows((q) => {
+      if (q.text.includes('@contains')) return [];
+      const ref = inputOf(q, 'ref')?.value;
+      const on = inputOf(q, 'refPrefixOn')?.value === 1;
+      const prefix = String(inputOf(q, 'refPrefix')?.value).replace(/%$/, '');
+      const pitstopBranch = /\(@refPrefixOn = 1 AND pitstop_order_id LIKE @refPrefix\) OR pitstop_order_id = @ref\b/.test(q.text);
+      const hit = pitstopBranch && ((on && PITSTOP.startsWith(prefix)) || PITSTOP === ref);
+      return hit ? [JOB] : [];
+    });
+    const res = await searchJobs('123', 5);
+    expect(inputOf(queries[0], 'refPrefixOn')?.value).toBe(0);
+    expect(res.hits.map((h) => [h.id, h.match])).toEqual([['p1', 'exact']]);
+    // A 2-char non-matching prefix of it does not.
+    queries.length = 0;
+    expect((await searchJobs('12', 5)).hits).toEqual([]);
   });
 
   it('"cr" runs no prefix branch: only the exact token and exact plate branches can match', async () => {

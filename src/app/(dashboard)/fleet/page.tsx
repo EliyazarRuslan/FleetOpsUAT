@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import FleetTabBar from '@/components/fleet/tabs/FleetTabBar';
@@ -18,6 +18,7 @@ import VehicleMovementHistoryTab from '@/components/fleet/tabs/VehicleMovementHi
 import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
 import { fmtDate } from '@/lib/dateField';
 import { hasUnsavedStagedEdits } from '@/hooks/useStagedEdits';
+import { hasUnsavedChanges, UNSAVED_CHANGES_MESSAGE } from '@/hooks/useUnsavedGuard';
 
 function FleetPageInner() {
   const router = useRouter();
@@ -32,16 +33,35 @@ function FleetPageInner() {
     isFleetTabId(tabParam) ? tabParam : DEFAULT_FLEET_TAB,
   );
 
+  // The ?tab= sync below reacts to URL changes only; it reads the tab on
+  // screen through this ref so a tab-button switch (which updates state
+  // before the URL) never looks like a pending URL switch.
+  const activeTabRef = useRef(activeTab);
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
   // Restore the last tab after a remount (e.g. leaving for Data Load and
   // coming back) — sessionStorage can't be read during SSR/hydration, so this
   // runs post-mount. Also keeps ?tab= deep links working within the page.
+  // A same-path navigation (the top-bar search's /fleet?tab=…&q=…) would
+  // unmount a tab holding unsaved edits, so ask first; on cancel keep the tab
+  // and put its URL back.
+  // Only a changed ?tab= value is a navigation (not a re-run for any other reason).
+  const seenTabParamRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    if (seenTabParamRef.current === tabParam) return;
+    seenTabParamRef.current = tabParam;
+    const current = activeTabRef.current;
+    const resolved = resolveFleetTab(tabParam, readSavedFleetTab());
+    if (resolved === current) return;
+    if ((hasUnsavedStagedEdits() || hasUnsavedChanges()) && !window.confirm(UNSAVED_CHANGES_MESSAGE)) {
+      router.replace(`/fleet?tab=${current}`, { scroll: false });
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe sessionStorage restore + ?tab= sync; no-op when already on the resolved tab
-    setActiveTab((current) => {
-      const resolved = resolveFleetTab(tabParam, readSavedFleetTab());
-      return resolved === current ? current : resolved;
-    });
-  }, [tabParam]);
+    setActiveTab(resolved);
+  }, [tabParam, router]);
 
   // Switching tabs unmounts the active tab, which would silently drop staged
   // edits — confirm first when the current tab has unsaved changes.

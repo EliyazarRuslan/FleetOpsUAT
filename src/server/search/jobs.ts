@@ -43,7 +43,8 @@ const JOB_REF_START_RE = /^(CRSVC|CRBD|CRRTL|CRSR)\d/i;
  * Whether the ref/Pitstop prefix (and contains) branches may run. A short
  * generic term like "cr" or "CRS" is a prefix of every job ref and would
  * return an arbitrary slice of the whole table, so it needs 4+ characters
- * or the start of a real ref (prefix + a digit).
+ * or the start of a real ref (prefix + a digit). Exact ref / Pitstop matches
+ * are never gated, so a short Pitstop number still finds its job.
  */
 export function refPrefixEnabled(ref: string): boolean {
   return ref.length >= 4 || JOB_REF_START_RE.test(ref);
@@ -63,10 +64,10 @@ function phaseA(pool: Pool, ref: string, plate: string, take: number) {
     .query<JobRow>(`
       WITH cand AS (
         SELECT id, CASE WHEN detail_id = @ref THEN 0 ELSE 2 END AS r
-          FROM fc_detailing_jobs WHERE @refPrefixOn = 1 AND detail_id LIKE @refPrefix
+          FROM fc_detailing_jobs WHERE (@refPrefixOn = 1 AND detail_id LIKE @refPrefix) OR detail_id = @ref
         UNION ALL
         SELECT id, CASE WHEN pitstop_order_id = @ref THEN 0 ELSE 2 END
-          FROM fc_detailing_jobs WHERE @refPrefixOn = 1 AND pitstop_order_id LIKE @refPrefix
+          FROM fc_detailing_jobs WHERE (@refPrefixOn = 1 AND pitstop_order_id LIKE @refPrefix) OR pitstop_order_id = @ref
         UNION ALL
         -- job_id points at fc_detailing_jobs only for DETAILING tokens;
         -- BREAKDOWN tokens carry a breakdown_cases id.
