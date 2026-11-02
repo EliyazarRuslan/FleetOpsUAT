@@ -20,14 +20,20 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const results = useMemo(() => filterPages(items, query), [items, query]);
-  const open = activeOverlay === 'search' && query.trim().length > 0;
+  const searching = activeOverlay === 'search' && query.trim().length > 0;
+  const showList = searching && results.length > 0;
+  const showEmpty = searching && results.length === 0;
+  const boxClass = 'absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-warm-border bg-surface-raised py-1 shadow-[var(--shadow-raised)]';
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (event.shiftKey || event.altKey) return;
+      if ((event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === 'k') {
         event.preventDefault();
-        inputRef.current?.focus();
+        // Claim the overlay first so an open popover's focus trap restores
+        // focus before we move it to the input on the next frame.
         setActiveOverlay('search');
+        requestAnimationFrame(() => inputRef.current?.focus());
       }
     };
     window.addEventListener('keydown', onKey);
@@ -38,6 +44,11 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
     setQuery('');
     setActiveIndex(0);
     setActiveOverlay(null);
+  }
+
+  function onBlur() {
+    setActiveIndex(0);
+    if (activeOverlay === 'search') setActiveOverlay(null);
   }
 
   function go(href: string) {
@@ -71,45 +82,40 @@ export function PageSearch({ userRoles }: { userRoles: Role[] }) {
           ref={inputRef}
           role="combobox"
           aria-label="Search pages"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-activedescendant={open && results[activeIndex] ? `${listId}-${activeIndex}` : undefined}
+          aria-expanded={showList}
+          aria-controls={showList ? listId : undefined}
+          aria-activedescendant={showList && results[activeIndex] ? `${listId}-${activeIndex}` : undefined}
           aria-autocomplete="list"
           value={query}
           placeholder="Search pages…"
           onFocus={() => setActiveOverlay('search')}
           onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
           onKeyDown={onKeyDown}
+          onBlur={onBlur}
           className="min-w-0 flex-1 bg-transparent text-charcoal placeholder:text-neutral-500 focus:outline-none"
         />
         <kbd className="hidden rounded-sm border border-warm-border px-1.5 text-3xs text-neutral-500 sm:inline">⌘K</kbd>
       </label>
 
-      {open && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label="Pages"
-          className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-warm-border bg-surface-raised py-1 shadow-[var(--shadow-raised)]"
-        >
-          {results.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-neutral-500">No matching pages</li>
-          ) : (
-            results.map((item, index) => (
-              <li
-                key={item.href}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                onMouseDown={(event) => { event.preventDefault(); go(item.href); }}
-                onMouseEnter={() => setActiveIndex(index)}
-                className="cursor-pointer px-3 py-2 text-sm text-charcoal aria-selected:bg-[var(--color-primary-50)] aria-selected:text-[var(--color-primary-accessible)]"
-              >
-                {item.label}
-              </li>
-            ))
-          )}
+      {showList && (
+        <ul id={listId} role="listbox" aria-label="Pages" className={boxClass}>
+          {results.map((item, index) => (
+            <li
+              key={item.href}
+              id={`${listId}-${index}`}
+              role="option"
+              aria-selected={index === activeIndex}
+              onMouseDown={(event) => { event.preventDefault(); go(item.href); }}
+              onMouseEnter={() => setActiveIndex(index)}
+              className="cursor-pointer px-3 py-2 text-sm text-charcoal aria-selected:bg-[var(--color-primary-50)] aria-selected:text-[var(--color-primary-accessible)]"
+            >
+              {item.label}
+            </li>
+          ))}
         </ul>
+      )}
+      {showEmpty && (
+        <div role="status" className={`${boxClass} px-3 py-2 text-sm text-neutral-500`}>No matching pages</div>
       )}
     </div>
   );

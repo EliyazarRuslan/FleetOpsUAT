@@ -11,6 +11,11 @@ export function PaletteGrid({ value, onChange }: { value: PaletteId; onChange: (
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const selected = Math.max(0, PALETTES.findIndex((p) => p.id === value));
   const [focusIndex, setFocusIndex] = useState(selected);
+  const [prevSelected, setPrevSelected] = useState(selected);
+  if (prevSelected !== selected) {
+    setPrevSelected(selected);
+    setFocusIndex(selected);
+  }
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const delta = MOVES[event.key];

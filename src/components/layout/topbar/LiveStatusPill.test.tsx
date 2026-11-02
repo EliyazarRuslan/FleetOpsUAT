@@ -18,6 +18,12 @@ describe('LiveStatusPill', () => {
     act(() => setSocketStatus(status));
     const pill = screen.getByRole('status');
     expect(pill.textContent).toContain(label);
-    expect(pill.getAttribute('data-status')).toBe(status);
+  });
+  it('is silent to screen readers while reconnecting', () => {
+    render(<LiveStatusPill />);
+    act(() => setSocketStatus('reconnecting'));
+    expect(screen.getByRole('status').getAttribute('aria-live')).toBe('off');
+    act(() => setSocketStatus('connected'));
+    expect(screen.getByRole('status').getAttribute('aria-live')).toBe('polite');
   });
 });

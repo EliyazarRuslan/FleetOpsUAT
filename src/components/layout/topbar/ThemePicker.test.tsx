@@ -58,4 +58,17 @@ describe('ThemePicker', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('returns focus to the trigger on Escape', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    try {
+      setup();
+      const trigger = screen.getByRole('button', { name: 'Theme: Paper gold' });
+      fireEvent.click(trigger);
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      vi.advanceTimersToNextFrame();
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -19,12 +19,18 @@ export function ThemePicker() {
   const { activeOverlay, setActiveOverlay } = useOverlay();
   const open = activeOverlay === 'theme';
   const panelRef = useRef<HTMLDivElement>(null);
-  const close = () => setActiveOverlay(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Safari doesn't focus buttons on click, so the trap can't restore focus itself.
+  const close = () => {
+    setActiveOverlay(null);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  };
   useFocusTrap(open, panelRef, { onEscape: close });
 
   return (
     <div className="relative">
       <IconButton
+        ref={triggerRef}
         label={`Theme: ${paletteName(theme.palette)}`}
         active={open}
         aria-haspopup="dialog"
