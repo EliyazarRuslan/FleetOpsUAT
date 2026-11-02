@@ -24,6 +24,7 @@ import {
   updateProvider,
   type ProviderRecord,
   type ProviderRow,
+  type UpdateOutcome,
 } from './providerRepo';
 import { invalidateLocalAiCache, resolveAiTarget } from './providerResolver';
 import {
@@ -69,6 +70,8 @@ export type Outcome<T> =
 export const SECRETS_KEY_MISSING = `${SECRETS_KEY_ENV} is not configured on the server. Set it and restart to add or edit providers.`;
 export const ENDPOINT_CHANGED_NEEDS_KEY = 'The endpoint changed: enter the API key again.';
 export const ROW_VERSION_CONFLICT = 'Someone else changed this provider. Reload and try again.';
+export const OPS_NEEDS_TOOLS =
+  'This provider is assigned to the Operations Assistant, which needs tool calling, and the new settings do not support it. Nothing was saved.';
 const DUPLICATE_NAME = 'A provider with this name already exists.';
 const NOT_FOUND = 'Provider not found.';
 
@@ -247,20 +250,17 @@ export async function updateProviderById(
   const test = toProbeView({ ...probe, message: safeProviderMessage(probe.message, key.apiKey) });
   if (!probe.ok) return { status: 422, error: `Connection test failed: ${test.message}`, data: { test } };
 
+  // Fast path; the authoritative check is inside the UPDATE (see updateProvider).
   const assignments = await listAssignments();
   if (assignments.get('ops_assistant') === id && !probe.supportsTools) {
-    return {
-      status: 409,
-      error: 'This provider is assigned to the Operations Assistant, which needs tool calling, and the new settings do not support it. Nothing was saved.',
-      data: { test },
-    };
+    return { status: 409, error: OPS_NEEDS_TOOLS, data: { test } };
   }
 
   // Always re-seal: a fresh IV, and rows sealed with a retired key move to the current one.
   const sealed = sealSecret(key.apiKey, providerKeyAad(id, endpoint.endpoint));
   const hint = key.replaced ? keyHint(key.apiKey) : existing.key_hint;
   const record = recordFrom(input, endpoint.endpoint, sealed, hint, { ...probe, message: test.message });
-  let outcome: 'ok' | 'conflict' | 'missing';
+  let outcome: UpdateOutcome;
   try {
     outcome = await updateProvider(id, Buffer.from(input.expectedRowVersion, 'base64'), record, actor.email);
   } catch (err) {
@@ -268,6 +268,7 @@ export async function updateProviderById(
     throw err;
   }
   if (outcome === 'conflict') return { status: 409, error: ROW_VERSION_CONFLICT, data: { test } };
+  if (outcome === 'ops-needs-tools') return { status: 409, error: OPS_NEEDS_TOOLS, data: { test } };
   if (outcome === 'missing') return { status: 404, error: NOT_FOUND };
 
   invalidateLocalAiCache();
@@ -303,13 +304,16 @@ export async function retestProvider(id: string, actor: AuditActor): Promise<Out
   const test = toProbeView({ ...probe, message: safeProviderMessage(probe.message, apiKey) });
   const assignments = await listAssignments();
   const opsLostTools = assignments.get('ops_assistant') === id && probe.ok && !probe.supportsTools;
-  await recordTest(
+  const recorded = await recordTest(
     id,
+    existing.row_ver,
     { ok: probe.ok, message: test.message, latencyMs: probe.latencyMs },
     { supportsTools: probe.supportsTools, supportsStreaming: probe.supportsStreaming, tokenParam: probe.tokenParam, toolReasoningEffort: probe.toolReasoningEffort },
     opsLostTools,
     actor.email,
   );
+  if (recorded === 'missing') return { status: 404, error: NOT_FOUND };
+  if (recorded === 'conflict') return { status: 409, error: ROW_VERSION_CONFLICT, data: { test } };
   invalidateLocalAiCache();
   await logActionAudit(actor, {
     action: 'UPDATE',

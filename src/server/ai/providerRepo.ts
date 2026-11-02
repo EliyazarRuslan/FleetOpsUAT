@@ -266,12 +266,23 @@ export async function insertProvider(rec: NewProviderRecord, actor: string): Pro
   });
 }
 
+const OPS_ASSIGNED_LOCKED = `EXISTS (
+  SELECT 1 FROM fc_ai_provider_assignments WITH (UPDLOCK, HOLDLOCK)
+  WHERE usage = N'ops_assistant' AND provider_id = @id)`;
+
+export type UpdateOutcome = 'ok' | 'conflict' | 'missing' | 'ops-needs-tools';
+
+/**
+ * Saves an edit. Both guards live in the UPDATE, so a concurrent assign cannot
+ * slip between check and write: row_ver must match, and a tool-less save is
+ * refused while the provider serves the Operations Assistant.
+ */
 export async function updateProvider(
   id: string,
   expectedRowVer: Buffer,
   rec: ProviderRecord,
   actor: string,
-): Promise<'ok' | 'conflict' | 'missing'> {
+): Promise<UpdateOutcome> {
   return guard(async () => {
     const pool = await getPool();
     const r = await bindRecord(pool.request(), rec, actor)
@@ -287,7 +298,8 @@ export async function updateProvider(
             tool_reasoning_effort = @effort, last_tested_at = GETDATE(), last_test_ok = @testok,
             last_test_message = @testmsg, last_test_latency_ms = @latency,
             updated_at = GETDATE(), updated_by = @actor
-          WHERE id = @id AND row_ver = @rv;
+          WHERE id = @id AND row_ver = @rv
+            AND NOT (@tools = 0 AND ${OPS_ASSIGNED_LOCKED});
           IF @@ROWCOUNT = 1
           BEGIN
             ${BUMP_VERSION}
@@ -297,38 +309,67 @@ export async function updateProvider(
           ELSE
           BEGIN
             ROLLBACK;
-            SELECT CASE WHEN EXISTS (SELECT 1 FROM fc_ai_providers WHERE id = @id) THEN 'conflict' ELSE 'missing' END AS outcome;
+            SELECT CASE
+              WHEN NOT EXISTS (SELECT 1 FROM fc_ai_providers WHERE id = @id) THEN 'missing'
+              WHEN NOT EXISTS (SELECT 1 FROM fc_ai_providers WHERE id = @id AND row_ver = @rv) THEN 'conflict'
+              ELSE 'ops-needs-tools'
+            END AS outcome;
           END`);
-    return outcomeOf(r, ['ok', 'conflict', 'missing'] as const, 'missing');
+    return outcomeOf(r, ['ok', 'conflict', 'missing', 'ops-needs-tools'] as const);
   });
 }
 
-function outcomeOf<T extends string>(r: sql.IResult<unknown>, allowed: readonly T[], fallback: T): T {
-  const sets = (r.recordsets as unknown as { outcome?: string }[][]) ?? [];
-  for (let i = sets.length - 1; i >= 0; i--) {
-    const v = sets[i]?.[0]?.outcome;
-    if (v && (allowed as readonly string[]).includes(v)) return v as T;
+export class RepoOutcomeError extends Error {
+  constructor() {
+    super('AI provider settings write returned no recognisable outcome.');
+    this.name = 'RepoOutcomeError';
   }
-  const single = (r.recordset as { outcome?: string }[] | undefined)?.[0]?.outcome;
-  return single && (allowed as readonly string[]).includes(single) ? (single as T) : fallback;
 }
 
+/** Reads the batch's final `outcome` row. A missing/unknown value throws: never guess after a commit. */
+export function outcomeOf<T extends string>(r: sql.IResult<unknown>, allowed: readonly T[]): T {
+  const sets = (r.recordsets as unknown as { outcome?: unknown }[][] | undefined) ?? [];
+  const candidates = [...sets].reverse().map((set) => set?.[0]?.outcome);
+  candidates.push((r.recordset as { outcome?: unknown }[] | undefined)?.[0]?.outcome);
+  const found = candidates.find((v) => typeof v === 'string' && (allowed as readonly string[]).includes(v));
+  if (found === undefined) throw new RepoOutcomeError();
+  return found as T;
+}
+
+const DEADLOCK = 1205;
+
+/** Retries a whole batch once when SQL Server picked it as a deadlock victim (the batch was rolled back). */
+async function withDeadlockRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (sqlErrorNumber(err) !== DEADLOCK) throw err;
+    return fn();
+  }
+}
+
+export type RecordTestOutcome = 'ok' | 'conflict' | 'missing';
+
 /**
- * Records a retest. A failed probe updates only the test fields; capability
- * flags are rewritten only from a successful probe. `keepTools` keeps the
- * stored tool flag (the assigned Operations Assistant provider).
+ * Records a retest, guarded on row_ver so it cannot overwrite a concurrent
+ * edit. A failed probe updates only the test fields; capability flags are
+ * rewritten only from a successful probe. The stored tool flag is kept when
+ * `keepTools` is set or (checked under lock) when the provider serves the
+ * Operations Assistant and the probe saw no tool call.
  */
 export async function recordTest(
   id: string,
+  expectedRowVer: Buffer,
   test: TestOutcome,
   caps: ProviderCapabilities,
   keepTools: boolean,
   actor: string,
-): Promise<void> {
+): Promise<RecordTestOutcome> {
   return guard(async () => {
     const pool = await getPool();
-    await pool.request()
+    const r = await pool.request()
       .input('id', sql.UniqueIdentifier, id)
+      .input('rv', sql.VarBinary(8), expectedRowVer)
       .input('testok', sql.Bit, test.ok ? 1 : 0)
       .input('testmsg', sql.NVarChar(300), test.message.slice(0, 300))
       .input('latency', sql.Int, Math.max(0, Math.round(test.latencyMs)))
@@ -342,17 +383,29 @@ export async function recordTest(
       .query(`
         SET XACT_ABORT ON;
         BEGIN TRAN;
+          DECLARE @rewriteTools BIT = CASE
+            WHEN @caps = 1 AND @keeptools = 0 AND (@tools = 1 OR NOT ${OPS_ASSIGNED_LOCKED}) THEN 1 ELSE 0 END;
           UPDATE fc_ai_providers SET
             last_tested_at = GETDATE(), last_test_ok = @testok,
             last_test_message = @testmsg, last_test_latency_ms = @latency,
-            supports_tools = CASE WHEN @caps = 1 AND @keeptools = 0 THEN @tools ELSE supports_tools END,
-            tool_reasoning_effort = CASE WHEN @caps = 1 AND @keeptools = 0 THEN @effort ELSE tool_reasoning_effort END,
+            supports_tools = CASE WHEN @rewriteTools = 1 THEN @tools ELSE supports_tools END,
+            tool_reasoning_effort = CASE WHEN @rewriteTools = 1 THEN @effort ELSE tool_reasoning_effort END,
             supports_streaming = CASE WHEN @caps = 1 THEN @stream ELSE supports_streaming END,
             token_param = CASE WHEN @caps = 1 THEN @tokparam ELSE token_param END,
             updated_by = @actor
-          WHERE id = @id;
-          ${BUMP_VERSION}
-        COMMIT;`);
+          WHERE id = @id AND row_ver = @rv;
+          IF @@ROWCOUNT = 1
+          BEGIN
+            ${BUMP_VERSION}
+            COMMIT;
+            SELECT 'ok' AS outcome;
+          END
+          ELSE
+          BEGIN
+            ROLLBACK;
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM fc_ai_providers WHERE id = @id) THEN 'conflict' ELSE 'missing' END AS outcome;
+          END`);
+    return outcomeOf(r, ['ok', 'conflict', 'missing'] as const);
   });
 }
 
@@ -360,7 +413,7 @@ export async function deleteProviderIfUnassigned(id: string): Promise<'deleted' 
   return guard(async () => {
     const pool = await getPool();
     try {
-      const r = await pool.request()
+      const r = await withDeadlockRetry(() => pool.request()
         .input('id', sql.UniqueIdentifier, id)
         .query(`
           SET XACT_ABORT ON;
@@ -378,8 +431,8 @@ export async function deleteProviderIfUnassigned(id: string): Promise<'deleted' 
             BEGIN
               ROLLBACK;
               SELECT CASE WHEN EXISTS (SELECT 1 FROM fc_ai_providers WHERE id = @id) THEN 'assigned' ELSE 'missing' END AS outcome;
-            END`);
-      return outcomeOf(r, ['deleted', 'assigned', 'missing'] as const, 'missing');
+            END`));
+      return outcomeOf(r, ['deleted', 'assigned', 'missing'] as const);
     } catch (err) {
       // FK NO ACTION is the second guard against an assign/delete race.
       if (sqlErrorNumber(err) === 547) return 'assigned';
@@ -402,17 +455,18 @@ export async function setAssignment(
   return guard(async () => {
     const pool = await getPool();
     if (providerId === null) {
-      await pool.request()
+      const cleared = await withDeadlockRetry(() => pool.request()
         .input('usage', sql.NVarChar(40), usage)
         .query(`
           SET XACT_ABORT ON;
           BEGIN TRAN;
             DELETE FROM fc_ai_provider_assignments WHERE usage = @usage;
             ${BUMP_VERSION}
-          COMMIT;`);
-      return 'ok';
+          COMMIT;
+          SELECT 'ok' AS outcome;`));
+      return outcomeOf(cleared, ['ok'] as const);
     }
-    const r = await pool.request()
+    const r = await withDeadlockRetry(() => pool.request()
       .input('usage', sql.NVarChar(40), usage)
       .input('pid', sql.UniqueIdentifier, providerId)
       .input('rt', sql.Bit, requireTools ? 1 : 0)
@@ -441,7 +495,7 @@ export async function setAssignment(
             ${BUMP_VERSION}
             COMMIT;
             SELECT 'ok' AS outcome;
-          END`);
-    return outcomeOf(r, ['ok', 'ineligible', 'missing'] as const, 'missing');
+          END`));
+    return outcomeOf(r, ['ok', 'ineligible', 'missing'] as const);
   });
 }

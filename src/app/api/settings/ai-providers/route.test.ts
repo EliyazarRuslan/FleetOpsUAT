@@ -103,6 +103,7 @@ beforeEach(() => {
   m.repo.loadAssignedRows.mockResolvedValue({ version: BigInt(1), rows: [{ ...row, usage: 'ops_assistant' }] });
   m.repo.readConfigVersion.mockResolvedValue(BigInt(1));
   m.repo.updateProvider.mockResolvedValue('ok');
+  m.repo.recordTest.mockResolvedValue('ok');
   m.repo.setAssignment.mockResolvedValue('ok');
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);

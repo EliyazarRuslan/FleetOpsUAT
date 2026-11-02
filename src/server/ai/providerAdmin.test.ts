@@ -31,6 +31,7 @@ import {
   createProvider,
   deleteProvider,
   ENDPOINT_CHANGED_NEEDS_KEY,
+  OPS_NEEDS_TOOLS,
   getAdminView,
   retestProvider,
   ROW_VERSION_CONFLICT,
@@ -93,6 +94,7 @@ beforeEach(() => {
   m.logActionAudit.mockReset().mockResolvedValue(undefined);
   m.resolveAiTarget.mockReset().mockResolvedValue({ kind: 'unconfigured' });
   m.repo.providerNameTaken.mockResolvedValue(false);
+  m.repo.recordTest.mockResolvedValue('ok');
   m.repo.listAssignments.mockResolvedValue(new Map());
   m.repo.listProviders.mockResolvedValue([]);
   logSpies = (['log', 'info', 'warn', 'error'] as const).map((k) => vi.spyOn(console, k).mockImplementation(() => undefined));
@@ -207,6 +209,15 @@ describe('updateProviderById', () => {
     expect(m.logActionAudit).not.toHaveBeenCalled();
   });
 
+  it('maps the in-UPDATE ops tool guard (assign raced the edit) to 409', async () => {
+    m.repo.getProvider.mockImplementation(async () => storedRow());
+    m.probeProvider.mockResolvedValue({ ...OK_PROBE, supportsTools: false });
+    m.repo.updateProvider.mockResolvedValue('ops-needs-tools');
+    const r = await updateProviderById(ID, { ...input, apiKey: '', expectedRowVersion: rowVersion }, ACTOR);
+    expect(r).toMatchObject({ status: 409, error: OPS_NEEDS_TOOLS });
+    expect(m.logActionAudit).not.toHaveBeenCalled();
+  });
+
   it('maps a row_ver mismatch to 409', async () => {
     m.repo.getProvider.mockImplementation(async () => storedRow());
     m.repo.updateProvider.mockResolvedValue('conflict');
@@ -233,7 +244,7 @@ describe('retestProvider', () => {
     m.repo.getProvider.mockImplementation(async () => storedRow());
     const r = await retestProvider(ID, ACTOR);
     expect(r.status).toBe(200);
-    expect(m.repo.recordTest).toHaveBeenCalledWith(ID, expect.objectContaining({ ok: true }), expect.anything(), false, ACTOR.email);
+    expect(m.repo.recordTest).toHaveBeenCalledWith(ID, Buffer.from('AAAAAAAAB9E=', 'base64'), expect.objectContaining({ ok: true }), expect.anything(), false, ACTOR.email);
     expect(m.logActionAudit.mock.calls[0][1]).toMatchObject({ fieldName: 'last_test', action: 'UPDATE' });
     assertAuditAndLogsClean();
   });
@@ -244,7 +255,21 @@ describe('retestProvider', () => {
     m.probeProvider.mockResolvedValue({ ...OK_PROBE, supportsTools: false });
     const r = await retestProvider(ID, ACTOR);
     expect(r.status).toBe(409);
-    expect(m.repo.recordTest.mock.calls[0][3]).toBe(true);
+    expect(m.repo.recordTest.mock.calls[0][4]).toBe(true);
+  });
+
+  it('returns 409 and audits nothing when the row changed during the retest (row_ver guard)', async () => {
+    m.repo.getProvider.mockImplementation(async () => storedRow());
+    m.repo.recordTest.mockResolvedValue('conflict');
+    const r = await retestProvider(ID, ACTOR);
+    expect(r).toMatchObject({ status: 409, error: ROW_VERSION_CONFLICT });
+    expect(m.logActionAudit).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 when the provider vanished during the retest', async () => {
+    m.repo.getProvider.mockImplementation(async () => storedRow());
+    m.repo.recordTest.mockResolvedValue('missing');
+    expect((await retestProvider(ID, ACTOR)).status).toBe(404);
   });
 
   it('redacts the key from a failed probe message before storing it', async () => {
