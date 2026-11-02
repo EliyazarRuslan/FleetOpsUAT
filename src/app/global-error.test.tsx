@@ -25,6 +25,7 @@ it('hydrates without provider state and invokes Next retry from the recovery but
   const retry = vi.fn();
   const tree = <GlobalError error={new Error('temporary failure')} retry={retry} />;
   document.open();
+  // react-doctor-disable-next-line react-doctor/no-document-write -- test harness: global-error owns <html>, so hydrateRoot(document) needs the SSR markup as the whole document; jsdom only, never shipped
   document.write(`<!DOCTYPE html>${renderToString(tree)}`);
   document.close();
   const onRecoverableError = vi.fn();

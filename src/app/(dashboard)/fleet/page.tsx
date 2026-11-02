@@ -57,6 +57,7 @@ function FleetPageInner() {
     const resolved = resolveFleetTab(tabParam, readSavedFleetTab());
     if (resolved === current) return;
     if ((hasUnsavedStagedEdits() || hasUnsavedChanges()) && !window.confirm(UNSAVED_CHANGES_MESSAGE)) {
+      // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- same-route URL restore, not a redirect: the user cancelled a ?tab= navigation to keep unsaved edits, so the URL is put back to the tab still on screen; depends on client-only unsaved-edit state and window.confirm
       router.replace(`/fleet?tab=${current}`, { scroll: false });
       return;
     }

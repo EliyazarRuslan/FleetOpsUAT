@@ -62,10 +62,12 @@ export function useJobDeepLink({ detail, isFetching, date, onBoardHit }: JobDeep
     handledRef.current = jobParam;
     const lane = laneOf(detail, jobParam);
     setOffBoardJobId(lane ? null : jobParam);
+    // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent -- not lifting state: a ?job= deep link has no user event to hang off, so once the board for that date settles this hands the hit to the page's existing goToGlobalHit jump, exactly once per param (handledRef)
     if (lane) onBoardHit({ id: jobParam, jobDate: date, timeSlot: lane });
     const next = new URLSearchParams(searchParams.toString());
     next.delete('job');
     const qs = next.toString();
+    // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- same-route URL cleanup, not a redirect: strips the consumed ?job= param so a refresh doesn't reopen it; it can only run after the client board resolves the job, so a server redirect() can't do it
     router.replace(qs ? `/command-center?${qs}` : '/command-center', { scroll: false });
   }, [jobParam, detail, isFetching, date, onBoardHit, router, searchParams]);
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore, type ComponentPropsWithRef } from 'react';
+// react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- thin CSP wrapper rendered only inside chart components that already import recharts statically; deferring this one import would not split recharts out of any bundle
 import { ResponsiveContainer } from 'recharts';
 import { Csp } from '@/components/security/Csp';
 

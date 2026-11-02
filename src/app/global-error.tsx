@@ -22,6 +22,7 @@ export default function GlobalError({ error, retry }: {
           <div className="global-error-actions">
             <button type="button" onClick={retry}>Try again</button>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Recover with a fresh document when the root layout or its router state failed. */}
+            {/* react-doctor-disable-next-line react-doctor/nextjs-no-a-element -- global-error replaces the root layout after a crash; the client router may be the broken part, so recovery must be a full document load, not a <Link> soft navigation */}
             <a href="/">Back to FleetOps</a>
           </div>
         </main>
