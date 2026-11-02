@@ -151,6 +151,11 @@ describe('POST /api/settings/ai-providers', () => {
     await expectNoSecrets(res);
   });
 
+  it('does not charge the probe quota for a request that fails validation', async () => {
+    await POST(req('POST', '/api/settings/ai-providers', { ...validBody, apiKey: '' }));
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
+  });
+
   it('rejects unknown fields such as supportsTools or keyCiphertext', async () => {
     for (const extra of [{ supportsTools: true }, { keyCiphertext: 'v1:x' }]) {
       const res = await POST(req('POST', '/api/settings/ai-providers', { ...validBody, ...extra }));
@@ -168,7 +173,8 @@ describe('POST /api/settings/ai-providers', () => {
     m.checkRateLimit.mockResolvedValue({ allowed: false, resetIn: 60_000 });
     const res = await POST(req('POST', '/api/settings/ai-providers', validBody));
     expect(res.status).toBe(429);
-    expect(m.checkRateLimit).toHaveBeenCalledWith('ai-providers:test:1');
+    expect(m.checkRateLimit).toHaveBeenCalledWith('ai-providers:probe:user:1', { max: 15, windowMs: 15 * 60 * 1000 });
+    expect(res.headers.get('Retry-After')).toBe('60');
     expect(m.probeProvider).not.toHaveBeenCalled();
   });
 

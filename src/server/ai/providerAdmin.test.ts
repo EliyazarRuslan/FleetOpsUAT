@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   probeProvider: vi.fn(),
   logActionAudit: vi.fn(),
   resolveAiTarget: vi.fn(),
+  checkRateLimit: vi.fn(),
 }));
 
 vi.mock('./providerRepo', async (importOriginal) => ({
@@ -24,6 +25,7 @@ vi.mock('./providerRepo', async (importOriginal) => ({
 }));
 vi.mock('./providerProbe', () => ({ probeProvider: m.probeProvider }));
 vi.mock('@/server/audit', () => ({ logActionAudit: m.logActionAudit }));
+vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: m.checkRateLimit }));
 vi.mock('./providerResolver', () => ({ resolveAiTarget: m.resolveAiTarget, invalidateLocalAiCache: vi.fn() }));
 
 import {
@@ -95,6 +97,7 @@ beforeEach(() => {
   m.resolveAiTarget.mockReset().mockResolvedValue({ kind: 'unconfigured' });
   m.repo.providerNameTaken.mockResolvedValue(false);
   m.repo.recordTest.mockResolvedValue('ok');
+  m.checkRateLimit.mockReset().mockResolvedValue({ allowed: true, resetIn: 0 });
   m.repo.listAssignments.mockResolvedValue(new Map());
   m.repo.listProviders.mockResolvedValue([]);
   logSpies = (['log', 'info', 'warn', 'error'] as const).map((k) => vi.spyOn(console, k).mockImplementation(() => undefined));
@@ -356,5 +359,47 @@ describe('getAdminView', () => {
     expect(json).not.toContain(row.key_ciphertext);
     expect(json).not.toContain('key_ciphertext');
     expect(json).not.toContain('deadbeef');
+  });
+});
+
+describe('probe quota', () => {
+  const WINDOW = 15 * 60 * 1000;
+
+  it('charges the per-admin (15) and global (60) limits only when a probe runs', async () => {
+    m.repo.getProvider.mockImplementation(async () => storedRow());
+    await createProvider(input, ACTOR);
+    expect(m.checkRateLimit).toHaveBeenCalledWith('ai-providers:probe:user:1', { max: 15, windowMs: WINDOW });
+    expect(m.checkRateLimit).toHaveBeenCalledWith('ai-providers:probe:global', { max: 60, windowMs: WINDOW });
+    expect(m.probeProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not consume quota on cheap validation failures', async () => {
+    vi.stubEnv('FLEETOPS_AI_ALLOWED_HOSTS', 'api.openai.com,llm.example.com');
+    m.repo.getProvider.mockResolvedValue(storedRow());
+    await createProvider({ ...input, apiKey: '' }, ACTOR);
+    await createProvider({ ...input, type: 'openai_compatible', endpoint: 'https://evil.example.org/v1' }, ACTOR);
+    m.repo.providerNameTaken.mockResolvedValueOnce(true);
+    await createProvider(input, ACTOR);
+    await updateProviderById(ID, { ...input, endpoint: 'https://llm.example.com/v1', type: 'openai_compatible', apiKey: '', expectedRowVersion: 'AAAAAAAAB9E=' }, ACTOR);
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
+    expect(m.probeProvider).not.toHaveBeenCalled();
+  });
+
+  it('returns 429 without probing when the per-admin limit trips', async () => {
+    m.checkRateLimit.mockResolvedValueOnce({ allowed: false, resetIn: 90_000 });
+    const r = await createProvider(input, ACTOR);
+    expect(r).toMatchObject({ status: 429, retryAfterSec: 90 });
+    expect(m.probeProvider).not.toHaveBeenCalled();
+  });
+
+  it('returns 429 without probing when the global limit trips (retest too)', async () => {
+    m.repo.getProvider.mockResolvedValue(storedRow());
+    m.checkRateLimit
+      .mockResolvedValueOnce({ allowed: true, resetIn: 0 })
+      .mockResolvedValueOnce({ allowed: false, resetIn: 1_000 });
+    const r = await retestProvider(ID, ACTOR);
+    expect(r.status).toBe(429);
+    expect(m.probeProvider).not.toHaveBeenCalled();
+    expect(m.repo.recordTest).not.toHaveBeenCalled();
   });
 });

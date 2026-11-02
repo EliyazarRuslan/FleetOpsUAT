@@ -4,7 +4,6 @@ import {
   badRequest,
   errorResponse,
   outcomeResponse,
-  probeRateLimited,
   readJson,
   requireAiProvidersAdmin,
 } from '@/server/ai/adminHttp';
@@ -21,8 +20,6 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     const id = idParam.safeParse((await params).id);
     if (!id.success) return badRequest('Invalid provider id.');
     const input = updateProviderSchema.parse(await readJson(request));
-    const limited = await probeRateLimited(user);
-    if (limited) return limited;
     return outcomeResponse(await updateProviderById(id.data, input, user));
   } catch (error) {
     return errorResponse(error, 'PUT', 'Failed to save AI provider');

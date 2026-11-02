@@ -1,12 +1,11 @@
 /**
- * Shared HTTP plumbing for the AI provider admin routes: the gate, the
- * probe rate limit, outcome → response and error mapping. Errors are logged
+ * Shared HTTP plumbing for the AI provider admin routes: the gate,
+ * outcome → response (incl. 429 Retry-After) and error mapping. Errors are logged
  * through redactSecrets and never echo request bodies.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
-import { checkRateLimit } from '@/lib/rate-limit';
 import { requireModuleAction } from '@/server/accessControl';
 import type { AuthUser } from '@/types/auth';
 import type { Outcome } from './providerAdmin';
@@ -21,19 +20,15 @@ export function requireAiProvidersAdmin(request: NextRequest): Promise<AuthUser>
   return requireModuleAction(request, AI_SETTINGS_MODULE, AI_SETTINGS_ACTION, { legacyRoles: ['super_admin'] });
 }
 
-/** Applied to every route that triggers a live probe (create, update, test). */
-export async function probeRateLimited(user: AuthUser): Promise<NextResponse | null> {
-  const limit = await checkRateLimit(`ai-providers:test:${user.userId}`);
-  if (limit.allowed) return null;
-  return NextResponse.json(
-    { success: false, error: 'Too many connection tests. Try again shortly.' },
-    { status: 429, headers: { 'Retry-After': String(Math.ceil(limit.resetIn / 1000)) } },
-  );
-}
-
 export function outcomeResponse<T>(outcome: Outcome<T>): NextResponse {
   if (!('error' in outcome)) {
     return NextResponse.json({ success: true, data: outcome.data }, { status: outcome.status });
+  }
+  if (outcome.status === 429) {
+    return NextResponse.json(
+      { success: false, error: outcome.error },
+      { status: 429, headers: { 'Retry-After': String(outcome.retryAfterSec) } },
+    );
   }
   return NextResponse.json(
     { success: false, error: outcome.error, ...(outcome.data ? { data: outcome.data } : {}) },

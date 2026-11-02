@@ -3,7 +3,6 @@ import { createProvider, getAdminView } from '@/server/ai/providerAdmin';
 import {
   errorResponse,
   outcomeResponse,
-  probeRateLimited,
   readJson,
   requireAiProvidersAdmin,
 } from '@/server/ai/adminHttp';
@@ -29,8 +28,6 @@ export async function POST(request: NextRequest) {
   try {
     const user = await requireAiProvidersAdmin(request);
     const input = providerSchema.parse(await readJson(request));
-    const limited = await probeRateLimited(user);
-    if (limited) return limited;
     return outcomeResponse(await createProvider(input, user));
   } catch (error) {
     return errorResponse(error, 'POST', 'Failed to save AI provider');

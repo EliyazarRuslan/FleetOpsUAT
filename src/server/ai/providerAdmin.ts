@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { logActionAudit } from '@/server/audit';
 import { checkEndpoint, describeHostPolicy, loadHostPolicy } from './hostPolicy';
+import { consumeProbeQuota } from './probeQuota';
 import { probeProvider, type ProbeResult } from './providerProbe';
 import {
   deleteProviderIfUnassigned,
@@ -65,7 +66,16 @@ export interface ProviderInput {
 
 export type Outcome<T> =
   | { status: 200 | 201; data: T }
-  | { status: 400 | 404 | 409 | 422 | 503; error: string; data?: { test?: ProbeResultView } };
+  | { status: 400 | 404 | 409 | 422 | 503; error: string; data?: { test?: ProbeResultView } }
+  | { status: 429; error: string; retryAfterSec: number };
+
+const TOO_MANY_PROBES = 'Too many connection tests. Try again shortly.';
+
+/** Charges the probe quota; returns a 429 outcome when it is exhausted. */
+async function probeQuotaBlocked(actor: AuditActor): Promise<{ status: 429; error: string; retryAfterSec: number } | null> {
+  const quota = await consumeProbeQuota(actor.userId);
+  return quota.ok ? null : { status: 429, error: TOO_MANY_PROBES, retryAfterSec: quota.retryAfterSec };
+}
 
 export const SECRETS_KEY_MISSING = `${SECRETS_KEY_ENV} is not configured on the server. Set it and restart to add or edit providers.`;
 export const ENDPOINT_CHANGED_NEEDS_KEY = 'The endpoint changed: enter the API key again.';
@@ -181,6 +191,8 @@ export async function createProvider(
   if (!input.apiKey) return { status: 400, error: 'Enter the API key.' };
   if (await providerNameTaken(input.name, null)) return { status: 409, error: DUPLICATE_NAME };
 
+  const blocked = await probeQuotaBlocked(actor);
+  if (blocked) return blocked;
   const probe = await probeProvider({ type: input.type, endpoint: endpoint.endpoint, apiKey: input.apiKey, model: input.modelId });
   const test = toProbeView({ ...probe, message: safeProviderMessage(probe.message, input.apiKey) });
   if (!probe.ok) return { status: 422, error: `Connection test failed: ${test.message}`, data: { test } };
@@ -246,6 +258,8 @@ export async function updateProviderById(
   if (!key.ok) return { status: 400, error: key.error };
   if (await providerNameTaken(input.name, id)) return { status: 409, error: DUPLICATE_NAME };
 
+  const blocked = await probeQuotaBlocked(actor);
+  if (blocked) return blocked;
   const probe = await probeProvider({ type: input.type, endpoint: endpoint.endpoint, apiKey: key.apiKey, model: input.modelId });
   const test = toProbeView({ ...probe, message: safeProviderMessage(probe.message, key.apiKey) });
   if (!probe.ok) return { status: 422, error: `Connection test failed: ${test.message}`, data: { test } };
@@ -300,6 +314,8 @@ export async function retestProvider(id: string, actor: AuditActor): Promise<Out
     return { status: 400, error: `The ${UNDECRYPTABLE_MESSAGE}.` };
   }
 
+  const blocked = await probeQuotaBlocked(actor);
+  if (blocked) return blocked;
   const probe = await probeProvider({ type: existing.provider_type, endpoint: existing.endpoint, apiKey, model: existing.model_id });
   const test = toProbeView({ ...probe, message: safeProviderMessage(probe.message, apiKey) });
   const assignments = await listAssignments();
