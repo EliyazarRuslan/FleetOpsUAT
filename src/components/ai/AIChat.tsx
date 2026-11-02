@@ -4,6 +4,11 @@ import { useState, useRef, useEffect, type ReactNode } from 'react';
 
 interface Message { id: string; role: 'user' | 'assistant'; content: string; }
 
+const UNAVAILABLE_MESSAGE = 'Sorry, the AI assistant is currently unavailable. Try again in a moment.';
+
+/** A failure the server explained (e.g. the assigned AI provider cannot be used). */
+class ChatServiceError extends Error {}
+
 function makeMessageId(): string {
   return `m-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
@@ -89,7 +94,10 @@ export default function AIChat() {
         signal: controller.signal,
       });
 
-      if (!res.ok) throw new Error('Failed');
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        throw new ChatServiceError(typeof payload?.error === 'string' ? payload.error : UNAVAILABLE_MESSAGE);
+      }
 
       const reader = res.body?.getReader();
       const decoder = new TextDecoder();
@@ -107,16 +115,24 @@ export default function AIChat() {
         for (const line of lines) {
           const data = line.slice(6);
           if (data === '[DONE]') break;
+          let parsed: { content?: unknown; error?: unknown };
           try {
-            const parsed = JSON.parse(data);
+            parsed = JSON.parse(data);
+          } catch { continue; }
+          if (typeof parsed.error === 'string') {
+            // Provider failure mid-stream: show it as the assistant's error reply.
+            const errorText = parsed.error;
+            setMessages(prev => [...prev.slice(0, -1), { id: assistantId, role: 'assistant', content: assistantContent ? `${assistantContent}\n\n${errorText}` : errorText }]);
+          } else if (typeof parsed.content === 'string') {
             assistantContent += parsed.content;
             setMessages(prev => [...prev.slice(0, -1), { id: assistantId, role: 'assistant', content: assistantContent }]);
-          } catch { /* skip */ }
+          }
         }
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
-        setMessages(prev => [...prev, { id: makeMessageId(), role: 'assistant', content: 'Sorry, the AI assistant is currently unavailable. Try again in a moment.' }]);
+        const content = err instanceof ChatServiceError ? err.message : UNAVAILABLE_MESSAGE;
+        setMessages(prev => [...prev, { id: makeMessageId(), role: 'assistant', content }]);
       }
     } finally {
       setStreaming(false);

@@ -23,6 +23,7 @@ import CronSettingsSection from './CronSettingsSection';
 import JobTypesSection from './JobTypesSection';
 import RequiredFieldsSection from './RequiredFieldsSection';
 import WorkshopsSection from './WorkshopsSection';
+import AiProvidersSection from './ai-providers/AiProvidersSection';
 
 /** Data Sync pane stacks the trigger panel over the live sync status. */
 function DataSyncPane() {
@@ -55,6 +56,7 @@ const SECTION_PANES: Record<string, ComponentType> = {
   'active-sessions': ActiveSessionsSection,
   'audit-log': AuditLogSection,
   email: EmailSettingsSection,
+  'ai-providers': AiProvidersSection,
   vendors: VendorsSection,
   'scheduled-jobs': CronSettingsSection,
 };

@@ -1,6 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { getReadPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
+import {
+  findSensitiveTable,
+  resetSensitiveTableCache,
+  sensitiveTables,
+  STATIC_SENSITIVE_TABLES,
+} from '@/server/assistantSensitiveTables';
 
 /**
  * Read-only tools for the FleetOps assistant (/api/chat). Every tool queries
@@ -67,6 +73,31 @@ export const CHAT_TOOLS: Anthropic.Tool[] = [
     },
   },
 ];
+
+/* Kill switch for the model-driven SQL tools (list_tables / describe_table /
+ * query_database). FLEETOPS_ASSISTANT_SQL_TOOL = on | off; unset means on.
+ * Any other value fails closed (off). The fast-path tools are unaffected. */
+const SQL_TOOL_ENV = 'FLEETOPS_ASSISTANT_SQL_TOOL';
+const SQL_TOOL_NAMES = new Set(['list_tables', 'describe_table', 'query_database']);
+const SQL_TOOLS_DISABLED =
+  'Database exploration tools are disabled by administrator. Answer with the fast-path tools only, or say the data is not available.';
+let warnedBadSqlToolValue = false;
+
+export function assistantSqlToolEnabled(): boolean {
+  const raw = (process.env[SQL_TOOL_ENV] ?? '').trim().toLowerCase();
+  if (raw === '' || raw === 'on') return true;
+  if (raw === 'off') return false;
+  if (!warnedBadSqlToolValue) {
+    warnedBadSqlToolValue = true;
+    console.warn(`[chat tool] ${SQL_TOOL_ENV} must be "on" or "off"; treating it as off.`);
+  }
+  return false;
+}
+
+/** The tools to offer the model right now (SQL tools omitted when switched off). */
+export function availableChatTools(): Anthropic.Tool[] {
+  return assistantSqlToolEnabled() ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !SQL_TOOL_NAMES.has(t.name));
+}
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -150,20 +181,45 @@ async function lookupVehicle(plateRaw: string): Promise<unknown> {
   };
 }
 
+export { STATIC_SENSITIVE_TABLES, resetSensitiveTableCache };
+
+// Tables the assistant must never see or query (encrypted provider credentials + AI config).
+export const AI_TOOL_DENIED_TABLES = ['fc_ai_providers', 'fc_ai_provider_assignments', 'fc_ai_settings_meta'] as const;
+// Substring match: catches [brackets], dbo./schema prefixes, quotes, aliases and any case.
+const DENIED_TABLE_SQL = /fc_ai_provider|fc_ai_settings_meta/i;
+const TABLE_UNAVAILABLE = 'This table is not available to the assistant';
+
 async function listTables(): Promise<unknown> {
+  const denied = await sensitiveTables();
   const pool = await getReadPool();
   const result = await pool.request().query(`
     SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
     WHERE TABLE_TYPE = 'BASE TABLE'
     ORDER BY TABLE_NAME
   `);
-  return { tables: result.recordset.map((r: { TABLE_NAME: string }) => r.TABLE_NAME) };
+  return {
+    tables: result.recordset
+      .map((r: { TABLE_NAME: string }) => r.TABLE_NAME)
+      .filter((name: string) => !denied.has(name.toLowerCase()) && !DENIED_TABLE_SQL.test(name)),
+  };
 }
 
 const IDENT_RE = /^[A-Za-z0-9_]{1,128}$/;
 
+// SQL Server collations can ignore or width-fold characters (fullwidth letters,
+// zero-width/ignorable code points, NUL), so `[fc_ai_ｐroviders]` may resolve to
+// the real table. Only printable ASCII (plus tab/CR/LF) is accepted ANYWHERE in
+// the SQL — including inside literals, because a quote inside a bracketed
+// identifier (`[a']`) makes literal detection unreliable.
+const NON_ASCII_SQL = /[^\x09\x0A\x0D\x20-\x7E]/;
+const NON_ASCII_ERROR =
+  'Query contains non-ASCII or unsupported characters — use plain ASCII everywhere; if a non-ASCII character is truly needed in a value, build it with NCHAR() and its code point, e.g. NCHAR(26446)';
+
 async function describeTable(table: string): Promise<unknown> {
+  if (NON_ASCII_SQL.test(table)) return { error: 'Table name contains non-ASCII characters — use the plain ASCII name' };
   if (!IDENT_RE.test(table)) return { error: 'Invalid table name' };
+  if (DENIED_TABLE_SQL.test(table)) return { error: 'Table not available' };
+  if (findSensitiveTable(table, await sensitiveTables())) return { error: TABLE_UNAVAILABLE };
   const pool = await getReadPool();
   const result = await pool.request()
     .input('t', sql.NVarChar(128), table)
@@ -183,9 +239,25 @@ async function describeTable(table: string): Promise<unknown> {
 
 // Defense in depth on top of the read-only pool user: single SELECT statement
 // only, no mutation/exec keywords, and no credential/secret columns.
-const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|backup|restore|shutdown|dbcc|bulk)\b|\bxp_|\bsp_(?!helptext)/i;
-const SENSITIVE_SQL = /(password|pin_hash|token|secret|jwt|api_key|client_secret)/i;
+// FOR JSON / FOR XML / OPENJSON / OPENXML are blocked: they wrap whole rows into
+// one cell, which defeats the column-name result filter below.
+const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|openxml|openjson|backup|restore|shutdown|dbcc|bulk)\b|\bfor\s+(json|xml)\b|\bxp_|\bsp_(?!helptext)/i;
+// Catalog / DMV / metadata functions are blocked too: e.g. the statistics
+// histogram (sys.dm_db_stats_histogram + OBJECT_ID('…'+'…')) leaks indexed
+// values of denied tables without naming them. INFORMATION_SCHEMA stays allowed.
+const METADATA_SQL = /\bsys\b\s*\.|\[sys\]|"sys"|\bdm_\w+|\bfn_\w+|\bobject_(id|name|schema_name|definition)\b|\bstats(_date)?\b|\bdb_(name|id)\b|\bcol_(name|length)\b|\bindex_col\b|\bindexproperty\b|\bobjectproperty(ex)?\b|\bcolumnproperty\b|\btypeproperty\b/i;
+const SENSITIVE_SQL = /(password|pin_hash|token|secret|jwt|api_key|client_secret|ciphertext|key_hint|key_kid)/i;
 const MAX_QUERY_ROWS = 100;
+
+const QUOTED_IDENTIFIER_RE = /\[[^\]]*\]|"[^"]*"/g;
+
+function hasControlCharInIdentifier(text: string): boolean {
+  return (text.match(QUOTED_IDENTIFIER_RE) ?? []).some((ident) => /[\x00-\x1F\x7F]/.test(ident));
+}
+
+function compactIdentifiers(text: string): string {
+  return text.replace(QUOTED_IDENTIFIER_RE, (ident) => ident.replace(/[\s\x00-\x1F\x7F]/g, ''));
+}
 
 async function queryDatabase(rawSql: string): Promise<unknown> {
   // Strip comments so keywords can't hide inside them, then normalise.
@@ -193,21 +265,81 @@ async function queryDatabase(rawSql: string): Promise<unknown> {
   if (!cleaned) return { error: 'Empty query' };
   if (cleaned.includes(';')) return { error: 'One statement only' };
   if (!/^select\b/i.test(cleaned)) return { error: 'SELECT statements only' };
+  if (NON_ASCII_SQL.test(cleaned)) return { error: NON_ASCII_ERROR };
   if (FORBIDDEN_SQL.test(cleaned)) return { error: 'Query contains a forbidden keyword — read-only SELECTs only' };
+  if (METADATA_SQL.test(cleaned)) return { error: 'System catalog, statistics and metadata functions are blocked — use list_tables / describe_table' };
+  if (hasControlCharInIdentifier(cleaned)) return { error: 'Tabs or line breaks inside [bracketed] or "quoted" identifiers are not allowed' };
+  // Checked on `cleaned` — the exact text that runs — so comment-split names collapse first.
+  if (DENIED_TABLE_SQL.test(cleaned)) return { error: TABLE_UNAVAILABLE };
+  // Table-level deny: positional renaming (`t(a,b,c)`) defeats any column filter.
+  // Static names first (no DB round trip), then the cached dynamic lookup.
+  if (findSensitiveTable(cleaned, new Set<string>(STATIC_SENSITIVE_TABLES))) return { error: TABLE_UNAVAILABLE };
   if (SENSITIVE_SQL.test(cleaned)) return { error: 'Credential/security columns are blocked' };
+  if (findSensitiveTable(cleaned, await sensitiveTables())) return { error: TABLE_UNAVAILABLE };
+  // Second pass with whitespace/control characters removed inside identifiers,
+  // so `[mobile_ users]`-style tricks cannot dodge the name match.
+  const compact = compactIdentifiers(cleaned);
+  if (DENIED_TABLE_SQL.test(compact) || findSensitiveTable(compact, await sensitiveTables())) {
+    return { error: TABLE_UNAVAILABLE };
+  }
 
   const pool = await getReadPool();
   const result = await pool.request().query(cleaned);
-  const rows = result.recordset ?? [];
+  const rows = (result.recordset ?? []) as Record<string, unknown>[];
+  const { rows: safeRows, droppedColumns } = filterSensitiveResult(rows.slice(0, MAX_QUERY_ROWS));
   return {
     rowCount: rows.length,
     truncated: rows.length > MAX_QUERY_ROWS,
-    rows: rows.slice(0, MAX_QUERY_ROWS),
+    rows: safeRows,
+    ...(droppedColumns.length > 0
+      ? { droppedColumns, note: 'Credential/security columns were removed from the result.' }
+      : {}),
   };
+}
+
+// Result-side filter: `SELECT *` (or a view/synonym) can return secret columns
+// the text checks above never see. Applies to every table, including
+// pre-existing ones (mobile_users.password_hash, runner tokens, …).
+const SENSITIVE_COLUMN_RE = /(password|pass_?hash|pin_?hash|secret|token|ciphertext|key_?hint|key_?kid|api_?key|jwt)/i;
+// Unanchored backstop: a sealed blob or bcrypt hash anywhere in a cell redacts the whole cell.
+const SEALED_BLOB_RE = /v1:[0-9a-f]{8}:/;
+const BCRYPT_RE = /\$2[aby]\$\d\d\$/;
+
+/** True when `otp` is a whole word in snake_case / camelCase / PascalCase names. */
+function hasOtpToken(column: string): boolean {
+  return column
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .includes('otp');
+}
+
+function isSensitiveColumn(column: string): boolean {
+  return SENSITIVE_COLUMN_RE.test(column) || hasOtpToken(column);
+}
+
+function redactCell(value: unknown): unknown {
+  return typeof value === 'string' && (SEALED_BLOB_RE.test(value) || BCRYPT_RE.test(value)) ? '[redacted]' : value;
+}
+
+function filterSensitiveResult(rows: Record<string, unknown>[]): { rows: Record<string, unknown>[]; droppedColumns: string[] } {
+  const dropped = new Set<string>();
+  const safe = rows.map((row) => {
+    const out: Record<string, unknown> = {};
+    for (const [column, value] of Object.entries(row)) {
+      if (isSensitiveColumn(column)) dropped.add(column);
+      else out[column] = redactCell(value);
+    }
+    return out;
+  });
+  return { rows: safe, droppedColumns: [...dropped] };
 }
 
 export async function runChatTool(name: string, input: Record<string, unknown>): Promise<string> {
   try {
+    if (SQL_TOOL_NAMES.has(name) && !assistantSqlToolEnabled()) {
+      return JSON.stringify({ error: SQL_TOOLS_DISABLED });
+    }
     let result: unknown;
     switch (name) {
       case 'get_detailing_jobs':

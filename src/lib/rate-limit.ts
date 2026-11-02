@@ -116,44 +116,52 @@ function markRedisUnavailable(): void {
   }
 }
 
-function checkInMemory(key: string): RateLimitResult {
+/** Per-call limits; omitted fields keep the defaults (5 per 15 minutes). */
+export interface RateLimitOptions {
+  max?: number;
+  windowMs?: number;
+}
+
+function checkInMemory(key: string, max: number, windowMs: number): RateLimitResult {
   const now = Date.now();
   const entry = memoryStore.get(key);
 
   if (!entry || now > entry.resetAt) {
-    memoryStore.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return { allowed: true, remaining: MAX_ATTEMPTS - 1, resetIn: WINDOW_MS, justTripped: false };
+    memoryStore.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: max - 1, resetIn: windowMs, justTripped: false };
   }
 
   entry.count++;
 
-  if (entry.count > MAX_ATTEMPTS) {
+  if (entry.count > max) {
     return {
       allowed: false,
       remaining: 0,
       resetIn: entry.resetAt - now,
-      justTripped: entry.count === MAX_ATTEMPTS + 1,
+      justTripped: entry.count === max + 1,
     };
   }
 
   return {
     allowed: true,
-    remaining: MAX_ATTEMPTS - entry.count,
+    remaining: max - entry.count,
     resetIn: entry.resetAt - now,
     justTripped: false,
   };
 }
 
-export async function checkRateLimit(key: string): Promise<RateLimitResult> {
+export async function checkRateLimit(key: string, opts: RateLimitOptions = {}): Promise<RateLimitResult> {
+  const max = opts.max ?? MAX_ATTEMPTS;
+  const windowMs = opts.windowMs ?? WINDOW_MS;
   // Test environments use the in-memory path — no live Redis required.
   if (process.env.NODE_ENV === 'test') {
-    return checkInMemory(key);
+    return checkInMemory(key, max, windowMs);
   }
 
   const redis = getRedis();
   // No Redis → enforce limits in-memory rather than failing open.
   if (!redis || redis.status !== 'ready') {
-    return checkInMemory(key);
+    return checkInMemory(key, max, windowMs);
   }
 
   const redisKey = `${KEY_PREFIX}${key}`;
@@ -162,12 +170,12 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
     // Atomic: INCR then conditionally set expiry only on the first hit of the window.
     const pipeline = redis.multi();
     pipeline.incr(redisKey);
-    pipeline.pexpire(redisKey, WINDOW_MS, 'NX');
+    pipeline.pexpire(redisKey, windowMs, 'NX');
     pipeline.pttl(redisKey);
     const results = await pipeline.exec();
 
     if (!results) {
-      return checkInMemory(key);
+      return checkInMemory(key, max, windowMs);
     }
 
     // results: [[err, count], [err, expireResult], [err, ttlMs]]
@@ -175,20 +183,20 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
     const ttlErr = results[2]?.[0];
     if (incrErr || ttlErr) {
       warnThrottled(`[rate-limit] Redis pipeline error; using in-memory: ${incrErr || ttlErr}`);
-      return checkInMemory(key);
+      return checkInMemory(key, max, windowMs);
     }
 
     const count = Number(results[0]?.[1] ?? 0);
-    const ttlMs = Number(results[2]?.[1] ?? WINDOW_MS);
-    const resetIn = ttlMs > 0 ? ttlMs : WINDOW_MS;
+    const ttlMs = Number(results[2]?.[1] ?? windowMs);
+    const resetIn = ttlMs > 0 ? ttlMs : windowMs;
 
-    if (count > MAX_ATTEMPTS) {
-      return { allowed: false, remaining: 0, resetIn, justTripped: count === MAX_ATTEMPTS + 1 };
+    if (count > max) {
+      return { allowed: false, remaining: 0, resetIn, justTripped: count === max + 1 };
     }
 
     return {
       allowed: true,
-      remaining: Math.max(0, MAX_ATTEMPTS - count),
+      remaining: Math.max(0, max - count),
       resetIn,
       justTripped: false,
     };
@@ -196,7 +204,7 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
     // Redis blipped mid-request — enforce in-memory instead of failing open.
     const message = err instanceof Error ? err.message : String(err);
     warnThrottled(`[rate-limit] Redis call failed; using in-memory: ${message}`);
-    return checkInMemory(key);
+    return checkInMemory(key, max, windowMs);
   }
 }
 

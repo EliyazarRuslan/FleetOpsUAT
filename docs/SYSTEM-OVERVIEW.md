@@ -87,7 +87,7 @@ Status changes flow through `changeVehicleStatus()` → `vehicle_statuses` (is_c
 |-------------|-----------|--------------|
 | **Email (SMTP)** | `src/lib/mailer.ts`, `SMTP_*`, `MAIL_FROM` | Outbound mail via nodemailer (`smtp.goldbell.com.sg:25`). Configured under Settings → Email. |
 | **Push (FCM)** | `src/server/fcm.ts`, `FCM_SERVICE_ACCOUNT_*` | Firebase Cloud Messaging → Android app. Fires on new breakdown assignment. Graceful no-op if unconfigured. |
-| **AI assistant** | `src/app/api/chat`, `ANTHROPIC_API_KEY` | In-app chat assistant (Anthropic). Separate `OPENAI_API_KEY` wired for `/api/ai`. |
+| **AI assistant** | `src/app/api/chat`, `src/app/api/ai/chat`, `src/server/ai/`, `FLEETOPS_AI_SECRETS_KEY`, `FLEETOPS_AI_ALLOWED_HOSTS` | Provider per usage (Operations Assistant, AI Insights chat) from Settings → AI Providers (`fc_ai_providers`, keys AES-256-GCM encrypted); env `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` as fallback when a usage has no assignment. |
 | **WhatsApp** | `wa.me` deep links | Not an API — generates pre-filled `wa.me/?text=` links for runner dispatch + workshop customer updates. User picks the chat. |
 | **Geocoding** | `src/server/geocode.ts` | Geocodes keyed-in addresses into `fc_location_pings` (fire-and-forget). |
 | **Realtime (SSE)** | `src/server/events.ts`, `SOCKET_PORT=3002` | Server-sent events; e.g. `pushDetailingAdded` broadcasts new Command Center jobs for live toasts. |

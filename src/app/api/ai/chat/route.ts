@@ -7,7 +7,8 @@ import { requireModuleAction } from '@/server/accessControl';
 import { checkRateLimit } from '@/lib/rate-limit';
 import type { Role } from '@/types/auth';
 import { z } from 'zod';
-import { configuredChatProvider, streamInsightDeltas } from '@/server/chatLlm';
+import { AiProviderCallError, streamInsightDeltas } from '@/server/chatLlm';
+import { resolveAiTarget } from '@/server/ai/providerResolver';
 
 import { TENANT } from '@/lib/tenant';
 const messageSchema = z.object({
@@ -60,12 +61,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!configuredChatProvider()) {
+    const resolved = await resolveAiTarget('insights_chat');
+    if (resolved.kind === 'unconfigured') {
       return NextResponse.json(
-        { success: false, error: 'AI chat is not configured (missing ANTHROPIC_API_KEY or OPENAI_API_KEY)' },
+        { success: false, error: 'AI chat is not configured. Ask an administrator to set up Settings → AI Providers.' },
         { status: 503 },
       );
     }
+    if (resolved.kind === 'assignment-error') {
+      // An explicit assignment that cannot be used never falls back to env.
+      const name = resolved.providerName ? ` "${resolved.providerName}"` : '';
+      return NextResponse.json(
+        {
+          success: false,
+          error: `The AI Insights chat provider${name} cannot be used: ${resolved.problem} Ask an administrator to check Settings → AI Providers.`,
+        },
+        { status: 503 },
+      );
+    }
+    const target = resolved.target;
 
     const body = await req.json().catch(() => null);
     const parsed = requestSchema.safeParse(body);
@@ -94,14 +108,21 @@ Provide concise, actionable insights. Use numbers and data when possible. Format
     const readable = new ReadableStream({
       async start(controller) {
         try {
-          for await (const text of streamInsightDeltas({
-            system: [systemPrompt, ...extraSystem].join('\n\n'),
-            turns,
-          })) {
+          for await (const text of streamInsightDeltas(
+            { system: [systemPrompt, ...extraSystem].join('\n\n'), turns },
+            target,
+          )) {
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: text })}\n\n`));
           }
         } catch (streamErr) {
-          console.error('[ai chat] stream failed mid-flight:', streamErr);
+          // Surface the failure instead of ending with an empty/truncated reply.
+          const message = streamErr instanceof AiProviderCallError
+            ? streamErr.message
+            : 'The AI service failed while answering. Try again in a moment.';
+          if (!(streamErr instanceof AiProviderCallError)) {
+            console.error('[ai chat] stream failed mid-flight:', streamErr);
+          }
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: message })}\n\n`));
         }
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         controller.close();
