@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { CHART, CHART_TEXT_MIN } from './chart-tokens';
 import { barPath, computeColumnLayout, DEFAULT_W, GRID_LINES, PAD_R, PAD_T } from './columnChartLayout';
 import { ColumnLegend, ColumnTooltip, PeakLabel } from './ColumnChartParts';
+import { CspDiv } from '@/components/security/Csp';
+
 
 export interface ColumnSeries {
   key: string;
@@ -57,7 +59,7 @@ export default function ColumnChart({
   const tick = axisFormat ?? valueFormat;
 
   if (data.length === 0 || series.length === 0) {
-    return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</div>;
+    return <CspDiv className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</CspDiv>;
   }
 
   const layout = computeColumnLayout({ data, series, stacked, height, viewWidth, tick, valueFormat, measureLabel, formatLabel });
@@ -88,7 +90,7 @@ export default function ColumnChart({
             opacity={hover === di ? 0.04 : 1}
             onMouseEnter={() => setHover(di)}
             onMouseLeave={() => setHover(null)}
-            style={{ cursor: 'pointer' }}
+            className="csp-static-9463ff4798ce"
           />
         ))}
 
@@ -99,7 +101,7 @@ export default function ColumnChart({
             d={mark.rounded ? barPath(mark.x, mark.y, mark.w, mark.h) : `M${mark.x},${mark.y} h${mark.w} v${mark.h} h${-mark.w} Z`}
             fill={mark.color}
             opacity={hover === null || hover === mark.di ? 1 : 0.4}
-            style={{ transition: 'opacity .15s', pointerEvents: 'none' }}
+            className="csp-static-6bc86123992e"
           />
         ))}
 

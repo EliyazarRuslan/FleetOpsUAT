@@ -77,7 +77,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
         <p className="text-xs text-neutral-500 mb-2 text-center">Tap on the diagram to mark damage</p>
         <svg
           viewBox="0 0 400 250"
-          className="w-full cursor-crosshair"
+          className="w-full cursor-crosshair csp-static-89dbb6a3c15b"
           onClick={handleSvgClick}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -89,7 +89,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
           // react-doctor-disable-next-line react-doctor/no-noninteractive-tabindex -- interactive damage-marking canvas: Enter/Space adds a pin; role="button" would be invalid with nested interactive pin children
           tabIndex={0}
           aria-label={`${VIEW_LABELS[activeView]} damage diagram. Press Enter to add damage at center.`}
-          style={{ touchAction: 'manipulation' }}
+
         >
           {/* Vehicle outline based on active view */}
           {activeView === 'top' && <TopView />}

@@ -3,8 +3,9 @@
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the dashboard's primary content; lazy loading would just delay above-the-fold render with a skeleton flash
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, Legend,
+  Legend,
 } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import type { StatusTone } from '@/components/ui/StatusBadge';
 import { CHART, CAT_PALETTE, seriesColor } from '@/components/charts/chart-tokens';
 import { chartSummaries, overdueText, overdueTone } from './fleetDashboard.helpers';
@@ -46,7 +47,7 @@ export function FleetHealthBand({
   return (
     <section className="space-y-3">
       <SectionHeader eyebrow="Management Overview" title="Fleet Health" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="signature-stats grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <HealthStat label="Total Fleet" value={totalVehicles.toLocaleString()} sub={`${assigned.toLocaleString()} assigned`} href="/fleet?tab=cce-fleet-listing" />
         <HealthStat label="Utilization" value={`${utilPct}%`} sub={`${idle.toLocaleString()} idle`} accent={utilPct >= 90 ? 'green' : 'amber'} href="/fleet?tab=idle-vehicle" />
         <HealthStat label="Action Items" value={actionTotal} sub="overdue across fleet" accent={actionTotal > 0 ? 'red' : 'green'} />

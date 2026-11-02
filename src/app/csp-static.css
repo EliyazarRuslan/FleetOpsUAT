@@ -1,0 +1,48 @@
+/* Fixed styles extracted for strict CSP. Keep these rules outside cascade layers
+ * to retain their precedence over layered utilities, like the original inline styles. */
+.csp-static-67866c9f632b { min-height:18px }
+.csp-static-eca7d7a5e460 { padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right) }
+.csp-static-ea8b74a9ced0 { padding-bottom:calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px)) }
+.csp-static-5e99ed76591e { -webkit-overflow-scrolling:touch }
+.csp-static-26fbe07cc000 { background:linear-gradient(to top, rgba(250,248,244,1) 60%, rgba(250,248,244,0) 100%) }
+.csp-static-5b6994387c54 { padding-left:16px }
+.csp-static-cfd9193af489 { padding-left:12px }
+.csp-static-74e510942f51 { height:calc(100% - 2px);overflow:hidden }
+.csp-static-8667c4497ff0 { background:radial-gradient(circle, rgba(248,179,36,0.55), transparent 60%) }
+.csp-static-c1857e8941f2 { background:radial-gradient(circle, rgba(244,114,182,0.45), transparent 60%) }
+.csp-static-260405582fd8 { background:radial-gradient(circle, rgba(59,130,246,0.35), transparent 60%) }
+.csp-static-a130d32e50a6 { background:radial-gradient(800px 400px at 50% -10%, rgba(255,255,255,0.6), transparent 60%) }
+.csp-static-d6483543fad0 { font-variant-numeric:tabular-nums }
+.csp-static-aea15de1e67a { font-family:ui-monospace, SFMono-Regular, Menlo, monospace }
+.csp-static-d805bf76f44a { font-family:Roboto, system-ui, sans-serif }
+.csp-static-5aab340ea068 { font-family:var(--f-plex-mono) }
+.csp-static-4f6e498a58bb { font-family:var(--f-archivo) }
+.csp-static-3b0d7f790d78 { font-family:var(--f-jakarta) }
+.csp-static-c7a965ed930b { font-family:var(--f-archivo);color:#FFFFFF }
+.csp-static-ab255b520283 { font-family:var(--f-inter-tight) }
+.csp-static-c0df4799e3ca { font-family:var(--f-cormorant) }
+.csp-static-59c7c2f06701 { width:72px;height:72px }
+.csp-static-5448df3625c5 { animation-delay:320ms }
+.csp-static-556e1ec7240e { background:linear-gradient(180deg, var(--color-primary-light) 0%, var(--color-primary) 100%) }
+.csp-static-9686ab565b8d { animation-delay:0.2s }
+.csp-static-df6998180431 { animation-delay:0.4s }
+.csp-static-9463ff4798ce { cursor:pointer }
+.csp-static-6bc86123992e { transition:opacity .15s;pointer-events:none }
+.csp-static-6a196ce9b300 { cursor:pointer;transition:opacity .15s }
+.csp-static-125ae7451cfc { grid-template-columns:auto repeat(24, minmax(0, 1fr)) }
+.csp-static-e3c140ab6751 { cursor:pointer;transition:r .12s }
+.csp-static-af8156a863c4 { bottom:max(1rem, env(safe-area-inset-bottom));right:max(1rem, env(safe-area-inset-right)) }
+.csp-static-67e87a56d698 { padding-bottom:env(safe-area-inset-bottom) }
+.csp-static-8209f7e50296 { max-height:120px }
+.csp-static-ebca80605d7f { backdrop-filter:blur(8px) saturate(140%);-webkit-backdrop-filter:blur(8px) saturate(140%) }
+.csp-static-e8441cfc61bd { min-height:16px }
+.csp-static-89dbb6a3c15b { touch-action:manipulation }
+.csp-static-799a0552b1b9 { padding-top:env(safe-area-inset-top) }
+.csp-static-5dd1ce77f857 { background:var(--color-primary-100);color:var(--color-warning) }
+.csp-static-aa7dc8fd972d { background:var(--color-warning) }
+.csp-static-ff8632418916 { background:var(--color-surface) }
+.csp-static-db8ee4fbb46b { background:var(--status-success-bg);color:var(--color-success) }
+.csp-static-c4f3e51ffd0e { background:var(--color-success) }
+.csp-static-32dc532dccb1 { outline:none }
+.csp-static-da00adfdee1b { bottom:calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px)) }
+.csp-static-ddcdfd8b6171 { bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 1rem) }

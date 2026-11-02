@@ -26,11 +26,11 @@ const TONE_VALUE_CLASS: Record<ChipTone, string> = {
 function StatChipCard({ chip, loading }: { chip: StatChip; loading: boolean }) {
   const body = (
     <dl className="contents">
-      <dt className="crm-caption truncate" title={chip.label}>
+      <dt className="signature-label crm-caption truncate" title={chip.label}>
         {chip.label}
       </dt>
       <dd
-        className={`mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums ${
+        className={`signature-value mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums ${
           loading ? 'text-neutral-300' : TONE_VALUE_CLASS[chip.tone]
         }`}
       >
@@ -40,7 +40,7 @@ function StatChipCard({ chip, loading }: { chip: StatChip; loading: boolean }) {
   );
   if (!chip.onClick || loading) {
     return (
-      <div className="card min-w-0 p-4 text-left">
+      <div data-tone={chip.tone} className="card signature-stat min-w-0 p-4 text-left">
         {body}
       </div>
     );
@@ -49,9 +49,10 @@ function StatChipCard({ chip, loading }: { chip: StatChip; loading: boolean }) {
     <button
       type="button"
       onClick={chip.onClick}
+      data-tone={chip.tone}
       aria-pressed={chip.active ?? false}
       title={chip.active ? 'Click to clear this filter' : `Filter by ${chip.label}`}
-      className={`card interactive min-w-0 p-4 text-left ${chip.active ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
+      className={`card signature-stat interactive min-w-0 p-4 text-left ${chip.active ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
     >
       {body}
     </button>
@@ -64,7 +65,7 @@ function StatChipCard({ chip, loading }: { chip: StatChip; loading: boolean }) {
  */
 export default function StatChipGrid({ chips, loading }: { chips: StatChip[]; loading: boolean }) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="signature-stats grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
       {chips.map((chip) => (
         <StatChipCard key={chip.label} chip={chip} loading={loading} />
       ))}

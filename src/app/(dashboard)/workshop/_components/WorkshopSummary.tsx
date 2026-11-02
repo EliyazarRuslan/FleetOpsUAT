@@ -73,7 +73,7 @@ export default function WorkshopSummary() {
 
   if (isLoading || !data?.data) {
     return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" aria-hidden role="presentation">
+      <div className="signature-stats grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3" aria-hidden role="presentation">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="card p-4">
             <div className="h-3 w-16 rounded bg-neutral-100 animate-pulse" />
@@ -93,11 +93,11 @@ export default function WorkshopSummary() {
     <div className="space-y-3">
       {/* Status mix — one stat card per non-cancelled status */}
       {statuses.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="signature-stats grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
           {statuses.map((s) => (
-            <div key={s.status} className="card flex items-center justify-between gap-2 p-3">
+            <div key={s.status} className="card signature-stat signature-metric-stack flex items-center justify-between gap-2 p-3">
               <StatusBadge status={s.status} size="sm" />
-              <p className="text-xl font-semibold text-charcoal tabular-nums">{s.count}</p>
+              <p className="signature-value text-xl font-semibold text-charcoal tabular-nums">{s.count}</p>
             </div>
           ))}
         </div>

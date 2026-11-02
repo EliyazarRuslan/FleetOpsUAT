@@ -30,7 +30,7 @@ export interface ChargeStats {
 
 export function ChargeStatCards({ stats }: { stats: ChargeStats }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div className="signature-stats grid grid-cols-2 md:grid-cols-4 gap-4">
       <StatCard
         title="Drafts"
         value={stats.draft}

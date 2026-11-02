@@ -75,7 +75,7 @@ export default function JobDetailsCard({
           <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" variant="box" disabled={!canEdit('address')} onSave={handleSave} /></FieldRow>
         </div>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Workshop & Job Scope</span>
+          <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">Workshop & Job Scope</span>
           <div className="mt-1.5">
             <WorkshopScopeEditor
               key={`big-${j.id}-${workshopScopesKey(j.workshopScopes)}`}

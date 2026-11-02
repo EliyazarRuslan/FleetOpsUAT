@@ -168,7 +168,7 @@ export default function AIChat() {
         {streaming && messages[messages.length - 1]?.content === '' && (
           <div className="flex justify-start">
             <div className="bg-white border border-neutral-200 px-4 py-3 rounded-2xl">
-              <div className="flex gap-1"><span className="size-2 bg-neutral-400 rounded-full pulse-dot" /><span className="size-2 bg-neutral-400 rounded-full pulse-dot" style={{animationDelay:'0.2s'}} /><span className="size-2 bg-neutral-400 rounded-full pulse-dot" style={{animationDelay:'0.4s'}} /></div>
+              <div className="flex gap-1"><span className="size-2 bg-neutral-400 rounded-full pulse-dot" /><span className="size-2 bg-neutral-400 rounded-full pulse-dot csp-static-9686ab565b8d"  /><span className="size-2 bg-neutral-400 rounded-full pulse-dot csp-static-df6998180431"  /></div>
             </div>
           </div>
         )}

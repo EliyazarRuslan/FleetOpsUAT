@@ -32,7 +32,7 @@ function GridHeader({ month, holidayCount, canEdit }: { month: string; holidayCo
   return (
     <div className="flex flex-col gap-2 border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-4 py-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary)]">Duty roster</p>
+        <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">Duty roster</p>
         <h2 className="mt-0.5 text-base font-semibold text-[var(--color-band-fg)]">{fmtMonthLabel(month)}</h2>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-2xs text-[var(--color-band-fg-muted)]">

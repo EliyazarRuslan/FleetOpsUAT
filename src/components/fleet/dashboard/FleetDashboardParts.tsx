@@ -2,6 +2,8 @@
 
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import type { DashboardData } from './types';
+import { CspDiv, CspSpan } from '@/components/security/Csp';
+
 
 // ── Section header — eyebrow + title for clear hierarchy ───────────────
 export function SectionHeader({ eyebrow, title, action }: { eyebrow: string; title: string; action?: React.ReactNode }) {
@@ -30,16 +32,16 @@ export function HealthStat({ label, value, sub, accent = 'charcoal', href }: {
   const inner = (
     <>
       <span className={`absolute inset-y-0 left-0 w-1 ${accentMap.bar}`} aria-hidden />
-      <p className="text-2xs font-semibold uppercase tracking-label text-neutral-500">{label}</p>
-      <p className={`mt-1 text-3xl font-bold leading-none ${accentMap.v}`}>{value}</p>
-      {sub && <p className="mt-1.5 text-xs text-neutral-500">{sub}</p>}
+      <p className="signature-label text-2xs font-semibold uppercase tracking-label text-neutral-500">{label}</p>
+      <p className={`signature-value mt-1 text-3xl font-bold leading-none ${accentMap.v}`}>{value}</p>
+      {sub && <p className="signature-detail mt-1.5 text-xs text-neutral-500">{sub}</p>}
     </>
   );
-  const base = 'relative overflow-hidden rounded-xl border border-neutral-200 bg-white pl-5 pr-4 py-4';
+  const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-white pl-5 pr-4 py-4';
   return href ? (
-    <a href={href} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
+    <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
   ) : (
-    <div className={base}>{inner}</div>
+    <div className={base} data-tone={accent}>{inner}</div>
   );
 }
 
@@ -99,21 +101,21 @@ export function AlertBar({ label, levels }: { label: string; levels: { name: str
           const pct = (l.value / total) * 100;
           if (pct === 0) return null;
           return (
-            <div
+            <CspDiv
               key={l.name}
               className="relative flex items-center justify-center text-xs font-bold text-white"
               style={{ width: `${pct}%`, backgroundColor: l.color, minWidth: l.value > 0 ? 24 : 0 }}
               title={`${l.name}: ${l.value}`}
             >
               {l.value}
-            </div>
+            </CspDiv>
           );
         })}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5">
         {levels.map((l) => (
           <span key={l.name} className="flex items-center gap-1 text-xs text-neutral-500">
-            <span className="inline-block size-2 rounded-full" style={{ backgroundColor: l.color }} />
+            <CspSpan className="inline-block size-2 rounded-full" style={{ backgroundColor: l.color }} />
             {l.name} ({l.value})
           </span>
         ))}
@@ -141,7 +143,7 @@ export function CceWorkload({ rows }: { rows: DashboardData['charts']['cceWorklo
           <li key={String(r.cce)} className="flex items-center gap-3">
             <span className="w-28 shrink-0 truncate text-xs font-semibold text-charcoal" title={String(r.cce)}>{r.cce}</span>
             <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-neutral-100">
-              <div className="h-full rounded-md bg-charcoal/80" style={{ width: `${(vehicles / maxVehicles) * 100}%` }} />
+              <CspDiv className="h-full rounded-md bg-charcoal/80" style={{ width: `${(vehicles / maxVehicles) * 100}%` }} />
               <span className="absolute inset-y-0 left-2 flex items-center text-3xs font-bold text-white mix-blend-difference">{vehicles}</span>
             </div>
             <div className="flex w-24 shrink-0 justify-end gap-1.5">

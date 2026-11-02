@@ -4,6 +4,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { bindViewportClose, scrollOptionIntoMenu } from './listboxMenu';
+import { CspUl } from '@/components/security/Csp';
+
 
 type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
 
@@ -116,7 +118,7 @@ function SelectMenu({
 }: SelectMenuProps) {
   return createPortal(
     // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; full keyboard support on trigger + options
-    <ul
+    <CspUl
       ref={menuRef}
       id={listboxId}
       role="listbox"
@@ -161,7 +163,7 @@ function SelectMenu({
           </li>
         );
       })}
-    </ul>,
+    </CspUl>,
     container,
   );
 }

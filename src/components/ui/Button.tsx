@@ -3,6 +3,8 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import Spinner from './spinner';
+import { CspButton } from '@/components/security/Csp';
+
 
 /**
  * GBCR CRM Industrial-Luxury Button.
@@ -162,7 +164,7 @@ function Button({
     canonical === 'primary' && !isDisabled ? { background: PRIMARY_GRADIENT } : undefined;
 
   return (
-    <button
+    <CspButton
       ref={ref}
       type={type}
       disabled={isDisabled}
@@ -204,7 +206,7 @@ function Button({
           {children}
         </>
       )}
-    </button>
+    </CspButton>
   );
 }
 

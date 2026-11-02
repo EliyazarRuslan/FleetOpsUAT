@@ -11,15 +11,39 @@
  * Drop-in: render this inside the slot header button of command-center/page.tsx
  * in place of the existing <span>{max ? `${count}/${max}` : count}</span>.
  */
+function capacityPressure(count: number, max: number): {
+  over: boolean;
+  tone: 'alert' | 'gold-deep' | 'gold';
+  label: string;
+} {
+  const over = count > max;
+  const pct = Math.min(1, count / max);
+  // Tone:  ≥100% = alert,  ≥80% = gold-deep,  else brand gold
+  const tone =
+    over || count >= max ? 'alert' : pct >= 0.8 ? 'gold-deep' : 'gold';
+
+  const label = over
+    ? `${count}/${max} · ${count - max} over`
+    : count >= max
+    ? `${count}/${max} · full`
+    : pct >= 0.8
+    ? `${count}/${max} · tight`
+    : `${count}/${max}`;
+  return { over, tone, label };
+}
+
 export default function CapacityBar({
   count,
   max,
   passed = false,
+  compact = false,
 }: {
   count: number;
   max?: number;
   /** Slot end time is in the past — dim the bar */
   passed?: boolean;
+  /** Text-only readout for the full-width planner; pressure semantics stay visible. */
+  compact?: boolean;
 }) {
   // Untimed slot — just a count chip
   if (!max) {
@@ -30,11 +54,7 @@ export default function CapacityBar({
     );
   }
 
-  const over = count > max;
-  const pct = Math.min(1, count / max);
-  // Tone:  ≥100% = alert,  ≥80% = gold-deep,  else brand gold
-  const tone =
-    over || count >= max ? 'alert' : pct >= 0.8 ? 'gold-deep' : 'gold';
+  const { over, tone, label } = capacityPressure(count, max);
 
   const segFill = {
     gold: 'bg-[var(--color-gb-gold)]',
@@ -42,13 +62,13 @@ export default function CapacityBar({
     alert: 'bg-[var(--color-gb-alert)]',
   }[tone];
 
-  const label = over
-    ? `${count}/${max} · ${count - max} over`
-    : count >= max
-    ? `${count}/${max} · full`
-    : pct >= 0.8
-    ? `${count}/${max} · tight`
-    : `${count}/${max}`;
+  if (compact) {
+    return (
+      <span aria-label={`Capacity ${count} of ${max}`} className={`text-xs font-medium tabular-nums ${over ? 'text-danger' : 'text-neutral-600'} ${passed ? 'opacity-50' : ''}`}>
+        {label}
+      </span>
+    );
+  }
 
   // Build segment array — one per seat, plus overflow indicators after max
   const seats = Array.from({ length: max }, (_, i) => i < count);

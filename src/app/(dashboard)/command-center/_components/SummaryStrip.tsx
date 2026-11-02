@@ -19,46 +19,54 @@ interface SummaryStripProps {
   onReadyReturnClick?: () => void;
 }
 
-/** KPI rail rendered above the search bar. Two layouts share the same KpiCard. */
+/** One responsive summary surface, preserving each metric and jump action. */
 export default function SummaryStrip({ summary, detail, waitlistCount, breakdownCount, readyReturnCount, isSaving, onTotalClick, onSlotClick, onWaitlistClick, onOpenRentalClick, onBreakdownClick, onReadyReturnClick }: SummaryStripProps) {
   // Open Rental lane only (legacy RETURNS rows without a plate count too).
   const openRentalCount = rentalLaneBuckets(
     (detail?.slots ?? {}) as Record<string, { replacementVehicle?: string | null }[]>,
   ).OPEN_RENTAL.length;
+  const completionPercent = summary.total > 0
+    ? Math.min(100, Math.max(0, Math.round((summary.completed / summary.total) * 100)))
+    : 0;
   return (
-    <>
-      {/* Narrow viewports (<md): responsive grid that expands from 2-up
-          on phones to 3-up on sm. KpiCard labels already truncate, so
-          cells flex without the "Waitlist" label clipping. md+ uses
-          the horizontal rail below. */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 md:hidden">
-        <KpiCard label="Total Jobs" value={summary.total} onClick={onTotalClick} />
-        {detail && TIMED_SLOT_META.map((sm) => {
-          const count = (detail.slots[sm.key] ?? []).length;
-          return <KpiCard key={sm.key} label={sm.label} value={count} onClick={onSlotClick ? () => onSlotClick(sm.key) : undefined} />;
-        })}
+    <section aria-label="Daily job summary" className="space-y-4">
+      <div className="card planner-summary">
+        <p className="planner-summary-caption text-xs tracking-label">
+          <span aria-hidden="true" />Daily operations
+        </p>
+        <div className="planner-summary-grid">
+          <button type="button" onClick={onTotalClick} className="interactive planner-summary-total" aria-label={`Total Jobs: ${summary.total}`}>
+            <dl className="flex flex-col gap-1">
+              <dt className="planner-summary-label">Total jobs</dt>
+              <dd className="planner-summary-value planner-summary-lead">{summary.total}</dd>
+            </dl>
+          </button>
+          <div className="planner-summary-completion">
+            <dl>
+              <dt className="planner-summary-label">Completed</dt>
+              <dd className="planner-summary-value">{summary.completed}</dd>
+            </dl>
+            <progress className="planner-summary-progress" aria-label="Job completion" max={100} value={completionPercent} />
+            <p className="planner-summary-detail text-xs tabular-nums">{summary.completed} of {summary.total} jobs · {completionPercent}%</p>
+          </div>
+          <div className="planner-summary-crew">
+            <dl className="flex flex-col gap-1">
+              <dt className="planner-summary-label">CCEs</dt>
+              <dd className="planner-summary-value">{summary.picCount}</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+      <div className="planner-lanes" role="group" aria-label="Jump to job section">
+        {detail && TIMED_SLOT_META.map((slot) => (
+          <KpiCard key={slot.key} label={slot.label} value={(detail.slots[slot.key] ?? []).length} onClick={onSlotClick ? () => onSlotClick(slot.key) : undefined} />
+        ))}
         <KpiCard label="Ready To Return" value={readyReturnCount} onClick={onReadyReturnClick} />
         <KpiCard label="Waitlist" value={waitlistCount} onClick={onWaitlistClick} />
         <KpiCard label="Open Rental" value={openRentalCount} accent onClick={onOpenRentalClick} />
         <KpiCard label="Breakdown" value={breakdownCount} danger onClick={onBreakdownClick} />
-        {isSaving && <span className="col-span-2 sm:col-span-3 text-center text-xs text-[var(--color-neutral-500)] animate-pulse">Saving…</span>}
       </div>
-
-      {/* md+: wrap onto multiple rows so dispatchers see every KPI without horizontal scroll */}
-      <div className="hidden md:block">
-        <div className="flex flex-wrap gap-2 pb-1">
-          <KpiCard label="Total Jobs" value={summary.total} size="lg" onClick={onTotalClick} />
-          {detail && TIMED_SLOT_META.map((sm) => {
-            const count = (detail.slots[sm.key] ?? []).length;
-            return <KpiCard key={sm.key} label={sm.label} value={count} size="lg" onClick={onSlotClick ? () => onSlotClick(sm.key) : undefined} />;
-          })}
-          <KpiCard label="Ready To Return" value={readyReturnCount} size="lg" onClick={onReadyReturnClick} />
-          <KpiCard label="Wait List" value={waitlistCount} size="lg" onClick={onWaitlistClick} />
-          <KpiCard label="Open Rental" value={openRentalCount} accent size="lg" onClick={onOpenRentalClick} />
-          <KpiCard label="Breakdown" value={breakdownCount} danger size="lg" onClick={onBreakdownClick} />
-          {isSaving && <span className="self-center text-xs text-[var(--color-neutral-500)] animate-pulse">Saving…</span>}
-        </div>
-      </div>
-    </>
+      {isSaving && <p role="status" className="text-xs text-neutral-500">Saving…</p>}
+    </section>
   );
 }

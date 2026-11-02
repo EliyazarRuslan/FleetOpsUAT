@@ -174,7 +174,7 @@ export default function VouchersPage() {
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="signature-stats grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard label="Issued today" value={stats.issuedToday} tone="info" />
         <StatCard label="Sent" value={stats.sent} tone="info" />
         <StatCard label="Redeemed" value={stats.redeemed} tone="ready" />

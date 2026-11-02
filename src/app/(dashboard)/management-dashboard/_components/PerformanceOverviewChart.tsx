@@ -1,10 +1,13 @@
 'use client';
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the primary above-the-fold content of this band; lazy loading would only add a skeleton flash
-import { Bar, CartesianGrid, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, CartesianGrid, ComposedChart, LabelList, Legend, Line, Tooltip, XAxis, YAxis } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import { CAT_PALETTE, CHART } from '@/components/charts';
 import type { JobsBucket } from '@/lib/managementDashboard/types';
 import { overviewAria, overviewRows } from '../_lib/dailyJobs.helpers';
+import { CspSpan } from '@/components/security/Csp';
+
 
 // Category colour is load-bearing across the whole dashboard: Detailing blue,
 // Recovery burnt orange, same slots everywhere (see chart-tokens CAT_PALETTE).
@@ -37,7 +40,7 @@ function OverviewTooltip({ active, payload, label }: { active?: boolean; payload
         {payload.map((entry) => (
           <li key={String(entry.dataKey)} className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-1.5 text-neutral-500">
-              <span className="size-2 rounded-full" style={{ background: entry.color }} aria-hidden />
+              <CspSpan className="size-2 rounded-full" style={{ background: entry.color }} aria-hidden />
               {entry.name}
             </span>
             <span className="font-semibold tabular-nums text-charcoal">

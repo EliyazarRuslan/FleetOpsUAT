@@ -11,6 +11,8 @@ import {
   restoreSlotCapacities,
   writeSlotCapacity,
 } from '../_lib/useSlotCapacities';
+import { CspDialog } from '@/components/security/Csp';
+
 
 const MIN_CAPACITY = 1;
 const MAX_CAPACITY = 30;
@@ -85,7 +87,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
     };
   }, [open]);
 
-  if (max == null || !canManage) return <CapacityBar count={count} max={max} />;
+  if (max == null || !canManage) return <CapacityBar count={count} max={max} compact />;
 
   const save = async () => {
     if (draft === max) { setOpen(false); return; }
@@ -127,7 +129,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
         aria-label={`${slotLabel} capacity ${count} of ${max} — change capacity`}
         className="interactive flex items-center gap-2 rounded-md px-1.5 py-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60"
       >
-        <CapacityBar count={count} max={max} />
+        <CapacityBar count={count} max={max} compact />
         <svg className="size-3.5 shrink-0 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
         </svg>
@@ -138,7 +140,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
         // keeps the trigger's context; portaled to <body> with a clamped fixed
         // position because the slot header clips overflow. Escape +
         // outside-click + focus-return are handled above.
-        <dialog
+        <CspDialog
           ref={popRef}
           open
           aria-label={`${slotLabel} capacity`}
@@ -190,7 +192,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
             </button>
           </div>
           <p className="mt-2 text-2xs text-neutral-400">Allowed {MIN_CAPACITY}–{MAX_CAPACITY}. Applies to every day&apos;s board.</p>
-        </dialog>,
+        </CspDialog>,
         document.body,
       )}
     </div>

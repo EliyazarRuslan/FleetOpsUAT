@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 
 interface SignatureCanvasProps {

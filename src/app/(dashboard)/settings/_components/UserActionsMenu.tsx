@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { CspDiv } from '@/components/security/Csp';
+
 
 interface UserActionsMenuProps {
   /** Opens the Edit dialog — rendered as the primary, always-visible button. */
@@ -129,7 +131,7 @@ export default function UserActionsMenu({
         </button>
 
         {open && mounted && pos && createPortal(
-          <div
+          <CspDiv
             ref={menuRef}
             role="menu"
             aria-label={ariaLabel}
@@ -166,7 +168,7 @@ export default function UserActionsMenu({
             >
               {changeStatusLabel}
             </button>
-          </div>,
+          </CspDiv>,
           document.body,
         )}
       </div>

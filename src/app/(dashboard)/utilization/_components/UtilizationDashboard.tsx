@@ -84,7 +84,7 @@ export default function UtilizationDashboard() {
       />
 
       {/* KPI row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="signature-stats grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatTile label="Eligible Fleet" value={t.total} sub="MX universe · excl. PDI / SOLD / DECOM" />
         <StatTile label="MX Hired Out" value={t.mxHired} sub={`${t.mxRate}% — active CA agreements`} />
         <StatTile

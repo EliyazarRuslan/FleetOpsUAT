@@ -65,7 +65,7 @@ import { POST } from './route';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function photoFile(name = 'p.jpg'): File {
-  return new File([new Uint8Array([1, 2, 3, 4])], name, { type: 'image/jpeg' });
+  return new File([Buffer.from('/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKpAB//Z', 'base64')], name, { type: 'image/jpeg' });
 }
 
 function upload(fields: Record<string, string>, file: File = photoFile()): NextRequest {
@@ -318,5 +318,20 @@ describe('POST /api/mobile/photos — dashboard reading photo', () => {
   it('does not touch readings for an ordinary photo', async () => {
     await POST(upload({ jobId: 'job-1' }));
     expect(m.attachReadingPhoto).not.toHaveBeenCalled();
+  });
+});
+
+describe('VAPT upload content validation', () => {
+  it.each(['<html><script>alert(1)</script></html>', '<svg onload="alert(1)"/>'])('rejects markup disguised as an image: %s', async (body) => {
+    const res = await POST(upload({}, new File([body], 'fake.png', { type: 'image/png' })));
+    expect(res.status).toBe(415);
+    expect(m.putUpload).not.toHaveBeenCalled();
+    expect(m.photoCreate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a corrupt JPEG with a plausible signature', async () => {
+    const res = await POST(upload({}, new File([new Uint8Array([255,216,255,224,0,16,74,70,73,70])], 'fake.jpg', { type: 'image/jpeg' })));
+    expect(res.status).toBe(415);
+    expect(m.putUpload).not.toHaveBeenCalled();
   });
 });

@@ -69,7 +69,7 @@ export default function TimelineSection({ t }: { t: ClaimTimeline }) {
             <li key={it.title} className="relative flex items-start gap-3 pb-3 last:pb-0">
               <div className="relative flex flex-col items-center">
                 <span className={`mt-1 size-2.5 shrink-0 rounded-full ${dotCls}`} />
-                {!isLast && <span className="mt-1 flex-1 w-px bg-neutral-200" style={{ minHeight: 16 }} />}
+                {!isLast && <span className="mt-1 flex-1 w-px bg-neutral-200 csp-static-e8441cfc61bd"  />}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-neutral-800">{it.title}</p>

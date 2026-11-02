@@ -90,8 +90,8 @@ export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="tab-rail-scroll flex gap-1.5 snap-x snap-mandatory px-3 py-2 scrollbar-none"
-          style={{ WebkitOverflowScrolling: 'touch' }}
+          className="tab-rail-scroll flex gap-1.5 snap-x snap-mandatory px-3 py-2 scrollbar-none csp-static-5e99ed76591e"
+
         >
           {items.map((item) => {
             const isActive = activeId === item.id;

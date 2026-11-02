@@ -131,7 +131,7 @@ export default function ClaimsTab() {
   return (
     <div className="space-y-5">
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="signature-stats grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
           title="Submitted"
           value={stats.submitted}

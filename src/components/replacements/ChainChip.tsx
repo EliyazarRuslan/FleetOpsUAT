@@ -3,6 +3,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { chainChipLabel, type ChainHop, type ChainSummary } from '@/lib/replacementChain';
+import { CspDialog } from '@/components/security/Csp';
+
 
 /** Popover box, in px — used to clamp it inside the viewport. */
 const POPOVER_W = 300;
@@ -122,7 +124,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
         // row keeps its context; portaled to <body> with a clamped fixed
         // position because table cells clip overflow. Escape + outside-click +
         // focus-return are handled above.
-        <dialog
+        <CspDialog
           ref={popRef}
           open
           aria-label={`Cover history for ${root}`}
@@ -153,7 +155,7 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
           </p>
 
           <HopReasons hops={hops} />
-        </dialog>,
+        </CspDialog>,
         document.body,
       )}
     </span>

@@ -2,9 +2,12 @@
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is primary chart content; lazy loading would just delay above-the-fold render with a skeleton flash
 import {
-  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend,
+  LineChart, Line, XAxis, YAxis, Tooltip, Legend,
 } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import { CHART } from '@/components/charts/chart-tokens';
+import { CspDiv } from '@/components/security/Csp';
+
 
 export interface TrendPoint {
   date: string;
@@ -18,7 +21,7 @@ export interface TrendPoint {
  */
 export default function UtilizationTrend({ points, height = 240 }: { points: TrendPoint[]; height?: number }) {
   if (points.length === 0) {
-    return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No snapshots yet</div>;
+    return <CspDiv className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No snapshots yet</CspDiv>;
   }
 
   return (

@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
@@ -61,11 +62,11 @@ const reportSchema = z.object({
   detailNo: z.string().max(100).optional(),
   vehicleNumber: z.string().max(50).optional(),
   vehicleModel: z.string().max(255).optional(),
-  addressOfDetail: z.string().max(500).optional(),
+  addressOfDetail: plainText(500).optional(),
   // Single value ("Servicing") or CSV of multiple job types
   // ("Servicing,Detail Only") — stored as-is in purpose_of_detail.
   purposeOfDetail: z.string().max(255).optional(),
-  jobPic: z.string().max(255).optional(),
+  jobPic: plainText(255).optional(),
   replacementVehicle: z.string().max(50).optional(),
   replacementVehicleModel: z.string().max(255).optional(),
 

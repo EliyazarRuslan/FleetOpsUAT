@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
@@ -41,8 +42,8 @@ const saveSchema = z.object({
   detailNo: optStr(100),
   vehicleNumber: optStr(50),
   vehicleModel: optStr(100),
-  addressOfDetail: optStr(500),
-  jobPic: optStr(100),
+  addressOfDetail: plainText(500).optional(),
+  jobPic: plainText(100).optional(),
   replacementVehicle: optStr(50),
   replacementVehicleModel: optStr(100),
   startTime: optStr(20),

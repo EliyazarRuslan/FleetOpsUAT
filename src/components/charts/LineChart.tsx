@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { CHART, CHART_LAYOUT, CHART_TEXT_MIN } from './chart-tokens';
+import { CspDiv, CspSvg } from '@/components/security/Csp';
+
 
 // Static grid fractions — hoisted so they aren't reallocated every render.
 const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
@@ -69,7 +71,7 @@ export default function LineChart({
   const { H, PAD_R, PAD_T, PAD_B } = CHART_LAYOUT;
   const W = viewWidth ?? CHART_LAYOUT.W;
   const [hover, setHover] = useState<number | null>(null);
-  if (points.length === 0) return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</div>;
+  if (points.length === 0) return <CspDiv className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</CspDiv>;
 
   // Tooltip reads through valueFormat when given, else the original
   // "<count> <suffix>" form. Ticks fall back to a rounded integer.
@@ -103,7 +105,7 @@ export default function LineChart({
   const lineAriaLabel = `${label}, total ${totalCount}, peak ${peak} on ${peakDay}`;
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className={fill ? 'h-auto w-full' : 'w-full'} style={fill ? undefined : { height }} role="img" aria-label={lineAriaLabel}>
+    <CspSvg viewBox={`0 0 ${W} ${H}`} className={fill ? 'h-auto w-full' : 'w-full'} style={fill ? undefined : { height }} role="img" aria-label={lineAriaLabel}>
       {/* Horizontal grid */}
       {gridLines.map((g, gi) => (
         <g key={g}>
@@ -119,7 +121,7 @@ export default function LineChart({
       {points.map((p, i) => (
         <circle key={p.date} cx={x(i)} cy={y(p.count)} r={hover === i ? 4 : 2.5} fill={color}
           onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
-          style={{ cursor: 'pointer', transition: 'r .12s' }} />
+          className="csp-static-e3c140ab6751" />
       ))}
       {/* X labels */}
       {xTicks.map((tickIdx) => (
@@ -150,6 +152,6 @@ export default function LineChart({
           </g>
         );
       })()}
-    </svg>
+    </CspSvg>
   );
 }

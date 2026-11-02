@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import Spinner from './spinner';
 import { bindViewportClose } from './listboxMenu';
+import { CspUl } from '@/components/security/Csp';
+
 
 interface MenuOption {
   value: string;
@@ -153,7 +155,7 @@ export default function StatusMenu({
 
       {open && mounted && pos && createPortal(
         // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; full keyboard support on trigger + options, no native drop-in element
-        <ul
+        <CspUl
           ref={menuRef}
           role="listbox"
           aria-label={ariaLabel ?? 'Status options'}
@@ -203,7 +205,7 @@ export default function StatusMenu({
               </li>
             );
           })}
-        </ul>,
+        </CspUl>,
         document.body,
       )}
     </div>

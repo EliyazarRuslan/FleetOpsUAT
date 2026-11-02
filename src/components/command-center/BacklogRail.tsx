@@ -261,7 +261,7 @@ function CancelledSection({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-neutral-300 px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-lg border-b border-warm-border px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-lg' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
@@ -278,11 +278,11 @@ function CancelledSection({
       </button>
 
       {collapsed ? null : jobs.length === 0 ? (
-        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-xl border border-t-0 border-neutral-200 bg-white px-3">
+        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-lg border border-t-0 border-neutral-200 bg-white px-3">
           <p className="text-center text-xs italic text-neutral-400">No cancelled jobs in this window</p>
         </div>
       ) : (
-        <div id={panelId} className="rounded-b-xl border border-t-0 border-neutral-200 bg-neutral-50/40">
+        <div id={panelId} className="rounded-b-lg border border-t-0 border-neutral-200 bg-neutral-50/40">
           <ul className="divide-y divide-neutral-100">
             {visible.map((j) => (
               <CancelledJobRow
@@ -490,7 +490,7 @@ function WaitListSection({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-lg border-b border-warm-border px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-lg' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
@@ -511,7 +511,7 @@ function WaitListSection({
       {!collapsed && (
         <div
           id={panelId}
-          className="rounded-b-xl border border-t-0 border-neutral-200 bg-white"
+          className="rounded-b-lg border border-t-0 border-neutral-200 bg-white"
         >
           {/* Controls */}
           {jobs.length > 0 && (
@@ -816,7 +816,7 @@ function BacklogSection({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-lg border-b border-warm-border px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-lg' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
@@ -833,11 +833,11 @@ function BacklogSection({
       </button>
 
       {collapsed ? null : jobs.length === 0 ? (
-        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-xl border border-t-0 border-neutral-200 bg-white px-3">
+        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-lg border border-t-0 border-neutral-200 bg-white px-3">
           <p className="text-center text-xs italic text-neutral-400">{empty}</p>
         </div>
       ) : (
-        <div id={panelId} className="rounded-b-xl border border-t-0 border-neutral-200 bg-white">
+        <div id={panelId} className="rounded-b-lg border border-t-0 border-neutral-200 bg-white">
           <ul className="divide-y divide-neutral-100">
             {rows.map((j) => (
               <BacklogRow

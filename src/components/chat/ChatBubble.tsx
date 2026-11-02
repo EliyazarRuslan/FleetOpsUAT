@@ -126,11 +126,8 @@ export default function ChatBubble() {
         onClick={toggleOpen}
         aria-label={open ? 'Close assistant' : 'Open assistant'}
         aria-expanded={open}
-        style={{
-          bottom: 'max(1rem, env(safe-area-inset-bottom))',
-          right: 'max(1rem, env(safe-area-inset-right))',
-        }}
-        className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2"
+
+        className="fixed z-[1100] flex size-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2 csp-static-af8156a863c4"
       >
         {open ? (
           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -149,8 +146,8 @@ export default function ChatBubble() {
           // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- non-modal floating assistant panel: no backdrop, does not inert or block the page (coordinated via OverlayProvider) and stays interactive behind it; native <dialog> showModal() would trap focus and make the app inert, changing behavior
           role="dialog"
           aria-label="FleetOps assistant"
-          className="fixed inset-x-0 bottom-0 z-[1100] flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+          className="fixed inset-x-0 bottom-0 z-[1100] flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl csp-static-67e87a56d698"
+
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50 px-4 py-3">
@@ -247,8 +244,8 @@ export default function ChatBubble() {
                 rows={1}
                 disabled={isSending}
                 maxLength={4000}
-                className="flex-1 resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/10 disabled:opacity-60"
-                style={{ maxHeight: '120px' }}
+                className="flex-1 resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/10 disabled:opacity-60 csp-static-8209f7e50296"
+
               />
               <button
                 type="button"

@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { cn as cspCn } from '@/lib/utils';
+
 
 /** Shared shell for the amber, attention, and synced bars. */
 export const BANNER_CLS =
@@ -24,13 +26,13 @@ export function AmberBar({ label, pending, online, busy, onRetry }: AmberBarProp
     <div
       role="status"
       aria-live="polite"
-      className={BANNER_CLS}
-      style={{ background: 'var(--color-primary-100)', color: 'var(--color-warning)' }}
+      className={cspCn(BANNER_CLS, 'csp-static-5dd1ce77f857')}
+
     >
       <span
         aria-hidden
-        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ background: 'var(--color-warning)' }}
+        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full csp-static-aa7dc8fd972d"
+
       />
       {pending > 0 ? (
         <Link href="/m/sync" aria-label="Open sync screen" className="underline underline-offset-2">
@@ -73,8 +75,8 @@ export function AttentionBar({ failed }: AttentionBarProps) {
     <div
       role="status"
       aria-live="polite"
-      className={cn(BANNER_CLS, 'border-b border-[var(--color-warm-border)] text-neutral-700')}
-      style={{ background: 'var(--color-surface)' }}
+      className={cspCn(cn(BANNER_CLS, 'border-b border-[var(--color-warm-border)] text-neutral-700'), 'csp-static-ff8632418916')}
+
     >
       <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-400" />
       <Link href="/m/sync" aria-label="Open sync screen" className="underline underline-offset-2">
@@ -98,13 +100,13 @@ export function SyncedBar() {
     <div
       role="status"
       aria-live="polite"
-      className={BANNER_CLS}
-      style={{ background: 'var(--status-success-bg)', color: 'var(--color-success)' }}
+      className={cspCn(BANNER_CLS, 'csp-static-db8ee4fbb46b')}
+
     >
       <span
         aria-hidden
-        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ background: 'var(--color-success)' }}
+        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full csp-static-c4f3e51ffd0e"
+
       />
       Synced
     </div>

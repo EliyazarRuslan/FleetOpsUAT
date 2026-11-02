@@ -529,7 +529,7 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
             <li key={step.key} className="relative flex items-start gap-3">
               <div className="relative flex flex-col items-center">
                 <span className={`mt-1 size-2.5 shrink-0 rounded-full ${dotCls}`} aria-hidden />
-                {!isLast && <span className="mt-1 w-px flex-1 bg-neutral-200" style={{ minHeight: 18 }} aria-hidden />}
+                {!isLast && <span className="mt-1 w-px flex-1 bg-neutral-200 csp-static-67866c9f632b"  aria-hidden />}
               </div>
               <div className="min-w-0 flex-1 pb-1">
                 <p className={`text-sm font-semibold ${reached ? 'text-neutral-800' : 'text-neutral-400'}`}>{step.label}</p>

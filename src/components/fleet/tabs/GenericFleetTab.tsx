@@ -15,6 +15,8 @@ import { useDebounced } from '@/hooks/useDebounced';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
+import { CspTd } from '@/components/security/Csp';
+
 
 export interface CreateFieldDef {
   key: string;
@@ -536,7 +538,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
 
                   const text = col.format ? col.format(raw) : String(raw ?? '—');
                   return (
-                    <td
+                    <CspTd
                       key={j}
                       className={`px-3 py-2.5 ${j === 0 ? 'font-bold text-charcoal' : 'text-neutral-600'} ${col.maxWidth ? 'truncate' : ''}`}
                       style={col.maxWidth ? { maxWidth: col.maxWidth } : undefined}
@@ -548,7 +550,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
                       ) : (
                         text
                       )}
-                    </td>
+                    </CspTd>
                   );
                 })}
               </tr>

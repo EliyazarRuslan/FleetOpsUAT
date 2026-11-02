@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { CHART } from './chart-tokens';
+import { CspDiv } from '@/components/security/Csp';
+
 
 export interface BarListProps {
   items: { label: string; count: number }[];
@@ -41,7 +43,7 @@ export default function BarList({ items, colorFn, valueFormat }: BarListProps) {
               </dd>
             </dl>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-100">
-              <div
+              <CspDiv
                 className="h-2 w-full origin-left rounded-full transition-[transform,opacity]"
                 style={{
                   transform: `scaleX(${item.count / max})`,

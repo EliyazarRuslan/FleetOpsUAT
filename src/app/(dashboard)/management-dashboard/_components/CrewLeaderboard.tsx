@@ -7,6 +7,8 @@ import { dec1, int } from '../_lib/format';
 import PctBar from './PctBar';
 import RankChip from './RankChip';
 import SegmentedControl from './SegmentedControl';
+import { CspSpan } from '@/components/security/Csp';
+
 
 type SortKey = 'completed' | 'completionPct';
 
@@ -24,8 +26,8 @@ function SplitBar({ detailing, recovery }: { detailing: number; recovery: number
   return (
     <span className="flex items-center justify-end gap-2" title={`${detailing} detailing · ${recovery} recovery`}>
       <span className="flex h-1.5 w-16 overflow-hidden rounded-sm" aria-hidden>
-        <span style={{ width: `${(detailing / total) * 100}%`, background: CAT_PALETTE[1] }} />
-        <span style={{ width: `${(recovery / total) * 100}%`, background: CAT_PALETTE[0] }} />
+        <CspSpan style={{ width: `${(detailing / total) * 100}%`, background: CAT_PALETTE[1] }} />
+        <CspSpan style={{ width: `${(recovery / total) * 100}%`, background: CAT_PALETTE[0] }} />
       </span>
       <span className="w-14 text-right text-3xs tabular-nums text-neutral-500">{int(detailing)} / {int(recovery)}</span>
     </span>

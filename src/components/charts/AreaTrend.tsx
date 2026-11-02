@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { CHART, CHART_LAYOUT, CHART_TEXT_MIN } from './chart-tokens';
+import { CspDiv, CspSpan, CspSvg } from '@/components/security/Csp';
+
 
 // Static grid fractions — hoisted so they aren't reallocated every render.
 const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
@@ -66,7 +68,7 @@ export default function AreaTrend({
   const readTick = (value: number) => (axisFormat ? axisFormat(value) : String(Math.round(value)));
 
   if (series.length === 0 || keys.length === 0) {
-    return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</div>;
+    return <CspDiv className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</CspDiv>;
   }
 
   // Stacked total per datum drives the Y scale.
@@ -122,7 +124,7 @@ export default function AreaTrend({
 
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className={fill ? 'h-auto w-full' : 'w-full'} style={fill ? undefined : { height }} role="img" aria-label={ariaLabel}>
+      <CspSvg viewBox={`0 0 ${W} ${H}`} className={fill ? 'h-auto w-full' : 'w-full'} style={fill ? undefined : { height }} role="img" aria-label={ariaLabel}>
         {/* Horizontal grid */}
         {gridLines.map((g, gi) => (
           <g key={g}>
@@ -151,18 +153,18 @@ export default function AreaTrend({
         {series.map((s, i) => (
           <rect key={`hit-${s.date}`} x={x(i) - innerW / Math.max(series.length, 1) / 2} y={PAD_T}
             width={innerW / Math.max(series.length, 1)} height={innerH} fill="transparent"
-            onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} style={{ cursor: 'pointer' }} />
+            onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} className="csp-static-9463ff4798ce" />
         ))}
         {hover !== null && (
           <line x1={x(hover)} x2={x(hover)} y1={PAD_T} y2={PAD_T + innerH} stroke={CHART.charcoal} strokeWidth={1} strokeDasharray="2 2" opacity={0.3} />
         )}
-      </svg>
+      </CspSvg>
 
       {/* Legend */}
       <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1" role="list">
         {keys.map((k) => (
           <li key={k.key} className="flex items-center gap-1.5 text-xs text-neutral-500">
-            <span className="inline-block size-2.5 rounded-sm" style={{ background: k.color }} />
+            <CspSpan className="inline-block size-2.5 rounded-sm" style={{ background: k.color }} />
             <span className="font-medium text-charcoal">{k.label}</span>
             {hover !== null && <span className="tabular-nums text-neutral-400">{readValue(series[hover].values[k.key] ?? 0)}</span>}
           </li>

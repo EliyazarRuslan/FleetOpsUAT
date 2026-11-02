@@ -3,13 +3,15 @@
 The visual + interaction standard for FleetOps. Binding for designers, developers, and AI
 agents. Source of truth for tokens: `src/app/globals.css`. Reject template UI; build with intent.
 
-_Last updated: 2026-09-11_
+_Last updated: 2026-10-23_
 
 ## 1. Design Direction
 
-Warm, operational, "control-room" feel — **gold-on-charcoal over a cream canvas**, not the
-generic gray-on-white SaaS dashboard. Dense data surfaces (tables, slot boards, dashboards) stay
-legible through scale contrast, warm borders, and a single decisive accent (gold).
+Full-width operations workspace: charcoal sidebar, light utility header and a warm cream
+canvas. Give operational tables the full content width. Use one white work surface with
+quiet time-slot groups, a light editorial summary band and compact lane shortcuts. Gold
+marks primary actions and active views. Integrate attention filters above the jobs instead
+of reserving a right-hand column.
 
 ## 2. Color Tokens
 
@@ -57,8 +59,9 @@ Five tiers, no free-floating sizes. Dense surfaces get two sanctioned tiers belo
 `text-2xs` (11px — badge text, eyebrow captions) and `text-3xs` (10px — chips, table
 micro-labels; the absolute floor). Letter-spacing utilities from tokens:
 `--tracking-eyebrow` (`0.25em`, eyebrow tags/brand), `--tracking-label` (`0.08em`, form labels /
-table headers). Authenticated operational headings use the existing sans font; the display
-font is retained for brand marks, not page or queue titles. Body uses the existing sans. Minimum chart text is
+table headers). Desktop and mobile web use self-hosted Inter Tight for headings, body and
+controls; the display-font alias also resolves to Inter Tight. JetBrains Mono remains for
+technical readouts. Minimum chart text is
 clamped (`CHART_TEXT_MIN`). Don't introduce `text-[13px]`-style one-offs — every size goes
 through a `--text-*` token.
 
@@ -80,9 +83,9 @@ class for consistent hover/focus/active + `focus-visible` ring. Disabled = `opac
 card radius is `rounded-lg` (canonical) — `rounded-2xl` is a legacy alias of the same 1rem;
 prefer `rounded-lg` in new code. `rounded-xl` maps to 24px and is reserved for hero surfaces,
 never ordinary panels. Bare `rounded` (4px) is off the 8/12/16/24 ladder — banned in new code;
-use `rounded-sm`. Prefer the `.card` class itself over hand-rolling these properties. Dark header bands
-use `bg-[var(--color-band-bg)]` with a gold bottom accent (`border-b-[3px]`) and an eyebrow label
-(`tracking-eyebrow`, gold) above an `h2` title. Command Center slot panels follow this exactly.
+use `rounded-sm`. Prefer the `.card` class itself over hand-rolling these properties. Section headers
+use white surfaces, charcoal titles and warm dividers. Reserve charcoal for the sidebar, with a small gold marker for active views. Planner
+controls stay light.
 
 Elevation: exactly three shadow tokens — `--shadow-card` (resting surface, what `.card` uses),
 `--shadow-raised` (hover / popover), `--shadow-overlay` (modals, drawers). No bespoke
@@ -101,21 +104,22 @@ surfaces retain their defaults. Do not move these overrides onto `:root` or `bod
 navigation drawer is a body-level portal and explicitly opts into both `.dashboard-theme` and
 `.dashboard-shell`. Account menus and form/listbox portals remain light.
 
-Sidebar and application header are charcoal with pale navigation text, quiet charcoal-light
-hover fills, a small gold active marker, and visible gold keyboard focus. Page titles stay on
+The sidebar is charcoal with pale navigation text, quiet charcoal-light hover fills and
+a small gold active marker. The application header is white, with charcoal text, neutral
+utility controls and a light account menu. Keep focus visible against each surface. Page titles stay on
 the cream canvas. Existing primary section/group headings may opt into `.control-room-band`:
-charcoal, white title, neutral-300 supporting text, and a 3px gold bottom accent. Do not invent
+white, charcoal title, neutral-500 supporting text, and a warm bottom divider. Do not invent
 extra section labels or darken every nested card.
 
 Within the dashboard, `--gbcr-table-header-*` resolves to muted background, neutral-600 text
-and warm borders, including sticky columns. `--color-band-*` resolves to charcoal, white and
-neutral-300. Cards remain white, 16px, with neutral hover and the existing elevation tokens.
+and warm borders, including sticky columns. `--color-band-*` resolves to white, charcoal and
+neutral-500. Cards remain white, 16px, with neutral hover and the existing elevation tokens.
 Shared Button/Input/Select/TablePager styling uses scoped presentation hooks: 12px controls,
 neutral secondary hover, and mobile pager touch targets. Other consumers retain their defaults.
 
 ## 8. Detail / Form Pages
 
-Gold-accented header band, sectioned body, `Field` label wrapper for inputs. Don't add fields
+Quiet header, sectioned body, `Field` label wrapper for inputs. Don't add fields
 just because the DB has the column. Inputs need a programmatic label (`Field` visual label +
 `aria-label` where not associated).
 
@@ -154,3 +158,38 @@ Inline SVG (stroke icons, `strokeWidth` 2–2.5) sized with `size-*`. `leaflet` 
 8. No form field added just because a DB column exists.
 9. No control without a programmatic label (`aria-label` / associated `<label>`).
 10. No new font sizes outside the tokenized tiers (`text-3xs` … `text-2xl`).
+
+### Command Center layout and scrolling
+
+The app shell stays fixed while main content scrolls. The jobs use a single full-width
+white surface; no attention rail, reserved right column or independent alert scrolling.
+Attention filters appear inline above search and jobs from 768px upward, with an initially
+collapsed native disclosure on narrower screens. Both use the same existing toggle and
+clear callbacks. Hide the strip when there are no items. Counts represent attention
+categories and can overlap on one job. Lane shortcuts scroll to existing sections;
+they are not new filtering tabs. Preserve every existing capacity edit permission and
+full/over-capacity warning when using compact text-only readouts.
+
+### Editorial summaries across FleetOps
+
+The approved summary treatment is one white surface, fine warm dividers, charcoal
+figures and almost no elevation. The lead figure is slightly larger than the
+supporting metrics. Labels sit above values and useful context below them. A short
+gold rule marks the leading metric; selected filters keep a restrained gold accent.
+Decorative summary icons are omitted. Critical counts and status dots use their
+readable semantic foreground tokens on white. StatusBadge keeps its semantic tones.
+
+Explicit `signature-stats`, `signature-stat`, `signature-label`, `signature-value`
+and `signature-detail` hooks cover shared and bespoke desktop metrics. Scoped
+`--text-summary-lead` and `--text-summary-value` tokens express the hierarchy.
+Interactive metrics retain native buttons/links, pressed states, visible focus
+and their original callbacks. All shared overrides require `.dashboard-theme`.
+
+Command Center uses the same light treatment with a quiet Daily operations caption
+and a thin native completion bar. Completion remains completed/total with a
+zero-total guard. Total jobs keeps its existing jump action. On narrow dashboard
+screens completion wraps below total and CCEs. CCR `/m` is unchanged.
+
+Page headers retain the warm divider and gold eyebrow marker. Tables, charts, forms,
+detail panels and menus stay light. Do not infer summary roles from arbitrary
+grid selectors or introduce decorative trends and invented data.

@@ -51,7 +51,7 @@ const TONE_CLASSES: Record<string, string> = {
 function TrendLine({ trend }: { trend: Trend }) {
   const positive = trend.value >= 0;
   return (
-    <dd className={cn('mt-2 text-sm font-semibold', positive ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]')}>
+    <dd data-direction={positive ? 'up' : 'down'} className={cn('signature-trend mt-2 text-sm font-semibold', positive ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]')}>
       {positive ? '+' : ''}{trend.value}% {trend.label}
     </dd>
   );
@@ -69,12 +69,12 @@ function RichStatBody({ heading, displayValue, sub, trend, icon, pillClass }: Bo
   return (
     <dl className="contents">
       <div className="flex items-start justify-between gap-3">
-        <dt className="crm-caption leading-tight">
+        <dt className="signature-label crm-caption leading-tight">
           {heading}
         </dt>
         <div
           className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-lg',
+            'signature-icon flex size-9 shrink-0 items-center justify-center rounded-lg',
             pillClass,
           )}
           aria-hidden
@@ -84,10 +84,10 @@ function RichStatBody({ heading, displayValue, sub, trend, icon, pillClass }: Bo
           </svg>
         </div>
       </div>
-      <dd className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-charcoal">
+      <dd className="signature-value mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-charcoal">
         {displayValue}
       </dd>
-      {sub && <dd className="mt-2 text-sm text-neutral-600">{sub}</dd>}
+      {sub && <dd className="signature-detail mt-2 text-sm text-neutral-600">{sub}</dd>}
       {trend && <TrendLine trend={trend} />}
     </dl>
   );
@@ -97,14 +97,14 @@ function RichStatBody({ heading, displayValue, sub, trend, icon, pillClass }: Bo
 function SimpleStatBody({ heading, displayValue, sub, trend }: BodyProps) {
   return (
     <dl className="contents">
-      <dt className="crm-caption">
+      <dt className="signature-label crm-caption">
         {heading}
       </dt>
-      <div className="mt-2 flex items-end justify-between gap-2">
-        <dd className="text-3xl font-bold tracking-tight tabular-nums text-charcoal">
+      <div className="signature-reading mt-2 flex items-end justify-between gap-2">
+        <dd className="signature-value text-3xl font-bold tracking-tight tabular-nums text-charcoal">
           {displayValue}
         </dd>
-        {sub && <dd className="text-right text-xs leading-tight text-neutral-500">{sub}</dd>}
+        {sub && <dd className="signature-detail text-right text-xs leading-tight text-neutral-500">{sub}</dd>}
       </div>
       {trend && <TrendLine trend={trend} />}
     </dl>
@@ -115,20 +115,22 @@ function SimpleStatBody({ heading, displayValue, sub, trend }: BodyProps) {
 function StatShell({
   shellClass,
   heading,
+  tone,
   onClick,
   children,
 }: {
   shellClass: string;
   heading: string;
+  tone: string;
   onClick?: () => void;
   children: React.ReactNode;
 }) {
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} aria-label={heading}>
+    <button type="button" onClick={onClick} className={cn(shellClass, 'interactive w-full text-left')} data-tone={tone} aria-label={heading}>
       {children}
     </button>
   ) : (
-    <div className={shellClass}>{children}</div>
+    <div className={shellClass} data-tone={tone}>{children}</div>
   );
 }
 
@@ -151,7 +153,7 @@ export default function StatCard({
   // Canonical GBCR card shell: rounded-2xl + #E8E0D8 border + white bg + p-5.
   // Uses the `.crm-card` helper from globals.css as single source of truth.
   const shellClass = cn(
-    'crm-card transition-colors',
+    'crm-card signature-stat transition-colors',
     TONE_CLASSES[tone],
     onClick && 'cursor-pointer hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
   );
@@ -159,7 +161,7 @@ export default function StatCard({
   const displayValue = typeof value === 'number' ? value.toLocaleString() : value;
 
   return (
-    <StatShell shellClass={shellClass} heading={heading} onClick={onClick}>
+    <StatShell shellClass={shellClass} heading={heading} tone={tone === 'neutral' ? color ?? tone : tone} onClick={onClick}>
       {icon && color ? (
         <RichStatBody heading={heading} displayValue={displayValue} sub={sub} trend={trend} icon={icon} pillClass={pillClass} />
       ) : (

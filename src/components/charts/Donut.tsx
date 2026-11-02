@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { CHART, CHART_TEXT_MIN, statusColor } from './chart-tokens';
+import { CspSpan } from '@/components/security/Csp';
+
 
 export interface DonutProps {
   items: { label: string; count: number }[];
@@ -58,7 +60,7 @@ export default function Donut({
         {arcs.map((a, i) => (
           <path key={a.label} d={a.d} fill={a.color} opacity={hover === null || hover === i ? 1 : 0.35}
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
-            style={{ cursor: 'pointer', transition: 'opacity .15s' }} />
+            className="csp-static-6a196ce9b300" />
         ))}
         {/* Center label */}
         <text x={CX} y={CY - 4} fontSize={22} fontWeight={700} textAnchor="middle" fill={CHART.charcoal}>
@@ -74,7 +76,7 @@ export default function Donut({
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
             className={`flex items-center justify-between gap-2 rounded px-2 py-1 cursor-default transition-colors ${hover === i ? 'bg-neutral-100' : ''}`}>
             <span className="flex items-center gap-2 min-w-0">
-              <span className="size-2.5 rounded-full shrink-0" style={{ background: a.color }} />
+              <CspSpan className="size-2.5 rounded-full shrink-0" style={{ background: a.color }} />
               <span className="truncate font-medium text-charcoal">{a.label.replace(/_/g, ' ')}</span>
             </span>
             <span className="shrink-0 text-neutral-500 tabular-nums">{readValue(a.count)} <span className="text-neutral-300">· {a.pct}%</span></span>

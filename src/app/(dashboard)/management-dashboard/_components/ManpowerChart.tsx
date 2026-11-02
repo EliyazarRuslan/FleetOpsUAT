@@ -1,7 +1,8 @@
 'use client';
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the primary above-the-fold content of this band
-import { Bar, CartesianGrid, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, CartesianGrid, ComposedChart, LabelList, Legend, Line, Tooltip, XAxis, YAxis } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import { CHART } from '@/components/charts';
 import type { ManpowerPoint } from '@/lib/managementDashboard/types';
 

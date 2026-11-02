@@ -21,10 +21,10 @@ interface PageHeaderProps {
  */
 export default function PageHeader({ eyebrow, title, description, actions, className }: PageHeaderProps) {
   return (
-    <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
+    <div className={cn('signature-page-header flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div className="min-w-0">
         {eyebrow && (
-          <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
+          <p className="signature-eyebrow text-2xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
             {eyebrow}
           </p>
         )}

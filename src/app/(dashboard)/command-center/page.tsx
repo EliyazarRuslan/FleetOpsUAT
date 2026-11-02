@@ -21,7 +21,7 @@ import { useDateDeepLink } from './_lib/useDateDeepLink';
 import { useDetailingBoard } from './_lib/useDetailingBoard';
 import { useBoardSideData } from './_lib/useBoardSideData';
 import { useSearchAutoExpand } from './_lib/useSearchAutoExpand';
-import PlannerHeader from './_components/PlannerHeader';
+import PlannerHeader, { PlannerFilters } from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
 import RosterTodayButton from '@/components/command-center/RosterTodayButton';
@@ -238,20 +238,11 @@ function CommandCenterPageInner() {
   };
 
   return (
-    <div className="page-container-fluid space-y-3 animate-fade-in">
-      {/* Planner header merged flush under the app top bar (negative top
-          margin swallows the dashboard main's padding — must stay the FIRST
-          in-flow child). SaveBar is a fixed pill, SlaBreachBanner renders
-          below the header when active. Scrolls with the page. */}
-      <div className="-mt-4 sm:-mt-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 space-y-3">
+    <div className="page-container-fluid space-y-4 animate-fade-in">
+      <div className="space-y-4">
         <PlannerHeader
           date={date}
           setDate={setDate}
-          pics={pics}
-          picFilter={picFilter}
-          setPicFilter={setPicFilter}
-          view={view}
-          setView={setViewPersist}
           onAddJob={() => openCreateModal(undefined)}
           canCreate={canCreate}
         />
@@ -277,14 +268,7 @@ function CommandCenterPageInner() {
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
 
-      {detail && (
-        <NeedsYouStrip
-          slots={detail.slots}
-          activeFilter={needsYouFilter}
-          onFilter={setNeedsYouFilter}
-        />
-      )}
-
+      <div className="planner-workspace card space-y-4">
       {/* ── SEARCH BAR + INLINE STATUS ── */}
       <SearchToolbar
         search={search}
@@ -294,7 +278,9 @@ function CommandCenterPageInner() {
         searchActive={searchActive}
         date={date}
         onGlobalHit={goToGlobalHit}
+        filters={<PlannerFilters pics={pics} picFilter={picFilter} setPicFilter={setPicFilter} view={view} setView={setViewPersist} />}
       />
+      {detail && <NeedsYouStrip slots={detail.slots} activeFilter={needsYouFilter} onFilter={setNeedsYouFilter} />}
 
       {/* ── CALENDAR VIEW — month at a glance; picking a day opens its board ── */}
       {view === 'calendar' && (
@@ -424,6 +410,8 @@ function CommandCenterPageInner() {
           </div>
         </>
       )}
+
+      </div>
 
       <ConfirmDialog
         open={reopenTarget !== null}

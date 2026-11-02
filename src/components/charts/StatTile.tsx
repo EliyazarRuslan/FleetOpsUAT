@@ -26,15 +26,15 @@ export default function StatTile({ label, value, sub, accent = 'charcoal', href 
   const inner = (
     <>
       <span className={`absolute inset-y-0 left-0 w-1 ${accentMap.bar}`} aria-hidden />
-      <p className="text-2xs font-semibold uppercase tracking-label text-neutral-500">{label}</p>
-      <p className={`mt-1 text-3xl font-bold leading-none ${accentMap.v} tabular-nums`}>{displayValue}</p>
-      {sub && <p className="mt-1.5 text-xs text-neutral-500">{sub}</p>}
+      <p className="signature-label text-2xs font-semibold uppercase tracking-label text-neutral-500">{label}</p>
+      <p className={`signature-value mt-1 text-3xl font-bold leading-none ${accentMap.v} tabular-nums`}>{displayValue}</p>
+      {sub && <p className="signature-detail mt-1.5 text-xs text-neutral-500">{sub}</p>}
     </>
   );
-  const base = 'relative overflow-hidden rounded-xl border border-neutral-200 bg-white pl-5 pr-4 py-4';
+  const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-white pl-5 pr-4 py-4';
   return href ? (
-    <a href={href} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
+    <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
   ) : (
-    <div className={base}>{inner}</div>
+    <div className={base} data-tone={accent}>{inner}</div>
   );
 }

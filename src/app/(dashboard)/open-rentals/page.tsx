@@ -172,7 +172,7 @@ export default function OpenRentalsPage() {
         </>}
       />
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="signature-stats grid grid-cols-1 sm:grid-cols-3 gap-3">
         <SummaryTile label="Unassigned" value={totals.unassigned} tone="warning" />
         <SummaryTile label="Awaiting Acceptance" value={totals.awaiting} tone="info" />
         <SummaryTile label="Accepted" value={totals.accepted} tone="success" />
@@ -282,9 +282,9 @@ function SummaryTile({ label, value, tone }: { label: string; value: number; ton
       ? 'text-amber-700'
       : 'text-sky-700';
   return (
-    <div className="card p-4 text-center">
-      <p className={`text-2xl font-semibold ${value > 0 ? colorClass : 'text-neutral-400'}`}>{value}</p>
-      <p className="text-xs font-semibold uppercase text-neutral-400">{label}</p>
+    <div className="card signature-stat p-4 text-center" data-tone={tone}>
+      <p className={`signature-value text-2xl font-semibold ${value > 0 ? colorClass : 'text-neutral-400'}`}>{value}</p>
+      <p className="signature-label text-xs font-semibold uppercase text-neutral-400">{label}</p>
     </div>
   );
 }

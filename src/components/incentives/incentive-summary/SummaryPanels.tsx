@@ -9,6 +9,8 @@ import {
   type SummaryTotals,
   type TypeSummary,
 } from './summary.helpers';
+import { CspDiv } from '@/components/security/Csp';
+
 
 /* ------------------------------------------------------------------ *
  * Period selector
@@ -48,7 +50,7 @@ export function TotalsStrip({ totals }: { totals: SummaryTotals }) {
   return (
     <section
       aria-label="Period totals"
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[var(--color-warm-border)] bg-[var(--color-warm-border)] sm:grid-cols-5"
+      className="signature-stats grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[var(--color-warm-border)] bg-[var(--color-warm-border)] sm:grid-cols-5"
     >
       <TotalCell
         label="Total value"
@@ -87,16 +89,16 @@ function TotalCell({
 
   return (
     <div
-      className={`flex flex-col justify-center gap-1 px-4 py-4 ${
+      className={`signature-stat flex flex-col justify-center gap-1 px-4 py-4 ${
         accent ? 'bg-[var(--color-primary-50)]' : 'bg-white'
       } ${span ? 'col-span-2 sm:col-span-1' : ''}`}
     >
-      <span className="inline-flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-section text-neutral-500">
+      <span className="signature-label inline-flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-section text-neutral-500">
         {dotClass && <span aria-hidden className={`size-2 rounded-full ${dotClass}`} />}
         {label}
       </span>
       <span
-        className={`font-mono font-bold tabular-nums ${accent ? 'text-xl text-charcoal' : 'text-lg text-neutral-800'}`}
+        className={`signature-value font-mono font-bold tabular-nums ${accent ? 'text-xl text-charcoal' : 'text-lg text-neutral-800'}`}
       >
         {value}
       </span>
@@ -133,7 +135,7 @@ export function Leaderboard({
                 key={`${p.userId ?? p.name}`}
                 className="relative overflow-hidden rounded-xl border border-neutral-100 bg-neutral-50/40 px-3 py-2.5"
               >
-                <div
+                <CspDiv
                   aria-hidden
                   className={`absolute inset-y-0 left-0 ${isLeader ? 'bg-[var(--color-primary-50)]' : 'bg-neutral-100/70'}`}
                   style={{ width: `${pct}%` }}
@@ -197,7 +199,7 @@ export function ByTypeChart({ byType, typeMax }: { byType: TypeSummary[]; typeMa
                 </div>
                 <div className="mt-1.5 flex items-center gap-2">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-100">
-                    <div
+                    <CspDiv
                       aria-hidden
                       className="h-full rounded-full bg-[var(--color-primary)]"
                       style={{ width: `${pct}%` }}

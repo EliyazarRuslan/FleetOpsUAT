@@ -107,7 +107,7 @@ export default function ReturnVehiclesSection({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls="return-vehicles-panel"
-        className={`flex w-full items-center justify-between gap-3 rounded-t-md bg-[var(--color-band-bg)] px-4 py-2.5 text-[var(--color-band-fg)] border border-neutral-200 border-b-[3px] border-b-[var(--color-primary)] ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`flex w-full items-center justify-between gap-3 rounded-t-lg bg-[var(--color-band-bg)] px-4 py-2.5 text-[var(--color-band-fg)] border border-neutral-200 border-b border-b-warm-border ${collapsed ? 'rounded-b-lg' : ''}`}
       >
         <div className="flex items-center gap-3">
           <svg className={`size-4 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -121,7 +121,7 @@ export default function ReturnVehiclesSection({
       {/* Empty lane keeps the plain panel — no table means nothing to pan, so
           the scroll shell would only add a dangling bar under the message. */}
       {!collapsed && jobs.length === 0 && (
-        <div id="return-vehicles-panel" className="rounded-b-xl border border-t-0 border-neutral-200 bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
+        <div id="return-vehicles-panel" className="rounded-b-lg border border-t-0 border-neutral-200 bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
           Nothing here yet. Press Ready to Return on a workshop row and the vehicle appears here.
         </div>
       )}
@@ -129,7 +129,7 @@ export default function ReturnVehiclesSection({
       {!collapsed && jobs.length > 0 && (
         <WideTableScroller
           id="return-vehicles-panel"
-          className="border border-t-0 border-neutral-200 rounded-b-xl bg-white"
+          className="border border-t-0 border-neutral-200 rounded-b-lg bg-white"
           label="ready to return vehicles"
         >
           <table className="w-full text-xs">

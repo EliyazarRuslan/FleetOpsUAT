@@ -4,6 +4,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } 
 import type { DashTab } from '@/lib/managementDashboard/types';
 import { useFullscreen } from '../_lib/useFullscreen';
 import { useTvCycle } from '../_lib/useTvCycle';
+import { CspDiv } from '@/components/security/Csp';
+
 
 const CYCLE_MS = 20_000;
 
@@ -81,7 +83,7 @@ export default function TvMode({ tabs, render, onExit }: TvModeProps) {
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
       >
-        <div
+        <CspDiv
           className="h-full bg-[var(--color-primary)] transition-[width] duration-200 ease-linear"
           style={{ width: `${progress * 100}%` }}
         />

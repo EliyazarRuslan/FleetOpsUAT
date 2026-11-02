@@ -5,6 +5,9 @@ import { createPortal } from 'react-dom';
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import AttachmentGrid from './AttachmentGrid';
+import { CspDiv } from '@/components/security/Csp';
+import { cn as cspCn } from '@/lib/utils';
+
 
 export interface JobExpandData {
   id: string;
@@ -66,17 +69,17 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   const modal = (
     <div
       ref={overlayRef}
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 transition-all duration-200 ${
+      className={cspCn(`fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 transition-all duration-200 ${
         closing ? 'opacity-0' : 'opacity-100'
-      }`}
-      style={{ backdropFilter: 'blur(8px) saturate(140%)', WebkitBackdropFilter: 'blur(8px) saturate(140%)' }}
+      }`, 'csp-static-ebca80605d7f')}
+
       onClick={startClose}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- custom folder-zoom entry + closing-state timed exit animation (setTimeout 220ms) with backdrop blur; a top-layer native <dialog> can't host the delayed-close animation gate and would change stacking; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="job-expand-title"
     >
-      <div
+      <CspDiv
         className={`w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 transition-all duration-300 ease-out ${
           closing ? 'scale-90 opacity-0' : 'scale-100 opacity-100'
         }`}
@@ -130,16 +133,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
             </button>
           )}
         </div>
-      </div>
-
-      {/* react-doctor-disable-next-line react-doctor/no-unknown-property -- styled-jsx scoped/global style attributes */}
-      <style jsx global>{`
-        @keyframes folder-zoom {
-          0% { opacity: 0; transform: scale(0.82); filter: blur(2px); }
-          60% { opacity: 1; transform: scale(1.01); filter: blur(0); }
-          100% { opacity: 1; transform: scale(1); }
-        }
-      `}</style>
+      </CspDiv>
     </div>
   );
 

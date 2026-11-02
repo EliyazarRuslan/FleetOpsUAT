@@ -15,10 +15,10 @@ function KpiFigure({ kpi, lead }: KpiFigureProps) {
 
   return (
     <div className="min-w-0 flex-1 px-5 py-4 sm:px-6 sm:py-5">
-      <p className="label-eyebrow text-[var(--color-band-fg-muted)]">{kpi.label}</p>
+      <p className="signature-label label-eyebrow text-[var(--color-band-fg-muted)]">{kpi.label}</p>
       {kpi.available ? (
         <p
-          className={`mt-2 font-semibold leading-none tabular-nums text-charcoal ${lead ? 'text-4xl sm:text-5xl' : 'text-2xl sm:text-3xl'}`}
+          className={`signature-value mt-2 font-semibold leading-none tabular-nums text-charcoal ${lead ? 'text-4xl sm:text-5xl' : 'text-2xl sm:text-3xl'}`}
         >
           {formatValue(animated, kpi.format)}
         </p>
@@ -46,7 +46,7 @@ export default function KpiBand({ kpis }: KpiBandProps) {
   return (
     <section
       aria-label="Headline figures"
-      className="card overflow-hidden border-b-[3px] border-b-[var(--color-primary)]"
+      className="card signature-report-band overflow-hidden border-b-[3px] border-b-[var(--color-primary)]"
     >
       <div className="flex flex-col divide-y divide-[var(--color-warm-border)] sm:flex-row sm:divide-x sm:divide-y-0">
         {kpis.map((kpi, index) => (

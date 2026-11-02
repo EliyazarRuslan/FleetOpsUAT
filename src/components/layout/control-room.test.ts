@@ -12,10 +12,10 @@ describe('Control Room presentation contract', () => {
       expect(source(path)).not.toContain('dashboard-theme');
     }
   });
-  it('uses charcoal bands with readable foregrounds within the dashboard only', () => {
-    expect(theme()).toContain('--color-band-bg: var(--color-charcoal)');
-    expect(theme()).toContain('--color-band-fg: var(--color-surface-raised)');
-    expect(theme()).toContain('--color-band-fg-muted: var(--color-neutral-300)');
+  it('uses quiet light bands with readable foregrounds beneath the charcoal shell', () => {
+    expect(theme()).toContain('--color-band-bg: var(--color-surface-raised)');
+    expect(theme()).toContain('--color-band-fg: var(--color-charcoal)');
+    expect(theme()).toContain('--color-band-fg-muted: var(--color-neutral-500)');
   });
   it('keeps table headers neutral, including sticky column token consumers', () => {
     expect(theme()).toContain('--gbcr-table-header-bg: var(--color-muted-bg)');
@@ -24,7 +24,7 @@ describe('Control Room presentation contract', () => {
   });
   it('explicitly themes the shell and the portaled mobile drawer', () => {
     expect(source('src/components/layout/Sidebar.tsx')).toContain('dashboard-shell');
-    expect(source('src/components/layout/Header.tsx')).toContain('dashboard-shell');
+    expect(source('src/components/layout/Header.tsx')).toContain('dashboard-header');
     expect(source('src/components/layout/MobileNav.tsx')).toContain('dashboard-theme dashboard-shell');
     expect(css).toContain('.dashboard-shell :focus-visible');
   });
@@ -36,7 +36,7 @@ describe('Control Room presentation contract', () => {
     const quotations = source('src/app/(dashboard)/quotations/_components/QuotationsListSection.tsx');
     expect(quotations.match(/text-\[var\(--color-primary-accessible\)\]/g) ?? []).toHaveLength(2);
   });
-  it('pairs band foregrounds with dark backgrounds without leaking onto light cards', () => {
+  it('pairs band foregrounds with their surface tokens without leaking onto light cards', () => {
     expect(source('src/app/(dashboard)/breakdown-roster/_components/RosterGrid.tsx')).toContain('text-base font-semibold text-[var(--color-band-fg)]');
     expect(source('src/app/(dashboard)/reports/_components/ReportGroup.tsx')).not.toContain('label-eyebrow');
     expect(source('src/components/command-center/BacklogRail.tsx').match(/bg-neutral-200 text-charcoal/g) ?? []).toHaveLength(3);

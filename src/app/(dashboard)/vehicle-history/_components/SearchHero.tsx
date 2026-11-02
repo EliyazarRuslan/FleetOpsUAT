@@ -9,7 +9,7 @@ import PlateSearchInput from './PlateSearchInput';
 export default function SearchHero({ onSelect, selected = false }: { onSelect: (vehicleNumber: string) => void; selected?: boolean }) {
   return (
     <section className="space-y-3">
-      <div>
+      <div className="signature-page-header">
         <h1 className="text-2xl font-semibold tracking-tight text-charcoal">Vehicle History</h1>
         <p className="mt-1 text-sm text-neutral-600">Search a vehicle to view its operational history.</p>
       </div>

@@ -232,7 +232,7 @@ function SignaturesSection({
 }) {
   if (slots.length === 0) return null;
   return (
-    <section className="animate-voucher-rise space-y-3 pt-2" style={{ animationDelay: '320ms' }}>
+    <section className="animate-voucher-rise space-y-3 pt-2 csp-static-5448df3625c5" >
       <div className="flex items-center gap-3">
         <span className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
           Signatures

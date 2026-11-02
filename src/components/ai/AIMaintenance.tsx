@@ -6,6 +6,8 @@ import { SkeletonTable } from '@/components/ui/Skeleton';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
+import { CspDiv } from '@/components/security/Csp';
+
 
 interface MaintenanceItem {
   assetnum: string; gb_regno: string; description: string; status: string;
@@ -23,7 +25,7 @@ function scoreTone(score: number): StatusTone {
 
 function getScoreBar(score: number) {
   const color = score >= 70 ? 'bg-red-500' : score >= 50 ? 'bg-orange-500' : score >= 30 ? 'bg-yellow-500' : 'bg-green-500';
-  return <div className="w-full bg-neutral-200 rounded-full h-2"><div className={`${color} h-2 rounded-full`} style={{ width: `${Math.min(100, score)}%` }} /></div>;
+  return <div className="w-full bg-neutral-200 rounded-full h-2"><CspDiv className={`${color} h-2 rounded-full`} style={{ width: `${Math.min(100, score)}%` }} /></div>;
 }
 
 export default function AIMaintenance() {

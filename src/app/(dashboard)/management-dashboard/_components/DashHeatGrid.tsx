@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { CHART, CHART_PRIMARY_RGB } from '@/components/charts';
 import type { HeatMatrix } from '@/lib/managementDashboard/types';
+import { CspDiv, CspSpan } from '@/components/security/Csp';
+
 
 interface Props {
   data: HeatMatrix;
@@ -57,7 +59,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
   return (
     <figure role="img" aria-label={peak.value > 0 ? `${label}; peak ${peak.value} ${unit} on ${peak.row} ${peak.col}` : label}>
       <div className="overflow-x-auto">
-        <div className="grid min-w-fit gap-[2px]" style={{ gridTemplateColumns: `${dense ? '8.5rem' : '3rem'} repeat(${data.cols.length}, minmax(14px, 1fr))` }}>
+        <CspDiv className="grid min-w-fit gap-[2px]" style={{ gridTemplateColumns: `${dense ? '8.5rem' : '3rem'} repeat(${data.cols.length}, minmax(14px, 1fr))` }}>
           <div />
           {data.cols.map((col, c) => (
             <div key={`h-${c}`} className="flex h-5 items-end justify-center truncate text-3xs text-neutral-400" title={col}>
@@ -71,7 +73,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
                 const value = data.matrix[r]?.[c] ?? 0;
                 const isHover = hover?.r === r && hover?.c === c;
                 return (
-                  <div
+                  <CspDiv
                     key={`c-${r}-${c}`}
                     onMouseEnter={() => setHover({ r, c })}
                     onMouseLeave={() => setHover(null)}
@@ -83,7 +85,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
               })}
             </div>
           ))}
-        </div>
+        </CspDiv>
       </div>
       <figcaption className="mt-3 flex items-center justify-between gap-3 text-xs text-neutral-500">
         <span>
@@ -94,7 +96,7 @@ export default function DashHeatGrid({ data, unit = 'jobs', label }: Props) {
         <span className="flex shrink-0 items-center gap-1">
           Less
           {[0.15, 0.35, 0.55, 0.75, 1].map((t) => (
-            <span key={t} className="size-3 rounded-sm" style={{ background: `rgba(${CHART_PRIMARY_RGB}, ${t})` }} />
+            <CspSpan key={t} className="size-3 rounded-sm" style={{ background: `rgba(${CHART_PRIMARY_RGB}, ${t})` }} />
           ))}
           More
         </span>

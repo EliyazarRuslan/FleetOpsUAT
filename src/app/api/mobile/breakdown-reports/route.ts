@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/server/db';
@@ -40,7 +41,7 @@ const reportSchema = z.object({
 
   // Incident
   // Configurable in Settings → Required Fields — the phone enforces, the server accepts blank.
-  location: z.string().max(500).optional().default(''),
+  location: plainText(500).optional().default(''),
   breakdownDetails: z.string().max(2000).optional().default(''),
   actionTaken: z.string().max(2000).optional(),
   remarks: z.string().max(2000).optional().default(''),

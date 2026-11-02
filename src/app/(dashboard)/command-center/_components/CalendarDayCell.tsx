@@ -11,6 +11,8 @@ import {
   type MonthCell,
   type SlotFill,
 } from '../_lib/calendar';
+import { CspSpan } from '@/components/security/Csp';
+
 
 /** Lane bar colour by how close the lane is to its effective capacity. */
 const FILL_CLASS: Record<SlotFill, string> = {
@@ -119,7 +121,7 @@ function LaneFillBars({
             key={sm.key}
             className="h-[3px] w-full overflow-hidden rounded-full bg-[var(--color-warm-border)]"
           >
-            <span
+            <CspSpan
               className={cn('block h-full rounded-full', FILL_CLASS[slotFill(count, capacity)])}
               style={{ width: `${slotFillPct(count, capacity)}%` }}
             />

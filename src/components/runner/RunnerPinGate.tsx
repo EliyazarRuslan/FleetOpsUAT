@@ -281,36 +281,6 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
           Secure link · Single use
         </p>
       </form>
-
-      {/* react-doctor-disable-next-line react-doctor/no-unknown-property -- styled-jsx scoped style attribute */}
-      <style jsx>{`
-        @keyframes pin-shake {
-          0%,
-          100% {
-            transform: translateX(0);
-          }
-          20% {
-            transform: translateX(-6px);
-          }
-          40% {
-            transform: translateX(6px);
-          }
-          60% {
-            transform: translateX(-4px);
-          }
-          80% {
-            transform: translateX(4px);
-          }
-        }
-        .pin-shake {
-          animation: pin-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .pin-shake {
-            animation: none;
-          }
-        }
-      `}</style>
     </div>
   );
 }

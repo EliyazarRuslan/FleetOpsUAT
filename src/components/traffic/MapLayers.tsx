@@ -9,6 +9,8 @@ import type { FleetMarkerData } from './liveMapData';
 import type { Camera, Incident, SpeedBand } from './useTrafficFeeds';
 import { BAND_COLORS, BAND_PATH_OPTIONS, FALLBACK_PATH_OPTIONS } from './bandStyles';
 import { CAMERA_ICON, incidentIcon } from './mapIcons';
+import { CspSpan } from '@/components/security/Csp';
+
 
 export interface FleetMarker extends FleetMarkerData {
   icon: L.DivIcon;
@@ -38,7 +40,7 @@ function SpeedLegend() {
         <p className="mb-1 text-3xs font-bold uppercase tracking-wider text-neutral-500">Speed</p>
         <div className="flex items-center gap-1">
           {[1, 3, 5, 8].map((band) => (
-            <span key={band} className="h-1.5 w-6 rounded" style={{ background: BAND_COLORS[band] }} />
+            <CspSpan key={band} className="h-1.5 w-6 rounded" style={{ background: BAND_COLORS[band] }} />
           ))}
         </div>
         <div className="flex justify-between text-[9px] text-neutral-400">

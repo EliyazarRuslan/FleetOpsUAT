@@ -163,13 +163,13 @@ export default function AnalyticsPage() {
       <PageHeader eyebrow="Analytics" title="Fleet overview" actions={<ExportButton items={EXPORT_ITEMS} />} />
 
       {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="signature-stats grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Fleet Listing" value={analytics.totalVehicles.toLocaleString()} detail="CCE Fleet Listing" />
         <StatCard label="GBCR Customers" value={analytics.totalCustomers.toLocaleString()} detail="Active agreements" />
         <StatCard label="Dispatch Jobs" value={analytics.totalJobs} detail="All time" />
         <StatCard label="Detailing Jobs" value={analytics.totalDetailingJobs} detail="Daily planner" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="signature-stats grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Accidents" value={analytics.totalAccidents} detail="Active backlog" />
         <StatCard label="Active Statuses" value={activeStatuses} detail="Vehicle states" />
         <StatCard label="Events Logged" value={analytics.totalEvents} detail="Audit trail" />

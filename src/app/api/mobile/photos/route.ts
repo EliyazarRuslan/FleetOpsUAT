@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/server/db';
+import { InvalidMediaError, validateMobileUpload } from '@/server/media/validateUpload';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { attachClaimPhotos } from '@/server/customerClaims';
@@ -11,7 +12,6 @@ import {
   IMAGE_MIME_TO_EXT,
   VIDEO_MAX_BYTES,
   VIDEO_MIME_TO_EXT,
-  extensionForMime,
   isVideoMime,
   mimeForExtension,
 } from '@/lib/mediaKind';
@@ -65,10 +65,6 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,120}$/;
 
 function isSafeId(value: string): boolean {
   return SAFE_ID.test(value);
-}
-
-function extensionFor(mime: string): string {
-  return extensionForMime(mime) ?? 'jpg';
 }
 
 /** Browser-reported type, falling back to the filename extension — Android
@@ -182,7 +178,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Empty file' }, { status: 400 });
     }
 
-    const mime = resolveMime(file);
+    let mime = resolveMime(file);
     if (!ALLOWED_MIME.has(mime)) {
       return NextResponse.json({ success: false, error: `Unsupported file type: ${mime}` }, { status: 415 });
     }
@@ -239,8 +235,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const ext = extensionFor(mime);
+    let media;
+    try {
+      media = await validateMobileUpload(Buffer.from(await file.arrayBuffer()), mime);
+    } catch (error) {
+      if (!(error instanceof InvalidMediaError)) throw error;
+      return NextResponse.json({ success: false, error: error.message }, { status: 415 });
+    }
+    const { buffer, extension: ext } = media;
+    mime = media.mime;
+    if (buffer.length > maxBytes) {
+      return NextResponse.json({ success: false, error: 'Validated media exceeds size limit' }, { status: 413 });
+    }
 
     let vehicleNumber = vehicleFromForm;
     if (!vehicleNumber && jobId) {

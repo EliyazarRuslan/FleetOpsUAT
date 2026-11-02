@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import Spinner from '@/components/ui/spinner';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';

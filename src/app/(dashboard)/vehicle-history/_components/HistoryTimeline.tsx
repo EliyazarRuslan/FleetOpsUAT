@@ -77,7 +77,7 @@ export default function HistoryTimeline({
     <section className="card overflow-hidden p-5">
       <div className="control-room-band -mx-5 -mt-5 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary)]">
+          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
             Timeline
           </p>
           <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-charcoal">Activity history</h2>

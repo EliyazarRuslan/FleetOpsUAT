@@ -1,7 +1,8 @@
 'use client';
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the primary above-the-fold content of this band
-import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, LabelList, Legend, Tooltip, XAxis, YAxis } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import { CAT_PALETTE } from '@/components/charts';
 import type { CrewIncentive } from '@/lib/managementDashboard/types';
 import { moneyCompact } from '../_lib/format';

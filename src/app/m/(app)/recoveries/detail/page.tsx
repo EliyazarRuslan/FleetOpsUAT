@@ -5,7 +5,7 @@ import { splitContacts, telHref } from '@/lib/contacts';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { recoveryJobFormRoute } from '@/lib/mobile/routes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
@@ -459,8 +459,8 @@ function PhotosRow({ photos }: { photos: RecoveryDetailDto['photos'] }) {
         {photos.map((photo) => (
           <div
             key={photo.id}
-            className="relative size-18 shrink-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100"
-            style={{ width: 72, height: 72 }}
+            className="relative size-18 shrink-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100 csp-static-59c7c2f06701"
+
           >
             <Image
               src={photo.url}

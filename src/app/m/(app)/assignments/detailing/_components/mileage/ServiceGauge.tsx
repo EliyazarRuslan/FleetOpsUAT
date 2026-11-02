@@ -1,5 +1,7 @@
 import { cn } from '@/lib/utils';
 import { formatKm, serviceProgress, type ServiceState } from '@/lib/mileage';
+import { CspDiv, CspSpan } from '@/components/security/Csp';
+
 
 const TICKS = 10;
 
@@ -47,7 +49,7 @@ export default function ServiceGauge({ currentKm, lastServiceKm, nextServiceKm, 
       {p.ratio != null && (
         <div className="relative h-3" aria-hidden="true">
           <div className="absolute inset-0 overflow-hidden rounded-full bg-neutral-200">
-            <div
+            <CspDiv
               className={cn('h-full origin-left transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none', tone.fill)}
               style={{ transform: `scaleX(${p.ratio})` }}
             />
@@ -59,12 +61,12 @@ export default function ServiceGauge({ currentKm, lastServiceKm, nextServiceKm, 
             ))}
           </div>
           {/* Needle — the reading. */}
-          <span
+          <CspSpan
             className="absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
             style={{ transform: `translateX(${pct}%)` }}
           >
             <span className="absolute -top-1 left-0 h-5 w-1 -translate-x-1/2 rounded-full bg-[var(--color-charcoal)] shadow-[0_0_0_2px_var(--color-surface-raised)]" />
-          </span>
+          </CspSpan>
         </div>
       )}
 

@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Textarea from '@/components/ui/textarea';
 import SignatureCanvas from '@/components/inspection/SignatureCanvas';

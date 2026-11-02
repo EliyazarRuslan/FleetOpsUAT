@@ -16,7 +16,7 @@ interface InspectionHeaderProps {
 
 export default function InspectionHeader({ data, isEditable, submitting, onSubmit }: InspectionHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="signature-page-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 space-y-1">
         <Link
           href="/inspections"

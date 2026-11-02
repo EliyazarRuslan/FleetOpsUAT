@@ -34,7 +34,7 @@ export default function ReportGroup({
   return (
     <section className="card overflow-hidden" aria-labelledby={`${eyebrow.toLowerCase().replace(/\s+/g, '-')}-heading`}>
       <header className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-        <p className="text-xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary)]">{eyebrow}</p>
+        <p className="text-xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">{eyebrow}</p>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id={`${eyebrow.toLowerCase().replace(/\s+/g, '-')}-heading`} className="text-lg font-semibold">
             {title}

@@ -57,10 +57,9 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
   return (
     <>
       <header
-        className="dashboard-shell relative flex h-16 shrink-0 items-center justify-between border-b px-4 sm:px-6"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        className="dashboard-header relative flex h-16 shrink-0 items-center justify-between border-b px-4 sm:px-6 csp-static-799a0552b1b9"
+
       >
-        <span className="absolute bottom-0 left-0 h-[2px] w-full bg-linear-to-r from-[var(--color-primary)] via-[var(--color-primary)]/30 to-transparent" aria-hidden />
         <div className="flex items-center gap-3">
           {/* Mobile/tablet nav toggle (hidden at lg+) */}
           <button
@@ -87,7 +86,11 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
               </svg>
             </button>
           )}
-          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+          <p className="flex min-w-0 items-center gap-3 text-sm text-neutral-500">
+            <span className="hidden sm:inline">FleetOps</span>
+            <span className="hidden sm:inline" aria-hidden="true">/</span>
+            <span className="truncate font-medium text-charcoal">{title}</span>
+          </p>
         </div>
 
         <div className="relative">
@@ -103,7 +106,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
               {initials}
             </div>
             <div className="hidden sm:block text-left">
-              <p className="text-sm font-semibold text-[var(--color-surface-raised)]">{user.full_name}</p>
+              <p className="text-sm font-semibold text-charcoal">{user.full_name}</p>
               <p className="shell-muted text-xs">{roleLabel}</p>
             </div>
           </button>

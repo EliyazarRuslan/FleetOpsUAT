@@ -124,16 +124,16 @@ export default function AvailabilityStatsStrip({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="signature-stats grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
       {chips.map((chip) => {
         // StatCard visual language: eyebrow caption + tabular value, left-aligned.
         const body = (
           <dl className="contents">
-            <dt className="crm-caption truncate" title={chip.label}>
+            <dt className="signature-label crm-caption truncate" title={chip.label}>
               {chip.label}
             </dt>
             <dd
-              className={`mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums ${
+              className={`signature-value mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums ${
                 loading ? 'text-neutral-300' : TONE_VALUE_CLASS[chip.tone]
               }`}
             >
@@ -143,7 +143,7 @@ export default function AvailabilityStatsStrip({
         );
         if (!chip.onClick || loading) {
           return (
-            <div key={chip.label} className="card min-w-0 p-4 text-left">
+            <div key={chip.label} data-tone={chip.tone} className="card signature-stat min-w-0 p-4 text-left">
               {body}
             </div>
           );
@@ -153,9 +153,10 @@ export default function AvailabilityStatsStrip({
             key={chip.label}
             type="button"
             onClick={chip.onClick}
-            aria-pressed={chip.active ?? false}
+            data-tone={chip.tone}
+      aria-pressed={chip.active ?? false}
             title={chip.active ? 'Click to clear this filter' : `Filter by ${chip.label}`}
-            className={`card interactive min-w-0 p-4 text-left ${chip.active ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
+            className={`card signature-stat interactive min-w-0 p-4 text-left ${chip.active ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
           >
             {body}
           </button>

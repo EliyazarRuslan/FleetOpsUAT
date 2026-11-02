@@ -3,6 +3,8 @@
 import type { ColumnDatum, ColumnSeries } from './ColumnChart';
 import { CHART, CHART_TEXT_MIN } from './chart-tokens';
 import { CHAR_W, PAD_R, type ColumnLayout } from './columnChartLayout';
+import { CspDiv, CspSpan } from '@/components/security/Csp';
+
 
 interface PeakLabelProps {
   layout: ColumnLayout;
@@ -49,7 +51,7 @@ export function ColumnTooltip({ layout, hoverIdx, datum, series, stacked, valueF
   if (datum === undefined) return null;
   const { padL, slotW, W, shownLabels, totals } = layout;
   return (
-    <div
+    <CspDiv
       className="pointer-events-none absolute z-10 min-w-32 -translate-x-1/2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 shadow-lg"
       style={{ left: `${((padL + hoverIdx * slotW + slotW / 2) / W) * 100}%`, top: 0 }}
       aria-hidden
@@ -58,7 +60,7 @@ export function ColumnTooltip({ layout, hoverIdx, datum, series, stacked, valueF
       <ul className="mt-1 space-y-0.5">
         {series.map((s) => (
           <li key={s.key} className="flex items-center gap-2 text-xs whitespace-nowrap">
-            <span aria-hidden className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} />
+            <CspSpan aria-hidden className="size-2 shrink-0 rounded-sm" style={{ background: s.color }} />
             {series.length > 1 && <span className="text-neutral-500">{s.label}</span>}
             <span className="ml-auto font-semibold tabular-nums text-charcoal">{valueFormat(datum.values[s.key] ?? 0)}</span>
           </li>
@@ -69,7 +71,7 @@ export function ColumnTooltip({ layout, hoverIdx, datum, series, stacked, valueF
           Total <span className="font-semibold tabular-nums text-charcoal">{valueFormat(totals[hoverIdx])}</span>
         </p>
       )}
-    </div>
+    </CspDiv>
   );
 }
 
@@ -80,7 +82,7 @@ export function ColumnLegend({ series }: { series: ColumnSeries[] }) {
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1" role="list">
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5 text-xs">
-          <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: s.color }} />
+          <CspSpan aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: s.color }} />
           <span className="font-medium text-charcoal">{s.label}</span>
         </li>
       ))}

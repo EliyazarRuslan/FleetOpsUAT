@@ -148,7 +148,7 @@ export default function LtaInspectionsPage() {
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="signature-stats grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
           title="Overdue"
           value={stats.overdue}

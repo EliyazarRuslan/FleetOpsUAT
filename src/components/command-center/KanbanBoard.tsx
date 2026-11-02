@@ -26,13 +26,12 @@ interface KanbanColumn {
   jobs: KanbanJob[];
 }
 
-// GBCR: all column headers render on charcoal with gold accent border,
-// matching slot section headers. Tone reserved for future accent use.
+// Quiet column headers match the planner sections. Tone reserved for future use.
 const TONE_HEADER: Record<KanbanColumn['tone'], string> = {
-  slot: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-primary)]',
-  waitlist: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-primary)]',
-  breakdown: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-primary)]',
-  neutral: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-primary)]',
+  slot: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-warm-border)]',
+  waitlist: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-warm-border)]',
+  breakdown: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-warm-border)]',
+  neutral: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-warm-border)]',
 };
 
 const STATUS_TONE_CLASS: Record<string, string> = {
@@ -100,14 +99,14 @@ export default function KanbanBoard({
               }
             }}
             className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border bg-[var(--color-surface)]/60 transition-colors ${
-              dropActive ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/40' : 'border-neutral-200'
+              dropActive ? 'border-[var(--color-warm-border)] ring-2 ring-[var(--color-primary)]/40' : 'border-neutral-200'
             } ${isCollapsed ? 'min-h-[56px]' : 'min-h-[200px]'}`}
           >
             <button
               type="button"
               onClick={() => toggle(col.key)}
               aria-expanded={!isCollapsed}
-              className={`interactive flex items-center justify-between gap-2 border-b-[3px] px-3 py-2 text-left ${TONE_HEADER[col.tone]}`}
+              className={`interactive flex items-center justify-between gap-2 border-b px-3 py-2 text-left ${TONE_HEADER[col.tone]}`}
             >
               <div className="flex min-w-0 items-center gap-2">
                 <svg

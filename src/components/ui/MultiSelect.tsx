@@ -4,6 +4,8 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { bindViewportClose, scrollOptionIntoMenu } from './listboxMenu';
+import { CspUl } from '@/components/security/Csp';
+
 
 interface MultiSelectOption {
   label: string;
@@ -208,8 +210,8 @@ export default function MultiSelect({
           placeholder={value.length === 0 ? placeholder : ''}
           // Suppress the global unlayered *:focus-visible outline — the wrapper
           // control already paints the gold focus ring.
-          style={{ outline: 'none' }}
-          className="min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-neutral-900 placeholder:text-neutral-400 focus:ring-0 disabled:cursor-not-allowed"
+
+          className="min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-neutral-900 placeholder:text-neutral-400 focus:ring-0 disabled:cursor-not-allowed csp-static-32dc532dccb1"
         />
         <svg className="mr-1 size-4 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
@@ -218,7 +220,7 @@ export default function MultiSelect({
 
       {open && mounted && pos && createPortal(
         // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; keyboard handled on the combobox input
-        <ul
+        <CspUl
           ref={menuRef}
           id={listboxId}
           role="listbox"
@@ -272,7 +274,7 @@ export default function MultiSelect({
               </li>
             );
           })}
-        </ul>,
+        </CspUl>,
         document.body,
       )}
     </div>

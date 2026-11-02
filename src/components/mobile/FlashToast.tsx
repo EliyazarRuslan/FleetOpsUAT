@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useFlashMessage, type FlashMessage } from '@/lib/mobile/flash';
+import { CspDiv } from '@/components/security/Csp';
+
 
 /** Long enough to read a sentence, short enough not to linger on the screen. */
 const AUTO_HIDE_MS = 6000;
@@ -30,7 +32,7 @@ export default function FlashToast() {
   const isWarning = flash.tone === 'warning';
 
   return (
-    <div
+    <CspDiv
       role="status"
       aria-live="polite"
       className="flex items-center gap-2 border-b border-[var(--color-warm-border)] px-4 py-2 text-xs font-medium"
@@ -53,6 +55,6 @@ export default function FlashToast() {
       >
         ✕
       </button>
-    </div>
+    </CspDiv>
   );
 }

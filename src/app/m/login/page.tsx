@@ -76,11 +76,8 @@ export default function MobileLoginPage() {
     <div className="flex flex-1 flex-col justify-center px-6 py-12">
       <div className="mb-8 text-center">
         <div
-          className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl text-2xl font-bold text-[var(--color-charcoal)]"
-          style={{
-            background:
-              'linear-gradient(180deg, var(--color-primary-light) 0%, var(--color-primary) 100%)',
-          }}
+          className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl text-2xl font-bold text-[var(--color-charcoal)] csp-static-556e1ec7240e"
+
         >
           G
         </div>

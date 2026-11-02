@@ -3,6 +3,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { CspDiv } from '@/components/security/Csp';
+
 
 /* ---------- Toast item types ---------- */
 
@@ -134,7 +136,7 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
   }, [item.id, item.exiting, item.duration, onDismiss]);
 
   return (
-    <div
+    <CspDiv
       className={cn(
         'pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg',
         'transition-all duration-300',
@@ -159,7 +161,7 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
-    </div>
+    </CspDiv>
   );
 }
 

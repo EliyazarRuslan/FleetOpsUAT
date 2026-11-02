@@ -54,9 +54,9 @@ export default function RosterTodayButton() {
         type="button"
         onClick={() => setOpen(true)}
         title="Today's breakdown roster"
-        className="interactive flex shrink-0 items-center gap-1.5 rounded-lg border border-white/25 px-2.5 py-1 text-2xs font-semibold text-[var(--color-band-fg)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition-colors"
+        className="interactive flex shrink-0 items-center gap-1.5 rounded-lg border border-warm-border px-2.5 py-1 text-2xs font-semibold text-[var(--color-band-fg)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] transition-colors"
       >
-        <CrownIcon className="size-3.5 text-[var(--color-primary)]" />
+        <CrownIcon className="size-3.5 text-[var(--color-primary-accessible)]" />
         <PillLabel data={data} isError={isError} />
       </button>
       {open && <RosterTodayDialog data={data} isError={isError} onClose={() => setOpen(false)} />}
@@ -70,7 +70,7 @@ function PillLabel({ data, isError }: { data: RosterSlotsToday | undefined; isEr
   if (!data.main) return <span className="text-[var(--color-warning)]">No roster today</span>;
   return (
     <span>
-      No. 1 SRT: <span className="text-[var(--color-primary)]">{data.main.name}</span>
+      No. 1 SRT: <span className="text-[var(--color-primary-accessible)]">{data.main.name}</span>
     </span>
   );
 }
@@ -170,7 +170,7 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
         </span>
         <span className="block truncate text-2xs text-neutral-400">{SLOT_LABEL[slot]}</span>
       </span>
-      {lead && <CrownIcon className="size-4 shrink-0 text-[var(--color-primary)]" />}
+      {lead && <CrownIcon className="size-4 shrink-0 text-[var(--color-primary-accessible)]" />}
     </li>
   );
 }

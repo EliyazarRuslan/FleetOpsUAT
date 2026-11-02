@@ -3,6 +3,8 @@
 import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { STATUS_TONES, type Driver, type DriverJob } from './types';
+import { CspDiv } from '@/components/security/Csp';
+
 
 export type JobStatusChange = (jobId: string, status: string) => void;
 
@@ -77,7 +79,7 @@ export default function DriverCard({ driver, onStatusChange }: DriverCardProps) 
 
       {/* Progress bar */}
       <div className="mt-3 h-1.5 rounded-full bg-neutral-100">
-        <div className="h-1.5 w-full origin-left rounded-full bg-emerald-500 transition-transform" style={{ transform: `scaleX(${completionPct / 100})` }} />
+        <CspDiv className="h-1.5 w-full origin-left rounded-full bg-emerald-500 transition-transform" style={{ transform: `scaleX(${completionPct / 100})` }} />
       </div>
 
       {/* Job list */}

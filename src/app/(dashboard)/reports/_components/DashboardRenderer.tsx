@@ -44,7 +44,7 @@ function StatGroup({ title, tiles, format }: StatGroupProps) {
   return (
     <section className={`min-w-0 ${SPAN_CLASS.full}`} aria-label={title}>
       <p className="label-eyebrow text-[var(--color-primary-accessible)]">{title}</p>
-      <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="signature-stats mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map((tile) => (
           <StatTile
             key={tile.label}

@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { CHART, CHART_PRIMARY_RGB } from './chart-tokens';
+import { CspDiv, CspSpan } from '@/components/security/Csp';
+
 
 export interface HeatGridProps {
   matrix: number[][];
@@ -50,7 +52,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
 
   return (
     <figure role="img" aria-label={heatAriaLabel}>
-      <div className="grid gap-[2px]" style={{ gridTemplateColumns: 'auto repeat(24, minmax(0, 1fr))' }}>
+      <div className="grid gap-[2px] csp-static-125ae7451cfc" >
         {/* Header hour row */}
         <div />
         {Array.from({ length: 24 }).map((_, h) => (
@@ -66,7 +68,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
               const v = matrix[di]?.[h] ?? 0;
               const isHover = hover?.d === di && hover?.h === h;
               return (
-                <div key={`c-${di}-${h}`}
+                <CspDiv key={`c-${di}-${h}`}
                   onMouseEnter={() => setHover({ d: di, h })} onMouseLeave={() => setHover(null)}
                   className="relative aspect-square rounded-[2px] cursor-default transition-transform hover:scale-[1.4] hover:z-10"
                   style={{ background: color(v), boxShadow: isHover ? `0 0 0 1px ${CHART.primary}` : undefined }}
@@ -88,7 +90,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
         <span className="flex items-center gap-1">
           Less
           {[0.15, 0.35, 0.55, 0.75, 1].map((t) => (
-            <span key={t} className="size-3 rounded-[2px]" style={{ background: `rgba(${CHART_PRIMARY_RGB}, ${t})` }} />
+            <CspSpan key={t} className="size-3 rounded-[2px]" style={{ background: `rgba(${CHART_PRIMARY_RGB}, ${t})` }} />
           ))}
           More
         </span>

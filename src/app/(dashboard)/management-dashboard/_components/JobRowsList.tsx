@@ -3,6 +3,8 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import { CAT_PALETTE } from '@/components/charts';
 import type { JobRow } from '@/lib/managementDashboard/types';
+import { CspSpan } from '@/components/security/Csp';
+
 
 const CATEGORY_COLOR: Record<JobRow['category'], string> = {
   DETAILING: CAT_PALETTE[1],
@@ -20,7 +22,7 @@ export default function JobRowsList({ rows }: { rows: JobRow[] }) {
       {rows.map((row) => (
         <li key={row.id} className="grid gap-x-4 gap-y-1 px-4 py-2.5 text-xs sm:grid-cols-[10rem_7rem_1fr_9rem_auto] sm:items-center">
           <span className="flex items-center gap-2 font-semibold text-charcoal">
-            <span className="size-2 shrink-0 rounded-full" style={{ background: CATEGORY_COLOR[row.category] }} aria-hidden />
+            <CspSpan className="size-2 shrink-0 rounded-full" style={{ background: CATEGORY_COLOR[row.category] }} aria-hidden />
             <span className="truncate" title={row.ref ?? undefined}>{row.ref ?? '—'}</span>
           </span>
           <span className="truncate tabular-nums text-charcoal" title={row.vehicle ?? undefined}>{row.vehicle ?? '—'}</span>

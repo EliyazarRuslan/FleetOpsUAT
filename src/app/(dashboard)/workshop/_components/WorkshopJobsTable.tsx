@@ -95,8 +95,8 @@ export default function WorkshopJobsTable({ groups, actions }: { groups: Display
                 <tr className="control-room-band bg-charcoal">
                   <td colSpan={9} className="px-4 py-2">
                     <span className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-white">{g.label}</span>
-                      <span className="text-xs text-[var(--color-neutral-300)]">{g.items.length}</span>
+                      <span className="text-xs font-bold text-[var(--color-band-fg)]">{g.label}</span>
+                      <span className="text-xs text-[var(--color-band-fg-muted)]">{g.items.length}</span>
                     </span>
                   </td>
                 </tr>

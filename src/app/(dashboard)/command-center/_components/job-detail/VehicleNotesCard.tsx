@@ -48,21 +48,21 @@ export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowRe
         <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" variant="box" disabled={!canEdit('userEmail')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" variant="box" disabled={!canEdit('detailId')} onSave={handleSave} /></FieldRow>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Action Taken</span>
+          <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">Action Taken</span>
           <p className="mt-0.5 whitespace-pre-wrap text-xs text-neutral-700">
             {s(j.actionTaken) || <span className="text-neutral-300">— not filed from mobile yet</span>}
           </p>
         </div>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
+          <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
           <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" variant="box" disabled={!canEdit('remarks')} onSave={handleSave} /></div>
         </div>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Veh Repl Remarks</span>
+          <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">Veh Repl Remarks</span>
           <div className="mt-0.5"><EditArea value={s(j.vehReplRemarks)} jobId={j.id} field="vehReplRemarks" variant="box" disabled={!canEdit('vehReplRemarks')} onSave={handleSave} /></div>
         </div>
         <div className="col-span-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+          <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">
             {photoUrls.length > 0 ? `Attachment · ${photoUrls.length}` : 'Attachment'}
           </span>
           <div className="mt-0.5">

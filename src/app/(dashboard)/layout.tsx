@@ -140,21 +140,15 @@ export default function DashboardLayout({
       <OverlayProvider>
         <SocketListener />
         <div
-          className="dashboard-theme flex h-[100dvh] overflow-hidden"
-          style={{
-            paddingLeft: 'env(safe-area-inset-left)',
-            paddingRight: 'env(safe-area-inset-right)',
-          }}
+          className="dashboard-theme flex h-[100dvh] overflow-hidden csp-static-eca7d7a5e460"
+
         >
           <Sidebar userRoles={user.roles ?? [user.role]} collapsed={sidebarCollapsed} />
           <div className="flex flex-1 flex-col overflow-hidden">
             <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
             <main
-              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6"
-              style={{
-                paddingBottom:
-                  'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
-              }}
+              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-ea8b74a9ced0"
+
             >
               <AccessGuard userRoles={user.roles ?? [user.role]}>{children}</AccessGuard>
             </main>

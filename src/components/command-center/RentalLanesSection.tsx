@@ -83,7 +83,7 @@ export default function RentalLanesSection({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-lg border-b border-warm-border px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-lg' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
@@ -98,7 +98,7 @@ export default function RentalLanesSection({
       </button>
 
       {collapsed ? null : (
-        <div id={panelId} className="rounded-b-xl border border-t-0 border-neutral-200 bg-white">
+        <div id={panelId} className="rounded-b-lg border border-t-0 border-neutral-200 bg-white">
           {lanes.map((lane) => (
             <div key={lane.key} id={`backlog-lane-${lane.key.toLowerCase().replace('_', '-')}`} className="border-t border-neutral-100 first:border-t-0">
               <div className="flex items-center justify-between bg-[var(--color-cream)]/60 px-3 py-1.5">

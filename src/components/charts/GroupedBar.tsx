@@ -2,8 +2,11 @@
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is primary chart content; lazy loading would just delay above-the-fold render with a skeleton flash
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend,
+  BarChart, Bar, XAxis, YAxis, Tooltip, Legend,
 } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
+import { CspDiv } from '@/components/security/Csp';
+
 
 export interface GroupedBarSeries {
   key: string;
@@ -28,7 +31,7 @@ export default function GroupedBar({ data, xKey, bars, height = 240, stacked = f
   const ariaLabel = `Grouped bar chart: ${bars.map((b) => b.label).join(', ')}`;
 
   if (!data || data.length === 0) {
-    return <div className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</div>;
+    return <CspDiv className="flex items-center justify-center text-xs text-neutral-400" style={{ height }}>No data</CspDiv>;
   }
 
   return (
