@@ -1,6 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { getReadPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
+import {
+  findSensitiveTable,
+  resetSensitiveTableCache,
+  sensitiveTables,
+  STATIC_SENSITIVE_TABLES,
+} from '@/server/assistantSensitiveTables';
 
 /**
  * Read-only tools for the FleetOps assistant (/api/chat). Every tool queries
@@ -150,23 +156,26 @@ async function lookupVehicle(plateRaw: string): Promise<unknown> {
   };
 }
 
+export { STATIC_SENSITIVE_TABLES, resetSensitiveTableCache };
+
 // Tables the assistant must never see or query (encrypted provider credentials + AI config).
 export const AI_TOOL_DENIED_TABLES = ['fc_ai_providers', 'fc_ai_provider_assignments', 'fc_ai_settings_meta'] as const;
 // Substring match: catches [brackets], dbo./schema prefixes, quotes, aliases and any case.
 const DENIED_TABLE_SQL = /fc_ai_provider|fc_ai_settings_meta/i;
+const TABLE_UNAVAILABLE = 'This table is not available to the assistant';
 
 async function listTables(): Promise<unknown> {
+  const denied = await sensitiveTables();
   const pool = await getReadPool();
   const result = await pool.request().query(`
     SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
     WHERE TABLE_TYPE = 'BASE TABLE'
     ORDER BY TABLE_NAME
   `);
-  const denied = new Set<string>(AI_TOOL_DENIED_TABLES);
   return {
     tables: result.recordset
       .map((r: { TABLE_NAME: string }) => r.TABLE_NAME)
-      .filter((name: string) => !denied.has(name.toLowerCase())),
+      .filter((name: string) => !denied.has(name.toLowerCase()) && !DENIED_TABLE_SQL.test(name)),
   };
 }
 
@@ -174,20 +183,18 @@ const IDENT_RE = /^[A-Za-z0-9_]{1,128}$/;
 
 // SQL Server collations can ignore or width-fold characters (fullwidth letters,
 // zero-width/ignorable code points, NUL), so `[fc_ai_ｐroviders]` may resolve to
-// the real table. Outside string literals only printable ASCII (plus tab/CR/LF)
-// is accepted.
+// the real table. Only printable ASCII (plus tab/CR/LF) is accepted ANYWHERE in
+// the SQL — including inside literals, because a quote inside a bracketed
+// identifier (`[a']`) makes literal detection unreliable.
 const NON_ASCII_SQL = /[^\x09\x0A\x0D\x20-\x7E]/;
-const NON_ASCII_ERROR = 'Query contains non-ASCII or unsupported characters outside string literals — use plain ASCII table and column names';
-const STRING_LITERAL_RE = /N?'(?:[^']|'')*'/g;
-
-function hasNonAsciiOutsideLiterals(text: string): boolean {
-  return NON_ASCII_SQL.test(text.replace(STRING_LITERAL_RE, "''"));
-}
+const NON_ASCII_ERROR =
+  'Query contains non-ASCII or unsupported characters — use plain ASCII everywhere; if a non-ASCII character is truly needed in a value, build it with NCHAR() and its code point, e.g. NCHAR(26446)';
 
 async function describeTable(table: string): Promise<unknown> {
   if (NON_ASCII_SQL.test(table)) return { error: 'Table name contains non-ASCII characters — use the plain ASCII name' };
   if (!IDENT_RE.test(table)) return { error: 'Invalid table name' };
   if (DENIED_TABLE_SQL.test(table)) return { error: 'Table not available' };
+  if (findSensitiveTable(table, await sensitiveTables())) return { error: TABLE_UNAVAILABLE };
   const pool = await getReadPool();
   const result = await pool.request()
     .input('t', sql.NVarChar(128), table)
@@ -207,7 +214,9 @@ async function describeTable(table: string): Promise<unknown> {
 
 // Defense in depth on top of the read-only pool user: single SELECT statement
 // only, no mutation/exec keywords, and no credential/secret columns.
-const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|backup|restore|shutdown|dbcc|bulk)\b|\bxp_|\bsp_(?!helptext)/i;
+// FOR JSON / FOR XML / OPENJSON / OPENXML are blocked: they wrap whole rows into
+// one cell, which defeats the column-name result filter below.
+const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|openxml|openjson|backup|restore|shutdown|dbcc|bulk)\b|\bfor\s+(json|xml)\b|\bxp_|\bsp_(?!helptext)/i;
 const SENSITIVE_SQL = /(password|pin_hash|token|secret|jwt|api_key|client_secret|ciphertext|key_hint|key_kid)/i;
 const MAX_QUERY_ROWS = 100;
 
@@ -217,11 +226,15 @@ async function queryDatabase(rawSql: string): Promise<unknown> {
   if (!cleaned) return { error: 'Empty query' };
   if (cleaned.includes(';')) return { error: 'One statement only' };
   if (!/^select\b/i.test(cleaned)) return { error: 'SELECT statements only' };
-  if (hasNonAsciiOutsideLiterals(cleaned)) return { error: NON_ASCII_ERROR };
+  if (NON_ASCII_SQL.test(cleaned)) return { error: NON_ASCII_ERROR };
   if (FORBIDDEN_SQL.test(cleaned)) return { error: 'Query contains a forbidden keyword — read-only SELECTs only' };
-  if (SENSITIVE_SQL.test(cleaned)) return { error: 'Credential/security columns are blocked' };
   // Checked on `cleaned` — the exact text that runs — so comment-split names collapse first.
-  if (DENIED_TABLE_SQL.test(cleaned)) return { error: 'This table is not available to the assistant' };
+  if (DENIED_TABLE_SQL.test(cleaned)) return { error: TABLE_UNAVAILABLE };
+  // Table-level deny: positional renaming (`t(a,b,c)`) defeats any column filter.
+  // Static names first (no DB round trip), then the cached dynamic lookup.
+  if (findSensitiveTable(cleaned, new Set<string>(STATIC_SENSITIVE_TABLES))) return { error: TABLE_UNAVAILABLE };
+  if (SENSITIVE_SQL.test(cleaned)) return { error: 'Credential/security columns are blocked' };
+  if (findSensitiveTable(cleaned, await sensitiveTables())) return { error: TABLE_UNAVAILABLE };
 
   const pool = await getReadPool();
   const result = await pool.request().query(cleaned);
@@ -241,8 +254,9 @@ async function queryDatabase(rawSql: string): Promise<unknown> {
 // the text checks above never see. Applies to every table, including
 // pre-existing ones (mobile_users.password_hash, runner tokens, …).
 const SENSITIVE_COLUMN_RE = /(password|pass_?hash|pin_?hash|secret|token|ciphertext|key_?hint|key_?kid|api_?key|jwt)/i;
-const SEALED_BLOB_RE = /^v1:[0-9a-f]{8}:/;
-const BCRYPT_RE = /^\$2[aby]\$\d\d\$/;
+// Unanchored backstop: a sealed blob or bcrypt hash anywhere in a cell redacts the whole cell.
+const SEALED_BLOB_RE = /v1:[0-9a-f]{8}:/;
+const BCRYPT_RE = /\$2[aby]\$\d\d\$/;
 
 /** True when `otp` is a whole word in snake_case / camelCase / PascalCase names. */
 function hasOtpToken(column: string): boolean {
