@@ -33,8 +33,8 @@ its own spec → plan → build cycle, in this order:
 
 | Slot | Day-one behaviour |
 |---|---|
-| Breadcrumb | `FleetOps / <page title>` (existing title resolution from `NAV_ITEMS`). |
-| Search ⌘K | Page jump: filters `NAV_ITEMS` the user's roles can see (reuse `useVisibleNav`). ↑/↓ moves, Enter navigates, Esc closes. ⌘K / Ctrl+K focuses it from anywhere. Placeholder: "Search pages…" (changes to records in sub-project 4). Collapses to a 🔍 icon button below `sm`. |
+| Breadcrumb | `FleetOps / <page title>` (existing title resolution from `NAV_ITEMS`). Hidden below `md` to make room for search. |
+| Search ⌘K | Page jump: filters `NAV_ITEMS` the user's roles can see (reuse `useVisibleNav`). ↑/↓ moves, Enter navigates, Esc closes. ⌘K / Ctrl+K focuses it from anywhere. Placeholder: "Search pages…" (changes to records in sub-project 4). Stays visible as a narrow input on small screens. |
 | Live pill | Socket.io state: `connected` → green "Live", `reconnecting` → amber "Reconnecting…", `disconnected` → grey "Offline". Hidden below `md`. |
 | ✦ AI | Opens the existing `ChatBubble` panel. The floating bubble trigger is hidden at `lg+` (header button replaces it) and kept on smaller screens. |
 | 🎨 Theme | Opens the theme picker popover. |
@@ -99,9 +99,14 @@ Hex values are starting points; final values are whatever passes the contrast te
 ### What a palette overrides (option "B": accent + tinted canvas/borders)
 
 Overridden: `--color-primary`, `-light`, `-lighter`, `-dark`, `-hover`, `-50`, `-100`,
-`-accessible`, `-accessible-hover`, the `--color-command-*` ramp, `--color-cream`,
-`--color-surface`, `--color-neutral-100`, `--color-warm-border`, `--color-neutral-200`,
-`--color-muted-bg`, `--color-neutral-50`, sidebar active-item accent.
+`-accessible`, `-accessible-hover`, `--color-on-primary`, `--color-primary-on-dark`,
+`--color-cream`, `--color-surface`, `--color-neutral-100`, `--color-warm-border`,
+`--color-neutral-200`, `--color-muted-bg`, `--color-neutral-50`. (The `--color-command-*`
+ramp is already re-mapped to neutrals by `.dashboard-theme`, and `--color-sidebar-active`
+is unused, so neither needs overriding.)
+
+Accent used as text on charcoal (dark modal eyebrows, sidebar tenant name) moves to the
+new `--color-primary-on-dark` token so dark accents stay legible.
 
 Never overridden: charcoal sidebar background, `--color-surface-raised` (white cards),
 text neutrals 500–900, `--status-*`, `--color-success/warning/danger`.
