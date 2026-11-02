@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { ThemeMode } from '@/lib/theme/theme';
 
-export const MODES: ReadonlyArray<{ id: ThemeMode; label: string }> = [
+const MODES: ReadonlyArray<{ id: ThemeMode; label: string }> = [
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
   { id: 'system', label: 'System' },
