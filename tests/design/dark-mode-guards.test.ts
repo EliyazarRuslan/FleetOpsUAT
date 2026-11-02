@@ -110,4 +110,13 @@ describe('dark-mode source guards (dashboard scope)', () => {
       expect(offenders(new RegExp(String.raw`\?\s*['"\`][^'"\`\n]*${CHARCOAL_BG}`, 'g'), allow)).toEqual([]);
     });
   });
+
+  it('orange severity levels use --status-caution, distinct from amber warning', () => {
+    const sites: Array<[string, RegExp]> = [
+      ['src/app/(dashboard)/inspections/[id]/_components/DamagesSection.tsx', /moderate:\s*'[^']*--status-caution-bg[^']*--status-caution-fg/],
+      ['src/components/ai/AIAnomalies.tsx', /HIGH:\s*'[^']*--status-caution-bg[^']*--status-caution-fg[^']*--status-caution-border/],
+      ['src/app/(dashboard)/replacements/_components/PoolStatsCards.tsx', /label: 'Short Term'[^}]*--status-caution-fg/],
+    ];
+    for (const [file, pattern] of sites) expect(readFileSync(file, 'utf8'), file).toMatch(pattern);
+  });
 });

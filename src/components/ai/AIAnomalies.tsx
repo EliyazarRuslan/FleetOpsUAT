@@ -17,7 +17,7 @@ const SEVERITY_TONE: Record<string, StatusTone> = {
 
 const SEVERITY_COLOR: Record<string, string> = {
   CRITICAL: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]',
-  HIGH: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]',
+  HIGH: 'bg-[var(--status-caution-bg)] text-[var(--status-caution-fg)] border-[var(--status-caution-border)]',
   MEDIUM: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]',
   LOW: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)]',
 };

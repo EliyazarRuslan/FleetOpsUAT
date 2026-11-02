@@ -327,7 +327,7 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     });
   }
 
-  for (const tone of ['success', 'warning', 'danger', 'info', 'neutral', 'violet', 'indigo', 'teal']) {
+  for (const tone of ['success', 'warning', 'caution', 'danger', 'info', 'neutral', 'violet', 'indigo', 'teal']) {
     it(`--status-${tone}-fg on its dark -bg meets 4.5:1`, () => {
       expect(hexContrast(darkToken(`--status-${tone}-fg`), darkToken(`--status-${tone}-bg`))).toBeGreaterThanOrEqual(4.5);
     });
@@ -336,7 +336,7 @@ describe('dark mode tokens (src/app/dark.css)', () => {
     });
   }
   it('light status fg on light bg stays ≥4.5:1 (codemod targets)', () => {
-    for (const tone of ['success', 'warning', 'danger', 'info']) {
+    for (const tone of ['success', 'warning', 'caution', 'danger', 'info']) {
       expect(contrast(`--status-${tone}-fg`, `--status-${tone}-bg`), tone).toBeGreaterThanOrEqual(4.5);
       expect(contrast(`--status-${tone}-fg`, '--color-surface-raised'), tone).toBeGreaterThanOrEqual(4.5);
     }

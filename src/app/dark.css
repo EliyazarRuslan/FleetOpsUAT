@@ -58,6 +58,9 @@
     --status-warning-bg: #3A2A0C;
     --status-warning-fg: #FCD34D;
     --status-warning-border: #6B4E14;
+    --status-caution-bg: #3A1E0C;
+    --status-caution-fg: #FDBA74;
+    --status-caution-border: #7A3A14;
     --status-danger-bg: #3B1518;
     --status-danger-fg: #FCA5A5;
     --status-danger-border: #7A2A2E;

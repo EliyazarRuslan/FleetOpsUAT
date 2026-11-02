@@ -153,6 +153,10 @@
   --status-success-fg: #047857; /* emerald-700 */
   --status-warning-bg: #FEF3C7; /* amber-100 */
   --status-warning-fg: #92400E; /* amber-800 */
+  /* Caution — orange, the step between warning (amber) and danger (red). */
+  --status-caution-bg: #FFEDD5; /* orange-100 */
+  --status-caution-fg: #9A3412; /* orange-800 */
+  --status-caution-border: #FED7AA; /* orange-200 */
   --status-danger-bg: #FEE2E2;  /* red-100 */
   --status-danger-fg: #B91C1C;  /* red-700 */
   --status-info-bg: #DBEAFE;    /* blue-100 */

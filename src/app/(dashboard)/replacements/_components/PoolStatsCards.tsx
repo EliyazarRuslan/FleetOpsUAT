@@ -23,7 +23,7 @@ export default function PoolStatsCards({ stats, statsLoading, statusFilter, onFi
         { label: 'Replacement Out', value: stats.replacementOut, color: 'text-[var(--status-warning-fg)]', status: 'Replacement' },
         { label: 'Workshop', value: stats.workshop, color: 'text-[var(--status-violet-fg)]', status: 'Workshop' },
         { label: 'Reserved', value: stats.reserved, color: 'text-[var(--status-info-fg)]', status: 'Reserved For Replacement' },
-        { label: 'Short Term', value: stats.shortTerm, color: 'text-[var(--status-warning-fg)]', status: 'Short Term' },
+        { label: 'Short Term', value: stats.shortTerm, color: 'text-[var(--status-caution-fg)]', status: 'Short Term' },
       ].map((st) => {
         const active = st.status !== '' && statusFilter === st.status;
         return (

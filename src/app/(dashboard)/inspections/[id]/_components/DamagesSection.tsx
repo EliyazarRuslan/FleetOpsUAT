@@ -14,7 +14,7 @@ import { damageTypeOptions, severityOptions, type InspectionData } from './types
 
 const SEVERITY_COLOR: Record<string, string> = {
   minor: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-  moderate: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
+  moderate: 'bg-[var(--status-caution-bg)] text-[var(--status-caution-fg)]',
   severe: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
 };
 
