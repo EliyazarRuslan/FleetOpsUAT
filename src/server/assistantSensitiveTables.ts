@@ -25,7 +25,7 @@ export const STATIC_SENSITIVE_TABLES = [
 ] as const;
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const IDENT_RE = /^[A-Za-z0-9_]{1,128}$/;
+const MAX_NAME = 128;
 
 // `pin` is matched as a token (pin, pin_x, x_pin, *pin_hash*) rather than
 // '%pin%', which would also catch shipping/mapping/opinion columns and deny
@@ -40,15 +40,18 @@ interface Cache {
   tables: Set<string> | null;
   loadedAt: number;
   inflight: Promise<Set<string>> | null;
+  /** Last successful lookup result; kept across failed refreshes. */
+  lastGood: Set<string> | null;
 }
 
-const cache: Cache = { tables: null, loadedAt: 0, inflight: null };
+const cache: Cache = { tables: null, loadedAt: 0, inflight: null, lastGood: null };
 
 /** Test seam: forget the cached lookup. */
 export function resetSensitiveTableCache(): void {
   cache.tables = null;
   cache.loadedAt = 0;
   cache.inflight = null;
+  cache.lastGood = null;
 }
 
 function staticSet(): Set<string> {
@@ -61,15 +64,18 @@ async function load(): Promise<Set<string>> {
     const r = await pool.request().query(LOOKUP_SQL);
     const set = staticSet();
     for (const row of (r.recordset ?? []) as { TABLE_NAME?: unknown }[]) {
-      if (typeof row.TABLE_NAME === 'string' && IDENT_RE.test(row.TABLE_NAME)) set.add(row.TABLE_NAME.toLowerCase());
+      // Odd names (spaces, hyphens, dots) are kept too; findSensitiveTable escapes them.
+      const name = typeof row.TABLE_NAME === 'string' ? row.TABLE_NAME.trim().toLowerCase() : '';
+      if (name && name.length <= MAX_NAME) set.add(name);
     }
     cache.tables = set;
     cache.loadedAt = Date.now();
+    cache.lastGood = set;
     return set;
   } catch (err) {
-    // Not cached: the next call retries the lookup.
-    console.warn('[chat tool] sensitive-table lookup failed; using the static deny list:', err instanceof Error ? err.message : String(err));
-    return staticSet();
+    // Not cached: the next call retries. Learned tables stay denied until a refresh succeeds.
+    console.warn('[chat tool] sensitive-table lookup failed; using the static list plus the last good lookup:', err instanceof Error ? err.message : String(err));
+    return new Set<string>([...staticSet(), ...(cache.lastGood ?? [])]);
   }
 }
 
