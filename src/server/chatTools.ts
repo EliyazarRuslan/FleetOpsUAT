@@ -150,6 +150,11 @@ async function lookupVehicle(plateRaw: string): Promise<unknown> {
   };
 }
 
+// Tables the assistant must never see or query (encrypted provider credentials + AI config).
+export const AI_TOOL_DENIED_TABLES = ['fc_ai_providers', 'fc_ai_provider_assignments', 'fc_ai_settings_meta'] as const;
+// Substring match: catches [brackets], dbo./schema prefixes, quotes, aliases and any case.
+const DENIED_TABLE_SQL = /fc_ai_provider|fc_ai_settings_meta/i;
+
 async function listTables(): Promise<unknown> {
   const pool = await getReadPool();
   const result = await pool.request().query(`
@@ -157,13 +162,19 @@ async function listTables(): Promise<unknown> {
     WHERE TABLE_TYPE = 'BASE TABLE'
     ORDER BY TABLE_NAME
   `);
-  return { tables: result.recordset.map((r: { TABLE_NAME: string }) => r.TABLE_NAME) };
+  const denied = new Set<string>(AI_TOOL_DENIED_TABLES);
+  return {
+    tables: result.recordset
+      .map((r: { TABLE_NAME: string }) => r.TABLE_NAME)
+      .filter((name: string) => !denied.has(name.toLowerCase())),
+  };
 }
 
 const IDENT_RE = /^[A-Za-z0-9_]{1,128}$/;
 
 async function describeTable(table: string): Promise<unknown> {
   if (!IDENT_RE.test(table)) return { error: 'Invalid table name' };
+  if (DENIED_TABLE_SQL.test(table)) return { error: 'Table not available' };
   const pool = await getReadPool();
   const result = await pool.request()
     .input('t', sql.NVarChar(128), table)
@@ -184,7 +195,7 @@ async function describeTable(table: string): Promise<unknown> {
 // Defense in depth on top of the read-only pool user: single SELECT statement
 // only, no mutation/exec keywords, and no credential/secret columns.
 const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|backup|restore|shutdown|dbcc|bulk)\b|\bxp_|\bsp_(?!helptext)/i;
-const SENSITIVE_SQL = /(password|pin_hash|token|secret|jwt|api_key|client_secret)/i;
+const SENSITIVE_SQL = /(password|pin_hash|token|secret|jwt|api_key|client_secret|ciphertext|key_hint|key_kid)/i;
 const MAX_QUERY_ROWS = 100;
 
 async function queryDatabase(rawSql: string): Promise<unknown> {
@@ -195,6 +206,8 @@ async function queryDatabase(rawSql: string): Promise<unknown> {
   if (!/^select\b/i.test(cleaned)) return { error: 'SELECT statements only' };
   if (FORBIDDEN_SQL.test(cleaned)) return { error: 'Query contains a forbidden keyword — read-only SELECTs only' };
   if (SENSITIVE_SQL.test(cleaned)) return { error: 'Credential/security columns are blocked' };
+  // Checked on `cleaned` — the exact text that runs — so comment-split names collapse first.
+  if (DENIED_TABLE_SQL.test(cleaned)) return { error: 'This table is not available to the assistant' };
 
   const pool = await getReadPool();
   const result = await pool.request().query(cleaned);
