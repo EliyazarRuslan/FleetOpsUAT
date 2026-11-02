@@ -16,6 +16,7 @@ import { ThemeContext } from './useTheme';
 export function ThemeProvider({ initial, children }: { initial: ThemePref; children: ReactNode }) {
   const [theme, setTheme] = useState<ThemePref>(initial);
   const themeRef = useRef(theme);
+  const saveSeq = useRef(0);
 
   // Layout effect (not useEffect) so the palette is on <html> before the first
   // paint — otherwise the gold default flashes for one frame. Safe from SSR
@@ -32,6 +33,9 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
     const previous = themeRef.current;
     if (previous.palette === palette) return;
     const next: ThemePref = { ...previous, palette };
+    // Sync the ref now (not after re-render) so back-to-back picks chain.
+    themeRef.current = next;
+    const seq = ++saveSeq.current;
     setTheme(next);
     try {
       const res = await fetch('/api/user-preferences', {
@@ -42,6 +46,9 @@ export function ThemeProvider({ initial, children }: { initial: ThemePref; child
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
     } catch (err) {
       console.error('[theme] save failed:', err);
+      // A newer pick supersedes this one; its own outcome decides the UI.
+      if (seq !== saveSeq.current) return;
+      themeRef.current = previous;
       setTheme(previous);
       toast("Couldn't save theme. Try again.", 'error');
     }

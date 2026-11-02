@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React from 'react';
+import React, { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { ThemeProvider } from './ThemeProvider';
@@ -16,6 +16,15 @@ function Probe() {
       <button type="button" onClick={() => void choosePalette('teal-slate')}>teal</button>
     </>
   );
+}
+
+type Choose = ReturnType<typeof useTheme>['choosePalette'];
+let choose: Choose = async () => {};
+const setChoose = (c: Choose) => { choose = c; };
+function Capture({ onReady }: { onReady: (c: Choose) => void }) {
+  const { theme, choosePalette } = useTheme();
+  useEffect(() => onReady(choosePalette), [onReady, choosePalette]);
+  return <span data-testid="palette">{theme.palette}</span>;
 }
 
 const html = () => document.documentElement;
@@ -51,6 +60,45 @@ describe('ThemeProvider', () => {
     expect(screen.getByTestId('palette').textContent).toBe('graphite');
     expect(html().dataset.palette).toBe('graphite');
     expect(toast).toHaveBeenCalledWith("Couldn't save theme. Try again.", 'error');
+    err.mockRestore();
+  });
+  it('chains rapid picks so a failed save reverts to the previous pick', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+      .mockRejectedValueOnce(new Error('network'));
+    vi.stubGlobal('fetch', fetchMock);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ThemeProvider initial={{ palette: 'graphite', mode: 'light' }}><Capture onReady={setChoose} /></ThemeProvider>);
+    await act(async () => {
+      const a = choose('teal-slate');
+      const b = choose('ruby-wine');
+      await Promise.all([a, b]);
+    });
+    expect(screen.getByTestId('palette').textContent).toBe('teal-slate');
+    expect(html().dataset.palette).toBe('teal-slate');
+    expect(toast).toHaveBeenCalledTimes(1);
+    err.mockRestore();
+  });
+  it('ignores a stale save failure when a newer pick exists', async () => {
+    let rejectFirst: (e: Error) => void = () => {};
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(new Promise<Response>((_, rej) => { rejectFirst = rej; }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ThemeProvider initial={{ palette: 'graphite', mode: 'light' }}><Capture onReady={setChoose} /></ThemeProvider>);
+    let first: Promise<void> = Promise.resolve();
+    await act(async () => {
+      first = choose('teal-slate');
+      await choose('ruby-wine');
+    });
+    await act(async () => {
+      rejectFirst(new Error('late'));
+      await first;
+    });
+    expect(screen.getByTestId('palette').textContent).toBe('ruby-wine');
+    expect(html().dataset.palette).toBe('ruby-wine');
+    expect(toast).not.toHaveBeenCalled();
     err.mockRestore();
   });
 });
