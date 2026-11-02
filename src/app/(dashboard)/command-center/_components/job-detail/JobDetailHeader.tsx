@@ -1,8 +1,10 @@
 'use client';
 
 import RentalStatePill from '@/components/command-center/RentalStatePill';
+import RecordHeader from '@/components/ui/record/RecordHeader';
+import { FLEET_MISSING_TOKENS, isMissing } from '@/lib/display';
 import type { DetailingJob } from '../../_lib/types';
-import { STATUS_OPTIONS, statusTintClass, s } from '../../_lib/constants';
+import { STATUS_OPTIONS, jobStatusDisplay, statusTintClass, s } from '../../_lib/constants';
 import JobLifecycleButtons from './JobLifecycleButtons';
 import RescheduleControl from './RescheduleControl';
 
@@ -15,49 +17,55 @@ interface JobDetailHeaderProps {
   onCancelJob: () => void;
 }
 
-/** Header strip: plate/model/company, rental pill, lifecycle buttons, reschedule + status. */
+/**
+ * Identity header: plate, status badge + rental pill, model and company, and
+ * the essential actions (Reopen/Cancel, reschedule, status select). The badge
+ * is the display; the select stays the editor with its own label.
+ */
 export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, handleSave, onCancelJob }: JobDetailHeaderProps) {
   const vehicleNumber = s(j.vehicleNumber);
+  const status = jobStatusDisplay(j.status);
   return (
-    <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
-      <span className="text-sm font-bold text-ink">{vehicleNumber}</span>
-      <span className="text-xs text-neutral-500">{s(j.vehicleModel)}</span>
-      <span className="text-xs text-neutral-400">|</span>
-      <span className="text-xs text-neutral-500">{s(j.company)}</span>
-      {/* Rental state — only for the merged Open / Close Rental lane. Derived
-          from the replacement vehicle, so it follows assign/unassign with no
-          second field to keep in step (@/lib/rentalState). */}
-      <RentalStatePill timeSlot={slotKey} replacementVehicle={j.replacementVehicle} />
-      <JobLifecycleButtons
-        status={j.status}
-        vehicleNumber={vehicleNumber}
-        slotLabel={slotLabel}
-        onReopen={() => handleSave(j.id, 'status', 'PENDING')}
-        onCancel={onCancelJob}
-      />
-      <div className="ml-auto flex items-center gap-2">
-        <RescheduleControl
-          jobId={j.id}
-          vehicleNumber={vehicleNumber}
-          date={date}
-          slotKey={slotKey}
-          handleSave={handleSave}
-        />
-        {/* Status */}
-        <select
-          aria-label={`Status for ${vehicleNumber || 'job'}`}
-          value={j.status}
-          onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-          className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-ink focus:outline-none ${statusTintClass(j.status)}`}
-        >
-          {/* Statuses outside the standard cycle (e.g. READY_RETURN) still
-              need a visible option, else the select misreports the value. */}
-          {!STATUS_OPTIONS.some((o) => o.value === j.status) && (
-            <option value={j.status}>{j.status.replace(/_/g, ' ')}</option>
-          )}
-          {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
-    </div>
+    <RecordHeader
+      eyebrow={slotKey === 'BREAKDOWN' ? 'Recovery Job' : 'Detailing Job'}
+      title={vehicleNumber || '—'}
+      context={[j.vehicleModel, j.company].map((part) => (isMissing(part, FLEET_MISSING_TOKENS) ? null : s(part)))}
+      statuses={[{ label: status.label, tone: status.tone, title: 'Job status' }]}
+      // Rental state — only for the merged Open / Close Rental lane. Derived
+      // from the replacement vehicle, so it follows assign/unassign with no
+      // second field to keep in step (@/lib/rentalState).
+      badges={<RentalStatePill timeSlot={slotKey} replacementVehicle={j.replacementVehicle} />}
+      actions={
+        <>
+          <JobLifecycleButtons
+            status={j.status}
+            vehicleNumber={vehicleNumber}
+            slotLabel={slotLabel}
+            onReopen={() => handleSave(j.id, 'status', 'PENDING')}
+            onCancel={onCancelJob}
+          />
+          <RescheduleControl
+            jobId={j.id}
+            vehicleNumber={vehicleNumber}
+            date={date}
+            slotKey={slotKey}
+            handleSave={handleSave}
+          />
+          <select
+            aria-label={`Status for ${vehicleNumber || 'job'}`}
+            value={j.status}
+            onChange={(e) => handleSave(j.id, 'status', e.target.value)}
+            className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-ink focus:outline-none ${statusTintClass(j.status)}`}
+          >
+            {/* Statuses outside the standard cycle (e.g. READY_RETURN) still
+                need a visible option, else the select misreports the value. */}
+            {!STATUS_OPTIONS.some((o) => o.value === j.status) && (
+              <option value={j.status}>{j.status.replace(/_/g, ' ')}</option>
+            )}
+            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </>
+      }
+    />
   );
 }

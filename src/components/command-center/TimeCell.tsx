@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MissingValue } from '@/components/ui/record/RecordField';
 
 export interface TimeCellProps {
   value: string;
@@ -47,7 +48,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs tabular-nums text-neutral-500'
           : 'inline-block cursor-not-allowed rounded px-1 text-xs tabular-nums text-neutral-500'}
       >
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </span>
     );
   }
@@ -63,7 +64,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         onClick={() => setEditing(true)}
         title="Click to pick a time"
       >
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </button>
     );
   }

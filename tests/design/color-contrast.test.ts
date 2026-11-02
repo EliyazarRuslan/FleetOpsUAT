@@ -164,8 +164,10 @@ describe('accent text routes through palette-safe tokens', () => {
   });
 
   it('modal eyebrows on the light --color-band-bg header use --color-primary-accessible', () => {
+    // JobExpandModal's eyebrow is rendered by the shared RecordHeader (dialog density).
+    expect(readFileSync('src/components/command-center/JobExpandModal.tsx', 'utf8')).toMatch(/<RecordHeader[^>]*density="dialog"/);
     const files = [
-      'src/components/command-center/JobExpandModal.tsx',
+      'src/components/ui/record/RecordHeader.tsx',
       'src/components/command-center/PromoteModal.tsx',
       'src/components/command-center/SendToRunnerModal.tsx',
       'src/app/(dashboard)/command-center/_components/AssignReplacementModal.tsx',

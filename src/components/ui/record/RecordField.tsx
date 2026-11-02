@@ -1,0 +1,111 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+import { fmtDisplayDate, fmtDisplayDateTime, isMissing } from '@/lib/display';
+
+export type RecordFieldKind = 'text' | 'date' | 'datetime' | 'mono' | 'multiline';
+
+export interface RecordFieldProps {
+  label: string;
+  /** Read-only value. Omit when `children` supplies an editor. */
+  value?: unknown;
+  kind?: RecordFieldKind;
+  /** Editor/control (EditCell, EditDate…). When present, value/kind are ignored. */
+  children?: ReactNode;
+  /** Grey read-only box (the Fleet detail treatment). */
+  readOnlyBox?: boolean;
+  /** Placeholder tokens treated as missing for this field. Default none — see `FLEET_MISSING_TOKENS`. */
+  missingTokens?: readonly string[];
+  /** Render nothing when the value is missing (Fleet read-only cells that already hid). */
+  hideWhenMissing?: boolean;
+  span?: 1 | 2 | 'full';
+  /** 'dialog' uses the larger quick-view text size. */
+  density?: 'inline' | 'dialog';
+  className?: string;
+}
+
+const SPAN: Record<NonNullable<RecordFieldProps['span']>, string> = {
+  1: '',
+  2: 'sm:col-span-2',
+  full: 'col-span-full',
+};
+
+const VALUE_TEXT = {
+  inline: 'text-xs text-neutral-700',
+  dialog: 'text-sm text-ink',
+} as const;
+
+const BOX = 'min-h-8 w-full rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600';
+
+/** The em dash for a missing value, with a spoken name so readers don't hear "em dash". */
+export function MissingValue({ source }: { source?: string }) {
+  return (
+    <span title={source ? `Source value: ${source}` : undefined}>
+      <span aria-hidden="true" className="text-neutral-400">—</span>
+      <span className="sr-only">Not recorded</span>
+    </span>
+  );
+}
+
+function formatValue(value: unknown, kind: RecordFieldKind): string {
+  if (kind === 'date') return fmtDisplayDate(value, '');
+  if (kind === 'datetime') return fmtDisplayDateTime(value, '');
+  return String(value).trim();
+}
+
+/**
+ * Label-above-value field for record detail surfaces. Read-only values wrap
+ * (never clipped), dates format as "02 Nov 2026", and a missing value shows
+ * an em dash. Editors are passed as `children` and rendered untouched.
+ * Must sit inside `RecordFieldGrid` (renders the dt/dd pair).
+ */
+export function RecordField({
+  label,
+  value,
+  kind = 'text',
+  children,
+  readOnlyBox = false,
+  missingTokens = [],
+  hideWhenMissing = false,
+  span = 1,
+  density = 'inline',
+  className,
+}: RecordFieldProps) {
+  const hasEditor = children !== undefined;
+  // A value that formats to '' (e.g. an invalid Date) is missing too — never an empty box.
+  const text = hasEditor || isMissing(value, missingTokens) ? '' : formatValue(value, kind);
+  const missing = !hasEditor && text === '';
+  if (missing && hideWhenMissing) return null;
+
+  const valueClass = cn(
+    'mt-0.5 block min-w-0 break-words [overflow-wrap:anywhere]',
+    readOnlyBox ? BOX : VALUE_TEXT[density],
+    kind === 'multiline' && 'whitespace-pre-wrap',
+    kind === 'mono' && 'font-mono',
+  );
+  const source = missing && typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+  return (
+    <div className={cn('min-w-0', SPAN[span], className)}>
+      <dt className="label-th">{label}</dt>
+      <dd className="min-w-0">
+        {hasEditor ? (
+          <div className="mt-0.5 min-w-0">{children}</div>
+        ) : (
+          <span className={valueClass}>{missing ? <MissingValue source={source} /> : text}</span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+const COLS = {
+  2: 'sm:grid-cols-2',
+  3: 'sm:grid-cols-2 md:grid-cols-3',
+} as const;
+
+/** Responsive description-list grid: 1 column on phones, up to `cols` from `sm`/`md`. */
+export function RecordFieldGrid({ cols = 2, className, children }: { cols?: 2 | 3; className?: string; children: ReactNode }) {
+  return <dl className={cn('grid min-w-0 grid-cols-1 gap-3 [&>*]:min-w-0', COLS[cols], className)}>{children}</dl>;
+}

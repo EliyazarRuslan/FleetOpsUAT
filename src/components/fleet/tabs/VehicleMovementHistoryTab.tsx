@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
+import { fmtDisplayDate } from '@/lib/display';
 
 interface MovementRow {
   id: string;
@@ -20,12 +21,6 @@ interface MovementResponse {
   success: boolean;
   data: MovementRow[];
   meta?: { total: number };
-}
-
-function fmtDate(v: string | null): string {
-  if (!v) return '—';
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
 export default function VehicleMovementHistoryTab() {
@@ -94,7 +89,7 @@ export default function VehicleMovementHistoryTab() {
                     {r.active && <span className="ml-1.5 text-3xs font-medium uppercase text-neutral-400">active</span>}
                   </td>
                   <td className="px-4 py-3 text-neutral-700">{r.customer ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs text-neutral-600">{fmtDate(r.date)}</td>
+                  <td className="px-4 py-3 text-xs text-neutral-600">{fmtDisplayDate(r.date)}</td>
                   <td className="px-4 py-3 text-xs text-neutral-500">{r.actor ?? '—'}</td>
                 </tr>
               ))}

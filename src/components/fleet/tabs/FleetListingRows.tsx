@@ -7,9 +7,7 @@ import ResizableTh from '@/components/table-views/ResizableTh';
 import type { UseTableViewsResult } from '@/hooks/useTableViews';
 import type { ResolvedColumn } from '@/lib/tableViews/types';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
-import FleetDetailBody from './FleetDetailBody';
-import { EditArea, EditCell, InfoCell } from './FleetInlineEditors';
-import LastServicingField from './LastServicingField';
+import FleetDetailBody, { FleetMobileDetail } from './FleetDetailBody';
 import { s, servicingBadge, vehicleTypeTone } from './fleetListing.helpers';
 import { FLEET_CELLS, type FleetCellContext } from './fleetListing.cells';
 import { FLEET_COLUMN_KEYS, type FleetColumnKey } from './fleetListing.columns';
@@ -222,44 +220,7 @@ export function FleetMobileCards({ vehicles, expandedId, onExpand, handleSave, c
                 onKeyDown={(e) => e.stopPropagation()}
                 role="presentation"
               >
-                {/* Operations */}
-                <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                  <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-ink">Operations</h4>
-                  </div>
-                  <div className="px-3 py-2 grid grid-cols-2 gap-2">
-                    <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} disabled={!canEdit('workshop')} /></div></div>
-                    <div><span className="text-xs text-neutral-500">Accident To</span><div className="mt-0.5"><EditCell value={s(v.accidentTo)} rowId={v.id} field="accidentTo" onSave={handleSave} /></div></div>
-                    <div><span className="text-xs text-neutral-500">Towing Vendor</span><div className="mt-0.5"><EditCell value={s(v.towingVendor)} rowId={v.id} field="towingVendor" onSave={handleSave} /></div></div>
-                    <div><span className="text-xs text-neutral-500">Tow Phone</span><div className="mt-0.5"><EditCell value={s(v.towPhone)} rowId={v.id} field="towPhone" onSave={handleSave} /></div></div>
-                  </div>
-                </div>
-                {/* Servicing */}
-                <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                  <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-ink">Servicing</h4>
-                  </div>
-                  <div className="px-3 py-2 space-y-2">
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <LastServicingField v={v} />
-                      <InfoCell label="Next SVC" value={s(v.nextServicingDate)} />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div><span className="text-xs text-neutral-500">App Booked</span><div className="mt-0.5"><EditCell value={s(v.servicingAppBooked)} rowId={v.id} field="servicingAppBooked" onSave={handleSave} disabled={!canEdit('servicingAppBooked')} /></div></div>
-                      <div><span className="text-xs text-neutral-500">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} disabled={!canEdit('dpsFmp')} /></div></div>
-                    </div>
-                  </div>
-                </div>
-                {/* Remarks */}
-                <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                  <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
-                    <h4 className="text-xs font-semibold text-ink">Remarks</h4>
-                  </div>
-                  <div className="px-3 py-2 space-y-2">
-                    <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} disabled={!canEdit('warrantyRemarks')} /></div>
-                    <div><span className="text-xs text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} disabled={!canEdit('userRemarks')} /></div>
-                  </div>
-                </div>
+                <FleetMobileDetail v={v} onSave={handleSave} canEdit={canEdit} />
               </div>
             )}
           </div>

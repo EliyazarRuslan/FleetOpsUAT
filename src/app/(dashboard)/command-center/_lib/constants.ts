@@ -76,6 +76,15 @@ export const STATUS_TONE: Record<string, StatusTone> = {
 };
 
 
+/**
+ * Status as a header badge: the same tone the status select is tinted with
+ * (STATUS_TONE), and a readable label — "READY_RETURN" → "Ready return".
+ */
+export function jobStatusDisplay(status: string): { label: string; tone: StatusTone } {
+  const label = STATUS_LABEL[status] ?? status.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+  return { label, tone: STATUS_TONE[status] ?? 'neutral' };
+}
+
 /** Tint classes for a status control, resolved through STATUS_TONE. */
 export function statusTintClass(status: string): string {
   return SEMANTIC_TONE_CLASSES[STATUS_TONE[status] ?? 'neutral'];
