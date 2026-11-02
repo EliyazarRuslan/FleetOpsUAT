@@ -7,11 +7,14 @@
 export const AI_PROVIDER_TYPES = ['openai', 'anthropic', 'openai_compatible'] as const;
 export type AiProviderType = (typeof AI_PROVIDER_TYPES)[number];
 
-export const AI_USAGES = ['ops_assistant', 'insights_chat'] as const;
+/** Display order in Settings → AI Providers: the two assistant tabs, then AI Insights. */
+export const AI_USAGES = ['ops_assistant', 'general_chat', 'insights_chat'] as const;
 export type AiUsage = (typeof AI_USAGES)[number];
 
 export const USAGE_META: Record<AiUsage, { label: string; requiresTools: boolean }> = {
   ops_assistant: { label: 'Operations Assistant', requiresTools: true },
+  // Assistant "General" tab: plain conversation, no tools and no FleetOps data.
+  general_chat: { label: 'General chat', requiresTools: false },
   insights_chat: { label: 'AI Insights chat', requiresTools: false },
 };
 

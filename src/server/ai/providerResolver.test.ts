@@ -137,6 +137,26 @@ describe('resolveAiTarget', () => {
     expect(r).toMatchObject({ kind: 'assignment-error', problem: expect.stringMatching(/tool calling/) });
   });
 
+  it('serves general_chat from an assigned provider without tool calling', async () => {
+    repo.loadAssignedRows.mockResolvedValue({ version: BigInt(1), rows: [row('general_chat', { supports_tools: false })] });
+    const r = await resolveAiTarget('general_chat');
+    expect(r).toMatchObject({ kind: 'ok', target: { source: 'admin', providerId: ID, supportsTools: false } });
+  });
+
+  it('falls back to env for an unassigned general_chat, Anthropic first', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-env');
+    vi.stubEnv('OPENAI_API_KEY', 'sk-openai-env');
+    repo.loadAssignedRows.mockResolvedValue({ version: BigInt(1), rows: [row('ops_assistant')] });
+    expect(await resolveAiTarget('general_chat')).toMatchObject({ kind: 'ok', target: { source: 'env', type: 'anthropic' } });
+  });
+
+  it('returns assignment-error (never env) for an unusable general_chat assignment', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-env');
+    vi.stubEnv('FLEETOPS_AI_ALLOWED_HOSTS', 'api.anthropic.com');
+    repo.loadAssignedRows.mockResolvedValue({ version: BigInt(1), rows: [row('general_chat')] });
+    expect(await resolveAiTarget('general_chat')).toMatchObject({ kind: 'assignment-error', providerName: 'Synthetic GPT' });
+  });
+
   it('serves from cache within 5 s, then revalidates and reloads on a version bump', async () => {
     repo.loadAssignedRows.mockResolvedValue({ version: BigInt(1), rows: [row('ops_assistant')] });
     repo.readConfigVersion.mockResolvedValue(BigInt(1));

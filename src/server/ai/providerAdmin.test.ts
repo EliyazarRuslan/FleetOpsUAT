@@ -295,6 +295,14 @@ describe('deleteProvider', () => {
     expect(m.logActionAudit).not.toHaveBeenCalled();
   });
 
+  it('refuses to delete a provider assigned only to the General tab', async () => {
+    m.repo.getProvider.mockImplementation(async () => storedRow());
+    m.repo.listAssignments.mockResolvedValue(new Map([['general_chat', ID]]));
+    m.repo.deleteProviderIfUnassigned.mockResolvedValue('assigned');
+    const r = await deleteProvider(ID, ACTOR);
+    expect(r).toMatchObject({ status: 409, error: expect.stringMatching(/assigned to a chat/) });
+  });
+
   it('deletes and audits an unassigned provider', async () => {
     m.repo.getProvider.mockImplementation(async () => storedRow());
     m.repo.deleteProviderIfUnassigned.mockResolvedValue('deleted');
@@ -337,6 +345,15 @@ describe('assignUsage', () => {
     assertAuditAndLogsClean();
   });
 
+  it('assigns a tool-less provider to the General tab without the DB tool guard', async () => {
+    m.repo.getProvider.mockImplementation(async () => storedRow({ supports_tools: false }));
+    m.repo.setAssignment.mockResolvedValue('ok');
+    const r = await assignUsage('general_chat', ID, ACTOR);
+    expect(r.status).toBe(200);
+    expect(m.repo.setAssignment).toHaveBeenCalledWith('general_chat', ID, ACTOR.email, false);
+    expect(m.logActionAudit.mock.calls[0][1]).toMatchObject({ recordId: 'general_chat', summary: 'General chat now uses "Synthetic GPT"' });
+  });
+
   it('clears an assignment back to env', async () => {
     m.repo.setAssignment.mockResolvedValue('ok');
     const r = await assignUsage('insights_chat', null, ACTOR);
@@ -353,6 +370,14 @@ describe('getAdminView', () => {
       : { kind: 'unconfigured' }));
     const view = await getAdminView();
     expect(view.usages[0].problem).toMatch(/FLEETOPS_AI_ALLOWED_HOSTS/);
+  });
+
+  it('lists a usage view for every chat, general_chat included, without a tool requirement', async () => {
+    m.repo.listAssignments.mockResolvedValue(new Map([['general_chat', ID]]));
+    m.resolveAiTarget.mockResolvedValue({ kind: 'unconfigured' });
+    const view = await getAdminView();
+    expect(view.usages.map((u) => u.usage)).toEqual(['ops_assistant', 'general_chat', 'insights_chat']);
+    expect(view.usages[1]).toMatchObject({ label: 'General chat', requiresTools: false });
   });
 
   it('exposes no key material and flags rows sealed with another kid', async () => {

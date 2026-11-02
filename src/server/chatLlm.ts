@@ -10,6 +10,7 @@ import type { AiTarget } from '@/server/ai/types';
 const MAX_TOOL_ROUNDS = 8;
 const STREAM_MAX_TOKENS = 1000;
 const TOOL_MAX_TOKENS = 1024;
+const GENERAL_MAX_TOKENS = 1500;
 const NO_ANSWER = 'Could not produce an answer — try rephrasing.';
 
 export type ChatLlmProvider = 'anthropic' | 'openai';
@@ -146,6 +147,40 @@ export async function runAssistantChat(
     return target.type === 'anthropic'
       ? await runAnthropicAssistant(args, target)
       : await runOpenAIAssistant(args, target);
+  } catch (err) {
+    throw wrapProviderError(err, target);
+  }
+}
+
+/**
+ * Assistant "General" tab: one completion with NO tools and no FleetOps context.
+ * Tools are deliberately never attached, so the model cannot reach FleetOps data.
+ */
+export async function runGeneralChat(
+  args: { system: string; messages: Turn[] },
+  target: AiTarget,
+): Promise<{ reply: string; usage: Usage }> {
+  try {
+    if (target.type === 'anthropic') {
+      const res = await anthropicClient(target).messages.create({
+        model: target.model,
+        max_tokens: GENERAL_MAX_TOKENS,
+        system: args.system,
+        messages: args.messages.map((m) => ({ role: m.role, content: m.content })),
+      });
+      const text = res.content.reduce<string>((acc, b) => (b.type === 'text' ? acc + b.text : acc), '').trim();
+      return { reply: text || NO_ANSWER, usage: { input_tokens: res.usage.input_tokens, output_tokens: res.usage.output_tokens } };
+    }
+    const res = await openaiClient(target).chat.completions.create({
+      model: target.model,
+      messages: [{ role: 'system', content: args.system }, ...args.messages.map((m) => ({ role: m.role, content: m.content }))],
+      ...tokenLimit(target, GENERAL_MAX_TOKENS),
+    } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming);
+    const text = res.choices[0]?.message?.content?.trim();
+    return {
+      reply: text || NO_ANSWER,
+      usage: { input_tokens: res.usage?.prompt_tokens ?? 0, output_tokens: res.usage?.completion_tokens ?? 0 },
+    };
   } catch (err) {
     throw wrapProviderError(err, target);
   }

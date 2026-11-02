@@ -12,7 +12,7 @@ vi.mock('@/server/chatTools', () => ({
   runChatTool: vi.fn(async () => '{}'),
 }));
 
-import { AiProviderCallError, configuredChatProvider, runAssistantChat, streamInsightDeltas } from './chatLlm';
+import { AiProviderCallError, configuredChatProvider, runAssistantChat, runGeneralChat, streamInsightDeltas } from './chatLlm';
 import type { AiTarget } from './ai/types';
 
 const KEY = 'sk-synthetic-runtime-key-00000000abcd';
@@ -155,5 +155,39 @@ describe('streamInsightDeltas', () => {
     expect(out).toEqual(['Synthetic answer']);
     expect(captured[0].body.stream).toBeUndefined();
     expect(captured[0].body.max_tokens).toBe(1000);
+  });
+});
+
+describe('runGeneralChat (assistant General tab)', () => {
+  const anthropicReply = { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: 'General answer' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 4, output_tokens: 3 } };
+  const args = { system: 'synthetic system', messages: [{ role: 'user' as const, content: 'hi' }] };
+
+  it('sends one OpenAI-style call with no tools, the system prompt first', async () => {
+    stubFetch(() => json(completion));
+    const r = await runGeneralChat(args, target({ supportsTools: false, tokenParam: 'max_completion_tokens' }));
+    expect(captured).toHaveLength(1);
+    expect(captured[0].body).not.toHaveProperty('tools');
+    expect(captured[0].body).not.toHaveProperty('tool_choice');
+    expect(captured[0].body.messages).toEqual([{ role: 'system', content: 'synthetic system' }, { role: 'user', content: 'hi' }]);
+    expect(captured[0].body).toHaveProperty('max_completion_tokens');
+    expect(r).toEqual({ reply: 'Synthetic answer', usage: { input_tokens: 3, output_tokens: 2 } });
+  });
+
+  it('sends one Anthropic call with no tools', async () => {
+    stubFetch(() => json(anthropicReply));
+    const r = await runGeneralChat(args, target({ type: 'anthropic', endpoint: 'https://api.anthropic.com' }));
+    expect(captured).toHaveLength(1);
+    expect(captured[0].body).not.toHaveProperty('tools');
+    expect(captured[0].body.system).toBe('synthetic system');
+    expect(r.reply).toBe('General answer');
+  });
+
+  it('wraps a provider failure without retrying', async () => {
+    stubFetch(() => json({ error: { message: 'boom' } }, 400));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const err = await runGeneralChat(args, target()).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiProviderCallError);
+    expect((err as Error).message).toBe('AI provider "Synthetic GPT" returned an error (HTTP 400).');
+    expect(captured).toHaveLength(1);
   });
 });

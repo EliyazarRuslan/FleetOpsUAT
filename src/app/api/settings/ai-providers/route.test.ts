@@ -131,6 +131,7 @@ describe('GET /api/settings/ai-providers', () => {
       providers: [{ id: ID, keyHint: '…77aa', usedBy: ['ops_assistant'] }],
       usages: [
         { usage: 'ops_assistant', source: 'admin', providerName: 'Synthetic GPT', problem: null },
+        { usage: 'general_chat', source: 'none', requiresTools: false },
         { usage: 'insights_chat', source: 'none' },
       ],
     });
@@ -251,6 +252,13 @@ describe('PUT /api/settings/ai-provider-assignments/[usage]', () => {
     const res = await ASSIGN(req('PUT', '/api/settings/ai-provider-assignments/ops_assistant', { providerId: ID }), ctx({ usage: 'ops_assistant' }));
     expect(res.status).toBe(409);
     expect(m.repo.setAssignment).not.toHaveBeenCalled();
+  });
+
+  it('assigns a tool-less provider to the General tab (general_chat)', async () => {
+    m.repo.getProvider.mockResolvedValue({ ...row, supports_tools: false });
+    const res = await ASSIGN(req('PUT', '/api/settings/ai-provider-assignments/general_chat', { providerId: ID }), ctx({ usage: 'general_chat' }));
+    expect(res.status).toBe(200);
+    expect(m.repo.setAssignment).toHaveBeenCalledWith('general_chat', ID, 'admin@example.com', false);
   });
 
   it('assigns and returns the full admin view without secrets', async () => {

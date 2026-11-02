@@ -103,6 +103,10 @@ vi.mock('@/server/chatLlm', () => ({
     reply: 'ok',
     usage: { input_tokens: 1, output_tokens: 1 },
   })),
+  runGeneralChat: vi.fn(async () => ({
+    reply: 'ok',
+    usage: { input_tokens: 1, output_tokens: 1 },
+  })),
   streamInsightDeltas: vi.fn(async function* () {
     yield 'ok';
   }),
@@ -131,6 +135,7 @@ import { GET as aiForecast } from '../ai/forecast/route';
 import { GET as aiMaintenance } from '../ai/maintenance/route';
 import { POST as aiChat } from '../ai/chat/route';
 import { POST as chatPost } from '../chat/route';
+import { POST as aiGeneralPost } from '../ai/general/route';
 import { GET as auditGet } from '../audit/route';
 import { GET as customersGet } from '../customers/route';
 import { GET as agreementsGet } from '../customers/[code]/agreements/route';
@@ -163,6 +168,8 @@ const cases: RouteCase[] = [
   { method: 'POST', path: '/api/ai/chat', handler: aiChat, gate: 'role', body: chatBody },
   // Global dashboard assistant — login-only by design (see route comment).
   { method: 'POST', path: '/api/chat', handler: chatPost, gate: 'auth', body: chatBody },
+  // Assistant General tab — login-only like /api/chat; no tools, no FleetOps data.
+  { method: 'POST', path: '/api/ai/general', handler: aiGeneralPost, gate: 'auth', body: chatBody },
 
   { method: 'GET', path: '/api/audit', handler: auditGet, gate: 'role' },
   { method: 'GET', path: '/api/customers', handler: customersGet, gate: 'role' },
