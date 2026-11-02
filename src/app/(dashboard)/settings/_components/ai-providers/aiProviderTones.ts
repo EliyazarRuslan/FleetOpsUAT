@@ -11,8 +11,8 @@ export const TEST_LABEL: Record<TestState, string> = { passed: 'Passed', failed:
 
 export const SOURCE_TONE: Record<SourceState, SemanticTone> = { admin: 'success', env: 'neutral', none: 'warning', problem: 'danger' };
 export const SOURCE_LABEL: Record<SourceState, string> = {
-  admin: 'Admin',
-  env: 'Environment fallback',
+  admin: 'Set here',
+  env: 'Environment default',
   none: 'Not configured',
   problem: 'Problem',
 };
@@ -27,4 +27,11 @@ export function testState(p: Pick<AiProviderView, 'lastTestOk'>): TestState {
 
 export function sourceState(u: Pick<AiUsageView, 'source' | 'problem'>): SourceState {
   return u.problem ? 'problem' : u.source;
+}
+
+/** Why a provider cannot serve a usage, or null when it can. */
+export function ineligibleReason(p: AiProviderView, u: AiUsageView): string | null {
+  if (p.lastTestOk !== true) return 'last test failed';
+  if (u.requiresTools && !p.supportsTools) return 'no tool calling';
+  return null;
 }

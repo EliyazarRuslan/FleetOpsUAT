@@ -4,9 +4,8 @@ import Button from '@/components/ui/Button';
 import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { TEST_LABEL, TEST_TONE, TOOLS_LABEL, TOOLS_TONE, testState } from './aiProviderTones';
-import { PROVIDER_TYPE_LABEL, type AiProviderView, type AiUsage } from './types';
+import { PROVIDER_TYPE_LABEL, USAGE_TITLE, type AiProviderView } from './types';
 
-const USAGE_SHORT: Record<AiUsage, string> = { ops_assistant: 'Operations Assistant', insights_chat: 'AI Insights chat' };
 
 const SGT_FORMAT = new Intl.DateTimeFormat('en-SG', {
   timeZone: 'Asia/Singapore', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
@@ -53,7 +52,7 @@ function UsedByCell({ p }: { p: AiProviderView }) {
   return (
     <div className="flex flex-wrap gap-1">
       {p.usedBy.map((u) => (
-        <StatusBadge key={u} tone="info" size="sm">{USAGE_SHORT[u]}</StatusBadge>
+        <StatusBadge key={u} tone="info" size="sm">{USAGE_TITLE[u]}</StatusBadge>
       ))}
     </div>
   );
@@ -86,7 +85,7 @@ function Actions({ p, retesting, canEdit, onRetest, onEdit, onDelete }: {
       </Button>
       {assigned && (
         <span id={reasonId} className="sr-only">
-          Assigned to {p.usedBy.map((u) => USAGE_SHORT[u]).join(' and ')}. Reassign first.
+          Assigned to {p.usedBy.map((u) => USAGE_TITLE[u]).join(' and ')}. Reassign first.
         </span>
       )}
     </div>

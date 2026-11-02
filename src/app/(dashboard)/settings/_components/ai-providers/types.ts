@@ -2,7 +2,7 @@
  * No server imports: these never contain key material. */
 
 export type AiProviderType = 'openai' | 'anthropic' | 'openai_compatible';
-export type AiUsage = 'ops_assistant' | 'insights_chat';
+export type AiUsage = 'ops_assistant' | 'general_chat' | 'insights_chat';
 export type TokenParam = 'max_tokens' | 'max_completion_tokens';
 
 export interface AiProviderView {
@@ -75,7 +75,15 @@ export const DEFAULT_ENDPOINT_HINT: Record<AiProviderType, string> = {
   openai_compatible: 'https://gbai.goldbell.com.sg/api',
 };
 
+/** Row titles and "Used by" chips, named after where users meet each chat (CRM parity). */
+export const USAGE_TITLE: Record<AiUsage, string> = {
+  ops_assistant: 'FleetOps tab',
+  general_chat: 'General tab',
+  insights_chat: 'AI Insights',
+};
+
 export const USAGE_CAPTION: Record<AiUsage, string> = {
-  ops_assistant: 'Chat bubble · needs tool calling',
+  ops_assistant: 'Answers from FleetOps data. Needs tool calling.',
+  general_chat: 'Writing, summaries and general questions. No FleetOps data.',
   insights_chat: '/ai → Chat tab',
 };

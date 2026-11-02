@@ -142,7 +142,7 @@ export default function AiProvidersSection() {
     <SettingsSection
       eyebrow="Integrations"
       title="AI Providers"
-      description="Connections used by the Operations Assistant and AI Insights chat. Keys are encrypted at rest and never shown again."
+      description="Connections used by the assistant's FleetOps and General tabs and by AI Insights. Keys are encrypted at rest and never shown again."
     >
       <LoadState isLoading={isLoading} isError={isError} error={error} onRetry={() => void refetch()} />
 

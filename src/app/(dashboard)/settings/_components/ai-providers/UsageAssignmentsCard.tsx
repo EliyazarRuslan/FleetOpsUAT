@@ -3,8 +3,8 @@
 import Select from '@/components/ui/Select';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { toast } from '@/components/ui/Toast';
-import { SOURCE_LABEL, SOURCE_TONE, sourceState } from './aiProviderTones';
-import { USAGE_CAPTION, type AiProviderView, type AiUsage, type AiUsageView } from './types';
+import { SOURCE_LABEL, SOURCE_TONE, ineligibleReason, sourceState } from './aiProviderTones';
+import { USAGE_CAPTION, USAGE_TITLE, type AiProviderView, type AiUsage, type AiUsageView } from './types';
 
 const ENV_VALUE = '__env__';
 
@@ -14,12 +14,6 @@ interface UsageAssignmentsCardProps {
   assignedIds: Partial<Record<AiUsage, string>>;
   pendingUsage: AiUsage | null;
   onAssign: (usage: AiUsage, providerId: string | null) => void;
-}
-
-function ineligibleReason(p: AiProviderView, u: AiUsageView): string | null {
-  if (p.lastTestOk !== true) return 'last test failed';
-  if (u.requiresTools && !p.supportsTools) return 'no tool calling';
-  return null;
 }
 
 function UsageRow({ usage, providers, assignedId, pending, onAssign }: {
@@ -58,7 +52,7 @@ function UsageRow({ usage, providers, assignedId, pending, onAssign }: {
     <li className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-center">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h4 className="text-sm font-semibold text-ink">{usage.label}</h4>
+          <h4 className="text-sm font-semibold text-ink">{USAGE_TITLE[usage.usage]}</h4>
           <StatusBadge tone={SOURCE_TONE[state]} size="sm">{SOURCE_LABEL[state]}</StatusBadge>
         </div>
         <p className="mt-0.5 text-xs text-neutral-500">{USAGE_CAPTION[usage.usage]}</p>
@@ -66,7 +60,7 @@ function UsageRow({ usage, providers, assignedId, pending, onAssign }: {
         {usage.problem && <p className="mt-1 text-xs text-[var(--status-danger-fg)]">{usage.problem}</p>}
       </div>
       <Select
-        aria-label={`Provider for ${usage.label}`}
+        aria-label={`Provider for ${USAGE_TITLE[usage.usage]}`}
         value={assignedId ?? ENV_VALUE}
         options={options}
         disabled={pending}
