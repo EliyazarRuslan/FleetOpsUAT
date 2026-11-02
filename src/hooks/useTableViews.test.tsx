@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -53,7 +53,8 @@ function Harness({ permissions = LOADED_ALL, onResult, withPanels }: HarnessProp
     filters: { value: filters, onChange: setFilters },
     onApplied: withPanels ? () => setPanel([]) : undefined,
   });
-  onResult(views, { sort, filters, panel });
+  // Report after commit, not during render (a parent callback in render is a side effect).
+  useEffect(() => { onResult(views, { sort, filters, panel }); });
   return (
     <>
       <button type="button" data-testid="sort" onClick={() => setSort({ key: 'customer', dir: 'asc' })} />

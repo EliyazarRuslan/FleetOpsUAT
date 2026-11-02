@@ -1,20 +1,16 @@
 'use client';
 
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { toast } from '@/components/ui/Toast';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useCspStyle } from '@/components/security/CspStyleProvider';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useTableViewsDoc } from '@/hooks/useTableViewsDoc';
+import { useTableViewsPersistence } from '@/hooks/useTableViewsPersistence';
 import { withColumnMoved, withColumnVisible, withColumnWidth, withVisibility } from '@/lib/tableViews/edits';
 import {
   allowedColumnKeys, isHideable, isPinned, reconcileView, resolveColumns, snapshotDiff,
 } from '@/lib/tableViews/reconcile';
-import type { NamedView, ViewColumn, ViewSort } from '@/lib/tableViews/schema';
-import {
-  NEWER_VERSION_MESSAGE, mutateTableViews, opCreate, opDelete, opRename, opSetActive, opUpdate, tableViewsQueryKey,
-  type DocOp,
-} from '@/lib/tableViews/store';
+import type { NamedView, ParsedDoc, ViewColumn, ViewSort } from '@/lib/tableViews/schema';
+import { opCreate, opDelete, opRename, opUpdate } from '@/lib/tableViews/store';
 import type {
   DirtyReason, ResolvedColumn, TableColumnDef, TablePermissions, TableViewsConfig, WorkingState,
 } from '@/lib/tableViews/types';
@@ -78,26 +74,48 @@ export interface UseTableViewsResult {
   deleteView: (id: string) => Promise<boolean>;
 }
 
-const POINTER_DEBOUNCE_MS = 600;
-
 function declaredFilters(config: TableViewsConfig, value: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.keys(config.filters).map((k) => [k, value[k] ?? '']));
+}
+
+interface StatusInputs {
+  isError: boolean;
+  parsed: ParsedDoc | undefined;
+  isLoading: boolean;
+  permissionsLoaded: boolean;
+  applied: boolean;
+}
+
+function viewsStatus({ isError, parsed, isLoading, permissionsLoaded, applied }: StatusInputs): TableViewsStatus {
+  if (isError) return 'error';
+  if (parsed?.kind === 'newer') return 'readonly';
+  if (isLoading || !permissionsLoaded || !applied) return 'loading';
+  return 'ready';
+}
+
+function droppedViewsNotice(parsed: ParsedDoc | undefined, applied: boolean): string[] {
+  if (!applied || parsed?.kind !== 'ok' || parsed.droppedViews <= 0) return [];
+  const n = parsed.droppedViews;
+  return [`${n} saved view${n === 1 ? '' : 's'} could not be read and ${n === 1 ? 'was' : 'were'} skipped.`];
+}
+
+function managerColumnsOf(working: WorkingState, config: TableViewsConfig): ManagerColumn[] {
+  const byKey = new Map(config.columns.map((c) => [c.key, c]));
+  return working.columns.flatMap((c) => {
+    const def = byKey.get(c.key);
+    return def ? [{ key: c.key, label: def.label, visible: c.visible, hideable: isHideable(def), locked: isPinned(def) }] : [];
+  });
 }
 
 export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
   const { config, permissions, onApplied } = args;
   const enabled = args.enabled ?? true;
-  const qc = useQueryClient();
   const { userId, parsed, isLoading, isError } = useTableViewsDoc(config.tableId, enabled);
 
   const [appliedFor, setAppliedFor] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [layoutDraft, setLayoutDraft] = useState<ViewColumn[] | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<string>('');
-  const pointerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingPointer = useRef<string | null | undefined>(undefined);
 
   const hydrateKey = userId === null ? null : `${userId}:${config.tableId}`;
   const applied = enabled && hydrateKey !== null && appliedFor === hydrateKey;
@@ -113,10 +131,7 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
     : baseline.state.columns;
   const working: WorkingState = { columns: workingColumns, sort: args.sort.value, filters: declaredFilters(config, args.filters.value) };
 
-  let status: TableViewsStatus = 'ready';
-  if (isError) status = 'error';
-  else if (parsed?.kind === 'newer') status = 'readonly';
-  else if (isLoading || !permissions.loaded || !applied) status = 'loading';
+  const status = viewsStatus({ isError, parsed, isLoading, permissionsLoaded: permissions.loaded, applied });
 
   const dirtyReasons = enabled && applied ? snapshotDiff(working, baseline.state, config) : [];
   const isDirty = dirtyReasons.length > 0;
@@ -131,6 +146,7 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
     const view = doc?.views.find((v) => v.id === doc.activeViewId) ?? null;
     setAppliedFor(key);
     setActiveId(view?.id ?? null);
+    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- one-shot hydration of the server-stored view (guarded by appliedFor), not derived state: it must also push sort/filters into the page's own state via its onChange callbacks, which cannot run during render
     setLayoutDraft(null);
     if (view) {
       const restored = reconcileView(view, config, ctx).state;
@@ -146,66 +162,12 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
     restore(hydrateKey);
   }, [enabled, hydrateKey, appliedFor, docSettled, permissions.loaded]);
 
-  useEffect(() => () => { if (pointerTimer.current) clearTimeout(pointerTimer.current); }, []);
-
-  const canWrite = status === 'ready' && userId !== null;
-
-  async function run(op: DocOp): Promise<boolean> {
-    if (!canWrite || userId === null) {
-      const message = status === 'readonly'
-        ? NEWER_VERSION_MESSAGE
-        : 'Saved views are not available right now.';
-      setError(message);
-      toast.error(message);
-      return false;
-    }
-    // A pending debounced pointer write must not land after this one: cancel
-    // it and apply its pointer first inside this write (the op may then set
-    // its own, e.g. Save as new view makes the new view active).
-    const pending = takePendingPointer();
-    const write: DocOp = pending === undefined ? op : (doc) => op(opSetActive(pending)(doc));
-    setSaving(true);
-    setError(null);
-    try {
-      await mutateTableViews(qc, userId, config.tableId, write);
-      return true;
-    } catch (err) {
-      console.error('[useTableViews] save failed:', err);
-      // The failed write carried the pending pointer: schedule it again.
-      if (pending !== undefined) persistPointer(pending);
-      const message = err instanceof Error ? err.message : 'Saving views failed.';
-      setError(message);
-      toast.error(message);
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  /** Cancels the debounced pointer write; returns its target (undefined = none pending). */
-  function takePendingPointer(): string | null | undefined {
-    if (pointerTimer.current) clearTimeout(pointerTimer.current);
-    pointerTimer.current = null;
-    const pending = pendingPointer.current;
-    pendingPointer.current = undefined;
-    return pending;
-  }
-
-  // Goes through the same per-(user, table) write queue as explicit saves.
-  function persistPointer(id: string | null) {
-    if (!canWrite || userId === null) return;
-    takePendingPointer();
-    const uid = userId;
-    pendingPointer.current = id;
-    pointerTimer.current = setTimeout(() => {
-      pointerTimer.current = null;
-      pendingPointer.current = undefined;
-      const current = qc.getQueryData<typeof parsed>(tableViewsQueryKey(uid, config.tableId));
-      if (current?.kind === 'ok' && current.doc.activeViewId === id) return;
-      mutateTableViews(qc, uid, config.tableId, opSetActive(id))
-        .catch((err) => console.error('[useTableViews] remembering the active view failed:', err));
-    }, POINTER_DEBOUNCE_MS);
-  }
+  const { saving, error, setError, run, persistPointer } = useTableViewsPersistence({
+    tableId: config.tableId,
+    userId,
+    canWrite: status === 'ready' && userId !== null,
+    readonly: status === 'readonly',
+  });
 
   function applyState(state: WorkingState) {
     setLayoutDraft(null);
@@ -228,18 +190,9 @@ export function useTableViews(args: UseTableViewsArgs): UseTableViewsResult {
     .filter((c) => c.sortable && allowedKeys.has(c.key))
     .map((c) => ({ key: c.key, label: c.label }));
 
-  const byKey = new Map(config.columns.map((c) => [c.key, c]));
-  const managerColumns = working.columns.flatMap((c) => {
-    const def = byKey.get(c.key);
-    return def ? [{ key: c.key, label: def.label, visible: c.visible, hideable: isHideable(def), locked: isPinned(def) }] : [];
-  });
+  const managerColumns = managerColumnsOf(working, config);
 
-  const allNotices = [
-    ...(applied && parsed?.kind === 'ok' && parsed.droppedViews > 0
-      ? [`${parsed.droppedViews} saved view${parsed.droppedViews === 1 ? '' : 's'} could not be read and ${parsed.droppedViews === 1 ? 'was' : 'were'} skipped.`]
-      : []),
-    ...baseline.notices,
-  ];
+  const allNotices = [...droppedViewsNotice(parsed, applied), ...baseline.notices];
   const noticeKey = allNotices.join('\n');
 
   return {

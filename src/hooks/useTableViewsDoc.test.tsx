@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import React from 'react';
+import React, { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useConfirmedUserId } from './useTableViewsDoc';
 
 function Probe({ enabled, onId }: { enabled: boolean; onId: (id: number | null) => void }) {
-  onId(useConfirmedUserId(enabled).userId);
+  const { userId } = useConfirmedUserId(enabled);
+  useEffect(() => { onId(userId); });
   return null;
 }
 
