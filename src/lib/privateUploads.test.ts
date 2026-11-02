@@ -12,12 +12,24 @@ describe('isPrivateUploadKey', () => {
     expect(isPrivateUploadKey('accident-reports%2Fr1%2Fx.pdf')).toBe(true);
     expect(isPrivateUploadKey('vehicle-condition/accident-reports/x.jpg')).toBe(false);
   });
+
+  it('matches the damage settlement bucket however it is cased or encoded', () => {
+    expect(isPrivateUploadKey('damage-settlements/a1/x.pdf')).toBe(true);
+    expect(isPrivateUploadKey('/uploads/Damage-Settlements/a1/x.pdf')).toBe(true);
+    expect(isPrivateUploadKey('%64amage-settlements/a1/x.pdf')).toBe(true);
+    expect(isPrivateUploadKey('damage-settlements%2Fa1%2Fx.pdf')).toBe(true);
+    expect(isPrivateUploadKey('vehicle-condition/damage-settlements/x.jpg')).toBe(false);
+  });
 });
 
 describe('uploadDiskPath', () => {
   it('puts private buckets under the private root, never public/', () => {
     expect(uploadDiskPath('accident-reports/r1/mu/f.jpg', roots)).toBe(path.join(roots.privateRoot, 'accident-reports', 'r1', 'mu', 'f.jpg'));
     expect(uploadDiskPath('/uploads/Accident-Reports/r1/f.jpg', roots)).toBe(path.join(roots.privateRoot, 'Accident-Reports', 'r1', 'f.jpg'));
+  });
+
+  it('keeps settlement PDFs under the private root', () => {
+    expect(uploadDiskPath('damage-settlements/a1/f.pdf', roots)).toBe(path.join(roots.privateRoot, 'damage-settlements', 'a1', 'f.pdf'));
   });
 
   it('keeps every other bucket under public/uploads', () => {

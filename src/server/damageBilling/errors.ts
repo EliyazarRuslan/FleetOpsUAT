@@ -10,9 +10,15 @@ export type DamageBillingErrorCode =
   | 'BAD_STATUS'
   | 'PRICE_NEEDED'
   | 'SEQUENCE_EXHAUSTED'
-  | 'BUSY';
+  | 'BUSY'
+  | 'NOT_SIGNED'
+  | 'NO_CUSTOMER'
+  | 'PDF_MISSING'
+  | 'NOT_ON_REGISTER'
+  | 'WORKSHOP_ACTIVE'
+  | 'SEND_NOT_RECORDED';
 
-export type DamageBillingErrorStatus = 400 | 404 | 409 | 503;
+export type DamageBillingErrorStatus = 400 | 404 | 409 | 500 | 503;
 
 const STATUS: Record<DamageBillingErrorCode, DamageBillingErrorStatus> = {
   NOT_FOUND: 404,
@@ -26,6 +32,16 @@ const STATUS: Record<DamageBillingErrorCode, DamageBillingErrorStatus> = {
   PRICE_NEEDED: 409,
   SEQUENCE_EXHAUSTED: 409,
   BUSY: 503,
+  // M4 settle: preconditions the CCE can fix (sign first, customer on the
+  // agreement, vehicle on the availability register, an active workshop job).
+  NOT_SIGNED: 409,
+  NO_CUSTOMER: 409,
+  PDF_MISSING: 409,
+  NOT_ON_REGISTER: 409,
+  WORKSHOP_ACTIVE: 409,
+  // The email went out but the status flip + charge did not commit: retry
+  // is safe (the charge is guarded on charge_id and created once).
+  SEND_NOT_RECORDED: 500,
 };
 
 export interface DamageBillingIssue {
@@ -37,13 +53,16 @@ export class DamageBillingError extends Error {
   readonly status: DamageBillingErrorStatus;
   readonly code: DamageBillingErrorCode;
   readonly issues?: DamageBillingIssue[];
+  /** Safe, client-facing extras merged into the error body (e.g. the active workshop job id). */
+  readonly extra?: Record<string, string | number | null>;
 
-  constructor(code: DamageBillingErrorCode, message: string, issues?: DamageBillingIssue[]) {
+  constructor(code: DamageBillingErrorCode, message: string, issues?: DamageBillingIssue[], extra?: Record<string, string | number | null>) {
     super(message);
     this.name = 'DamageBillingError';
     this.code = code;
     this.status = STATUS[code];
     this.issues = issues;
+    this.extra = extra;
   }
 }
 

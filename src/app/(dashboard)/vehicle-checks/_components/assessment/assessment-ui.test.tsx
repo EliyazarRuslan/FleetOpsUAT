@@ -7,7 +7,7 @@ import { PAGE } from '../fixtures';
 import { ASSESSMENT_ID, CONDITION_ID, LIST, ROW_VERSION, VIEW } from './assessmentFixtures';
 
 const nav = vi.hoisted(() => ({ search: '', push: vi.fn() }));
-const perms = vi.hoisted(() => ({ actions: ['damage:assess', 'damage:approve-raise'] as string[] }));
+const perms = vi.hoisted(() => ({ actions: ['damage:assess', 'damage:approve-raise'] as string[], editStatus: true }));
 const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
 
 vi.mock('next/navigation', () => ({
@@ -15,7 +15,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: nav.push }),
 }));
 vi.mock('@/hooks/useModulePermissions', () => ({
-  useModulePermissions: () => ({ loaded: true, canView: true, canDo: (a: string) => perms.actions.includes(a) }),
+  useModulePermissions: () => ({
+    loaded: true, canView: true, canDo: (a: string) => perms.actions.includes(a), canEdit: () => perms.editStatus,
+  }),
 }));
 vi.mock('@/components/ui/Toast', () => ({ toast: toastMock }));
 
@@ -29,7 +31,11 @@ function defaultRoute(url: string, init?: RequestInit): { status?: number; body:
   const method = init?.method ?? 'GET';
   if (url === '/api/damage-assessments' && method === 'POST') return { status: 201, body: { success: true, data: VIEW } };
   if (url.startsWith('/api/damage-assessments?')) return { body: { success: true, data: LIST } };
+  if (url === `/api/damage-assessments/${ASSESSMENT_ID}/workshop`) {
+    return { status: 201, body: { success: true, data: { assessment: VIEW, workshopJobId: 'w1', vendor: { ok: true } } } };
+  }
   if (url.startsWith(`/api/damage-assessments/${ASSESSMENT_ID}`)) return { body: { success: true, data: VIEW } };
+  if (url.startsWith('/api/vendors')) return { body: { success: true, data: [{ id: 'v1', name: 'Bodyshop Vendor' }] } };
   return { body: { success: true, data: PAGE } };
 }
 
@@ -66,6 +72,7 @@ beforeEach(() => {
   nav.search = '';
   nav.push.mockReset();
   perms.actions = ['damage:assess', 'damage:approve-raise'];
+  perms.editStatus = true;
   toastMock.mockReset();
   toastMock.error.mockReset();
   toastMock.success.mockReset();
@@ -257,5 +264,107 @@ describe('Assessment drawer', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: 'Send back' }));
     await waitFor(() => expect(calls((u) => u.endsWith('/send-back'))).toHaveLength(1));
     expect(JSON.parse(String(calls((u) => u.endsWith('/send-back'))[0][1]?.body))).toEqual({ rowVersion: ROW_VERSION, note: 'Use the workshop quote' });
+  });
+});
+
+describe('Assessment drawer — settle (M4)', () => {
+  const SETTLE_PERMS = ['damage:assess', 'damage:send', 'damage:outcome', 'check-in', 'status-change'];
+  const serve = (over: Partial<typeof VIEW>) => {
+    const v = { ...VIEW, ...over };
+    override = (url) => {
+      if (url === `/api/damage-assessments/${ASSESSMENT_ID}/workshop`) {
+        return { status: 201, body: { success: true, data: { assessment: v, workshopJobId: 'w1', vendor: { ok: true } } } };
+      }
+      return url.startsWith(`/api/damage-assessments/${ASSESSMENT_ID}`) ? { body: { success: true, data: v } } : undefined;
+    };
+  };
+  const ready = { status: 'READY' as const, canSign: true, recomputed: { ...VIEW.recomputed, totals: { ...VIEW.recomputed.totals, priceNeeded: false } } };
+  const signed = { ...ready, signedAt: '2026-10-26T04:00:00.000Z', signedByName: 'Siti Rahman', pdfReady: true, editable: true };
+  const sent = { ...signed, status: 'SENT' as const, editable: false, sentAt: '2026-10-26T05:00:00.000Z', sentTo: ['ops@acme.sg'],
+    charge: { id: 'c1', ref: 'CC-20261026-0004', status: 'DRAFT' } };
+  const body = (suffix: string) => JSON.parse(String(calls((u) => u.endsWith(suffix))[0][1]?.body));
+
+  beforeEach(() => { perms.actions = SETTLE_PERMS; });
+
+  it('READY + signable: Sign asks first, then posts the rowVersion', async () => {
+    serve(ready);
+    const dialog = await openDrawer();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign' }));
+    const confirm = await screen.findByRole('dialog', { name: /Sign DMG-2026-00012/ });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Sign settlement' }));
+    await waitFor(() => expect(calls((u) => u.endsWith('/sign'))).toHaveLength(1));
+    expect(body('/sign')).toEqual({ rowVersion: ROW_VERSION });
+  });
+
+  it('no damage:send → no Sign button', async () => {
+    perms.actions = ['damage:assess'];
+    serve(ready);
+    const dialog = await openDrawer();
+    expect(within(dialog).queryByRole('button', { name: 'Sign' })).toBeNull();
+  });
+
+  it('signed: View PDF + send dialog prefilled with the customer email; bad emails are refused', async () => {
+    serve(signed);
+    const dialog = await openDrawer();
+    expect(within(dialog).getByRole('link', { name: 'View PDF' }).getAttribute('href')).toBe(`/api/damage-assessments/${ASSESSMENT_ID}/pdf`);
+    expect(within(dialog).getByText('Signed — ready to send.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send to customer' }));
+    const send = await screen.findByRole('dialog', { name: /Send DMG-2026-00012 to the customer/ });
+    expect((within(send).getByLabelText(/^To/) as HTMLInputElement).value).toBe('ops@acme.sg');
+    fireEvent.change(within(send).getByLabelText(/^Cc/), { target: { value: 'not-an-email' } });
+    fireEvent.click(within(send).getByRole('button', { name: 'Send email' }));
+    expect(await within(send).findByText('Not an email: not-an-email')).toBeTruthy();
+    expect(calls((u) => u.endsWith('/send'))).toHaveLength(0);
+    fireEvent.change(within(send).getByLabelText(/^Cc/), { target: { value: 'fin@acme.sg; boss@acme.sg' } });
+    fireEvent.change(within(send).getByLabelText(/^Message/), { target: { value: 'Photos attached' } });
+    fireEvent.click(within(send).getByRole('button', { name: 'Send email' }));
+    await waitFor(() => expect(calls((u) => u.endsWith('/send'))).toHaveLength(1));
+    expect(body('/send')).toEqual({ rowVersion: ROW_VERSION, to: ['ops@acme.sg'], cc: ['fin@acme.sg', 'boss@acme.sg'], message: 'Photos attached' });
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Sent — a draft customer charge was raised'));
+  });
+
+  it('SENT: settlement card, waive needs a note and posts it', async () => {
+    serve(sent);
+    const dialog = await openDrawer();
+    expect(within(dialog).getByText(/CC-20261026-0004/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Waive' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Waive this settlement?' });
+    const go = within(confirm).getByRole('button', { name: 'Waive' }) as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    fireEvent.change(within(confirm).getByRole('textbox'), { target: { value: 'Goodwill' } });
+    fireEvent.click(go);
+    await waitFor(() => expect(calls((u) => u.endsWith('/outcome'))).toHaveLength(1));
+    expect(body('/outcome')).toEqual({ rowVersion: ROW_VERSION, outcome: 'WAIVED', note: 'Goodwill' });
+  });
+
+  it('SENT without damage:outcome → no outcome buttons', async () => {
+    perms.actions = ['damage:assess'];
+    serve(sent);
+    const dialog = await openDrawer();
+    expect(within(dialog).queryByRole('button', { name: 'Accepted' })).toBeNull();
+  });
+
+  it('vehicle status card: confirm the suggestion; start a workshop job with a vendor', async () => {
+    serve(sent);
+    const dialog = await openDrawer();
+    expect(within(dialog).getByText('Suggested: Pending Repair')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm status' }));
+    await waitFor(() => expect(calls((u) => u.endsWith('/vehicle-status'))).toHaveLength(1));
+    expect(body('/vehicle-status')).toEqual({ rowVersion: ROW_VERSION, status: 'Pending Repair' });
+
+    fireEvent.change(within(dialog).getByLabelText('Workshop'), { target: { value: 'Bodyshop A' } });
+    await waitFor(() => expect(calls((u) => u.startsWith('/api/vendors'))).toHaveLength(1));
+    fireEvent.click(within(dialog).getByRole('combobox', { name: /Vendor/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Bodyshop Vendor' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Start workshop job' }));
+    await waitFor(() => expect(calls((u) => u.endsWith('/workshop'))).toHaveLength(1));
+    expect(body('/workshop')).toEqual({ rowVersion: ROW_VERSION, workshopName: 'Bodyshop A', vendorId: 'v1' });
+  });
+
+  it('no availability status permission → confirm disabled', async () => {
+    perms.editStatus = false;
+    serve(sent);
+    const dialog = await openDrawer();
+    expect((within(dialog).getByRole('button', { name: 'Confirm status' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

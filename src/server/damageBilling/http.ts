@@ -52,7 +52,9 @@ async function requireAnyAction(user: AuthUser, actions: readonly DamageBillingA
 export function errorResponse(error: unknown, label: string): NextResponse {
   if (error instanceof AuthError) return fail(error.status, error.message);
   if (error instanceof DamageBillingError) {
-    return fail(error.status, error.message, { code: error.code, ...(error.issues ? { issues: error.issues } : {}) });
+    return fail(error.status, error.message, {
+      ...error.extra, code: error.code, ...(error.issues ? { issues: error.issues } : {}),
+    });
   }
   console.error(`[damage-assessments] ${label} failed:`, error);
   return fail(500, 'Something went wrong — try again');

@@ -29,6 +29,9 @@ export const VIEW: AssessmentView = {
   },
   editable: true,
   canSign: false,
+  customerCode: 'C001', signedBy: null, signedByName: null, signedAt: null, pdfReady: false, sentTo: [], sentAt: null,
+  chargeId: null, charge: null, outcomeNote: null, suggestedStatus: 'Pending Repair', confirmedStatus: null,
+  workshopJobId: null, defaultRecipients: ['ops@acme.sg'],
   inputs: {
     diagramType: 'CAR',
     marks: [
@@ -49,6 +52,7 @@ export const VIEW: AssessmentView = {
     ],
     capturedAt: '2026-10-20T03:00:00.000Z',
     lockedAt: '2026-10-20T03:10:00.000Z',
+    checkOutAt: '2026-10-01T02:00:00.000Z',
   },
 };
 

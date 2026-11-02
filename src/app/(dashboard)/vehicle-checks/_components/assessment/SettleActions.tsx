@@ -1,0 +1,86 @@
+'use client';
+
+import { useState } from 'react';
+import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { toast } from '@/components/ui/Toast';
+import { isSigned } from '@/lib/damageBilling/settlement';
+import { pdfHref, useSettleActions } from '../../_lib/assessment/settle';
+import type { AssessmentView } from '../../_lib/assessment/types';
+import SendSettlementDialog from './SendSettlementDialog';
+
+interface SettleActionsProps {
+  view: AssessmentView;
+  canSend: boolean;
+  /** Unsaved edits in this drawer: sign what is saved, not what is on screen. */
+  dirty: boolean;
+  onError: (error: unknown) => void;
+}
+
+/** damage:send — sign a READY settlement (typed signature), then email it; "View PDF" once signed. */
+export default function SettleActions({ view, canSend, dirty, onError }: SettleActionsProps) {
+  const actions = useSettleActions(view);
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
+  const signed = isSigned(view);
+  const signable = view.status === 'READY' && view.canSign && !view.recomputed.outOfDate && !dirty;
+
+  return (
+    <>
+      {view.pdfReady && (
+        <a href={pdfHref(view.id)} target="_blank" rel="noopener noreferrer" className="interactive text-sm font-medium text-charcoal underline underline-offset-2">
+          View PDF
+        </a>
+      )}
+      {canSend && view.status === 'READY' && (
+        <Button
+          variant={signed ? 'command' : 'primary'}
+          size="sm"
+          disabled={!signable || actions.sign.isPending}
+          loading={actions.sign.isPending}
+          title={signable ? undefined : 'Every line priced, saved, and the rate card up to date'}
+          onClick={() => setConfirming(true)}
+        >
+          {signed ? 'Sign again' : 'Sign'}
+        </Button>
+      )}
+      {canSend && signed && (
+        <Button variant="primary" size="sm" disabled={dirty} onClick={() => setSending(true)}>Send to customer</Button>
+      )}
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        loading={actions.sign.isPending}
+        title={`Sign ${view.ref}?`}
+        description="Your name and the time are printed on the settlement statement as the CCE signature. The PDF is generated now from the saved lines."
+        confirmLabel="Sign settlement"
+        variant="info"
+        onConfirm={() => actions.sign.mutate(undefined, {
+          onSuccess: () => {
+            setConfirming(false);
+            toast.success('Signed — ready to send');
+          },
+          onError: (error) => {
+            setConfirming(false);
+            onError(error);
+          },
+        })}
+      />
+      {sending && (
+        <SendSettlementDialog
+          view={view}
+          open={sending}
+          sending={actions.send.isPending}
+          onClose={() => setSending(false)}
+          onSend={(draft) => actions.send.mutate(draft, {
+            onSuccess: () => {
+              setSending(false);
+              toast.success('Sent — a draft customer charge was raised');
+            },
+            onError,
+          })}
+        />
+      )}
+    </>
+  );
+}

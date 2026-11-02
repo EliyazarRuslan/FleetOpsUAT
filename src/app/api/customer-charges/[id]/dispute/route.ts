@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
-import { getPool, sql } from '@/lib/db';
+import { getPool } from '@/lib/db';
+import { CHARGE_DISPUTABLE, disputeChargeRow, readChargeStatus } from '@/server/customerChargeStatus';
 import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
@@ -36,42 +37,23 @@ export async function POST(
     const { reason } = parsed.data;
 
     const pool = await getPool();
-    const existing = await pool.request()
-      .input('id', sql.NVarChar(100), id)
-      .query('SELECT status, description, amount, customer_code FROM fc_customer_charges WHERE id = @id');
-
-    if (existing.recordset.length === 0) {
+    const row = await readChargeStatus(pool, id);
+    if (!row) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
-    const row = existing.recordset[0];
-    if (row.status !== 'SENT') {
+    if (!CHARGE_DISPUTABLE.includes(row.status)) {
       return NextResponse.json(
         { success: false, error: `Only SENT charges can be disputed (current: ${row.status})` },
         { status: 400 },
       );
     }
 
-    const disputeNote = `Dispute: ${reason}`;
-    const newDescription = row.description
-      ? `${row.description}\n${disputeNote}`
-      : disputeNote;
-    const truncated = newDescription.length > 1000 ? newDescription.slice(0, 1000) : newDescription;
-
-    await pool.request()
-      .input('id', sql.NVarChar(100), id)
-      .input('description', sql.NVarChar(1000), truncated)
-      .query(`
-        UPDATE fc_customer_charges
-        SET status = 'DISPUTED',
-            description = @description,
-            updated_at = GETDATE()
-        WHERE id = @id
-      `);
+    await disputeChargeRow(pool, id, row, reason);
 
     logActionAudit(user, {
       action: 'UPDATE', module: 'customer-charges', recordTable: 'fc_customer_charges', recordId: id,
       fieldName: 'status', oldValue: row.status, newValue: 'DISPUTED',
-      summary: `Disputed charge ${id} for ${row.customer_code} — SGD ${Number(row.amount).toFixed(2)} (${reason})`,
+      summary: `Disputed charge ${id} for ${row.customerCode} — SGD ${row.amount.toFixed(2)} (${reason})`,
     }).catch((e) => console.error('[customer-charges dispute] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { id, status: 'DISPUTED' } });

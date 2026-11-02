@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
-import { getPool, sql } from '@/lib/db';
+import { getPool } from '@/lib/db';
+import { CHARGE_WAIVABLE, readChargeStatus, waiveChargeRow } from '@/server/customerChargeStatus';
 import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
@@ -30,44 +31,23 @@ export async function POST(
     const { reason } = parsed.data;
 
     const pool = await getPool();
-    const existing = await pool.request()
-      .input('id', sql.NVarChar(100), id)
-      .query('SELECT status, description, amount, customer_code FROM fc_customer_charges WHERE id = @id');
-
-    if (existing.recordset.length === 0) {
+    const row = await readChargeStatus(pool, id);
+    if (!row) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
-    const row = existing.recordset[0];
-    if (!['DRAFT', 'SENT', 'DISPUTED'].includes(row.status)) {
+    if (!CHARGE_WAIVABLE.includes(row.status)) {
       return NextResponse.json(
         { success: false, error: `Cannot waive a charge in status ${row.status}` },
         { status: 400 },
       );
     }
 
-    const waiveNote = `Waive: ${reason}`;
-    const newDescription = row.description
-      ? `${row.description}\n${waiveNote}`
-      : waiveNote;
-    const truncated = newDescription.length > 1000 ? newDescription.slice(0, 1000) : newDescription;
-
-    await pool.request()
-      .input('id', sql.NVarChar(100), id)
-      .input('description', sql.NVarChar(1000), truncated)
-      .input('approved_by', sql.Int, user.userId)
-      .query(`
-        UPDATE fc_customer_charges
-        SET status = 'WAIVED',
-            description = @description,
-            approved_by_user_id = @approved_by,
-            updated_at = GETDATE()
-        WHERE id = @id
-      `);
+    await waiveChargeRow(pool, id, row, reason, user.userId);
 
     logActionAudit(user, {
       action: 'UPDATE', module: 'customer-charges', recordTable: 'fc_customer_charges', recordId: id,
       fieldName: 'status', oldValue: row.status, newValue: 'WAIVED',
-      summary: `Waived charge ${id} for ${row.customer_code} — SGD ${Number(row.amount).toFixed(2)} (${reason})`,
+      summary: `Waived charge ${id} for ${row.customerCode} — SGD ${row.amount.toFixed(2)} (${reason})`,
     }).catch((e) => console.error('[customer-charges waive] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { id, status: 'WAIVED' } });

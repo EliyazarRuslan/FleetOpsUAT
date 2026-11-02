@@ -102,6 +102,8 @@ export interface AssessmentInputs {
   capturedAt: string | null;
   lockedAt: string | null;
   baselineConditionId: string | null;
+  /** When the CHECK_OUT baseline was captured (the settlement's check-out date). */
+  checkOutAt: string | null;
   readings: {
     out: { odometerKm: number | null; energy: EnergyKind | null; fuelEighths: number | null; batteryPct: number | null } | null;
     in: { odometerKm: number | null; energy: EnergyKind | null; fuelEighths: number | null; batteryPct: number | null };
@@ -196,6 +198,7 @@ export async function loadAssessmentInputs(exec: Exec, conditionId: string): Pro
     capturedAt: detail.capturedAt,
     lockedAt: detail.lockedAt,
     baselineConditionId: detail.baselineConditionId,
+    checkOutAt: baselineRaw?.capturedAt ?? null,
     readings: { out: baseline ? readingsOf(baseline) : null, in: readingsOf(detail) },
     marks,
     compare: {

@@ -177,6 +177,25 @@ describe('private accident files with SharePoint on', () => {
     });
   });
 
+  it('keeps a damage settlement PDF (customer data) on the private root too', async () => {
+    const res = await putUpload({
+      buffer: Buffer.from('pdf'),
+      mimeType: 'application/pdf',
+      category: 'damage-settlements',
+      vehicleNumber: 'SBA1234A',
+      extension: 'pdf',
+      relativeKey: 'damage-settlements/a1/0f8fad5b.pdf',
+    });
+
+    expect(m.uploadFile).not.toHaveBeenCalled();
+    expect(m.insertSharePointMapping).not.toHaveBeenCalled();
+    expect(m.writeFile).toHaveBeenCalledWith(
+      path.join(path.resolve('/srv/private-uploads'), 'damage-settlements', 'a1', '0f8fad5b.pdf'),
+      Buffer.from('pdf'),
+    );
+    expect(res.appUrl).toBe('/uploads/damage-settlements/a1/0f8fad5b.pdf');
+  });
+
   it('still sends other uploads to SharePoint', async () => {
     m.uploadFile.mockResolvedValue({ id: 'drive-1', webUrl: 'https://sp/x' });
 

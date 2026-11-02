@@ -26,13 +26,17 @@ import { todaySg } from '@/lib/sgTime';
 /**
  * Allowed `source_type` values for a customer charge. Mirrors the set in
  * `/api/customer-charges/route.ts`, extended with `'CLAIM'` for charges
- * promoted from an approved customer claim.
+ * promoted from an approved customer claim and `'DAMAGE'` for a close-rental
+ * damage settlement sent to the customer (spec 2026-10-26 §7). The column has
+ * no DB CHECK constraint (prisma/migrations/202605260900_fleetops_flow_closure),
+ * so this list is the only gate.
  */
 export const CHARGE_SOURCE_TYPES = [
   'BREAKDOWN',
   'JOB',
   'QUOTATION',
   'CLAIM',
+  'DAMAGE',
 ] as const;
 
 export type ChargeSourceType = (typeof CHARGE_SOURCE_TYPES)[number];

@@ -34,12 +34,12 @@ async function request<T>(url: string, whatFailed: string, init?: RequestInit): 
   return body.data;
 }
 
-const postJson = <T>(url: string, body: unknown, whatFailed: string, method = 'POST'): Promise<T> =>
+export const postJson = <T>(url: string, body: unknown, whatFailed: string, method = 'POST'): Promise<T> =>
   request<T>(url, whatFailed, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-const LIST_KEY = 'damage-assessments';
-const detailKey = (id: string | null) => ['damage-assessment', id] as const;
-const itemUrl = (id: string, action = '') => `/api/damage-assessments/${encodeURIComponent(id)}${action}`;
+export const LIST_KEY = 'damage-assessments';
+export const detailKey = (id: string | null) => ['damage-assessment', id] as const;
+export const itemUrl = (id: string, action = '') => `/api/damage-assessments/${encodeURIComponent(id)}${action}`;
 
 /** One page of the "To assess" / assessments list, with the badge counts. */
 export function useAssessmentList(filter: AssessmentListFilter, page: number, enabled: boolean) {

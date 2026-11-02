@@ -32,6 +32,17 @@ export interface AssessmentHeader {
   updatedAt: string | null;
   rowVersion: string;
   options: AssessmentOptions;
+  /** M4 settle: the CCE's signature (typed name + time) and the stored PDF. */
+  signedBy: number | null;
+  signedByName: string | null;
+  signedAt: string | null;
+  pdfUrl: string | null;
+  sentTo: string[];
+  sentAt: string | null;
+  chargeId: string | null;
+  outcomeNote: string | null;
+  confirmedStatus: string | null;
+  workshopJobId: string | null;
 }
 
 export interface StoredLine {
@@ -87,9 +98,12 @@ export const HEADER_SQL = `
          a.customer_name, a.price_table, a.mileage_allowance_km, a.status, a.subtotal, a.gst_rate,
          a.gst_amount, a.total, a.needs_manager, a.manager_approved_by, a.manager_approved_at,
          a.created_by_user_id, a.created_at, a.updated_at,
-         CONVERT(VARCHAR(18), a.row_version, 1) AS row_version, o.options
+         CONVERT(VARCHAR(18), a.row_version, 1) AS row_version, o.options,
+         a.signed_by_user_id, su.full_name AS signed_by_name, a.signed_at, a.pdf_url, a.sent_to, a.sent_at,
+         a.charge_id, a.outcome_note, a.confirmed_status, a.workshop_job_id
   FROM fc_damage_assessments a
-  LEFT JOIN fc_damage_assessment_options o ON o.assessment_id = a.id`;
+  LEFT JOIN fc_damage_assessment_options o ON o.assessment_id = a.id
+  LEFT JOIN users su ON su.id = a.signed_by_user_id`;
 
 export function mapHeader(r: Row): AssessmentHeader {
   return {
@@ -116,6 +130,16 @@ export function mapHeader(r: Row): AssessmentHeader {
     updatedAt: iso(r.updated_at),
     rowVersion: String(r.row_version ?? ''),
     options: parseOptions(r.options),
+    signedBy: intOrNull(r.signed_by_user_id),
+    signedByName: strOrNull(r.signed_by_name),
+    signedAt: iso(r.signed_at),
+    pdfUrl: strOrNull(r.pdf_url),
+    sentTo: String(r.sent_to ?? '').split(',').map((e) => e.trim()).filter(Boolean),
+    sentAt: iso(r.sent_at),
+    chargeId: strOrNull(r.charge_id),
+    outcomeNote: strOrNull(r.outcome_note),
+    confirmedStatus: strOrNull(r.confirmed_status),
+    workshopJobId: strOrNull(r.workshop_job_id),
   };
 }
 

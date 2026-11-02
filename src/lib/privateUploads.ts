@@ -8,8 +8,12 @@
 import path from 'node:path';
 import { privateUploadsRoot, uploadsRoot } from './runtimeRoots';
 
-/** First-segment buckets kept out of public/. */
-export const PRIVATE_UPLOAD_BUCKETS: readonly string[] = ['accident-reports'];
+/**
+ * First-segment buckets kept out of public/ (and off SharePoint):
+ * accident statements (NRIC, IC copies) and damage settlement PDFs (customer
+ * name, agreement, charges — spec 2026-10-26 §8).
+ */
+export const PRIVATE_UPLOAD_BUCKETS: readonly string[] = ['accident-reports', 'damage-settlements'];
 
 /** Percent-decode until stable (bounded), so `%2561…` cannot hide a bucket name. */
 export function decodeUploadPath(raw: string): string {

@@ -5,10 +5,11 @@ import type {
   AdjustedLine, AssessmentOptions, AssessmentTotals, LineEdit, ManualLine, RemovedAdjustedLine, RemovedLine,
 } from '@/lib/damageBilling/adjustments';
 import type { AssessmentListFilter } from '@/lib/damageBilling/assessmentSchemas';
+import type { Outcome, VehicleStatusChoice } from '@/lib/damageBilling/settlement';
 import type { AssessmentStatus, PriceTable } from '@/lib/damageBilling/types';
 import type { DamageType, DiagramType, DiagramView, Severity } from '@/lib/vehicleCondition/types';
 
-export type { AdjustedLine, AssessmentListFilter, AssessmentStatus, LineEdit, ManualLine, PriceTable, RemovedAdjustedLine, RemovedLine };
+export type { AdjustedLine, AssessmentListFilter, AssessmentStatus, LineEdit, ManualLine, Outcome, PriceTable, RemovedAdjustedLine, RemovedLine, VehicleStatusChoice };
 
 export interface AssessListRow {
   conditionId: string;
@@ -95,6 +96,21 @@ export interface AssessmentView {
   };
   editable: boolean;
   canSign: boolean;
+  /** M4 settle — see src/server/damageBilling/assessments.ts AssessmentView. */
+  customerCode: string | null;
+  signedBy: number | null;
+  signedByName: string | null;
+  signedAt: string | null;
+  pdfReady: boolean;
+  sentTo: string[];
+  sentAt: string | null;
+  chargeId: string | null;
+  charge: { id: string; ref: string; status: string } | null;
+  outcomeNote: string | null;
+  suggestedStatus: VehicleStatusChoice;
+  confirmedStatus: string | null;
+  workshopJobId: string | null;
+  defaultRecipients: string[];
   inputs: {
     diagramType: DiagramType;
     marks: AssessmentMark[];
@@ -105,5 +121,9 @@ export interface AssessmentView {
     photos: EvidencePhoto[];
     capturedAt: string | null;
     lockedAt: string | null;
+    checkOutAt: string | null;
   };
 }
+
+/** Damage billing actions the user holds on vehicle-checks (canDo). */
+export interface AssessmentCan { assess: boolean; approve: boolean; send: boolean; outcome: boolean }

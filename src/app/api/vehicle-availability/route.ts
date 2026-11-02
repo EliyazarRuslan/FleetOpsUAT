@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
-import { canonicalAvailabilityStatus } from '@/lib/availabilityStatus';
-import { logPatchAudit } from '@/server/audit';
 import { rolesOf } from '@/types/auth';
-import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
+import { canViewModule } from '@/server/fieldPermissions';
+import { patchVehicleAvailability } from '@/server/vehicleAvailability/patchRow';
 import { requireModuleCreate } from '@/server/accessControl';
 
 /**
@@ -280,35 +279,10 @@ export async function POST(request: NextRequest) {
 
 /**
  * PATCH /api/vehicle-availability — inline edits from the availability page.
- *
- * Whitelist below maps camelCase API fields to columns with their NVARCHAR
- * sizes. status is validated against the canonical Status legend; everything
- * else is free text (Excel-sourced register — dates stored as ISO text).
- * This register is standalone ops data; status changes here deliberately do
- * NOT cascade to vehicle_statuses (values like Interim/Limo have no canonical
- * equivalent).
+ * The whitelist, status validation, field-level RBAC and the status →
+ * Available clear live in src/server/vehicleAvailability/patchRow.ts (shared
+ * with the damage settlement's vehicle status confirm).
  */
-const EDITABLE_FIELDS: Record<string, { col: string; max: number }> = {
-  status: { col: 'status', max: 60 },
-  category: { col: 'category', max: 60 },
-  remarks: { col: 'remarks', max: 4000 },
-  mileage: { col: 'mileage', max: 120 },
-  customer: { col: 'customer', max: 255 },
-  dateOut: { col: 'date_out', max: 20 },
-  daysOut: { col: 'days_out', max: 20 },
-  dateReadyToReturn: { col: 'date_ready_to_return', max: 30 },
-  location: { col: 'location', max: 120 },
-  ordDate: { col: 'ord_date', max: 20 },
-  vepInstall: { col: 'vep_install', max: 60 },
-  contractEndDate: { col: 'contract_end_date', max: 20 },
-  company: { col: 'company', max: 255 },
-  sales: { col: 'sales', max: 100 },
-};
-
-const AUDIT_FIELD_MAP: Record<string, string> = Object.fromEntries(
-  Object.entries(EDITABLE_FIELDS).map(([k, v]) => [k, v.col]),
-);
-
 const patchSchema = z
   .object({ id: z.number().int().positive() })
   .catchall(z.string().max(4000));
@@ -324,92 +298,8 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
     const { id, ...rawFields } = parsed.data;
-
-    // Field-level RBAC (Settings → Read & Write Access, module
-    // vehicle-availability) — deny-by-default like detailing/fleet.
-    const { allowed, denied } = await filterEditableFields(
-      rolesOf(user),
-      'vehicle-availability',
-      rawFields,
-      AUDIT_FIELD_MAP,
-    );
-    // Strict: any denied field rejects the whole PATCH — no silent partial saves.
-    if (denied.length > 0) {
-      return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
-    }
-
-    const fields = Object.entries(allowed).filter(([k]) => EDITABLE_FIELDS[k]);
-    if (fields.length === 0) {
-      return NextResponse.json({ success: false, error: 'No editable fields' }, { status: 400 });
-    }
-
-    const pool = await getPool();
-    const req = pool.request().input('id', sql.Int, id);
-    const setClauses: string[] = [];
-    const audited: Record<string, string> = {};
-    for (const [key, rawValue] of fields) {
-      const def = EDITABLE_FIELDS[key];
-      let value = String(rawValue).trim();
-      if (value.length > def.max) {
-        return NextResponse.json({ success: false, error: `${key} exceeds ${def.max} characters` }, { status: 400 });
-      }
-      if (key === 'status') {
-        const canonical = canonicalAvailabilityStatus(value);
-        if (!canonical) {
-          return NextResponse.json({ success: false, error: `Unknown status "${value}"` }, { status: 400 });
-        }
-        value = canonical;
-      }
-      req.input(key, key === 'remarks' ? sql.NVarChar(sql.MAX) : sql.NVarChar(def.max), value || null);
-      setClauses.push(`${def.col} = @${key}`);
-      audited[key] = value;
-    }
-    setClauses.push('updated_at = GETDATE()');
-
-    const result = await req.query(`
-      UPDATE fc_vehicle_availability SET ${setClauses.join(', ')} WHERE id = @id;
-      SELECT @@ROWCOUNT AS n;
-    `);
-    const n = (result.recordset as Array<{ n: number }> | undefined)?.[0]?.n ?? 0;
-    if (n === 0) return NextResponse.json({ success: false, error: 'Row not found' }, { status: 404 });
-
-    // Audit log — best-effort, non-blocking.
-    logPatchAudit(user, 'vehicle-availability', 'fc_vehicle_availability', String(id), audited, AUDIT_FIELD_MAP)
-      .catch((e) => console.error('[vehicle-availability PATCH] audit failed:', e));
-
-    // Status back to Available = unassign — mirror the Replacement Pool clear:
-    // wipe replacement_info here, detach from any detailing job, and reset a
-    // matching pool row. Best-effort; never fails the PATCH.
-    if (audited.status === 'Available') {
-      try {
-        const rowResult = await pool.request()
-          .input('rid', sql.Int, id)
-          .query('SELECT vehicle_no, replacement_info FROM fc_vehicle_availability WHERE id = @rid');
-        const row = rowResult.recordset[0];
-        if (row?.vehicle_no && row?.replacement_info) {
-          await pool.request()
-            .input('rid2', sql.Int, id)
-            .query('UPDATE fc_vehicle_availability SET replacement_info = NULL, updated_at = GETDATE() WHERE id = @rid2');
-          await pool.request()
-            .input('rv', sql.NVarChar(50), row.vehicle_no)
-            .query(`
-              UPDATE fc_detailing_jobs
-              SET replacement_vehicle = NULL, replacement_vehicle_model = NULL, rpl_veh_location = NULL, updated_at = GETDATE()
-              WHERE replacement_vehicle = @rv
-            `);
-          await pool.request()
-            .input('rv2', sql.NVarChar(50), row.vehicle_no)
-            .query(`
-              UPDATE fc_replacement_pool
-              SET status = 'Available', replacement_for = NULL, updated_at = GETDATE()
-              WHERE vehicle = @rv2 AND status = 'Replacement'
-            `);
-        }
-      } catch (clearErr) {
-        console.error('[vehicle-availability status→Available clear]', clearErr);
-      }
-    }
-
+    const result = await patchVehicleAvailability(user, id, rawFields);
+    if (!result.ok) return NextResponse.json({ success: false, error: result.error }, { status: result.status });
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });

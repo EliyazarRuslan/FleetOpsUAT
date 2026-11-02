@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VIEW } from '../../_components/assessment/assessmentFixtures';
+import { parseEmails, sendDraftErrors } from './settle';
 import {
   approvedRaisesOf, changeKindOf, draftFromView, draftReducer, engineLinesOf, parseAllowance, parseAmount, previewOf,
   reasonRequired, repriceNeeded, sameDraft, saveBodyOf,
@@ -136,5 +137,17 @@ describe('urlState', () => {
     const counts = { toAssess: 3, needsManager: 1, open: 4 };
     expect(tabItemsOf(counts, { assess: true, approve: false }).map((t) => t.id)).toEqual(['checks', 'to-assess', 'assessments']);
     expect(tabItemsOf(counts, { assess: false, approve: true }).map((t) => t.id)).toEqual(['checks', 'needs-manager', 'assessments']);
+  });
+});
+
+describe('settle helpers', () => {
+  it('parseEmails splits on commas / semicolons / spaces, dedupes and lower-cases', () => {
+    expect(parseEmails('A@x.sg, b@y.sg;a@x.sg  nope')).toEqual({ emails: ['a@x.sg', 'b@y.sg'], invalid: ['nope'] });
+  });
+  it('sendDraftErrors', () => {
+    expect(sendDraftErrors({ to: 'a@x.sg', cc: '', message: '' })).toBeNull();
+    expect(sendDraftErrors({ to: '', cc: '', message: '' })).toEqual({ to: 'Add at least one recipient' });
+    expect(sendDraftErrors({ to: 'a@x.sg', cc: Array.from({ length: 6 }, (_, i) => `c${i}@x.sg`).join(','), message: 'x'.repeat(2001) }))
+      .toEqual({ cc: 'Up to 5 cc', message: 'Message too long' });
   });
 });

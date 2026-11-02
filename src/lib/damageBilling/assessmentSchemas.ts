@@ -2,6 +2,7 @@
 // Client-safe so the drawer (M3b) validates with the same rules.
 import { z } from 'zod';
 import { isValidRate } from './rateCard';
+import { OUTCOME_NOTE_REQUIRED, OUTCOMES, VEHICLE_STATUS_CHOICES } from './settlement';
 import { PRICE_TABLES } from './types';
 
 /** SQL Server ROWVERSION as CONVERT(VARCHAR(18), row_version, 1) prints it. */
@@ -49,3 +50,37 @@ export const listQuerySchema = z.strictObject({
   filter: z.enum(ASSESSMENT_LIST_FILTERS).default('to-assess'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
+
+// ---------------------------------------------------------------- M4 settle
+
+const email = z.email('Enter a valid email').max(254);
+
+export const sendSettlementSchema = z.strictObject({
+  rowVersion: rowVersionSchema,
+  to: z.array(email).min(1, 'Add at least one recipient').max(5, 'Up to 5 recipients'),
+  cc: z.array(email).max(5, 'Up to 5 cc').default([]),
+  message: z.string().trim().max(2000, 'Message too long').optional(),
+});
+export type SendSettlementInput = z.infer<typeof sendSettlementSchema>;
+
+export const outcomeSchema = z.strictObject({
+  rowVersion: rowVersionSchema,
+  outcome: z.enum(OUTCOMES),
+  note: z.string().trim().max(1000, 'Note too long').default(''),
+}).refine((b) => !OUTCOME_NOTE_REQUIRED.has(b.outcome) || b.note.length > 0, {
+  path: ['note'], message: 'Give a note for a disputed or waived settlement',
+});
+export type OutcomeInput = z.infer<typeof outcomeSchema>;
+
+export const vehicleStatusSchema = z.strictObject({
+  rowVersion: rowVersionSchema,
+  status: z.enum(VEHICLE_STATUS_CHOICES),
+});
+export type VehicleStatusInput = z.infer<typeof vehicleStatusSchema>;
+
+export const workshopStartSchema = z.strictObject({
+  rowVersion: rowVersionSchema,
+  workshopName: z.string().trim().min(1, 'Name the workshop').max(255, 'Workshop name too long'),
+  vendorId: z.string().trim().min(1).max(100).optional(),
+});
+export type WorkshopStartInput = z.infer<typeof workshopStartSchema>;

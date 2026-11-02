@@ -14,6 +14,7 @@ import type { SaveAssessmentInput } from '@/lib/damageBilling/assessmentSchemas'
 import { priceAssessment, type EngineResult } from '@/lib/damageBilling/engine';
 import type { RateRow } from '@/lib/damageBilling/engineTypes';
 import { isBodyPanel } from '@/lib/damageBilling/panels';
+import { suggestedVehicleStatus, type VehicleStatusChoice } from '@/lib/damageBilling/settlement';
 import type { AssessmentStatus, PriceTable } from '@/lib/damageBilling/types';
 import { getNumberSetting } from '@/server/appSettings';
 import { logActionAudit, logPatchAudit } from '@/server/audit';
@@ -24,18 +25,19 @@ import { conflict, DamageBillingError } from './errors';
 import { loadAssessmentInputs, type AssessmentInputs } from './inputs';
 import { listRates } from './rates';
 import { allocateAssessmentRef } from './refNo';
+import { defaultRecipients, readLinkedCharge, type LinkedCharge } from './settleRows';
 import { hasDamageBillingSchema } from './schema';
 import { inDamageTransaction, isUniqueViolation, type Exec } from './txn';
 
 export type Pool = sql.ConnectionPool;
 export type Actor = { userId: number; email: string; fullName?: string };
 
-const MODULE = 'vehicle-checks';
-const TABLE = 'fc_damage_assessments';
+export const MODULE = 'vehicle-checks';
+export const TABLE = 'fc_damage_assessments';
 
-const readExec = (pool: Pool): Exec => () => pool.request();
+export const readExec = (pool: Pool): Exec => () => pool.request();
 
-async function requireSchema(pool: Pool): Promise<void> {
+export async function requireSchema(pool: Pool): Promise<void> {
   if (!(await hasDamageBillingSchema(pool))) throw new DamageBillingError('NOT_READY', 'Damage billing is not set up yet');
 }
 
@@ -68,8 +70,16 @@ export function price(inputs: AssessmentInputs, p: PricingParams, rates: readonl
 
 // ---------------------------------------------------------------- read
 
-export interface AssessmentView extends Omit<AssessmentHeader, 'options'> {
+export interface AssessmentView extends Omit<AssessmentHeader, 'options' | 'pdfUrl'> {
   options: Omit<AssessmentOptions, 'approvedRaises'>;
+  /** A signed PDF is stored (GET …/pdf); its private url never leaves the server. */
+  pdfReady: boolean;
+  /** Available when no bodywork / workshop line, else Pending Repair (spec §7). */
+  suggestedStatus: VehicleStatusChoice;
+  /** The DRAFT Customer Charge raised on send. */
+  charge: LinkedCharge | null;
+  /** Prefill for the send dialog (voucher customer copy email, then customer master). */
+  defaultRecipients: string[];
   /** Persisted lines (authoritative once SENT). */
   lines: StoredLine[];
   /** Fresh engine run with the stored options and today's rate card. */
@@ -83,7 +93,7 @@ export interface AssessmentView extends Omit<AssessmentHeader, 'options'> {
   };
   editable: boolean;
   canSign: boolean;
-  inputs: Pick<AssessmentInputs, 'diagramType' | 'marks' | 'readings' | 'compareDetail' | 'checklist' | 'vehicle' | 'photos' | 'capturedAt' | 'lockedAt'>;
+  inputs: Pick<AssessmentInputs, 'diagramType' | 'marks' | 'readings' | 'compareDetail' | 'checklist' | 'vehicle' | 'photos' | 'capturedAt' | 'lockedAt' | 'checkOutAt'>;
 }
 
 const sameAmounts = (stored: readonly StoredLine[], fresh: readonly AdjustedLine[]): boolean =>
@@ -95,18 +105,25 @@ export async function getAssessment(pool: Pool, id: string): Promise<AssessmentV
   const exec = readExec(pool);
   const header = await readHeader(exec, id);
   if (!header) throw new DamageBillingError('NOT_FOUND', 'Assessment not found');
-  const [lines, inputs, rates, gstRate] = await Promise.all([
+  const [lines, inputs, rates, gstRate, charge, recipients] = await Promise.all([
     readLines(exec, id),
     loadAssessmentInputs(exec, header.conditionId),
     loadRates(pool),
     getNumberSetting('damage_billing.gst_rate'),
+    readLinkedCharge(exec, header.chargeId),
+    defaultRecipients(exec, header.voucherId, header.customerCode),
   ]);
   const fresh = price(inputs, header, rates, gstRate);
   const { approvedRaises: _approved, ...options } = header.options;
+  const { pdfUrl, ...rest } = header;
   const editable = EDITABLE_STATUSES.has(header.status);
   return {
-    ...header,
+    ...rest,
     options,
+    pdfReady: pdfUrl !== null,
+    suggestedStatus: suggestedVehicleStatus(lines),
+    charge,
+    defaultRecipients: recipients,
     lines,
     recomputed: {
       lines: fresh.adjusted.lines,
@@ -120,7 +137,7 @@ export async function getAssessment(pool: Pool, id: string): Promise<AssessmentV
     inputs: {
       diagramType: inputs.diagramType, marks: inputs.marks, readings: inputs.readings, compareDetail: inputs.compareDetail,
       checklist: inputs.checklist, vehicle: inputs.vehicle, photos: inputs.photos,
-      capturedAt: inputs.capturedAt, lockedAt: inputs.lockedAt,
+      capturedAt: inputs.capturedAt, lockedAt: inputs.lockedAt, checkOutAt: inputs.checkOutAt,
     },
   };
 }
@@ -313,6 +330,10 @@ export async function saveAssessment(pool: Pool, id: string, input: SaveAssessme
         SET price_table = @price_table, mileage_allowance_km = @allowance, status = @status,
             subtotal = @subtotal, gst_rate = @gst_rate, gst_amount = @gst_amount, total = @total,
             needs_manager = @needs_manager,
+            -- A signature (and its PDF) only stands while the assessment stays READY unchanged.
+            signed_by_user_id = CASE WHEN @status = 'READY' THEN signed_by_user_id ELSE NULL END,
+            signed_at = CASE WHEN @status = 'READY' THEN signed_at ELSE NULL END,
+            pdf_url = CASE WHEN @status = 'READY' THEN pdf_url ELSE NULL END,
             manager_approved_by = CASE WHEN @needs_manager = 1 THEN NULL ELSE manager_approved_by END,
             manager_approved_at = CASE WHEN @needs_manager = 1 THEN NULL ELSE manager_approved_at END,
             updated_at = GETDATE()

@@ -165,6 +165,15 @@ describe('saveAssessment', () => {
     expect(await code(save({ priceTable: 'CONTINENTAL' }))).toBe('ok');
   });
 
+  it('a signed READY assessment that changes drops back to DRAFT and loses its signature + PDF', async () => {
+    state.header = headerRow({ status: 'READY', signed_by_user_id: 7, signed_at: new Date(0), pdf_url: '/uploads/damage-settlements/x/y.pdf' });
+    await save({ lineEdits: [{ lineKey: 'SCRATCH', amount: 200, reason: 'goodwill' }] });
+    expect(update().inputs.status).toBe('DRAFT');
+    for (const col of ['signed_by_user_id', 'signed_at', 'pdf_url']) {
+      expect(update().sql).toContain(`${col} = CASE WHEN @status = 'READY' THEN ${col} ELSE NULL END`);
+    }
+  });
+
   it('lowering without a reason is INVALID; with a reason stays DRAFT and audits old → new', async () => {
     expect(await code(save({ lineEdits: [{ lineKey: 'SCRATCH', amount: 200 }] }))).toBe('INVALID');
     expect(db.begins).toBe(0);

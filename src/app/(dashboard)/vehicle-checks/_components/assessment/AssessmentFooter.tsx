@@ -3,16 +3,19 @@
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { plainErrorMessage } from '@/components/ui/errorMessage';
+import { isSigned } from '@/lib/damageBilling/settlement';
 import { isConflict, useAssessmentActions } from '../../_lib/assessment/api';
-import type { AssessmentView } from '../../_lib/assessment/types';
+import type { AssessmentCan, AssessmentView } from '../../_lib/assessment/types';
 import type { AssessmentDraftState } from '../../_lib/assessment/useAssessmentDraft';
 import EditorActions from './EditorActions';
 import ManagerActions from './ManagerActions';
+import OutcomeActions from './OutcomeActions';
+import SettleActions from './SettleActions';
 
 interface AssessmentFooterProps {
   view: AssessmentView;
   editor: AssessmentDraftState;
-  can: { assess: boolean; approve: boolean };
+  can: AssessmentCan;
   onReload: () => void;
 }
 
@@ -28,11 +31,13 @@ function ConflictBanner({ dirty, onReload }: { dirty: boolean; onReload: () => v
 const STATUS_HINT: Partial<Record<AssessmentView['status'], string>> = {
   PENDING_MANAGER: 'Waiting for a manager to approve the raise.',
   READY: 'Ready to sign.',
+  SENT: 'Sent to the customer — record their answer.',
   NO_CHARGE: 'Nothing billable — closed as no charge.',
 };
 
 function statusHint(view: AssessmentView, dirty: boolean): string {
   if (dirty) return 'Unsaved changes';
+  if (isSigned(view)) return 'Signed — ready to send.';
   if (!view.editable) return `This assessment is ${view.status.toLowerCase().replace('_', ' ')} and can no longer be edited.`;
   return STATUS_HINT[view.status] ?? '';
 }
@@ -54,6 +59,8 @@ export default function AssessmentFooter({ view, editor, can, onReload }: Assess
           <ManagerActions view={view} actions={actions} dirty={editor.dirty} onError={onError} onDone={(m) => toast.success(m)} />
         )}
         {can.assess && view.editable && <EditorActions view={view} editor={editor} actions={actions} onError={onError} />}
+        {(can.assess || can.send) && <SettleActions view={view} canSend={can.send} dirty={editor.dirty} onError={onError} />}
+        {can.outcome && view.status === 'SENT' && <OutcomeActions view={view} onError={onError} />}
       </div>
     </footer>
   );

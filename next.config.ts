@@ -51,6 +51,12 @@ const nextConfig: NextConfig = {
           source: '/uploads/:bucket([aA][cC][cC][iI][dD][eE][nN][tT]-[rR][eE][pP][oO][rR][tT][sS])/:path*',
           destination: '/api/media/:bucket/:path*',
         },
+        // Damage settlement PDFs (customer data) — same rule; staff fetch them
+        // via GET /api/damage-assessments/[id]/pdf only.
+        {
+          source: '/uploads/:bucket([dD][aA][mM][aA][gG][eE]-[sS][eE][tT][tT][lL][eE][mM][eE][nN][tT][sS])/:path*',
+          destination: '/api/media/:bucket/:path*',
+        },
         { source: '/uploads/:path(.*\\.[oO][rR][iI][gG]\\.[A-Za-z0-9]+)', destination: '/api/media/:path' },
       ],
       fallback: [],

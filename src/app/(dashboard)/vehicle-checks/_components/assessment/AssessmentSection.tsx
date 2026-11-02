@@ -27,7 +27,12 @@ export default function AssessmentSection({ checks, permissions }: AssessmentSec
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- router.push needs `this` bound
   const router = useRouter();
   const state = useMemo(() => assessStateFromParams(searchParams), [searchParams]);
-  const can = { assess: permissions.canDo('damage:assess'), approve: permissions.canDo('damage:approve-raise') };
+  const can = {
+    assess: permissions.canDo('damage:assess'),
+    approve: permissions.canDo('damage:approve-raise'),
+    send: permissions.canDo('damage:send'),
+    outcome: permissions.canDo('damage:outcome'),
+  };
   const allowed = can.assess || can.approve;
   const list = useAssessmentList(listFilterOf(state), state.page, allowed);
 

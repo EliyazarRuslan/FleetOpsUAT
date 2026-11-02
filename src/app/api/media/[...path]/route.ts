@@ -29,7 +29,8 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Invalid path' }, { status: 400 });
     }
     // Condition-photo originals carry full EXIF; accident statement files
-    // carry NRIC / IC copies — access-checked routes only.
+    // carry NRIC / IC copies; damage settlement PDFs carry customer data —
+    // access-checked routes only (isAccidentUploadPath = every private bucket).
     if (isOriginalUploadPath(segments) || isAccidentUploadPath(segments)) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }

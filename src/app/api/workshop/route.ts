@@ -4,17 +4,16 @@ import { requireModuleView, requireModuleAction } from '@/server/accessControl';
 import { WORKSHOP_WRITE_ROLES } from './access';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
-import { logActionAudit, logRowDiffAudit } from '@/server/audit';
-import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
+import { logRowDiffAudit } from '@/server/audit';
+import { checkInWorkshopJob, WORKSHOP_REPAIR_TYPES } from '@/server/workshop/checkIn';
 import { completeAccidentRepairForJob } from '@/server/accidents/statusSync';
 import { z } from 'zod';
 
-const REPAIR_TYPES = ['SERVICING', 'ACCIDENT_REPAIR', 'LTA_INSPECTION', 'GENERAL_REPAIR', 'BODY_WORK'] as const;
 
 const createSchema = z.object({
   vehicleNumber: z.string().min(1).max(50),
   workshopName: z.string().min(1).max(255),
-  repairType: z.enum(REPAIR_TYPES).default('SERVICING'),
+  repairType: z.enum(WORKSHOP_REPAIR_TYPES).default('SERVICING'),
   mileageIn: z.number().int().positive().optional(),
   estimatedReadyAt: z.iso.datetime().optional(),
   notes: z.string().max(1000).optional(),
@@ -137,56 +136,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
 
-    const { vehicleNumber, workshopName, repairType, mileageIn, estimatedReadyAt, notes, jobId } = parsed.data;
-
-    const vehicle = await db.vehicle.findUnique({ where: { vehicleNumber } });
-    if (!vehicle) {
+    const { vehicleNumber } = parsed.data;
+    const result = await checkInWorkshopJob(user, parsed.data);
+    if (result.kind === 'VEHICLE_NOT_FOUND') {
       return NextResponse.json({ success: false, error: `Vehicle ${vehicleNumber} not found` }, { status: 404 });
     }
-
-    // Dedupe: one active workshop job per vehicle, whatever the workshop
-    // (see findActiveWorkshopJob for why the rule is per vehicle).
-    const existingActive = await findActiveWorkshopJob(vehicle.id);
-    if (existingActive) {
+    if (result.kind === 'ACTIVE') {
       return NextResponse.json(
-        { success: false, error: `Vehicle ${vehicleNumber} already has an active job at ${existingActive.workshopName} (status: ${existingActive.status})` },
+        { success: false, error: `Vehicle ${vehicleNumber} already has an active job at ${result.active.workshopName} (status: ${result.active.status})` },
         { status: 409 },
       );
     }
 
-    // Create workshop job
-    const wsJob = await db.workshopJob.create({
-      data: {
-        vehicleId: vehicle.id,
-        jobId,
-        workshopName,
-        repairType,
-        mileageIn,
-        status: 'CHECK_IN',
-        estimatedReadyAt: estimatedReadyAt ? new Date(estimatedReadyAt) : null,
-        notes,
-        createdByUserId: user.userId,
-      },
-    });
-
-    // Transition vehicle to WORKSHOP status
-    await changeVehicleStatus({
-      vehicleId: vehicle.id,
-      newCode: 'WORKSHOP',
-      source: 'WORKSHOP_JOB',
-      actorUserId: user.userId,
-      workshopName,
-      notes: `WO: ${wsJob.id} — ${repairType}`,
-    }).catch(() => {
-      // Vehicle may already be in a non-transition-compatible state — non-blocking
-    });
-
-    logActionAudit(user, {
-      action: 'CREATE', module: 'workshop', recordTable: 'WorkshopJob', recordId: wsJob.id,
-      summary: `Checked in ${vehicleNumber} to ${workshopName} (${repairType})`,
-    }).catch((e) => console.error('[workshop POST] audit failed:', e));
-
-    return NextResponse.json({ success: true, data: wsJob }, { status: 201 });
+    return NextResponse.json({ success: true, data: result.job }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

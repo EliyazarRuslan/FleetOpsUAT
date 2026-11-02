@@ -55,3 +55,17 @@ describe('GET /api/media/[...path] — accident statement files', () => {
     expect(m.mapped).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /api/media/[...path] — damage settlement PDFs', () => {
+  it.each([
+    ['damage-settlements', 'a1', '0f8fad5b.pdf'],
+    ['Damage-Settlements', 'a1', 'x.pdf'],
+    ['%64amage-settlements', 'a1', 'x.pdf'],
+    ['DAMAGE%2DSETTLEMENTS', 'a1', 'x.pdf'],
+  ])('404s without reading the file: %s/…', async (...segments) => {
+    const res = await get(segments);
+    expect(res.status).toBe(404);
+    expect(m.served).not.toHaveBeenCalled();
+    expect(m.mapped).not.toHaveBeenCalled();
+  });
+});

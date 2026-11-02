@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useAssessment } from '../../_lib/assessment/api';
 import type { AssessmentDraft, DraftAction, Preview } from '../../_lib/assessment/draft';
 import { ASSESSMENT_TITLE_ID } from '../../_lib/assessment/format';
-import type { AssessmentView } from '../../_lib/assessment/types';
+import type { AssessmentCan, AssessmentView } from '../../_lib/assessment/types';
 import { useAssessmentDraft } from '../../_lib/assessment/useAssessmentDraft';
 import AssessmentControls from './AssessmentControls';
 import AssessmentEvidence from './AssessmentEvidence';
@@ -14,10 +14,12 @@ import AssessmentFooter from './AssessmentFooter';
 import AssessmentHeader from './AssessmentHeader';
 import AssessmentLines from './AssessmentLines';
 import AssessmentTotals from './AssessmentTotals';
+import SettlementCard from './SettlementCard';
+import VehicleStatusCard from './VehicleStatusCard';
 
 interface AssessmentDrawerProps {
   id: string | null;
-  can: { assess: boolean; approve: boolean };
+  can: AssessmentCan;
   onClose: () => void;
 }
 
@@ -28,6 +30,7 @@ interface BodyProps {
   dispatch: (a: DraftAction) => void;
   readOnly: boolean;
   reprice: boolean;
+  can: AssessmentCan;
 }
 
 function ManagerNote({ view }: { view: AssessmentView }) {
@@ -40,7 +43,7 @@ function ManagerNote({ view }: { view: AssessmentView }) {
 }
 
 /** Evidence left, pricing right (stacked under lg). */
-function AssessmentBody({ view, draft, preview, dispatch, readOnly, reprice }: BodyProps) {
+function AssessmentBody({ view, draft, preview, dispatch, readOnly, reprice, can }: BodyProps) {
   return (
     <div className="grid grid-cols-1 gap-4 p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
       <AssessmentEvidence view={view} />
@@ -49,6 +52,8 @@ function AssessmentBody({ view, draft, preview, dispatch, readOnly, reprice }: B
         <AssessmentControls view={view} draft={draft} dispatch={dispatch} readOnly={readOnly} />
         <AssessmentLines view={view} preview={preview} dispatch={dispatch} readOnly={readOnly} />
         <AssessmentTotals preview={preview} gstRate={view.gstRate} reprice={reprice} />
+        <SettlementCard view={view} />
+        <VehicleStatusCard view={view} canAct={can.assess || can.send} />
       </div>
     </div>
   );
@@ -96,6 +101,7 @@ export default function AssessmentDrawer({ id, can, onClose }: AssessmentDrawerP
             dispatch={editor.dispatch}
             readOnly={!view.editable || !can.assess}
             reprice={editor.reprice}
+            can={can}
           />
         )}
       </div>
