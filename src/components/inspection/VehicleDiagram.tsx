@@ -73,7 +73,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
       </div>
 
       {/* Vehicle SVG with damage pins */}
-      <div className="bg-neutral-50 rounded-xl border border-neutral-200 p-4">
+      <div className="light-surface bg-[var(--color-white)] rounded-xl border border-neutral-200 p-4">
         <p className="text-xs text-neutral-500 mb-2 text-center">Tap on the diagram to mark damage</p>
         <svg
           viewBox="0 0 400 250"

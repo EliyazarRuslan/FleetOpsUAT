@@ -61,7 +61,7 @@ export default function SignaturesSection({
         <h2 className="mb-4 text-sm font-semibold text-ink">Customer Signature</h2>
         {data.customer_acknowledged && data.customer_signature ? (
           <div className="space-y-2">
-            <div className="border border-neutral-200 rounded-lg p-4 bg-neutral-50">
+            <div className="light-surface border border-neutral-200 rounded-lg p-4 bg-[var(--color-white)]">
               <Image src={`/api/files/${data.customer_signature}`} alt="Customer signature" width={320} height={128} unoptimized className="max-h-32 mx-auto w-auto h-auto" />
             </div>
             <StatusBadge tone="success" size="sm">Customer Acknowledged</StatusBadge>

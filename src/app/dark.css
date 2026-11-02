@@ -127,6 +127,19 @@
   :root[data-mode="dark"] .recharts-cartesian-axis-tick-value { fill: var(--color-neutral-500); }
   :root[data-mode="dark"] .recharts-legend-item-text { color: var(--color-neutral-600) !important; }
 
+  /* Fixed-white panels (transparent signature PNGs, the damage diagram) keep
+     light text and borders inside them. Pair with bg-[var(--color-white)]. */
+  :root[data-mode="dark"] .light-surface {
+    color-scheme: light;
+    --color-ink: #1C1C1E;
+    --color-neutral-500: #404E63;
+    --color-neutral-600: #39465A;
+    --color-neutral-700: #334155;
+    --color-warm-border: #E8E0D8;
+    --color-neutral-200: #E8E0D8;
+    color: var(--color-ink);
+  }
+
   /* Leaflet paints its popup chrome white; popup content uses text-ink. */
   :root[data-mode="dark"] :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) {
     background: var(--color-surface-raised);

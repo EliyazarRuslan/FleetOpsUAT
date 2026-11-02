@@ -78,4 +78,18 @@ describe('dark-mode source guards (dashboard scope)', () => {
   it('no hardcoded hex colours in Tailwind arbitrary classes', () => {
     expect(offenders(new RegExp(`${START}[a-z-]+-\\[#[0-9A-Fa-f]{3,8}\\]`, 'g'))).toEqual([]);
   });
+
+  it('transparent signature PNGs and the damage diagram sit on fixed-white light-surface panels', () => {
+    const files = [
+      'src/app/(dashboard)/inspections/[id]/_components/SignaturesSection.tsx',
+      'src/components/inspection/SignatureCanvas.tsx',
+      'src/components/inspection/VehicleDiagram.tsx',
+    ];
+    for (const file of files) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, file).toMatch(/light-surface[^"]*bg-\[var\(--color-white\)\]|bg-\[var\(--color-white\)\][^"]*light-surface/);
+    }
+    const sig = readFileSync('src/app/(dashboard)/inspections/[id]/_components/SignaturesSection.tsx', 'utf8');
+    expect(sig).not.toMatch(/bg-neutral-50[^"]*">\s*<Image/);
+  });
 });

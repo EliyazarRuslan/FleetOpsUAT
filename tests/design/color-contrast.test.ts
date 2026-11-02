@@ -256,6 +256,16 @@ describe('dark.css structure', () => {
   it('sets the ring-offset colour inside a layer so explicit ring-offset utilities still win', () => {
     expect(darkCode).toMatch(/@layer base\s*\{\s*:root\[data-mode="dark"\] \*\s*\{\s*--tw-ring-offset-color:\s*var\(--color-surface-raised\);/);
   });
+  it('.light-surface re-pins light text tokens for fixed-white panels', () => {
+    const rule = darkCode.match(/:root\[data-mode="dark"\] \.light-surface\s*\{([^}]*)\}/)?.[1] ?? '';
+    for (const name of ['--color-ink', '--color-neutral-500', '--color-neutral-600', '--color-neutral-700', '--color-warm-border', '--color-neutral-200']) {
+      expect(rule, name).toContain(`${name}:`);
+    }
+    for (const fg of ['--color-ink', '--color-neutral-500', '--color-neutral-600']) {
+      const value = rule.match(new RegExp(`${fg}:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
+      expect(hexContrast(value!, '#FFFFFF'), fg).toBeGreaterThanOrEqual(7);
+    }
+  });
   it('restyles Leaflet popups for dark', () => {
     expect(darkCode).toMatch(/:root\[data-mode="dark"\] :is\(\.leaflet-popup-content-wrapper,\s*\.leaflet-popup-tip\)\s*\{[^}]*background:\s*var\(--color-surface-raised\)[^}]*color:\s*var\(--color-ink\)/);
   });
