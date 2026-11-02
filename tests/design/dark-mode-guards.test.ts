@@ -64,7 +64,7 @@ describe('dark-mode source guards (dashboard scope)', () => {
     expect(offenders(new RegExp(`${START}bg-white/(?:[5-9]\\d)${END}`, 'g'), allow)).toEqual([]);
   });
 
-  const HUES = 'red|rose|amber|yellow|orange|emerald|green|sky|blue';
+  const HUES = 'red|rose|amber|yellow|orange|emerald|green|sky|blue|purple|violet|indigo|teal|pink|slate|gray';
   it('status pastel fills go through --status-*-bg/-border', () => {
     expect(offenders(new RegExp(`${START}bg-(?:${HUES})-(?:50|100|200)(?:/\\d+)?${END}`, 'g'))).toEqual([]);
   });
