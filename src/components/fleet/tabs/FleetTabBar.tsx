@@ -67,8 +67,8 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
         className={cn(
           'snap-start shrink-0 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap',
           isActive
-            ? 'bg-white text-ink shadow-sm'
-            : 'text-neutral-500 hover:text-ink hover:bg-white/50',
+            ? 'bg-surface-raised text-ink shadow-sm'
+            : 'text-neutral-500 hover:text-ink hover:bg-surface-raised/50',
         )}
       >
         {tab.label}
@@ -108,8 +108,8 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
                 className={cn(
                   'shrink-0 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap inline-flex items-center gap-1',
                   activeInOverflow
-                    ? 'bg-white text-ink shadow-sm'
-                    : 'text-neutral-500 hover:text-ink hover:bg-white/50',
+                    ? 'bg-surface-raised text-ink shadow-sm'
+                    : 'text-neutral-500 hover:text-ink hover:bg-surface-raised/50',
                 )}
               >
                 {activeInOverflow ? (
@@ -124,7 +124,7 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
                 </svg>
               </button>
               {moreOpen && (
-                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] max-w-[min(280px,calc(100vw-2rem))] rounded-xl border border-neutral-200 bg-white py-1 shadow-lg">
+                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] max-w-[min(280px,calc(100vw-2rem))] rounded-xl border border-neutral-200 bg-surface-raised py-1 shadow-lg">
                   {overflowTabs.map((tab) => {
                     const isActive = activeTab === tab.id;
                     const count = badgeCounts?.[tab.id];

@@ -145,7 +145,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
           open
           aria-label={`${slotLabel} capacity`}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
-          className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-ink shadow-xl animate-fade-in"
+          className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-surface-raised p-3 text-left text-ink shadow-xl animate-fade-in"
         >
           <p className="text-2xs font-bold uppercase tracking-label text-neutral-500">Jobs per {slotLabel}</p>
           <div className="mt-2 flex items-center justify-between gap-2">

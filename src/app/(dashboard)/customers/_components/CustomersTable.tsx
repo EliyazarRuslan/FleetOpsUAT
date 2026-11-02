@@ -56,7 +56,7 @@ export default function CustomersTable({ customers, expandedId, expandedCode, on
                 {isExpanded && (
                   <tr>
                     <td colSpan={6} className="p-0">
-                      <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
+                      <div className="border-t border-b-2 border-neutral-200 bg-surface-raised px-6 py-5">
                         <div className="grid gap-4 lg:grid-cols-3">
                           {/* Customer Info — 1 col */}
                           <div className="rounded-lg border border-neutral-200 overflow-hidden">

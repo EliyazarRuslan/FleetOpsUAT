@@ -23,7 +23,7 @@ export default function DashTabStrip({ tabs, tab, onChange }: Props) {
             aria-selected={active}
             onClick={() => onChange(t.key)}
             className={`interactive shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold sm:text-sm ${
-              active ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:bg-white/50 hover:text-ink'
+              active ? 'bg-surface-raised text-ink shadow-sm' : 'text-neutral-500 hover:bg-surface-raised/50 hover:text-ink'
             }`}
           >
             {t.label}

@@ -98,7 +98,7 @@ function SwapBanner({
             <select
               value={releasedStatus}
               onChange={(e) => onReleasedStatus(e.target.value)}
-              className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+              className="h-7 rounded-md border border-amber-200 bg-surface-raised px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
             >
               <option value="Workshop">Workshop</option>
               <option value="Available">Available</option>
@@ -132,7 +132,7 @@ function ReasonPicker({
   breakdownCaseId?: string | null;
 }) {
   return (
-    <div className="border-b border-neutral-200 bg-white px-5 py-3">
+    <div className="border-b border-neutral-200 bg-surface-raised px-5 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <label htmlFor="assign-reason-code" className="text-2xs font-bold uppercase tracking-label text-neutral-500">
           Reason for replacement
@@ -141,7 +141,7 @@ function ReasonPicker({
           id="assign-reason-code"
           value={reasonCode}
           onChange={(e) => onReasonCode(e.target.value as ReplacementReasonCode)}
-          className="h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+          className="h-7 rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
         >
           {REPLACEMENT_REASON_CODES.map((code) => (
             <option key={code} value={code}>{REPLACEMENT_REASON_LABELS[code]}</option>
@@ -164,7 +164,7 @@ function ReasonPicker({
             onChange={(e) => onReasonNote(e.target.value)}
             placeholder="Say why — e.g. aircon fault on the cover"
             aria-invalid={noteMissing}
-            className={`h-8 w-full rounded-lg border bg-white px-2.5 text-xs focus:outline-none focus-visible:ring-2 ${
+            className={`h-8 w-full rounded-lg border bg-surface-raised px-2.5 text-xs focus:outline-none focus-visible:ring-2 ${
               noteMissing
                 ? 'border-[var(--color-danger)] focus-visible:ring-[var(--color-danger)]/40'
                 : 'border-neutral-200 focus-visible:ring-[var(--color-primary)]/40'
@@ -191,7 +191,7 @@ function SourceTabBar({
   counts: Record<SourceTab, number>;
 }) {
   return (
-    <div role="tablist" aria-label="Replacement source" className="flex gap-1 overflow-x-auto border-b border-neutral-200 bg-white px-5 pt-2">
+    <div role="tablist" aria-label="Replacement source" className="flex gap-1 overflow-x-auto border-b border-neutral-200 bg-surface-raised px-5 pt-2">
       {SOURCE_TABS.map((t) => {
         const count = counts[t.key];
         const active = tab === t.key;
@@ -204,7 +204,7 @@ function SourceTabBar({
             onClick={() => onTab(t.key)}
             className={`interactive relative -mb-px shrink-0 whitespace-nowrap rounded-t-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
               active
-                ? 'border-neutral-200 border-b-white bg-white text-ink'
+                ? 'border-neutral-200 border-b-white bg-surface-raised text-ink'
                 : 'border-transparent text-neutral-500 hover:text-ink'
             }`}
           >
@@ -577,7 +577,7 @@ export default function AssignReplacementModal({
       aria-labelledby="assign-replacement-title"
     >
       <div
-        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-2xl rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-2xl rounded-xl border border-neutral-200 bg-surface-raised shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
@@ -634,7 +634,7 @@ export default function AssignReplacementModal({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search vehicle, model, colour, location, company..."
-            className="h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-ink focus:outline-none"
+            className="h-8 w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 text-xs focus:border-ink focus:outline-none"
           />
           <p className="mt-1.5 text-xs text-neutral-500">
             Showing {rows.length}{' '}
@@ -659,7 +659,7 @@ export default function AssignReplacementModal({
           <button
             type="button"
             onClick={onClose}
-            className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            className="interactive rounded-md border border-neutral-200 bg-surface-raised px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
           >
             Cancel
           </button>

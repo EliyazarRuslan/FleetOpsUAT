@@ -103,7 +103,7 @@ export default function AIForecast() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-neutral-200 p-5">
+      <div className="bg-surface-raised rounded-xl border border-neutral-200 p-5">
         <h3 id="ai-forecast-wo-heading" className="text-sm font-semibold text-neutral-700 mb-4">Work Order Demand Forecast (6-month)</h3>
         <span id="ai-forecast-wo-summary" className="sr-only">{woSummary}</span>
         <figure role="img" aria-labelledby="ai-forecast-wo-heading ai-forecast-wo-summary">
@@ -123,7 +123,7 @@ export default function AIForecast() {
         </figure>
       </div>
 
-      <div className="bg-white rounded-xl border border-neutral-200 p-5">
+      <div className="bg-surface-raised rounded-xl border border-neutral-200 p-5">
         <h3 id="ai-forecast-hire-heading" className="text-sm font-semibold text-neutral-700 mb-4">Hire Demand Forecast (6-month)</h3>
         <span id="ai-forecast-hire-summary" className="sr-only">{hireSummary}</span>
         <figure role="img" aria-labelledby="ai-forecast-hire-heading ai-forecast-hire-summary">

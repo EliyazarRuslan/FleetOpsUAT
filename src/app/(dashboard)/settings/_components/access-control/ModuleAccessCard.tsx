@@ -127,7 +127,7 @@ function CountChip({ value, total, noun }: { value: number; total: number; noun:
       className={`rounded-full px-2 py-0.5 text-3xs font-semibold tabular-nums ring-1 ${
         lit
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
-          : 'bg-white text-neutral-400 ring-[var(--color-warm-border)]'
+          : 'bg-surface-raised text-neutral-400 ring-[var(--color-warm-border)]'
       }`}
     >
       {value}/{total} {noun}
@@ -152,7 +152,7 @@ function StateToggle({ label, on, offLabel, onClick }: StateToggleProps) {
       className={`interactive flex h-9 items-center gap-1.5 rounded-lg px-2 text-2xs font-semibold ring-1 sm:h-7 ${
         on
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
-          : 'bg-white text-neutral-500 ring-[var(--color-warm-border)]'
+          : 'bg-surface-raised text-neutral-500 ring-[var(--color-warm-border)]'
       }`}
     >
       <span
@@ -213,7 +213,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               onClick={item.onClick}
               role="switch"
               aria-checked={item.granted}
-              className={`interactive flex min-h-10 items-center gap-2 rounded-lg bg-white px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
+              className={`interactive flex min-h-10 items-center gap-2 rounded-lg bg-surface-raised px-2 py-2 text-left text-xs font-medium ring-1 sm:min-h-9 ${
                 item.granted
                   ? 'text-ink ring-[var(--status-success-fg)]/40'
                   : 'text-neutral-500 ring-[var(--color-warm-border)] hover:ring-neutral-300'
@@ -266,7 +266,7 @@ function BulkButton({ label, onClick, tone }: { label: string; onClick: () => vo
     <button
       type="button"
       onClick={onClick}
-      className={`interactive h-8 rounded-lg bg-white px-2 text-3xs font-semibold ring-1 sm:h-6 ${
+      className={`interactive h-8 rounded-lg bg-surface-raised px-2 text-3xs font-semibold ring-1 sm:h-6 ${
         tone === 'grant'
           ? 'text-[var(--status-success-fg)] ring-[var(--status-success-fg)]/30 hover:bg-[var(--status-success-bg)]'
           : 'text-[var(--status-danger-fg)] ring-[var(--status-danger-fg)]/30 hover:bg-[var(--status-danger-bg)]'

@@ -43,7 +43,7 @@ export default function ScopeProgress({ jobId, workshopScopes }: ScopeProgressPr
 
   return (
     <div className="space-y-2">
-      <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+      <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-surface-raised">
         {pairs.map((p, i) => (
           <ScopeRow key={i} pair={p} /> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
         ))}

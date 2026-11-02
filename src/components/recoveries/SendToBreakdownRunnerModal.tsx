@@ -168,7 +168,7 @@ export default function SendToBreakdownRunnerModal({
       aria-labelledby="send-breakdown-runner-title"
     >
       <div
-        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-surface-raised shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
@@ -187,7 +187,7 @@ export default function SendToBreakdownRunnerModal({
               id="breakdown-runner-name"
               value={runnerName}
               onChange={(e) => handleRunnerSelect(e.target.value)}
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
               disabled={submitting || runnersLoading}
             >
               <option value="">
@@ -215,7 +215,7 @@ export default function SendToBreakdownRunnerModal({
               value={runnerPhone}
               onChange={(e) => setRunnerPhone(e.target.value)}
               placeholder="+65 8123 4567"
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 font-mono text-sm text-ink outline-none focus:border-[var(--color-primary)]"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-surface-raised px-3 font-mono text-sm text-ink outline-none focus:border-[var(--color-primary)]"
               autoComplete="off"
               disabled={submitting}
             />
@@ -234,7 +234,7 @@ export default function SendToBreakdownRunnerModal({
               onClick={onClose}
               disabled={submitting}
               aria-label={`Cancel sending breakdown CCR/SRT link for ${vehicleNumber || 'case'}`}
-              className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
+              className="interactive rounded-md border border-neutral-200 bg-surface-raised px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
             >
               Cancel
             </button>

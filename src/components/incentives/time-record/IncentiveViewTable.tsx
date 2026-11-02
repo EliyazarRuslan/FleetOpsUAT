@@ -61,7 +61,7 @@ export default function IncentiveViewTable({
         </thead>
         <tbody>
           {views.map((v, i) => (
-            <tr key={v.row.incentiveType} className="bg-white">
+            <tr key={v.row.incentiveType} className="bg-surface-raised">
               <td className={`${CELL} text-center text-neutral-400`}>{i + 1}</td>
               <td className={`${CELL} font-medium text-ink`}>{v.row.incentiveType}</td>
               <td className={`${CELL} text-right tabular-nums`}>

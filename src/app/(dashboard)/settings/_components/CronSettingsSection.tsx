@@ -118,7 +118,7 @@ function CronJobCard({ job }: { job: CronJob }) {
             onChange={(e) => setSchedule(e.target.value)}
             placeholder={job.defaultSchedule}
             spellCheck={false}
-            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 font-mono text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 py-2 font-mono text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           <p className="text-2xs text-neutral-400">
             5-field cron • default <span className="font-mono">{job.defaultSchedule}</span>
@@ -138,7 +138,7 @@ function CronJobCard({ job }: { job: CronJob }) {
             onChange={(e) => setTimezone(e.target.value)}
             placeholder="Asia/Singapore"
             spellCheck={false}
-            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           <p className="text-2xs text-neutral-400">IANA name, e.g. Asia/Singapore</p>
         </div>

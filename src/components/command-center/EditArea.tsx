@@ -53,7 +53,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         <button
           type="button"
           aria-label={`Edit ${field}`}
-          className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink"
+          className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink"
           onClick={() => {
             setDraft(value);
             setEditing(true);

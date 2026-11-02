@@ -31,7 +31,7 @@ export default function StatTile({ label, value, sub, accent = 'charcoal', href 
       {sub && <p className="signature-detail mt-1.5 text-xs text-neutral-500">{sub}</p>}
     </>
   );
-  const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-white pl-5 pr-4 py-4';
+  const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised pl-5 pr-4 py-4';
   return href ? (
     <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
   ) : (

@@ -124,7 +124,7 @@ export function FollowUpCard({ followUp, busy, onEdit, onDone, onCancel }: RowPr
   const isOpen = followUp.status === 'OPEN';
 
   return (
-    <div className="bg-white rounded-2xl border border-neutral-200/80 p-4">
+    <div className="bg-surface-raised rounded-2xl border border-neutral-200/80 p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <DueBadge iso={followUp.due_at} overdue={overdue} />

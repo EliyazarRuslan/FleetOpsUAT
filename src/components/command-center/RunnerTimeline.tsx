@@ -64,7 +64,7 @@ export default function RunnerTimeline({ jobId }: Props) {
         <button
           type="button"
           onClick={() => refetch()}
-          className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-white px-1.5 py-0.5 font-semibold text-[var(--color-gb-alert)] hover:bg-white/80"
+          className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-surface-raised px-1.5 py-0.5 font-semibold text-[var(--color-gb-alert)] hover:bg-surface-raised/80"
         >
           Retry
         </button>
@@ -86,7 +86,7 @@ export default function RunnerTimeline({ jobId }: Props) {
   const inactive = sorted.filter((t) => t.revokedAt || isExpired(t.expiresAt));
 
   return (
-    <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+    <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-surface-raised">
       {active.map((t) => (
         <TokenRow key={t.token} token={t} active />
       ))}

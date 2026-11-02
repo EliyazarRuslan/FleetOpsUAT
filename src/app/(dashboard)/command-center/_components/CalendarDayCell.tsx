@@ -41,7 +41,7 @@ function cellClassName(cell: MonthCell, isToday: boolean, isSelected: boolean): 
     isSelected
       ? 'border-ink bg-[var(--color-primary-100)]'
       : 'border-[var(--color-warm-border)]',
-    !isSelected && (isWeekendColumn(cell.weekday) ? 'bg-[var(--color-muted-bg)]' : 'bg-white'),
+    !isSelected && (isWeekendColumn(cell.weekday) ? 'bg-[var(--color-muted-bg)]' : 'bg-surface-raised'),
     isToday && 'ring-2 ring-[var(--color-primary)] ring-offset-1',
     !cell.inMonth && 'opacity-55',
   );

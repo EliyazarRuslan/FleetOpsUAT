@@ -136,7 +136,7 @@ export default function DispatchToMobileModal({
       aria-modal="true"
       aria-labelledby="dispatch-modal-title"
     >
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-xl animate-scale-in">
+      <div className="w-full max-w-md rounded-2xl bg-surface-raised shadow-xl animate-scale-in">
         <div className="border-b border-neutral-100 px-5 py-4">
           <h2 id="dispatch-modal-title" className="text-base font-semibold text-ink">
             {title}

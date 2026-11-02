@@ -50,7 +50,7 @@ export default function TimelineSection({ t }: { t: ClaimTimeline }) {
   }
 
   return (
-    <section className="rounded-xl border border-neutral-100 bg-white p-4">
+    <section className="rounded-xl border border-neutral-100 bg-surface-raised p-4">
       <h4 className="label-section">Timeline</h4>
       <ol className="mt-3 space-y-3">
         {items.map((it, idx) => {

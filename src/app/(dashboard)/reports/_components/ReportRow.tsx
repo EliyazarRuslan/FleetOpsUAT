@@ -71,7 +71,7 @@ export default function ReportRow({
           onClick={onDownload}
           disabled={disabled || downloading}
           title={disabled ? disabledReason : `Download ${report.label} as Excel`}
-          className="interactive inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--color-warm-border)] disabled:hover:bg-white"
+          className="interactive inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--color-warm-border)] disabled:hover:bg-surface-raised"
         >
           {downloading ? (
             <Spinner size="sm" />

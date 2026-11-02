@@ -27,9 +27,9 @@ interface ProcessConfigDrawerProps {
 }
 
 const selectCls =
-  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus-visible:border-ink focus-visible:outline-none';
+  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-surface-raised px-2 text-xs focus-visible:border-ink focus-visible:outline-none';
 const inputCls =
-  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus-visible:border-ink focus-visible:outline-none';
+  'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-surface-raised px-2 text-xs focus-visible:border-ink focus-visible:outline-none';
 
 const ASSIGNEE_TYPES: { value: AssigneeType; label: string }[] = [
   { value: 'PERSON', label: 'Person' },

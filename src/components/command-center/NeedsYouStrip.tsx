@@ -25,7 +25,7 @@ export default function NeedsYouStrip({ slots, activeFilter, onFilter }: {
           type="button"
           aria-pressed={activeFilter === item.key}
           onClick={() => onFilter?.(activeFilter === item.key ? null : item.key)}
-          className={`interactive inline-flex min-h-11 items-center gap-2 rounded-sm border border-warm-border px-3 py-2 text-left text-xs ${activeFilter === item.key ? 'bg-primary-100 text-ink' : 'bg-white text-neutral-600 hover:bg-primary-50'}`}
+          className={`interactive inline-flex min-h-11 items-center gap-2 rounded-sm border border-warm-border px-3 py-2 text-left text-xs ${activeFilter === item.key ? 'bg-primary-100 text-ink' : 'bg-surface-raised text-neutral-600 hover:bg-primary-50'}`}
         >
           <span className="font-semibold tabular-nums text-ink">{item.count}</span>
           <span className="flex-1">{item.label}</span>

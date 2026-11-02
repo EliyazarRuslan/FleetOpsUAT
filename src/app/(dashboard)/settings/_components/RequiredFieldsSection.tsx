@@ -140,7 +140,7 @@ export default function RequiredFieldsSection() {
       {isError && <p className="text-sm text-[var(--color-danger)]">Could not load required-field rules.</p>}
       <div className="space-y-5">
         {(data ?? []).map((form) => (
-          <section key={form.key} aria-labelledby={`rules-${form.key}`} className="rounded-xl border border-[var(--color-warm-border)] bg-white">
+          <section key={form.key} aria-labelledby={`rules-${form.key}`} className="rounded-xl border border-[var(--color-warm-border)] bg-surface-raised">
             <header className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3">
               <h3 id={`rules-${form.key}`} className="text-sm font-semibold text-ink">{form.label}</h3>
               <p className="text-xs text-neutral-500">{form.description}</p>

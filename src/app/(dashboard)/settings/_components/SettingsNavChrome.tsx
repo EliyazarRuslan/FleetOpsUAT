@@ -23,7 +23,7 @@ export function SettingsSidebarNav({
   return (
     <nav
       aria-label="Settings sections"
-      className="hidden lg:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4"
+      className="hidden lg:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-surface-raised py-4"
     >
       {/* Find a setting — filters the section list by name */}
       <div className="px-3 pb-3">
@@ -37,7 +37,7 @@ export function SettingsSidebarNav({
             placeholder="Find a setting…"
             value={filter}
             onChange={(e) => onFilterChange(e.target.value)}
-            className="h-8 w-full rounded-lg border border-neutral-200 bg-white pl-8 pr-2 text-xs text-ink placeholder:text-neutral-400 focus:border-ink focus:outline-none"
+            className="h-8 w-full rounded-lg border border-neutral-200 bg-surface-raised pl-8 pr-2 text-xs text-ink placeholder:text-neutral-400 focus:border-ink focus:outline-none"
           />
         </div>
       </div>
@@ -84,7 +84,7 @@ export function SettingsSidebarNav({
 export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
   return (
     <div
-      className="hidden md:block lg:hidden sticky top-0 z-10 border-b border-neutral-100 bg-white"
+      className="hidden md:block lg:hidden sticky top-0 z-10 border-b border-neutral-100 bg-surface-raised"
     >
       <div className="relative">
         <div
@@ -128,14 +128,14 @@ export function SettingsMobileSelect({
   onSelect,
 }: NavChromeProps & { activeLabel: string }) {
   return (
-    <div className="md:hidden sticky top-0 z-10 border-b border-neutral-100 bg-white px-4 py-3">
+    <div className="md:hidden sticky top-0 z-10 border-b border-neutral-100 bg-surface-raised px-4 py-3">
       <label htmlFor="settings-section" className="label-th block mb-1">Section</label>
       <div className="relative">
         <select
           id="settings-section"
           value={activeId}
           onChange={(e) => onSelect(e.target.value)}
-          className="w-full appearance-none rounded-lg border border-neutral-200 bg-white px-3 py-2.5 pr-9 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="w-full appearance-none rounded-lg border border-neutral-200 bg-surface-raised px-3 py-2.5 pr-9 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {GROUP_ORDER.map((group) => {
             const groupItems = items.filter((i) => i.group === group);

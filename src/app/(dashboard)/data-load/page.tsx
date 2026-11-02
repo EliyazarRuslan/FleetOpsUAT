@@ -46,7 +46,7 @@ export default function DataLoadPage() {
               aria-selected={isActive}
               onClick={() => setActive(l.key)}
               className={`interactive flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
-                isActive ? 'bg-charcoal text-white' : 'bg-white text-neutral-500 border border-neutral-200 hover:text-ink'
+                isActive ? 'bg-charcoal text-white' : 'bg-surface-raised text-neutral-500 border border-neutral-200 hover:text-ink'
               }`}
             >
               <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>

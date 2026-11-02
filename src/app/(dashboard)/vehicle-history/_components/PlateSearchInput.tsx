@@ -121,7 +121,7 @@ export default function PlateSearchInput({
         aria-autocomplete="list"
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         className={cn(
-          'w-full rounded-lg border border-[var(--color-warm-border)] bg-white font-semibold tracking-label text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400',
+          'w-full rounded-lg border border-[var(--color-warm-border)] bg-surface-raised font-semibold tracking-label text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400',
           'transition-shadow focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2',
           hero ? 'h-11 pl-12 pr-4 text-sm' : 'h-11 pl-10 pr-3 text-sm',
         )}
@@ -135,7 +135,7 @@ export default function PlateSearchInput({
           id={listId}
           role="listbox"
           aria-label="Matching vehicles"
-          className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-xl border border-[var(--color-warm-border)] bg-white py-1 shadow-lg"
+          className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-xl border border-[var(--color-warm-border)] bg-surface-raised py-1 shadow-lg"
         >
           {suggestions.map((suggestion, index) => (
             <li key={suggestion.vehicleNumber}>
@@ -161,7 +161,7 @@ export default function PlateSearchInput({
       )}
 
       {open && longEnough && !isFetching && suggestions.length === 0 && (
-        <p className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl border border-[var(--color-warm-border)] bg-white px-4 py-3 text-xs text-neutral-500">
+        <p className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl border border-[var(--color-warm-border)] bg-surface-raised px-4 py-3 text-xs text-neutral-500">
           {isError ? 'Suggestions are unavailable. You can still search an exact vehicle number.' : `No fleet vehicle matches “${query}”. Press Search to look up its history anyway.`}
         </p>
       )}

@@ -33,7 +33,7 @@ function RateViewRow({ rate, crew, today }: { rate: RosterRate; crew: readonly R
   const upcoming = rate.effectiveFrom > today;
   const muted = expired ? 'text-neutral-400' : 'text-ink';
   return (
-    <tr className={`border-t border-[var(--color-warm-border)] ${expired ? 'bg-neutral-50/60' : 'bg-white'}`}>
+    <tr className={`border-t border-[var(--color-warm-border)] ${expired ? 'bg-neutral-50/60' : 'bg-surface-raised'}`}>
       <td className={`px-4 py-2.5 text-sm font-medium ${muted}`}>{DAY_TYPE_LABEL[rate.dayType]}</td>
       <td className={`px-4 py-2.5 text-sm tabular-nums ${expired ? 'text-neutral-400' : 'font-semibold text-ink'}`}>{formatCurrency(rate.amount)}</td>
       <td className={`px-4 py-2.5 text-sm tabular-nums ${muted}`}>{fmtIsoDate(rate.effectiveFrom)}</td>

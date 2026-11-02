@@ -107,7 +107,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
 
   return (
     <div className="space-y-2">
-      <div className="border-2 border-dashed border-neutral-300 rounded-lg bg-white overflow-hidden">
+      <div className="border-2 border-dashed border-neutral-300 rounded-lg bg-surface-raised overflow-hidden">
         <canvas
           ref={canvasRef}
           className="w-full h-40 cursor-crosshair touch-none"

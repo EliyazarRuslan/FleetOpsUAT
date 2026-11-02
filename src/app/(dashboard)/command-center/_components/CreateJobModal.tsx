@@ -156,7 +156,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
       aria-modal="true"
       aria-label={breakdownFlow ? 'Add Recovery/Breakdown job' : 'Add new detailing job'}
     >
-      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in sm:animate-scale-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
+      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-surface-raised shadow-2xl animate-fade-in sm:animate-scale-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
         {/* Mobile bottom-sheet grabber */}
         <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
           <span className="block h-1 w-10 rounded-full bg-neutral-300" />
@@ -201,7 +201,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
           </div>
 
           {/* Sticky footer — sibling of scroll container, stays pinned */}
-          <div className="sticky bottom-0 border-t border-[var(--color-warm-border)] bg-white px-5 py-3 flex justify-end gap-2 z-10">
+          <div className="sticky bottom-0 border-t border-[var(--color-warm-border)] bg-surface-raised px-5 py-3 flex justify-end gap-2 z-10">
             <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
             <Button
               type="submit"

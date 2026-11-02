@@ -146,7 +146,7 @@ export default function ChatBubble() {
           // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- non-modal floating assistant panel: no backdrop, does not inert or block the page (coordinated via OverlayProvider) and stays interactive behind it; native <dialog> showModal() would trap focus and make the app inert, changing behavior
           role="dialog"
           aria-label="FleetOps assistant"
-          className="fixed inset-x-0 bottom-0 z-[1100] flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl csp-static-67e87a56d698"
+          className="fixed inset-x-0 bottom-0 z-[1100] flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-surface-raised shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl csp-static-67e87a56d698"
 
         >
           {/* Header */}
@@ -226,7 +226,7 @@ export default function ChatBubble() {
           </div>
 
           {/* Composer */}
-          <div className="border-t border-neutral-100 bg-white p-3">
+          <div className="border-t border-neutral-100 bg-surface-raised p-3">
             <div className="flex items-end gap-2">
               <label htmlFor="chat-input" className="sr-only">Message</label>
               <textarea

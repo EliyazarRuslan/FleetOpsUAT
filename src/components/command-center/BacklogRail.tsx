@@ -211,7 +211,7 @@ function PromoteAction({
         e.stopPropagation();
         onPromote?.(job.id);
       }}
-      className="interactive inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
+      className="interactive inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-surface-raised px-2 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
       title="Promote to a slot"
       aria-label={`Promote ${job.vehicleNumber || noun} to a slot`}
     >
@@ -278,7 +278,7 @@ function CancelledSection({
       </button>
 
       {collapsed ? null : jobs.length === 0 ? (
-        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-lg border border-t-0 border-neutral-200 bg-white px-3">
+        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-lg border border-t-0 border-neutral-200 bg-surface-raised px-3">
           <p className="text-center text-xs italic text-neutral-400">No cancelled jobs in this window</p>
         </div>
       ) : (
@@ -342,7 +342,7 @@ function CancelledJobRow({
             }
           }}
           aria-label={`${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}, cancelled`}
-          className="interactive min-w-0 flex-1 cursor-pointer text-left transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+          className="interactive min-w-0 flex-1 cursor-pointer text-left transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
         >
           <p className="truncate text-sm font-semibold text-neutral-600">
             {job.vehicleNumber || '—'}
@@ -374,7 +374,7 @@ function CancelledJobRow({
               onReopen?.(job.id);
             }}
             disabled={!canReopen || reopening}
-            className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-primary)] bg-white px-2 py-1 text-xs font-semibold text-[var(--color-primary-dark)] transition-colors hover:bg-[var(--color-primary)]/10 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:text-neutral-400 disabled:hover:bg-white"
+            className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-primary)] bg-surface-raised px-2 py-1 text-xs font-semibold text-[var(--color-primary-dark)] transition-colors hover:bg-[var(--color-primary)]/10 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:text-neutral-400 disabled:hover:bg-surface-raised"
             title={canReopen ? 'Reopen this job — it returns to the Wait List' : 'Not permitted for your role'}
             aria-label={`Reopen cancelled job ${job.vehicleNumber || ''} to the Wait List`}
           >
@@ -511,7 +511,7 @@ function WaitListSection({
       {!collapsed && (
         <div
           id={panelId}
-          className="rounded-b-lg border border-t-0 border-neutral-200 bg-white"
+          className="rounded-b-lg border border-t-0 border-neutral-200 bg-surface-raised"
         >
           {/* Controls */}
           {jobs.length > 0 && (
@@ -523,7 +523,7 @@ function WaitListSection({
                 onChange={(e) => { setSearch(e.target.value); setPage(0); }}
                 placeholder="Search vehicle, company, scope…"
                 aria-label="Search wait list"
-                className="h-7 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs placeholder:text-neutral-400 focus:border-ink focus:outline-none"
+                className="h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs placeholder:text-neutral-400 focus:border-ink focus:outline-none"
               />
 
               {/* Age filter chips */}
@@ -537,7 +537,7 @@ function WaitListSection({
                       ? 'border-red-200 text-red-700 bg-red-50/40'
                       : active
                       ? 'border-charcoal bg-charcoal text-white'
-                      : 'border-neutral-200 text-neutral-600 bg-white';
+                      : 'border-neutral-200 text-neutral-600 bg-surface-raised';
                   return (
                     <button
                       key={key}
@@ -562,7 +562,7 @@ function WaitListSection({
                   value={sort}
                   onChange={(e) => { setSort(e.target.value as SortKey); setPage(0); }}
                   aria-label="Sort wait list"
-                  className="h-6 rounded-md border border-neutral-200 bg-white px-1.5 text-2xs focus:border-ink focus:outline-none"
+                  className="h-6 rounded-md border border-neutral-200 bg-surface-raised px-1.5 text-2xs focus:border-ink focus:outline-none"
                 >
                   <option value="oldest">Oldest first</option>
                   <option value="newest">Newest first</option>
@@ -738,7 +738,7 @@ function WaitJobRow({
                 e.stopPropagation();
                 onPromote?.(job.id);
               }}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-white px-2 py-1 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50"
+              className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-surface-raised px-2 py-1 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50"
               title="Promote to a slot"
               aria-label={`Promote ${job.vehicleNumber || 'job'} to a slot`}
             >
@@ -754,7 +754,7 @@ function WaitJobRow({
                   e.stopPropagation();
                   onCancel(job.id);
                 }}
-                className="interactive inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
+                className="interactive inline-flex items-center gap-1 rounded-md border border-red-200 bg-surface-raised px-2 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
                 title="Cancel and remove from wait list"
                 aria-label={`Cancel ${job.vehicleNumber || 'job'} and remove from wait list`}
               >
@@ -833,11 +833,11 @@ function BacklogSection({
       </button>
 
       {collapsed ? null : jobs.length === 0 ? (
-        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-lg border border-t-0 border-neutral-200 bg-white px-3">
+        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-lg border border-t-0 border-neutral-200 bg-surface-raised px-3">
           <p className="text-center text-xs italic text-neutral-400">{empty}</p>
         </div>
       ) : (
-        <div id={panelId} className="rounded-b-lg border border-t-0 border-neutral-200 bg-white">
+        <div id={panelId} className="rounded-b-lg border border-t-0 border-neutral-200 bg-surface-raised">
           <ul className="divide-y divide-neutral-100">
             {rows.map((j) => (
               <BacklogRow

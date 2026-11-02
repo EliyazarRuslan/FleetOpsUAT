@@ -100,7 +100,7 @@ function CategorySelect({ v, onSave, disabled = false }: { v: ReplacementVehicle
       title={disabled ? NO_EDIT_TITLE : undefined}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => { if (e.target.value !== current) onSave(v.id, 'category', e.target.value); }}
-      className={`h-7 w-full max-w-[14rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
+      className={`h-7 w-full max-w-[14rem] rounded-lg border border-neutral-200 bg-surface-raised px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
     >
       <option value="">Unallocated</option>
       {options.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -173,7 +173,7 @@ function ReplacementRentalSection({ v, onSave, onSwap, canEdit, canAssign = true
 
 export default function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary, load, onReleaseRoot }: ExpandedDetailProps) {
   return (
-    <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
+    <div className="border-t border-neutral-200 bg-surface-raised px-4 py-4 sm:px-6 sm:py-5">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 pb-3 border-b border-neutral-100">
         <span className="text-sm font-bold text-ink">{v.vehicle}</span>

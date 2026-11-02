@@ -37,7 +37,7 @@ export default function ValueChips({ value, tone }: { value: ParsedValue; tone: 
               'inline-flex items-baseline gap-1 rounded-md border px-1.5 py-0.5',
               tone === 'old'
                 ? 'border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] text-neutral-500'
-                : 'border-[var(--color-warm-border)] bg-white text-ink',
+                : 'border-[var(--color-warm-border)] bg-surface-raised text-ink',
             )}
           >
             <span className="text-3xs uppercase tracking-[var(--tracking-label)] text-neutral-400">

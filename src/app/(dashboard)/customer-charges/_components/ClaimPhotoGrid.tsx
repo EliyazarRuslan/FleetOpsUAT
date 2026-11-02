@@ -15,7 +15,7 @@ export default function ClaimPhotoGrid({ claim }: { claim: CustomerClaimDto }) {
 
   return (
     <>
-      <section className="rounded-xl border border-neutral-100 bg-white p-4">
+      <section className="rounded-xl border border-neutral-100 bg-surface-raised p-4">
         <h4 className="label-section">Photos &amp; Videos ({claim.photos.length})</h4>
         {claim.photos.length === 0 ? (
           <p className="mt-3 text-sm text-neutral-400">No photos attached.</p>

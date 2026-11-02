@@ -82,7 +82,7 @@ const STAT_TONE = {
 
 function Stat({ label, value, tone = 'default' }: { label: string; value: string; tone?: keyof typeof STAT_TONE }) {
   return (
-    <div className="bg-white px-2 py-2">
+    <div className="bg-surface-raised px-2 py-2">
       <dt className="text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">{label}</dt>
       <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${STAT_TONE[tone]}`}>{value}</dd>
     </div>

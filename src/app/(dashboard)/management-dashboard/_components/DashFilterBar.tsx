@@ -17,7 +17,7 @@ interface Props {
 }
 
 const DATE_INPUT_CLASS =
-  'h-8 rounded-lg border border-[var(--color-warm-border)] bg-white px-2 text-xs font-medium text-ink focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
+  'h-8 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-2 text-xs font-medium text-ink focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 /** One `<input type=date>` with its own visible label. */
 function DateField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {

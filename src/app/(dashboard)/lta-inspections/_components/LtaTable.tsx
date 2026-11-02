@@ -159,7 +159,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
               }
             }}
             className={cn(
-              'h-7 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs text-ink',
+              'h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs text-ink',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
             )}
             placeholder="Add remarks…"

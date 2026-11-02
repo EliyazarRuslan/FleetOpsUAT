@@ -214,7 +214,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
   const load = useCoverLoads(coverPlates).get(row.vehicleNo?.trim().toUpperCase() ?? '');
 
   return (
-    <div className="border-b-2 border-t border-neutral-200 bg-white px-6 py-5">
+    <div className="border-b-2 border-t border-neutral-200 bg-surface-raised px-6 py-5">
       <DetailHeader row={row} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">

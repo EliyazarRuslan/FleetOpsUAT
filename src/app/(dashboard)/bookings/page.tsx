@@ -120,7 +120,7 @@ export default function BookingsPage() {
       />
 
       {/* Mobile primary CTA */}
-      <div className="sm:hidden sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-4 px-4 py-2 bg-white/90 backdrop-blur border-b border-neutral-100">
+      <div className="sm:hidden sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-4 px-4 py-2 bg-surface-raised/90 backdrop-blur border-b border-neutral-100">
         <Button className="flex w-full justify-center" onClick={() => setShowCreate(true)}>+ New Booking</Button>
       </div>
 

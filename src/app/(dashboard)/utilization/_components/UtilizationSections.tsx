@@ -33,7 +33,7 @@ function VehicleChips({ vehicles }: { vehicles: UtilizationVehicle[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {vehicles.map((v) => (
-        <span key={v.plate} className="inline-flex items-center gap-1 rounded-md bg-white/70 px-2 py-1 font-mono text-xs font-semibold text-ink">
+        <span key={v.plate} className="inline-flex items-center gap-1 rounded-md bg-surface-raised/70 px-2 py-1 font-mono text-xs font-semibold text-ink">
           {v.plate}
           {v.covers && <span className="font-sans font-normal text-neutral-500">→ {v.covers}</span>}
         </span>
@@ -69,7 +69,7 @@ export function FilterRow({
             type="button"
             aria-pressed={product === p}
             onClick={() => onProduct(p)}
-            className={`interactive rounded-md px-3 py-1.5 text-xs font-semibold ${product === p ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'}`}
+            className={`interactive rounded-md px-3 py-1.5 text-xs font-semibold ${product === p ? 'bg-surface-raised text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'}`}
           >
             {p === 'ALL' ? 'All Products' : p}
           </button>
@@ -82,7 +82,7 @@ export function FilterRow({
         type="button"
         onClick={onRefresh}
         disabled={isFetching}
-        className="interactive inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
+        className="interactive inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-200 bg-surface-raised px-3 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
       >
         {isFetching ? 'Refreshing…' : 'Refresh'}
       </button>
@@ -128,7 +128,7 @@ export function UnknownPlatesBanner({ unknownPlates }: { unknownPlates: Utilizat
       <p className="mb-2 mt-0.5 text-xs text-red-600">Excluded from every count — fix the plate or the MX asset record.</p>
       <div className="flex flex-wrap gap-1.5">
         {unknownPlates.map((u) => (
-          <span key={u.plate} className="rounded-md bg-white/70 px-2 py-1 font-mono text-xs font-semibold text-ink">
+          <span key={u.plate} className="rounded-md bg-surface-raised/70 px-2 py-1 font-mono text-xs font-semibold text-ink">
             {u.plate}{u.covers ? <span className="font-sans font-normal text-neutral-500"> → {u.covers}</span> : null}
           </span>
         ))}
@@ -215,7 +215,7 @@ export function TrendPanel({
             type="button"
             aria-pressed={trendDays === d}
             onClick={() => onTrendDays(d)}
-            className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${trendDays === d ? 'bg-white text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'}`}
+            className={`interactive rounded-md px-2.5 py-1 text-xs font-semibold ${trendDays === d ? 'bg-surface-raised text-ink shadow-sm' : 'text-neutral-500 hover:text-ink'}`}
           >
             {d}d
           </button>

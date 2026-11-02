@@ -131,7 +131,7 @@ export default function SlotTablePanel({
       {/* Quiet section header, collapsible. The capacity
           control sits beside the collapse button, not inside it. */}
       <div
-        className={`planner-slot-heading flex w-full flex-wrap items-center justify-between gap-3 rounded-t-lg bg-white px-4 py-3 text-ink border border-warm-border sm:flex-nowrap ${collapsed ? 'rounded-b-lg' : ''}`}
+        className={`planner-slot-heading flex w-full flex-wrap items-center justify-between gap-3 rounded-t-lg bg-surface-raised px-4 py-3 text-ink border border-warm-border sm:flex-nowrap ${collapsed ? 'rounded-b-lg' : ''}`}
       >
         <button
           type="button"
@@ -172,7 +172,7 @@ export default function SlotTablePanel({
             />
           ) : (
             <WideTableScroller
-              className="planner-slot-body border border-t-0 border-warm-border rounded-b-lg bg-white"
+              className="planner-slot-body border border-t-0 border-warm-border rounded-b-lg bg-surface-raised"
               label={`${sm.label} jobs`}
             >
               {/* ── Mobile card view ── */}
@@ -674,7 +674,7 @@ export default function SlotTablePanel({
                               onClick={() => setEditJob(j)}
                               title="Edit job details"
                               aria-label={`Edit job ${s(j.vehicleNumber) || ''}`}
-                              className="interactive inline-flex size-7 items-center justify-center rounded-md border border-neutral-200 bg-white text-neutral-500 hover:border-ink hover:text-ink"
+                              className="interactive inline-flex size-7 items-center justify-center rounded-md border border-neutral-200 bg-surface-raised text-neutral-500 hover:border-ink hover:text-ink"
                             >
                               <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />

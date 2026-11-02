@@ -82,7 +82,7 @@ export default function AIAnomalies() {
       <div className="flex items-center justify-between">
         <p className="text-sm text-neutral-500">{countLabel} anomalies detected</p>
         <select aria-label="Filter anomalies by type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}
-          className="px-3 py-1.5 text-sm bg-white border border-neutral-200 rounded-lg">
+          className="px-3 py-1.5 text-sm bg-surface-raised border border-neutral-200 rounded-lg">
           <option value="">All Types</option>
           {types.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
         </select>
@@ -98,7 +98,7 @@ export default function AIAnomalies() {
           {filtered.map((a) => (
             <div
               key={`${a.type}-${a.entity}-${a.value}`}
-              className={`bg-white rounded-xl border p-4 ${SEVERITY_COLOR[a.severity] || 'border-neutral-200'}`}
+              className={`bg-surface-raised rounded-xl border p-4 ${SEVERITY_COLOR[a.severity] || 'border-neutral-200'}`}
             >
               <div className="flex items-start gap-3">
                 <svg className="size-5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

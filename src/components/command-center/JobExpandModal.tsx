@@ -80,7 +80,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
       aria-labelledby="job-expand-title"
     >
       <CspDiv
-        className={`w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5 transition-all duration-300 ease-out ${
+        className={`w-full max-w-2xl overflow-hidden rounded-2xl bg-surface-raised shadow-2xl ring-1 ring-black/5 transition-all duration-300 ease-out ${
           closing ? 'scale-90 opacity-0' : 'scale-100 opacity-100'
         }`}
         style={{
@@ -113,7 +113,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
           <button
             type="button"
             onClick={startClose}
-            className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50"
+            className="interactive rounded-md border border-neutral-200 bg-surface-raised px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50"
           >
             Close
           </button>

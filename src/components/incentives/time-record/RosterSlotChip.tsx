@@ -20,8 +20,8 @@ export function CrownIcon({ className }: { className?: string }) {
 
 const SHELL: Readonly<Record<RosterSlot, string>> = {
   1: 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/15 text-[var(--color-primary-accessible)]',
-  2: 'border-[var(--color-warm-border)] bg-white text-neutral-600',
-  3: 'border-[var(--color-warm-border)] bg-white text-neutral-500',
+  2: 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600',
+  3: 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-500',
 };
 
 /**

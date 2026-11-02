@@ -160,7 +160,7 @@ export default function RecoveryCaseDetail({
       {/* Replicated-from-planner case — the board's own job detail panel, so
           the job reads and edits identically here and on the planner. */}
       {c.sourceJob && (
-        <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
+        <div className="overflow-hidden rounded-lg border border-neutral-200 bg-surface-raised">
           <JobDetailPanel jobId={c.sourceJob.id} handleSave={handleSave} setSendTarget={setSendTarget} />
         </div>
       )}

@@ -320,7 +320,7 @@ export default function LedgerTab() {
             type="month"
             value={periodMonth}
             onChange={(e) => setPeriodMonth(e.target.value)}
-            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
+            className="h-9 w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -334,7 +334,7 @@ export default function LedgerTab() {
             onChange={(e) => setJobType(e.target.value)}
             placeholder="e.g. RECOVERY"
             maxLength={60}
-            className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-ink placeholder:text-neutral-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
+            className="h-9 w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 text-sm text-ink placeholder:text-neutral-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
           />
         </div>
       </div>

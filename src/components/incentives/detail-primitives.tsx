@@ -10,7 +10,7 @@ import Button from '@/components/ui/Button';
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-neutral-100 bg-white p-4">
+    <section className="rounded-xl border border-neutral-100 bg-surface-raised p-4">
       <h4 className="label-section">{title}</h4>
       <div className="mt-3">{children}</div>
     </section>

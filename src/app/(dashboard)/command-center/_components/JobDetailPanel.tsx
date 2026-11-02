@@ -31,7 +31,7 @@ export default function JobDetailPanel({ jobId, handleSave, setSendTarget }: Job
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center border-t border-neutral-200 bg-white px-4 py-4">
+      <div className="flex items-center justify-center border-t border-neutral-200 bg-surface-raised px-4 py-4">
         <Spinner size="sm" className="size-5" />
       </div>
     );
@@ -39,7 +39,7 @@ export default function JobDetailPanel({ jobId, handleSave, setSendTarget }: Job
 
   if (isError || !data?.data) {
     return (
-      <div className="border-t border-neutral-200 bg-white px-4 py-3 text-center text-xs">
+      <div className="border-t border-neutral-200 bg-surface-raised px-4 py-3 text-center text-xs">
         <span className="text-red-600">Failed to load job details</span>
         <button
           type="button"

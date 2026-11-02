@@ -216,7 +216,7 @@ export default function RecoveryCompletedPage() {
                         aria-expanded={open}
                         onClick={toggle}
                         onKeyDown={activateOnKey(toggle)}
-                        className="interactive cursor-pointer bg-white hover:bg-neutral-50"
+                        className="interactive cursor-pointer bg-surface-raised hover:bg-neutral-50"
                       >
                         <td className="px-3 py-2.5 font-semibold text-ink">
                           <span className="flex items-center gap-1.5">
@@ -319,7 +319,7 @@ function ExpandedDetail({
       {/* Attachments — the same photo trail the live card's Vehicle & Notes
           panel shows (visit photos + Front/Back/OBU checklist shots). */}
       {r.photo_urls.length > 0 && (
-        <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
+        <div className="rounded-lg border border-neutral-200 bg-surface-raised overflow-hidden">
           <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
             <h4 className="text-xs font-semibold text-ink">Attachments · {r.photo_urls.length}</h4>
           </div>
@@ -335,7 +335,7 @@ function ExpandedDetail({
       {/* Same detail sections the Command Center's expanded job shows — the
           SRT handoff trail, the movement history and the filed claims stay
           reviewable after the job leaves the board. */}
-      <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
+      <div className="rounded-lg border border-neutral-200 bg-surface-raised overflow-hidden">
         <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
           <h4 className="text-xs font-semibold text-ink">
             CCR/SRT Progress
@@ -349,9 +349,9 @@ function ExpandedDetail({
         </div>
       </div>
 
-      <ClaimAllowanceCard jobId={r.id} jobLabel={r.detail_id ?? undefined} className="bg-white" />
+      <ClaimAllowanceCard jobId={r.id} jobLabel={r.detail_id ?? undefined} className="bg-surface-raised" />
 
-      <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
+      <div className="rounded-lg border border-neutral-200 bg-surface-raised overflow-hidden">
         <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
           <h4 className="text-xs font-semibold text-ink">Job Journey</h4>
         </div>

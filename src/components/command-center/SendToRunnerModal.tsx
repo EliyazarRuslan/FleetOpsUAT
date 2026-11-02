@@ -153,7 +153,7 @@ export default function SendToRunnerModal({
       aria-labelledby="send-runner-title"
     >
       <div
-        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-surface-raised shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
@@ -176,7 +176,7 @@ export default function SendToRunnerModal({
               id="runner-name"
               value={runnerName}
               onChange={(e) => pickRunner(e.target.value)}
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
               disabled={submitting}
             >
               <option value="">(select)</option>
@@ -203,7 +203,7 @@ export default function SendToRunnerModal({
               onClick={onClose}
               disabled={submitting}
               aria-label={`Cancel sending ${crewLabel} link for ${vehicleNumber || 'job'}`}
-              className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
+              className="interactive rounded-md border border-neutral-200 bg-surface-raised px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
             >
               Cancel
             </button>

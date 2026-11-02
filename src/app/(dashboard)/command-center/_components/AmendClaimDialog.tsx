@@ -115,7 +115,7 @@ export default function AmendClaimDialog({
             aria-label="No. of Detail"
             value={count}
             onChange={(e) => setCount(Number(e.target.value))}
-            className="h-9 w-32 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm tabular-nums"
+            className="h-9 w-32 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm tabular-nums"
           >
             {DETAIL_OPTIONS.map((n) => (
               <option key={n} value={n}>{n}{n === current ? ' (current)' : ''}</option>
@@ -131,7 +131,7 @@ export default function AmendClaimDialog({
             rows={4}
             maxLength={MAX_REASON}
             placeholder="e.g. Customer added a second car on site — confirmed with CCR."
-            className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm"
+            className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm"
           />
           <span className={`text-right text-2xs tabular-nums ${trimmed.length < MIN_REASON ? 'text-neutral-400' : 'text-neutral-500'}`}>
             {trimmed.length < MIN_REASON ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}

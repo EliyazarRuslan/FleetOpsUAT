@@ -40,7 +40,7 @@ export default function DeltaRejectDialog({
           rows={4}
           maxLength={500}
           placeholder="e.g. Second car is not on the job sheet — please raise a new job."
-          className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm"
+          className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm"
         />
         <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4">
           <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>

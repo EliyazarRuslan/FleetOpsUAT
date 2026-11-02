@@ -74,7 +74,7 @@ export default function CopyFromRoleDialog({
           value={source}
           onChange={(e) => setSource(e.target.value)}
           disabled={pending}
-          className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs text-ink focus:border-ink focus:outline-none"
+          className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs text-ink focus:border-ink focus:outline-none"
         >
           <option value="">Select a role…</option>
           {sources.map((r) => (

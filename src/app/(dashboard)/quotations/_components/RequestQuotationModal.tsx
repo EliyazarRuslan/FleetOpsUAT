@@ -86,7 +86,7 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
           <p className="text-sm text-neutral-600">Send this private link to the workshop for <span className="font-semibold text-ink">{link.vehicle}</span>. Valid 7 days.</p>
           <div className="break-all rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3 text-xs text-neutral-700">{link.url}</div>
           <div className="flex gap-2">
-            <button type="button" onClick={copy} className="interactive flex-1 rounded-lg border border-neutral-200 bg-white py-2 text-sm font-semibold text-ink hover:bg-neutral-50">Copy link</button>
+            <button type="button" onClick={copy} className="interactive flex-1 rounded-lg border border-neutral-200 bg-surface-raised py-2 text-sm font-semibold text-ink hover:bg-neutral-50">Copy link</button>
             <button type="button" onClick={whatsapp} className="interactive flex-1 rounded-lg bg-[var(--color-primary)] py-2 text-sm font-bold text-black hover:bg-[var(--color-primary-dark)]">Share via WhatsApp</button>
           </div>
           <button type="button" onClick={() => setLink(null)} className="text-sm font-semibold text-[var(--color-primary-accessible)] hover:underline">← Pick another job</button>

@@ -140,7 +140,7 @@ export default function PhotoUpload({
             {pending.map((pf, idx) => (
               <div
                 key={`${pf.file.name}-${pf.file.lastModified}-${pf.file.size}`}
-                className="relative rounded-xl border border-neutral-200 bg-white overflow-hidden"
+                className="relative rounded-xl border border-neutral-200 bg-surface-raised overflow-hidden"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
                 <img src={pf.preview} alt="" className="w-full h-24 object-cover" />

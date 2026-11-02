@@ -367,7 +367,7 @@ function LineRow({ line, index, canRemove, canEdit = () => true, onChange, onRem
   const lineTotal = line.quantity * line.unitPrice;
 
   return (
-    <div className="grid grid-cols-12 gap-2 items-end rounded-xl bg-white border border-neutral-200/70 p-3">
+    <div className="grid grid-cols-12 gap-2 items-end rounded-xl bg-surface-raised border border-neutral-200/70 p-3">
       <div className="col-span-12 sm:col-span-5">
         <div className="flex items-center gap-2 mb-1.5">
           <span className="label-th">Description</span>
@@ -468,7 +468,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
                   type="button"
                   onClick={() => onPick(claim)}
                   disabled={picked}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-neutral-200/70 bg-white px-3 py-2 text-left hover:border-[var(--color-primary)] hover:bg-[#FDF3E1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-neutral-200/70"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-neutral-200/70 bg-surface-raised px-3 py-2 text-left hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-surface-raised disabled:hover:border-neutral-200/70"
                   aria-label={`Add claim ${claim.claimRef} (${formatCurrency(claim.amount)})`}
                 >
                   <span className="min-w-0">

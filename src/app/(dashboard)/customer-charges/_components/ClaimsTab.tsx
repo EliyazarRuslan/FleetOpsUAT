@@ -230,7 +230,7 @@ export default function ClaimsTab() {
       ) : (
         <>
           {/* Desktop table */}
-          <div className="crm-list-table hidden overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm shadow-neutral-900/[0.03] md:block">
+          <div className="crm-list-table hidden overflow-hidden rounded-2xl border border-neutral-200/80 bg-surface-raised shadow-sm shadow-neutral-900/[0.03] md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -295,7 +295,7 @@ export default function ClaimsTab() {
                 key={c.id}
                 type="button"
                 onClick={() => setActiveClaimId(c.id)}
-                className="block w-full rounded-2xl border border-neutral-200/80 bg-white p-4 text-left transition-colors active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
+                className="block w-full rounded-2xl border border-neutral-200/80 bg-surface-raised p-4 text-left transition-colors active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
                 aria-label={`Review claim ${c.claimRef}`}
               >
                 <div className="flex items-start justify-between gap-2">

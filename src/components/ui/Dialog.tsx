@@ -156,7 +156,7 @@ export default function Dialog({
   const hasChrome = Boolean(header || footer);
   const panelOverflow = hasChrome ? 'overflow-hidden' : 'overflow-y-auto';
   const panelDefaultCls = cn(
-    'relative bg-white shadow-2xl flex flex-col',
+    'relative bg-surface-raised shadow-2xl flex flex-col',
     panelVariantClass(variant, modalMaxW, panelOverflow),
   );
 

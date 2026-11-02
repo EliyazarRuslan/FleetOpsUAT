@@ -154,7 +154,7 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
       className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${
         lead
           ? 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/10'
-          : 'border-[var(--color-warm-border)] bg-white'
+          : 'border-[var(--color-warm-border)] bg-surface-raised'
       }`}
     >
       <span

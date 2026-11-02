@@ -103,7 +103,7 @@ export default function SlaBreachBanner() {
           </span>
         </div>
         <span className="flex items-center gap-2">
-          <span className="rounded-full bg-white/60 px-2 py-0.5 text-2xs font-bold tabular-nums">
+          <span className="rounded-full bg-surface-raised/60 px-2 py-0.5 text-2xs font-bold tabular-nums">
             {summary.total}
           </span>
           <svg
@@ -132,7 +132,7 @@ export default function SlaBreachBanner() {
                   <li key={b.id}>
                     <Link
                       href={b.href}
-                      className="interactive flex items-center justify-between gap-3 rounded-md px-2 py-1 text-sm hover:bg-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/30"
+                      className="interactive flex items-center justify-between gap-3 rounded-md px-2 py-1 text-sm hover:bg-surface-raised/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/30"
                     >
                       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span

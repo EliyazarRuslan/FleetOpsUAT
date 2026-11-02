@@ -121,7 +121,7 @@ export default function ReturnVehiclesSection({
       {/* Empty lane keeps the plain panel — no table means nothing to pan, so
           the scroll shell would only add a dangling bar under the message. */}
       {!collapsed && jobs.length === 0 && (
-        <div id="return-vehicles-panel" className="rounded-b-lg border border-t-0 border-neutral-200 bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
+        <div id="return-vehicles-panel" className="rounded-b-lg border border-t-0 border-neutral-200 bg-surface-raised px-4 py-6 text-center text-sm italic text-neutral-400">
           Nothing here yet. Press Ready to Return on a workshop row and the vehicle appears here.
         </div>
       )}
@@ -129,7 +129,7 @@ export default function ReturnVehiclesSection({
       {!collapsed && jobs.length > 0 && (
         <WideTableScroller
           id="return-vehicles-panel"
-          className="border border-t-0 border-neutral-200 rounded-b-lg bg-white"
+          className="border border-t-0 border-neutral-200 rounded-b-lg bg-surface-raised"
           label="ready to return vehicles"
         >
           <table className="w-full text-xs">
@@ -232,7 +232,7 @@ export default function ReturnVehiclesSection({
                         <button
                           type="button"
                           onClick={() => handleSave(j.id, 'status', 'PENDING')}
-                          className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-3xs font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50"
+                          className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-surface-raised px-2 text-3xs font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50"
                           title="Reopen — job goes back to its slot"
                           aria-label={`Reopen job ${j.vehicleNumber ?? ''}`}
                         >

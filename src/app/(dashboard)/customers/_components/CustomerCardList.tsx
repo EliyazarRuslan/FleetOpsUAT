@@ -40,7 +40,7 @@ export default function CustomerCardList({ customers, expandedId, expandedCode, 
               )}
             </button>
             {isExpanded && (
-              <div className="border-t border-neutral-200 bg-white p-4 space-y-3">
+              <div className="border-t border-neutral-200 bg-surface-raised p-4 space-y-3">
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div><span className="text-neutral-500">Salesperson</span><p className="text-ink mt-0.5">{displaySalesperson(c.salesman)}</p></div>
                   <div><span className="text-neutral-500">Agreements</span><p className="text-ink mt-0.5 font-semibold">{c.agreementCount}</p></div>

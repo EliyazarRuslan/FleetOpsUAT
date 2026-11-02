@@ -14,7 +14,7 @@ import {
 } from './ledger.helpers';
 import { putAdjustment, type LedgerLine } from './types';
 
-const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm focus:border-ink focus:outline-none';
+const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2 text-sm focus:border-ink focus:outline-none';
 const LABEL = 'mb-1 block text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
 
 /**

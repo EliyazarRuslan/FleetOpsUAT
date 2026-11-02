@@ -52,7 +52,7 @@ export default function VehicleMovementHistoryTab() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search plate or customer..."
-          className="h-8 w-full max-w-xs rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-ink focus:outline-none"
+          className="h-8 w-full max-w-xs rounded-lg border border-neutral-200 bg-surface-raised px-3 text-xs focus:border-ink focus:outline-none"
         />
       </div>
 

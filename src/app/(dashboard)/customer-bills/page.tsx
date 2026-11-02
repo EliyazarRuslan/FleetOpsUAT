@@ -233,7 +233,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
   return (
     <>
       {/* Desktop table */}
-      <div className={`crm-list-table hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03] ${busy ? 'opacity-70 transition-opacity' : ''}`}>
+      <div className={`crm-list-table hidden md:block bg-surface-raised rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03] ${busy ? 'opacity-70 transition-opacity' : ''}`}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -299,7 +299,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
               key={b.id}
               type="button"
               onClick={() => onRowClick(b)}
-              className="w-full text-left bg-white rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-transform"
+              className="w-full text-left bg-surface-raised rounded-2xl border border-neutral-200/80 p-4 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-transform"
               aria-label={`Open bill ${b.billRef} for ${b.customerName}`}
             >
               <div className="flex items-start justify-between gap-2">

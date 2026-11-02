@@ -57,7 +57,7 @@ export default function AIPage() {
         description="Anomaly detection, demand forecasting, and maintenance prioritization powered by your fleet data."
       />
 
-      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-neutral-200 bg-white p-3 sm:border-0 sm:bg-transparent sm:rounded-none sm:p-0">
+      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-neutral-200 bg-surface-raised p-3 sm:border-0 sm:bg-transparent sm:rounded-none sm:p-0">
         <div className="relative min-w-0 shrink-0 -mx-3 sm:-mx-4 md:mx-0">
           <div
             role="tablist"

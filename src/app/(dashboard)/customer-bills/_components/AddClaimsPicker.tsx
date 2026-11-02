@@ -108,7 +108,7 @@ function ClaimPickRow({
 }) {
   return (
     <li>
-      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-neutral-200/70 bg-white px-3 py-2 hover:border-[var(--color-primary)] hover:bg-[#FDF3E1] transition-colors">
+      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-neutral-200/70 bg-surface-raised px-3 py-2 hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] transition-colors">
         <span className="flex min-w-0 items-center gap-2.5">
           <input
             type="checkbox"

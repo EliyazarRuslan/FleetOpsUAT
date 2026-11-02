@@ -184,7 +184,7 @@ export default function SyncStatusSection() {
                               </p>
                             </div>
                           ) : (
-                            <pre className="whitespace-pre-wrap font-mono text-xs text-neutral-700 bg-white border border-neutral-200 rounded-lg p-3">
+                            <pre className="whitespace-pre-wrap font-mono text-xs text-neutral-700 bg-surface-raised border border-neutral-200 rounded-lg p-3">
                               {r.lastMessage ?? '(no message recorded)'}
                             </pre>
                           )}

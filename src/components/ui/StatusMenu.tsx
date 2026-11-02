@@ -162,7 +162,7 @@ export default function StatusMenu({
           tabIndex={-1}
           onKeyDown={handleKey}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
-          className="z-[80] rounded-lg bg-white p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-black/[0.04]"
+          className="z-[80] rounded-lg bg-surface-raised p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-black/[0.04]"
         >
           {options.map((opt, i) => {
             const selected = opt.value === value;

@@ -37,7 +37,7 @@ interface FixedReviewPanelProps {
 export default function FixedReviewPanel({ fileName, preview, commitNote, committing, onCommit, onBack }: FixedReviewPanelProps) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[#FDFBF8] px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-muted-bg px-4 py-3 text-sm">
         <span className="font-semibold text-ink">{fileName}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
         <span className="text-neutral-600">{preview.totalRows.toLocaleString('en-SG')} rows</span>

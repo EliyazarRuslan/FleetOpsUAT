@@ -82,7 +82,7 @@ export default function RemoveReplacementButton({ replacementVehicle, sourceVehi
       className={`interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/40 disabled:cursor-not-allowed disabled:opacity-50 ${
         armed
           ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
-          : 'border-neutral-200 bg-white text-neutral-500 hover:border-red-200 hover:text-red-600'
+          : 'border-neutral-200 bg-surface-raised text-neutral-500 hover:border-red-200 hover:text-red-600'
       }`}
     >
       <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>

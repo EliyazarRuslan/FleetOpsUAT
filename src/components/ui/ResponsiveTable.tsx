@@ -266,7 +266,7 @@ export default function ResponsiveTable<T>({
             readers don't announce the placeholder rows as real data. */}
         <div
           className={cn(
-            'hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block',
+            'hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
             variantClass,
           )}
         >
@@ -324,7 +324,7 @@ export default function ResponsiveTable<T>({
   return (
     <div className={cn('w-full', className)}>
       {/* ── Mobile (<md): card stack ── */}
-      <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white md:hidden">
+      <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-surface-raised md:hidden">
         {data.map((row) => {
           const key = rowKey(row);
           const isExpanded = expandable && expandedKey === key;
@@ -368,7 +368,7 @@ export default function ResponsiveTable<T>({
                 </div>
               </div>
               {isExpanded && expandable && (
-                <div className="border-t border-neutral-100 bg-white p-4">
+                <div className="border-t border-neutral-100 bg-surface-raised p-4">
                   {expandable.content(row)}
                 </div>
               )}
@@ -380,7 +380,7 @@ export default function ResponsiveTable<T>({
       {/* ── md+: single table; per-cell visibility drops `hideOnMd` cols at md ── */}
       <div
         className={cn(
-          'hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block',
+          'hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
           variantClass,
         )}
       >
@@ -490,7 +490,7 @@ export default function ResponsiveTable<T>({
                       ))}
                     </tr>
                     {isExpanded && expandable && (
-                      <tr className="bg-white">
+                      <tr className="bg-surface-raised">
                         {/* colSpan needs to match md vs lg visible count. Use
                             the md count; extra cells at lg collapse harmlessly
                             because the expanded <td> is the only cell. */}
@@ -503,7 +503,7 @@ export default function ResponsiveTable<T>({
                               block and let the browser span naturally. */}
                           <div
                             data-md-colspan={mdVisibleCols}
-                            className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5"
+                            className="border-t border-b-2 border-neutral-200 bg-surface-raised px-6 py-5"
                           >
                             {expandable.content(row)}
                           </div>

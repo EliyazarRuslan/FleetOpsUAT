@@ -149,7 +149,7 @@ export function RejectSection({
         maxLength={500}
         placeholder="e.g. Receipt photo unclear — please resubmit."
         disabled={pending}
-        className="mt-3 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
+        className="mt-3 w-full resize-y rounded-lg border border-neutral-200 bg-surface-raised p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="outline" onClick={onCancel} disabled={pending}>

@@ -33,7 +33,7 @@ export function PeriodSelector({
         type="month"
         value={periodMonth}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
+        className="h-9 w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 text-sm text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
       />
       <p className="text-xs text-neutral-500">
         {periodMonth ? `Showing ${periodMonth}` : 'Showing all periods'}
@@ -90,7 +90,7 @@ function TotalCell({
   return (
     <div
       className={`signature-stat flex flex-col justify-center gap-1 px-4 py-4 ${
-        accent ? 'bg-[var(--color-primary-50)]' : 'bg-white'
+        accent ? 'bg-[var(--color-primary-50)]' : 'bg-surface-raised'
       } ${span ? 'col-span-2 sm:col-span-1' : ''}`}
     >
       <span className="signature-label inline-flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-section text-neutral-500">
@@ -118,7 +118,7 @@ export function Leaderboard({
   topPersonTotal: number;
 }) {
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-5 lg:col-span-3">
+    <section className="rounded-2xl border border-neutral-200 bg-surface-raised p-5 lg:col-span-3">
       <div className="flex items-baseline justify-between">
         <h3 className="text-base font-semibold text-ink">Leaderboard</h3>
         <span className="label-eyebrow">By person</span>
@@ -176,7 +176,7 @@ export function Leaderboard({
 
 export function ByTypeChart({ byType, typeMax }: { byType: TypeSummary[]; typeMax: number }) {
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-5 lg:col-span-2">
+    <section className="rounded-2xl border border-neutral-200 bg-surface-raised p-5 lg:col-span-2">
       <div className="flex items-baseline justify-between">
         <h3 className="text-base font-semibold text-ink">By job type</h3>
         <span className="label-eyebrow">Breakdown</span>

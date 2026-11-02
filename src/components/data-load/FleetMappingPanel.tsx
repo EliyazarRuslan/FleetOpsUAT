@@ -83,7 +83,7 @@ export default function FleetMappingPanel({
   return (
     <div className="space-y-4">
       {/* Summary line */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[#FDFBF8] px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-muted-bg px-4 py-3 text-sm">
         <span className="font-semibold text-ink">{fileName}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
         <span className="text-neutral-600">{preview.totalRows.toLocaleString('en-SG')} rows</span>
@@ -133,7 +133,7 @@ export default function FleetMappingPanel({
                     onChange={(e) => onHeaderTargetChange(header, e.target.value)}
                     disabled={committing}
                     className={cn(
-                      'h-9 w-full rounded-lg border bg-white px-3 text-sm text-ink',
+                      'h-9 w-full rounded-lg border bg-surface-raised px-3 text-sm text-ink',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
                       'disabled:opacity-50',
                       isRequiredMatch ? 'border-[var(--color-primary)]' : 'border-neutral-200',

@@ -109,12 +109,12 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
       aria-modal="true"
       aria-label={`Edit job ${s(job.vehicleNumber)}`}
     >
-      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
+      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-surface-raised shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
         <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
           <span className="block h-1 w-10 rounded-full bg-neutral-300" />
         </div>
 
-        <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10 shrink-0">
+        <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-surface-raised z-10 shrink-0">
           <h2 className="text-base sm:text-lg font-semibold text-ink truncate pr-2">
             Edit Job: {s(job.vehicleNumber) || '—'}
           </h2>
@@ -266,7 +266,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
           </div>
           </div>
 
-          <div className="sticky bottom-0 border-t border-[var(--color-warm-border)] bg-white px-5 py-3 flex justify-end gap-2 z-10">
+          <div className="sticky bottom-0 border-t border-[var(--color-warm-border)] bg-surface-raised px-5 py-3 flex justify-end gap-2 z-10">
             <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
             <Button type="submit" variant="primary" disabled={submitting || !dirty} loading={submitting}>
               {submitting ? 'Saving…' : 'Save changes'}

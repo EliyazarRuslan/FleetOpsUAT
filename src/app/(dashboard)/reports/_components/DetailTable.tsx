@@ -91,7 +91,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="interactive inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
+          className="interactive inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
         >
           {open ? 'Hide rows' : 'Show rows'}
           <svg

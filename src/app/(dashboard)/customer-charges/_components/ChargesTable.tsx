@@ -128,7 +128,7 @@ export default function ChargesTable(props: TableProps) {
       {/* Mobile cards */}
       <div className="md:hidden space-y-3">
         {charges.map((c) => (
-          <div key={c.id} className="bg-white rounded-2xl border border-neutral-200/80 p-4">
+          <div key={c.id} className="bg-surface-raised rounded-2xl border border-neutral-200/80 p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-bold text-primary-accessible text-sm">{c.charge_ref}</p>

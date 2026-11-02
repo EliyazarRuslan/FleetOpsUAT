@@ -69,7 +69,7 @@ export default function ClaimAllowanceCard({
             <p className="text-xs text-neutral-400">No claim submitted yet — the CCR/SRT files it from the mobile form.</p>
           )}
           {subs.length > 0 && (
-            <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+            <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-surface-raised">
               {subs.map((s) => (
                 <ClaimSubmissionRow key={s.id} s={s} canAmend={canAmend} onAmend={setAmending} />
               ))}

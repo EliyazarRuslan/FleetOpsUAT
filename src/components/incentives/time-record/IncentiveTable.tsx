@@ -167,7 +167,7 @@ export default function IncentiveTable({
 
 /* ── Edit mode ──────────────────────────────────────────────────────── */
 
-const INPUT = 'h-11 rounded-full border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-ink focus:outline-none';
+const INPUT = 'h-11 rounded-full border border-[var(--color-warm-border)] bg-surface-raised px-4 text-sm focus:border-ink focus:outline-none';
 const SELECT_ARROW = "bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%226%22><path d=%22M0 0l5 6 5-6z%22 fill=%22%231C1C1E%22/></svg>')] bg-[position:right_1.1rem_center] bg-no-repeat pr-9";
 
 function IncentiveDraftEditor({
@@ -194,7 +194,7 @@ function IncentiveDraftEditor({
   const addRow = () => onChange([...draft, { uid: nextDraftUid(), incentiveType: '', amountCcr: '', amountAdmin: '' }]);
 
   return (
-    <div className="rounded-2xl border border-[var(--color-warm-border)] bg-white p-4">
+    <div className="rounded-2xl border border-[var(--color-warm-border)] bg-surface-raised p-4">
       <div className="space-y-2">
         {draft.map((r, i) => (
           <div key={r.uid} className="flex items-center gap-2">

@@ -75,7 +75,7 @@ function durationDays(startIso: string | null, endIso: string | null): string {
 function ChainCard({ chain }: { chain: ReplacementChain }) {
   const total = chain.replacements.length;
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
+    <div className="rounded-xl border border-neutral-200 bg-surface-raised overflow-hidden">
       {/* Source header */}
       <div className="bg-neutral-50 border-b border-neutral-200 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

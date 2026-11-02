@@ -225,7 +225,7 @@ export default function PhotoCapture({
           </div>
         )}
         {(uploading || deleting) && (
-          <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
+          <div className="absolute inset-0 bg-surface-raised/80 flex items-center justify-center">
             <Spinner size="md" />
           </div>
         )}

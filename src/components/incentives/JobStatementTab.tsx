@@ -150,7 +150,7 @@ export default function JobStatementTab() {
             value={month}
             max={currentMonthSg()}
             onChange={(e) => e.target.value && setMonth(e.target.value)}
-            className="h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-ink"
+            className="h-9 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink"
           />
         </label>
         <div className="min-w-44">

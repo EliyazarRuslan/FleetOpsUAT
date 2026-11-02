@@ -7,7 +7,7 @@ import {
   MAX_REASON, MIN_REASON, odometerLine, useCorrectServicing, type ServicingVehicle,
 } from './useCorrectServicing';
 
-const INPUT = 'h-9 w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm';
+const INPUT = 'h-9 w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm';
 
 function FigureInputs({ mileage, setMileage, date, setDate }: {
   mileage: string; setMileage: (v: string) => void; date: string; setDate: (v: string) => void;
@@ -38,7 +38,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
         rows={3}
         maxLength={MAX_REASON}
         placeholder="e.g. Workshop invoice shows 116,000 km on 20 Sep — sheet carried the wrong figure."
-        className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm"
+        className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm"
       />
       <span className={`text-right text-2xs tabular-nums ${short ? 'text-neutral-400' : 'text-neutral-500'}`}>
         {short ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}

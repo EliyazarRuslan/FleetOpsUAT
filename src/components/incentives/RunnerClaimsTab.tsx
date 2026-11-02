@@ -199,7 +199,7 @@ export default function RunnerClaimsTab() {
             rows={4}
             maxLength={500}
             placeholder="e.g. Expense receipt unclear — please resubmit with clearer photo."
-            className="w-full resize-y rounded-md border border-neutral-200 bg-white p-3 text-sm"
+            className="w-full resize-y rounded-md border border-neutral-200 bg-surface-raised p-3 text-sm"
           />
           <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4">
             <Button

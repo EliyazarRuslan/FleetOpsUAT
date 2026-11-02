@@ -36,7 +36,7 @@ function HeatLayer({ points }: { points: [number, number][] }) {
 function SpeedLegend() {
   return (
     <div className="leaflet-bottom leaflet-left">
-      <div className="leaflet-control m-3 rounded-lg bg-white/95 px-3 py-2 shadow">
+      <div className="leaflet-control m-3 rounded-lg bg-surface-raised/95 px-3 py-2 shadow">
         <p className="mb-1 text-3xs font-bold uppercase tracking-wider text-neutral-500">Speed</p>
         <div className="flex items-center gap-1">
           {[1, 3, 5, 8].map((band) => (

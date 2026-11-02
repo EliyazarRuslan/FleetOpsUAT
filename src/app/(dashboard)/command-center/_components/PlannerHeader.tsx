@@ -38,15 +38,15 @@ export default function PlannerHeader({ date, setDate, onAddJob, canCreate = tru
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-2">
         <div className="flex max-w-full items-center gap-2">
-          <button type="button" onClick={() => setDate(addDaysIso(date, -1))} className="interactive inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-warm-border bg-white hover:bg-muted-bg" aria-label="Previous day">
+          <button type="button" onClick={() => setDate(addDaysIso(date, -1))} className="interactive inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-warm-border bg-surface-raised hover:bg-muted-bg" aria-label="Previous day">
             <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" /></svg>
           </button>
-          <input type="date" aria-label="Planner date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11 min-w-0 rounded-sm border border-warm-border bg-white px-3 text-sm font-medium text-ink" />
-          <button type="button" onClick={() => setDate(addDaysIso(date, 1))} className="interactive inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-warm-border bg-white hover:bg-muted-bg" aria-label="Next day">
+          <input type="date" aria-label="Planner date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11 min-w-0 rounded-sm border border-warm-border bg-surface-raised px-3 text-sm font-medium text-ink" />
+          <button type="button" onClick={() => setDate(addDaysIso(date, 1))} className="interactive inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-warm-border bg-surface-raised hover:bg-muted-bg" aria-label="Next day">
             <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" /></svg>
           </button>
         </div>
-        <button type="button" onClick={() => setDate(todayIso)} aria-pressed={date === todayIso} className="interactive min-h-11 rounded-sm border border-warm-border bg-white px-3 text-sm font-medium text-ink hover:bg-muted-bg">Today</button>
+        <button type="button" onClick={() => setDate(todayIso)} aria-pressed={date === todayIso} className="interactive min-h-11 rounded-sm border border-warm-border bg-surface-raised px-3 text-sm font-medium text-ink hover:bg-muted-bg">Today</button>
         {canCreate && (
           <button type="button" onClick={onAddJob} className="interactive inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-primary-dark">
             <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M12 5v14m7-7H5" /></svg>
@@ -63,7 +63,7 @@ export function PlannerFilters({ pics, picFilter, setPicFilter, view, setView }:
   return (
     <div className="planner-commandbar flex min-w-0 max-w-full flex-wrap items-center gap-2">
       {pics.length > 0 && (
-        <select aria-label="Filter by Job PIC" value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-11 min-w-0 max-w-full rounded-sm border border-warm-border bg-white px-3 text-sm text-ink">
+        <select aria-label="Filter by Job PIC" value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-11 min-w-0 max-w-full rounded-sm border border-warm-border bg-surface-raised px-3 text-sm text-ink">
           <option value="">All Job PICs</option>
           {pics.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>

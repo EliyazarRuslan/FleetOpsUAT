@@ -52,7 +52,7 @@ export function ColumnTooltip({ layout, hoverIdx, datum, series, stacked, valueF
   const { padL, slotW, W, shownLabels, totals } = layout;
   return (
     <CspDiv
-      className="pointer-events-none absolute z-10 min-w-32 -translate-x-1/2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 shadow-lg"
+      className="pointer-events-none absolute z-10 min-w-32 -translate-x-1/2 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2 shadow-lg"
       style={{ left: `${((padL + hoverIdx * slotW + slotW / 2) / W) * 100}%`, top: 0 }}
       aria-hidden
     >

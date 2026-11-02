@@ -166,7 +166,7 @@ export default function SrtFormModal({
       aria-labelledby="srt-form-title"
     >
       <div
-        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-2xl rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-2xl rounded-xl border border-neutral-200 bg-surface-raised shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         role="document"
       >

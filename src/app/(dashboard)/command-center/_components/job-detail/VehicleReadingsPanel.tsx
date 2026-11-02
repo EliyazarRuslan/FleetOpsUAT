@@ -80,7 +80,7 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
   return (
     <div>
       <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">Dashboard checks</span>
-      <div className="mt-1.5 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-1">
+      <div className="mt-1.5 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 py-1">
         {isLoading && <p className="py-2 text-xs text-neutral-400">Loading…</p>}
         {isError && <p className="py-2 text-xs text-[var(--color-danger)]">Could not load dashboard checks.</p>}
         {!isLoading && !isError && readings.length === 0 && (

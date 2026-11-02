@@ -158,7 +158,7 @@ export default function VendorsSection() {
                 'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
                 activeType === t.value
                   ? 'border-charcoal bg-charcoal text-white'
-                  : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50',
+                  : 'border-neutral-200 bg-surface-raised text-neutral-600 hover:bg-neutral-50',
               )}
             >
               {t.label}
@@ -291,7 +291,7 @@ export default function VendorsSection() {
   );
 }
 
-const inputCls = 'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+const inputCls = 'w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (

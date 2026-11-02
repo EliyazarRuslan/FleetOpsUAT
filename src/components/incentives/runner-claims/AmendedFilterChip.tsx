@@ -15,7 +15,7 @@ export default function AmendedFilterChip({ active, onToggle }: AmendedFilterChi
       className={`interactive inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[var(--tracking-label)] transition-colors ${
         active
           ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]'
-          : 'border-[var(--color-warm-border)] bg-white text-[var(--color-primary-accessible)] hover:bg-[var(--color-cream)]'
+          : 'border-[var(--color-warm-border)] bg-surface-raised text-[var(--color-primary-accessible)] hover:bg-[var(--color-cream)]'
       }`}
     >
       Amended

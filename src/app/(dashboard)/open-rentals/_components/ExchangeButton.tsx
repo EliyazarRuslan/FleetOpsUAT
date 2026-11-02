@@ -178,7 +178,7 @@ function ExchangeDialog({
   if (!mounted) return null;
 
   const fieldClass =
-    'interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)] disabled:opacity-50';
+    'interactive h-10 w-full rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)] disabled:opacity-50';
 
   const modal = (
     <div
@@ -191,7 +191,7 @@ function ExchangeDialog({
       aria-labelledby="exchange-title"
     >
       <div
-        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-surface-raised shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         role="document"
       >
@@ -336,7 +336,7 @@ function ExchangeDialog({
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Optional"
               rows={2}
-              className="interactive w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-ink outline-none focus:border-[var(--color-primary)] disabled:opacity-50"
+              className="interactive w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink outline-none focus:border-[var(--color-primary)] disabled:opacity-50"
               disabled={submitting}
             />
           </div>

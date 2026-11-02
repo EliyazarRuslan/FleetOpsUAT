@@ -234,7 +234,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
         <Timeline bill={bill} />
 
         {bill.notes && (
-          <div className="rounded-xl border border-neutral-200/70 bg-white p-3">
+          <div className="rounded-xl border border-neutral-200/70 bg-surface-raised p-3">
             <p className="label-th">Notes</p>
             <p className="mt-1 text-sm text-neutral-600 whitespace-pre-wrap">{bill.notes}</p>
           </div>
@@ -511,7 +511,7 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
   const currentIdx = pipelineIndex(bill.status);
 
   return (
-    <section className="rounded-xl border border-neutral-200/70 bg-white p-4">
+    <section className="rounded-xl border border-neutral-200/70 bg-surface-raised p-4">
       <h4 className="label-section">Status timeline</h4>
       <ol className="mt-3 space-y-3">
         {PIPELINE.map((step, idx) => {

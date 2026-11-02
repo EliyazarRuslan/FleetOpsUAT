@@ -90,7 +90,7 @@ export function DayReceiptTable({
   });
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-[var(--color-warm-border)] bg-white">
+    <div className="overflow-x-auto rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
       <table className="w-full min-w-[820px] border-collapse">
         <ReceiptHead />
         <tbody>

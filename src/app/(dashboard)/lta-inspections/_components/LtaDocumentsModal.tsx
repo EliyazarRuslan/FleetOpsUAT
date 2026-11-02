@@ -150,7 +150,7 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
               value={docType}
               onChange={(e) => setDocType(e.target.value)}
               disabled={uploading}
-              className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {DOC_TYPE_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
@@ -183,7 +183,7 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
               {docs.map((d) => (
                 <li
                   key={d.id}
-                  className="flex items-center gap-3 rounded-lg border border-neutral-150 bg-white px-3 py-2"
+                  className="flex items-center gap-3 rounded-lg border border-neutral-150 bg-surface-raised px-3 py-2"
                 >
                   <span className={cn(
                     'inline-flex size-9 shrink-0 items-center justify-center rounded-lg',

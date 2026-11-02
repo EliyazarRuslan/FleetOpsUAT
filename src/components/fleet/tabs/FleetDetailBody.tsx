@@ -137,7 +137,7 @@ interface FleetDetailBodyProps {
  */
 export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: FleetDetailBodyProps) {
   return (
-      <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
+      <div className="border-t border-b-2 border-neutral-200 bg-surface-raised px-6 py-5">
         {/* Header strip with key metrics */}
         <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
           <span className="text-sm font-bold text-ink">{s(v.vehicleNumber)}</span>

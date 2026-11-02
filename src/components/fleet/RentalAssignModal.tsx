@@ -165,7 +165,7 @@ export default function RentalAssignModal({
               <ul
                 id="rental-customer-listbox"
                 role="listbox"
-                className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg shadow-neutral-900/[0.08]"
+                className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-surface-raised py-1 shadow-lg shadow-neutral-900/[0.08]"
               >
                 {suggestions.map((s, i) => (
                   <li

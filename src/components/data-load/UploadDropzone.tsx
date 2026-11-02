@@ -58,7 +58,7 @@ export default function UploadDropzone({
       onDrop={previewing ? undefined : onDrop}
       className={cn(
         'card flex flex-col items-center justify-center gap-3 px-6 py-12 text-center transition-colors border-2 border-dashed',
-        dragging ? 'border-[var(--color-primary)] bg-[#FDF3E1]' : 'border-neutral-300 bg-neutral-50',
+        dragging ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)]' : 'border-neutral-300 bg-neutral-50',
       )}
     >
       <div className="flex size-12 items-center justify-center rounded-xl bg-neutral-100">

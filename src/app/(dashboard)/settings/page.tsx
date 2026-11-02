@@ -69,7 +69,7 @@ export default function SettingsPage() {
       {/* Page-level frame — sits above the sidebar split so Settings reads as
           a configuration surface, not a stack of unrelated tables. Hidden on
           mobile where the sticky dropdown carries identity. */}
-      <div className="hidden md:block px-4 sm:px-6 pt-6 pb-4 border-b border-neutral-100 bg-white">
+      <div className="hidden md:block px-4 sm:px-6 pt-6 pb-4 border-b border-neutral-100 bg-surface-raised">
         <PageHeader
           eyebrow="Settings"
           title="Workspace configuration"

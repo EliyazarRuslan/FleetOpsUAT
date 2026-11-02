@@ -37,7 +37,7 @@ export function HealthStat({ label, value, sub, accent = 'charcoal', href }: {
       {sub && <p className="signature-detail mt-1.5 text-xs text-neutral-500">{sub}</p>}
     </>
   );
-  const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-white pl-5 pr-4 py-4';
+  const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised pl-5 pr-4 py-4';
   return href ? (
     <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
   ) : (
@@ -55,10 +55,10 @@ export function WorklistCard({ title, accent, total, rows, href }: {
     : 'bg-amber-50 text-amber-700 border-amber-100';
   const allClear = total === 0;
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised">
       <div className={`flex items-center justify-between border-b px-4 py-2.5 ${headTone}`}>
         <span className="text-xs font-bold uppercase tracking-label">{title}</span>
-        <span className="rounded-full bg-white/70 px-2 py-0.5 text-xs font-bold">{total}</span>
+        <span className="rounded-full bg-surface-raised/70 px-2 py-0.5 text-xs font-bold">{total}</span>
       </div>
       {allClear ? (
         <div className="flex flex-1 items-center justify-center gap-2 px-4 py-8 text-xs text-emerald-600">

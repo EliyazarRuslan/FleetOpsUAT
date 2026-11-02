@@ -168,7 +168,7 @@ export default function NewQuotationForm({
             id={approverSelectId}
             value={approverId}
             onChange={(e) => setApproverId(e.target.value)}
-            className="h-9 w-full max-w-72 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs focus-visible:border-ink focus-visible:outline-none"
+            className="h-9 w-full max-w-72 rounded-lg border border-neutral-200 bg-surface-raised px-2.5 text-xs focus-visible:border-ink focus-visible:outline-none"
           >
             <option value="">Any approver</option>
             {approvers.map((a) => (

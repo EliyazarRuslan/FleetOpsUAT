@@ -31,7 +31,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as ReleaseStatus)}
-            className="h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+            className="h-7 rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
           >
             {RELEASE_STATUSES.map((s) => (
               <option key={s} value={s}>{s}</option>
@@ -50,7 +50,7 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
               type="button"
               disabled={!canRelease || releasing != null}
               onClick={() => onRelease(r.rootVehicle, status)}
-              className="interactive rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-50"
+              className="interactive rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {releasing === r.rootVehicle ? 'Releasing…' : 'Release'}
             </button>

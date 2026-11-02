@@ -60,7 +60,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
       aria-modal="true"
       aria-label={`Job history${vehicleNumber ? ` for ${vehicleNumber}` : ''}`}
     >
-      <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl animate-scale-in">
+      <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-surface-raised shadow-2xl animate-scale-in">
         <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
           <h3 className="text-sm font-semibold text-ink">
             History{vehicleNumber ? ` — ${vehicleNumber}` : ''}

@@ -125,7 +125,7 @@ export default function AIChat() {
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 rounded-xl border border-neutral-200 bg-white px-3 py-4 sm:px-5 sm:py-5 min-h-[420px]">
+    <div className="flex flex-col flex-1 min-h-0 rounded-xl border border-neutral-200 bg-surface-raised px-3 py-4 sm:px-5 sm:py-5 min-h-[420px]">
       <div className="flex-1 overflow-y-auto min-h-0 space-y-4 pb-4">
         {messages.length === 0 && (
           <div className="py-8 sm:py-12">
@@ -144,7 +144,7 @@ export default function AIChat() {
                   key={s.prompt}
                   type="button"
                   onClick={() => { setInput(s.prompt); }}
-                  className="group flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left hover:border-primary/40 hover:bg-primary-50/40 transition-colors"
+                  className="group flex items-start gap-3 rounded-xl border border-neutral-200 bg-surface-raised p-3 text-left hover:border-primary/40 hover:bg-primary-50/40 transition-colors"
                 >
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-accessible group-hover:bg-primary-100">
                     {s.icon}
@@ -160,14 +160,14 @@ export default function AIChat() {
         )}
         {messages.map((msg) => (
           <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] md:max-w-[70%] px-4 py-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-primary text-[var(--color-on-primary)]' : 'bg-white border border-neutral-200 text-neutral-700'}`}>
+            <div className={`max-w-[85%] md:max-w-[70%] px-4 py-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-primary text-[var(--color-on-primary)]' : 'bg-surface-raised border border-neutral-200 text-neutral-700'}`}>
               <div className="whitespace-pre-wrap">{msg.content}</div>
             </div>
           </div>
         ))}
         {streaming && messages[messages.length - 1]?.content === '' && (
           <div className="flex justify-start">
-            <div className="bg-white border border-neutral-200 px-4 py-3 rounded-2xl">
+            <div className="bg-surface-raised border border-neutral-200 px-4 py-3 rounded-2xl">
               <div className="flex gap-1"><span className="size-2 bg-neutral-400 rounded-full pulse-dot" /><span className="size-2 bg-neutral-400 rounded-full pulse-dot csp-static-9686ab565b8d"  /><span className="size-2 bg-neutral-400 rounded-full pulse-dot csp-static-df6998180431"  /></div>
             </div>
           </div>
@@ -180,7 +180,7 @@ export default function AIChat() {
           <input type="text" aria-label="Ask about your fleet" value={input} onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') handleSend(); }}
             placeholder="Ask about your fleet..."
-            className="flex-1 px-4 py-3 text-sm bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-light"
+            className="flex-1 px-4 py-3 text-sm bg-surface-raised border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-light"
             disabled={streaming} />
           <button type="button" onClick={handleSend} disabled={streaming || !input.trim()}
             className="interactive px-6 py-3 bg-primary text-[var(--color-on-primary)] rounded-xl hover:bg-primary-dark disabled:opacity-50">

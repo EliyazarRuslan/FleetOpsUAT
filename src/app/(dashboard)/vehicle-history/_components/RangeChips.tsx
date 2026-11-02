@@ -69,7 +69,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
               CHIP_BASE,
               active
                 ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
-                : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
+                : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]',
             )}
           >
             {preset.label}
@@ -90,7 +90,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
             CHIP_BASE,
             custom
               ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
-              : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
+              : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]',
           )}
         >
           {custom ? `${value.from || '…'} → ${value.to || 'now'}` : 'Custom'}
@@ -102,7 +102,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
           <div
             role="group"
             aria-label="Custom date range"
-            className="relative z-30 mt-2 w-64 max-w-full rounded-lg border border-[var(--color-warm-border)] bg-white p-4 shadow-lg sm:absolute sm:right-0 sm:top-full"
+            className="relative z-30 mt-2 w-64 max-w-full rounded-lg border border-[var(--color-warm-border)] bg-surface-raised p-4 shadow-lg sm:absolute sm:right-0 sm:top-full"
           >
             <div className="space-y-3">
               <div>

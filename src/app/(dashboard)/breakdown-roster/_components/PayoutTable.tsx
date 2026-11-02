@@ -20,7 +20,7 @@ function CellView({ cell }: { cell: PayoutCell }) {
 function PayoutRowView({ row }: { row: PayoutRow }) {
   const days = row.workingDays.WEEKDAY + row.workingDays.SAT + row.workingDays.SUNPH;
   return (
-    <tr className="border-t border-[var(--color-warm-border)] bg-white transition-colors hover:bg-[color-mix(in_srgb,var(--color-primary)_6%,white)]">
+    <tr className="border-t border-[var(--color-warm-border)] bg-surface-raised transition-colors hover:bg-[color-mix(in_srgb,var(--color-primary)_6%,white)]">
       <td className="px-4 py-2.5 text-sm font-medium text-ink">{row.name}</td>
       <td className={`${NUM} text-neutral-600`} title={`${row.workingDays.WEEKDAY} weekday · ${row.workingDays.SAT} Sat · ${row.workingDays.SUNPH} Sun/PH`}>{days}</td>
       {DAY_TYPES.map((dt) => ROSTER_SLOTS.map((slot) => <CellView key={`${dt}-${slot}`} cell={row.cells[slot][dt]} />))}

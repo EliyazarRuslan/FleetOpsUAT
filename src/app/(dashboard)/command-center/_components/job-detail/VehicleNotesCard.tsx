@@ -26,7 +26,7 @@ export default function VehicleNotesCard({ job: j, canEdit, handleSave, onShowRe
           onClick={onShowReplHistory}
           title="Replacement history — every unit that ever covered this vehicle, with assign/release dates"
           aria-label={`View replacement history for ${s(j.vehicleNumber) || 'job'}`}
-          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-ink hover:text-ink"
+          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-surface-raised px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-ink hover:text-ink"
         >
           <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />

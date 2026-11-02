@@ -111,7 +111,7 @@ export default function PromoteModal({
       aria-labelledby="promote-modal-title"
     >
       <div
-        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-surface-raised shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
@@ -232,7 +232,7 @@ export default function PromoteModal({
                 rows={2}
                 required
                 placeholder="e.g. Customer arrived late, workshop accepted"
-                className="mt-1 w-full resize-none rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
+                className="mt-1 w-full resize-none rounded-md border border-neutral-200 bg-surface-raised px-2 py-1.5 text-sm text-ink outline-none focus:border-[var(--color-primary)]"
               />
               <p className="mt-1 text-3xs text-neutral-500">Recorded in the audit trail.</p>
             </div>
@@ -242,7 +242,7 @@ export default function PromoteModal({
             <button
               type="button"
               onClick={onClose}
-              className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50"
+              className="interactive rounded-md border border-neutral-200 bg-surface-raised px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50"
             >
               Cancel
             </button>

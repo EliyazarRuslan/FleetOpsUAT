@@ -114,7 +114,7 @@ function SalespersonsTable({
                         }}
                         maxLength={100}
                         aria-label={`Rename ${row.name}`}
-                        className="h-8 w-full min-w-0 rounded-md border border-neutral-300 bg-white px-2.5 text-xs uppercase focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
+                        className="h-8 w-full min-w-0 rounded-md border border-neutral-300 bg-surface-raised px-2.5 text-xs uppercase focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
                       />
                     ) : (
                       row.name

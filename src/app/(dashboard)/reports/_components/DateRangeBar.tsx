@@ -14,7 +14,7 @@ interface DateRangeBarProps {
 }
 
 const INPUT_CLASS =
-  'interactive h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-ink';
+  'interactive h-9 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink';
 
 /**
  * The one control the whole page shares. Sticky under the header so a manager
@@ -53,7 +53,7 @@ export default function DateRangeBar({ from, to, onChange, onResetToMonth, error
           <button
             type="button"
             onClick={onResetToMonth}
-            className="interactive h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
+            className="interactive h-9 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
           >
             This month
           </button>

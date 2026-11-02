@@ -55,7 +55,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
   const otherDays = hits.filter((h) => h.jobDate !== currentDate);
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white">
+    <div className="rounded-xl border border-neutral-200 bg-surface-raised">
       <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-2">
         <p className="text-xs font-semibold uppercase tracking-label text-neutral-500">
           All days · “{q}”

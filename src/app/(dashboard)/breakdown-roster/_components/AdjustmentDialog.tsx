@@ -19,7 +19,7 @@ interface Props {
 }
 
 const INPUT =
-  'mt-1 h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-ink focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
+  'mt-1 h-9 w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 text-sm text-ink focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 /** One signed adjustment for a person in this payout month, with a reason (the workbook's hidden cells made explicit). */
 export default function AdjustmentDialog({ month, crew, onClose }: Props) {

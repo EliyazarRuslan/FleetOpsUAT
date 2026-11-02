@@ -64,7 +64,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
             return (
               <li
                 key={j.id}
-                className={`rounded-lg border p-2.5 ${active ? 'border-[var(--color-primary)]/40 bg-[var(--color-primary-50)]' : 'border-neutral-200 bg-white'}`}
+                className={`rounded-lg border p-2.5 ${active ? 'border-[var(--color-primary)]/40 bg-[var(--color-primary-50)]' : 'border-neutral-200 bg-surface-raised'}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">

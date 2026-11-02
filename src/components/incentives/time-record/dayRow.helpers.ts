@@ -20,7 +20,7 @@ function rowBackground(d: TimesheetDay, isSunday: boolean, isSaturday: boolean):
   if (d.publicHoliday) return 'bg-amber-50';
   if (isSunday) return 'bg-neutral-50';
   if (isSaturday) return 'bg-[var(--color-cream)]/60';
-  return 'bg-white';
+  return 'bg-surface-raised';
 }
 
 export function dayRowFlags(d: TimesheetDay): DayRowFlags {

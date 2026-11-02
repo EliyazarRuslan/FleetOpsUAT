@@ -63,7 +63,7 @@ export default function MovementHistory({ vehicleNumber, enabled = true }: Movem
         <li
           // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- events have no stable id in the contract; createdAt+index is the best available key
           key={`${ev.createdAt}-${idx}`}
-          className="rounded-lg border border-neutral-100 bg-white px-3 py-2.5"
+          className="rounded-lg border border-neutral-100 bg-surface-raised px-3 py-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <StatusBadge tone={eventTone(ev.eventType)} size="sm">{ev.eventType}</StatusBadge>

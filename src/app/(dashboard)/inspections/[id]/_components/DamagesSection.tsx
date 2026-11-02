@@ -162,7 +162,7 @@ export default function DamagesSection({
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-neutral-700">Recorded Damages</h4>
             {data.damages.map((d, i) => (
-              <div key={d.id} className="flex items-start justify-between p-3 bg-white border border-neutral-200 rounded-xl">
+              <div key={d.id} className="flex items-start justify-between p-3 bg-surface-raised border border-neutral-200 rounded-xl">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="size-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>

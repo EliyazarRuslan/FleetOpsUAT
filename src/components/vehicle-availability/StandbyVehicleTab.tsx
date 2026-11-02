@@ -68,7 +68,7 @@ function CategorySelect({ row }: { row: StandbyRow }) {
       onChange={(e) => {
         if (e.target.value !== current) mutation.mutate(e.target.value);
       }}
-      className="h-6 w-full max-w-[11rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+      className="h-6 w-full max-w-[11rem] rounded-lg border border-neutral-200 bg-surface-raised px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
     >
       {!current && <option value="">{STANDBY_UNCATEGORISED}</option>}
       {options.map((c) => (

@@ -86,7 +86,7 @@ export default function AIMaintenance() {
     <div className="space-y-4">
       <p className="text-sm text-neutral-500">Urgency scores (0-100) based on service history, repair frequency, vehicle age, cost ratio, and open work orders.</p>
 
-      <div className="bg-white rounded-xl border border-neutral-200 overflow-x-auto">
+      <div className="bg-surface-raised rounded-xl border border-neutral-200 overflow-x-auto">
         <table className="w-full text-sm min-w-[720px]">
           <thead>
             <tr className="border-b border-neutral-200 bg-neutral-50">

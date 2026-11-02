@@ -51,7 +51,7 @@ export default function ExtendCoverPanel({
           <select
             value={releasedStatus}
             onChange={(e) => onReleasedStatus(e.target.value)}
-            className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+            className="h-7 rounded-md border border-amber-200 bg-surface-raised px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
           >
             <option value="Workshop">Workshop</option>
             <option value="Available">Available</option>
@@ -63,7 +63,7 @@ export default function ExtendCoverPanel({
         <button
           type="button"
           onClick={onCancel}
-          className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="interactive rounded-md border border-neutral-200 bg-surface-raised px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           Back
         </button>

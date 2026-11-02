@@ -23,7 +23,7 @@ const CHIP_LIMIT = 8;
 const ACTIONS = ['CREATE', 'UPDATE', 'DELETE'] as const;
 
 const CONTROL =
-  'h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-2.5 text-xs text-ink ' +
+  'h-9 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-2.5 text-xs text-ink ' +
   'placeholder:text-neutral-400 focus:border-ink focus:outline-none sm:h-8';
 
 export default function AuditFilterBar({
@@ -244,7 +244,7 @@ function ModuleChip({
       className={`interactive inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
         selected
           ? 'border-charcoal bg-charcoal font-medium text-white'
-          : 'border-[var(--color-warm-border)] bg-white text-neutral-500 hover:border-[var(--color-primary)] hover:text-ink'
+          : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-500 hover:border-[var(--color-primary)] hover:text-ink'
       }`}
     >
       {label}

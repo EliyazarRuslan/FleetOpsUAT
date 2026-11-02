@@ -21,7 +21,7 @@ const COLUMNS = ['Day', 'Date', SLOT_LABEL[1], SLOT_LABEL[2], SLOT_LABEL[3], 'Re
 function WeekDividerRow({ label }: { label: string }) {
   return (
     <tr>
-      <td colSpan={COLUMNS.length} className="border-t-2 border-[var(--color-warm-border)] bg-white px-4 pb-1 pt-3">
+      <td colSpan={COLUMNS.length} className="border-t-2 border-[var(--color-warm-border)] bg-surface-raised px-4 pb-1 pt-3">
         <span className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">{label}</span>
       </td>
     </tr>

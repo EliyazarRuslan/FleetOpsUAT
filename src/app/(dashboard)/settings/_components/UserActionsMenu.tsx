@@ -143,7 +143,7 @@ export default function UserActionsMenu({
               }
             }}
             style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
-            className="z-[80] rounded-xl border border-neutral-200 bg-white py-1 text-left shadow-lg"
+            className="z-[80] rounded-xl border border-neutral-200 bg-surface-raised py-1 text-left shadow-lg"
           >
             <button
               type="button"

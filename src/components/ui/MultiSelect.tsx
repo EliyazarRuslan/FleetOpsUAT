@@ -163,7 +163,7 @@ export default function MultiSelect({
         ref={boxRef}
         htmlFor={inputId}
         className={cn(
-          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border bg-white px-2 py-1.5 transition-colors',
+          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border bg-surface-raised px-2 py-1.5 transition-colors',
           disabled && 'cursor-not-allowed bg-[var(--color-muted-bg)]',
           open
             ? 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]'
@@ -235,7 +235,7 @@ export default function MultiSelect({
             ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
           }}
           className={cn(
-            'z-[80] overflow-y-auto rounded-lg bg-white p-1.5',
+            'z-[80] overflow-y-auto rounded-lg bg-surface-raised p-1.5',
             'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
             'ring-1 ring-black/[0.04]',
           )}

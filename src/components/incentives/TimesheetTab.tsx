@@ -190,7 +190,7 @@ export default function TimesheetTab() {
               type="month"
               value={month}
               onChange={(e) => e.target.value && setMonth(e.target.value)}
-              className="rounded border border-[var(--color-warm-border)] bg-white px-2 py-1.5 text-sm"
+              className="rounded border border-[var(--color-warm-border)] bg-surface-raised px-2 py-1.5 text-sm"
             />
             <Button variant="secondary" size="sm" onClick={() => setMonth((m) => shiftMonth(m, 1))} aria-label="Next month">›</Button>
           </span>
