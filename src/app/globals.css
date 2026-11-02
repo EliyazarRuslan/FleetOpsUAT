@@ -163,6 +163,10 @@
   --status-danger-fg: #B91C1C;  /* red-700 */
   --status-info-bg: #DBEAFE;    /* blue-100 */
   --status-info-fg: #1D4ED8;    /* blue-700 */
+  /* Status solids — fills that carry white text (map markers, check tiles).
+     Never redefined in dark.css, unlike the -fg tints that flip light. */
+  --status-success-solid: #047857;
+  --status-info-solid: #1D4ED8;
   /* Status borders — pastel outlines for alert panels and bordered chips. */
   --status-success-border: #A7F3D0; /* emerald-200 */
   --status-warning-border: #FDE68A; /* amber-200 */

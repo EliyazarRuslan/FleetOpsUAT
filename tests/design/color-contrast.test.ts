@@ -340,6 +340,9 @@ describe('dark mode tokens (src/app/dark.css)', () => {
       expect(hexContrast(darkToken(`--status-${tone}-fg`), darkToken('--color-surface-raised'))).toBeGreaterThanOrEqual(4.5);
     });
   }
+  it('white text on the non-flipping status solids meets 4.5:1', () => {
+    for (const tone of ['success', 'info']) expect(contrast('--color-white', `--status-${tone}-solid`), tone).toBeGreaterThanOrEqual(4.5);
+  });
   it('light status fg on light bg stays ≥4.5:1 (codemod targets)', () => {
     for (const tone of ['success', 'warning', 'caution', 'danger', 'info']) {
       expect(contrast(`--status-${tone}-fg`, `--status-${tone}-bg`), tone).toBeGreaterThanOrEqual(4.5);

@@ -134,4 +134,18 @@ describe('dark-mode source guards (dashboard scope)', () => {
     const css = readFileSync('src/app/globals.css', 'utf8');
     expect(css.match(/\.account-menu \{[^}]*\}/g)?.every((rule) => rule.includes('var(--color-surface-overlay)'))).toBe(true);
   });
+
+  it('fills carrying white text use non-flipping --status-*-solid, never a flipping -fg', () => {
+    const literal = /'[^'\n]*'|"[^"\n]*"|`[^`]*`/g;
+    const bad = FILES.flatMap(({ file, src }) =>
+      (src.match(literal) ?? [])
+        .filter((lit) => /bg-\[var\(--status-\w+-fg\)\]/.test(lit) && /text-white/.test(lit))
+        .map((lit) => `${file}: ${lit.slice(0, 90)}`),
+    );
+    expect(bad).toEqual([]);
+    const mapIcons = readFileSync('src/components/traffic/map-icons.css', 'utf8');
+    expect(mapIcons).not.toMatch(/background:\s*var\(--status-\w+-fg\)/);
+    const dark = readFileSync('src/app/dark.css', 'utf8');
+    expect(dark).not.toMatch(/--status-\w+-solid:/);
+  });
 });

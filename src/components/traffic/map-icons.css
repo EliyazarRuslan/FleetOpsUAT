@@ -29,7 +29,7 @@
   height: 30px;
   padding: 0 4px;
   border-radius: 9999px;
-  background: var(--status-info-fg);
+  background: var(--status-info-solid);
   border: 2px solid var(--color-white);
   box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
   color: var(--color-white);

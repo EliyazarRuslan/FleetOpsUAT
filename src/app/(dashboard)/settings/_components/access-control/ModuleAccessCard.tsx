@@ -222,7 +222,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               <span
                 className={`flex size-4 shrink-0 items-center justify-center rounded text-3xs font-bold ${
                   item.granted
-                    ? 'bg-[var(--status-success-fg)] text-white'
+                    ? 'bg-[var(--status-success-solid)] text-white'
                     : 'bg-[var(--color-warm-border)] text-white'
                 }`}
                 aria-hidden
