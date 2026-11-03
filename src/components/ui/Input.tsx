@@ -46,6 +46,7 @@ export default function Input({
         id={inputId}
         required={required}
         aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
         readOnly={readOnly}
         className={cn(
           'dashboard-control w-full rounded-md border border-neutral-200 bg-surface-raised text-ink',

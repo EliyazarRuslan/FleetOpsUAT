@@ -88,10 +88,10 @@ describe('POST /api/mobile/assignments/[id]/save — recovery-lane Current Milea
   it('400 MILEAGE_BELOW_SERVICE when the typed reading is below the last servicing mileage; nothing is written', async () => {
     const pool = makePool();
     m.getPool.mockResolvedValue(pool.pool);
-    mk.mileageError.mockResolvedValue('Current mileage cannot be less than the last servicing mileage (120,000 km)');
+    mk.mileageError.mockResolvedValue({ error: 'Current mileage cannot be less than the last servicing mileage (120,000 km)', floorKm: 120000 });
     const res = await POST(saveReq({ currentMileage: 100000 }), { params });
     expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ success: false, code: 'MILEAGE_BELOW_SERVICE', error: 'Current mileage cannot be less than the last servicing mileage (120,000 km)' });
+    expect(await res.json()).toMatchObject({ success: false, code: 'MILEAGE_BELOW_SERVICE', error: 'Current mileage cannot be less than the last servicing mileage (120,000 km)', floorKm: 120000, currentMileage: 100000 });
     expect(mk.mileageError).toHaveBeenCalledWith(pool.pool, 'job-1', 100000);
     expect(mk.writeMileage).not.toHaveBeenCalled();
   });

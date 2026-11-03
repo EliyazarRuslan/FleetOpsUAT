@@ -9,12 +9,19 @@ import type { DetailingExecutor } from '@/server/mobile/detailingReportStore';
  * fc_detailing_jobs.current_mileage column a Start / COLLECTED reading uses.
  */
 
+/** A reading below the floor: the message, and the floor itself for the 400 body. */
+export interface RecoveryMileageFloorError {
+  error: string;
+  /** The vehicle's last servicing mileage — already shown to the CCR in the form, not sensitive. */
+  floorKm: number;
+}
+
 /** Floor error for `km` against the job vehicle's last servicing mileage, or null when fine. */
 export async function recoveryMileageError(
   db: DetailingExecutor,
   jobId: string,
   km: number,
-): Promise<string | null> {
+): Promise<RecoveryMileageFloorError | null> {
   const res = await db
     .request()
     .input('id', sql.NVarChar(100), jobId)
@@ -26,7 +33,7 @@ export async function recoveryMileageError(
     `);
   const floor = parseMileage(res.recordset[0]?.last_servicing_mileage ?? null);
   if (floor != null && km < floor) {
-    return `Current mileage cannot be less than the last servicing mileage (${formatKm(floor)} km)`;
+    return { error: `Current mileage cannot be less than the last servicing mileage (${formatKm(floor)} km)`, floorKm: floor };
   }
   return null;
 }

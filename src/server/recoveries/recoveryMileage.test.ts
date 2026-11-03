@@ -24,7 +24,10 @@ function executor(recordset: unknown[] = []) {
 describe('recoveryMileageError', () => {
   it('rejects a reading below the vehicle\'s last servicing mileage, quoting the floor', async () => {
     const { db, inputs } = executor([{ last_servicing_mileage: '120000' }]);
-    expect(await recoveryMileageError(db, 'job-1', 119999)).toBe('Current mileage cannot be less than the last servicing mileage (120,000 km)');
+    expect(await recoveryMileageError(db, 'job-1', 119999)).toEqual({
+      error: 'Current mileage cannot be less than the last servicing mileage (120,000 km)',
+      floorKm: 120000,
+    });
     expect(inputs.id).toBe('job-1');
   });
 

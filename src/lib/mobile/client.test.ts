@@ -76,6 +76,24 @@ describe('mobileRequest network failures', () => {
   });
 });
 
+describe('mobileRequest error bodies', () => {
+  it('keeps the server error code and body on MobileApiError (e.g. MILEAGE_BELOW_SERVICE)', async () => {
+    const body = { success: false, error: 'below', code: 'MILEAGE_BELOW_SERVICE', floorKm: 45000, currentMileage: 1200 };
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status: 400 }));
+    const err = await mobileRequest('/api/x', { method: 'POST', body: {} }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MobileApiError);
+    expect(err).toMatchObject({ message: 'below', status: 400, code: 'MILEAGE_BELOW_SERVICE', body });
+  });
+
+  it('has no code for a non-JSON error body', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>', { status: 502 }));
+    const err = await mobileRequest('/api/x').catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 502 });
+    expect((err as MobileApiError).code).toBeUndefined();
+    expect((err as MobileApiError).body).toBeUndefined();
+  });
+});
+
 describe('mobileRequest timeouts', () => {
   it('applies the default read timeout to GET requests', async () => {
     hangingFetch();

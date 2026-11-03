@@ -167,7 +167,8 @@ export async function POST(
       const kmError = await recoveryMileageError(readPool, id, recoveryKm);
       if (kmError) {
         return NextResponse.json(
-          { success: false, error: kmError, code: 'MILEAGE_BELOW_SERVICE' },
+          // Reading + floor echoed so a queued (offline) replay can tell the CCR both.
+          { success: false, error: kmError.error, code: 'MILEAGE_BELOW_SERVICE', floorKm: kmError.floorKm, currentMileage: recoveryKm },
           { status: 400 },
         );
       }

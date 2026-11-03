@@ -56,5 +56,7 @@ describe('VehicleSection', () => {
     fireEvent.change(cur, { target: { value: '18000' } });
     expect(onChange).toHaveBeenCalledWith('18000');
     expect(screen.getByText('Too low')).toBeTruthy();
+    // Highlighted for assistive tech too, not only by the red border.
+    expect(cur.getAttribute('aria-invalid')).toBe('true');
   });
 });
