@@ -18,6 +18,7 @@ import sql from 'mssql';
 import { getMaxPool } from '@/lib/maxdb';
 import { getPool } from '@/lib/db';
 import { cleanCellText } from '@/lib/spreadsheetErrors';
+import { toIsoDateDayFirst } from '@/lib/format/sheetDate';
 
 import { TENANT } from '@/lib/tenant';
 const SOURCE_KEY = 'fleet-listing-maximo';
@@ -137,11 +138,9 @@ function toIsoDate(v: unknown): string | null {
     if (Number.isNaN(v.getTime())) return null;
     return v.toISOString().slice(0, 10);
   }
-  const str = String(v).trim();
-  if (str === '' || str.toUpperCase() === 'NULL') return null;
-  const d = new Date(str);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toISOString().slice(0, 10);
+  // Text from the source: strict and day-first, never new Date(text), which
+  // reads "03/04/2026" month-first and lands a day early on an SGT server.
+  return toIsoDateDayFirst(v);
 }
 
 function yesNo(v: unknown): string | null {
