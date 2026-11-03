@@ -71,30 +71,34 @@ interface HeaderCellProps<T> {
   tableWidth: number;
 }
 
-function HeaderCell<T>({ col, sort, onSort, layout, tableWidth }: HeaderCellProps<T>) {
+function ResizableHeaderCell<T>({ col, sort, onSort, layout, tableWidth, viewCol }: HeaderCellProps<T> & { layout: DataTableLayout; viewCol: ResolvedColumn }) {
   const sortable = col.sortKey && onSort ? { ...col, sortKey: col.sortKey } : null;
-  const active = sortable && sort?.key === sortable.sortKey;
-  const ariaSort = active && sort ? ARIA_SORT[sort.dir] : undefined;
-  const viewCol = layout?.columns.get(col.key);
-  if (layout && viewCol) {
-    return (
-      <ResizableTh
-        column={viewCol}
-        tableWidth={tableWidth}
-        onResize={layout.onResize}
-        onResetWidth={layout.onResetWidth}
-        ariaSort={ariaSort}
-        className={cn(sortable ? 'label-th p-0 text-left' : TH, !layout.fixed && cn(col.className, col.stack && STACK_COL[col.stack]))}
-      >
-        {sortable && onSort ? <SortButton col={sortable} sort={sort} onSort={onSort} /> : col.label}
-      </ResizableTh>
-    );
-  }
-  const cls = cn(col.className, col.stack && STACK_COL[col.stack]);
-  if (!sortable || !onSort) return <th scope="col" className={cn(TH, cls)}>{col.label}</th>;
+  const ariaSort = sortable && sort?.key === sortable.sortKey ? ARIA_SORT[sort.dir] : undefined;
+  const adaptive = layout.fixed ? '' : cn(col.className, col.stack && STACK_COL[col.stack]);
   return (
-    <th scope="col" className={cn('label-th p-0 text-left', cls)} aria-sort={ariaSort}>
-      <SortButton col={sortable} sort={sort} onSort={onSort} />
+    <ResizableTh
+      column={viewCol}
+      tableWidth={tableWidth}
+      onResize={layout.onResize}
+      onResetWidth={layout.onResetWidth}
+      ariaSort={ariaSort}
+      className={cn(sortable ? 'label-th p-0 text-left' : TH, adaptive)}
+    >
+      {sortable && onSort ? <SortButton col={sortable} sort={sort} onSort={onSort} /> : col.label}
+    </ResizableTh>
+  );
+}
+
+function HeaderCell<T>(props: HeaderCellProps<T>) {
+  const { col, sort, onSort, layout } = props;
+  const viewCol = layout?.columns.get(col.key);
+  if (layout && viewCol) return <ResizableHeaderCell {...props} layout={layout} viewCol={viewCol} />;
+  const cls = cn(col.className, col.stack && STACK_COL[col.stack]);
+  if (!col.sortKey || !onSort) return <th scope="col" className={cn(TH, cls)}>{col.label}</th>;
+  const active = sort?.key === col.sortKey;
+  return (
+    <th scope="col" className={cn('label-th p-0 text-left', cls)} aria-sort={active ? ARIA_SORT[sort.dir] : undefined}>
+      <SortButton col={{ ...col, sortKey: col.sortKey }} sort={sort} onSort={onSort} />
     </th>
   );
 }

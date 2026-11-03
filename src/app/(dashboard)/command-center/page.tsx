@@ -43,6 +43,8 @@ import CreateJobModal from './_components/CreateJobModal';
 import EditJobModal from './_components/EditJobModal';
 import ShowWhen from './_components/ShowWhen';
 import OffBoardJobPanel from './_components/OffBoardJobPanel';
+import TableViewManager from '@/components/table-views/TableViewManager';
+import { useSlotTableViews } from './_lib/useSlotTableViews';
 
 // localStorage-backed view preference as an external store: the server
 // snapshot is always 'table', so server HTML and the hydration render match;
@@ -86,7 +88,8 @@ function reopenTitle(target: CancelledJob | null): string {
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 function CommandCenterPageInner() {
   const queryClient = useQueryClient();
-  const { canCreate, canDo } = useModulePermissions('detailing');
+  const detailingPermissions = useModulePermissions('detailing');
+  const { canCreate, canDo } = detailingPermissions;
   // Capacities as Traffic has them set; the SLOT_META numbers are the fallback
   // until the first fetch lands.
   const slotCapacities = useSlotCapacities();
@@ -119,6 +122,9 @@ function CommandCenterPageInner() {
 
   const { isLoading, isError, isFetching, refetch, detail, summary, pics, returned } =
     useDetailingBoard(date, picFilter, search);
+  // Saved table views: columns, order, widths and the Job PIC filter, shared
+  // by every slot panel; the run order and per-panel sort stay out of views.
+  const slotViews = useSlotTableViews({ permissions: detailingPermissions, enabled: view === 'table', picFilter, setPicFilter });
   const { waitlist, breakdowns, tomorrowIso, tomorrowBoard } = useBoardSideData();
 
   // ── Staged inline edits ──────────────────────────────────
@@ -296,6 +302,7 @@ function CommandCenterPageInner() {
         onAddJob={() => openCreateModal(undefined)}
         canCreate={canCreate}
         isSaving={saving}
+        tableControls={<TableViewManager views={slotViews.views} label="Command Center table" />}
       />
 
       {summary && (
@@ -380,6 +387,7 @@ function CommandCenterPageInner() {
           </p>
           {timedSlots.filter((sm) => kpi.visible(sm.key)).map((sm, idx) => (
             <SlotTablePanel
+              layout={slotViews.layout}
               key={sm.key}
               slot={sm}
               slotIndex={idx}
@@ -449,6 +457,7 @@ function CommandCenterPageInner() {
           <ShowWhen when={kpi.visible('breakdown')}>
           <div id="breakdown-jobs" className="scroll-mt-20">
             <SlotTablePanel
+              layout={slotViews.layout}
               slot={{ key: 'BREAKDOWN', label: 'Breakdown jobs' }}
               slotIndex={timedSlots.length}
               date={date}

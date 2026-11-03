@@ -10,7 +10,8 @@ interface SlotPanelHeaderProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   allColumns: boolean;
-  onToggleColumns: () => void;
+  /** Absent = a saved view decides the columns (no toggle). */
+  onToggleColumns?: () => void;
   headerAction?: React.ReactNode;
 }
 
@@ -32,7 +33,7 @@ export default function SlotPanelHeader({ slotKey, label, count, maxSlots, colla
       </button>
       <div className="flex flex-wrap items-center gap-2">
         {headerAction}
-        <button
+        {onToggleColumns && <button
           type="button"
           aria-label={`Show ${allColumns ? 'essential' : 'all'} columns for ${label}`}
           aria-pressed={allColumns}
@@ -40,7 +41,7 @@ export default function SlotPanelHeader({ slotKey, label, count, maxSlots, colla
           className="interactive hidden h-8 shrink-0 items-center rounded-md border border-neutral-200 bg-surface-raised px-3 text-xs font-medium text-neutral-600 hover:border-neutral-300 hover:text-ink md:inline-flex"
         >
           {allColumns ? 'Essential columns' : 'All columns'}
-        </button>
+        </button>}
         <SlotCapacityControl slotKey={slotKey} slotLabel={label} count={count} max={maxSlots} />
       </div>
     </div>

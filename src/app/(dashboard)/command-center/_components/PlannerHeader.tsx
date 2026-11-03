@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import Tabs from '@/components/ui/tabs';
 import Button from '@/components/ui/Button';
@@ -20,6 +21,8 @@ interface PlannerHeaderProps {
   /** `canCreate` on the `detailing` module — false hides job creation. */
   canCreate?: boolean;
   isSaving?: boolean;
+  /** Table-view controls (saved views); rendered after the Job PIC filter. */
+  tableControls?: ReactNode;
 }
 
 const NAV_BTN =
@@ -78,7 +81,7 @@ function PicFilter({ pics, picFilter, setPicFilter }: Pick<PlannerHeaderProps, '
 }
 
 /** Page header (title + Add job) and the planner toolbar: date, view, Job PIC filter. */
-export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, canCreate = true, isSaving = false }: PlannerHeaderProps) {
+export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, canCreate = true, isSaving = false, tableControls }: PlannerHeaderProps) {
   const actions = (
     <>
       {isSaving && <span className="text-sm text-neutral-500 animate-pulse" role="status">Saving…</span>}
@@ -94,6 +97,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         <DateNav date={date} setDate={setDate} />
         <Tabs items={VIEW_TABS} value={view} onChange={setView} ariaLabel="Planner view" />
         <PicFilter pics={pics} picFilter={picFilter} setPicFilter={setPicFilter} />
+        {view === 'table' && tableControls}
       </div>
     </div>
   );
