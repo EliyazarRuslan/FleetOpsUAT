@@ -104,6 +104,17 @@ function toParts(value: DateInput): Parts | null {
   return Number.isNaN(date.getTime()) ? null : instantParts(date);
 }
 
+/**
+ * The strict calendar date behind every format here: ISO dates, instants and
+ * zone-less timestamps (in Singapore time) and named-month text. Null for
+ * anything partial, ambiguous (numeric d/m/y) or impossible — never a guess.
+ * Shared with the date-picker prefill (`dateField.toISODate`).
+ */
+export function parseDateParts(value: DateInput): { y: number; m: number; d: number } | null {
+  const p = toParts(value);
+  return p ? { y: p.year, m: p.month, d: p.day } : null;
+}
+
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 function dateLabel(p: Parts): string {
