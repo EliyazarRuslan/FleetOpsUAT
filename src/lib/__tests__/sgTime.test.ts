@@ -131,7 +131,7 @@ describe('display formatters', () => {
 describe('date-only rendering', () => {
   it('renders a yyyy-MM-dd string as written, with no off-by-one', () => {
     expect(fmtIsoDate('2026-07-30')).toBe('30 Jul 2026');
-    expect(fmtIsoDate('2026-01-01')).toBe('01 Jan 2026');
+    expect(fmtIsoDate('2026-01-01')).toBe('1 Jan 2026');
   });
 
   it('renders a long day label from a date-only string', () => {

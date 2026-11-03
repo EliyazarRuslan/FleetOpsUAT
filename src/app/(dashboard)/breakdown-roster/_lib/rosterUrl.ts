@@ -1,5 +1,6 @@
 /** URL state for /breakdown-roster — tab + month live in the query string so links are shareable. */
 
+import type { TabItem } from '@/components/ui/tabs';
 import { isValidMonth } from '@/lib/monthUtils';
 
 // Month helpers now live in src/lib/monthUtils.ts (shared with the Management
@@ -13,6 +14,9 @@ export const ROSTER_TABS: readonly { key: RosterTab; label: string; description:
   { key: 'rates', label: 'Rates', description: 'Duty-allowance rate card with effective dates' },
   { key: 'payout', label: 'Payout', description: 'Monthly duty allowance per SRT' },
 ];
+
+/** Items for the shared <Tabs> strip. */
+export const ROSTER_TAB_ITEMS: TabItem<RosterTab>[] = ROSTER_TABS.map((t) => ({ id: t.key, label: t.label }));
 
 export function resolveTab(raw: string | null): RosterTab {
   return ROSTER_TABS.some((t) => t.key === raw) ? (raw as RosterTab) : 'roster';

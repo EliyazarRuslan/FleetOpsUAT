@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireRole, getUserFromRequest, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
+import { withoutServiceAccounts } from '@/server/people/serviceAccounts';
 
 let tableEnsured = false;
 async function ensureTable() {
@@ -64,7 +65,9 @@ export async function GET(request: NextRequest) {
         AND ${roleFilter}
       ORDER BY name ASC
     `);
-    return NextResponse.json({ success: true, data: result.recordset });
+    // Service / test logins never appear in a people picker.
+    const data = withoutServiceAccounts(result.recordset, (r) => ({ email: r.email, name: r.name }));
+    return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('[pickup-runners GET]', error);
     return NextResponse.json({ success: false, error: 'Failed to load runners' }, { status: 500 });

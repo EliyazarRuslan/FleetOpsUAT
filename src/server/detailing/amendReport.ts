@@ -1,10 +1,10 @@
 import { randomUUID } from 'crypto';
 import { getPool, sql } from '@/lib/db';
+import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
 import { logAudit } from '@/server/audit';
 import {
   loadRates,
   projectRunnerClaim,
-  round2,
   type ClaimExecutor,
   type ProjectionOutcome,
 } from '@/server/claims/projectRunnerClaim';
@@ -239,7 +239,7 @@ async function gateMobileTier(
   return enforceReportClaim({ majorJobClaim: requested ?? undefined }, eligibility.allowed).majorJobClaim ?? null;
 }
 
-/** Trip allowance = $2 × details + tier money, from the active rate card. */
+/** Trip allowance = tier money flat, else $2 × details, from the active rate card. */
 async function computeFigures(
   executor: ClaimExecutor,
   target: TargetRow & { detailing_job_id: string },
@@ -250,9 +250,7 @@ async function computeFigures(
   const perDetail = rates.per_detail ?? 0;
   const requested = patch.majorJobClaim === undefined ? target.major_job_claim : patch.majorJobClaim;
   const majorJobClaim = await gateMobileTier(executor, actor, target, requested);
-  const totalTripAllowance = round2(
-    patch.numberOfDetail * perDetail + sumTiers(majorJobClaim, rates).amount,
-  );
+  const totalTripAllowance = tripAllowanceTotal(patch.numberOfDetail, sumTiers(majorJobClaim, rates).amount, perDetail);
   return { numberOfDetail: patch.numberOfDetail, majorJobClaim, totalTripAllowance };
 }
 
@@ -325,7 +323,7 @@ async function resolveCcrEmail(
 }
 
 /** Everything that must succeed or fail together; runs inside the open transaction. */
-async function runAmendment(
+export async function runAmendment(
   executor: ClaimExecutor,
   input: AmendInput,
 ): Promise<{ target: TargetRow; newId: string; figures: ClaimFigures; projection: ProjectionOutcome }> {
@@ -351,7 +349,7 @@ async function runAmendment(
   return { target, newId, figures, projection };
 }
 
-function auditAmendment(input: AmendInput, target: TargetRow, newId: string): void {
+export function auditAmendment(input: AmendInput, target: TargetRow, newId: string): void {
   const { actor } = input;
   const isWeb = actor.kind === 'WEB';
   logAudit({

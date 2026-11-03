@@ -17,6 +17,20 @@ const CATEGORY_LABEL: Record<VoucherCategory, string> = {
   UNDERTAKING: 'Undertaking',
 };
 
+/** Vehicle class under the title (not a side column) so titles keep full width at 320px. */
+function VehicleClassBadge({ vehicleClass }: { vehicleClass: NonNullable<VoucherTemplate['vehicleClass']> }) {
+  const commercial = vehicleClass === 'COMMERCIAL';
+  return (
+    <span
+      className={`mt-1 inline-block rounded-sm px-2 py-0.5 text-mobile-label font-bold uppercase tracking-label ${
+        commercial ? 'bg-[var(--color-charcoal)] text-white' : 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
+      }`}
+    >
+      {commercial ? 'Commercial' : 'Passenger'}
+    </span>
+  );
+}
+
 /**
  * The nine Goldbell voucher templates, grouped the way the paper book is.
  * Vehicle class is the fastest disambiguator between near-identical cards, so
@@ -32,11 +46,11 @@ export default function TemplatePicker({ onPick }: TemplatePickerProps) {
         return (
           <section key={category}>
             <div className="mb-3 flex items-center gap-2">
-              <span className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+              <h2 className="m-0 text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
                 {CATEGORY_LABEL[category]}
-              </span>
+              </h2>
               <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
-              <span className="text-3xs font-medium tabular-nums text-neutral-400">
+              <span className="text-mobile-label font-medium tabular-nums text-neutral-600">
                 {templates.length}
               </span>
             </div>
@@ -47,28 +61,17 @@ export default function TemplatePicker({ onPick }: TemplatePickerProps) {
                   <button
                     type="button"
                     onClick={() => onPick(template)}
-                    className="interactive card flex w-full items-center gap-3 p-4 text-left hover:border-[var(--color-primary)]"
+                    className="interactive card flex min-h-14 w-full items-center gap-3 p-4 text-left hover:border-[var(--color-primary)]"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-[var(--color-charcoal)]">
+                      <span className="block break-words text-mobile-body font-semibold text-[var(--color-charcoal)]">
                         {template.shortTitle}
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-neutral-500">
+                      {template.vehicleClass && <VehicleClassBadge vehicleClass={template.vehicleClass} />}
+                      <span className="mt-0.5 block break-words text-mobile-support text-neutral-600">
                         {template.title}
                       </span>
                     </span>
-
-                    {template.vehicleClass && (
-                      <span
-                        className={`shrink-0 rounded-sm px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${
-                          template.vehicleClass === 'COMMERCIAL'
-                            ? 'bg-[var(--color-charcoal)] text-white'
-                            : 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
-                        }`}
-                      >
-                        {template.vehicleClass === 'COMMERCIAL' ? 'Commercial' : 'Passenger'}
-                      </span>
-                    )}
 
                     <svg
                       className="size-4 shrink-0 text-neutral-300"

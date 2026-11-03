@@ -41,8 +41,10 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *      (this CCR's filed report + amendable flag for "Amend claim").
  *   v7 (2026-10-07) — DetailingCard gained replacementKeptThisVisit and
  *      MobileWorkshopPair gained replacementKept ("Replacement stays with
- *      customer" on the Ready To Return leg). */
-export const QUERY_CACHE_BUSTER = 'v7';
+ *      customer" on the Ready To Return leg).
+ *   v8 (2026-10-14) — DetailingCard gained earlyJob (Early Job $25 state,
+ *      Depart stamp) — a stale card would hide the badge and Depart. */
+export const QUERY_CACHE_BUSTER = 'v8';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
 export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;

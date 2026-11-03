@@ -190,7 +190,7 @@ export default function InspectionDetailPage() {
     { id: 'photos', label: 'Photos', count: data.photos.length },
     { id: 'checklist', label: 'Checklist' },
     { id: 'damages', label: 'Damages', count: data.damages.length },
-    { id: 'signatures', label: 'Notes & Signatures' },
+    { id: 'signatures', label: 'Notes & signatures' },
     { id: 'submit', label: 'Submit' },
   ];
 

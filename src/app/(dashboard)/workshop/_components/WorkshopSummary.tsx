@@ -2,7 +2,10 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import StatusBadge from '@/components/ui/StatusBadge';
+import StatStrip from '@/components/ui/stat/StatStrip';
+import { fmtDate } from '@/lib/format/date';
+import { statusLabel } from '@/lib/status/statusTone';
+import { WORKSHOP_SUMMARY_KEY, fetchWorkshopSummary } from './workshopSummaryQuery';
 
 /* ----------------------------------------------------------------------------
  * WorkshopSummary — dashboard band for the top of the Workshop page.
@@ -48,20 +51,13 @@ function sortByWorkflow(byStatus: StatusCount[]): StatusCount[] {
   });
 }
 
-const formatReadyDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
-
 const isOverdue = (iso: string) => new Date(iso).getTime() < Date.now();
 
 export default function WorkshopSummary() {
   const [showAll, setShowAll] = useState(false);
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: SummaryData }>({
-    queryKey: ['workshop-summary'],
-    queryFn: async () => {
-      const res = await fetch('/api/workshop/summary');
-      if (!res.ok) throw new Error(`Failed to load workshop summary (${res.status})`);
-      return res.json();
-    },
+    queryKey: WORKSHOP_SUMMARY_KEY,
+    queryFn: () => fetchWorkshopSummary<{ success: boolean; data: SummaryData }>(),
     refetchInterval: 60_000,
     staleTime: 60_000,
     retry: 1,
@@ -72,16 +68,7 @@ export default function WorkshopSummary() {
   if (isError) return null;
 
   if (isLoading || !data?.data) {
-    return (
-      <div className="signature-stats grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3" aria-hidden role="presentation">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="card p-4">
-            <div className="h-3 w-16 rounded bg-neutral-100 animate-pulse" />
-            <div className="mt-2 h-7 w-10 rounded bg-neutral-100 animate-pulse" />
-          </div>
-        ))}
-      </div>
-    );
+    return <StatStrip loading items={STATUS_ORDER.map((status) => ({ label: statusLabel(status), value: 0 }))} />;
   }
 
   const { byStatus, byWorkshop, readySoon } = data.data;
@@ -92,38 +79,29 @@ export default function WorkshopSummary() {
   return (
     <div className="space-y-3">
       {/* Status mix — one stat card per non-cancelled status */}
-      {statuses.length > 0 && (
-        <div className="signature-stats grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
-          {statuses.map((s) => (
-            <div key={s.status} className="card signature-stat signature-metric-stack flex items-center justify-between gap-2 p-3">
-              <StatusBadge status={s.status} size="sm" />
-              <p className="signature-value text-xl font-semibold text-charcoal tabular-nums">{s.count}</p>
-            </div>
-          ))}
-        </div>
-      )}
+      <StatStrip items={statuses.map((s) => ({ key: s.status, label: statusLabel(s.status), value: s.count }))} />
 
       {(readySoon.length > 0 || byWorkshop.length > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {/* Ready soon — est. ready within 3 days, overdue in red */}
           {readySoon.length > 0 && (
             <div className="card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-label text-neutral-400">
+              <h3 className="section-title">
                 Overdue &amp; due soon
               </h3>
               <ul className="mt-2 divide-y divide-neutral-100">
                 {readySoon.map((j) => (
                   <li key={j.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                     <span className="min-w-0 truncate">
-                      <span className="font-semibold text-charcoal">{j.vehicleNumber}</span>
-                      <span className="ml-2 text-xs text-neutral-400">{j.workshopName}</span>
+                      <span className="whitespace-nowrap font-semibold tabular-nums text-charcoal">{j.vehicleNumber}</span>
+                      <span className="ml-2 text-xs text-neutral-500" title={j.workshopName}>{j.workshopName}</span>
                     </span>
-                    {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string */}
+                    {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- overdue check against the current time on a server-provided ISO string */}
                     <span
                       suppressHydrationWarning
-                      className={`shrink-0 text-xs font-medium ${isOverdue(j.estimatedReadyAt) ? 'text-red-600' : 'text-neutral-600'}`}
+                      className={`shrink-0 whitespace-nowrap text-xs font-medium tabular-nums ${isOverdue(j.estimatedReadyAt) ? 'text-[var(--color-danger)]' : 'text-neutral-600'}`}
                     >
-                      {formatReadyDate(j.estimatedReadyAt)}
+                      {fmtDate(j.estimatedReadyAt)}
                       {isOverdue(j.estimatedReadyAt) && ' · overdue'}
                     </span>
                   </li>
@@ -136,7 +114,7 @@ export default function WorkshopSummary() {
           {byWorkshop.length > 0 && (
             <div className="card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-label text-neutral-500">Busiest workshop groups</h3>
+                <h3 className="section-title">Busiest workshop groups</h3>
                 {workshops.length > 5 && (
                   <button type="button" aria-expanded={showAll} aria-controls="workshop-load-list" onClick={() => setShowAll(!showAll)} className="interactive min-h-9 rounded-md px-2 text-xs font-semibold text-charcoal underline underline-offset-4">
                     {showAll ? 'Show busiest five' : `View all ${workshops.length} workshop groups`}

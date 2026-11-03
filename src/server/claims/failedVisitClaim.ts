@@ -15,6 +15,7 @@ import { randomUUID } from 'crypto';
 import { getPool, sql } from '@/lib/db';
 import { sgDateString } from '@/lib/sgTime';
 import { allowedTier, TIER_AMOUNTS } from '@/lib/claimEligibility';
+import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
 import type { WorkshopFailure, WorkshopScopePair } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { recordJobAction } from '@/server/detailing/jobActions';
 import { evaluateVisit, loadDayVisits } from './visitDay';
@@ -161,7 +162,7 @@ export async function recordFailedVisit(v: FailedVisit): Promise<FailedVisitOutc
     .input('veh', sql.NVarChar(50), job.recordset[0]?.vehicle_number ?? null)
     .input('day', sql.VarChar(10), sgDateString(failedAt))
     .input('major', sql.NVarChar(50), withClaim ? '12' : null)
-    .input('total', sql.Decimal(10, 2), perDetail + (withClaim ? tierOne : 0))
+    .input('total', sql.Decimal(10, 2), tripAllowanceTotal(1, withClaim ? tierOne : 0, perDetail))
     .input('at', sql.DateTime2, failedAt)
     .input('by', sql.NVarChar(255), v.failedBy.slice(0, 255))
     .input('reason', sql.NVarChar(400), v.reason?.slice(0, 400) ?? null)
@@ -184,7 +185,7 @@ export async function recordFailedVisit(v: FailedVisit): Promise<FailedVisitOutc
       jobId: v.jobId,
       action: 'CLAIM_AUTO_FAILED',
       reason: `Failed visit — $${tierOne} major job claim added for ${v.ccrName || user.email}`,
-      detail: `Visit ${facts.ordinal} of the day`,
+      detail: `Job ${facts.ordinal} of the day`,
       actorEmail: user.email,
       actorName: v.ccrName || user.email,
     }).catch((err) => console.error('[failed visit] history row failed:', err));

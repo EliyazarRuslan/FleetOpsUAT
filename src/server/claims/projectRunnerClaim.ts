@@ -1,5 +1,6 @@
 import { sql } from '@/lib/db';
 import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
+import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
 import { sumTiers } from './tiers';
 
 /** Anything with an mssql `request()` — a pool or a `{ request: () => new sql.Request(tx) }` wrapper. */
@@ -194,12 +195,12 @@ export async function computeClaimTotals(
     numDetails += details;
     majorAmount += tier.amount;
     if (tier.label) tierSlugs.push(tier.label);
-    // The mobile form stores the FULL trip allowance ($2 × details + tier);
-    // legacy rows without one compose it (mirrors the submit route).
+    // The mobile form stores the FULL trip allowance (tier flat, else $2 ×
+    // details); legacy rows without one compose it the same way.
     tripTotal +=
       r.total_trip_allowance != null
         ? Number(r.total_trip_allowance)
-        : details * (rates['per_detail'] ?? 0) + tier.amount;
+        : tripAllowanceTotal(details, tier.amount, rates['per_detail'] ?? 0);
   }
   // Cap: mirrors upsertTierOneClaim — it returns false once major_claim_tier
   // is set, so the failed-visit $12 is added only when no real/auto row

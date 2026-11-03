@@ -1,7 +1,8 @@
 'use client';
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
 import { chainChipLabel, type ChainHop, type ChainSummary } from '@/lib/replacementChain';
 import { CspDialog } from '@/components/security/Csp';
 
@@ -23,7 +24,7 @@ function HopReasons({ hops }: { hops: ChainHop[] }) {
   return (
     <dl className="mt-2.5 space-y-1.5 border-t border-[var(--color-warm-border)] pt-2.5">
       {hops.map((hop) => (
-        <div key={hop.eventId} className="flex items-baseline gap-2 text-2xs">
+        <div key={hop.eventId} className="flex items-baseline gap-2 text-xs">
           <dt className="w-[72px] shrink-0 font-semibold tabular-nums text-charcoal">
             {hop.coveringVehicle}
           </dt>
@@ -62,16 +63,8 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe portal gate, set once on mount
   useEffect(() => { setMounted(true); }, []); // react-doctor-disable-line react-doctor/rendering-hydration-no-flicker react-doctor/no-initialize-state -- server renders no popover; the flag flips after hydration so createPortal only runs client-side
 
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    // Left-align with the chip, then clamp so the trail never runs off-screen.
-    const left = Math.min(
-      Math.max(VIEWPORT_MARGIN, rect.left),
-      window.innerWidth - POPOVER_W - VIEWPORT_MARGIN,
-    );
-    setPos({ top: rect.bottom + 6, left });
-  }, [open]);
+  // Escape closes from anywhere and returns focus; focus moves into the panel on open.
+  usePopoverDismiss(open, { onClose: () => setOpen(false), triggerRef, panelRef: popRef });
 
   useEffect(() => {
     if (!open) return;
@@ -80,18 +73,13 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
       if (popRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
-    };
     // A scroll or resize moves the trigger out from under the popover.
     const close = () => setOpen(false);
     document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
     };
@@ -101,17 +89,28 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
 
   const { hops, hopCount, totalDaysCovered } = summary;
 
+  // Position is taken from the chip on open (left-aligned, clamped inside the
+  // viewport) so the panel renders in the same pass as `open`.
+  const toggle = () => {
+    if (open) { setOpen(false); return; }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const left = Math.min(Math.max(VIEWPORT_MARGIN, rect.left), window.innerWidth - POPOVER_W - VIEWPORT_MARGIN);
+    setPos({ top: rect.bottom + 6, left });
+    setOpen(true);
+  };
+
   return (
     <span className="relative inline-flex">
       <button
         ref={triggerRef}
         type="button"
-        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+        onClick={(e) => { e.stopPropagation(); toggle(); }}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label} for ${root} — show cover history`}
         title={`${root} has been covered by ${hopCount} vehicles — click for the trail`}
-        className="interactive inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--color-charcoal)] hover:bg-[var(--color-primary)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+        className="interactive inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-primary)]/45 bg-[var(--color-primary)]/12 px-1.5 py-0.5 text-xs font-semibold text-[var(--color-charcoal)] hover:bg-[var(--color-primary)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
       >
         <svg className="size-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
@@ -122,8 +121,8 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
       {open && mounted && pos && createPortal(
         // Native <dialog> rendered NON-modally (`open`, not showModal()) so the
         // row keeps its context; portaled to <body> with a clamped fixed
-        // position because table cells clip overflow. Escape + outside-click +
-        // focus-return are handled above.
+        // position because table cells clip overflow. Escape/focus via
+        // usePopoverDismiss; outside-click above.
         <CspDialog
           ref={popRef}
           open
@@ -131,15 +130,15 @@ export default function ChainChip({ root, summary }: ChainChipProps) {
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
           className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
         >
-          <p className="text-3xs font-bold uppercase tracking-eyebrow text-neutral-500">
+          <p className="text-xs font-semibold text-charcoal">
             Cover history
           </p>
-          <p className="mt-0.5 text-2xs text-neutral-500">
+          <p className="mt-0.5 text-xs text-neutral-500">
             {hopCount} vehicles · {totalDaysCovered}d off contract
           </p>
 
           {/* The trail: A → B (5d) → C (2d) → D (current). */}
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-1 gap-y-0.5 text-2xs leading-snug">
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-1 gap-y-0.5 text-xs leading-snug">
             <span className="font-bold text-charcoal">{root}</span>
             {hops.map((hop) => (
               <Fragment key={hop.eventId}>

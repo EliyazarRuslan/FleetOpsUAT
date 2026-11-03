@@ -63,17 +63,6 @@ export const CATEGORY_TONE: Record<ClaimCategory, SemanticTone> = {
   DAMAGES: 'neutral',
 };
 
-/**
- * Status → StatusBadge tone. SUBMITTED reads as in-flight (info), APPROVED as
- * success, REJECTED as danger, BILLED as a settled success variant.
- */
-export const STATUS_TONE: Record<ClaimStatus, SemanticTone> = {
-  SUBMITTED: 'info',
-  APPROVED: 'success',
-  REJECTED: 'danger',
-  BILLED: 'success',
-};
-
 const CATEGORY_LABELS: Record<ClaimCategory, string> = {
   ERP: 'ERP',
   PARKING: 'Parking',

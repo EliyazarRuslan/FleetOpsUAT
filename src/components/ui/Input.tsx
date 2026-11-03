@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import FieldLabel from './form/FieldLabel';
 
 type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
 
@@ -8,6 +9,8 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   hint?: string;
   required?: boolean;
+  /** Unit in brackets after the label, e.g. "km" or "SGD". */
+  unit?: string;
   className?: string;
   inputSize?: ControlSize;
 }
@@ -30,6 +33,7 @@ export default function Input({
   className,
   id,
   inputSize = 'md',
+  unit,
   readOnly,
   ...rest
 }: InputProps) {
@@ -37,15 +41,11 @@ export default function Input({
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      {label && (
-        <label htmlFor={inputId} className="label-th">
-          {label}
-          {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
-        </label>
-      )}
+      {label && <FieldLabel label={label} unit={unit} required={required} htmlFor={inputId ?? ''} />}
       <input
         id={inputId}
         required={required}
+        aria-required={required || undefined}
         readOnly={readOnly}
         className={cn(
           'dashboard-control w-full rounded-lg border border-neutral-200 bg-white text-neutral-900',
@@ -59,7 +59,7 @@ export default function Input({
         {...rest}
       />
       {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
-      {hint && !error && <p className="text-xs text-neutral-400">{hint}</p>}
+      {hint && !error && <p className="text-xs text-neutral-500">{hint}</p>}
     </div>
   );
 }

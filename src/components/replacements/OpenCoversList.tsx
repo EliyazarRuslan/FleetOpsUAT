@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import Select from '@/components/ui/Select';
+import { statusDisplay } from '@/components/vehicle-availability/statusVocabulary';
 import type { CoverLoad } from '@/lib/replacementChain';
 
 const RELEASE_STATUSES = ['Available', 'Workshop', 'Pending QC'] as const;
@@ -26,18 +28,18 @@ export default function OpenCoversList({ load, onRelease, canRelease = true, rel
     <div className="mt-3 rounded-lg border border-[var(--color-warm-border)] bg-neutral-50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="label-section text-neutral-400">Currently covering</span>
-        <label className="flex items-center gap-1.5 text-2xs text-neutral-600">
-          {isLast ? `Releasing frees ${load.coveringVehicle} — goes to` : 'On last release, goes to'}
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as ReleaseStatus)}
-            className="h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
-          >
-            {RELEASE_STATUSES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-        </label>
+        <span className="flex items-center gap-1.5 text-xs text-neutral-600">
+          <span aria-hidden>{isLast ? `Releasing frees ${load.coveringVehicle} — goes to` : 'On last release, goes to'}</span>
+          <span className="w-36">
+            <Select
+              aria-label={isLast ? `Releasing frees ${load.coveringVehicle} — goes to` : 'On last release, goes to'}
+              selectSize="compact"
+              value={status}
+              options={RELEASE_STATUSES.map((s) => ({ value: s, label: statusDisplay(s) }))}
+              onChange={(e) => setStatus(e.target.value as ReleaseStatus)}
+            />
+          </span>
+        </span>
       </div>
       <ul className="mt-2 divide-y divide-neutral-200">
         {load.roots.map((r) => (

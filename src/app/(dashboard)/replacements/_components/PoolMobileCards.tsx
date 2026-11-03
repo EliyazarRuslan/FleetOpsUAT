@@ -1,11 +1,9 @@
 'use client';
 
-import { formatDate } from '@/lib/utils';
+import { fmtDate } from '@/lib/format/date';
 import Button from '@/components/ui/Button';
-import { poolRowTint, poolStatusPill } from '@/components/replacements/poolStatus';
-import { agingClass } from '../../_lib/agingClass';
-import ExpandedDetail from './ExpandedDetail';
-import { ExpandChevron } from './PoolRowCells';
+import { VehicleStatusBadge } from '@/components/vehicle-availability/StatusPicker';
+import { poolDaysOutClass } from '@/components/replacements/daysOut';
 import { NO_EDIT_TITLE, s, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
 interface PoolMobileAssignActionProps {
@@ -45,32 +43,27 @@ function PoolMobileAssignAction({ v, assignVehicle, canAssign, alreadyAssigned, 
 }
 
 function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext }) {
-  const { assignVehicle, assigningId, onAssign, canEdit, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
-  const isExpanded = expandedId === v.id;
+  const { assignVehicle, assigningId, onAssign, canEdit, onToggleExpanded } = row;
   const isAssigning = assigningId === v.id;
-  // Assign-mode row gates. Note: `canAssign` here is the per-row "can this
-  // vehicle take the assignment" flag (not the module permission) and is what
-  // the expanded detail receives on mobile — matches the original behaviour.
+  // Assign-mode row gates: `canAssign` here is the per-row "can this vehicle
+  // take the assignment" flag (not the module permission).
   const canAssign = Boolean(assignVehicle) && !v.replacementFor;
   const alreadyAssigned = Boolean(assignVehicle) && Boolean(v.replacementFor);
 
   return (
-    <div className={poolRowTint(v.status)}>
+    <div>
       <button
         type="button"
-        onClick={() => onToggleExpanded(isExpanded ? null : v.id)}
+        onClick={() => onToggleExpanded(v.id)}
         className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-[-2px]"
-        aria-expanded={isExpanded}
+        aria-haspopup="dialog"
       >
         {/* Top row: vehicle + status */}
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <ExpandChevron isExpanded={isExpanded} />
-            <span className="font-bold text-sm text-charcoal truncate">{v.vehicle}</span>
+            <span className="whitespace-nowrap font-semibold text-sm tabular-nums text-charcoal">{v.vehicle}</span>
           </div>
-          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${poolStatusPill(v.status)}`}>
-            {v.status}
-          </span>
+          <VehicleStatusBadge status={v.status} size="md" />
         </div>
 
         {/* Model line */}
@@ -80,7 +73,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
 
         {/* Secondary: assigned-to + date */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 min-w-0">
-          {v.dateReadyToReturn && <span className="w-full font-medium text-charcoal">Ready to Return: {formatDate(v.dateReadyToReturn)}</span>}
+          {v.dateReadyToReturn && <span className="w-full font-medium text-charcoal">Ready to return: {fmtDate(v.dateReadyToReturn)}</span>}
           {v.replacementFor && (
             <span className="min-w-0 truncate">
               <span className="text-neutral-400">For:</span>{' '}
@@ -90,11 +83,11 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
           {v.dateOut && (
             <span className="whitespace-nowrap">
               <span className="text-neutral-400">Out:</span>{' '}
-              {formatDate(v.dateOut)}
+              {fmtDate(v.dateOut)}
             </span>
           )}
           {v.daysOut != null && (
-            <span className={`font-semibold whitespace-nowrap ${agingClass(v.daysOut)}`}>
+            <span className={`whitespace-nowrap ${poolDaysOutClass(v.daysOut)}`}>
               {v.daysOut}d
             </span>
           )}
@@ -119,8 +112,6 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
           onAssign={onAssign}
         />
       )}
-
-      {isExpanded && <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} load={loadFor(v.vehicle)} onReleaseRoot={onReleaseRoot} />}
     </div>
   );
 }

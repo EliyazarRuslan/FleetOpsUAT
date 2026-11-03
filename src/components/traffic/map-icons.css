@@ -1,3 +1,5 @@
+/* Leaflet divIcon markup for the live traffic map. Classes, not style
+   attributes: the strict CSP sets style-src-attr 'none'. */
 .traffic-map-icon {
   display: flex;
   align-items: center;
@@ -5,14 +7,36 @@
   line-height: 1;
 }
 
+.traffic-map-incident {
+  position: relative;
+  width: 28px;
+  height: 28px;
+}
+
 .traffic-map-icon-incident {
   width: 28px;
   height: 28px;
   border-radius: 9999px;
-  background: var(--color-white);
-  border: 2px solid var(--color-danger);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+  background: var(--color-surface-raised);
+  border: 2px solid var(--status-danger-fg);
+  box-shadow: var(--shadow-raised);
   font-size: 14px;
+}
+
+.traffic-map-incident-label {
+  position: absolute;
+  left: 32px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: var(--status-danger-fg);
+  color: var(--color-surface-raised);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  box-shadow: var(--shadow-raised);
 }
 
 .traffic-map-icon-camera {
@@ -20,25 +44,46 @@
   height: 22px;
   border-radius: 6px;
   background: var(--color-charcoal);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+  box-shadow: var(--shadow-raised);
   font-size: 11px;
 }
 
-.traffic-map-icon-fleet {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 4px;
-  border-radius: 9999px;
-  background: var(--status-info-fg);
-  border: 2px solid var(--color-white);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
-  color: var(--color-white);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .02em;
-  opacity: 1;
+/* Field-staff marker: dot on the exact position, label beside it. Stale
+   positions turn slate instead of fading, so the label keeps its contrast. */
+.traffic-map-fleet {
+  --traffic-map-fleet-fill: var(--status-info-fg);
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-7px, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
-.traffic-map-icon-stale {
-  opacity: .5;
+.traffic-map-fleet-stale {
+  --traffic-map-fleet-fill: var(--color-neutral-500);
+}
+
+.traffic-map-fleet-dot {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--traffic-map-fleet-fill);
+  border: 2px solid var(--color-surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+
+.traffic-map-fleet-label {
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: var(--traffic-map-fleet-fill);
+  color: var(--color-surface-raised);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-raised);
 }

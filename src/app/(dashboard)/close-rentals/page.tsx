@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
@@ -120,14 +121,13 @@ export default function CloseRentalsPage() {
         : <StatusBadge tone="neutral" size="sm">No record</StatusBadge>;
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Sales"
-        title="Close Rentals"
+        title="Close rentals"
         description="Record customer returns and check in rental vehicles"
         actions={
           <ExportButton
-              items={[{ type: 'close-rentals', label: 'Close Rentals' }]}
+              items={[{ type: 'close-rentals', label: 'Close rentals' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />
@@ -144,11 +144,13 @@ export default function CloseRentalsPage() {
           className="mt-3 flex flex-wrap items-end gap-3"
           onSubmit={(e) => { e.preventDefault(); runSearch(); }}
         >
-          <Input
-            label="Vehicle number"
+          <LookupCombobox
+            kind="plate"
+            id="close-rental-plate"
+            label="Vehicle plate"
             className="min-w-[14rem] flex-1"
             value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
+            onChange={(plate) => setSearchInput(plate)}
             placeholder="e.g. SBA1234X"
           />
           <Button type="submit" disabled={searchInput.trim().length === 0}>Look up</Button>
@@ -158,7 +160,7 @@ export default function CloseRentalsPage() {
           <div className="mt-5 border-t border-neutral-100 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="text-base font-semibold text-charcoal">{activeVehicle}</span>
+                <span className="whitespace-nowrap text-base font-semibold tabular-nums text-charcoal">{activeVehicle}</span>
                 {!eventsPending && !eventsError && statusBadge}
               </div>
               <Button
@@ -167,11 +169,11 @@ export default function CloseRentalsPage() {
                 disabled={eventsPending || !canDo('check-in')}
                 title={canDo('check-in') ? undefined : 'Not permitted for your role'}
               >
-                Check In
+                Check in
               </Button>
             </div>
             <div className="mt-4">
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">
+              <h3 className="mb-2 text-xs font-semibold text-neutral-500">
                 Movement history
               </h3>
               <MovementHistory vehicleNumber={activeVehicle} />
@@ -219,7 +221,7 @@ export default function CloseRentalsPage() {
         canEdit={canEdit}
         canConfirm={canDo('check-in')}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -242,7 +244,7 @@ function OutVehicleCard({ job, onCheckIn, onView, canCheckIn = true }: OutVehicl
         <StatusBadge status={job.status} size="sm" />
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
-        <span><span className="font-semibold text-charcoal">Vehicle:</span> {vehicle ?? '—'}{model ? ` · ${model}` : ''}</span>
+        <span><span className="font-semibold text-charcoal">Vehicle:</span> <span className="whitespace-nowrap">{vehicle ?? '—'}</span>{model ? ` · ${model}` : ''}</span>
         {job.branchCode && <span><span className="font-semibold">Branch:</span> {job.branchCode}</span>}
         {job.coordinatorName && <span><span className="font-semibold">Customer:</span> {job.coordinatorName}</span>}
         <span>Due: {job.scheduledEndAt ? formatDate(job.scheduledEndAt) : '—'}</span>
@@ -257,7 +259,7 @@ function OutVehicleCard({ job, onCheckIn, onView, canCheckIn = true }: OutVehicl
               disabled={!canCheckIn}
               title={canCheckIn ? undefined : 'Not permitted for your role'}
             >
-              Check In
+              Check in
             </Button>
             <Button size="sm" variant="outline" onClick={() => onView(vehicle)}>View history</Button>
           </>

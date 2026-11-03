@@ -64,7 +64,10 @@ export function buildAuditWhere(
   }
   if (filters.user) {
     req.input(`n${pi}`, sql.VarChar(100), `%${filters.user}%`);
-    conditions.push(`(user_name LIKE @n${pi} OR user_email LIKE @n${pi})`);
+    // Stored user_name is often an email, so also match the person's current name.
+    conditions.push(
+      `(user_name LIKE @n${pi} OR user_email LIKE @n${pi} OR user_id IN (SELECT id FROM users WHERE full_name LIKE @n${pi}))`,
+    );
     pi++;
   }
   if (filters.from) {

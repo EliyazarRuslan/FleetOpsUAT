@@ -21,6 +21,8 @@ interface LeadActionsSheetProps {
   /** Take the job yourself (Accept) and proceed to it. */
   onProceed: () => void;
   proceeding?: boolean;
+  /** Subtitle under the plate. No. 1 and rostered standbys share this sheet. */
+  subtitle?: string;
   /** Fired after a PEND / PEND_REPLACEMENT / CANCEL lands — parent refreshes. */
   onActionDone: (action: LeadAction) => void;
 }
@@ -29,18 +31,20 @@ const REASON_LABEL: Record<LeadAction, string> = {
   CANCEL: 'Cancel reason',
   PEND: 'Pend reason',
   PEND_REPLACEMENT: 'Note (optional)',
+  RETURN_POOL: 'Why return this job to the pool?',
 };
 
 const REASON_PLACEHOLDER: Record<LeadAction, string> = {
   CANCEL: 'Why?',
   PEND: 'Why?',
   PEND_REPLACEMENT: 'e.g. no replacement van available until Thursday',
+  RETURN_POOL: 'e.g. currently on another recovery',
 };
 
 /**
- * "Nombor 1 SRT" decision sheet — opens when the week lead taps a breakdown
- * card (anywhere but Accept). Shows the job's details and the lead's five
- * calls: Assign / Proceeding / Pend with reason / Cancel with reason / Pend
+ * Decision sheet for a rostered SRT. Opens when they tap a breakdown card or
+ * Accept Job — the claim does not start until they choose Proceeding. Shows
+ * the job's details and Review / Assign / Proceeding / Pend / Cancel / Pend
  * replacement. Pend + Cancel expand an inline reason step before confirming.
  */
 export default function LeadActionsSheet({
@@ -51,6 +55,7 @@ export default function LeadActionsSheet({
   onProceed,
   proceeding,
   onActionDone,
+  subtitle = 'Decide what happens with this job',
 }: LeadActionsSheetProps) {
   // null = action menu; otherwise the reason step for that action.
   const [reasonFor, setReasonFor] = useState<LeadAction | null>(null);
@@ -59,7 +64,11 @@ export default function LeadActionsSheet({
 
   const { mutate: apply, isPending } = useMutation({
     mutationFn: (payload: { action: LeadAction; reason?: string }) =>
-      mobileApi.post(`/api/mobile/recoveries/${recovery?.id}/lead-action`, payload),
+      payload.action === 'RETURN_POOL'
+        ? mobileApi.post(`/api/mobile/recoveries/${recovery?.id}/release`, {
+            reason: payload.reason ?? '',
+          })
+        : mobileApi.post(`/api/mobile/recoveries/${recovery?.id}/lead-action`, payload),
     onSuccess: (_res, payload) => {
       onActionDone(payload.action);
       handleClose();
@@ -104,9 +113,7 @@ export default function LeadActionsSheet({
       header={
         <div>
           <p className="text-base font-semibold text-neutral-900">{title}</p>
-          <p className="mt-0.5 text-xs text-neutral-500">
-            No. 1 SRT — decide what happens with this job
-          </p>
+          <p className="mt-0.5 text-xs text-neutral-500">{subtitle}</p>
         </div>
       }
     >
@@ -162,7 +169,7 @@ export default function LeadActionsSheet({
                 Back
               </Button>
               <Button
-                variant={reasonFor === 'CANCEL' ? 'danger' : 'primary'}
+                variant={reasonFor === 'CANCEL' || reasonFor === 'RETURN_POOL' ? 'danger' : 'primary'}
                 size="md"
                 className="flex-1"
                 type="button"
@@ -170,7 +177,7 @@ export default function LeadActionsSheet({
                 disabled={isPending || reasonMissing}
                 onClick={confirmReason}
               >
-                {reasonFor === 'CANCEL' ? 'Cancel Job' : 'Confirm'}
+                {reasonFor === 'CANCEL' ? 'Cancel Job' : reasonFor === 'RETURN_POOL' ? 'Return to pool' : 'Confirm'}
               </Button>
             </div>
           </div>

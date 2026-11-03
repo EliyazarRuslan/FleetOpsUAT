@@ -96,16 +96,16 @@ describe('SyncPage — empty queue', () => {
 });
 
 describe('SyncPage — pending/failed grouping in the header subtitle', () => {
-  it('shows "N waiting" when online with no failures', () => {
+  it('shows "N waiting to send" when online with no failures', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({ online: true, pending: 2, failed: 0, items: [makeItem(), makeItem({ id: 'q-2' })] }),
     );
     renderPage();
 
-    expect(screen.getByText('2 waiting')).toBeInTheDocument();
+    expect(screen.getByText('2 waiting to send')).toBeInTheDocument();
   });
 
-  it('splits waiting vs needing attention when online with some failures', () => {
+  it('splits waiting vs needing retry when online with some failures', () => {
     mockUseOfflineQueue.mockReturnValue(
       makeQueueState({
         online: true,
@@ -116,7 +116,7 @@ describe('SyncPage — pending/failed grouping in the header subtitle', () => {
     );
     renderPage();
 
-    expect(screen.getByText('2 waiting · 1 need attention')).toBeInTheDocument();
+    expect(screen.getByText('2 waiting to send · 1 needs retry')).toBeInTheDocument();
   });
 
   it('shows the offline copy with the queued count when offline', () => {
@@ -125,7 +125,7 @@ describe('SyncPage — pending/failed grouping in the header subtitle', () => {
     );
     renderPage();
 
-    expect(screen.getByText('Offline — 4 queued, will sync when back online')).toBeInTheDocument();
+    expect(screen.getByText('Offline — 4 waiting to send. They send when you reconnect.')).toBeInTheDocument();
   });
 });
 

@@ -2,20 +2,20 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import { toast } from '@/components/ui/Toast';
+import { fmtMoney } from '@/lib/format/number';
 import {
   deductionTargetRef,
-  fmtMoney,
   lineLabel,
   lineRemaining,
   validateDeduction,
 } from './ledger.helpers';
 import { putAdjustment, type LedgerLine } from './types';
 
-const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none';
-const LABEL = 'mb-1 block text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
+const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const LABEL = 'mb-1 block text-xs font-medium text-neutral-600';
 
 /**
  * "Deduct" on one receipt line → amount + reason → PUT kind 'deduction'.
@@ -67,28 +67,31 @@ export default function DeductDialog({
     if (e.key === 'Enter') submit();
   };
 
+  const showError = amount !== '' || remarks !== '';
+
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="modal"
       size="sm"
-      ariaLabel={`Deduct from ${lineLabel(line)}`}
-      blockBackdropClose
-      header={
-        <div>
-          <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)] uppercase">
-            Deduct from line
-          </p>
-          <p className="mt-0.5 font-display text-base font-semibold text-charcoal">{lineLabel(line)}</p>
-        </div>
+      title="Deduct from line"
+      description={lineLabel(line)}
+      dirty={showError}
+      footer={
+        <ModalFooter
+          primaryLabel={amount && !error ? `Deduct ${fmtMoney(Number(amount))}` : 'Deduct'}
+          primaryVariant="danger"
+          onPrimary={submit}
+          disabled={!!error}
+          loading={mutation.isPending}
+        />
       }
     >
-      <div className="space-y-4 px-6 py-5">
+      <div className="space-y-4">
         <dl className="flex items-baseline justify-between rounded-lg bg-[var(--color-cream)]/70 px-3 py-2 text-xs">
           <dt className="text-neutral-500">Line amount · left to deduct</dt>
           <dd className="font-semibold text-charcoal tabular-nums">
-            ${fmtMoney(line.amount)} · <span className="text-[var(--color-success)]">${fmtMoney(remaining)}</span>
+            {fmtMoney(line.amount)} · <span className="text-[var(--color-success)]">{fmtMoney(remaining)}</span>
           </dd>
         </dl>
         <label className="block">
@@ -120,15 +123,9 @@ export default function DeductDialog({
           />
         </label>
         <p className="min-h-4 text-xs text-[var(--color-danger)]" aria-live="polite">
-          {amount !== '' || remarks !== '' ? error ?? '' : ''}
+          {showError ? error ?? '' : ''}
         </p>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
-          <Button variant="danger" size="sm" onClick={submit} disabled={!!error} loading={mutation.isPending}>
-            Deduct {amount && !error ? `$${fmtMoney(Number(amount))}` : ''}
-          </Button>
-        </div>
       </div>
-    </Dialog>
+    </Modal>
   );
 }

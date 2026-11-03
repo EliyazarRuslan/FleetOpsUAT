@@ -1,6 +1,7 @@
 'use client';
 
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { UNCATEGORISED } from '@/components/vehicle-availability/statusVocabulary';
 
 export interface PendingCategoryDelete {
   name: string;
@@ -27,7 +28,7 @@ export default function PoolDeleteCategoryDialog({ pending, onClose, onConfirm }
       title={`Delete category "${pending?.name ?? ''}"?`}
       description={
         (pending?.count ?? 0) > 0
-          ? `Its ${pending?.count} vehicle${pending?.count === 1 ? '' : 's'} will move to Unallocated.`
+          ? `Its ${pending?.count} vehicle${pending?.count === 1 ? '' : 's'} will move to ${UNCATEGORISED}.`
           : 'The category is empty.'
       }
       confirmLabel="Delete"

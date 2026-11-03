@@ -1,40 +1,21 @@
 'use client';
 
-import { isAccidentTabKey, REGISTER_TABS, type AccidentTabKey } from '@/lib/accidentCases';
+import Tabs from '@/components/ui/tabs';
+import { REGISTER_TABS, type AccidentTabKey } from '@/lib/accidentCases';
+import { TAB_LABEL } from './accidentLabels';
 
 interface AccidentTabBarProps {
   activeTab: AccidentTabKey;
   onTabChange: (tab: AccidentTabKey) => void;
-  /** Total for the active tab only — avoids stale cross-tab counts. */
-  activeCount?: number | null;
+  /** Register totals per tab (null while loading) — both tabs show a count. */
+  counts: Partial<Record<AccidentTabKey, number | null>>;
 }
 
-export default function AccidentTabBar({ activeTab, onTabChange, activeCount }: AccidentTabBarProps) {
-  return (
-    <div className="flex flex-nowrap gap-1.5 overflow-x-auto scrollbar-none rounded-xl bg-neutral-100 p-1">
-      {REGISTER_TABS.map((tab) => {
-        const isActive = tab.key === activeTab;
-        return (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => {
-              if (isAccidentTabKey(tab.key)) onTabChange(tab.key);
-            }}
-            aria-pressed={isActive}
-            className={`interactive shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-              isActive ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:bg-white/50 hover:text-charcoal'
-            }`}
-          >
-            {tab.label}
-            {isActive && activeCount != null && (
-              <span className="ml-1.5 inline-block min-w-[18px] rounded-md bg-neutral-200 px-1 text-center text-xs font-bold text-neutral-600">
-                {activeCount.toLocaleString()}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
+export default function AccidentTabBar({ activeTab, onTabChange, counts }: AccidentTabBarProps) {
+  const items = REGISTER_TABS.map((tab) => ({
+    id: tab.key,
+    label: TAB_LABEL[tab.key],
+    count: counts[tab.key] ?? undefined,
+  }));
+  return <Tabs items={items} value={activeTab} onChange={onTabChange} ariaLabel="Accident registers" />;
 }

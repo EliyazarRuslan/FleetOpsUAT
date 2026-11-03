@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
 import Spinner from '@/components/ui/spinner';
-import { addDaysIso, fmtIsoDate } from '@/lib/sgTime';
+import { addDaysIso } from '@/lib/sgTime';
+import { fmtDate } from '@/lib/format/date';
 import {
   ROSTER_SLOTS,
   SLOT_LABEL,
@@ -35,8 +36,8 @@ async function fetchRosterToday(): Promise<RosterSlotsToday> {
 }
 
 /**
- * "No. 1 SRT" pill on the Breakdown Jobs panel header, read from today's
- * Breakdown Roster. Click opens a small dialog with today's No. 1 / 2 / 3, the
+ * "Main SRT" pill on the Breakdown Jobs panel header, read from today's
+ * Breakdown Roster. Click opens a small dialog with today's Main / Standby 2 / Standby 3, the
  * duty week and a link into the roster module. Nomination lives in the module;
  * this control is read-only.
  */
@@ -54,9 +55,9 @@ export default function RosterTodayButton() {
         type="button"
         onClick={() => setOpen(true)}
         title="Today's breakdown roster"
-        className="interactive flex shrink-0 items-center gap-1.5 rounded-lg border border-warm-border px-2.5 py-1 text-2xs font-semibold text-[var(--color-band-fg)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] transition-colors"
+        className="interactive flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-300 hover:text-charcoal transition-colors"
       >
-        <CrownIcon className="size-3.5 text-[var(--color-primary-accessible)]" />
+        <CrownIcon className="size-3.5 text-[var(--color-primary-dark)]" />
         <PillLabel data={data} isError={isError} />
       </button>
       {open && <RosterTodayDialog data={data} isError={isError} onClose={() => setOpen(false)} />}
@@ -65,18 +66,18 @@ export default function RosterTodayButton() {
 }
 
 function PillLabel({ data, isError }: { data: RosterSlotsToday | undefined; isError: boolean }) {
-  if (isError) return <span className="text-[var(--color-warning)]">Roster unavailable</span>;
-  if (!data) return <span>No. 1 SRT: …</span>;
-  if (!data.main) return <span className="text-[var(--color-warning)]">No roster today</span>;
+  if (isError) return <span className="text-[var(--status-warning-fg)]">Roster unavailable</span>;
+  if (!data) return <span>Main SRT: …</span>;
+  if (!data.main) return <span className="text-[var(--status-warning-fg)]">No roster today</span>;
   return (
     <span>
-      No. 1 SRT: <span className="text-[var(--color-primary-accessible)]">{data.main.name}</span>
+      Main SRT: <span className="font-semibold text-charcoal">{data.main.name}</span>
     </span>
   );
 }
 
 function dutyWeekLabel(dutyWeekStart: string): string {
-  return `${fmtIsoDate(dutyWeekStart)} – ${fmtIsoDate(addDaysIso(dutyWeekStart, 6))}`;
+  return `${fmtDate(dutyWeekStart)} – ${fmtDate(addDaysIso(dutyWeekStart, 6))}`;
 }
 
 function RosterTodayDialog({
@@ -89,37 +90,27 @@ function RosterTodayDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="modal"
       size="sm"
-      ariaLabel="Today's breakdown roster"
-      header={
-        <div>
-          <p className="font-display text-sm font-semibold text-charcoal">Breakdown Roster — today</p>
-          <p className="mt-0.5 text-2xs text-neutral-500">
-            {data ? `${fmtIsoDate(data.date)} · duty week ${dutyWeekLabel(data.dutyWeekStart)}` : '…'}
-          </p>
-        </div>
-      }
+      title="Today's breakdown roster"
+      description={data ? `${fmtDate(data.date)} · duty week ${dutyWeekLabel(data.dutyWeekStart)}` : 'Loading…'}
       footer={
         <div className="flex items-center justify-between gap-3">
-          <p className="text-2xs text-neutral-500">No. 1 may assign, pend or cancel breakdown jobs.</p>
+          <p className="text-xs text-neutral-500">Main SRT may assign, pend or cancel breakdown jobs.</p>
           <Link
             href={ROSTER_HREF}
             onClick={onClose}
-            className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-[var(--color-on-primary)] hover:brightness-95"
+            className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-[var(--color-on-primary)] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           >
             Open Breakdown Roster
           </Link>
         </div>
       }
     >
-      <div className="px-5 py-4">
-        <RosterTodayBody data={data} isError={isError} />
-      </div>
-    </Dialog>
+      <RosterTodayBody data={data} isError={isError} />
+    </Modal>
   );
 }
 
@@ -158,7 +149,7 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
       }`}
     >
       <span
-        className={`w-12 shrink-0 font-mono text-2xs font-bold uppercase tracking-label ${
+        className={`w-12 shrink-0 tabular-nums text-xs font-bold ${
           lead ? 'text-[var(--color-primary-dark)]' : 'text-neutral-400'
         }`}
       >
@@ -168,7 +159,7 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
         <span className={`block truncate text-sm font-semibold ${person ? 'text-charcoal' : 'text-neutral-400'}`}>
           {person?.name ?? 'Not rostered'}
         </span>
-        <span className="block truncate text-2xs text-neutral-400">{SLOT_LABEL[slot]}</span>
+        <span className="block truncate text-xs text-neutral-500">{SLOT_LABEL[slot]}</span>
       </span>
       {lead && <CrownIcon className="size-4 shrink-0 text-[var(--color-primary-accessible)]" />}
     </li>

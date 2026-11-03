@@ -44,7 +44,7 @@ export default function RosterSlotChip({
     <span
       title={`Breakdown Roster — ${detail}`}
       aria-label={`Rostered ${SLOT_LABEL[slot]}`}
-      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px font-mono text-3xs font-bold uppercase tracking-label ${SHELL[slot]}`}
+      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px tabular-nums text-xs font-bold ${SHELL[slot]}`}
     >
       {slot === 1 && <CrownIcon className="size-2.5 text-[var(--color-primary-dark)]" />}
       {SLOT_SHORT[slot]}

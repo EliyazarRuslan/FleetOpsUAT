@@ -1,14 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { WorkshopJob } from './workshopJobs';
+import { fetchAllWorkshopJobs, type AllWorkshopJobs } from './workshopFetch';
 
 export const WORKSHOP_PAGE_SIZE = 50;
-interface QueueResponse {
-  success: boolean;
-  data: WorkshopJob[];
-  meta: { total: number; page: number; limit: number };
-}
 
 async function checkedJson<T>(response: Response): Promise<T> {
   const body = await response.json();
@@ -16,16 +11,16 @@ async function checkedJson<T>(response: Response): Promise<T> {
   return body as T;
 }
 
-export function useWorkshopQueue(search: string, status: string, page: number) {
+/**
+ * The full workshop list for a search (active jobs only without one) plus the
+ * row PATCH. Status filter, sort, grouping and paging happen on the client
+ * over every result — see workshopList.ts.
+ */
+export function useWorkshopQueue(search: string) {
   const client = useQueryClient();
-  const query = useQuery<QueueResponse>({
-    queryKey: ['workshop', search, status, page],
-    queryFn: async ({ signal }) => {
-      const params = new URLSearchParams({ page: String(page), limit: String(WORKSHOP_PAGE_SIZE) });
-      if (search) { params.set('q', search); params.set('includeCompleted', '1'); }
-      if (status) params.set('status', status);
-      return checkedJson<QueueResponse>(await fetch(`/api/workshop?${params}`, { signal }));
-    },
+  const query = useQuery<AllWorkshopJobs>({
+    queryKey: ['workshop', 'all', search],
+    queryFn: ({ signal }) => fetchAllWorkshopJobs(search, fetch, signal),
     retry: 1,
     staleTime: 60_000,
     refetchOnWindowFocus: false,

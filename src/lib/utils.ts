@@ -1,56 +1,42 @@
-// Hoisted at module scope so the formatter is constructed once.
-const SGD_CURRENCY_FORMATTER = new Intl.NumberFormat('en-SG', {
-  style: 'currency',
-  currency: 'SGD',
-});
+import { fmtDate, fmtDateTime, fmtTime } from './format/date';
+import { fmtMoney } from './format/number';
 
+/** "$1,234.50" — the one money format (see `format/number.ts`). */
 export function formatCurrency(amount: number | null | undefined): string {
-  if (amount == null) return '-';
-  return SGD_CURRENCY_FORMATTER.format(amount);
+  return fmtMoney(amount, '-');
 }
 
-// Business operates in Singapore. Pin locale + timeZone so server (UTC/C locale)
-// and client render identically and dates read as SGT regardless of viewer.
-const SG_LOCALE = 'en-SG';
-const SG_TIME_ZONE = 'Asia/Singapore';
-
+// Dates render through the one dashboard format (src/lib/format/date.ts):
+// "9 Oct 2026", "16:29", "9 Oct 2026, 16:29" — all Singapore time.
 export function formatDate(date: string | Date | null): string {
-  if (!date) return '—';
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString(SG_LOCALE, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: SG_TIME_ZONE,
-  });
+  return fmtDate(date, '—');
 }
 
 export function formatTime(date: string | Date | null): string {
-  if (!date) return '—';
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleTimeString(SG_LOCALE, {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: SG_TIME_ZONE,
-  });
+  return fmtTime(date, '—');
 }
 
 export function formatDateTime(date: string | Date | null): string {
-  if (!date) return '—';
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleString(SG_LOCALE, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: SG_TIME_ZONE,
-  });
+  return fmtDateTime(date, '—');
 }
 
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+/**
+ * tailwind-merge taught the project's custom theme tokens (src/app/globals.css
+ * `@theme`). Without this it reads `text-mobile-label` as a text COLOUR and
+ * drops it whenever a colour class follows (`text-mobile-label text-charcoal`
+ * → `text-charcoal`). The t-shirt sizes (`text-3xs`, `text-2xs`, `text-md`)
+ * are already recognised.
+ */
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      text: ['mobile-body', 'mobile-support', 'mobile-label'],
+      tracking: ['label', 'section', 'eyebrow'],
+    },
+  },
+});
 
 export function cn(...classes: (string | false | null | undefined)[]): string {
   return twMerge(classes.filter(Boolean).join(' '));

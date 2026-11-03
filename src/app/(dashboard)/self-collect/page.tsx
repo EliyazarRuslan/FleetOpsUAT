@@ -1,13 +1,17 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
-import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
 import SelfCollectActions from '@/components/jobs/SelfCollectActions';
+import { PlateCell } from '@/components/ui/table';
+import { fmtDateTime } from '@/lib/format/date';
+import { statusLabel } from '@/lib/status/statusTone';
 
 interface VehicleRef {
   vehicleNumber: string;
@@ -34,27 +38,6 @@ interface JobsResponse {
   success: boolean;
   data: SelfCollectJob[];
   error?: string;
-}
-
-const STATUS_TONES: Record<string, StatusTone> = {
-  PENDING: 'neutral',
-  IN_PROGRESS: 'info',
-  COMPLETED: 'success',
-  PENDING_QC: 'warning',
-  CANCELLED: 'danger',
-};
-
-function formatDateTime(value: string | null): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Singapore',
-  });
 }
 
 async function fetchJobs(params: URLSearchParams): Promise<SelfCollectJob[]> {
@@ -140,9 +123,7 @@ export default function SelfCollectPage() {
       header: 'Vehicle',
       cell: (j) => (
         <div>
-          <div className="font-mono text-sm font-bold text-neutral-800">
-            {j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? '—'}
-          </div>
+          <PlateCell plate={j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber} className="block text-sm font-bold" />
           <div className="text-xs text-neutral-500">
             {j.sourceVehicle?.model ?? j.replacementVehicle?.model ?? j.title}
           </div>
@@ -154,7 +135,7 @@ export default function SelfCollectPage() {
       header: 'Type',
       cell: (j) => (
         <StatusBadge tone="neutral" size="sm">
-          {j.jobType.replace(/_/g, ' ')}
+          {statusLabel(j.jobType)}
         </StatusBadge>
       ),
       hideOnMd: true,
@@ -163,17 +144,15 @@ export default function SelfCollectPage() {
       key: 'status',
       header: 'Status',
       cell: (j) => (
-        <StatusBadge tone={STATUS_TONES[j.status] ?? 'neutral'} size="sm">
-          {j.status.replace(/_/g, ' ')}
-        </StatusBadge>
+        <StatusBadge status={j.status} size="sm" />
       ),
     },
     {
       key: 'ready',
       header: 'Ready at',
       cell: (j) => (
-        <span className="font-mono text-2xs text-neutral-500">
-          {formatDateTime(j.selfCollectReadyAt)}
+        <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500">
+          {fmtDateTime(j.selfCollectReadyAt, '—')}
         </span>
       ),
       hideOnMd: true,
@@ -182,8 +161,8 @@ export default function SelfCollectPage() {
       key: 'scheduled',
       header: 'Scheduled',
       cell: (j) => (
-        <span className="font-mono text-2xs text-neutral-500">
-          {formatDateTime(j.scheduledStartAt)}
+        <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500">
+          {fmtDateTime(j.scheduledStartAt, '—')}
         </span>
       ),
       hideOnMd: true,
@@ -211,21 +190,19 @@ export default function SelfCollectPage() {
     <div>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-mono text-sm font-bold text-neutral-900 truncate">
+          <p className="truncate whitespace-nowrap text-sm font-bold tabular-nums text-neutral-900">
             {j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? j.title}
           </p>
           <p className="mt-0.5 text-xs text-neutral-500 truncate">{j.title}</p>
-          <p className="mt-0.5 text-2xs text-neutral-400">
-            Scheduled {formatDateTime(j.scheduledStartAt)}
+          <p className="mt-0.5 text-xs text-neutral-400">
+            Scheduled {fmtDateTime(j.scheduledStartAt, '—')}
           </p>
         </div>
-        <StatusBadge tone={STATUS_TONES[j.status] ?? 'neutral'} size="sm">
-          {j.status.replace(/_/g, ' ')}
-        </StatusBadge>
+        <StatusBadge status={j.status} size="sm" />
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <StatusBadge tone="neutral" size="sm">
-          {j.jobType.replace(/_/g, ' ')}
+          {statusLabel(j.jobType)}
         </StatusBadge>
         <SelfCollectActions
           jobId={j.id}
@@ -240,16 +217,15 @@ export default function SelfCollectPage() {
   );
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="Operations"
         title="Self-Collect"
         description={
           isPending
             ? 'Loading…'
             : `${merged.length} jobs • ${readyCount} ready for collection • ${pickedCount} picked up`
         }
-        actions={<ExportButton items={[{ type: 'self-collect', label: 'Self-Collect Jobs' }]} />}
+        actions={<ExportButton items={[{ type: 'self-collect', label: 'Self-collect jobs' }]} />}
       />
 
       {isError ? (
@@ -274,6 +250,6 @@ export default function SelfCollectPage() {
           variant="list"
         />
       )}
-    </div>
+    </Page>
   );
 }

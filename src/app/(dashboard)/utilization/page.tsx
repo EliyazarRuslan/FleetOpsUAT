@@ -1,22 +1,20 @@
 'use client';
 
 import { Suspense } from 'react';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import UtilizationDashboard from './_components/UtilizationDashboard';
 
 export default function UtilizationPage() {
   return (
-    <div className="page-container-fluid animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Admin"
-        title="Vehicle Utilization Report"
-        description="MX daily utilization reconciled per-vehicle with FleetOps replacement covers."
+        title="Vehicle Utilization"
+        description="MX daily utilization reconciled per vehicle with FleetOps replacement covers."
       />
-      <div className="pt-4">
-        <Suspense fallback={null}>
-          <UtilizationDashboard />
-        </Suspense>
-      </div>
-    </div>
+      <Suspense fallback={null}>
+        <UtilizationDashboard />
+      </Suspense>
+    </Page>
   );
 }

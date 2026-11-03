@@ -2,15 +2,15 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 import { ROSTER_SLOTS, SLOT_LABEL, type RosterCrewMember } from '@/lib/breakdownRoster/types';
 import { apiFetch, errorMessage, jsonInit } from '../_lib/api';
 import { fmtShortDate, generateFormError, wednesdaysIn, type CrewOrder, type GenerateForm } from '../_lib/rosterGrid.helpers';
 import { QK_ROSTER } from '../_lib/rosterTypes';
-import { fmtMonthLabel } from '../_lib/rosterUrl';
+import { fmtMonth } from '@/lib/format/date';
 
 interface Props {
   month: string;
@@ -20,7 +20,7 @@ interface Props {
 }
 
 function OrderPicker({ order, crew, onChange }: { order: CrewOrder; crew: readonly RosterCrewMember[]; onChange: (next: CrewOrder) => void }) {
-  const options = [{ label: '— pick —', value: '' }, ...crew.map((c) => ({ label: c.name, value: c.userId }))];
+  const options = crew.map((c) => ({ label: c.name, value: c.userId }));
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       {ROSTER_SLOTS.map((slot, i) => (
@@ -30,6 +30,7 @@ function OrderPicker({ order, crew, onChange }: { order: CrewOrder; crew: readon
           label={SLOT_LABEL[slot]}
           selectSize="sm"
           value={order[i]}
+          placeholder="Pick a person"
           options={options}
           onChange={(e) => {
             const next = [...order] as CrewOrder;
@@ -61,31 +62,27 @@ export default function GenerateMonthDialog({ month, seed, crew, onClose }: Prop
 
   const wednesdayOptions = wednesdaysIn(month).map((d) => ({ value: d, label: fmtShortDate(d) }));
 
+  const dirty = JSON.stringify(form) !== JSON.stringify(seed);
+
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="modal"
       size="md"
-      ariaLabelledBy="gen-title"
-      blockBackdropClose
-      header={
-        <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">Breakdown roster</p>
-          <h3 id="gen-title" className="text-sm font-semibold text-charcoal">Generate {fmtMonthLabel(month)}</h3>
-        </div>
-      }
+      dirty={dirty}
+      title={`Generate ${fmtMonth(month)}`}
       footer={
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-neutral-500">{problem ?? 'Ready — every date of the month will be filled.'}</p>
-          <div className="flex gap-2">
-            <Button variant="command" size="sm" onClick={onClose} disabled={generate.isPending}>Cancel</Button>
-            <Button size="sm" onClick={() => generate.mutate()} disabled={problem !== null} loading={generate.isPending}>Generate</Button>
-          </div>
-        </div>
+        <ModalFooter
+          primaryLabel="Generate month"
+          onPrimary={() => generate.mutate()}
+          disabled={problem !== null}
+          loading={generate.isPending}
+          hint={<p id="gen-problem" className="text-xs text-neutral-500" aria-live="polite">{problem ?? 'Ready — every date of the month will be filled.'}</p>}
+          primaryDescribedBy="gen-problem"
+        />
       }
     >
-      <div className="space-y-5 px-6 py-5">
+      <div className="space-y-5">
         <p className="text-sm text-neutral-600">
           Each Wednesday the roles rotate: <span className="font-medium text-charcoal">Main ← Standby 2</span>,{' '}
           <span className="font-medium text-charcoal">Standby 2 ← Standby 3</span>,{' '}
@@ -113,6 +110,6 @@ export default function GenerateMonthDialog({ month, seed, crew, onClose }: Prop
           </span>
         </label>
       </div>
-    </Dialog>
+    </Modal>
   );
 }

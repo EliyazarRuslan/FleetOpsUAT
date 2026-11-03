@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import AttachmentGrid from '@/components/command-center/AttachmentGrid';
+import CaseAttachments from '@/components/ui/case/CaseAttachments';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toast } from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
@@ -28,6 +28,8 @@ interface JobAttachmentsProps {
   /** Vehicle Checklist categorization — captions the tagged URLs
    *  "Checklist · Front/Back/OBU", overriding the visit caption. */
   checklistPhotos?: ChecklistPhotos;
+  /** Names the photos in the lightbox, e.g. the job's plate. */
+  vehicleNumber?: string | null;
 }
 
 interface WebAttachment {
@@ -42,7 +44,7 @@ interface WebAttachment {
  * by visit (mobile captures) or by uploader (web uploads), plus the add tile
  * for users allowed to contribute from the web.
  */
-export default function JobAttachments({ jobId, urls, workshopScopes, checklistPhotos }: JobAttachmentsProps) {
+export default function JobAttachments({ jobId, urls, workshopScopes, checklistPhotos, vehicleNumber }: JobAttachmentsProps) {
   const [uploading, setUploading] = useState(false);
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
   const [removingUrl, setRemovingUrl] = useState<string | null>(null);
@@ -148,7 +150,7 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
   }
 
   const addTile = canDo('upload-attachment') ? (
-    <label className="w-16 cursor-pointer">
+    <label className="inline-block cursor-pointer">
       <input
         ref={inputRef}
         type="file"
@@ -159,16 +161,16 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
         aria-label="Add attachments to this job"
         className="sr-only"
       />
-      <span className="interactive flex size-16 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] text-neutral-400 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)]">
+      <span className="interactive inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-3 py-1.5 text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)]">
         {uploading ? (
-          <Spinner size="sm" className="size-5" />
+          <Spinner size="sm" className="size-4" />
         ) : (
-          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+          <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
         )}
-        <span className="text-[9px] font-semibold uppercase tracking-label">
-          {uploading ? 'Sending' : 'Add'}
+        <span className="text-xs font-semibold">
+          {uploading ? 'Uploading…' : 'Add attachments'}
         </span>
       </span>
     </label>
@@ -176,13 +178,17 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
 
   return (
     <>
-      <AttachmentGrid
+      <CaseAttachments
         urls={urls}
         captions={captions}
-        trailing={addTile}
+        label={`${vehicleNumber?.trim() || 'Job'} attachments`}
+        showTitle={false}
+        emptyText="No attachments yet."
         onRemove={canDo('delete-attachment') ? setPendingRemove : undefined}
         removingUrl={removingUrl}
-      />
+      >
+        {addTile}
+      </CaseAttachments>
       <ConfirmDialog
         open={pendingRemove !== null}
         onClose={() => setPendingRemove(null)}

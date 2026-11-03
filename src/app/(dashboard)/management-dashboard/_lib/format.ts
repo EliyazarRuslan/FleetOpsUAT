@@ -1,5 +1,6 @@
 /** Number / date formatting shared by the Management Dashboard bands. */
 
+import { fmtInt } from '@/lib/format/number';
 import { formatCurrency } from '@/lib/utils';
 
 /** "$1,234.00" — the money convention (SGD dollars, never cents). */
@@ -26,20 +27,12 @@ export function share(value: number | null | undefined): string {
 
 /** Thousand-separated integer. */
 export function int(value: number | null | undefined): string {
-  return (value ?? 0).toLocaleString('en-SG');
+  return fmtInt(value ?? 0);
 }
 
 /** One decimal place, trailing ".0" kept so a column stays on the same rhythm. */
 export function dec1(value: number | null | undefined): string {
   return (value ?? 0).toFixed(1);
-}
-
-/** "14:35" in SGT — the "Live · HH:mm" readout. */
-export function clockSg(ms: number | null | undefined): string {
-  if (!ms) return '—';
-  return new Date(ms).toLocaleTimeString('en-SG', {
-    hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore',
-  });
 }
 
 /** Completion tone thresholds shared by every percentage bar. */

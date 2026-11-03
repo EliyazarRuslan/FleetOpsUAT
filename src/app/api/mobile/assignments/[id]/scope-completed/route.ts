@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { flattenChecklistPhotoUrls } from '@/lib/detailingChecklist';
 import { mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import {
   normalizeWorkshopScopes,
@@ -9,7 +10,9 @@ import {
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
-import { autoClaimScopeVisit } from '@/server/detailing/autoClaim';
+import { autoClaimScopeVisit, stampMajorJobClaim } from '@/server/detailing/autoClaim';
+import { isRequired } from '@/lib/formRules/catalog';
+import { loadEffectiveFormRules } from '@/server/formRules/store';
 
 const bodySchema = z.object({
   // Photos uploaded via /api/mobile/photos for THIS visit — attached to the
@@ -36,6 +39,15 @@ const bodySchema = z.object({
   // dashboard check was not asked. Stamped on the pair; the check is asked
   // again on the visit that brings the replacement back.
   replacementStaysOut: z.boolean().optional(),
+
+  /** What was done on this visit. Required (unless an admin turned the rule
+   *  off) before the visit can be marked completed. */
+  actionTaken: z.string().max(2000).optional(),
+
+  /** Form's Additional Major Job Claim ("25") — folded into the job statement
+   *  when this visit is completed, not only when Submit Job is pressed. */
+  majorJobClaim: z.string().max(50).optional(),
+  numberOfDetail: z.number().int().min(1).max(99).optional(),
 });
 
 /**
@@ -111,6 +123,21 @@ export async function POST(
       );
     }
 
+    const incomingAction = parsed.data.actionTaken?.trim() ?? '';
+    // Each visit files its own Action Taken. A previously stored value does
+    // not carry over — an open job starts the field blank on purpose. A
+    // re-tap of an already-finished visit has no currentVisit and changes
+    // nothing, so it is not blocked.
+    if (currentVisit) {
+      const rules = await loadEffectiveFormRules();
+      if (isRequired(rules, 'mobile-detailing-job', 'actionTaken', true) && !incomingAction) {
+        return NextResponse.json(
+          { success: false, error: 'Action Taken is required before completing the job' },
+          { status: 400 },
+        );
+      }
+    }
+
     // Per-visit completion: mark only the CURRENT visit — the first pair of
     // mine still outstanding. Later visits (-02, -03 …) each get their own
     // Start + Completed press. Idempotent when everything is already done.
@@ -155,15 +182,27 @@ export async function POST(
       );
     }
 
-    // Only the pairs JSON changes — the legacy mirror columns derive from
-    // workshop/scope text, which is untouched here.
-    await pool
-      .request()
-      .input('id', sql.NVarChar(100), id)
-      .input('ws', sql.NVarChar(sql.MAX), JSON.stringify(next))
-      .query(
-        `UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id`,
-      );
+    // Pairs JSON, plus this visit's Action Taken when the phone sent one.
+    // Legacy mirror columns derive from workshop/scope text, untouched here.
+    const actionUpdate = incomingAction
+      ? pool
+          .request()
+          .input('id', sql.NVarChar(100), id)
+          .input('ws', sql.NVarChar(sql.MAX), JSON.stringify(next))
+          .input('at', sql.NVarChar(2000), incomingAction)
+          .query(
+            `UPDATE fc_detailing_jobs
+             SET workshop_scopes = @ws, action_taken = @at, updated_at = GETDATE()
+             WHERE id = @id`,
+          )
+      : pool
+          .request()
+          .input('id', sql.NVarChar(100), id)
+          .input('ws', sql.NVarChar(sql.MAX), JSON.stringify(next))
+          .query(
+            `UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id`,
+          );
+    await actionUpdate;
 
     // Auto-advance: the CCR finished this visit — the vehicle now sits at the
     // workshop waiting for the CCE to assign the next scope (which flips the
@@ -199,17 +238,30 @@ export async function POST(
       }
     }
 
+    if (parsed.data.majorJobClaim || parsed.data.numberOfDetail) {
+      try {
+        await stampMajorJobClaim({
+          jobId: id,
+          mobileUserId: mobileUser.id,
+          email: mobileUser.email,
+          majorJobClaim: parsed.data.majorJobClaim,
+          numberOfDetail: parsed.data.numberOfDetail,
+        });
+      } catch (claimErr) {
+        console.error('[mobile scope-completed] major-job claim stamp failed:', claimErr);
+      }
+    }
+
     // Mirror the visit photos into job-level photo_urls (planner Attachment grid).
     if (photoUrls.length > 0) {
       await mergeDetailingJobPhotoUrls(id, photoUrls);
     }
 
     // Vehicle Checklist shots: categorization in checklist_photos, URLs also
-    // merged into photo_urls so grids/counts stay one source of truth.
+    // merged into photo_urls (incl. replacement) so grids/counts stay one
+    // source of truth.
     const checklist = parsed.data.checklistPhotos;
-    const checklistUrls = checklist
-      ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
-      : [];
+    const checklistUrls = flattenChecklistPhotoUrls(checklist);
     if (checklist && checklistUrls.length > 0) {
       await mergeChecklistPhotos(id, checklist);
       await mergeDetailingJobPhotoUrls(id, checklistUrls);

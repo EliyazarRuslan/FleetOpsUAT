@@ -89,9 +89,9 @@ export function MileageInput({
 function Tile({ label, km, sub }: { label: string; km: number | null; sub?: string | null }) {
   return (
     <div className="rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] px-3 py-2">
-      <dt className="text-2xs font-semibold uppercase tracking-label text-neutral-500">{label}</dt>
+      <dt className="text-mobile-label font-semibold uppercase tracking-label text-neutral-500">{label}</dt>
       <dd className="mt-0.5 font-mono text-sm font-semibold text-charcoal">{km != null ? `${formatKm(km)} km` : '—'}</dd>
-      {sub && <dd className="font-mono text-2xs text-neutral-500">{sub}</dd>}
+      {sub && <dd className="font-mono text-mobile-label text-neutral-600">{sub}</dd>}
     </div>
   );
 }

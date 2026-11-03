@@ -2,7 +2,7 @@
  * PUT /api/breakdown-roster/days  { days: RosterDayInput[] }
  *
  * Upserts hand-planned roster rows (source='PLAN'). Every non-null slot must
- * name a current SRT crew member. Action `edit` on the breakdown-roster module.
+ * name a current SRT crew member, and nobody may hold two slots on one day. Action `edit` on the breakdown-roster module.
  */
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -12,6 +12,7 @@ import { pushTimesheetUpdated } from '@/server/events';
 import { loadCrew } from '@/server/breakdownRoster/crew';
 import { upsertDays } from '@/server/breakdownRoster/days';
 import type { RosterDayInput } from '@/lib/breakdownRoster/types';
+import { doubleBookingMessage, doubleBookings } from '@/lib/breakdownRoster/validation';
 import { MODULE, WRITE_ROLES, badRequest, crewUserId, fail, invalid, isoDate, ok } from '../_shared';
 
 const MAX_DAYS = 62;
@@ -42,9 +43,17 @@ export async function PUT(request: NextRequest) {
     if (!parsed.success) return invalid(parsed.error);
     const days = parsed.data.days.map((d) => ({ ...d, remarks: d.remarks || null }));
 
-    const crewIds = new Set((await loadCrew()).map((c) => c.userId));
+    const crew = await loadCrew();
+    const crewIds = new Set(crew.map((c) => c.userId));
     const unknown = unknownUserIds(days, crewIds);
     if (unknown.length > 0) return badRequest(`Not on the SRT crew: ${unknown.join(', ')}`);
+
+    // One person, one slot per day — the grid blocks this too; this is the guard.
+    const clashes = doubleBookings(days);
+    if (clashes.length > 0) {
+      const names = new Map(crew.map((c) => [c.userId, c.name]));
+      return badRequest(doubleBookingMessage(clashes, (id) => names.get(id) ?? id));
+    }
 
     const { written } = await upsertDays(days, user.userId);
     const dates = days.map((d) => d.date).sort();

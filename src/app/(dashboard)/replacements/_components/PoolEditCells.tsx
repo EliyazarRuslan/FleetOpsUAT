@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { formatDate } from '@/lib/utils';
+import { fmtDate } from '@/lib/format/date';
 import { NO_EDIT_TITLE } from './poolTypes';
+import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 /** Coerce a stored date value to a `yyyy-mm-dd` string for `<input type="date">`. */
 function toDateInputValue(v: string | null): string {
@@ -20,7 +21,7 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title={NO_EDIT_TITLE}
         className={variant === 'box'
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500'
@@ -35,14 +36,14 @@ export function EditCell({ value, field, id, onSave, disabled = false, variant =
     return (
       <input
         ref={(el) => { el?.focus(); }}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== value) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(value); setEditing(false); } }}
         className={variant === 'box'
-          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-charcoal focus:outline-none'
-          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none'}
+          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal'
+          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal'}
       />
     );
   }
@@ -70,13 +71,13 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title={NO_EDIT_TITLE}
         className={variant === 'box'
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500'
-          : 'cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left text-neutral-500'}
+          : 'cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block whitespace-nowrap tabular-nums text-left text-neutral-500'}
       >
-        {value ? formatDate(value) : <span className="text-neutral-300">-</span>}
+        {value ? fmtDate(value) : <span className="text-neutral-300">-</span>}
       </span>
     );
   }
@@ -86,14 +87,14 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
       <input
         type="date"
         ref={(el) => { el?.focus(); }}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(toISO(value)); setEditing(false); } }}
         className={variant === 'box'
-          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-charcoal focus:outline-none'
-          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none'}
+          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal'
+          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal'}
       />
     );
   }
@@ -102,11 +103,11 @@ export function EditDate({ value, field, id, onSave, disabled = false, variant =
       type="button"
       className={variant === 'box'
         ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal'
-        : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0'}
+        : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block whitespace-nowrap tabular-nums text-left bg-transparent border-0'}
       onClick={() => { setDraft(toISO(value)); setEditing(true); }}
       title="Click to edit date"
     >
-      {value ? formatDate(value) : <span className="text-neutral-300">-</span>}
+      {value ? fmtDate(value) : <span className="text-neutral-300">-</span>}
     </button>
   );
 }
@@ -120,7 +121,7 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title={NO_EDIT_TITLE}
         className={variant === 'box'
           ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500'
@@ -135,14 +136,14 @@ export function EditArea({ value, field, id, onSave, disabled = false, variant =
     return (
       <textarea
         ref={(el) => { el?.focus(); }}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }}
         className={variant === 'box'
-          ? 'w-full min-h-[3.25rem] resize-y rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs focus:border-charcoal focus:outline-none'
-          : 'w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-xs focus:border-charcoal focus:outline-none min-h-[60px] resize-y'}
+          ? 'w-full min-h-[3.25rem] resize-y rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal'
+          : 'w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-xs focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal min-h-[60px] resize-y'}
       />
     );
   }

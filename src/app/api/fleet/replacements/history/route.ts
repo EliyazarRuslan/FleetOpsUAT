@@ -11,6 +11,9 @@ import { getReadPool, sql } from '@/lib/db';
  * record (one row per hop: assigned/released timestamps, actor, reason, the
  * cover each hop replaced); rows backfilled from the audit log carry no
  * reason and legacy rows no actor.
+ *
+ * `?match=both` also matches q against the replacement (covering) plates, so
+ * a search by the replacement vehicle finds the chain it belongs to.
  */
 
 interface ReplacementEvent {
@@ -39,6 +42,35 @@ interface ReplacementChain {
   replacements: ReplacementEvent[];
 }
 
+interface SourceRow {
+  vehicle_no: string;
+  model: string | null;
+  customer_name: string | null;
+}
+
+/**
+ * Original vehicles whose chain includes a cover (or a swapped-out cover)
+ * matching q, minus those already found — with fleet details when the
+ * original is in the fleet register.
+ */
+async function coverMatchedSources(
+  pool: Awaited<ReturnType<typeof getReadPool>>,
+  q: string,
+  known: readonly SourceRow[],
+): Promise<SourceRow[]> {
+  const result = await pool.request()
+    .input('q', sql.NVarChar(200), `%${q}%`)
+    .query(`
+      SELECT DISTINCT TOP 50 e.root_vehicle AS vehicle_no, fl.model, fl.customer_name
+      FROM fc_replacement_events e
+      LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = e.root_vehicle
+      WHERE e.covering_vehicle LIKE @q OR e.replaced_vehicle LIKE @q
+      ORDER BY e.root_vehicle
+    `);
+  const seen = new Set(known.map((s) => s.vehicle_no.toUpperCase()));
+  return (result.recordset as SourceRow[]).filter((r) => r.vehicle_no && !seen.has(r.vehicle_no.toUpperCase()));
+}
+
 const toIso = (v: Date | string | null): string | null => {
   if (!v) return null;
   const d = v instanceof Date ? v : new Date(v);
@@ -56,6 +88,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: true, data: { chains: [], totalReplacements: 0 } });
     }
 
+    // `match=both` (additive, read-only): also find chains where q matches a
+    // replacement (covering) plate, not just the original vehicle / customer.
+    const matchBoth = url.searchParams.get('match') === 'both';
+
     const pool = await getReadPool();
 
     // Step 1: Find source vehicles matching q — either by customer name or vehicle_no.
@@ -71,11 +107,8 @@ export async function GET(request: NextRequest) {
       ORDER BY customer_name, vehicle_no
     `);
 
-    const sources = sourceResult.recordset as Array<{
-      vehicle_no: string;
-      model: string | null;
-      customer_name: string | null;
-    }>;
+    const sources = [...(sourceResult.recordset as SourceRow[])];
+    if (matchBoth) sources.push(...await coverMatchedSources(pool, q, sources));
 
     if (sources.length === 0) {
       return NextResponse.json({ success: true, data: { chains: [], totalReplacements: 0 } });

@@ -14,8 +14,8 @@ export const SPAN_CLASS: Record<ChartSpan, string> = {
   narrow: 'lg:col-span-2',
 };
 
-/** The eyebrow for a model — names the measure without repeating the title. */
-export function modelEyebrow(model: ChartModel): string | undefined {
+/** Muted caption beside a chart title — names the measure without repeating it. */
+export function modelCaption(model: ChartModel): string | undefined {
   switch (model.kind) {
     case 'column':
       return model.series.length > 1 ? `${model.series.length} series` : model.measureLabel;

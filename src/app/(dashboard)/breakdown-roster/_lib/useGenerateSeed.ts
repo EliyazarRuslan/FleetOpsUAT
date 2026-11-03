@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import { errorMessage } from './api';
 import { lastWednesdayOrder, nextRotation, wednesdaysIn, type GenerateForm } from './rosterGrid.helpers';
-import { fmtMonthLabel, shiftMonth } from './rosterUrl';
+import { fmtMonth } from '@/lib/format/date';
+import { shiftMonth } from './rosterUrl';
 import { fetchRosterMonth, rosterMonthKey } from './useRosterMonth';
 
 /**
@@ -32,7 +33,7 @@ export function useGenerateSeed(month: string, open: (seed: GenerateForm) => voi
       });
       const last = lastWednesdayOrder(data.days);
       if (!last) {
-        toast.warning(`${fmtMonthLabel(prev)} has no fully-staffed Wednesday to continue from.`);
+        toast.warning(`${fmtMonth(prev)} has no fully-staffed Wednesday to continue from.`);
         return;
       }
       // The last Wednesday of the previous month + 7 days is this month's first Wednesday.

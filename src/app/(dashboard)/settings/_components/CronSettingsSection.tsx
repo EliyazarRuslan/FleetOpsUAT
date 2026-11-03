@@ -3,7 +3,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
 import { toast } from '@/components/ui/Toast';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
+import { describeCron, nextCronRun } from '../_lib/cronSchedule';
+import { ErrorBanner } from './skeletons';
 
 interface CronJob {
   key: string;
@@ -31,8 +36,7 @@ const SOURCE_LABEL: Record<CronJob['source'], string> = {
   default: 'Default',
 };
 
-function formatNextRun(iso: string | null): string {
-  if (!iso) return '—';
+function formatSgt(iso: string | Date): string {
   return new Date(iso).toLocaleString('en-SG', {
     timeZone: 'Asia/Singapore',
     day: '2-digit',
@@ -41,6 +45,11 @@ function formatNextRun(iso: string | null): string {
     minute: '2-digit',
     hour12: false,
   });
+}
+
+function nextRunText(next: Date | null, enabled: boolean): string {
+  if (!enabled) return 'Not scheduled (disabled)';
+  return next ? `${formatSgt(next)} SGT` : '—';
 }
 
 /** One editable job card — schedule, timezone, enabled, per-card save. */
@@ -52,6 +61,11 @@ function CronJobCard({ job }: { job: CronJob }) {
 
   const dirty =
     schedule.trim() !== job.schedule || timezone.trim() !== job.timezone || enabled !== job.enabled;
+  const people = usePeopleDirectory({ includeWebUsers: true });
+  // The clock the preview counts from; fixed per mount so renders stay pure.
+  const [now] = useState(() => new Date());
+  const preview = describeCron(schedule);
+  const nextRun = enabled ? nextCronRun(schedule, now, timezone.trim() || 'Asia/Singapore') : null;
 
   const saveMutation = useMutation<{ success: boolean; error?: string }, Error>({
     mutationFn: async () => {
@@ -86,7 +100,7 @@ function CronJobCard({ job }: { job: CronJob }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-charcoal">{job.label}</h3>
-            <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-2xs font-semibold uppercase tracking-section text-neutral-500">
+            <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-500" title="Where the active schedule comes from">
               {SOURCE_LABEL[job.source]}
             </span>
           </div>
@@ -104,66 +118,48 @@ function CronJobCard({ job }: { job: CronJob }) {
       </div>
 
       <div className="mt-5 grid gap-4 border-t border-neutral-100 pt-5 sm:grid-cols-2">
-        <div className="space-y-1">
-          <label
-            htmlFor={`cron-schedule-${job.key}`}
-            className="text-xs font-semibold uppercase tracking-section text-neutral-400"
-          >
-            Schedule (cron)
-          </label>
-          <input
-            id={`cron-schedule-${job.key}`}
-            type="text"
-            value={schedule}
-            onChange={(e) => setSchedule(e.target.value)}
-            placeholder={job.defaultSchedule}
-            spellCheck={false}
-            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 font-mono text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
-          />
-          <p className="text-2xs text-neutral-400">
-            5-field cron • default <span className="font-mono">{job.defaultSchedule}</span>
-          </p>
-        </div>
-        <div className="space-y-1">
-          <label
-            htmlFor={`cron-tz-${job.key}`}
-            className="text-xs font-semibold uppercase tracking-section text-neutral-400"
-          >
-            Timezone
-          </label>
-          <input
-            id={`cron-tz-${job.key}`}
-            type="text"
-            value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-            placeholder="Asia/Singapore"
-            spellCheck={false}
-            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
-          />
-          <p className="text-2xs text-neutral-400">IANA name, e.g. Asia/Singapore</p>
-        </div>
+        <Input
+          id={`cron-schedule-${job.key}`}
+          label="Schedule (cron)"
+          value={schedule}
+          onChange={(e) => setSchedule(e.target.value)}
+          placeholder={job.defaultSchedule}
+          spellCheck={false}
+          className="font-mono"
+          error={preview === null ? 'Not a valid 5-field cron, e.g. "0 2 * * *"' : undefined}
+          hint={`${preview} · default ${job.defaultSchedule}`}
+        />
+        <Input
+          id={`cron-tz-${job.key}`}
+          label="Timezone"
+          value={timezone}
+          onChange={(e) => setTimezone(e.target.value)}
+          placeholder="Asia/Singapore"
+          spellCheck={false}
+          hint="IANA name, e.g. Asia/Singapore"
+        />
       </div>
 
       <div className="mt-4 flex flex-col gap-3 border-t border-neutral-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-xs text-neutral-500">
-          <span className="font-semibold uppercase tracking-section text-neutral-400">Next run</span>{' '}
-          <span className="font-medium text-charcoal">{formatNextRun(job.nextRun)}</span>
-          {!job.enabled && <span className="ml-1 text-neutral-400">(disabled)</span>}
+          <span className="font-semibold text-neutral-500">Next run</span>{' '}
+          {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- computed from the client clock; element suppresses hydration warning */}
+          <span className="font-medium text-charcoal" suppressHydrationWarning>{nextRunText(nextRun, enabled)}</span>
+          {dirty && <span className="ml-1 text-neutral-400">(after save)</span>}
           {job.updatedAt && (
             <span className="ml-3 text-neutral-400">
-              Updated {formatNextRun(job.updatedAt)}
-              {job.updatedBy ? ` by ${job.updatedBy}` : ''}
+              Updated {formatSgt(job.updatedAt)}
+              {job.updatedBy ? ` by ${people.name(job.updatedBy)}` : ''}
             </span>
           )}
         </div>
-        <button
-          type="button"
+        <Button
           onClick={() => saveMutation.mutate()}
-          disabled={!dirty || saveMutation.isPending}
-          className="shrink-0 rounded-lg bg-charcoal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-charcoal/90 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={!dirty || preview === null || saveMutation.isPending}
+          loading={saveMutation.isPending}
         >
-          {saveMutation.isPending ? 'Saving…' : 'Save'}
-        </button>
+          Save
+        </Button>
       </div>
     </div>
   );
@@ -175,7 +171,7 @@ function CronJobCard({ job }: { job: CronJob }) {
  * every minute, so saved changes apply without a restart.
  */
 export default function CronSettingsSection() {
-  const { data, isLoading, isError } = useQuery<CronResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<CronResponse>({
     queryKey: ['settings', 'cron'],
     queryFn: async () => {
       const res = await fetch('/api/settings/cron');
@@ -194,10 +190,10 @@ export default function CronSettingsSection() {
       description="Background job schedules (5-field cron). Changes are picked up by the scheduler within a minute — no restart needed."
     >
       {isLoading && <p className="text-sm text-neutral-500">Loading scheduled jobs…</p>}
-      {isError && <p className="text-sm text-red-600">Failed to load scheduled jobs.</p>}
+      {isError && <ErrorBanner message="Failed to load scheduled jobs." onRetry={() => refetch()} />}
 
       {payload && !payload.tableReady && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <div className="rounded-lg border border-[var(--color-warm-border)] bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-fg)]">
           <p className="font-semibold">Settings table not migrated yet</p>
           <p className="mt-1">
             Schedules below come from environment variables / defaults and are read-only until you run{' '}

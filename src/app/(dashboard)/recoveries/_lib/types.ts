@@ -67,7 +67,7 @@ export interface BreakdownCase {
     jobType: string;
     submittedAt: string;
   } | null;
-  /** Replicated-from-planner cases carry their source job, which the expanded
-   *  row loads in full and renders as the board's job detail panel. */
+  /** Replicated-from-planner cases carry their source job, which the case
+   *  drawer loads in full and renders as the board's job detail panel. */
   sourceJob?: SourceJob | null;
 }

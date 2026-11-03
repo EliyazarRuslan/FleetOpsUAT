@@ -129,7 +129,7 @@ export default function DashboardLayout({
           </div>
           <div className="flex flex-col items-center gap-2">
             <Spinner size="sm" className="size-5" />
-            <p className="text-xs font-medium uppercase tracking-widest text-neutral-400">
+            <p className="text-xs font-medium text-neutral-400">
               Loading
             </p>
           </div>
@@ -151,8 +151,9 @@ export default function DashboardLayout({
           <div className="flex flex-1 flex-col overflow-hidden">
             <TopBar user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
             <main
-              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-ea8b74a9ced0"
-
+              // Reserve the assistant bubble's footprint at every width so pagination /
+              // export buttons at the page end stay clickable (static class: strict CSP).
+              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 csp-static-9f4716c151b2"
             >
               <AccessGuard userRoles={user.roles ?? [user.role]}>{children}</AccessGuard>
             </main>

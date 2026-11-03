@@ -8,6 +8,8 @@ export interface FleetMarkerData {
   vehicle: string | null;
   vehicleModel: string | null;
   jobNumber: string | null;
+  /** ISO time of the position fix. */
+  at: string;
   ageMin: number;
   stale: boolean;
 }
@@ -46,6 +48,7 @@ export function buildFleetMarkers(live: FleetLive[], fleetUpdatedAt: number): Fl
     vehicle: f.vehicle,
     vehicleModel: f.vehicleModel,
     jobNumber: f.jobNumber,
+    at: f.at,
     ageMin: minutesAgo(f.at, fleetUpdatedAt),
     stale: fleetUpdatedAt - new Date(f.at).getTime() > STALE_AFTER_MS,
   }));

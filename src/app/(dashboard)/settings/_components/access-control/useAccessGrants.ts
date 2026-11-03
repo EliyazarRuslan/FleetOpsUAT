@@ -1,14 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PermMatrix, PolicyMode } from './grants';
+import { withoutKeys, type StagedFlags } from '../../_lib/staging';
+import {
+  countStagedGrants,
+  overlayGrants,
+  stageGrants,
+  type PermMatrix,
+  type PolicyMode,
+  type StagedGrants,
+} from './grants';
 
 const MATRIX_KEY = ['field-permissions'];
 const NAV_KEY = ['me-nav'];
-/** Rapid grid toggles (grant-all, then a few corrections) collapse into one
- *  POST per role+module instead of one request per click. */
-const FLUSH_MS = 300;
+const EMPTY_MATRIX: PermMatrix = {};
 
 export interface GrantEntry {
   fieldName: string;
@@ -40,29 +46,71 @@ export function usePolicyMode(): { mode: PolicyMode; isLoading: boolean } {
 }
 
 export interface AccessGrants {
+  /** Saved matrix with the admin's unsaved edits laid over it. */
   matrix: PermMatrix;
   isLoading: boolean;
-  /** In-flight or queued writes — drives the "Saving…" affordance. */
+  /** Save or copy in flight. */
   isSaving: boolean;
   error: string;
   clearError: () => void;
-  /** Optimistically apply grants for one role+module and queue the POST. */
+  /** Stage grants for one role+module locally. Nothing is sent until save(). */
   setGrants: (role: string, module: string, entries: GrantEntry[]) => void;
-  /** Legacy nav_access bridge — a per-href row, written outside the batch. */
+  /** Stage the legacy nav_access bridge row for a role+href (sent on save()). */
   setNavAccess: (role: string, navHref: string, hasAccess: boolean) => void;
+  /** Number of staged field edits. */
+  stagedCount: number;
+  /** Send every staged edit. Edits that fail stay staged for a retry. */
+  save: () => Promise<void>;
+  /** Drop every staged edit. */
+  discard: () => void;
   /** Clone every grant of `source` onto `target` (server-side transaction). */
   copyFromRole: (source: string, target: string) => Promise<void>;
 }
 
+async function postGrants(groupKey: string, group: StagedFlags): Promise<void> {
+  const [role, module] = groupKey.split('::');
+  const res = await fetch('/api/settings/field-permissions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      role,
+      module,
+      fields: Object.entries(group).map(([fieldName, canEdit]) => ({ fieldName, canEdit })),
+    }),
+  });
+  if (!res.ok) throw new Error(await readError(res, 'Failed to save permission'));
+}
+
+async function postNavAccess(navKey: string, hasAccess: boolean): Promise<void> {
+  const [role, module] = navKey.split('::');
+  const res = await fetch('/api/settings/modules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role, module, hasAccess }),
+  });
+  if (!res.ok) throw new Error(await readError(res, 'Failed to update sidebar access'));
+}
+
+/** Run every write; return the keys that succeeded and the first error message. */
+async function settle(entries: [string, () => Promise<void>][]): Promise<{ ok: string[]; error: string }> {
+  const results = await Promise.allSettled(entries.map(([, run]) => run()));
+  const ok = entries.flatMap(([key], i) => (results[i].status === 'fulfilled' ? [key] : []));
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  const error = failed ? (failed.reason instanceof Error ? failed.reason.message : 'Failed to save') : '';
+  return { ok, error };
+}
+
 /**
  * The permission matrix plus every write path the Access Control screen needs.
- * Writes are optimistic against the react-query cache and debounced per
- * role+module; a failed flush surfaces the error and refetches to resync.
+ * Edits are staged locally (StagedGrants) and only sent on save(); discard()
+ * drops them. A failed save keeps the failed edits staged and shows the error.
  */
 export function useAccessGrants(): AccessGrants {
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [staged, setStaged] = useState<StagedGrants>({});
+  const [stagedNav, setStagedNav] = useState<StagedFlags>({});
 
   const { data, isLoading } = useQuery<MatrixResponse>({
     queryKey: MATRIX_KEY,
@@ -72,81 +120,36 @@ export function useAccessGrants(): AccessGrants {
       return res.json();
     },
   });
+  const saved = data?.data ?? EMPTY_MATRIX;
 
-  // Queued entries keyed `role::module`, plus the pending flush timer.
-  // Lazy init — a plain useRef(new Map()) would rebuild and discard the Map
-  // on every render.
-  const pending = useRef<Map<string, Map<string, boolean>>>(null!);
-  if (pending.current === null) pending.current = new Map();
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setGrants = useCallback((role: string, module: string, entries: GrantEntry[]) => {
+    setStaged((prev) => stageGrants(prev, `${role}::${module}`, entries, saved[role]?.[module] ?? {}));
+  }, [saved]);
 
-  const flush = useCallback(async () => {
-    timer.current = null;
-    const batches = [...pending.current.entries()];
-    pending.current.clear();
-    if (batches.length === 0) return;
+  const setNavAccess = useCallback((role: string, navHref: string, hasAccess: boolean) => {
+    setStagedNav((prev) => ({ ...prev, [`${role}::${navHref}`]: hasAccess }));
+  }, []);
 
+  const save = useCallback(async () => {
     setSaving(true);
     try {
-      // One POST per role::module batch — independent rows server-side, so
-      // they can save concurrently.
-      await Promise.all(batches.map(async ([key, entries]) => {
-        const [role, module] = key.split('::');
-        const res = await fetch('/api/settings/field-permissions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            role,
-            module,
-            fields: [...entries].map(([fieldName, canEdit]) => ({ fieldName, canEdit })),
-          }),
-        });
-        if (!res.ok) throw new Error(await readError(res, 'Failed to save permission'));
-      }));
-      setError('');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save permission');
-      // The optimistic cache is now a lie — pull the real matrix back.
-      queryClient.invalidateQueries({ queryKey: MATRIX_KEY });
+      const grants = await settle(Object.entries(staged).map(([key, group]) => [key, () => postGrants(key, group)]));
+      const nav = await settle(Object.entries(stagedNav).map(([key, value]) => [key, () => postNavAccess(key, value)]));
+      // Refetch first so saved edits never flash back to their old value.
+      await queryClient.invalidateQueries({ queryKey: MATRIX_KEY });
+      const savedGroups = new Set(grants.ok);
+      setStaged((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !savedGroups.has(k))));
+      setStagedNav((prev) => withoutKeys(prev, nav.ok));
+      setError(grants.error || nav.error);
     } finally {
       setSaving(false);
     }
-  }, [queryClient]);
+  }, [staged, stagedNav, queryClient]);
 
-  const setGrants = useCallback((role: string, module: string, entries: GrantEntry[]) => {
-    queryClient.setQueryData<MatrixResponse>(MATRIX_KEY, (prev) => {
-      if (!prev) return prev;
-      const roleGrants = prev.data[role] ?? {};
-      const moduleGrants = { ...(roleGrants[module] ?? {}) };
-      for (const entry of entries) moduleGrants[entry.fieldName] = entry.canEdit;
-      return {
-        ...prev,
-        data: { ...prev.data, [role]: { ...roleGrants, [module]: moduleGrants } },
-      };
-    });
-
-    const key = `${role}::${module}`;
-    const buffered = pending.current.get(key) ?? new Map<string, boolean>();
-    for (const entry of entries) buffered.set(entry.fieldName, entry.canEdit);
-    pending.current.set(key, buffered);
-
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { void flush(); }, FLUSH_MS);
-  }, [queryClient, flush]);
-
-  const setNavAccess = useCallback((role: string, navHref: string, hasAccess: boolean) => {
-    void (async () => {
-      try {
-        const res = await fetch('/api/settings/modules', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role, module: navHref, hasAccess }),
-        });
-        if (!res.ok) throw new Error(await readError(res, 'Failed to update sidebar access'));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to update sidebar access');
-      }
-    })();
+  const discard = useCallback(() => {
+    setStaged({});
+    setStagedNav({});
+    setError('');
   }, []);
 
   const copyFromRole = useCallback(async (source: string, target: string) => {
@@ -168,22 +171,17 @@ export function useAccessGrants(): AccessGrants {
     }
   }, [queryClient]);
 
-  // Don't lose a queued batch when the admin navigates away mid-debounce.
-  useEffect(() => () => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      void flush();
-    }
-  }, [flush]);
-
   return {
-    matrix: data?.data ?? {},
+    matrix: overlayGrants(saved, staged),
     isLoading,
     isSaving: saving,
     error,
     clearError: () => setError(''),
     setGrants,
     setNavAccess,
+    stagedCount: countStagedGrants(staged),
+    save,
+    discard,
     copyFromRole,
   };
 }

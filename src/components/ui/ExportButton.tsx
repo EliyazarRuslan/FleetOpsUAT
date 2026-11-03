@@ -1,27 +1,82 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { exportHref, exportScopeText, type ExportButtonItem } from './exportScope';
 
-export interface ExportButtonItem {
-  type: string;
-  label: string;
-}
+export type { ExportButtonItem } from './exportScope';
 
 export interface ExportButtonProps {
   items: ExportButtonItem[];
+  /** Menu trigger text (several reports only). */
   label?: string;
   /** Greys out the trigger — used when the role lacks the module's `export` action. */
   disabled?: boolean;
   /** Tooltip for the trigger, e.g. the reason it is disabled. */
   title?: string;
+  /**
+   * Rows the export would contain, when the page knows it. `0` disables the
+   * button ("Nothing to export"); omit while loading or when unknown.
+   */
+  rowCount?: number;
 }
 
-// ── Export dropdown ───────────────────────────────────────────
-// Reusable export menu — renders a button that toggles a list of download
-// links to `/api/export/{type}`. Closes on outside-click and Escape, restoring
-// focus to the trigger. Extracted verbatim from the analytics page so any
-// surface can offer report downloads with identical styling/behavior.
-export default function ExportButton({ items, label = 'Export all', disabled = false, title }: ExportButtonProps) {
+const TRIGGER_CLASS =
+  'interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 py-2 text-sm font-medium text-charcoal disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+
+function DownloadIcon() {
+  return (
+    <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+    </svg>
+  );
+}
+
+function SingleExportContent({ item }: { item: ExportButtonItem }) {
+  return (
+    <>
+      <DownloadIcon />
+      <span>Export (.xlsx)</span>
+      <span className="text-xs font-normal text-neutral-500">· {exportScopeText(item)}</span>
+    </>
+  );
+}
+
+/**
+ * One report: a single "Export (.xlsx)" download that states its scope
+ * ("All workshop jobs" / "Current filters"). Disabled with a reason when the
+ * role can't export or there are no rows.
+ */
+function SingleExport({ item, disabled, title, rowCount }: Omit<ExportButtonProps, 'items' | 'label'> & { item: ExportButtonItem }) {
+  const empty = rowCount === 0;
+  if (disabled || empty) {
+    return (
+      <button type="button" disabled title={title ?? (empty ? 'Nothing to export' : undefined)} className={TRIGGER_CLASS}>
+        <SingleExportContent item={item} />
+      </button>
+    );
+  }
+  return (
+    <a href={exportHref(item)} download title={title} className={TRIGGER_CLASS}>
+      <SingleExportContent item={item} />
+    </a>
+  );
+}
+
+/**
+ * Excel export for a list page. With one item it is a single download button
+ * (no menu); with several it is a menu of reports. Always pass `rowCount` when
+ * the page knows how many rows it shows, so an empty list can't be exported.
+ */
+export default function ExportButton(props: ExportButtonProps) {
+  const { items } = props;
+  if (items.length === 1) return <SingleExport item={items[0]} disabled={props.disabled} title={props.title} rowCount={props.rowCount} />;
+  return <ExportMenu {...props} />;
+}
+
+// Several reports: a button that toggles a list of download links to
+// `/api/export/{type}`. Closes on outside-click and Escape, restoring focus
+// to the trigger.
+function ExportMenu({ items, label = 'Export (.xlsx)', disabled = false, title, rowCount }: ExportButtonProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -39,19 +94,19 @@ export default function ExportButton({ items, label = 'Export all', disabled = f
     <div ref={ref} className="relative">
       <button ref={triggerRef} type="button" onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        disabled={disabled} title={title}
-        className="interactive inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 py-2 text-sm font-medium text-charcoal disabled:cursor-not-allowed disabled:opacity-50">
-        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" /></svg>
+        disabled={disabled || rowCount === 0} title={title ?? (rowCount === 0 ? 'Nothing to export' : undefined)}
+        className={TRIGGER_CLASS}>
+        <DownloadIcon />
         {label}
-        <svg className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+        <svg className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
       </button>
       {open && (
         <ul className="absolute right-0 top-full z-50 mt-1 w-56 rounded-lg border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
           {items.map((item) => (
             <li key={item.type}>
-              <a href={`/api/export/${item.type}`} download onClick={() => setOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 capitalize transition-colors">
-                <svg className="size-4 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+              <a href={exportHref(item)} download onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal">
+                <svg className="size-4 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                 {item.label}
               </a>
             </li>

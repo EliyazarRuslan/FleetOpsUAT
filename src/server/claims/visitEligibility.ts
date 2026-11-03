@@ -12,7 +12,8 @@ import {
   type VisitFacts,
   type VisitOutcome,
 } from '@/lib/claimEligibility';
-import { evaluateVisit, isCcrPair, loadDayVisits, type CcrIdentity } from './visitDay';
+import { hasEarlyJobSchema } from './earlyJobStore';
+import { earlyPairIndex, evaluateVisit, isCcrPair, loadDayVisits, type CcrIdentity, type DayJobRow } from './visitDay';
 
 type Pool = { request: () => sql.Request };
 
@@ -24,19 +25,24 @@ export interface VisitEligibility {
 }
 
 /**
- * The visit a claim is for: the CCR's first open visit, else (a Ready To
+ * The pair a claim is for: the CCR's first open visit, else (a Ready To
  * Return submit after Completed Job) their most recently completed one.
  */
-export function currentVisitOf(
-  pairs: readonly WorkshopScopePair[],
-  who: CcrIdentity,
-): { seq: number | null; startedAt: string | null } | null {
+function currentPairOf(pairs: readonly WorkshopScopePair[], who: CcrIdentity): WorkshopScopePair | null {
   const mine = pairs.filter((p) => isCcrPair(p, who));
   const open = mine.find((p) => !p.completed && !p.unsuccessful);
   const latestDone = mine
     .filter((p) => p.completed && p.completedAt)
     .sort((a, b) => new Date(b.completedAt as string).getTime() - new Date(a.completedAt as string).getTime())[0];
-  const pick = open ?? latestDone;
+  return open ?? latestDone ?? null;
+}
+
+/** The visit a claim is for (see currentPairOf). */
+export function currentVisitOf(
+  pairs: readonly WorkshopScopePair[],
+  who: CcrIdentity,
+): { seq: number | null; startedAt: string | null } | null {
+  const pick = currentPairOf(pairs, who);
   return pick ? { seq: pick.seq ?? null, startedAt: pick.startedAt ?? null } : null;
 }
 
@@ -49,26 +55,49 @@ function toIso(v: unknown): string | null {
   return null;
 }
 
+export interface ExplicitVisit {
+  seq: number;
+  startedAt: string | null;
+  /** The SGT day (yyyy-MM-dd) the visit counts in. */
+  dayIso: string;
+  /** Job 0 override — the tag the visit will have once a Traffic decision lands. */
+  early?: boolean;
+}
+
 /**
  * Evaluate the CCR's current visit on `jobId`. Legacy jobs without pairs use
- * the job-level Start stamp (attended_at) as the visit start.
+ * the job-level Start stamp (attended_at) as the visit start. With `visit`, that
+ * exact pair is evaluated among ITS day's visits instead (a Traffic amendment
+ * on a later day, or a CCR holding several pairs on the job).
  */
 export async function resolveVisitEligibility(
   pool: Pool,
   jobId: string,
   who: CcrIdentity,
   outcome: VisitOutcome = 'COMPLETED',
+  visit?: ExplicitVisit,
 ): Promise<VisitEligibility> {
+  if (visit) {
+    const visits = await loadDayVisits(pool, who, visit.dayIso);
+    const facts = evaluateVisit(
+      visits, { jobId, seq: visit.seq, startedAt: visit.startedAt, early: visit.early }, outcome,
+    );
+    return { facts, allowed: allowedTier(facts), reason: ineligibleReason(facts) };
+  }
+  const earlyCol = (await hasEarlyJobSchema(pool)) ? 'early_job' : 'CAST(NULL AS BIT) AS early_job';
   const job = await pool
     .request()
     .input('id', sql.NVarChar(100), jobId)
-    .query<{ workshop_scopes: string | null; attended_at: unknown }>(
-      'SELECT workshop_scopes, attended_at FROM fc_detailing_jobs WHERE id = @id',
+    .query<DayJobRow & { attended_at: unknown }>(
+      `SELECT id, workshop_scopes, attended_at, ${earlyCol}, detail_id, time_slot FROM fc_detailing_jobs WHERE id = @id`,
     );
   const row = job.recordset[0];
-  const visit = currentVisitOf(normalizeWorkshopScopes(row?.workshop_scopes ?? null), who)
-    ?? { seq: null, startedAt: toIso(row?.attended_at) };
+  const pairs = normalizeWorkshopScopes(row?.workshop_scopes ?? null);
+  const pick = currentPairOf(pairs, who);
+  const current = pick
+    ? { seq: pick.seq ?? null, startedAt: pick.startedAt ?? null, early: row ? pairs.indexOf(pick) === earlyPairIndex(pairs, row) : false }
+    : { seq: null, startedAt: toIso(row?.attended_at), early: false };
   const visits = await loadDayVisits(pool, who);
-  const facts = evaluateVisit(visits, { jobId, ...visit }, outcome);
+  const facts = evaluateVisit(visits, { jobId, ...current }, outcome);
   return { facts, allowed: allowedTier(facts), reason: ineligibleReason(facts) };
 }

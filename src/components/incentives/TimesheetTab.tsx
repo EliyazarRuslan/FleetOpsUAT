@@ -1,217 +1,137 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import Button from '@/components/ui/Button';
-import Select from '@/components/ui/Select';
+import { useState } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
+import EmptyState from '@/components/ui/EmptyState';
+import MonthPicker from '@/components/ui/MonthPicker';
+import Combobox from '@/components/ui/form/Combobox';
 import Spinner from '@/components/ui/spinner';
-import { toast } from '@/components/ui/Toast';
-import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { fmtDate, fmtMonth } from '@/lib/format/date';
+import { employeeOptions } from './employeeOptions';
 import IncentiveTable from './time-record/IncentiveTable';
 import EarningsPulse from './time-record/EarningsPulse';
-import DayEditor from './time-record/DayEditor';
-import {
-  DayDateCells,
-  DayOtReasonCell,
-  DayRemarksCell,
-  DayTimeCells,
-} from './time-record/DayRowCells';
-import { CELL, dayRowFlags } from './time-record/dayRow.helpers';
-import {
-  type ApiResponse,
-  type EmployeeRow,
-  type Timesheet,
-  type TimesheetDay,
-} from './time-record/types';
+import DayGrid from './time-record/DayGrid';
+import { dayRowId } from './time-record/dayRow.helpers';
+import { lastDayOfMonth } from './time-record/ledger.helpers';
+import type { ApiResponse, EmployeeRow, Timesheet } from './time-record/types';
 
-const DAY_COLUMNS = 10;
-
-const MONTH_LONG = [
-  'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
-  'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER',
-] as const;
-
-const SG_MONTH_FMT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit',
-});
-function currentSgMonth(): string {
-  return SG_MONTH_FMT.format(new Date());
-}
-
-function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split('-').map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
-/** "01 SEPTEMBER 2026 - 30 SEPTEMBER 2026" — the record sheet's Month/Year line. */
-function monthYearLine(month: string): string {
-  const [y, m] = month.split('-').map(Number);
-  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const name = MONTH_LONG[m - 1];
-  return `01 ${name} ${y} - ${days} ${name} ${y}`;
-}
-
-/** "1-Sep" date cell. */
-function dateCell(date: string): string {
-  const [, m, d] = date.split('-').map(Number);
-  const mon = MONTH_LONG[m - 1].slice(0, 3);
-  return `${d}-${mon.charAt(0)}${mon.slice(1).toLowerCase()}`;
-}
-
-async function fetchJson<T>(url: string): Promise<ApiResponse<T>> {
-  const res = await fetch(url);
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as ApiResponse<T>;
-    throw new Error(err.error ?? 'Request failed');
-  }
-  const body = (await res.json()) as ApiResponse<T>;
-  if (!body.success) throw new Error(body.error ?? 'Request failed');
-  return body;
-}
-
-/** Payroll template Excel for one employee-month; errors surface as a toast. */
-async function downloadTimesheetExport(mobileUserId: string, month: string, employeeName: string): Promise<void> {
-  try {
-    const res = await fetch(`/api/incentives/timesheet/export?mobileUserId=${encodeURIComponent(mobileUserId)}&from=${month}`);
-    if (!res.ok) {
-      const j = (await res.json().catch(() => ({}))) as ApiResponse<unknown>;
-      throw new Error(j.error ?? 'Export failed');
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${employeeName} OT ${month}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  } catch (e) {
-    toast.error(e instanceof Error ? e.message : 'Export failed');
-  }
-}
-
-/** Error / loading cards for the two queries behind the tab. */
-function TimesheetStatus({
-  employeesQuery,
-  timesheetQuery,
-}: {
+export interface TimesheetData {
   employeesQuery: UseQueryResult<ApiResponse<EmployeeRow[]>>;
+  employees: EmployeeRow[];
+  effectiveUserId: string;
   timesheetQuery: UseQueryResult<ApiResponse<Timesheet>>;
+  ts: Timesheet | undefined;
+}
+
+const errorText = (error: unknown, fallback: string): string => (error instanceof Error ? error.message : fallback);
+
+/** Error / loading / empty states for the two queries behind the record. */
+function TimesheetStatus({ data, month }: { data: TimesheetData; month: string }) {
+  const { employeesQuery, employees, timesheetQuery } = data;
+  if (employeesQuery.isError) {
+    return <EmptyState compact tone="error" title="Couldn't load the crew list" description={errorText(employeesQuery.error, 'Failed to load employees')} />;
+  }
+  if (employeesQuery.isSuccess && employees.length === 0) {
+    return <EmptyState title={`No crew time records for ${fmtMonth(month)}`} description="Try another month." />;
+  }
+  if (timesheetQuery.isLoading) {
+    return <div className="card flex justify-center p-10"><Spinner size="lg" /></div>;
+  }
+  if (timesheetQuery.isError) {
+    return <EmptyState compact tone="error" title="Couldn't load the time record" description={errorText(timesheetQuery.error, 'Failed to load timesheet')} />;
+  }
+  return null;
+}
+
+function TimesheetControls({
+  data,
+  month,
+  onMonthChange,
+  onEmployeeChange,
+}: {
+  data: TimesheetData;
+  month: string;
+  onMonthChange: (month: string) => void;
+  onEmployeeChange: (mobileUserId: string) => void;
 }) {
   return (
-    <>
-      {employeesQuery.isError && (
-        <div className="card p-6 text-sm text-[var(--color-danger)]">
-          {employeesQuery.error instanceof Error ? employeesQuery.error.message : 'Failed to load employees'}
-        </div>
-      )}
-      {timesheetQuery.isLoading && (
-        <div className="card flex justify-center p-10"><Spinner size="lg" /></div>
-      )}
-      {timesheetQuery.isError && (
-        <div className="card p-6 text-sm text-[var(--color-danger)]">
-          {timesheetQuery.error instanceof Error ? timesheetQuery.error.message : 'Failed to load timesheet'}
-        </div>
-      )}
-    </>
+    <div className="card flex flex-wrap items-end gap-4 p-4">
+      <div className="w-full sm:w-80">
+        <Combobox
+          id="incentives-employee"
+          label="Employee"
+          noun="employees"
+          placeholder="Search by name or code"
+          value={data.effectiveUserId}
+          onChange={(id) => {
+            if (id) onEmployeeChange(id);
+          }}
+          options={employeeOptions(data.employees)}
+          loading={data.employeesQuery.isLoading}
+          loadError={data.employeesQuery.isError}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span aria-hidden className="label-th">Month</span>
+        <MonthPicker id="incentives-month" month={month} onChange={onMonthChange} />
+      </div>
+    </div>
+  );
+}
+
+/** Record heading: whose sheet, which month, and the period it covers. */
+function RecordTitle({ ts, month }: { ts: Timesheet; month: string }) {
+  return (
+    <div className="border-b border-[var(--color-warm-border)] pb-3">
+      <h2 className="section-title">Employee monthly time record · {fmtMonth(month)}</h2>
+      <p className="mt-0.5 text-sm text-neutral-500">
+        {ts.employee.name}
+        {ts.employee.employeeCode ? ` · ${ts.employee.employeeCode}` : ''} · GBCR · {fmtDate(`${month}-01`)} – {fmtDate(lastDayOfMonth(month))}
+      </p>
+    </div>
   );
 }
 
 /**
  * Incentives — Employee Monthly Time Record (mirrors the GBCR paper form):
- * incentive-type table up top, identity header, one row per day fed by the
+ * incentive-type tables up top, identity header, one row per day fed by the
  * mobile detailing/recovery reports (Time In/Out = job start/end, OT window,
  * OT reason + job refs, No. of Detailing), remarks per day. Clicking a day
- * opens its editor — same concept as the detailing planner rows.
+ * opens its editor — same concept as the detailing planner rows. Month and
+ * person live in the URL (see incentivesLink.ts); the parent owns them.
  */
-export default function TimesheetTab() {
-  const { canDo } = useModulePermissions('incentives');
-  const canEdit = canDo('timesheet-edit');
-  const canExport = canDo('export');
-
-  const [month, setMonth] = useState(() => currentSgMonth());
-  const [mobileUserId, setMobileUserId] = useState('');
+export default function TimesheetTab({
+  data,
+  month,
+  canEdit,
+  onMonthChange,
+  onEmployeeChange,
+}: {
+  data: TimesheetData;
+  month: string;
+  canEdit: boolean;
+  onMonthChange: (month: string) => void;
+  onEmployeeChange: (mobileUserId: string) => void;
+}) {
   const [editingDate, setEditingDate] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
-
-  const employeesQuery = useQuery<ApiResponse<EmployeeRow[]>>({
-    queryKey: ['timesheet-employees', month],
-    queryFn: () => fetchJson(`/api/incentives/timesheet/employees?month=${month}`),
-  });
-  const employees = useMemo(() => employeesQuery.data?.data ?? [], [employeesQuery.data]);
-
-  const effectiveUserId =
-    mobileUserId || employees.find((e) => e.monthJobs > 0)?.mobileUserId || employees[0]?.mobileUserId || '';
-
-  const timesheetQuery = useQuery<ApiResponse<Timesheet>>({
-    queryKey: ['timesheet', effectiveUserId, month],
-    queryFn: () => fetchJson(`/api/incentives/timesheet?mobileUserId=${encodeURIComponent(effectiveUserId)}&month=${month}`),
-    enabled: !!effectiveUserId,
-  });
-  const ts = timesheetQuery.data?.data;
+  const { ts } = data;
 
   /** From a "Why this amount" evidence day: expand that day and bring it into view. */
   const openDay = (date: string) => {
     setEditingDate(date);
-    document.getElementById(dayRowId(date))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  };
-
-  const downloadExport = async () => {
-    if (!effectiveUserId) return;
-    setExporting(true);
-    await downloadTimesheetExport(effectiveUserId, month, ts?.employee.name ?? 'timesheet');
-    setExporting(false);
+    requestAnimationFrame(() => {
+      document.getElementById(dayRowId(date))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
   };
 
   return (
     <div className="space-y-4">
-      {/* Controls */}
-      <div className="card flex flex-wrap items-end gap-3 p-4">
-        <div className="block">
-          <span className="mb-1 block text-xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">Employee</span>
-          <Select
-            value={effectiveUserId}
-            onChange={(e) => setMobileUserId(e.target.value)}
-            className="min-w-[240px]"
-            aria-label="Employee"
-            options={employees.map((e) => ({
-              value: e.mobileUserId,
-              label: `${e.name}${e.monthJobs > 0 ? ` · ${e.monthJobs} job${e.monthJobs === 1 ? '' : 's'}` : ''}`,
-            }))}
-          />
-        </div>
-        <label className="block">
-          <span className="mb-1 block text-xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">Month</span>
-          <span className="flex items-center gap-1">
-            <Button variant="secondary" size="sm" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Previous month">‹</Button>
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => e.target.value && setMonth(e.target.value)}
-              className="rounded border border-[var(--color-warm-border)] bg-white px-2 py-1.5 text-sm"
-            />
-            <Button variant="secondary" size="sm" onClick={() => setMonth((m) => shiftMonth(m, 1))} aria-label="Next month">›</Button>
-          </span>
-        </label>
-        <div className="ml-auto">
-          <Button
-            onClick={downloadExport}
-            disabled={!canExport || exporting || !ts}
-            title={canExport ? 'Payroll template Excel' : 'Not permitted for your role'}
-          >
-            {exporting ? 'Preparing…' : 'Download Excel'}
-          </Button>
-        </div>
-      </div>
-
-      <TimesheetStatus employeesQuery={employeesQuery} timesheetQuery={timesheetQuery} />
-
+      <TimesheetControls data={data} month={month} onMonthChange={onMonthChange} onEmployeeChange={onEmployeeChange} />
+      <TimesheetStatus data={data} month={month} />
       {ts?.pulse && <EarningsPulse pulse={ts.pulse} />}
 
       {ts && (
-        <div className="card space-y-6 p-6">
+        <section className="card space-y-6 p-6" aria-label="Employee monthly time record">
           {/* Incentive-type tables (top block of the record sheet) — DETAILING
               jobs feed the left table, RECOVERY/BREAKDOWN jobs the right. */}
           <div className="grid gap-8 min-[1400px]:grid-cols-2">
@@ -241,122 +161,19 @@ export default function TimesheetTab() {
             />
           </div>
 
-          {/* Record title */}
-          <div className="border-y border-[var(--color-warm-border)] py-4 text-center">
-            <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)] uppercase">
-              Employee Monthly Time Record
-            </p>
-            <p className="mt-1 text-xl font-extrabold tracking-wide text-charcoal">{monthYearLine(month)}</p>
-            <p className="mt-0.5 text-xs text-neutral-500">
-              {ts.employee.name.toUpperCase()}
-              {ts.employee.employeeCode ? ` · ${ts.employee.employeeCode}` : ''} · GBCR
-            </p>
-          </div>
-
-          {/* Day grid */}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1020px] border-collapse text-sm">
-              <thead>
-                <tr className="bg-charcoal text-2xs font-semibold tracking-[var(--tracking-label)] text-white uppercase">
-                  <th className="rounded-tl-lg px-3 py-2 text-left" colSpan={2}>Date / Day</th>
-                  <th className="w-20 px-2 py-2">Time In</th>
-                  <th className="w-20 px-2 py-2">Time Out</th>
-                  <th className="w-24 px-2 py-2 text-[var(--color-primary-on-dark)]">OT Time In</th>
-                  <th className="w-24 px-2 py-2 text-[var(--color-primary-on-dark)]">OT Time Out</th>
-                  <th className="px-2 py-2 text-left">Reason for OT / Job Number</th>
-                  <th className="w-28 px-2 py-2">No. of Detailing</th>
-                  <th className="w-28 px-2 py-2">No. of Recovery</th>
-                  <th className="rounded-tr-lg px-2 py-2 text-left">Remarks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ts.days.map((d) => (
-                  <DayRow
-                    key={d.date}
-                    day={d}
-                    editing={editingDate === d.date}
-                    canEdit={canEdit}
-                    email={ts.employee.email}
-                    mobileUserId={ts.employee.mobileUserId}
-                    onToggle={() => setEditingDate(editingDate === d.date ? null : d.date)}
-                    onClose={() => setEditingDate(null)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-        </div>
+          <RecordTitle ts={ts} month={month} />
+          <DayGrid ts={ts} editingDate={editingDate} canEdit={canEdit} onEditingChange={setEditingDate} />
+        </section>
       )}
 
       <p className="text-xs text-neutral-500">
-        Time In/Out, OT window, OT reason, job numbers, No. of Detailing and No. of Recovery flow
+        Time in/out, OT window, OT reason, job numbers, No. of detailing and No. of recovery flow
         from the mobile detailing + recovery reports. Click a day for its receipt — every job
         report, the $10 Daily WD / $20 Saturday line (earned when the CCE assigned a job that day)
         and the Breakdown Roster duty line — and deduct from a specific line with a reason. The
-        crown chip marks roster duty; AUTO amounts in the tables are net of deductions and explain
+        crown chip marks roster duty; Auto amounts in the tables are net of deductions and explain
         themselves on click.
       </p>
     </div>
-  );
-}
-
-/* ── Day row ─────────────────────────────────────────────────────────────── */
-
-const dayRowId = (date: string): string => `ts-day-${date}`;
-
-function DayRow({
-  day: d,
-  editing,
-  canEdit,
-  email,
-  mobileUserId,
-  onToggle,
-  onClose,
-}: {
-  day: TimesheetDay;
-  editing: boolean;
-  canEdit: boolean;
-  email: string;
-  mobileUserId: string;
-  onToggle: () => void;
-  onClose: () => void;
-}) {
-  const { isSunday, worked, hasOt, remarks, detailingCount, recoveryCount, rowBg } = dayRowFlags(d);
-
-  return (
-    <>
-      <tr
-        id={dayRowId(d.date)}
-        onClick={onToggle}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggle();
-          }
-        }}
-        tabIndex={0}
-        aria-expanded={editing}
-        className={['interactive cursor-pointer hover:bg-[var(--color-primary)]/5', rowBg].join(' ')}
-        title={d.publicHoliday ?? undefined}
-      >
-        <DayDateCells d={d} isSunday={isSunday} dateLabel={dateCell(d.date)} />
-        <DayTimeCells d={d} worked={worked} hasOt={hasOt} />
-        <DayOtReasonCell d={d} />
-        <td className={`${CELL} font-semibold text-charcoal`}>{detailingCount > 0 ? detailingCount : ''}</td>
-        <td className={`${CELL} font-semibold text-charcoal`}>{recoveryCount > 0 ? recoveryCount : ''}</td>
-        <DayRemarksCell d={d} remarks={remarks} />
-      </tr>
-      {editing && (
-        <DayEditor
-          email={email}
-          mobileUserId={mobileUserId}
-          day={d}
-          colSpan={DAY_COLUMNS}
-          canEdit={canEdit}
-          onClose={onClose}
-        />
-      )}
-    </>
   );
 }

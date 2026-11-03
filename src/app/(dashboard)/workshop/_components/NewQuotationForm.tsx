@@ -3,12 +3,16 @@
 import { useState, useRef, useId } from 'react';
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/textarea';
+import Select from '@/components/ui/Select';
 import {
   GST_RATE,
   draftInputCls,
   fmtMoney,
   lineTotal,
+  BLANK_ITEM,
   lineTotalCents,
+  isBlankItem,
+  quotationLinesHint,
   type Approver,
   type DraftItem,
 } from './quotationPanelShared';
@@ -24,6 +28,8 @@ export interface NewQuotationFormProps {
   error: string | null;
   approvers: Approver[];
   canSubmit: boolean;
+  /** Reports whether anything has been typed, so the container can guard closing. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /** Raise a new quotation: dynamic line items + 9% GST preview + optional approver. */
@@ -34,25 +40,26 @@ export default function NewQuotationForm({
   error,
   approvers,
   canSubmit,
+  onDirtyChange,
 }: NewQuotationFormProps) {
   const nextKey = useRef(1);
   const [items, setItems] = useState<DraftItem[]>([
-    { key: 0, description: '', quantity: '1', unitPrice: '' },
+    { key: 0, ...BLANK_ITEM },
   ]);
   const [notes, setNotes] = useState('');
   const [approverId, setApproverId] = useState('');
   const notesId = useId();
   const approverSelectId = useId();
 
+  const report = (nextItems: DraftItem[], nextNotes: string, nextApprover: string) =>
+    onDirtyChange?.(nextItems.some((it) => !isBlankItem(it)) || nextItems.length > 1 || Boolean(nextNotes.trim() || nextApprover));
+  const replaceItems = (next: DraftItem[]) => { setItems(next); report(next, notes, approverId); };
   const setItem = (key: number, patch: Partial<DraftItem>) =>
-    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
-  const addItem = () => {
-    // Key minted OUTSIDE the updater — updaters must stay pure (StrictMode
-    // double-invokes them; a ref increment inside would skip keys).
-    const key = nextKey.current++;
-    setItems((prev) => [...prev, { key, description: '', quantity: '1', unitPrice: '' }]);
-  };
-  const removeItem = (key: number) => setItems((prev) => prev.filter((it) => it.key !== key));
+    replaceItems(items.map((it) => (it.key === key ? { ...it, ...patch } : it)));
+  const addItem = () => replaceItems([...items, { key: nextKey.current++, ...BLANK_ITEM }]);
+  const removeItem = (key: number) => replaceItems(items.filter((it) => it.key !== key));
+  const changeNotes = (v: string) => { setNotes(v); report(items, v, approverId); };
+  const changeApprover = (v: string) => { setApproverId(v); report(items, notes, v); };
 
   const subtotalCents = items.reduce((sum, it) => sum + lineTotalCents(it), 0);
   const gstCents = Math.round(subtotalCents * GST_RATE);
@@ -60,9 +67,8 @@ export default function NewQuotationForm({
   const gst = gstCents / 100;
   const total = (subtotalCents + gstCents) / 100;
 
-  const valid = items.every(
-    (it) => it.description.trim() && (parseFloat(it.quantity) || 0) > 0 && (parseFloat(it.unitPrice) || 0) > 0,
-  );
+  const hint = quotationLinesHint(items);
+  const hintId = useId();
 
   return (
     <form
@@ -81,15 +87,15 @@ export default function NewQuotationForm({
       }}
       className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-4 space-y-3"
     >
-      <h4 className="text-sm font-semibold text-charcoal">New Quotation</h4>
+      <h4 className="text-sm font-semibold text-charcoal">New quotation</h4>
 
       {/* Line items */}
       <div className="space-y-2">
         <div className="hidden sm:grid grid-cols-[1fr_4.5rem_6rem_6rem_2rem] gap-2">
           <span className="label-th">Description</span>
           <span className="label-th">Qty</span>
-          <span className="label-th">Unit Price</span>
-          <span className="label-th text-right">Line Total</span>
+          <span className="label-th">Unit price</span>
+          <span className="label-th text-right">Line total</span>
           <span />
         </div>
         {items.map((it, idx) => (
@@ -139,7 +145,7 @@ export default function NewQuotationForm({
           </div>
         ))}
         <Button type="button" variant="outline" size="sm" onClick={addItem}>
-          + Add Item
+          + Add item
         </Button>
       </div>
 
@@ -157,42 +163,38 @@ export default function NewQuotationForm({
         label="Notes"
         rows={2}
         value={notes}
-        onChange={(e) => setNotes(e.target.value)}
+        onChange={(e) => changeNotes(e.target.value)}
         placeholder="Optional remarks..."
       />
 
       {approvers.length > 0 && (
-        <div>
-          <label htmlFor={approverSelectId} className="label-th block mb-1">Assign approver</label>
-          <select
-            id={approverSelectId}
-            value={approverId}
-            onChange={(e) => setApproverId(e.target.value)}
-            className="h-9 w-full max-w-72 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs focus-visible:border-charcoal focus-visible:outline-none"
-          >
-            <option value="">Any approver</option>
-            {approvers.map((a) => (
-              <option key={a.userId} value={a.userId}>{a.name}</option>
-            ))}
-          </select>
-        </div>
+        <Select
+          id={approverSelectId}
+          label="Assign approver"
+          value={approverId}
+          onChange={(e) => changeApprover(e.target.value)}
+          options={[{ label: 'Any approver', value: '' }, ...approvers.map((a) => ({ label: a.name, value: String(a.userId) }))]}
+          className="max-w-72"
+        />
       )}
 
-      <div className="flex gap-2">
+      {hint && <p id={hintId} className="text-xs text-neutral-500" aria-live="polite">{hint}</p>}
+      <div className="flex items-center justify-between gap-2">
+        <Button type="button" variant="command" size="sm" onClick={onCancel} disabled={isPending}>
+          Cancel
+        </Button>
         <Button
           type="submit"
           size="sm"
           loading={isPending}
-          disabled={!valid || isPending || !canSubmit}
+          disabled={Boolean(hint) || isPending || !canSubmit}
           title={canSubmit ? undefined : 'Not permitted for your role'}
+          aria-describedby={hint ? hintId : undefined}
         >
-          Submit Quotation
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isPending}>
-          Cancel
+          Submit quotation
         </Button>
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
     </form>
   );
 }

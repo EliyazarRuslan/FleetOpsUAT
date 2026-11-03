@@ -1,5 +1,5 @@
 /** Build the combined page URL so tab switches and the universal search share one address. */
-import { POOL_STATUS_OPTIONS } from '@/components/replacements/poolStatus';
+import { POOL_STATUS_OPTIONS } from '@/components/vehicle-availability/statusVocabulary';
 
 export function resolvePoolStatus(raw: string | null): string {
   return POOL_STATUS_OPTIONS.find(option => option === raw) ?? '';

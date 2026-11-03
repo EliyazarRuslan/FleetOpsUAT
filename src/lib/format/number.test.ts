@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { fmtCount, fmtInt, fmtMoney, plural } from './number';
+
+describe('plural', () => {
+  it('uses the singular for exactly one', () => {
+    expect(plural(1, 'vehicle')).toBe('vehicle');
+    expect(plural(0, 'vehicle')).toBe('vehicles');
+    expect(plural(2, 'vehicle')).toBe('vehicles');
+  });
+  it('takes an explicit plural form', () => {
+    expect(plural(3, 'entry', 'entries')).toBe('entries');
+    expect(plural(1, 'entry', 'entries')).toBe('entry');
+  });
+});
+
+describe('fmtInt', () => {
+  it('adds thousands separators and rounds', () => {
+    expect(fmtInt(1234567)).toBe('1,234,567');
+    expect(fmtInt(999)).toBe('999');
+    expect(fmtInt(12.6)).toBe('13');
+    expect(fmtInt(-4500)).toBe('-4,500');
+  });
+  it('accepts numeric strings and falls back on junk', () => {
+    expect(fmtInt('2500')).toBe('2,500');
+    expect(fmtInt(null)).toBe('—');
+    expect(fmtInt('abc', '')).toBe('');
+  });
+});
+
+describe('fmtCount', () => {
+  it('joins the formatted number with the right noun', () => {
+    expect(fmtCount(1, 'vehicle')).toBe('1 vehicle');
+    expect(fmtCount(0, 'job')).toBe('0 jobs');
+    expect(fmtCount(1500, 'entry', 'entries')).toBe('1,500 entries');
+  });
+});
+
+describe('fmtMoney', () => {
+  it('renders dollars with separators and two decimals', () => {
+    expect(fmtMoney(1234.5)).toBe('$1,234.50');
+    expect(fmtMoney(0)).toBe('$0.00');
+    expect(fmtMoney('40')).toBe('$40.00');
+  });
+  it('puts the sign before the symbol', () => {
+    expect(fmtMoney(-250.25)).toBe('-$250.25');
+  });
+  it('falls back for missing amounts', () => {
+    expect(fmtMoney(null)).toBe('—');
+    expect(fmtMoney(undefined, '-')).toBe('-');
+    expect(fmtMoney('n/a')).toBe('—');
+  });
+});

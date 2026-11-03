@@ -2,12 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/ui/StatusBadge';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { toast } from '@/components/ui/Toast';
+import { tablistKeyDown } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { ErrorBanner } from './skeletons';
 
@@ -45,6 +48,24 @@ interface VendorForm {
 const EMPTY_FORM: VendorForm = {
   name: '', contactPerson: '', phone: '', email: '', address: '', services: '', active: true,
 };
+
+function vendorToForm(v: Vendor): VendorForm {
+  return {
+    name: v.name,
+    contactPerson: v.contactPerson ?? '',
+    phone: v.phone ?? '',
+    email: v.email ?? '',
+    address: v.address ?? '',
+    services: v.services ?? '',
+    active: v.active,
+  };
+}
+
+/** Unsaved input: the form differs from what it opened with. */
+function vendorFormChanged(form: VendorForm, editing: Vendor | null): boolean {
+  const base = editing ? vendorToForm(editing) : EMPTY_FORM;
+  return (Object.keys(base) as (keyof VendorForm)[]).some((k) => form[k] !== base[k]);
+}
 
 /** Unified vendor master data (Module H) — Workshop / Tow / Wash / Onsite. */
 export default function VendorsSection() {
@@ -129,15 +150,7 @@ export default function VendorsSection() {
   };
   const openEdit = (v: Vendor) => {
     setEditing(v);
-    setForm({
-      name: v.name,
-      contactPerson: v.contactPerson ?? '',
-      phone: v.phone ?? '',
-      email: v.email ?? '',
-      address: v.address ?? '',
-      services: v.services ?? '',
-      active: v.active,
-    });
+    setForm(vendorToForm(v));
     setShowForm(true);
   };
 
@@ -148,14 +161,21 @@ export default function VendorsSection() {
       description="Workshop, tow, wash, and onsite vendor master records used across recovery, workshop, and wash workflows."
       actions={<Button onClick={openAdd}>Add vendor</Button>}
       toolbar={
-        <div className="flex gap-1.5">
+        <div role="tablist" aria-label="Vendor type" className="flex gap-1.5">
           {TYPE_TABS.map((t) => (
             <button
               key={t.value}
               type="button"
+              role="tab"
+              id={`vendor-tab-${t.value}`}
+              aria-selected={activeType === t.value}
+              aria-controls="vendor-tabpanel"
+              tabIndex={activeType === t.value ? 0 : -1}
+              data-tab-id={t.value}
+              onKeyDown={tablistKeyDown(TYPE_TABS.map((x) => x.value), activeType, setActiveType)}
               onClick={() => setActiveType(t.value)}
               className={cn(
-                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
                 activeType === t.value
                   ? 'border-charcoal bg-charcoal text-white'
                   : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50',
@@ -170,7 +190,7 @@ export default function VendorsSection() {
       {isError ? (
         <ErrorBanner message={(error as Error)?.message ?? 'Failed to load vendors'} onRetry={refetch} />
       ) : (
-        <div className="card overflow-hidden p-0">
+        <div id="vendor-tabpanel" role="tabpanel" aria-labelledby={`vendor-tab-${activeType}`} className="card overflow-hidden p-0">
           {/* crm-list-table paints the gold list-page thead band (globals.css) */}
           <div className="crm-list-table overflow-x-auto">
             <table className="w-full border-collapse text-sm">
@@ -223,20 +243,20 @@ export default function VendorsSection() {
       )}
 
       {/* Add / edit form */}
-      <Dialog
-        isOpen={showForm}
+      <Modal
+        open={showForm}
         onClose={() => setShowForm(false)}
         size="md"
-        ariaLabel={editing ? 'Edit vendor' : 'Add vendor'}
-        blockBackdropClose
-        header={<h2 className="text-base font-semibold text-charcoal">{editing ? 'Edit vendor' : `Add ${activeType.toLowerCase()} vendor`}</h2>}
+        title={editing ? 'Edit vendor' : `Add ${activeType.toLowerCase()} vendor`}
+        description={editing?.name}
+        dirty={!saveMutation.isPending && vendorFormChanged(form, editing)}
         footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button onClick={() => saveMutation.mutate()} disabled={!form.name.trim() || saveMutation.isPending}>
-              {saveMutation.isPending ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
+          <ModalFooter
+            primaryLabel={editing ? 'Save changes' : 'Add vendor'}
+            onPrimary={() => saveMutation.mutate()}
+            loading={saveMutation.isPending}
+            disabled={!form.name.trim()}
+          />
         }
       >
         <div className="grid gap-3 sm:grid-cols-2">
@@ -267,26 +287,19 @@ export default function VendorsSection() {
             Active
           </label>
         </div>
-      </Dialog>
+      </Modal>
 
       {/* Delete confirm */}
-      <Dialog
-        isOpen={!!confirmRemove}
+      <ConfirmDialog
+        open={!!confirmRemove}
         onClose={() => setConfirmRemove(null)}
-        size="sm"
-        ariaLabel="Delete vendor"
-        header={<h2 className="text-base font-semibold text-charcoal">Delete vendor</h2>}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setConfirmRemove(null)}>Cancel</Button>
-            <Button variant="danger" onClick={() => confirmRemove && removeMutation.mutate(confirmRemove.id)} disabled={removeMutation.isPending}>
-              {removeMutation.isPending ? 'Deleting…' : 'Delete'}
-            </Button>
-          </div>
-        }
-      >
-        <p className="text-sm text-neutral-600">Delete <strong>{confirmRemove?.name}</strong>? This cannot be undone.</p>
-      </Dialog>
+        onConfirm={() => confirmRemove && removeMutation.mutate(confirmRemove.id)}
+        variant="danger"
+        title={`Delete vendor · ${confirmRemove?.name ?? ''}`}
+        description="Removes it from every vendor picker. This cannot be undone."
+        confirmLabel="Delete vendor"
+        loading={removeMutation.isPending}
+      />
     </SettingsSection>
   );
 }

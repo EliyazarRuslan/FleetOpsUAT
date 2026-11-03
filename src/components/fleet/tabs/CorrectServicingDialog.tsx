@@ -1,7 +1,9 @@
 'use client';
 
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import { modalTitle } from '@/components/ui/dialogClose';
+import FieldLabel from '@/components/ui/form/FieldLabel';
 import { todaySg } from '@/lib/sgTime';
 import {
   MAX_REASON, MIN_REASON, odometerLine, useCorrectServicing, type ServicingVehicle,
@@ -16,7 +18,7 @@ function FigureInputs({ mileage, setMileage, date, setDate }: {
     <div className="grid grid-cols-2 gap-3">
       <label className="flex flex-col gap-1.5">
         <span className="label-th">Mileage (km)</span>
-        <input aria-label="Last servicing mileage" value={mileage} inputMode="numeric" onChange={(e) => setMileage(e.target.value)} className={`${INPUT} font-mono tabular-nums`} />
+        <input aria-label="Last servicing mileage" value={mileage} inputMode="numeric" onChange={(e) => setMileage(e.target.value)} className={`${INPUT} tabular-nums`} />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="label-th">Date</span>
@@ -29,9 +31,10 @@ function FigureInputs({ mileage, setMileage, date, setDate }: {
 function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: string; setReason: (v: string) => void }) {
   const short = trimmed.length < MIN_REASON;
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="label-th">Reason for correction <span className="text-red-500">*</span></span>
+    <div className="flex flex-col gap-1.5">
+      <FieldLabel label="Reason for correction" required htmlFor="correct-servicing-reason" />
       <textarea
+        id="correct-servicing-reason"
         aria-label="Reason for correction"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
@@ -40,10 +43,10 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
         placeholder="e.g. Workshop invoice shows 116,000 km on 20 Sep — sheet carried the wrong figure."
         className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm"
       />
-      <span className={`text-right text-2xs tabular-nums ${short ? 'text-neutral-400' : 'text-neutral-500'}`}>
+      <span className={`text-right text-xs tabular-nums ${short ? 'text-neutral-400' : 'text-neutral-500'}`}>
         {short ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
       </span>
-    </label>
+    </div>
   );
 }
 
@@ -68,35 +71,27 @@ export default function CorrectServicingDialog({ vehicle, isOpen, onClose }: {
   onClose: () => void;
 }) {
   const f = useCorrectServicing(vehicle, isOpen, onClose);
+  const footer = f.conflict
+    ? <ModalFooter primaryLabel="Confirm anyway" primaryVariant="warning" loading={f.saving} onPrimary={() => f.submit(true)} />
+    : <ModalFooter primaryLabel="Save correction" loading={f.saving} disabled={f.saveDisabled} onPrimary={() => f.submit(false)} />;
 
   return (
-    <Dialog
-      isOpen={isOpen}
+    <Modal
+      open={isOpen}
       onClose={onClose}
-      variant="modal"
       size="sm"
-      blockBackdropClose={f.trimmed.length > 0}
-      header={
-        <div className="min-w-0">
-          <p className="text-[length:var(--text-3xs)] font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-neutral-400">Correct last servicing</p>
-          <h2 className="truncate text-base font-semibold text-neutral-900">{vehicle.vehicleNumber}</h2>
-        </div>
-      }
+      title={modalTitle('Correct last servicing', vehicle.vehicleNumber)}
+      dirty={f.trimmed.length > 0 && !f.saving}
+      footer={footer}
     >
-      <div className="space-y-4 px-6 py-5">
+      <div className="space-y-4">
         <FigureInputs mileage={f.mileage} setMileage={f.setMileage} date={f.date} setDate={f.setDate} />
         <p className="text-xs text-neutral-500">{odometerLine(f.hint)}</p>
         {f.fieldError && <p role="alert" className="text-xs text-[var(--color-danger)]">{f.fieldError}</p>}
         <ReasonField reason={f.reason} trimmed={f.trimmed} setReason={f.setReason} />
         {f.conflict && <ConflictNotice message={f.conflict} />}
         {f.error && <p role="alert" className="text-sm text-[var(--color-danger)]">{f.error}</p>}
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4">
-          <Button variant="outline" onClick={onClose} disabled={f.saving}>Cancel</Button>
-          {f.conflict
-            ? <Button variant="warning" loading={f.saving} onClick={() => f.submit(true)} aria-label="Confirm anyway">Confirm anyway</Button>
-            : <Button loading={f.saving} disabled={f.saveDisabled} onClick={() => f.submit(false)} aria-label="Save correction">Save</Button>}
-        </div>
       </div>
-    </Dialog>
+    </Modal>
   );
 }

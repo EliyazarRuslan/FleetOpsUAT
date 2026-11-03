@@ -2,16 +2,17 @@
 
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import Select from '@/components/ui/Select';
+import Textarea from '@/components/ui/textarea';
+import { modalTitle } from '@/components/ui/dialogClose';
 import { toast } from '@/components/ui/Toast';
 import type { ClaimReport } from '@/lib/claims/claimCardTypes';
 
 const MIN_REASON = 10;
 const MAX_REASON = 500;
 const MAX_DETAILS = 20;
-const DETAIL_OPTIONS = Array.from({ length: MAX_DETAILS }, (_, i) => i + 1);
-
 const plural = (n: number) => `${n} detail${n === 1 ? '' : 's'}`;
 const visitLabel = (seq: number | null) => (seq == null ? '' : ` -${String(seq).padStart(2, '0')}`);
 
@@ -63,6 +64,10 @@ export default function AmendClaimDialog({
   const [saving, setSaving] = useState(false);
 
   const trimmed = reason.trim();
+  const detailOptions = Array.from({ length: MAX_DETAILS }, (_, i) => ({
+    value: String(i + 1),
+    label: i + 1 === current ? `${i + 1} (current)` : String(i + 1),
+  }));
   const canSave = !saving && count !== current && trimmed.length >= MIN_REASON && trimmed.length <= MAX_REASON;
 
   const handleSave = async () => {
@@ -92,59 +97,51 @@ export default function AmendClaimDialog({
     }
   };
 
+  const title = `${modalTitle('Amend claim', jobLabel ?? jobId)}${visitLabel(report?.visitSeq ?? null)}`;
   return (
-    <Dialog
-      isOpen={report != null}
-      onClose={onClose}
-      variant="modal"
+    <Modal
+      open={report != null}
+      onClose={saving ? () => {} : onClose}
       size="sm"
-      blockBackdropClose={trimmed.length > 0}
-      header={
-        <div className="min-w-0">
-          <p className="text-[length:var(--text-3xs)] font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-neutral-400">Amend claim</p>
-          <h2 className="truncate text-base font-semibold text-neutral-900">
-            {`${jobLabel ?? jobId}${visitLabel(report?.visitSeq ?? null)} · ${plural(current)}`}
-          </h2>
-        </div>
+      title={title}
+      description={`Filed: ${plural(current)}`}
+      dirty={trimmed.length > 0 || count !== current}
+      footer={
+        <ModalFooter
+          primaryLabel="Save"
+          onPrimary={handleSave}
+          loading={saving}
+          disabled={!canSave}
+          primaryTitle={canSave ? undefined : 'Change the count and give a reason first'}
+          hint={error ? <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p> : undefined}
+        />
       }
     >
-      <div className="space-y-4 px-6 py-5">
-        <label className="flex flex-col gap-1.5">
-          <span className="label-th">No. of Detail</span>
-          <select
-            aria-label="No. of Detail"
-            value={count}
-            onChange={(e) => setCount(Number(e.target.value))}
-            className="h-9 w-32 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm tabular-nums"
-          >
-            {DETAIL_OPTIONS.map((n) => (
-              <option key={n} value={n}>{n}{n === current ? ' (current)' : ''}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="label-th">Reason for change <span className="text-red-500">*</span></span>
-          <textarea
-            aria-label="Reason for change"
+      <div className="space-y-4">
+        <Select
+          id="amend-claim-count"
+          label="No. of Detail"
+          value={String(count)}
+          onChange={(e) => setCount(Number(e.target.value))}
+          options={detailOptions}
+          className="w-40"
+        />
+        <div className="flex flex-col gap-1">
+          <Textarea
+            id="amend-claim-reason"
+            label="Reason for change"
+            required
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={4}
             maxLength={MAX_REASON}
             placeholder="e.g. Customer added a second car on site — confirmed with CCR."
-            className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm"
           />
-          <span className={`text-right text-2xs tabular-nums ${trimmed.length < MIN_REASON ? 'text-neutral-400' : 'text-neutral-500'}`}>
+          <span className={`text-right text-xs tabular-nums ${trimmed.length < MIN_REASON ? 'text-neutral-400' : 'text-neutral-500'}`}>
             {trimmed.length < MIN_REASON ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
           </span>
-        </label>
-        {error && <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p>}
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4">
-          <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button loading={saving} disabled={!canSave} onClick={handleSave} aria-label="Save amendment">
-            Save
-          </Button>
         </div>
       </div>
-    </Dialog>
+    </Modal>
   );
 }

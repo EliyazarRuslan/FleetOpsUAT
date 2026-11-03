@@ -2,7 +2,10 @@
 
 import { useMemo } from 'react';
 import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
+import { TH } from '@/components/ui/table';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { fmtCount, fmtInt } from '@/lib/format/number';
 import { cn } from '@/lib/utils';
 
 /* ----------------------------------------------------------------------------
@@ -52,6 +55,43 @@ function formatCell(value: unknown): string {
   return String(value);
 }
 
+interface MappingRowProps {
+  header: string;
+  target: string;
+  options: { value: string; label: string }[];
+  disabled: boolean;
+  onChange: (header: string, target: string) => void;
+}
+
+/** One Excel header → fleet field choice. */
+function MappingRow({ header, target, options, disabled, onChange }: MappingRowProps) {
+  const selectId = `map-${header}`;
+  const isRequiredMatch = target === REQUIRED_KEY;
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <label htmlFor={selectId} className="truncate text-sm font-medium text-charcoal">
+          {header}
+        </label>
+      </div>
+      <svg className="hidden size-4 shrink-0 text-neutral-300 sm:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+      </svg>
+      <div className="flex flex-1 items-center gap-2">
+        <Select
+          id={selectId}
+          value={target}
+          options={options}
+          disabled={disabled}
+          onChange={(e) => onChange(header, e.target.value)}
+          className={cn('w-full', isRequiredMatch && '[&_button]:border-[var(--color-primary)]')}
+        />
+        {isRequiredMatch && <StatusBadge tone="info" size="sm">Key</StatusBadge>}
+      </div>
+    </div>
+  );
+}
+
 export default function FleetMappingPanel({
   fileName,
   preview,
@@ -74,6 +114,14 @@ export default function FleetMappingPanel({
     return map;
   }, [preview]);
 
+  const targetOptions = useMemo(
+    () => [
+      { value: IGNORE, label: '— Ignore —' },
+      ...preview.targetFields.map((f) => ({ value: f.key, label: f.required ? `${f.label} (required)` : f.label })),
+    ],
+    [preview],
+  );
+
   // Headers that resolve to a real (non-ignored) target, preserving order.
   const mappedHeaders = useMemo(
     () => preview.headers.filter((h) => mapping[h] && mapping[h] !== IGNORE),
@@ -83,14 +131,14 @@ export default function FleetMappingPanel({
   return (
     <div className="space-y-4">
       {/* Summary line */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[#FDFBF8] px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3 text-sm">
         <span className="font-semibold text-charcoal">{fileName}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
-        <span className="text-neutral-600">{preview.totalRows.toLocaleString('en-SG')} rows</span>
+        <span className="text-neutral-600">{fmtCount(preview.totalRows, 'row')}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
-        <span className="text-emerald-700">{preview.newCount.toLocaleString('en-SG')} new</span>
+        <span className="text-emerald-700">{fmtInt(preview.newCount)} new</span>
         <span className="text-neutral-400" aria-hidden>·</span>
-        <span className="text-sky-700">{preview.updateCount.toLocaleString('en-SG')} will update</span>
+        <span className="text-sky-700">{fmtInt(preview.updateCount)} will update</span>
       </div>
 
       {/* Required-field guard */}
@@ -109,49 +157,19 @@ export default function FleetMappingPanel({
       {/* Mapping table — the centerpiece */}
       <div className="card overflow-hidden p-0">
         <div className="border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-neutral-500">Column mapping</p>
+          <p className="text-sm font-semibold text-neutral-700">Column mapping</p>
         </div>
         <div className="divide-y divide-neutral-100">
-          {preview.headers.map((header) => {
-            const target = mapping[header] ?? IGNORE;
-            const selectId = `map-${header}`;
-            const isRequiredMatch = target === REQUIRED_KEY;
-            return (
-              <div key={header} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <label htmlFor={selectId} className="truncate text-sm font-medium text-charcoal">
-                    {header}
-                  </label>
-                </div>
-                <svg className="hidden size-4 shrink-0 text-neutral-300 sm:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-                <div className="flex flex-1 items-center gap-2">
-                  <select
-                    id={selectId}
-                    value={target}
-                    onChange={(e) => onHeaderTargetChange(header, e.target.value)}
-                    disabled={committing}
-                    className={cn(
-                      'h-9 w-full rounded-lg border bg-white px-3 text-sm text-charcoal',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
-                      'disabled:opacity-50',
-                      isRequiredMatch ? 'border-[var(--color-primary)]' : 'border-neutral-200',
-                    )}
-                  >
-                    <option value={IGNORE}>— Ignore —</option>
-                    {preview.targetFields.map((f) => (
-                      <option key={f.key} value={f.key}>
-                        {f.label}
-                        {f.required ? ' (required)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                  {isRequiredMatch && <StatusBadge tone="info" size="sm">Key</StatusBadge>}
-                </div>
-              </div>
-            );
-          })}
+          {preview.headers.map((header) => (
+            <MappingRow
+              key={header}
+              header={header}
+              target={mapping[header] ?? IGNORE}
+              options={targetOptions}
+              disabled={committing}
+              onChange={onHeaderTargetChange}
+            />
+          ))}
         </div>
       </div>
 
@@ -159,8 +177,8 @@ export default function FleetMappingPanel({
       {mappedHeaders.length > 0 && (
         <div className="card overflow-hidden p-0">
           <div className="border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-neutral-500">
-              Preview · first {Math.min(preview.sampleRows.length, PREVIEW_ROW_LIMIT)} rows
+            <p className="text-sm font-semibold text-neutral-700">
+              Preview · first {fmtCount(Math.min(preview.sampleRows.length, PREVIEW_ROW_LIMIT), 'row')}
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -170,7 +188,7 @@ export default function FleetMappingPanel({
                   {mappedHeaders.map((header) => {
                     const field = fieldByKey.get(mapping[header]);
                     return (
-                      <th key={header} className="whitespace-nowrap px-4 py-2 text-xs font-semibold text-charcoal">
+                      <th key={header} className={TH}>
                         {field?.label ?? mapping[header]}
                         {field?.required && <span className="ml-1 text-amber-600">*</span>}
                         <span className="ml-1.5 font-normal text-neutral-400">({header})</span>
@@ -205,7 +223,7 @@ export default function FleetMappingPanel({
           loading={committing}
           disabled={!vehicleNoMapped || committing}
         >
-          {committing ? 'Importing…' : `Import ${preview.totalRows.toLocaleString('en-SG')} rows`}
+          {committing ? 'Importing…' : `Import ${fmtCount(preview.totalRows, 'row')}`}
         </Button>
         <Button type="button" variant="command" onClick={onBack} disabled={committing}>
           Back

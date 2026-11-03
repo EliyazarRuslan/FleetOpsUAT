@@ -57,7 +57,6 @@ function NoAccessPanel() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="label-eyebrow">Restricted</span>
           <h1 className="text-2xl font-bold text-charcoal">No access to this module</h1>
           <p className="text-sm leading-relaxed text-neutral-500">
             Your account isn&apos;t granted this part of FleetOps. If you need it for your work,
@@ -67,7 +66,7 @@ function NoAccessPanel() {
 
         <Link
           href="/command-center"
-          className="interactive rounded-xl bg-charcoal px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800"
+          className="interactive rounded-xl bg-charcoal px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
         >
           Back to Command Center
         </Link>

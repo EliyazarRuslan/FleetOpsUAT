@@ -4,17 +4,17 @@ import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import VoucherRow from '@/components/mobile/VoucherRow';
-import MobileFilterChip from '@/components/mobile/MobileFilterChip';
+import Link from 'next/link';
+import SegmentedTabs from '@/components/mobile/kit/SegmentedTabs';
+import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
+import Select from '@/components/ui/Select';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
-import StatTile from '@/components/mobile/StatTile';
-import Spinner from '@/components/ui/spinner';
-import EmptyState from '@/components/ui/EmptyState';
-import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type { VoucherDto } from '@/lib/mobile/types';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import VoucherListBody from './_components/VoucherListBody';
 
 // ── Filter config — mirrors native VoucherType / VoucherStatus enums ──────────
 
@@ -22,13 +22,13 @@ type TypeFilter = 'ALL' | 'RECOVERY' | 'EXCHANGE';
 type StatusFilter = 'ALL' | 'ISSUED' | 'SENT' | 'REDEEMED' | 'VOID';
 
 const TYPE_FILTERS: { value: TypeFilter; label: string }[] = [
-  { value: 'ALL', label: 'All' },
+  { value: 'ALL', label: 'All types' },
   { value: 'RECOVERY', label: 'Recovery' },
   { value: 'EXCHANGE', label: 'Exchange' },
 ];
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: 'ALL', label: 'All' },
+  { value: 'ALL', label: 'All statuses' },
   { value: 'ISSUED', label: 'Issued' },
   { value: 'SENT', label: 'Sent' },
   { value: 'REDEEMED', label: 'Redeemed' },
@@ -58,17 +58,19 @@ function buildQueryString(type: TypeFilter, status: StatusFilter): string {
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 /**
- * Vouchers list screen — mobile-web console.
+ * Recovery & exchange vouchers — the customer entitlements an SRT issues,
+ * sends and redeems (signed vehicle documents live in Vehicle Vouchers).
  *
- * Mirrors native VouchersScreen.kt exactly:
- *  - "Issued today" / "Redeemed today" stat cards (computed client-side)
- *  - Type filter chips: ALL / RECOVERY / EXCHANGE  (with counts)
- *  - Status filter chips: ALL / ISSUED / SENT / REDEEMED / VOID
- *  - VoucherRow cards with Send / Redeem / Void (ReasonDialog) actions
+ *  - One line for today (issued / redeemed, from the current list)
+ *  - Type as the segmented control (counts from the API-filtered list);
+ *    status as one select — both still filter on the server as before
+ *  - VoucherRow cards with Send / Redeem / Void (ReasonDialog) actions and an
+ *    Issued → Sent → Redeemed history line
  */
 export default function VouchersPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
+  const { online } = useOfflineQueue();
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
@@ -81,14 +83,7 @@ export default function VouchersPage() {
     [typeFilter, statusFilter],
   );
 
-  const {
-    data: vouchers,
-    isLoading,
-    isFetching,
-    isError,
-    error,
-    refetch,
-  } = useQuery<VoucherDto[], Error>({
+  const { data: vouchers, isLoading, isFetching, isError, error, refetch, dataUpdatedAt } = useQuery<VoucherDto[], Error>({
     queryKey,
     queryFn: ({ signal }) =>
       mobileApi.get<VoucherDto[]>(
@@ -109,29 +104,19 @@ export default function VouchersPage() {
     router.replace('/m/login');
   }, [logout, router]);
 
-  // ── Derived stats (computed from the current payload) ──────────────────────
-  const issuedToday = useMemo(
-    () => (vouchers ?? []).filter((v) => isSameDay(v.issuedAt)).length,
-    [vouchers],
-  );
-  const redeemedToday = useMemo(
-    () => (vouchers ?? []).filter((v) => isSameDay(v.redeemedAt)).length,
-    [vouchers],
-  );
-
-  // Type counts — computed from current result set (after status filter applied
-  // by the API).  Mirrors VouchersViewModel.State.countAll / countRecovery /
-  // countExchange but computed in the same pass so they stay in sync with the
-  // API-filtered list.
-  const countAll = vouchers?.length ?? 0;
-  const countRecovery = useMemo(
-    () => (vouchers ?? []).filter((v) => v.type.toUpperCase() === 'RECOVERY').length,
-    [vouchers],
-  );
-  const countExchange = useMemo(
-    () => (vouchers ?? []).filter((v) => v.type.toUpperCase() === 'EXCHANGE').length,
-    [vouchers],
-  );
+  // ── Derived (from the current, API-filtered payload) ────────────────────────
+  const today = useMemo(() => {
+    const list = vouchers ?? [];
+    return {
+      issued: list.filter((v) => isSameDay(v.issuedAt)).length,
+      redeemed: list.filter((v) => isSameDay(v.redeemedAt)).length,
+    };
+  }, [vouchers]);
+  const typeOptions = useMemo(() => {
+    const list = vouchers ?? [];
+    const count = (t: TypeFilter) => (t === 'ALL' ? list.length : list.filter((v) => v.type.toUpperCase() === t).length);
+    return TYPE_FILTERS.map((f) => ({ value: f.value, label: vouchers ? `${f.label} · ${count(f.value)}` : f.label }));
+  }, [vouchers]);
 
   // 401 → bounce to login (after all hooks have run, to satisfy Rules of Hooks)
   if (isError && error instanceof MobileApiError && error.status === 401) {
@@ -141,16 +126,11 @@ export default function VouchersPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      {/* ── Header ──────────────────────────────────────────────────────── */}
       <MobileHeader
         title="Vouchers"
         actions={
           <>
-            <MobileHeaderAction
-              onClick={handleRefresh}
-              disabled={isFetching}
-              label="Refresh vouchers"
-            >
+            <MobileHeaderAction onClick={handleRefresh} disabled={isFetching} label="Refresh vouchers">
               <RefreshIcon spinning={isFetching && !isLoading} />
             </MobileHeaderAction>
             <MobileHeaderAction onClick={handleLogout} label="Sign out">
@@ -160,135 +140,73 @@ export default function VouchersPage() {
         }
       />
 
-      {/* Revalidation stripe */}
-      {isFetching && !isLoading && (
-        <div aria-hidden className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]">
-          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
-        </div>
-      )}
+      <VouchersToolbar
+        today={today}
+        typeOptions={typeOptions}
+        typeFilter={typeFilter}
+        statusFilter={statusFilter}
+        rowError={rowError}
+        onType={setTypeFilter}
+        onStatus={setStatusFilter}
+      />
 
-      {/* ── Body ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-1 flex-col overflow-y-auto">
-        {/* Stats row */}
-        <div className="grid grid-cols-2 gap-3 px-4 py-3">
-          <StatTile label="Issued today" value={issuedToday} />
-          <StatTile label="Redeemed today" value={redeemedToday} />
-        </div>
-
-        {/* Type filter chips */}
-        <FilterRow
-          label="Type"
-          items={TYPE_FILTERS.map((f) => ({
-            ...f,
-            count:
-              f.value === 'ALL'
-                ? countAll
-                : f.value === 'RECOVERY'
-                  ? countRecovery
-                  : countExchange,
-          }))}
-          selected={typeFilter}
-          onSelect={(v) => setTypeFilter(v as TypeFilter)}
-        />
-
-        {/* Status filter chips */}
-        <FilterRow
-          label="Status"
-          items={STATUS_FILTERS.map((f) => ({ ...f, count: undefined }))}
-          selected={statusFilter}
-          onSelect={(v) => setStatusFilter(v as StatusFilter)}
-          hideCount
-        />
-
-        {/* Row-action error — sits directly above the list it came from. */}
-        {rowError && (
-          <p
-            role="alert"
-            className="mx-4 mb-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
-          >
-            {rowError}
-          </p>
-        )}
-
-        {/* Content */}
-        {isLoading ? (
-          <div className="flex flex-1 items-center justify-center py-20">
-            <Spinner size="lg" />
-          </div>
-        ) : isError ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-            <EmptyState
-              tone="error"
-              title="Could not load vouchers"
-              description={error.message}
-              action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
-                  Try again
-                </Button>
-              }
-            />
-          </div>
-        ) : !vouchers || vouchers.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-            <EmptyState
-              title="No vouchers"
-              description="No vouchers match the current filters."
-              action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
-                  Refresh
-                </Button>
-              }
-            />
-          </div>
-        ) : (
-          <ul className="flex flex-col gap-3 px-4 pb-6 pt-1">
-            {vouchers.map((v) => (
-              <li key={v.id}>
-                <VoucherRow
-                  voucher={v}
-                  queryKey={queryKey}
-                  onError={(msg) => setRowError(msg)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <VoucherListBody
+        vouchers={vouchers}
+        isLoading={isLoading}
+        isError={isError}
+        errorMessage={error?.message}
+        online={online}
+        dataUpdatedAt={dataUpdatedAt}
+        filtered={typeFilter !== 'ALL' || statusFilter !== 'ALL'}
+        queryKey={queryKey}
+        onRetry={handleRefresh}
+        onRowError={setRowError}
+      />
     </div>
   );
 }
 
-// ── Sub-components ─────────────────────────────────────────────────────────────
-
-interface FilterItem {
-  value: string;
-  label: string;
-  count?: number;
+interface VouchersToolbarProps {
+  today: { issued: number; redeemed: number };
+  typeOptions: { value: TypeFilter; label: string }[];
+  typeFilter: TypeFilter;
+  statusFilter: StatusFilter;
+  rowError: string | null;
+  onType: (t: TypeFilter) => void;
+  onStatus: (s: StatusFilter) => void;
 }
 
-function FilterRow({
-  items,
-  selected,
-  onSelect,
-  hideCount = false,
-}: {
-  label: string;
-  items: FilterItem[];
-  selected: string;
-  onSelect: (value: string) => void;
-  hideCount?: boolean;
-}) {
+/** Today line + sync state, where signed forms live, type tabs, status select, row errors. */
+function VouchersToolbar({ today, typeOptions, typeFilter, statusFilter, rowError, onType, onStatus }: VouchersToolbarProps) {
   return (
-    <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
-      {items.map((item) => (
-        <MobileFilterChip
-          key={item.value}
-          label={item.label}
-          count={hideCount ? undefined : item.count}
-          selected={selected === item.value}
-          onClick={() => onSelect(item.value)}
-        />
-      ))}
+    <div className="flex flex-col gap-3 px-4 pb-3 pt-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="m-0 text-mobile-support text-neutral-600">
+          Today: <span className="font-semibold tabular-nums text-charcoal">{today.issued}</span> issued ·{' '}
+          <span className="font-semibold tabular-nums text-charcoal">{today.redeemed}</span> redeemed
+        </p>
+        <SyncIndicator />
+      </div>
+      <p className="m-0 text-mobile-support text-neutral-600">
+        Recovery and exchange vouchers owed to customers. Signed rental and exchange forms are in{' '}
+        <Link href="/m/voucher-forms" className="interactive font-semibold text-[var(--color-primary-accessible)] underline underline-offset-2">
+          Vehicle Vouchers
+        </Link>
+        .
+      </p>
+      <SegmentedTabs options={typeOptions} value={typeFilter} onChange={onType} label="Voucher type" />
+      <Select
+        label="Status"
+        selectSize="lg"
+        options={STATUS_FILTERS}
+        value={statusFilter}
+        onChange={(e) => onStatus(e.target.value as StatusFilter)}
+      />
+      {rowError && (
+        <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">
+          {rowError}
+        </p>
+      )}
     </div>
   );
 }
@@ -297,14 +215,7 @@ function FilterRow({
 
 function LogoutIcon() {
   return (
-    <svg
-      className="size-5"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      aria-hidden
-    >
+    <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
       <path
         strokeLinecap="round"
         strokeLinejoin="round"

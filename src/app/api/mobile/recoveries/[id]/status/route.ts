@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/server/db';
-import { getReadPool, sql } from '@/lib/db';
+import { getReadPool } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
+import {
+  canClaimMobileRecovery,
+  resolveMobileCallerWebUser,
+} from '@/server/mobile/resolveCallerWebUser';
 import { autoClaimRecovery } from '@/server/recoveries/autoClaimRecovery';
 import { recordRecoveryAction } from '@/server/recoveries/recoveryJourney';
 
@@ -64,13 +68,13 @@ export async function POST(
     // Ownership: an active dispatch for the caller, or assigned_to bridging
     // to the caller's web identity by email.
     const pool = await getReadPool();
-    const webUserResult = await pool
-      .request()
-      .input('email', sql.NVarChar(255), caller.email)
-      .query<{ id: number; full_name: string | null; email: string }>(
-        'SELECT TOP 1 id, full_name, email FROM users WHERE LOWER(email) = LOWER(@email)',
+    const callerWebUser = await resolveMobileCallerWebUser(pool, caller.email);
+    if (!callerWebUser || !canClaimMobileRecovery(callerWebUser)) {
+      return NextResponse.json(
+        { success: false, error: 'Only SRT or recovery team users can update recovery status' },
+        { status: 403 },
       );
-    const callerWebUser = webUserResult.recordset[0];
+    }
 
     const myDispatch = await db.mobileDispatch.findFirst({
       where: {

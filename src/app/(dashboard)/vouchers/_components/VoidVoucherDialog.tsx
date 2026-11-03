@@ -1,8 +1,10 @@
 'use client';
 
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Textarea from '@/components/ui/textarea';
+import SubmitHint from '@/components/ui/form/SubmitHint';
+import { missingFields } from '@/components/ui/form/missingFields';
 
 export interface VoidTarget {
   id: string;
@@ -20,53 +22,42 @@ interface Props {
   onConfirm: () => void;
 }
 
-export default function VoidVoucherDialog({
-  target,
-  reason,
-  onReasonChange,
-  pending,
-  canVoid,
-  onDismiss,
-  onConfirm,
-}: Props) {
+const HINT_ID = 'void-voucher-missing';
+
+export default function VoidVoucherDialog({ target, reason, onReasonChange, pending, canVoid, onDismiss, onConfirm }: Props) {
+  const missing = missingFields([{ label: 'Reason', value: reason }]);
   return (
-    <Dialog
-      isOpen={!!target}
+    <Modal
+      open={!!target}
       onClose={() => {
-        if (pending) return;
-        onDismiss();
+        if (!pending) onDismiss();
       }}
+      title={target ? `Void voucher · ${target.ref}` : 'Void voucher'}
+      description="Voided vouchers can't be redeemed."
       size="sm"
-    >
-      <div className="p-5 space-y-4">
-        <div>
-          <h3 className="text-base font-semibold text-charcoal">Void voucher {target?.ref}</h3>
-          <p className="mt-1 text-sm text-neutral-500">Provide a reason for voiding this voucher.</p>
-        </div>
-        <Textarea
-          id="void-reason"
-          label="Reason"
-          required
-          value={reason}
-          onChange={(e) => onReasonChange(e.target.value)}
-          placeholder="Why is this voucher being voided?"
-          rows={3}
+      dirty={reason.trim() !== '' && !pending}
+      footer={
+        <ModalFooter
+          primaryLabel="Void voucher"
+          primaryVariant="danger"
+          onPrimary={onConfirm}
+          loading={pending}
+          disabled={missing.length > 0 || !canVoid}
+          primaryTitle={canVoid ? undefined : 'Not permitted for your role'}
+          primaryDescribedBy={HINT_ID}
+          hint={<SubmitHint id={HINT_ID} missing={missing} />}
         />
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onDismiss} disabled={pending}>
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={onConfirm}
-            disabled={!reason.trim() || pending || !canVoid}
-            title={canVoid ? undefined : 'Not permitted for your role'}
-            loading={pending}
-          >
-            Void Voucher
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      }
+    >
+      <Textarea
+        id="void-reason"
+        label="Reason"
+        required
+        value={reason}
+        onChange={(e) => onReasonChange(e.target.value)}
+        placeholder="Why is this voucher being voided?"
+        rows={3}
+      />
+    </Modal>
   );
 }

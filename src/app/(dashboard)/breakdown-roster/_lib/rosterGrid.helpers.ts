@@ -1,7 +1,6 @@
 import { addDaysIso } from '@/lib/sgTime';
 import { dateRange, dayOfWeek, dutyWeekStart, monthRange } from '@/lib/breakdownRoster/rotation';
 import type { RosterCrewMember, RosterDay, RosterDayInput } from '@/lib/breakdownRoster/types';
-import type { RosterMonthData } from './rosterTypes';
 
 export type RowTone = 'weekday' | 'weekend' | 'holiday';
 
@@ -68,7 +67,7 @@ export function blankDay(date: string): RosterDay {
 }
 
 /** '' from a Select / cleared input means "no one" / "no remark". */
-function nullable(value: string | null | undefined): string | null {
+export function nullable(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? '';
   return trimmed === '' ? null : trimmed;
 }
@@ -84,22 +83,6 @@ export function toDayInput(date: string, day: RosterDay | undefined, fields: Rec
     standby3: nullable(merged.standby3),
     remarks: nullable(merged.remarks),
   };
-}
-
-/** Optimistic cache update — returns a new month payload with one field changed (row created if absent). */
-export function applyDayEdit(
-  data: RosterMonthData | undefined,
-  date: string,
-  field: string,
-  value: string,
-): RosterMonthData | undefined {
-  if (!data) return data;
-  const next = field === 'remarks' ? value : nullable(value);
-  const exists = data.days.some((d) => d.date === date);
-  const days = exists
-    ? data.days.map((d) => (d.date === date ? { ...d, [field]: next } : d))
-    : [...data.days, { ...blankDay(date), [field]: next }];
-  return { ...data, days };
 }
 
 export interface SelectOption {

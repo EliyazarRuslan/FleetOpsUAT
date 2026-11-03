@@ -63,6 +63,22 @@ describe('useSocketEvents — timesheet:updated', () => {
   });
 });
 
+describe('useSocketEvents — job:updated', () => {
+  beforeEach(() => {
+    handlers.clear();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { id: 1 } }) })));
+  });
+
+  it('refreshes the Early jobs section and drawer', () => {
+    const { spy } = renderWithClient();
+    spy.mockClear();
+    handlers.get('job:updated')?.({ id: 'job-1' });
+    const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+    expect(keys).toContain(JSON.stringify(['early-jobs']));
+    expect(keys).not.toContain(JSON.stringify(['early-starts']));
+  });
+});
+
 describe('useSocketEvents — socket status on mount', () => {
   beforeEach(() => {
     handlers.clear();

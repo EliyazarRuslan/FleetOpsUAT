@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
@@ -24,15 +25,15 @@ interface ListResponse {
 type StatusFilter = '' | IntakeStatus;
 
 const STATUS_OPTIONS: { label: string; value: StatusFilter }[] = [
-  { label: 'All Statuses', value: '' },
+  { label: 'All statuses', value: '' },
   { label: 'Open', value: 'OPEN' },
   { label: 'Routed', value: 'ROUTED' },
   { label: 'Closed', value: 'CLOSED' },
 ];
 
 const SCOPE_OPTIONS = [
-  { label: 'My Intakes', value: 'me' },
-  { label: 'All Intakes', value: 'all' },
+  { label: 'My intakes', value: 'me' },
+  { label: 'All intakes', value: 'all' },
 ];
 
 export default function CallIntakesPage() {
@@ -104,14 +105,13 @@ export default function CallIntakesPage() {
   });
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="CCE"
         title="Call Intakes"
         description="Record customer contact (call, SMS, email, WhatsApp), classify, and route to jobs or breakdowns"
         actions={
           <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
-            + New Intake
+            + New intake
           </Button>
         }
       />
@@ -144,7 +144,7 @@ export default function CallIntakesPage() {
         rowProps={rowProps}
       />
 
-      <FAB label="New Intake" onClick={() => setShowCreate(true)} />
+      <FAB label="New intake" onClick={() => setShowCreate(true)} />
 
       <CreateIntakeModal
         open={showCreate}
@@ -182,9 +182,10 @@ export default function CallIntakesPage() {
       <CloseIntakeDialog
         open={!!closeTarget}
         pending={closeMutation.isPending}
+        plate={closeTarget?.vehicle_number}
         onClose={() => setCloseTarget(null)}
         onConfirm={() => closeTarget && closeMutation.mutate(closeTarget.id)}
       />
-    </div>
+    </Page>
   );
 }

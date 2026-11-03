@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getReadPool } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { withoutServiceAccounts } from '@/server/people/serviceAccounts';
 
 /**
  * GET /api/mobile/srt-roster
@@ -56,7 +57,9 @@ export async function GET(request: NextRequest) {
       ORDER BY name ASC
     `);
 
-    return NextResponse.json({ success: true, data: result.recordset });
+    // Service / test logins never appear in a people picker.
+    const data = withoutServiceAccounts(result.recordset, (r) => ({ email: r.email, name: r.name }));
+    return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('[mobile/srt-roster]', error);
     return NextResponse.json(

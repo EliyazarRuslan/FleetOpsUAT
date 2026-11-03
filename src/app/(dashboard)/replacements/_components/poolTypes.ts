@@ -1,12 +1,9 @@
 import type { ChainSummary, CoverLoad } from '@/lib/replacementChain';
-import { POOL_STATUS_OPTIONS } from '@/components/replacements/poolStatus';
+import { POOL_STATUS_OPTIONS } from '@/components/vehicle-availability/statusVocabulary';
 
 /** Shared tooltip for a field the current role cannot edit. */
 export const NO_EDIT_TITLE = 'Your role has no edit permission for this field';
 export const NO_ACTION_TITLE = 'Not permitted for your role';
-
-/** Allocation-group label for vehicles without a category. */
-export const UNALLOCATED = 'Unallocated';
 
 export interface ReplacementVehicle {
   id: string;
@@ -50,9 +47,8 @@ export interface Stats {
   shortTerm: number;
 }
 
-// Status vocabulary + tone classes live in a shared module so the Table view
-// and the Board view (PoolBoard) stay in sync. Pills and row washes are
-// both derived from POOL_STATUS_TONE there — no second palette here.
+// The pool's statuses come from the shared Replacements vocabulary, so the
+// table, the board and every other tab read one list.
 export const STATUS_OPTIONS = POOL_STATUS_OPTIONS;
 
 export function s(v: unknown): string { return v != null ? String(v) : ''; }

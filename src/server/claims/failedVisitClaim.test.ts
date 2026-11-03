@@ -73,7 +73,7 @@ describe('recordFailedVisit', () => {
     m.loadDayVisits.mockResolvedValue([...visitsBefore(4), { jobId: 'job-9', seq: 2, at: FAILED_AT, outcome: 'FAILED', startedAt: EARLY }]);
 
     expect(await recordFailedVisit(ARGS)).toBe('PAID_WITH_CLAIM');
-    expect(reportInsert(p)?.inputs).toMatchObject({ major: '12', total: 14 });
+    expect(reportInsert(p)?.inputs).toMatchObject({ major: '12', total: 12 });
     const claim = p.sent.find((s) => /INSERT INTO fc_runner_submissions/.test(s.q));
     expect(claim?.inputs).toMatchObject({ job: 'job-9', user: 'mu-1', tier: 'TIER_1', amount: 12 });
     expect(m.recordJobAction).toHaveBeenCalledWith(expect.objectContaining({ action: 'CLAIM_AUTO_FAILED' }));

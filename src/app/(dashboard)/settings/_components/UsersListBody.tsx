@@ -3,6 +3,7 @@
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import TablePager from '@/components/ui/TablePager';
+import SearchNoMatches from '@/components/ui/SearchNoMatches';
 
 import type { UserRow } from '../_lib/types';
 import { TableRowSkeleton, MobileCardSkeleton } from './skeletons';
@@ -12,6 +13,7 @@ import { PAGE_SIZE, type UsersDirectory } from './useUsersDirectory';
 interface UsersListBodyProps {
   directory: UsersDirectory;
   search: string;
+  onClearSearch: () => void;
   onPage: (page: number) => void;
   onAddUser: () => void;
   onEdit: (u: UserRow) => void;
@@ -25,6 +27,7 @@ interface UsersListBodyProps {
 export default function UsersListBody({
   directory,
   search,
+  onClearSearch,
   onPage,
   onAddUser,
   onEdit,
@@ -61,9 +64,12 @@ export default function UsersListBody({
 
   if (filteredUsers.length === 0) {
     return (
-      <EmptyState
-        title={`No matches for “${search.trim()}”`}
-        description="Try a different name, email, or role."
+      <SearchNoMatches
+        noun="users"
+        query={search}
+        onClear={onClearSearch}
+        hint="Try a different name, email, or role."
+        bare={false}
       />
     );
   }

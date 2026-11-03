@@ -12,11 +12,11 @@ import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import ClaimReviewModal from './ClaimReviewModal';
+import { RowOpenButton, rowClickProps } from '@/components/ui/table';
 import {
   CATEGORY_OPTIONS,
   CATEGORY_TONE,
   STATUS_OPTIONS,
-  STATUS_TONE,
   humanizeCategory,
   type ClaimCategory,
   type ClaimStatus,
@@ -248,18 +248,14 @@ export default function ClaimsTab() {
                   {claims.map((c) => (
                     <tr
                       key={c.id}
-                      onClick={() => setActiveClaimId(c.id)}
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setActiveClaimId(c.id);
-                        }
-                      }}
-                      className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-amber-50/30 focus-visible:bg-amber-50/40 focus-visible:outline-none"
-                      aria-label={`Review claim ${c.claimRef}`}
+                      {...rowClickProps(() => setActiveClaimId(c.id))}
+                      className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-amber-50/30"
                     >
-                      <td className="px-4 py-3 font-bold text-primary-accessible">{c.claimRef}</td>
+                      <td className="px-4 py-3 font-bold text-primary-accessible">
+                        <RowOpenButton onOpen={() => setActiveClaimId(c.id)} label={`claim ${c.claimRef}`}>
+                          {c.claimRef}
+                        </RowOpenButton>
+                      </td>
                       <td className="px-4 py-3">
                         <StatusBadge tone={CATEGORY_TONE[c.category]} size="sm">
                           {humanizeCategory(c.category)}
@@ -270,15 +266,15 @@ export default function ClaimsTab() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-neutral-700">{c.claimantName || '—'}</div>
-                        <div className="font-mono text-xs text-neutral-400">{c.claimantEmail || ''}</div>
+                        <div className="text-xs text-neutral-400">{c.claimantEmail || ''}</div>
                       </td>
                       <td className="px-4 py-3">
-                        <StatusBadge status={c.status} tone={STATUS_TONE[c.status]} />
+                        <StatusBadge status={c.status} />
                       </td>
                       <td className="px-4 py-3">
                         <PhotoCount count={c.photos?.length ?? 0} />
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs text-neutral-500">
+                      <td className="px-4 py-3 text-right text-xs tabular-nums text-neutral-500">
                         {ageLabel(c.createdAt)}
                       </td>
                     </tr>
@@ -303,7 +299,7 @@ export default function ClaimsTab() {
                     <p className="text-sm font-bold text-primary-accessible">{c.claimRef}</p>
                     <p className="mt-0.5 text-xs text-neutral-500">{c.claimantName || '—'}</p>
                   </div>
-                  <StatusBadge status={c.status} tone={STATUS_TONE[c.status]} />
+                  <StatusBadge status={c.status} />
                 </div>
                 <div className="mt-2 flex items-center justify-between">
                   <StatusBadge tone={CATEGORY_TONE[c.category]} size="sm">
@@ -315,7 +311,7 @@ export default function ClaimsTab() {
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-3 text-xs text-neutral-400">
                   <PhotoCount count={c.photos?.length ?? 0} />
-                  <span className="font-mono">{ageLabel(c.createdAt)} · {formatDate(c.createdAt)}</span>
+                  <span className="tabular-nums">{ageLabel(c.createdAt)} · {formatDate(c.createdAt)}</span>
                 </div>
               </button>
             ))}

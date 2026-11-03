@@ -47,7 +47,7 @@ describe('CorrectServicingDialog', () => {
     setup([]);
     expect(mileage().value).toBe('119628');
     expect(date().value).toBe('2026-08-01');
-    await waitFor(() => expect(screen.getByText('Latest reading: 116,438 km · 07 Oct 2026')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Latest reading: 116,438 km · 7 Oct 2026')).toBeTruthy());
   });
 
   it('refuses to save until the reason is long enough and the date is not in the future', async () => {

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopoverDismiss } from '@/hooks/usePopoverDismiss';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import CapacityBar from '@/components/command-center/CapacityBar';
@@ -12,7 +13,6 @@ import {
   writeSlotCapacity,
 } from '../_lib/useSlotCapacities';
 import { CspDialog } from '@/components/security/Csp';
-
 
 const MIN_CAPACITY = 1;
 const MAX_CAPACITY = 30;
@@ -51,17 +51,8 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe portal gate, set once on mount
   useEffect(() => { setMounted(true); }, []); // react-doctor-disable-line react-doctor/rendering-hydration-no-flicker react-doctor/no-initialize-state -- server renders no popover; the flag flips after hydration so createPortal only runs client-side
 
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    // Right-align under the trigger, then clamp inside the viewport so the
-    // Save button can never sit off-screen.
-    const left = Math.min(
-      Math.max(VIEWPORT_MARGIN, rect.right - POPOVER_W),
-      window.innerWidth - POPOVER_W - VIEWPORT_MARGIN,
-    );
-    setPos({ top: rect.bottom + 8, left });
-  }, [open]);
+  // Escape closes from anywhere and returns focus; focus moves into the panel on open.
+  usePopoverDismiss(open, { onClose: () => setOpen(false), triggerRef, panelRef: popRef });
 
   useEffect(() => {
     if (!open) return;
@@ -70,24 +61,19 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
       if (popRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
       setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
-    };
     // A scroll or resize moves the trigger out from under the popover.
     const close = () => setOpen(false);
     document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
     };
   }, [open]);
 
-  if (max == null || !canManage) return <CapacityBar count={count} max={max} compact />;
+  if (max == null || !canManage) return <CapacityBar count={count} max={max} />;
 
   const save = async () => {
     if (draft === max) { setOpen(false); return; }
@@ -117,19 +103,31 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
     }
   };
 
+  // Position is taken from the trigger on open (right-aligned, clamped inside
+  // the viewport) so the panel renders — and takes focus — in the same pass.
+  const toggle = () => {
+    if (open) { setOpen(false); return; }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const left = Math.min(Math.max(VIEWPORT_MARGIN, rect.right - POPOVER_W), window.innerWidth - POPOVER_W - VIEWPORT_MARGIN);
+    setPos({ top: rect.bottom + 8, left });
+    setDraft(max);
+    setOpen(true);
+  };
+
   return (
     <div className="relative">
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => { setDraft(max); setOpen((v) => !v); }}
+        onClick={toggle}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={`${slotLabel} holds ${max} jobs — click to change`}
         aria-label={`${slotLabel} capacity ${count} of ${max} — change capacity`}
-        className="interactive flex items-center gap-2 rounded-md px-1.5 py-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60"
+        className="interactive flex items-center gap-2 rounded-md px-1.5 py-0.5 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60"
       >
-        <CapacityBar count={count} max={max} compact />
+        <CapacityBar count={count} max={max} />
         <svg className="size-3.5 shrink-0 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
         </svg>
@@ -138,8 +136,8 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
       {open && mounted && pos && createPortal(
         // Native <dialog> rendered NON-modally (`open`, not showModal()) so it
         // keeps the trigger's context; portaled to <body> with a clamped fixed
-        // position because the slot header clips overflow. Escape +
-        // outside-click + focus-return are handled above.
+        // position because the slot header clips overflow. Escape/focus via
+        // usePopoverDismiss; outside-click above.
         <CspDialog
           ref={popRef}
           open
@@ -147,7 +145,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
           className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
         >
-          <p className="text-2xs font-bold uppercase tracking-label text-neutral-500">Jobs per {slotLabel}</p>
+          <p className="text-xs font-bold text-neutral-500">Jobs per {slotLabel}</p>
           <div className="mt-2 flex items-center justify-between gap-2">
             <button
               type="button"
@@ -158,7 +156,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
             >
               −
             </button>
-            <span className="font-display text-2xl font-semibold tabular-nums" aria-live="polite">{draft}</span>
+            <span className="text-2xl font-semibold tabular-nums" aria-live="polite">{draft}</span>
             <button
               type="button"
               onClick={() => setDraft((v) => Math.min(MAX_CAPACITY, v + 1))}
@@ -170,10 +168,18 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
             </button>
           </div>
           {draft < count && (
-            <p className="mt-2 text-2xs font-semibold text-[var(--color-danger)]">
+            <p className="mt-2 text-xs font-semibold text-[var(--color-danger)]">
               {count} jobs already booked — the lane will read over capacity.
             </p>
           )}
+          <p className="mt-2 text-xs text-neutral-500">Allowed {MIN_CAPACITY}–{MAX_CAPACITY}.</p>
+          {/* Capacity is one number per lane, not per date — say so before Save. */}
+          <p
+            role="note"
+            className="mt-2 rounded-md border border-[var(--status-warning-fg)]/30 bg-[var(--status-warning-bg)] px-2 py-1.5 text-xs font-semibold text-[var(--status-warning-fg)]"
+          >
+            Applies to every day — past, today and future boards all use this capacity.
+          </p>
           <div className="mt-3 flex items-center justify-end gap-2">
             <button
               type="button"
@@ -191,7 +197,6 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
-          <p className="mt-2 text-2xs text-neutral-400">Allowed {MIN_CAPACITY}–{MAX_CAPACITY}. Applies to every day&apos;s board.</p>
         </CspDialog>,
         document.body,
       )}

@@ -197,12 +197,12 @@ describe('resolveLeadAccess', () => {
     });
   });
 
-  it('denies dispatch to a standby even if that standby holds a stale manual nomination', async () => {
+  it('lets a rostered standby dispatch without treating a stale nomination as No. 1', async () => {
     m.slotsForDate.mockResolvedValue(rosterDay());
     m.query.mockResolvedValue({ recordset: [{ ...manualRow, mobile_user_id: 'mu_ken' }] });
     const access = await resolveLeadAccess({ id: 'mu_ken', email: 'ken@example.com' });
     expect(access.isMe).toBe(false);
-    expect(access.canDispatch).toBe(false);
+    expect(access.canDispatch).toBe(true);
     expect(access.mySlot).toBe(2);
     expect(access.lead?.mobileUserId).toBe('mu_yong');
   });

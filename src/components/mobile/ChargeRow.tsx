@@ -7,7 +7,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import ReasonDialog from '@/components/mobile/ReasonDialog';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
-import { formatRelative, formatSgd } from '@/lib/mobile/format';
+import { formatSgd } from '@/lib/mobile/format';
+import { shortDate } from '@/lib/mobile/voucherHistory';
 import type { CustomerChargeDto } from '@/lib/mobile/types';
 
 // ── Category labels (mirrors CustomerChargeUi.kt ChargeCategory.label()) ─────
@@ -22,6 +23,19 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 function categoryLabel(raw: string): string {
   return CATEGORY_LABELS[raw.toUpperCase()] ?? raw.replace(/_/g, ' ');
+}
+
+/** Raised → sent → paid, only the steps the backend recorded. */
+function chargeHistory(c: CustomerChargeDto): string[] {
+  const steps: [string, string | null | undefined][] = [
+    ['Raised', c.createdAt],
+    ['Sent', c.sentAt],
+    ['Paid', c.paidAt],
+  ];
+  return steps.flatMap(([label, at]) => {
+    const date = shortDate(at);
+    return date ? [`${label} ${date}`] : [];
+  });
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -138,36 +152,30 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
     <>
       <div
         className={cn(
-          'card flex flex-col gap-1.5 p-4',
+          'card flex flex-col gap-1.5 px-4 py-3',
           anyInFlight && 'opacity-70',
           className,
         )}
       >
-        {/* ── Row 1: ref + status badge ────────────────────────────────── */}
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-2xs tracking-[0.04em] text-neutral-400">
-            {charge.ref}
-          </span>
+        {/* ── Customer + status ─────────────────────────────────────────── */}
+        <div className="flex items-start justify-between gap-2">
+          <p className="min-w-0 break-words text-mobile-body font-semibold text-[var(--color-charcoal)]">
+            {charge.customerName}
+          </p>
           <StatusBadge status={charge.status} size="sm" />
         </div>
 
-        {/* ── Row 2: customer name ─────────────────────────────────────── */}
-        <p className="truncate text-sm font-semibold text-[var(--color-charcoal)]">
-          {charge.customerName}
+        {/* ── Category + reference ─────────────────────────────────────── */}
+        <p className="text-mobile-label text-neutral-600">
+          {categoryLabel(charge.category)} · <span className="tabular-nums">{charge.ref}</span>
         </p>
 
-        {/* ── Row 3: category label ────────────────────────────────────── */}
-        <p className="text-3xs font-semibold uppercase tracking-[0.06em] text-neutral-400">
-          {categoryLabel(charge.category)}
-        </p>
+        {/* ── Amount ────────────────────────────────────────────────────── */}
+        <p className="text-xl font-semibold tabular-nums text-[var(--color-charcoal)]">{formatSgd(charge.amount)}</p>
+        {charge.description && <p className="break-words text-mobile-support text-neutral-700">{charge.description}</p>}
 
-        {/* ── Row 4: amount ────────────────────────────────────────────── */}
-        <p className="text-base font-semibold text-[var(--color-charcoal)]">
-          {formatSgd(charge.amount)}
-        </p>
-
-        {/* ── Row 5: created-at relative time ──────────────────────────── */}
-        <p className="text-xs text-neutral-400">{formatRelative(charge.createdAt)}</p>
+        {/* ── History: raised → sent → paid ─────────────────────────────── */}
+        <p className="text-mobile-support text-neutral-600">{chargeHistory(charge).join(' → ')}</p>
 
         {/* ── Action row — visible for non-terminal statuses ───────────── */}
         <ActionRow
@@ -183,16 +191,16 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
 
         {/* ── Inline error messages ─────────────────────────────────────── */}
         {sendMutation.isError && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{sendMutation.error.message}</p>
+          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{sendMutation.error.message}</p>
         )}
         {paidMutation.isError && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{paidMutation.error.message}</p>
+          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{paidMutation.error.message}</p>
         )}
         {waiveMutation.isError && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{waiveMutation.error.message}</p>
+          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{waiveMutation.error.message}</p>
         )}
         {disputeMutation.isError && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{disputeMutation.error.message}</p>
+          <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">{disputeMutation.error.message}</p>
         )}
       </div>
 
@@ -239,7 +247,7 @@ function ActionRow({
       <div className="flex gap-2 pt-1">
         <Button
           variant="command"
-          size="sm"
+          size="md"
           loading={sendLoading}
           disabled={anyInFlight}
           onClick={onSend}
@@ -248,7 +256,7 @@ function ActionRow({
         </Button>
         <Button
           variant="warning"
-          size="sm"
+          size="md"
           disabled={anyInFlight}
           onClick={onWaive}
         >
@@ -263,16 +271,16 @@ function ActionRow({
       <div className="flex flex-wrap gap-2 pt-1">
         <Button
           variant="command"
-          size="sm"
+          size="md"
           loading={paidLoading}
           disabled={anyInFlight}
           onClick={onMarkPaid}
         >
-          Mark Paid
+          Mark paid
         </Button>
         <Button
           variant="warning"
-          size="sm"
+          size="md"
           disabled={anyInFlight}
           onClick={onWaive}
         >
@@ -280,7 +288,7 @@ function ActionRow({
         </Button>
         <Button
           variant="danger"
-          size="sm"
+          size="md"
           disabled={anyInFlight}
           onClick={onDispute}
         >
@@ -295,7 +303,7 @@ function ActionRow({
       <div className="flex gap-2 pt-1">
         <Button
           variant="command"
-          size="sm"
+          size="md"
           loading={sendLoading}
           disabled={anyInFlight}
           onClick={onSend}
@@ -304,7 +312,7 @@ function ActionRow({
         </Button>
         <Button
           variant="warning"
-          size="sm"
+          size="md"
           disabled={anyInFlight}
           onClick={onWaive}
         >

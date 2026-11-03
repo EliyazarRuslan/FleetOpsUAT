@@ -2,13 +2,17 @@
 
 import { useState } from 'react';
 import Modal from '@/components/ui/modal';
-import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import StatusBadge from '@/components/ui/StatusBadge';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import { DateTimeField } from '@/components/ui/form/DateField';
+import SubmitHint from '@/components/ui/form/SubmitHint';
+import { missingFields } from '@/components/ui/form/missingFields';
 import { toast } from '@/components/ui/Toast';
-import { formatDate } from '@/lib/utils';
+import { fmtDate } from '@/lib/format/date';
+import { REASON_OPTIONS, sendFollowUp, toIsoFromLocal, toLocalDatetime } from './followUpForm';
 import type { FollowUp, Reason } from './types';
 
 interface EditFollowUpModalProps {
@@ -17,70 +21,48 @@ interface EditFollowUpModalProps {
   onSaved: () => void;
 }
 
-const REASON_OPTIONS: { label: string; value: Reason }[] = [
-  { label: 'Return Vehicle', value: 'RETURN_VEHICLE' },
-  { label: 'Claim Bill', value: 'CLAIM_BILL' },
-  { label: 'Voucher Send', value: 'VOUCHER_SEND' },
-  { label: 'Quote Chase', value: 'QUOTE_CHASE' },
-  { label: 'General', value: 'GENERAL' },
-];
+const FORM_ID = 'edit-follow-up-form';
+const HINT_ID = 'edit-follow-up-missing';
 
-/** Convert ISO string to value compatible with <input type="datetime-local"> */
-function toLocalDatetime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function References({ followUp }: { followUp: FollowUp }) {
+  const items = [
+    ['Job', followUp.job_id],
+    ['Breakdown', followUp.breakdown_id],
+    ['Customer', followUp.customer_code],
+  ] as const;
+  return (
+    <dl className="grid grid-cols-1 gap-3 border-t border-neutral-100 pt-3 text-xs text-neutral-500 sm:grid-cols-3">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt className="label-th">{label}</dt>
+          <dd className="tabular-nums text-neutral-700">{value || '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export default function EditFollowUpModal({ followUp, onClose, onSaved }: EditFollowUpModalProps) {
-  const isOpen = followUp != null;
   const readOnly = followUp.status !== 'OPEN';
-
-  // Form fields are seeded once from `followUp`. The parent (cce-followups
-  // page) renders this modal with `key={editTarget.id}`, so it fully remounts
-  // when a different follow-up is opened — fresh state without an effect that
-  // syncs state from the `followUp` prop.
-  const [reason, setReason] = useState<Reason>(() => followUp.reason);
-  const [dueAt, setDueAt] = useState<string>(() => toLocalDatetime(followUp.due_at));
-  const [notes, setNotes] = useState<string>(() => followUp.notes ?? '');
+  // Seeded once; the page remounts this modal with `key={followUp.id}`.
+  const initialDue = toLocalDatetime(followUp.due_at);
+  const [reason, setReason] = useState<Reason>(followUp.reason);
+  const [dueAt, setDueAt] = useState<string>(initialDue);
+  const [notes, setNotes] = useState<string>(followUp.notes ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const dirty = !readOnly && (reason !== followUp.reason || dueAt !== initialDue || notes !== (followUp.notes ?? ''));
+  const missing = missingFields([{ label: 'Due', ok: toIsoFromLocal(dueAt) !== null }]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (readOnly) return;
+    if (readOnly || missing.length) return;
     setFormError(null);
     setSubmitting(true);
     try {
-      const iso = dueAt ? new Date(dueAt).toISOString() : null;
-      if (!iso) {
-        setFormError('Due date is required.');
-        setSubmitting(false);
-        return;
-      }
-      const payload: Record<string, unknown> = {
-        reason,
-        dueAt: iso,
-        notes: notes.trim() ? notes.trim() : null,
-      };
-      const res = await fetch(`/api/cce-followups/${followUp.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        throw new Error(errJson?.error ?? `Failed to update (HTTP ${res.status})`);
-      }
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        const msg = json?.error ?? `Failed to update (HTTP ${res.status})`;
-        setFormError(msg);
-        toast.error(msg);
-        setSubmitting(false);
-        return;
-      }
+      const payload = { reason, dueAt: toIsoFromLocal(dueAt), notes: notes.trim() || null };
+      await sendFollowUp(`/api/cce-followups/${followUp.id}`, 'PATCH', payload, 'Failed to update');
       toast.success('Follow-up updated');
       onSaved();
     } catch (err) {
@@ -92,12 +74,31 @@ export default function EditFollowUpModal({ followUp, onClose, onSaved }: EditFo
     }
   }
 
+  const footer = readOnly ? undefined : (
+    <ModalFooter
+      primaryLabel="Save changes"
+      form={FORM_ID}
+      loading={submitting}
+      disabled={!dirty || missing.length > 0}
+      primaryDescribedBy={HINT_ID}
+      hint={<SubmitHint id={HINT_ID} missing={missing} />}
+    />
+  );
+
   return (
-    <Modal open={isOpen} onClose={onClose} title={readOnly ? 'Follow-up details' : 'Edit Follow-up'} size="md">
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <Modal
+      open
+      onClose={onClose}
+      title={readOnly ? 'Follow-up details' : 'Edit follow-up'}
+      description={followUp.customer_code ?? undefined}
+      size="md"
+      dirty={dirty && !submitting}
+      footer={footer}
+    >
+      <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center gap-2 text-xs text-neutral-500">
           <StatusBadge status={followUp.status} size="sm" />
-          <span>Created {formatDate(followUp.created_at)}</span>
+          <span>Created {fmtDate(followUp.created_at)}</span>
         </div>
 
         <Select
@@ -108,14 +109,7 @@ export default function EditFollowUpModal({ followUp, onClose, onSaved }: EditFo
           disabled={readOnly}
           options={REASON_OPTIONS}
         />
-        <Input
-          label="Due At"
-          type="datetime-local"
-          required
-          value={dueAt}
-          onChange={(e) => setDueAt(e.target.value)}
-          readOnly={readOnly}
-        />
+        <DateTimeField id="edit-follow-up-due" label="Due" required value={dueAt} onChange={setDueAt} readOnly={readOnly} />
         <Textarea
           label="Notes"
           rows={3}
@@ -125,33 +119,9 @@ export default function EditFollowUpModal({ followUp, onClose, onSaved }: EditFo
           placeholder="Additional context"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-neutral-500 border-t border-neutral-100 pt-3">
-          <div>
-            <p className="label-th">Job</p>
-            <p className="font-mono text-neutral-700">{followUp.job_id || '—'}</p>
-          </div>
-          <div>
-            <p className="label-th">Breakdown</p>
-            <p className="font-mono text-neutral-700">{followUp.breakdown_id || '—'}</p>
-          </div>
-          <div>
-            <p className="label-th">Customer</p>
-            <p className="font-mono text-neutral-700">{followUp.customer_code || '—'}</p>
-          </div>
-        </div>
+        <References followUp={followUp} />
 
-        {formError && <p className="text-xs font-medium text-red-600">{formError}</p>}
-
-        <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
-          <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
-            {readOnly ? 'Close' : 'Cancel'}
-          </Button>
-          {!readOnly && (
-            <Button type="submit" loading={submitting}>
-              {submitting ? 'Saving...' : 'Save Changes'}
-            </Button>
-          )}
-        </div>
+        {formError && <ErrorInlineAlert message={formError} />}
       </form>
     </Modal>
   );

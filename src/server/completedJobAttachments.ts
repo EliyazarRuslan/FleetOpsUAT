@@ -1,5 +1,6 @@
 import { parsePhotoUrls } from '@/server/detailingPhotos';
-import { CHECKLIST_CATEGORIES, parseChecklistPhotos } from '@/lib/detailingChecklist';
+import { parseChecklistPhotos } from '@/lib/detailingChecklist';
+import { unionDetailingAttachmentUrls } from '@/lib/detailingAttachments';
 import {
   normalizeWorkshopScopes,
   photoCaptionMap,
@@ -28,20 +29,15 @@ interface AttachmentColumns {
   workshop_scopes: string | null;
 }
 
-/** Only app-relative upload paths may render as href/src (stored-XSS guard). */
-const isSafeUploadUrl = (url: string): boolean => /^\/(api\/)?uploads\//.test(url);
-
 export function buildCompletedJobAttachments(row: AttachmentColumns): CompletedJobAttachments {
   const pairs = normalizeWorkshopScopes(row.workshop_scopes);
   const checklist = parseChecklistPhotos(row.checklist_photos);
 
-  const urls = [
-    ...new Set([
-      ...parsePhotoUrls(row.photo_urls),
-      ...pairs.flatMap((p) => p.photos ?? []),
-      ...CHECKLIST_CATEGORIES.flatMap((cat) => checklist[cat]),
-    ]),
-  ].filter(isSafeUploadUrl);
+  const urls = unionDetailingAttachmentUrls({
+    photoUrls: parsePhotoUrls(row.photo_urls),
+    checklistPhotos: checklist,
+    visitPhotoLists: pairs.map((p) => p.photos),
+  });
 
   const captions = withChecklistCaptions(photoCaptionMap(pairs), checklist);
   return { urls, captions };

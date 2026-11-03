@@ -1,6 +1,5 @@
 'use client';
 
-import SectionHeader from '@/components/mobile/SectionHeader';
 import Input from '@/components/ui/Input';
 import OvertimeFields from '@/components/mobile/OvertimeFields';
 import type { ClaimState, SetClaimField } from './types';
@@ -11,6 +10,11 @@ const TIERS = [
   { key: 'claim32', label: '$32' },
   { key: 'claim40', label: '$40' },
 ] as const;
+
+/** Sub-heading inside the optional extras section. */
+function SubHeading({ title }: { title: string }) {
+  return <h4 className="mt-5 mb-2 text-mobile-label font-semibold text-neutral-600 first:mt-0">{title}</h4>;
+}
 
 /**
  * SCHEDULE + CLAIM/ALLOWANCE + OVERTIME — Recovery Form parity on the New
@@ -36,7 +40,7 @@ export default function ScheduleClaimSection({
 
   return (
     <>
-      <SectionHeader title="Schedule" />
+      <SubHeading title="Schedule" />
       <div className="grid grid-cols-2 gap-4">
         <Input
           label="Detail Date"
@@ -57,7 +61,7 @@ export default function ScheduleClaimSection({
         <Input label="Time Slot" inputSize="lg" value="Breakdown" readOnly aria-label="Time slot, fixed to Breakdown" />
       </div>
 
-      <SectionHeader title="Claim / Allowance" />
+      <SubHeading title="Claim / Allowance" />
       <div className="grid grid-cols-2 gap-4">
         <Input
           label="No. of Detail ($2)"
@@ -101,7 +105,7 @@ export default function ScheduleClaimSection({
         <p className="mt-1 text-xs text-neutral-400">Pick one tier. Tap it again to clear.</p>
       </fieldset>
 
-      <SectionHeader title="Overtime" />
+      <SubHeading title="Overtime" />
       <OvertimeFields
         start={claim.overtimeStart}
         end={claim.overtimeEnd}

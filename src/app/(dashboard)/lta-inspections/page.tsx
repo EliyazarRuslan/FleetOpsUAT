@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
-import StatCard from '@/components/ui/StatCard';
+import StatStrip from '@/components/ui/stat/StatStrip';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { SkeletonTable } from '@/components/ui/Skeleton';
@@ -133,47 +134,28 @@ export default function LtaInspectionsPage() {
   const hasFilters = statusFilter !== '' || dueSoonOnly;
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="Compliance"
         title="LTA Inspections"
         description="Vehicles due for LTA periodic inspection and road-tax renewal"
         actions={
           <>
             <Button onClick={() => setShowTestDrive(true)} variant="command" className="hidden md:inline-flex">
-              Log Test Drive
+              Log test drive
             </Button>
-            <ExportButton items={[{ type: 'lta-inspections', label: 'LTA Inspections' }]} />
+            <ExportButton items={[{ type: 'lta-inspections', label: 'LTA inspections' }]} />
           </>
         }
       />
 
-      <div className="signature-stats grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard
-          title="Overdue"
-          value={stats.overdue}
-          icon="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-          color="red"
-        />
-        <StatCard
-          title={`Due ≤${DUE_WINDOW_DAYS}d`}
-          value={stats.dueSoon}
-          icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-          color="orange"
-        />
-        <StatCard
-          title="Booked"
-          value={stats.booked}
-          icon="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-          color="blue"
-        />
-        <StatCard
-          title="Pending"
-          value={stats.pending}
-          icon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-          color="yellow"
-        />
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Overdue', value: stats.overdue, tone: 'danger' },
+          { label: `Due ≤${DUE_WINDOW_DAYS}d`, value: stats.dueSoon, tone: 'warning' },
+          { label: 'Booked', value: stats.booked },
+          { label: 'Pending', value: stats.pending },
+        ]}
+      />
 
       {/* Filter chips */}
       <div className="flex flex-wrap items-center gap-2">
@@ -227,14 +209,14 @@ export default function LtaInspectionsPage() {
         <LtaDocumentsModal inspection={docsRow} onClose={() => setDocsRow(null)} />
       )}
 
-      <FAB label="Log Test Drive" onClick={() => setShowTestDrive(true)} />
+      <FAB label="Log test drive" onClick={() => setShowTestDrive(true)} />
 
       <LogTestDriveModal
         open={showTestDrive}
         onClose={() => setShowTestDrive(false)}
         onLogged={() => queryClient.invalidateQueries({ queryKey: ['lta-inspections'] })}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -245,7 +227,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+        'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
         active
           ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-accessible)]'
           : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]',

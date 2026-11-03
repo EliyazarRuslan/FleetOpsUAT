@@ -1,17 +1,20 @@
 'use client';
 
-import { Fragment } from 'react';
-import { formatDate } from '@/lib/utils';
+import { Fragment, useMemo } from 'react';
+import { PlateCell, RowOpenButton, rowClickProps } from '@/components/ui/table';
+import { fmtDate } from '@/lib/format/date';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
-import { poolRowTint } from '@/components/replacements/poolStatus';
+import CategoryBandLabel from '@/components/vehicle-availability/CategoryBandLabel';
 import { StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
-import ExpandedDetail from './ExpandedDetail';
 import { EditCell, EditDate } from './PoolEditCells';
-import { DaysOutValue, ExpandChevron, PoolAssignCell, PoolStatusSelect } from './PoolRowCells';
+import { DaysOutValue, PoolAssignCell, PoolStatusSelect } from './PoolRowCells';
 import { SortableTh } from './SortableTh';
+import { POOL_COL_VISIBILITY as VIS, poolOptionalColumns, poolVisibleColumnCount, type PoolOptionalColumns } from './poolColumns';
+import { usePoolWidthTier } from './usePoolWidthTier';
 import type { SortKey, SortState } from './poolSort';
-import { UNALLOCATED, s, type PoolGroup, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
+import { UNCATEGORISED } from '@/components/vehicle-availability/statusVocabulary';
+import { s, type PoolGroup, type PoolRowContext, type ReplacementVehicle } from './poolTypes';
 
 interface PoolGroupBandProps {
   groupName: string;
@@ -24,20 +27,19 @@ interface PoolGroupBandProps {
   onDelete: () => void;
 }
 
-/** Charcoal allocation band: collapse toggle + per-user reorder + delete (managed only). */
+/** Light allocation band: collapse toggle + per-user reorder + delete (managed only). */
 function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onToggle, onMove, onDelete }: PoolGroupBandProps) {
   return (
     <tr>
       <td colSpan={colSpan} className="p-0">
-        <div className="flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5">
+        <div className="flex w-full items-center gap-3 group-band px-4 py-2">
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={!collapsed}
             className="interactive flex flex-1 items-center gap-3 text-left"
           >
-            <span className="text-[13px] font-bold uppercase tracking-section text-[var(--color-primary-on-dark)]">{groupName}</span>
-            <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{rowCount}</span>
+            <CategoryBandLabel name={groupName} count={rowCount} />
             <svg
               className={`size-3 text-neutral-500 transition-transform ${collapsed ? '' : 'rotate-90'}`}
               fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
@@ -45,14 +47,14 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
             </svg>
           </button>
-          {groupName !== UNALLOCATED && (
+          {groupName !== UNCATEGORISED && (
             <span className="flex items-center gap-1">
               <button
                 type="button"
                 aria-label={`Move ${groupName} up`}
                 title="Move category up (your view only)"
                 onClick={() => onMove(-1)}
-                className="interactive rounded p-1 text-neutral-400 hover:bg-white/10 hover:text-neutral-200"
+                className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
               >
                 <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" /></svg>
               </button>
@@ -61,7 +63,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
                 aria-label={`Move ${groupName} down`}
                 title="Move category down (your view only)"
                 onClick={() => onMove(1)}
-                className="interactive rounded p-1 text-neutral-400 hover:bg-white/10 hover:text-neutral-200"
+                className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
               >
                 <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
               </button>
@@ -71,7 +73,7 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
                   aria-label={`Delete category ${groupName}`}
                   title="Delete this category"
                   onClick={onDelete}
-                  className="interactive rounded p-1 text-neutral-400 hover:bg-red-500/20 hover:text-red-300"
+                  className="interactive rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
                 >
                   <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
@@ -84,47 +86,66 @@ function PoolGroupBand({ groupName, rowCount, collapsed, colSpan, canDelete, onT
   );
 }
 
+/** Plate (opens the detail drawer); below xl the Make & model column is hidden and the model stacks here. */
+function PoolVehicleCell({ v, onOpen }: { v: ReplacementVehicle; onOpen: () => void }) {
+  return (
+    <td className="px-3 py-2.5">
+      <RowOpenButton onOpen={onOpen} label={v.vehicle}>
+        <PlateCell plate={v.vehicle} className="font-semibold" />
+      </RowOpenButton>
+      {v.makeModel && (
+        <span className={`${VIS.belowXl} block truncate text-neutral-500`} title={s(v.makeModel)}>{s(v.makeModel)}</span>
+      )}
+    </td>
+  );
+}
+
+/** Editable date out; below xl the Days out column is hidden and the count stacks here. */
+function PoolDateOutCell({ v, canEdit, onSave }: Pick<PoolRowContext, 'canEdit' | 'onSave'> & { v: ReplacementVehicle }) {
+  return (
+    <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+      <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} disabled={!canEdit('dateOut')} />
+      {v.daysOut != null && <span className={`${VIS.belowXl} block`}><DaysOutValue daysOut={v.daysOut} /> out</span>}
+    </td>
+  );
+}
+
 interface PoolRowLgProps {
   v: ReplacementVehicle;
   row: PoolRowContext;
+  cols: PoolOptionalColumns;
 }
 
-function PoolRowLg({ v, row }: PoolRowLgProps) {
-  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, onSwap, chainFor, loadFor, onReleaseRoot, expandedId, onToggleExpanded } = row;
-  const isExpanded = expandedId === v.id;
+function PoolRowLg({ v, row, cols }: PoolRowLgProps) {
+  const { assignVehicle, assigningId, onAssign, canEdit, canAssign, onSave, chainFor, loadFor, expandedId, onToggleExpanded } = row;
+  const isOpen = expandedId === v.id;
+  const open = () => onToggleExpanded(v.id);
   return (
     <Fragment>
       <tr
-        className={`cursor-pointer transition-colors ${poolRowTint(v.status)} ${isExpanded ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
-        onClick={() => onToggleExpanded(isExpanded ? null : v.id)}
+        className={`cursor-pointer transition-colors ${isOpen ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
+        {...rowClickProps(open)}
       >
         {assignVehicle && (
           <PoolAssignCell v={v} assignVehicle={assignVehicle} isAssigning={assigningId === v.id} onAssign={onAssign} canEdit={canEdit} canAssign={canAssign} />
         )}
-        <td className="px-3 py-2.5 text-neutral-600 truncate">{s(v.allocation) || '—'}</td>
-        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
-        <td className="px-3 py-2.5">
-          <span className="flex items-center gap-1.5 min-w-0">
-            <ExpandChevron isExpanded={isExpanded} />
-            <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
-          </span>
-        </td>
-        <td className="px-3 py-2.5 min-w-0" title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>
+        {cols.allocation && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-600 truncate`} title={s(v.allocation) || undefined}>{s(v.allocation) || '—'}</td>}
+        {cols.carPark && <td className={`${VIS.wide} px-3 py-2.5 text-neutral-500 truncate`} title={s(v.carParkLocation) || undefined}>{s(v.carParkLocation) || '—'}</td>}
+        <PoolVehicleCell v={v} onOpen={open} />
+        <td className={`${VIS.xl} px-3 py-2.5 min-w-0`} title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>
           <span className="block truncate text-neutral-600">{s(v.makeModel) || '—'}</span>
-          {v.colour && <span className="block truncate text-2xs text-neutral-400">{s(v.colour)}</span>}
+          {v.colour && <span className="block truncate text-xs text-neutral-400">{s(v.colour)}</span>}
         </td>
-        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.ord ? formatDate(v.ord) : '—'}</td>
+        <td className={`${VIS.ord} px-3 py-2.5 text-neutral-500 whitespace-nowrap`}>{v.ord ? fmtDate(v.ord) : '—'}</td>
         <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
           <PoolStatusSelect v={v} canEdit={canEdit} onSave={onSave} />
         </td>
-        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-          <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} disabled={!canEdit('dateOut')} />
-        </td>
-        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+        <PoolDateOutCell v={v} canEdit={canEdit} onSave={onSave} />
+        <td className={`${VIS.xl} px-3 py-2.5 text-right whitespace-nowrap`}>
           <DaysOutValue daysOut={v.daysOut} />
         </td>
-        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</td>
-        <td className="px-3 py-2.5 min-w-[240px]" onClick={(e) => e.stopPropagation()}>
+        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateReadyToReturn ? fmtDate(v.dateReadyToReturn) : '—'}</td>
+        <td className={`${VIS.remarks} px-3 py-2.5`} onClick={(e) => e.stopPropagation()}>
           <EditCell value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} disabled={!canEdit('remarks')} />
         </td>
         <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
@@ -134,18 +155,10 @@ function PoolRowLg({ v, row }: PoolRowLgProps) {
             <CoverLoadChip load={loadFor(v.vehicle)} />
           </span>
         </td>
-        <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+        <td className={`${VIS.wide} px-3 py-2.5 whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
           <StandbyVehButton vehicleNo={v.vehicle} source="pool" />
         </td>
       </tr>
-
-      {isExpanded && (
-        <tr>
-          <td colSpan={assignVehicle ? 13 : 12} className="p-0" onClick={(e) => e.stopPropagation()}>
-            <ExpandedDetail v={v} onSave={onSave} onSwap={onSwap} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} load={loadFor(v.vehicle)} onReleaseRoot={onReleaseRoot} />
-          </td>
-        </tr>
-      )}
     </Fragment>
   );
 }
@@ -168,8 +181,12 @@ interface PoolTableLgProps {
 }
 
 /**
- * Full table — lg+ · gold list-page header band · allocation group bands.
- * Sheet-order columns trimmed to fit without horizontal scroll: OBU,
+ * Full table — lg+ · light header · allocation group bands. Plate, status and
+ * dates never truncate; Allocation / Car park hide when every row is blank.
+ * Make & model and Remarks take the leftover width and truncate (tooltip).
+ * Lower-priority columns appear only on wider screens (POOL_COL_VISIBILITY);
+ * the expanded row always carries them.
+ * Sheet-order columns trimmed to the essentials: OBU,
  * Colour (merged into Make & Model), New Remarks, VEP Install, Based on
  * Driver and Location live in the expanded row detail below instead.
  * Allocation lives in the group band. Car Park (fed by the sheet's "Parking"
@@ -179,24 +196,27 @@ interface PoolTableLgProps {
 export default function PoolTableLg({ groups, groupControls, sort, onSort, row }: PoolTableLgProps) {
   const { collapsedGroups, onToggleGroup, orderedCategoryNames, managedNames, onMoveCategory, onRequestDeleteCategory } = groupControls;
   const { assignVehicle } = row;
+  const cols = useMemo(() => poolOptionalColumns(groups.flatMap(([, rows]) => rows)), [groups]);
+  const tier = usePoolWidthTier();
+  const colSpan = poolVisibleColumnCount(cols, Boolean(assignVehicle), tier);
   return (
     <div className="crm-list-table rt-scroll hidden lg:block">
-      <table className="w-full min-w-[1180px] text-xs table-fixed">
+      <table className="w-full min-w-[700px] text-xs table-fixed xl:min-w-[960px]">
         <thead>
           <tr className="border-b border-neutral-200">
             {assignVehicle && <th className="px-3 py-2.5 w-10"><span className="sr-only">Assign</span></th>}
-            <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={onSort} className="text-left w-24" />
-            <SortableTh label="Car Park" sortKey="carParkLocation" sort={sort} onSort={onSort} className="text-left w-24" />
-            <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={onSort} className="text-left w-24" />
-            <SortableTh label="Make & Model" sortKey="makeModel" sort={sort} onSort={onSort} className="text-left w-44" />
-            <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={onSort} className="text-left w-20" />
-            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="text-left w-28" />
-            <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={onSort} className="text-left w-20" />
-            <SortableTh label="Days Out" sortKey="daysOut" sort={sort} onSort={onSort} className="text-center w-14" />
-            <SortableTh label="Ready to Return" sortKey="dateReadyToReturn" sort={sort} onSort={onSort} className="text-left w-24" />
-            <SortableTh label="Remarks" sortKey="remarks" sort={sort} onSort={onSort} className="text-left w-72 min-w-[240px]" />
-            <SortableTh label="Replacement For" sortKey="replacementFor" sort={sort} onSort={onSort} className="text-left w-28" />
-            <th className="px-3 py-2.5 label-th text-left w-28">Standby</th>
+            {cols.allocation && <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={onSort} className={`${VIS.wide} text-left w-24`} />}
+            {cols.carPark && <SortableTh label="Car park" sortKey="carParkLocation" sort={sort} onSort={onSort} className={`${VIS.wide} text-left w-24`} />}
+            <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={onSort} className="text-left w-32 xl:w-28" />
+            <SortableTh label="Make & model" sortKey="makeModel" sort={sort} onSort={onSort} className={`${VIS.xl} text-left`} />
+            <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={onSort} className={`${VIS.ord} text-left w-24`} />
+            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="text-left w-56" />
+            <SortableTh label="Date out" sortKey="dateOut" sort={sort} onSort={onSort} className="text-left w-28" />
+            <SortableTh label="Days out" sortKey="daysOut" sort={sort} onSort={onSort} className={`${VIS.xl} text-right w-24`} />
+            <SortableTh label="Ready to return" sortKey="dateReadyToReturn" sort={sort} onSort={onSort} className="text-left w-28 xl:w-36" />
+            <SortableTh label="Remarks" sortKey="remarks" sort={sort} onSort={onSort} className={`${VIS.remarks} text-left`} />
+            <SortableTh label="Replacement for" sortKey="replacementFor" sort={sort} onSort={onSort} className="text-left w-36" />
+            <th className={`${VIS.wide} px-3 py-2.5 label-th text-left w-40`}>Standby</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100">
@@ -206,14 +226,14 @@ export default function PoolTableLg({ groups, groupControls, sort, onSort, row }
                 groupName={groupName}
                 rowCount={groupRows.length}
                 collapsed={collapsedGroups.has(groupName)}
-                colSpan={assignVehicle ? 13 : 12}
+                colSpan={colSpan}
                 canDelete={managedNames.has(groupName)}
                 onToggle={() => onToggleGroup(groupName)}
                 onMove={(dir) => onMoveCategory(orderedCategoryNames, groupName, dir)}
                 onDelete={() => onRequestDeleteCategory({ name: groupName, count: groupRows.length })}
               />
               {!collapsedGroups.has(groupName) && groupRows.map((v) => (
-                <PoolRowLg key={v.id} v={v} row={row} />
+                <PoolRowLg key={v.id} v={v} row={row} cols={cols} />
               ))}
             </Fragment>
           ))}

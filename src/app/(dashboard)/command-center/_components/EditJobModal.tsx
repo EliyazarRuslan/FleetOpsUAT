@@ -1,16 +1,22 @@
 'use client';
 
-import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
-import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import Button from '@/components/ui/Button';
-import type { DetailingJob } from '../_lib/types';
-import { s, JOB_TIME_OPTIONS } from '../_lib/constants';
-import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
-import AddressFields from './AddressFields';
-import ContactListInput from '@/components/ui/ContactListInput';
-import VehicleNumberField from './VehicleNumberField';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import { modalTitle } from '@/components/ui/dialogClose';
+import SubmitHint from '@/components/ui/form/SubmitHint';
+import { missingFields } from '@/components/ui/form/missingFields';
+import type { DetailingJob, JobDetailResponse } from '../_lib/types';
+import { s } from '../_lib/constants';
+import { EDITABLE_JOB_FIELDS, editJobChecks, type EditableJobField } from '../_lib/jobFormFields';
+import type { FleetInfo } from './FleetRecordRails';
+import JobFormBody from './create-job/JobFormBody';
+import VehicleSection from './create-job/VehicleSection';
+import ScheduleSection from './create-job/ScheduleSection';
+import CustomerSection from './create-job/CustomerSection';
+import JobDetailsSection from './create-job/JobDetailsSection';
+import AssignmentSection from './create-job/AssignmentSection';
 
 interface EditJobModalProps {
   job: DetailingJob;
@@ -18,40 +24,31 @@ interface EditJobModalProps {
   onSaved: () => void;
 }
 
-/** Job fields editable from this modal — everything on the detail card EXCEPT
- *  Workshop & Job Scope (those stay in the inline paired editor). */
-const FIELDS = [
-  'vehicleNumber', 'vehicleModel', 'vehReplRemarks', 'replacementVehicleModel', 'backToBack', 'rplVehLocation',
-  'company', 'username', 'contactNumber', 'address', 'userEmail',
-  'jobTime', 'detailId',
-  'retBy', 'remarks',
-] as const;
+type FormRecord = Record<EditableJobField, string>;
+const SCHEDULE_KEYS: readonly EditableJobField[] = ['jobDate', 'timeSlot'];
 
-type FieldKey = (typeof FIELDS)[number];
+/** The job's saved values. The board row has no date/slot, so those come from
+ *  GET /api/detailing?id= (the detail panel's query) once it lands. */
+function initialValues(job: DetailingJob, lane: JobDetailResponse['data'] | undefined): FormRecord {
+  const base = Object.fromEntries(
+    EDITABLE_JOB_FIELDS.map((k) => [k, s(job[k as keyof DetailingJob] as string | null)]),
+  ) as FormRecord;
+  return { ...base, jobDate: lane?.jobDate ?? '', timeSlot: lane?.timeSlot ?? '' };
+}
 
-/**
- * Edit Job modal — mirrors the Add New Job layout (Vehicle / Customer /
- * Job Details sections) pre-filled from the job. Saves only changed fields
- * via PATCH /api/detailing. Workshop & Job Scope are deliberately absent.
- */
-// react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-edit modal; all fields share form/submit state, mirrors CreateJobModal
-export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProps) {
-  useLockBodyScroll();
-  const [initial] = useState<Record<FieldKey, string>>(
-    () => Object.fromEntries(FIELDS.map((k) => [k, s(job[k as keyof DetailingJob] as string | null)])) as Record<FieldKey, string>,
-  );
-  const [form, setForm] = useState<Record<FieldKey, string>>({ ...initial });
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const backdropRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(true, backdropRef, { onEscape: onClose });
+function useJobLane(id: string) {
+  return useQuery<JobDetailResponse>({
+    queryKey: ['detailing-job', id],
+    queryFn: async () => {
+      const res = await fetch(`/api/detailing?id=${encodeURIComponent(id)}`);
+      if (!res.ok) throw new Error('Failed to load the job');
+      return res.json();
+    },
+  });
+}
 
-  const set = (key: FieldKey, val: string) => setForm((f) => ({ ...f, [key]: val }));
-
-  // Fleet-record rails (Contract & Recall / servicing snapshot) — same data
-  // the Add New Job modal shows, keyed on the plate being edited.
-  const plate = form.vehicleNumber.trim().toUpperCase();
-  const { data: lookupData } = useQuery<{ success: boolean; data?: FleetInfo | null }>({
+function useFleetRecord(plate: string): FleetInfo | null {
+  const { data } = useQuery<{ success: boolean; data?: FleetInfo | null }>({
     queryKey: ['vehicle-lookup', plate],
     enabled: plate.length > 0,
     staleTime: 60_000,
@@ -61,35 +58,63 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
       return res.json();
     },
   });
-  const fleetInfo = lookupData?.success ? lookupData.data ?? null : null;
-  const inputCls = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none';
-  const labelCls = 'label-th mb-1 block';
-  const textareaCls = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y';
-  const cardCls = 'card p-5';
+  return data?.success ? data.data ?? null : null;
+}
 
-  const dirty = FIELDS.some((k) => form[k] !== initial[k]);
+async function patchJob(id: string, changed: Partial<FormRecord>): Promise<void> {
+  const res = await fetch('/api/detailing', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...changed }),
+  });
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => ({}));
+    throw new Error((errJson as { error?: string }).error || 'Failed to save');
+  }
+  const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+  if (!json.success) throw new Error(json.error || 'Failed to save');
+}
+
+/**
+ * Edit job — the SAME sections in the same order as Add job (Vehicle,
+ * Schedule, Customer, Job details, Assignment) in `mode="edit"`, pre-filled
+ * from the job. Saves only changed fields via PATCH /api/detailing; fields
+ * that save does not take are hidden (see _lib/jobFormFields.ts).
+ */
+export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProps) {
+  const queryClient = useQueryClient();
+  const lane = useJobLane(job.id);
+  const initial = initialValues(job, lane.data?.data);
+  // Only edited keys live in state; everything else reads the saved value,
+  // so the schedule fills in once the lane query lands.
+  const [edits, setEdits] = useState<Partial<FormRecord>>({});
+  const form: FormRecord = { ...initial, ...edits };
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const set = (key: string, val: string) => {
+    const field = (key === 'date' ? 'jobDate' : key) as EditableJobField;
+    if ((EDITABLE_JOB_FIELDS as readonly string[]).includes(field)) setEdits((e) => ({ ...e, [field]: val }));
+  };
+  // Sections read `date`; the Yes/No decision is read-only here.
+  const sectionForm: Record<string, string> = { ...form, date: form.jobDate, replacementDecision: s(job.replacementDecision ?? null) };
+  const scheduleReady = lane.isSuccess;
+  const missing = scheduleReady ? missingFields(editJobChecks(form)) : [];
+  const changed = Object.fromEntries(
+    EDITABLE_JOB_FIELDS.filter((k) => form[k] !== initial[k] && (scheduleReady || !SCHEDULE_KEYS.includes(k))).map((k) => [k, form[k]]),
+  ) as Partial<FormRecord>;
+  const dirty = Object.keys(changed).length > 0;
+  const plate = form.vehicleNumber.trim().toUpperCase();
+  const fleetInfo = useFleetRecord(plate);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const changed: Record<string, string> = {};
-    for (const k of FIELDS) {
-      if (form[k] !== initial[k]) changed[k] = form[k];
-    }
-    if (Object.keys(changed).length === 0) { onClose(); return; }
+    if (!dirty) { onClose(); return; }
     setSubmitting(true);
     setError('');
     try {
-      const res = await fetch('/api/detailing', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: job.id, ...changed }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error((errJson as { error?: string }).error || 'Failed to save');
-      }
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to save');
+      await patchJob(job.id, changed);
+      await queryClient.invalidateQueries({ queryKey: ['detailing-job', job.id] });
       onSaved();
       onClose();
     } catch (err) {
@@ -100,180 +125,47 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
   }
 
   return (
-    <div
-      ref={backdropRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4"
-      onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
-      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mirrors CreateJobModal's custom overlay (mobile bottom-sheet + sticky header/footer)
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Edit job ${s(job.vehicleNumber)}`}
+    <Modal
+      open
+      onClose={onClose}
+      title={modalTitle('Edit job', s(job.vehicleNumber))}
+      size={fleetInfo ? 'xl' : 'lg'}
+      padded={false}
+      dirty={dirty && !submitting}
+      footer={
+        <ModalFooter
+          primaryLabel={submitting ? 'Saving…' : 'Save changes'}
+          form="edit-job-form"
+          loading={submitting}
+          disabled={!dirty || missing.length > 0}
+          hint={<SubmitHint id="edit-job-missing" missing={missing} />}
+          primaryDescribedBy={missing.length ? 'edit-job-missing' : undefined}
+        />
+      }
     >
-      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
-        <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
-          <span className="block h-1 w-10 rounded-full bg-neutral-300" />
-        </div>
+      <form id="edit-job-form" onSubmit={handleSubmit}>
+        <JobFormBody fleetInfo={fleetInfo} plate={plate} error={error}>
+          <VehicleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+          {scheduleReady
+            ? <ScheduleSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+            : <ScheduleStatus failed={lane.isError} />}
+          <CustomerSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+          <JobDetailsSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+          <AssignmentSection form={sectionForm} set={set} mode="edit" idPrefix="ej" />
+        </JobFormBody>
+      </form>
+    </Modal>
+  );
+}
 
-        <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10 shrink-0">
-          <h2 className="text-base sm:text-lg font-semibold text-charcoal truncate pr-2">
-            Edit Job: {s(job.vehicleNumber) || '—'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="size-9 shrink-0 flex items-center justify-center rounded-lg hover:bg-neutral-100 text-neutral-400"
-          >
-            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <form id="edit-job-form" onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 bg-[var(--color-muted-bg)]">
-          <div className="flex items-start gap-4">
-
-          {/* Contract & Recall — same left rail as Add New Job. */}
-          {fleetInfo && <ContractRecallRail info={fleetInfo} />}
-
-          <div className="min-w-0 flex-1 space-y-4">
-
-            {/* ── Vehicle ── */}
-            <section className={cardCls} aria-labelledby="ej-sec-vehicle">
-              <p className="crm-caption">Section</p>
-              <h3 id="ej-sec-vehicle" className="crm-heading mt-1">Vehicle</h3>
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls} htmlFor="ej-vehicleNumber">Vehicle Number</label>
-                  {/* Picking a suggestion updates the plate; the vehicle-lookup
-                      useQuery above is keyed on it, so the rails refresh. */}
-                  <VehicleNumberField
-                    id="ej-vehicleNumber"
-                    value={form.vehicleNumber}
-                    onChange={(v) => set('vehicleNumber', v)}
-                    inputCls={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-vehicleModel">Vehicle Model</label>
-                  <input id="ej-vehicleModel" value={form.vehicleModel} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} />
-                </div>
-                {/* No Yes/No control in this modal (the decision lives on the
-                    job row), so this sits in the same relative slot as it does
-                    on the Add New Job form. */}
-                <div className="sm:col-span-2">
-                  <label className={labelCls} htmlFor="ej-vehReplRemarks">Veh Repl Remarks</label>
-                  <textarea
-                    id="ej-vehReplRemarks"
-                    value={form.vehReplRemarks}
-                    onChange={(e) => set('vehReplRemarks', e.target.value)}
-                    rows={2}
-                    maxLength={500}
-                    placeholder="Notes about the replacement vehicle"
-                    className={textareaCls}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-replacementVehicleModel">Replacement Model</label>
-                  <input id="ej-replacementVehicleModel" value={form.replacementVehicleModel} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-backToBack">Back-To-Back</label>
-                  <input id="ej-backToBack" value={form.backToBack} onChange={(e) => set('backToBack', e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-rplVehLocation">Rpl Veh Location</label>
-                  <input id="ej-rplVehLocation" value={form.rplVehLocation} onChange={(e) => set('rplVehLocation', e.target.value)} className={inputCls} />
-                </div>
-              </div>
-              <p className="mt-3 text-2xs text-neutral-400">
-                Replacement vehicle itself is managed with Assign / Remove on the job row. Workshop &amp; Job Scope are edited inline on the card.
-              </p>
-            </section>
-
-            {/* ── Customer ── */}
-            <section className={cardCls} aria-labelledby="ej-sec-customer">
-              <p className="crm-caption">Section</p>
-              <h3 id="ej-sec-customer" className="crm-heading mt-1">Customer</h3>
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <div>
-                  <label className={labelCls} htmlFor="ej-company">Company</label>
-                  <input id="ej-company" value={form.company} onChange={(e) => set('company', e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-username">Customer Name (Driver)</label>
-                  <input id="ej-username" value={form.username} onChange={(e) => set('username', e.target.value)} className={inputCls} />
-                </div>
-                <ContactListInput
-                  idPrefix="ej"
-                  value={form.contactNumber}
-                  onChange={(v) => set('contactNumber', v)}
-                  inputClassName={inputCls}
-                  labelClassName={labelCls}
-                />
-                <AddressFields
-                  idPrefix="ej"
-                  address={form.address}
-                  onAddressChange={(v) => set('address', v)}
-                  inputCls={inputCls}
-                  labelCls={labelCls}
-                />
-                <div>
-                  <label className={labelCls} htmlFor="ej-userEmail">User Email</label>
-                  <input id="ej-userEmail" value={form.userEmail} onChange={(e) => set('userEmail', e.target.value)} type="email" className={inputCls} />
-                </div>
-              </div>
-            </section>
-
-            {/* ── Job Details ── */}
-            <section className={cardCls} aria-labelledby="ej-sec-details">
-              <p className="crm-caption">Section</p>
-              <h3 id="ej-sec-details" className="crm-heading mt-1">Job Details</h3>
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <div>
-                  <label className={labelCls} htmlFor="ej-jobTime">Job Time</label>
-                  <select id="ej-jobTime" value={form.jobTime} onChange={(e) => set('jobTime', e.target.value)} className={inputCls}>
-                    <option value="">—</option>
-                    {/* Legacy free-text value stays selectable so an untouched
-                        save doesn't silently clear it. */}
-                    {form.jobTime && !JOB_TIME_OPTIONS.includes(form.jobTime) && (
-                      <option value={form.jobTime}>{form.jobTime}</option>
-                    )}
-                    {JOB_TIME_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-detailId">Detail ID</label>
-                  <input id="ej-detailId" value={form.detailId} onChange={(e) => set('detailId', e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-retBy">Return By</label>
-                  <input id="ej-retBy" value={form.retBy} onChange={(e) => set('retBy', e.target.value)} className={inputCls} />
-                </div>
-                <div className="sm:col-span-2 lg:col-span-3">
-                  <label className={labelCls} htmlFor="ej-remarks">Remarks</label>
-                  <textarea id="ej-remarks" value={form.remarks} onChange={(e) => set('remarks', e.target.value)} rows={2} className={textareaCls} />
-                </div>
-              </div>
-            </section>
-
-            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
-          </div>
-
-          {/* Servicing & compliance snapshot — same right rail as Add New Job. */}
-          {fleetInfo && <FleetSnapshotRail info={fleetInfo} plate={plate} />}
-          </div>
-          </div>
-
-          <div className="sticky bottom-0 border-t border-[var(--color-warm-border)] bg-white px-5 py-3 flex justify-end gap-2 z-10">
-            <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={submitting || !dirty} loading={submitting}>
-              {submitting ? 'Saving…' : 'Save changes'}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+/** Placeholder card while the job's date/slot load (or if that load fails). */
+function ScheduleStatus({ failed }: { failed: boolean }) {
+  return (
+    <section className="card p-5" aria-label="Schedule">
+      <h3 className="crm-heading">Schedule</h3>
+      <p className="mt-2 text-xs text-neutral-500">
+        {failed ? 'Could not load the date and time slot. Reschedule from the job row instead.' : 'Loading date and time slot…'}
+      </p>
+    </section>
   );
 }

@@ -1,9 +1,17 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import EmptyState from '@/components/ui/EmptyState';
-import Spinner from '@/components/ui/spinner';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { fmtDate } from '@/lib/format/date';
+import { fmtCount } from '@/lib/format/number';
+import Pagination from '@/components/ui/Pagination';
+import QueryState from '@/components/ui/QueryState';
+import SearchNoMatches from '@/components/ui/SearchNoMatches';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { PLATE_COL, TruncCell } from '@/components/ui/table';
+import { displayPerson } from '@/lib/format/person';
+import FleetDataTable, { type DataColumn } from '../table/FleetDataTable';
+import DataTableToolbar from '../table/DataTableToolbar';
+import { useTableUrl } from '../table/useTableUrl';
 
 interface MovementRow {
   id: string;
@@ -19,89 +27,104 @@ interface MovementRow {
 interface MovementResponse {
   success: boolean;
   data: MovementRow[];
-  meta?: { total: number };
+  meta?: { total: number; page?: number; pageSize?: number; pageCount?: number };
 }
 
-function fmtDate(v: string | null): string {
-  if (!v) return '—';
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+/** Rows per page — the API pages (and sorts) the whole log, so nothing is silently capped. */
+const MOVEMENT_PAGE_SIZE = 50;
+/** Mirrors MOVEMENT_SORT_KEYS in /api/fleet/movement-history/paging. */
+const SORT_KEYS = ['vehicleNumber', 'movement', 'customer', 'date', 'actor'] as const;
+
+interface VehicleMovementHistoryTabProps {
+  /** When set, plates become buttons that open that vehicle's history. */
+  onSelectVehicle?: (vehicleNumber: string) => void;
 }
 
-export default function VehicleMovementHistoryTab() {
-  const [search, setSearch] = useState('');
+function PlateLabel({ plate, onSelect }: { plate: string | null; onSelect?: (plate: string) => void }) {
+  if (!plate) return <p className="text-neutral-400">—</p>;
+  if (!onSelect) return <p className="whitespace-nowrap font-semibold tabular-nums text-charcoal">{plate}</p>;
+  return (
+    <button type="button" onClick={() => onSelect(plate)} className="whitespace-nowrap font-semibold tabular-nums text-charcoal underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-charcoal">
+      {plate}
+    </button>
+  );
+}
 
-  const { data, isLoading, isError } = useQuery<MovementResponse>({
-    queryKey: ['movement-history', search],
+function movementColumns(onSelect?: (plate: string) => void): DataColumn<MovementRow>[] {
+  return [
+    {
+      key: 'vehicle', label: 'Vehicle', sortKey: 'vehicleNumber', className: PLATE_COL,
+      cell: (r) => (
+        <>
+          <PlateLabel plate={r.vehicleNumber} onSelect={onSelect} />
+          <TruncCell text={r.vehicleModel} className="max-w-[8rem] text-xs text-neutral-500 xl:max-w-[12rem]" />
+        </>
+      ),
+    },
+    {
+      key: 'movement', label: 'Movement', sortKey: 'movement', cellClassName: 'whitespace-nowrap',
+      cell: (r) => (
+        <>
+          <StatusBadge status={r.movement} size="sm" />
+          {r.active && <span className="mt-0.5 block text-xs text-neutral-500 xl:ml-1.5 xl:mt-0 xl:inline">Active</span>}
+        </>
+      ),
+    },
+    { key: 'customer', label: 'Customer', sortKey: 'customer', cell: (r) => <TruncCell text={r.customer} className="max-w-[10rem] xl:max-w-[16rem]" /> },
+    { key: 'date', label: 'Date', sortKey: 'date', cellClassName: 'whitespace-nowrap tabular-nums text-neutral-600', cell: (r) => fmtDate(r.date) },
+    { key: 'actor', label: 'By', sortKey: 'actor', cellClassName: 'text-neutral-600', cell: (r) => <TruncCell text={displayPerson(r.actor)} className="max-w-[9rem] xl:max-w-[16rem]" /> },
+  ];
+}
+
+function useMovements(q: string, sortKey: string, dir: string, page: number) {
+  return useQuery<MovementResponse>({
+    queryKey: ['movement-history', q, sortKey, dir, page],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const qs = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
-      const res = await fetch(`/api/fleet/movement-history${qs}`);
-      if (!res.ok) throw new Error('Failed');
+      const params = new URLSearchParams({ page: String(page), pageSize: String(MOVEMENT_PAGE_SIZE) });
+      if (q) params.set('q', q);
+      if (sortKey) params.set('sort', sortKey);
+      if (sortKey) params.set('dir', dir);
+      const res = await fetch(`/api/fleet/movement-history?${params}`);
+      if (!res.ok) throw new Error(`Request failed (HTTP ${res.status})`);
       return res.json();
     },
   });
+}
 
-  const rows = data?.data ?? [];
+/** Rented-out / returned log on the shared fleet DataTable: sortable headers, server paging, search, export. */
+export default function VehicleMovementHistoryTab({ onSelectVehicle }: VehicleMovementHistoryTabProps = {}) {
+  const url = useTableUrl(SORT_KEYS);
+  const query = useMovements(url.search.query, url.sort.key, url.sort.dir, url.page);
+  const rows = query.data?.data ?? [];
+  const total = query.data?.meta?.total ?? rows.length;
+  // Default order is newest first; show that on the Date header until the user picks a sort.
+  const sort = url.sort.key ? url.sort : { key: 'date', dir: 'desc' as const };
 
   return (
     <>
-      <div className="border-b border-neutral-100 px-4 py-2">
-        <input
-          type="text"
-          aria-label="Search plate or customer"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search plate or customer..."
-          className="h-8 w-full max-w-xs rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
-        />
-      </div>
-
-      {isLoading ? (
-        <div className="flex items-center justify-center py-16"><Spinner size="sm" /></div>
-      ) : isError ? (
-        <div className="p-4"><EmptyState tone="error" title="Failed to load movement history" /></div>
-      ) : rows.length === 0 ? (
-        <div className="p-4"><EmptyState title="No movement records" description="Vehicle returns and rentals will appear here." /></div>
-      ) : (
-        <div className="crm-list-table rt-scroll">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-neutral-100">
-                <th className="px-4 py-3 text-left label-th">Vehicle</th>
-                <th className="px-4 py-3 text-left label-th">Movement</th>
-                <th className="px-4 py-3 text-left label-th">Customer</th>
-                <th className="px-4 py-3 text-left label-th">Date</th>
-                <th className="px-4 py-3 text-left label-th">By</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-amber-50/30 transition-colors">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-charcoal">{r.vehicleNumber ?? '—'}</p>
-                    <p className="text-xs text-neutral-400 truncate max-w-[180px]">{r.vehicleModel ?? '—'}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        r.movement === 'RETURNED'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-sky-50 text-sky-700'
-                      }`}
-                    >
-                      {r.movement === 'RETURNED' ? 'Returned' : 'Rented Out'}
-                    </span>
-                    {r.active && <span className="ml-1.5 text-3xs font-medium uppercase text-neutral-400">active</span>}
-                  </td>
-                  <td className="px-4 py-3 text-neutral-700">{r.customer ?? '—'}</td>
-                  <td className="px-4 py-3 text-xs text-neutral-600">{fmtDate(r.date)}</td>
-                  <td className="px-4 py-3 text-xs text-neutral-500">{r.actor ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTableToolbar
+        search={{ value: url.search.input, onChange: url.search.onChange, onClear: url.search.clear, placeholder: 'Search plate or customer…', label: 'Search plate or customer' }}
+        count={query.data ? fmtCount(total, 'movement') : undefined}
+        exportItem={{ type: 'fleet-movement-history', label: 'Vehicle movements', path: '/api/fleet/export/movement-history', params: { q: url.search.query, sort: url.sort.key, dir: url.sort.key ? url.sort.dir : '' } }}
+        exportRows={query.data ? total : undefined}
+      />
+      <QueryState
+        query={query}
+        what="movements"
+        bare
+        isEmpty={rows.length === 0 && !url.search.query}
+        empty={{ title: 'No movement records', description: 'Vehicle returns and rentals will appear here.' }}
+      >
+        {rows.length === 0 ? (
+          <div className="p-4"><SearchNoMatches noun="movements" query={url.search.input} onClear={url.search.clear} /></div>
+        ) : (
+          <>
+            <FleetDataTable columns={movementColumns(onSelectVehicle)} rows={rows} rowKey={(r) => r.id} ariaLabel="Vehicle movements" sort={sort} onSort={url.onSort} showOnPhones />
+            <Pagination page={query.data?.meta?.page ?? url.page} pageCount={query.data?.meta?.pageCount ?? 1} pageSize={MOVEMENT_PAGE_SIZE} total={total} noun="movement" onPage={url.setPage} />
+          </>
+        )}
+      </QueryState>
     </>
   );
 }

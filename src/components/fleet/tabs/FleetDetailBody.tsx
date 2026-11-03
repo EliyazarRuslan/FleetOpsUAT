@@ -3,6 +3,7 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import { EditArea, EditCell, EditDate, InfoCell } from './FleetInlineEditors';
 import LastServicingField from './LastServicingField';
+import { daysLeftNumber, fixKnownTypos, fmtDaysLeft } from './fleetDisplay';
 import { s, servicingBadge, toDateInput } from './fleetListing.helpers';
 import type { FleetSaveFn, FleetVehicle } from './fleetListingTypes';
 
@@ -21,7 +22,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
     <div className="rounded-lg border border-neutral-200 overflow-hidden">
       <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between">
         <h4 className="text-xs font-semibold text-charcoal">Keys</h4>
-        <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-label text-neutral-600">
+        <label className="flex items-center gap-1.5 text-xs font-medium text-neutral-600">
           <input
             type="checkbox"
             checked={Boolean(v.keysMissing)}
@@ -71,7 +72,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
         <div>
           <span className="label-th text-neutral-400">On Hand</span>
           {/* Computed (total − handed) — read-only grey box, matches InfoCell. */}
-          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 font-mono text-sm font-bold text-neutral-800">{onHand}</div>
+          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 tabular-nums text-sm font-semibold text-neutral-800">{onHand}</div>
         </div>
         <div />
         <div>
@@ -124,6 +125,18 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
   );
 }
 
+/** "SVC 197d" — blank values hide; spreadsheet errors ("#N/A") read "—", never "#N/Ad". */
+function DaysChip({ label, value, warnWhenNegative = false }: { label: string; value: unknown; warnWhenNegative?: boolean }) {
+  if (value == null || String(value).trim() === '') return null;
+  const n = daysLeftNumber(value);
+  const overdue = warnWhenNegative && n != null && n < 0;
+  return (
+    <span className={`text-xs tabular-nums ${overdue ? 'font-semibold text-[var(--color-danger)]' : 'text-neutral-600'}`}>
+      {label} {fmtDaysLeft(value)}
+    </span>
+  );
+}
+
 interface FleetDetailBodyProps {
   v: FleetVehicle;
   svcBadge: ReturnType<typeof servicingBadge>;
@@ -132,28 +145,24 @@ interface FleetDetailBodyProps {
 }
 
 /**
- * Expanded fleet-vehicle detail body. Extracted from the table row so the
- * dense multi-card grid stays within the JSX depth budget; behaviour unchanged.
+ * Fleet-vehicle detail body, shown in the desktop detail drawer (FleetDetailDrawer).
+ * Single column so it never needs to scroll sideways.
  */
 export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: FleetDetailBodyProps) {
   return (
-      <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
-        {/* Header strip with key metrics */}
-        <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
-          <span className="text-sm font-bold text-charcoal">{s(v.vehicleNumber)}</span>
-          <span className="text-xs text-neutral-500">{s(v.model)}</span>
-          <span className="text-xs text-neutral-400">|</span>
-          <span className="text-xs text-neutral-500">{s(v.customerName)}</span>
-          <div className="ml-auto flex items-center gap-3">
+      <div className="bg-white px-4 py-4 sm:px-6 sm:py-5">
+        {/* Key metrics strip */}
+        <div className="flex flex-wrap items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
+          <div className="flex flex-wrap items-center gap-3">
             {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge>}
-            {s(v.servicingDaysToDue) && <span className={`text-xs font-mono font-bold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
-            {s(v.ltaDaysToDue) && <span className="text-xs font-mono text-neutral-500">LTA {s(v.ltaDaysToDue)}d</span>}
-            {s(v.avpDaysToDue) && <span className="text-xs font-mono text-neutral-500">AVP {s(v.avpDaysToDue)}d</span>}
+            <DaysChip label="SVC" value={v.servicingDaysToDue} warnWhenNegative />
+            <DaysChip label="LTA" value={v.ltaDaysToDue} />
+            <DaysChip label="AVP" value={v.avpDaysToDue} />
           </div>
         </div>
 
-        {/* Two-column card layout */}
-        <div className="grid gap-4 lg:grid-cols-2">
+        {/* Cards — one column so the panel never scrolls sideways */}
+        <div className="grid gap-4">
           {/* Left column */}
           <div className="space-y-4">
             {/* Operations Card */}
@@ -203,7 +212,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
                 <div><span className="text-xs text-neutral-500">LTA Arranged</span><div className="mt-0.5"><EditCell value={s(v.ltaArranged)} rowId={v.id} field="ltaArranged" onSave={handleSave} disabled={!canEdit('ltaArranged')} /></div></div>
                 <EditDate label="AVP Due" value={s(v.avpDueDate)} rowId={v.id} field="avpDueDate" onSave={handleSave} />
                 <div><span className="text-xs text-neutral-500">VEP Install</span><div className="mt-0.5"><EditCell value={s(v.vepInstall)} rowId={v.id} field="vepInstall" onSave={handleSave} disabled={!canEdit('vepInstall')} /></div></div>
-                <InfoCell label="Accident Repair" value={v.accidentRepair} />
+                <InfoCell label="Accident Repair" value={fixKnownTypos(v.accidentRepair)} />
                 <InfoCell label="Vehicle Recall" value={v.vehicleRecall} />
                 <InfoCell label="Car Track" value={v.withCarTrack} />
                 <InfoCell label="OBU By" value={v.obuInstallBy} />

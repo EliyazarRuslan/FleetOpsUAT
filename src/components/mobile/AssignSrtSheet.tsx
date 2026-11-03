@@ -141,7 +141,7 @@ export default function AssignSrtSheet({
         )}
 
         {rosterLoading ? (
-          <p className="text-xs text-neutral-400">Loading SRTs…</p>
+          <p className="text-xs text-neutral-600">Loading SRTs…</p>
         ) : roster.length === 0 ? (
           <p className="text-xs text-neutral-500">No SRTs available to assign.</p>
         ) : (
@@ -176,9 +176,9 @@ export default function AssignSrtSheet({
                     )}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{srt.name}</span>
+                    <span className="block break-words text-sm font-semibold">{srt.name}</span>
                     {srt.email && (
-                      <span className="block truncate text-2xs text-neutral-400">
+                      <span className="block break-words text-mobile-label text-neutral-600">
                         {srt.email}
                       </span>
                     )}

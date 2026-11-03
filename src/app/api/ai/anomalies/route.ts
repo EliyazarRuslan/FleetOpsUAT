@@ -99,6 +99,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     console.error('Anomaly detection error:', error);
-    return NextResponse.json([]);
+    // Not []: that would read as "no anomalies" when the data source is down.
+    return NextResponse.json({ error: 'Maximo data is unavailable right now, so anomalies could not be checked' }, { status: 503 });
   }
 }

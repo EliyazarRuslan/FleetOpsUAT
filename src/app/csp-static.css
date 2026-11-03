@@ -46,3 +46,5 @@
 .csp-static-32dc532dccb1 { outline:none }
 .csp-static-da00adfdee1b { bottom:calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px)) }
 .csp-static-ddcdfd8b6171 { bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 1rem) }
+.csp-static-9f4716c151b2 { padding-bottom:calc(var(--floating-bubble-clearance) + env(safe-area-inset-bottom, 0px)) }
+.csp-static-05c47b3902bb { bottom:max(var(--floating-bubble-offset), env(safe-area-inset-bottom));right:max(var(--floating-bubble-offset), env(safe-area-inset-right)) }

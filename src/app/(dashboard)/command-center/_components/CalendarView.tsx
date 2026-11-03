@@ -13,11 +13,15 @@ import {
   fmtMonthLabel,
   monthOf,
   monthStart,
+  pastOpenCount,
+  pastOpenTotal,
   summarizeMonth,
+  CALENDAR_PICK_VIEW,
   WEEKDAY_LABELS,
   type CalendarDay,
 } from '../_lib/calendar';
 import CalendarDayCell from './CalendarDayCell';
+import type { PlannerView } from '../_lib/types';
 
 interface CalendarResponse {
   success: boolean;
@@ -27,8 +31,8 @@ interface CalendarResponse {
 interface CalendarViewProps {
   /** The planner's current date — highlighted, and the month the grid opens on. */
   selectedDate: string;
-  /** Picking a day sets the planner date and hands the CCE back to the table. */
-  onPickDate: (iso: string) => void;
+  /** Picking a day sets the planner date and opens it in `view` (the Board). */
+  onPickDate: (iso: string, view: PlannerView) => void;
 }
 
 /** Arrow keys move a week or a day; the grid holds a single roving tab stop. */
@@ -72,6 +76,8 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
   const capacities = data?.data.capacities ?? {};
   const byDate = new Map(days.map((d) => [d.date, d]));
   const summary = summarizeMonth(days, capacities);
+  const pastOpen = pastOpenTotal(days, todayIso);
+  const pickDay = (iso: string) => onPickDate(iso, CALENDAR_PICK_VIEW);
 
   function moveRover(event: React.KeyboardEvent<HTMLDivElement>) {
     const delta = ARROW_DELTA[event.key];
@@ -101,7 +107,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
           >
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
           </button>
-          <h2 className="font-display min-w-[9.5rem] text-center text-base font-semibold tracking-tight text-charcoal">
+          <h2 className="min-w-[9.5rem] text-center text-base font-semibold text-charcoal">
             {fmtMonthLabel(month)}
           </h2>
           <button
@@ -123,13 +129,13 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
           Today
         </button>
 
-        <dl className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-neutral-500">
+        <dl className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500">
           <div className="flex items-center gap-1.5">
-            <dt className="uppercase tracking-label">Jobs</dt>
+            <dt className="">Jobs</dt>
             <dd className="font-semibold text-charcoal text-tabular">{summary.totalJobs}</dd>
           </div>
           <div className="flex items-center gap-1.5">
-            <dt className="uppercase tracking-label">Busiest</dt>
+            <dt className="">Busiest</dt>
             <dd className="font-semibold text-charcoal text-tabular">
               {summary.busiestDate
                 ? `${fmtIsoDayLabel(summary.busiestDate, { day: 'numeric', month: 'short' })} · ${summary.busiestTotal}`
@@ -137,9 +143,15 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
             </dd>
           </div>
           <div className="flex items-center gap-1.5">
-            <dt className="uppercase tracking-label" title="Days where every timed lane is at or over capacity">Days full</dt>
+            <dt title="Days where every timed lane is at or over capacity">Days full</dt>
             <dd className="font-semibold text-charcoal text-tabular">{summary.daysAtCapacity}</dd>
           </div>
+          {pastOpen > 0 && (
+            <div className="flex items-center gap-1.5">
+              <dt title="Jobs on days before today that are not completed, failed, cancelled or ready to return">Still open from past days</dt>
+              <dd className="font-semibold text-[var(--color-danger)] text-tabular">{pastOpen}</dd>
+            </div>
+          )}
         </dl>
       </div>
 
@@ -165,13 +177,13 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
           bare
           className="py-6"
           title={`No jobs in ${fmtMonthLabel(month)}`}
-          description="Pick a day below to open its board, or page to another month."
+          description="Pick a day below to open it on the Board, or page to another month."
         />
       )}
 
       <div className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-hidden>
         {WEEKDAY_LABELS.map((label) => (
-          <span key={label} className="label-th px-1 pb-1 text-center text-3xs">
+          <span key={label} className="label-th px-1 pb-1 text-center text-xs">
             {label.slice(0, 1)}
             <span className="hidden sm:inline">{label.slice(1)}</span>
           </span>
@@ -201,16 +213,17 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
               isToday={cell.iso === todayIso}
               isSelected={cell.iso === selectedDate}
               isRover={cell.iso === rover}
-              onPick={onPickDate}
+              pastOpen={pastOpenCount(byDate.get(cell.iso), todayIso)}
+              onPick={pickDay}
             />
           ))}
         </div>
       )}
 
-      <p className="text-2xs text-neutral-500">
+      <p className="text-xs text-neutral-500">
         Bars are {TIMED_SLOT_META.map((sm) => sm.label.slice(0, 4)).join(' · ')} fill against each
-        lane’s capacity — gold while there is room, amber at capacity, red over it. Pick a day to
-        open its board.
+        lane’s capacity — gold while there is room, amber at capacity, red over it. A red “open”
+        tag marks a past day with jobs still not done. Pick a day to open it on the Board.
       </p>
     </section>
   );

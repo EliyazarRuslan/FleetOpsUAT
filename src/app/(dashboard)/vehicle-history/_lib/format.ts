@@ -1,36 +1,5 @@
-const SG_TIME_ZONE = 'Asia/Singapore';
-
-// Hoisted so the timeline builds one formatter, not one per row.
-const DAY_TIME = new Intl.DateTimeFormat('en-SG', {
-  timeZone: SG_TIME_ZONE,
-  day: '2-digit',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
-const DAY_ONLY = new Intl.DateTimeFormat('en-SG', {
-  timeZone: SG_TIME_ZONE,
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-});
-
-/** "22 Jul, 14:05" — the exact time an event landed, in SGT. */
-export function formatEventTime(at: string): string {
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return '—';
-  return DAY_TIME.format(date);
-}
-
-/** "22 Jul 2026" — used for the "since" line under the header. */
-export function formatDay(at: string | null): string {
-  if (!at) return '—';
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return '—';
-  return DAY_ONLY.format(date);
-}
+// Dates and times use the shared helpers in `@/lib/format/date`.
+import { fmtDate } from '@/lib/format/date';
 
 /**
  * Only render attachments the app itself stored — the two paths the timeline
@@ -49,4 +18,19 @@ export function humanizeKey(key: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^./, (c) => c.toUpperCase());
+}
+
+/** Meta labels that only ever carry an internal key. */
+const ID_LABEL = /^(record|id|record id|row id|event id)$/i;
+/** UUIDs and cuids (vehicles.id) — internal keys, never business references. */
+const RAW_ID = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|c[a-z0-9]{20,})$/i;
+
+/** Meta rows to show: blanks and internal ids dropped; business refs (BD-0007) kept. */
+export function visibleMeta(meta: Readonly<Record<string, string>> | undefined): Array<[string, string]> {
+  return Object.entries(meta ?? {}).filter(([key, value]) => value && !ID_LABEL.test(key.trim()) && !RAW_ID.test(value.trim()));
+}
+
+/** Photo caption: "12 Oct 2026 · SGA1234A" (either part alone when the other is missing). */
+export function photoCaption(at: string, plate: string | undefined): string {
+  return [fmtDate(at), plate?.trim()].filter(Boolean).join(' · ');
 }

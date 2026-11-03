@@ -1,11 +1,9 @@
-import type { FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 
-/** Shared footer controls — one component per action so each state footer
- *  composes them instead of repeating the chip markup. Markup is identical
- *  across every footer that renders the same action. */
+/** Secondary milestone chips for the visit action bar — one component per
+ *  action so the bar composes them instead of repeating the chip markup. */
 
-const CHIP_CLASS = 'h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight';
+const CHIP_CLASS = 'h-auto min-h-12 flex-1 whitespace-normal px-2 py-2 text-mobile-support leading-tight';
 
 interface MilestoneChipProps {
   busy: boolean;
@@ -95,53 +93,52 @@ export function ReturnChip({
   );
 }
 
-interface SaveButtonProps {
-  busy: boolean;
-  saving: boolean;
-  savedFlash: boolean;
-  onSave: () => void;
-}
-
-/** Save — keeps mid-job edits (photos, expenses, notes) without submitting. */
-export function SaveButton({ busy, saving, savedFlash, onSave }: SaveButtonProps) {
+/** Submit Job as a secondary chip — Ready To Return keeps it reachable
+ *  while Collected / Return lead. */
+export function SubmitChip({ busy, pending, onClick }: Omit<MilestoneChipProps, 'done'>) {
   return (
     <Button
       type="button"
-      size="lg"
       variant="secondary"
-      loading={saving}
+      loading={pending}
       disabled={busy}
-      className="flex-1"
-      onClick={onSave}
+      className={`chip-info ${CHIP_CLASS}`}
+      onClick={onClick}
     >
-      {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : 'Save'}
+      {pending ? 'Submitting…' : 'Submit Job'}
     </Button>
   );
 }
 
-interface SubmitButtonProps {
-  busy: boolean;
-  submitting: boolean;
-  /** Any workshop pair still open — Submit stays locked until the CCE flags
-   *  Ready To Return. */
-  locked: boolean;
-  className: string;
-  onSubmit: (e: FormEvent) => void;
-}
-
-/** Submit Job — files the report and completes the visit / job. */
-export function SubmitButton({ busy, submitting, locked, className, onSubmit }: SubmitButtonProps) {
+/** Start Job as a chip — an undeparted Early Job leads with Depart, but
+ *  Start without Depart stays allowed (the server holds the $25). */
+export function StartChip({ busy, pending, blocked, onClick }: Omit<MilestoneChipProps, 'done'> & { blocked: boolean }) {
   return (
     <Button
-      type="submit"
-      size="lg"
-      loading={submitting}
-      disabled={busy || locked}
-      title={locked ? 'Workshop jobs still active — Submit unlocks when the CCE flags Ready To Return' : undefined}
-      className={className}
-      onClick={onSubmit}
+      type="button"
+      variant="secondary"
+      loading={pending}
+      disabled={busy || blocked}
+      className={`chip-info ${CHIP_CLASS}`}
+      onClick={onClick}
     >
-      {submitting ? 'Submitting…' : 'Submit Job'}
+      {pending ? 'Starting…' : 'Start Job'}
+    </Button>
+  );
+}
+
+/** Depart as a chip — optional on a job that is not a scheduled Early Job. */
+export function DepartChip({ busy, pending, blocked, onClick }: Omit<MilestoneChipProps, 'done'> & { blocked: boolean }) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      loading={pending}
+      disabled={busy || blocked}
+      className={`chip-info ${CHIP_CLASS}`}
+      onClick={onClick}
+    >
+      {pending ? 'Saving Depart…' : 'Depart'}
     </Button>
   );
 }

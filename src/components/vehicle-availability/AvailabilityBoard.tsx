@@ -1,20 +1,23 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import Modal from '@/components/ui/modal';
+import CaseHeader from '@/components/ui/case/CaseHeader';
+import { modalTitle } from '@/components/ui/dialogClose';
 import { BoardCard, BoardColumn, BoardScroller } from '@/components/replacements/BoardLayout';
-import { AVAILABILITY_STATUS_OPTIONS } from '@/lib/availabilityStatus';
-import { daysOutClass, displayDate, normalizeStatusKey } from './helpers';
-import type { AvailabilityRow } from './types';
+import AvailabilityRowDetail from './AvailabilityRowDetail';
+import { VehicleStatusBadge } from './StatusPicker';
+import { daysOutClass, displayDate } from './helpers';
+import { STATUS_OPTIONS, statusDisplay, statusKey } from './statusVocabulary';
+import type { AvailabilityRow, AvailabilitySave } from './types';
 
-const NO_STATUS = 'No Status';
+const NO_STATUS_KEY = '';
 
-/** Legend order index for a raw status; unknowns sort after known statuses. */
-const STATUS_ORDER = new Map(
-  AVAILABILITY_STATUS_OPTIONS.map((s, i) => [normalizeStatusKey(s), i] as const),
-);
+/** Legend order index for a status key; unknowns sort after known statuses. */
+const STATUS_ORDER = new Map(STATUS_OPTIONS.map((s, i) => [statusKey(s), i] as const));
 
-function orderIndex(status: string): number {
-  return STATUS_ORDER.get(normalizeStatusKey(status)) ?? Number.MAX_SAFE_INTEGER;
+function orderIndex(key: string): number {
+  return STATUS_ORDER.get(key) ?? Number.MAX_SAFE_INTEGER;
 }
 
 function RowMeta({ r }: { r: AvailabilityRow }) {
@@ -29,43 +32,67 @@ function RowMeta({ r }: { r: AvailabilityRow }) {
   );
 }
 
+interface AvailabilityBoardProps {
+  rows: AvailabilityRow[];
+  onSave?: AvailabilitySave;
+  canEdit?: (field: string) => boolean;
+}
+
 /**
- * Board (kanban) presentation of an availability register, grouped by status.
- * Columns cover the statuses actually present in the fetched rows, ordered by
- * the workbook status legend (unknown statuses last, then alphabetical).
- * Read-only — a different view of the same data the table renders.
+ * Board (kanban) presentation of an availability register, one column per
+ * status (spelling variants and LT / Long Term merged), in the workbook legend
+ * order. A card opens the vehicle's detail panel with the same editors as the
+ * table's expanded row.
  */
-export default function AvailabilityBoard({ rows }: { rows: AvailabilityRow[] }) {
+export default function AvailabilityBoard({ rows, onSave, canEdit }: AvailabilityBoardProps) {
+  const [openId, setOpenId] = useState<number | null>(null);
   const columns = useMemo(() => {
     const map = new Map<string, AvailabilityRow[]>();
     for (const r of rows) {
-      const key = r.status?.trim() || NO_STATUS;
-      const list = map.get(key);
-      if (list) list.push(r);
-      else map.set(key, [r]);
+      const key = statusKey(r.status) || NO_STATUS_KEY;
+      map.set(key, [...(map.get(key) ?? []), r]);
     }
-    const names = [...map.keys()].sort(
-      (a, b) => orderIndex(a) - orderIndex(b) || a.localeCompare(b),
-    );
-    return names.map((name) => [name, map.get(name) ?? []] as [string, AvailabilityRow[]]);
+    const keys = [...map.keys()].sort((a, b) => orderIndex(a) - orderIndex(b) || a.localeCompare(b));
+    return keys.map((key) => {
+      const list = map.get(key) ?? [];
+      return { key, label: key ? statusDisplay(list[0]?.status) : 'No status', rows: list };
+    });
   }, [rows]);
+  const categoryOptions = useMemo(
+    () => [...new Set(rows.flatMap((r) => (r.category?.trim() ? [r.category.trim()] : [])))].sort(),
+    [rows],
+  );
+  const open = openId == null ? undefined : rows.find((r) => r.id === openId);
 
   return (
-    <BoardScroller>
-      {columns.map(([status, groupRows]) => (
-        <BoardColumn key={status} label={status} count={groupRows.length}>
-          {groupRows.map((r) => (
-            <BoardCard
-              key={r.id}
-              plate={r.vehicleNo}
-              makeModel={r.makeModel}
-              colour={r.colour}
-              tag={r.category}
-              meta={<RowMeta r={r} />}
-            />
-          ))}
-        </BoardColumn>
-      ))}
-    </BoardScroller>
+    <div className="p-3">
+      <BoardScroller>
+        {columns.map((col) => (
+          <BoardColumn key={col.key || 'none'} label={col.label} count={col.rows.length}>
+            {col.rows.map((r) => (
+              <BoardCard
+                key={r.id}
+                plate={r.vehicleNo}
+                makeModel={r.makeModel}
+                colour={r.colour}
+                tag={r.category}
+                meta={<RowMeta r={r} />}
+                onOpen={() => setOpenId(r.id)}
+              />
+            ))}
+          </BoardColumn>
+        ))}
+      </BoardScroller>
+      <Modal open={Boolean(open)} onClose={() => setOpenId(null)} variant="drawer" size="lg" padded={false} title={modalTitle('View vehicle', open?.vehicleNo)}>
+        {open && (
+          <>
+            <div className="border-b border-neutral-100 px-6 py-4">
+              <CaseHeader eyebrow="Availability register" plate={open.vehicleNo} model={open.makeModel} status={<VehicleStatusBadge status={open.status} size="md" />} />
+            </div>
+            <AvailabilityRowDetail row={open} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />
+          </>
+        )}
+      </Modal>
+    </div>
   );
 }

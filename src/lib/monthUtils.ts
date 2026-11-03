@@ -8,6 +8,8 @@
  * All arithmetic is UTC on the yyyy-mm string — never local-time `new Date(iso)`.
  */
 
+import { fmtMonth } from './format/date';
+
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function isValidMonth(value: string | null | undefined): value is string {
@@ -21,11 +23,7 @@ export function shiftMonth(month: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/** "September 2026" for a yyyy-mm month. */
+/** "September 2026" for a yyyy-mm month (the shared dashboard month format). */
 export function fmtMonthLabel(month: string): string {
-  if (!isValidMonth(month)) return month;
-  const [y, m] = month.split('-').map(Number);
-  return `${MONTHS_LONG[m - 1]} ${y}`;
+  return isValidMonth(month) ? fmtMonth(month) : month;
 }

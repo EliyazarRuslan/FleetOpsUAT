@@ -1,7 +1,9 @@
 'use client';
 
 import Button from '@/components/ui/Button';
+import { TH } from '@/components/ui/table';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { fmtCount, fmtInt } from '@/lib/format/number';
 
 /* ----------------------------------------------------------------------------
  * FixedReviewPanel — step 2 of FixedUploadSection: per-sheet counts + a sample
@@ -37,20 +39,20 @@ interface FixedReviewPanelProps {
 export default function FixedReviewPanel({ fileName, preview, commitNote, committing, onCommit, onBack }: FixedReviewPanelProps) {
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[#FDFBF8] px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3 text-sm">
         <span className="font-semibold text-charcoal">{fileName}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
-        <span className="text-neutral-600">{preview.totalRows.toLocaleString('en-SG')} rows</span>
+        <span className="text-neutral-600">{fmtCount(preview.totalRows, 'row')}</span>
         {preview.newCount != null && (
           <>
             <span className="text-neutral-400" aria-hidden>·</span>
-            <span className="text-emerald-700">{preview.newCount.toLocaleString('en-SG')} new</span>
+            <span className="text-emerald-700">{fmtInt(preview.newCount)} new</span>
           </>
         )}
         {preview.updateCount != null && (
           <>
             <span className="text-neutral-400" aria-hidden>·</span>
-            <span className="text-sky-700">{preview.updateCount.toLocaleString('en-SG')} will update</span>
+            <span className="text-sky-700">{fmtInt(preview.updateCount)} will update</span>
           </>
         )}
       </div>
@@ -58,7 +60,7 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
       {/* Per-sheet breakdown */}
       <div className="card overflow-hidden p-0">
         <div className="border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-neutral-500">Sheets detected</p>
+          <p className="text-sm font-semibold text-neutral-700">Sheets detected</p>
         </div>
         <div className="divide-y divide-neutral-100">
           {preview.tabs.map((t) => (
@@ -68,8 +70,8 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
                 {t.detail && <p className="text-xs text-neutral-500 mt-0.5">{t.detail}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <StatusBadge tone="info" size="sm">{t.rows.toLocaleString('en-SG')} rows</StatusBadge>
-                {t.skipped > 0 && <StatusBadge tone="neutral" size="sm">{t.skipped.toLocaleString('en-SG')} skipped</StatusBadge>}
+                <StatusBadge tone="info" size="sm">{fmtCount(t.rows, 'row')}</StatusBadge>
+                {t.skipped > 0 && <StatusBadge tone="neutral" size="sm">{fmtInt(t.skipped)} skipped</StatusBadge>}
               </div>
             </div>
           ))}
@@ -80,8 +82,8 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
       {preview.sample.rows.length > 0 && (
         <div className="card overflow-hidden p-0">
           <div className="border-b border-neutral-100 bg-neutral-50/60 px-4 py-2.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-neutral-500">
-              Sample · first {preview.sample.rows.length} rows
+            <p className="text-sm font-semibold text-neutral-700">
+              Sample · first {fmtCount(preview.sample.rows.length, 'row')}
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -89,7 +91,7 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
               <thead>
                 <tr className="border-b border-neutral-100 text-left">
                   {preview.sample.headers.map((h) => (
-                    <th key={h} className="whitespace-nowrap px-4 py-2 text-xs font-semibold text-charcoal">{h}</th>
+                    <th key={h} className={TH}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -125,7 +127,7 @@ export default function FixedReviewPanel({ fileName, preview, commitNote, commit
           loading={committing}
           disabled={committing || preview.totalRows === 0}
         >
-          {committing ? 'Importing…' : `Import ${preview.totalRows.toLocaleString('en-SG')} rows`}
+          {committing ? 'Importing…' : `Import ${fmtCount(preview.totalRows, 'row')}`}
         </Button>
         <Button type="button" variant="command" onClick={onBack} disabled={committing}>
           Back

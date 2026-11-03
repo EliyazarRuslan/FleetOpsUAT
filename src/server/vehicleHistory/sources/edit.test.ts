@@ -60,3 +60,29 @@ describe('editSource — last servicing correction', () => {
     expect(ev.detail).toBe('Fleet Listing — Workshop, CCE');
   });
 });
+
+describe('editSource — old → new values and people', () => {
+  it('reports each changed field with its value before and after', async () => {
+    // Newest first: the same field edited twice in one burst keeps the oldest
+    // "before" and the newest "after".
+    m.rows = [
+      row({ field_name: 'workshop', old_value: 'Borneo', new_value: 'Ah Hock' }),
+      row({ field_name: 'workshop', old_value: 'Kah Motor', new_value: 'Borneo' }),
+      row({ field_name: 'cceOwner', old_value: null, new_value: 'TAN' }),
+    ];
+    const [ev] = await editSource.fetch(ref, RANGE);
+    expect(ev.changes).toEqual([
+      { field: 'Workshop', from: 'Kah Motor', to: 'Ah Hock' },
+      { field: 'CCE', from: null, to: 'TAN' },
+    ]);
+    expect(ev.detail).toBe('Fleet Listing — Workshop: Kah Motor → Ah Hock · CCE: — → TAN');
+  });
+
+  it('names the editor from the users table and hides the raw record id', async () => {
+    m.rows = [row({ user_full_name: 'Tan Ah Kow', record_id: 'cmabc123xyz' })];
+    const [ev] = await editSource.fetch(ref, RANGE);
+    expect(ev.actor).toBe('Tan Ah Kow');
+    expect(ev.title).toBe('Edited by Tan Ah Kow');
+    expect(ev.meta).not.toHaveProperty('Record');
+  });
+});

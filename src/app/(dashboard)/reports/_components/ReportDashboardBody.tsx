@@ -1,10 +1,11 @@
 import EmptyState from '@/components/ui/EmptyState';
 import { CardSkeleton } from '@/components/ui/Skeleton';
+import StatStrip from '@/components/ui/stat/StatStrip';
 import BackToReports from './BackToReports';
 import DashboardRenderer from './DashboardRenderer';
 import DetailTable from './DetailTable';
-import KpiBand from './KpiBand';
 import type { useReportDashboardData } from '../_lib/useReportDashboardData';
+import { kpiStripItems } from '../_lib/kpiStrip';
 
 type ReportDashboardBodyProps = ReturnType<typeof useReportDashboardData>;
 
@@ -32,7 +33,7 @@ export default function ReportDashboardBody({ payload, viz, kpis, tableSheet, ha
 
       {payload && hasAnyRows && (
         <>
-          <KpiBand kpis={kpis} />
+          <StatStrip items={kpiStripItems(kpis)} />
           <DashboardRenderer viz={viz} sheets={payload.sheets} />
           {tableSheet && <DetailTable sheet={tableSheet} />}
         </>

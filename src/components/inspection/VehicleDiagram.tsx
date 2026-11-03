@@ -56,7 +56,8 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
             key={view}
             type="button"
             onClick={() => onViewChange(view)}
-            className={`px-3 py-2 text-sm rounded-lg whitespace-nowrap transition-colors ${
+            aria-pressed={activeView === view}
+            className={`px-3 py-2 text-sm rounded-lg whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${
               activeView === view
                 ? 'bg-primary text-[var(--color-on-primary)]'
                 : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
@@ -77,7 +78,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
         <p className="text-xs text-neutral-500 mb-2 text-center">Tap on the diagram to mark damage</p>
         <svg
           viewBox="0 0 400 250"
-          className="w-full cursor-crosshair csp-static-89dbb6a3c15b"
+          className="w-full cursor-crosshair focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           onClick={handleSvgClick}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -85,7 +86,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
               onAddDamage(activeView, 0.5, 0.5);
             }
           }}
-          role="img"
+          role="group"
           // react-doctor-disable-next-line react-doctor/no-noninteractive-tabindex -- interactive damage-marking canvas: Enter/Space adds a pin; role="button" would be invalid with nested interactive pin children
           tabIndex={0}
           aria-label={`${VIEW_LABELS[activeView]} damage diagram. Press Enter to add damage at center.`}
@@ -104,7 +105,16 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
               key={d.id || i}
               transform={`translate(${d.diagram_x * 400}, ${d.diagram_y * 250})`}
               onClick={(e) => { e.stopPropagation(); onSelectDamage(d); }}
-              className="cursor-pointer"
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                e.stopPropagation();
+                onSelectDamage(d);
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`Damage ${i + 1}`}
+              className="cursor-pointer focus-visible:outline-2 focus-visible:outline-charcoal"
             >
               <circle r="12" fill={d.is_pre_existing ? '#16a34a' : (SEVERITY_COLORS[d.severity as keyof typeof SEVERITY_COLORS] || '#dc2626')} opacity="0.9" />
               <circle r="12" fill="none" stroke="white" strokeWidth="2" />

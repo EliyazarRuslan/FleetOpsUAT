@@ -1,12 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import { EMPTY_WORKLISTS, fleetUtilization } from './fleetDashboard.helpers';
+import FleetCompositionSection from './FleetCompositionSection';
 import {
   AccidentSummarySection,
   AccountabilitySection,
-  CompositionSection,
   FleetHealthBand,
   WorklistsSection,
 } from './FleetDashboardSections';
@@ -29,9 +30,7 @@ export default function FleetDashboard() {
     </div>
   );
 
-  if (isError || !data?.data) return (
-    <div className="p-8 text-center text-sm text-red-600">Failed to load fleet dashboard</div>
-  );
+  if (isError || !data?.data) return <EmptyState tone="error" title="Failed to load fleet dashboard" />;
 
   const d = data.data;
   const { kpis, charts } = d;
@@ -41,19 +40,18 @@ export default function FleetDashboard() {
   const { assigned, idle, utilPct } = fleetUtilization(d);
 
   return (
-    <div className="space-y-8 bg-[var(--color-muted-bg)] p-4 md:p-6">
+    <div className="space-y-6">
       <FleetHealthBand
         totalVehicles={d.totalVehicles}
         assigned={assigned}
         idle={idle}
         utilPct={utilPct}
         actionTotal={actionTotal}
-        accidents={kpis.accidents}
       />
+      <AccidentSummarySection accidents={kpis.accidents} />
       <WorklistsSection kpis={kpis} wl={wl} />
       <AccountabilitySection kpis={kpis} cceWorkload={charts.cceWorkload} />
-      <CompositionSection charts={charts} />
-      <AccidentSummarySection accidents={kpis.accidents} />
+      <FleetCompositionSection charts={charts} />
     </div>
   );
 }

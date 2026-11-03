@@ -83,7 +83,8 @@ WHERE readings.km IS NOT NULL AND readings.km>=0 AND readings.readingDate IS NOT
  AND CONVERT(date,readings.readingDate)<=CONVERT(date,@today,23)
 ORDER BY date DESC,km DESC,source;
 SELECT CONVERT(varchar(36),h.id) id,h.category,CONVERT(varchar(10),h.completion_date,23) date,h.km,h.outcome,h.notes,
- COALESCE(u.full_name,CONVERT(nvarchar(30),h.actor_id)) performedBy
+ COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)),''),NULLIF(LTRIM(RTRIM(u.email)),''),
+  'Unknown user (#'+CONVERT(nvarchar(30),h.actor_id)+')') performedBy
 FROM fc_maintenance_history h JOIN @selected v ON h.vehicle_id=v.id LEFT JOIN users u ON u.id=h.actor_id
 WHERE @vehicleId IS NOT NULL ORDER BY h.completion_date DESC,h.created_at DESC,h.id;
 `;

@@ -50,6 +50,17 @@ const nextConfig: NextConfig = {
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
     ];
     return [
+      // HTML/RSC documents must not sit in a proxy or browser cache across
+      // deploys — otherwise Command Center keeps the previous JS shell and
+      // operators still see the old Claim / Allowance card after a rebuild.
+      {
+        source: '/:path((?!_next/static|_next/image|uploads/).*)',
+        headers: [{ key: 'Cache-Control', value: 'private, no-cache, no-store, must-revalidate' }],
+      },
+      {
+        source: '/',
+        headers: [{ key: 'Cache-Control', value: 'private, no-cache, no-store, must-revalidate' }],
+      },
       { source: '/q/:path*', headers: hardened },
       {
         source: '/api/quotations/portal/:path*',

@@ -16,7 +16,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { readWorkbook } from '@/lib/spreadsheet';
+import { readWorkbook, writeWorkbook } from '@/lib/spreadsheet';
 import { getPool, sql } from '@/lib/db';
 import type { FixedUploadPreview, FixedUploadCommitResult } from './fixedUploadTypes';
 
@@ -73,6 +73,28 @@ const HEADER_TO_COL: Array<{ header: string; col: string; date?: boolean }> = [
   { header: 'customer', col: 'customer' },
   { header: 'reservation date', col: 'reservation_date', date: true },
 ];
+
+/** Every pool column the sheet can fill (template round-trip check). */
+export const REPLACEMENT_POOL_COLUMNS: readonly string[] = HEADER_TO_COL.map((s) => s.col);
+
+const ACRONYMS = new Set(['obu', 'ord', 'vep', 'le']);
+
+/** "obu unit" → "OBU Unit", "make & model" → "Make & Model". */
+function headerLabel(header: string): string {
+  return header
+    .split(' ')
+    .map((w) => (ACRONYMS.has(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
+/**
+ * Blank Data Load template: the "Replacement Pool" sheet with one header row
+ * the parser recognises (columns are matched by name, so order is free).
+ */
+export async function buildReplacementPoolTemplate(): Promise<Buffer> {
+  const header = ['Allocation', 'Vehicle', ...HEADER_TO_COL.filter((s) => s.col !== 'allocation').map((s) => headerLabel(s.header))];
+  return writeWorkbook([{ name: SHEET, rows: [header] }]);
+}
 
 interface PoolRow {
   vehicle: string;

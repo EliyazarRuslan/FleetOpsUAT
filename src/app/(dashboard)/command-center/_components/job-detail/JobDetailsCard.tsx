@@ -7,7 +7,9 @@ import { s } from '../../_lib/constants';
 import { workshopScopesKey } from '../../_lib/workshopScopes';
 import WorkshopScopeEditor from '../WorkshopScopeEditor';
 import FieldRow from '../FieldRow';
+import EarlyJobToggle from '../early-jobs/EarlyJobToggle';
 import FailedHistory from './FailedHistory';
+import LookupEditCell from './LookupEditCell';
 import CurrentMileageCell from './CurrentMileageCell';
 import VehicleReadingsPanel from './VehicleReadingsPanel';
 
@@ -42,7 +44,7 @@ export default function JobDetailsCard({
           onClick={onShowHistory}
           title="Job history — comments, status updates and actions"
           aria-label={`View history for ${s(j.vehicleNumber) || 'job'}`}
-          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
+          className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-neutral-600 hover:border-charcoal hover:text-charcoal"
         >
           <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -54,14 +56,21 @@ export default function JobDetailsCard({
         {/* Job PIC — the person who created the job. Seeded from the
             creator (or the vehicle's Fleet CCE) and editable here: the
             slot row shows it read-only, so this is its only edit surface. */}
-        <FieldRow label="Job PIC"><EditCell value={s(j.jobPic)} jobId={j.id} field="jobPic" variant="box" disabled={!canEdit('jobPic')} onSave={handleSave} /></FieldRow>
+        <FieldRow label="Job PIC"><LookupEditCell list="pic" value={s(j.jobPic)} jobId={j.id} field="jobPic" disabled={!canEdit('jobPic')} onSave={handleSave} /></FieldRow>
         {/* Company lives here rather than on the row — slot rows are
             read-only, so the expanded panel is the only inline surface. */}
-        <FieldRow label="Company"><EditCell value={s(j.company)} jobId={j.id} field="company" variant="box" disabled={!canEdit('company')} onSave={handleSave} /></FieldRow>
+        <FieldRow label="Company"><LookupEditCell list="customer" value={s(j.company)} jobId={j.id} field="company" disabled={!canEdit('company')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" variant="box" disabled={!canEdit('username')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" variant="box" disabled={!canEdit('contactNumber')} onSave={handleSave} /></FieldRow>
         <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" variant="box" disabled={!canEdit('vehicleModel')} onSave={handleSave} /></FieldRow>
-        <FieldRow label="Job Time"><TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" variant="box" disabled={!canEdit('jobTime')} onSave={handleSave} /></FieldRow>
+        <FieldRow label="Job Time">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" variant="box" disabled={!canEdit('jobTime')} onSave={handleSave} />
+            </div>
+            <EarlyJobToggle jobId={j.id} />
+          </div>
+        </FieldRow>
         <FieldRow label="Attended By">
           <span className="text-xs text-neutral-700">
             {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
@@ -75,7 +84,7 @@ export default function JobDetailsCard({
           <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" variant="box" disabled={!canEdit('address')} onSave={handleSave} /></FieldRow>
         </div>
         <div className="col-span-2">
-          <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">Workshop & Job Scope</span>
+          <span className="field-label text-xs font-semibold text-neutral-400">Workshop & Job Scope</span>
           <div className="mt-1.5">
             <WorkshopScopeEditor
               key={`big-${j.id}-${workshopScopesKey(j.workshopScopes)}`}

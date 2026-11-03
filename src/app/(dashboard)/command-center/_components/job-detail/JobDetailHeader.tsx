@@ -2,9 +2,10 @@
 
 import RentalStatePill from '@/components/command-center/RentalStatePill';
 import type { DetailingJob } from '../../_lib/types';
-import { STATUS_OPTIONS, statusTintClass, s } from '../../_lib/constants';
+import { s } from '../../_lib/constants';
 import JobLifecycleButtons from './JobLifecycleButtons';
 import RescheduleControl from './RescheduleControl';
+import JobStatusSelect from './JobStatusSelect';
 
 interface JobDetailHeaderProps {
   job: DetailingJob;
@@ -43,20 +44,7 @@ export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, hand
           slotKey={slotKey}
           handleSave={handleSave}
         />
-        {/* Status */}
-        <select
-          aria-label={`Status for ${vehicleNumber || 'job'}`}
-          value={j.status}
-          onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-          className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${statusTintClass(j.status)}`}
-        >
-          {/* Statuses outside the standard cycle (e.g. READY_RETURN) still
-              need a visible option, else the select misreports the value. */}
-          {!STATUS_OPTIONS.some((o) => o.value === j.status) && (
-            <option value={j.status}>{j.status.replace(/_/g, ' ')}</option>
-          )}
-          {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <JobStatusSelect jobId={j.id} status={j.status} vehicleNumber={vehicleNumber} onSave={handleSave} className="w-36" />
       </div>
     </div>
   );

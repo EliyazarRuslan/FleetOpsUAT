@@ -2,16 +2,20 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { PlateCell } from '@/components/ui/table';
+import { fmtDate } from '@/lib/format/date';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
-import Input from '@/components/ui/Input';
-import Textarea from '@/components/ui/textarea';
 import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import ExportButton from '@/components/ui/ExportButton';
+import ErrorState from '@/components/ui/ErrorState';
+import { fmtCount, fmtMoney } from '@/lib/format/number';
 import { Skeleton } from '@/components/ui/Skeleton';
+import BookingFormModal from './_components/BookingFormModal';
 
 interface Booking {
   id: string;
@@ -27,19 +31,6 @@ interface Booking {
   created_at: string;
 }
 
-// Locale formatting helper: parent JSX always wraps with suppressHydrationWarning,
-// kept out of JSX so react-doctor's hydration-mismatch heuristic stays quiet.
-function fmtShort(iso: string): string {
-  // react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; consumers wrap output with suppressHydrationWarning
-  return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
-}
-
-function fmtFull(iso: string): string {
-  // react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; consumers wrap output with suppressHydrationWarning
-  return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
-}
-
-
 const BOOKING_TRANSITIONS: Record<string, { value: string; label: string }[]> = {
   PENDING: [{ value: 'CONFIRMED', label: 'Confirm' }, { value: 'CANCELLED', label: 'Cancel' }],
   CONFIRMED: [{ value: 'ACTIVE', label: 'Activate' }, { value: 'CANCELLED', label: 'Cancel' }],
@@ -47,21 +38,12 @@ const BOOKING_TRANSITIONS: Record<string, { value: string; label: string }[]> = 
 };
 
 // ── Page ──────────────────────────────────────────────────────
-// react-doctor-disable-next-line react-doctor/prefer-useReducer -- booking form has independent slices (toggle, fields, async); reducer would not improve clarity
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function BookingsPage() {
-  // TODO: refactor to useReducer (8 useState — booking form fields tightly related)
   const [showCreate, setShowCreate] = useState(false);
-  const [vehicleNumber, setVehicleNumber] = useState('');
-  const [customerName, setCustomerName] = useState('');
-  const [customerCode, setCustomerCode] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [dailyRate, setDailyRate] = useState('');
-  const [bookingNotes, setBookingNotes] = useState('');
   const queryClient = useQueryClient();
 
-  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Booking[] }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: Booking[] }>({
     queryKey: ['bookings'],
     queryFn: async () => {
       const res = await fetch('/api/bookings');
@@ -74,20 +56,6 @@ export default function BookingsPage() {
       return json;
     },
     retry: 1,
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => {
-      const res = await fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      setShowCreate(false);
-      setVehicleNumber(''); setCustomerName(''); setCustomerCode('');
-      setStartDate(''); setEndDate(''); setDailyRate(''); setBookingNotes('');
-    },
   });
 
   const statusMutation = useMutation({
@@ -106,60 +74,24 @@ export default function BookingsPage() {
   const bookings = data?.data ?? [];
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Bookings"
         title="Rental bookings"
-        description={isLoading ? 'Loading…' : `${bookings.length} booking${bookings.length === 1 ? '' : 's'}`}
+        description={isLoading ? 'Loading…' : fmtCount(bookings.length, 'booking')}
         actions={
           <>
-            <ExportButton items={[{ type: 'bookings', label: 'Bookings' }]} />
-            <Button className="hidden sm:inline-flex" onClick={() => setShowCreate(true)}>+ New Booking</Button>
+            <ExportButton items={[{ type: 'bookings', label: 'Bookings' }]} rowCount={data ? bookings.length : undefined} />
+            <Button className="hidden sm:inline-flex" onClick={() => setShowCreate(true)}>+ New booking</Button>
           </>
         }
       />
 
       {/* Mobile primary CTA */}
       <div className="sm:hidden sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-4 px-4 py-2 bg-white/90 backdrop-blur border-b border-neutral-100">
-        <Button className="flex w-full justify-center" onClick={() => setShowCreate(true)}>+ New Booking</Button>
+        <Button className="flex w-full justify-center" onClick={() => setShowCreate(true)}>+ New booking</Button>
       </div>
 
-      {showCreate && (
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold text-charcoal">Create Booking</h3>
-          <form
-            onSubmit={(e) => {
-              // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
-              e.preventDefault();
-              createMutation.mutate({
-                vehicleNumber,
-                customerName,
-                customerCode: customerCode || undefined,
-                startDate,
-                endDate,
-                dailyRate: dailyRate ? parseFloat(dailyRate) : undefined,
-                notes: bookingNotes || undefined,
-              });
-            }}
-            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <Input label="Vehicle Number" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
-            <Input label="Customer Name" required type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Company or person" />
-            <Input label="Customer Code" type="text" value={customerCode} onChange={(e) => setCustomerCode(e.target.value)} placeholder="e.g. C00001234" />
-            <Input label="Daily Rate ($)" type="number" step="0.01" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} placeholder="e.g. 100" />
-            <Input label="Start Date" required type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            <Input label="End Date" required type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-            <div className="sm:col-span-2 lg:col-span-4">
-              <Textarea label="Notes" rows={3} value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} placeholder="Additional booking notes..." />
-            </div>
-            <div className="sm:col-span-2 lg:col-span-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-              <Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating...' : 'Create Booking'}</Button>
-            </div>
-            {createMutation.isError && <p className="sm:col-span-2 lg:col-span-4 text-xs text-red-600">{createMutation.error.message}</p>}
-          </form>
-        </div>
-      )}
+      {showCreate && <BookingFormModal onClose={() => setShowCreate(false)} />}
 
       {isError && (
         <ErrorInlineAlert
@@ -206,9 +138,7 @@ export default function BookingsPage() {
             </output>
           </>
         ) : isError ? (
-          <EmptyState bare tone="error" title="Couldn't load bookings"
-            description="The bookings service is unavailable."
-            action={<Button variant="outline" onClick={() => refetch()}>Retry</Button>} />
+          <ErrorState bare what="bookings" error={error} onRetry={refetch} />
         ) : bookings.length === 0 ? (
           <EmptyState bare title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
         ) : (
@@ -232,18 +162,18 @@ export default function BookingsPage() {
                 <tbody className="divide-y divide-neutral-100">
                   {bookings.map((b) => (
                     <tr key={b.id} className="hover:bg-amber-50/30 transition-colors">
-                      <td className="px-4 py-3 font-semibold text-charcoal">{b.assetnum}</td>
+                      <td className="px-4 py-3"><PlateCell plate={b.assetnum} className="font-semibold" /></td>
                       <td className="px-4 py-3 text-neutral-600 max-w-[180px] lg:max-w-none">
                         <div className="font-medium truncate">{b.customer_name}</div>
                         <div className="text-xs text-neutral-400 truncate">{b.customer_code}</div>
                       </td>
-                      <td className="px-4 py-3 text-neutral-500 text-xs whitespace-nowrap" suppressHydrationWarning>
-                        {fmtShort(b.start_date)}
+                      <td className="px-4 py-3 text-neutral-500 text-xs whitespace-nowrap tabular-nums">
+                        {fmtDate(b.start_date, '—')}
                         {' — '}
-                        {fmtFull(b.end_date)}
+                        {fmtDate(b.end_date, '—')}
                       </td>
-                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-600 whitespace-nowrap">{b.daily_rate ? `$${b.daily_rate}/day` : '—'}</td>
-                      <td className="px-4 py-3 font-medium text-charcoal whitespace-nowrap">{b.total_amount ? `$${b.total_amount.toLocaleString()}` : '—'}</td>
+                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-600 whitespace-nowrap">{b.daily_rate ? `${fmtMoney(b.daily_rate)}/day` : '—'}</td>
+                      <td className="px-4 py-3 font-medium text-charcoal whitespace-nowrap">{b.total_amount ? fmtMoney(b.total_amount) : '—'}</td>
                       <td className="px-4 py-3">
                         <StatusMenu
                           value={b.status}
@@ -266,7 +196,7 @@ export default function BookingsPage() {
                 <div key={b.id} className="px-4 py-3 space-y-2">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-charcoal">{b.assetnum}</p>
+                      <p><PlateCell plate={b.assetnum} className="font-semibold" /></p>
                       <p className="text-xs text-neutral-500 truncate">{b.customer_name}</p>
                       <p className="text-xs text-neutral-400">{b.customer_code}</p>
                     </div>
@@ -279,13 +209,13 @@ export default function BookingsPage() {
                     />
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
-                    <span suppressHydrationWarning>
-                      {fmtShort(b.start_date)}
+                    <span>
+                      {fmtDate(b.start_date, '—')}
                       {' — '}
-                      {fmtFull(b.end_date)}
+                      {fmtDate(b.end_date, '—')}
                     </span>
-                    {b.daily_rate && <span>${b.daily_rate}/day</span>}
-                    {b.total_amount && <span className="font-medium text-charcoal">${b.total_amount.toLocaleString()}</span>}
+                    {b.daily_rate && <span>{fmtMoney(b.daily_rate)}/day</span>}
+                    {b.total_amount && <span className="font-medium text-charcoal">{fmtMoney(b.total_amount)}</span>}
                   </div>
                   {b.notes && <p className="text-xs text-neutral-500 line-clamp-2">{b.notes}</p>}
                 </div>
@@ -294,6 +224,6 @@ export default function BookingsPage() {
           </>
         )}
       </div>
-    </div>
+    </Page>
   );
 }

@@ -5,6 +5,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
+import { quotationStatusClause } from './statusFilter';
 
 const WRITE_ROLES: Role[] = ['super_admin', 'branch_manager', 'customer_service', 'finance', 'cce'];
 
@@ -21,12 +22,12 @@ export async function GET(req: NextRequest) {
     const page = parseInt(searchParams.get('page') || '1');
     const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 200);
 
-    let where = '1=1';
-    if (status) where += ' AND q.status = @status';
+    const statusClause = quotationStatusClause(status);
+    let where = `1=1${statusClause.sql}`;
     if (customerCode) where += ' AND q.customer_code = @customerCode';
 
     const countReq = pool.request();
-    if (status) countReq.input('status', sql.VarChar, status);
+    if (statusClause.param) countReq.input('status', sql.VarChar, statusClause.param);
     if (customerCode) countReq.input('customerCode', sql.VarChar, customerCode);
     const countResult = await countReq.query(
       `SELECT COUNT(*) as total FROM quotations q WHERE ${where}`
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
     const total = countResult.recordset[0].total;
 
     const dataReq = pool.request();
-    if (status) dataReq.input('status', sql.VarChar, status);
+    if (statusClause.param) dataReq.input('status', sql.VarChar, statusClause.param);
     if (customerCode) dataReq.input('customerCode', sql.VarChar, customerCode);
     const offset = (page - 1) * limit;
     dataReq.input('offset', sql.Int, offset);

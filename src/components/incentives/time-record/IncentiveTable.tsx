@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 import IncentiveViewTable from './IncentiveViewTable';
+import { duplicateTypes, typeOptionsFor } from './incentiveDraft';
 import { autoGross } from './ledger.helpers';
 import {
   DEFAULT_TYPES_BY_CATEGORY,
@@ -140,8 +142,8 @@ export default function IncentiveTable({
     <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between">
         <span className="flex items-baseline gap-2">
-          <span className="text-sm font-extrabold tracking-[var(--tracking-label)] text-charcoal uppercase">{title}</span>
-          <span className="text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">CCR / SRT Incentives</span>
+          <h3 className="text-base font-semibold text-charcoal">{title}</h3>
+          <span className="text-xs text-neutral-500">CCR / SRT incentives</span>
         </span>
         {canEdit && !editing && (
           <Button size="compact" variant="outline" onClick={startEdit}>Edit</Button>
@@ -158,7 +160,11 @@ export default function IncentiveTable({
           saving={saveMutation.isPending}
           onChange={setDraft}
           onCancel={() => setEditing(false)}
-          onSave={() => saveMutation.mutate(draft)}
+          onSave={() => {
+            const dupes = duplicateTypes(draft.map((r) => r.incentiveType));
+            if (dupes.length > 0) toast.error(`${dupes.join(', ')} is listed more than once`);
+            else saveMutation.mutate(draft);
+          }}
         />
       )}
     </div>
@@ -167,8 +173,65 @@ export default function IncentiveTable({
 
 /* ── Edit mode ──────────────────────────────────────────────────────── */
 
-const INPUT = 'h-11 rounded-full border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-charcoal focus:outline-none';
-const SELECT_ARROW = "bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%226%22><path d=%22M0 0l5 6 5-6z%22 fill=%22%231C1C1E%22/></svg>')] bg-[position:right_1.1rem_center] bg-no-repeat pr-9";
+/** Number column, type column and the two amounts share one grid so every row lines up and fits the panel. */
+const ROW_GRID = 'grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2';
+const INPUT = 'h-9 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-3 text-sm tabular-nums placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1';
+
+function DraftRowFields({
+  row,
+  index,
+  options,
+  amounts,
+  onCell,
+  onRemove,
+}: {
+  row: DraftRow;
+  index: number;
+  options: string[];
+  amounts: AutoAmountsView;
+  onCell: (key: keyof DraftRow, value: string) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className={ROW_GRID}>
+      <span className="text-xs text-neutral-500 tabular-nums">{index + 1}</span>
+      <Select
+        aria-label={`Incentive type, row ${index + 1}`}
+        placeholder="Select incentive type…"
+        value={row.incentiveType}
+        onChange={(e) => onCell('incentiveType', e.target.value)}
+        options={options.map((t) => ({ value: t, label: t }))}
+        className="min-w-0"
+      />
+      <input
+        type="number" min="0" step="0.01" inputMode="decimal"
+        value={row.amountCcr}
+        onChange={(e) => onCell('amountCcr', e.target.value)}
+        placeholder={autoGross(row.incentiveType, amounts)?.toFixed(2) ?? '0.00'}
+        aria-label={`Amount $ (CCR), row ${index + 1}`}
+        className={INPUT}
+      />
+      <input
+        type="number" min="0" step="0.01" inputMode="decimal"
+        value={row.amountAdmin}
+        onChange={(e) => onCell('amountAdmin', e.target.value)}
+        placeholder="0.00"
+        aria-label={`Amount $ (Admin), row ${index + 1}`}
+        className={INPUT}
+      />
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove row ${index + 1}`}
+        className="interactive flex size-8 items-center justify-center rounded-md text-neutral-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-charcoal"
+      >
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  );
+}
 
 function IncentiveDraftEditor({
   draft,
@@ -187,72 +250,50 @@ function IncentiveDraftEditor({
   onCancel: () => void;
   onSave: () => void;
 }) {
-  const catalogueLower = new Set(catalogue.map((t) => t.toLowerCase()));
+  const types = draft.map((r) => r.incentiveType);
+  const dupes = duplicateTypes(types);
   const setCell = (i: number, key: keyof DraftRow, value: string) =>
     onChange(draft.map((r, idx) => (idx === i ? { ...r, [key]: value } : r)));
   const removeRow = (i: number) => onChange(draft.filter((_, idx) => idx !== i));
   const addRow = () => onChange([...draft, { uid: nextDraftUid(), incentiveType: '', amountCcr: '', amountAdmin: '' }]);
+  const canAdd = typeOptionsFor(catalogue, [...types, ''], types.length).length > 0;
 
   return (
     <div className="rounded-2xl border border-[var(--color-warm-border)] bg-white p-4">
+      <div className={`${ROW_GRID} mb-1 text-xs font-medium text-neutral-500`} aria-hidden>
+        <span>#</span><span>Incentive type</span><span>Amount $ (CCR)</span><span>Amount $ (Admin)</span><span />
+      </div>
       <div className="space-y-2">
         {draft.map((r, i) => (
-          <div key={r.uid} className="flex items-center gap-2">
-            <span className="w-6 shrink-0 text-xs text-neutral-400 tabular-nums">{i + 1}</span>
-            <select
-              value={r.incentiveType}
-              onChange={(e) => setCell(i, 'incentiveType', e.target.value)}
-              aria-label="Incentive type"
-              className={`${INPUT} w-64 shrink-0 appearance-none ${SELECT_ARROW}`}
-            >
-              <option value="">Select incentive type…</option>
-              {catalogue.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-              {r.incentiveType !== '' && !catalogueLower.has(r.incentiveType.toLowerCase()) && (
-                <option value={r.incentiveType}>{r.incentiveType}</option>
-              )}
-            </select>
-            <input
-              type="number" min="0" step="0.01"
-              value={r.amountCcr}
-              onChange={(e) => setCell(i, 'amountCcr', e.target.value)}
-              placeholder={autoGross(r.incentiveType, amounts)?.toFixed(2) ?? 'Amount $ (CCR)'}
-              aria-label="Amount CCR"
-              className={`${INPUT} min-w-0 flex-1`}
-            />
-            <input
-              type="number" min="0" step="0.01"
-              value={r.amountAdmin}
-              onChange={(e) => setCell(i, 'amountAdmin', e.target.value)}
-              placeholder="Amount $ (Admin)"
-              aria-label="Amount admin check"
-              className={`${INPUT} min-w-0 flex-1`}
-            />
-            <button
-              type="button"
-              onClick={() => removeRow(i)}
-              aria-label="Remove row"
-              className="interactive shrink-0 rounded p-1.5 text-neutral-400 hover:bg-red-50 hover:text-red-600"
-            >
-              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
+          <DraftRowFields
+            key={r.uid}
+            row={r}
+            index={i}
+            options={typeOptionsFor(catalogue, types, i)}
+            amounts={amounts}
+            onCell={(key, value) => setCell(i, key, value)}
+            onRemove={() => removeRow(i)}
+          />
         ))}
       </div>
-      <div className="mt-3 flex items-center justify-between">
+      {dupes.length > 0 && (
+        <p role="alert" className="mt-2 text-xs text-[var(--color-danger)]">
+          {dupes.join(', ')} is listed more than once. Keep one row per incentive type.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={addRow}
-          className="interactive rounded-full border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-charcoal hover:text-charcoal"
+          disabled={!canAdd}
+          title={canAdd ? undefined : 'Every incentive type already has a row'}
+          className="interactive rounded-full border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-charcoal hover:text-charcoal disabled:cursor-not-allowed disabled:opacity-50"
         >
           + Add incentive
         </button>
         <span className="flex gap-2">
           <Button size="sm" variant="secondary" onClick={onCancel}>Cancel</Button>
-          <Button size="sm" onClick={onSave} disabled={saving}>{saving ? 'Saving…' : 'Save Table'}</Button>
+          <Button size="sm" onClick={onSave} disabled={saving || dupes.length > 0}>{saving ? 'Saving…' : 'Save table'}</Button>
         </span>
       </div>
     </div>

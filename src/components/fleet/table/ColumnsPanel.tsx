@@ -1,0 +1,39 @@
+'use client';
+
+import { cn } from '@/lib/utils';
+
+interface ColumnsPanelProps {
+  id: string;
+  columns: ReadonlyArray<{ key: string; label: string }>;
+  hidden: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+  onReset: () => void;
+}
+
+/** Inline "Columns" chooser under the toolbar (never clipped by the card). */
+export default function ColumnsPanel({ id, columns, hidden, onToggle, onReset }: ColumnsPanelProps) {
+  return (
+    <fieldset id={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-100 bg-[var(--color-muted-bg)] px-4 py-2">
+      <legend className="sr-only">Visible columns</legend>
+      {columns.map((col) => (
+        <label key={col.key} className="flex cursor-pointer items-center gap-1.5 text-xs text-neutral-700">
+          <input
+            type="checkbox"
+            checked={!hidden.has(col.key)}
+            onChange={() => onToggle(col.key)}
+            className="size-3.5 accent-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-charcoal"
+          />
+          {col.label}
+        </label>
+      ))}
+      <button
+        type="button"
+        onClick={onReset}
+        disabled={hidden.size === 0}
+        className={cn('interactive ml-auto rounded text-xs font-semibold text-[var(--color-primary-accessible)] hover:underline disabled:cursor-not-allowed disabled:text-neutral-400 disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal')}
+      >
+        Show all
+      </button>
+    </fieldset>
+  );
+}

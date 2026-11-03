@@ -1,6 +1,8 @@
 import Input from '@/components/ui/Input';
 import ContactLinks from '@/components/mobile/ContactLinks';
-import CollapsibleSection from './CollapsibleSection';
+import { splitContacts } from '@/lib/contacts';
+import DetailingFormSection from './DetailingFormSection';
+import type { SectionView } from '../_lib/sectionStatus';
 import type { FormState, SetField } from './types';
 
 interface CustomerSectionProps {
@@ -8,12 +10,16 @@ interface CustomerSectionProps {
   set: SetField;
   /** Fields render read-only — job completed OR not started yet. */
   locked: boolean;
+  /** Open state / status / summary from the page (absent = standalone, open). */
+  view?: SectionView;
 }
 
-export default function CustomerSection({ form, set, locked }: CustomerSectionProps) {
+export default function CustomerSection({ form, set, locked, view }: CustomerSectionProps) {
+  // Tap-to-call stays one tap away while the section is closed.
+  const callPeek = splitContacts(form.contactNumber).length > 0 ? <ContactLinks value={form.contactNumber} /> : null;
   return (
     <>
-      <CollapsibleSection title="Customer">
+      <DetailingFormSection id="customer" view={view} peek={callPeek}>
       <div className="flex flex-col gap-4">
         <Input
           label="Company"
@@ -39,7 +45,7 @@ export default function CustomerSection({ form, set, locked }: CustomerSectionPr
           </div>
         </div>
       </div>
-    </CollapsibleSection>
+    </DetailingFormSection>
     </>
   );
 }

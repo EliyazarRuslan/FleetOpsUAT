@@ -6,21 +6,49 @@ import {
 } from "@/lib/maintenance/types";
 import { buttonClass } from "./formFields";
 import type { MaintenanceAction } from "./MaintenanceActionForm";
-import { STATUS_LABELS, displayDate, displayKm } from "./presentation";
+import { needsDataText } from "./needsData";
+import { displayDate, displayKm } from "./presentation";
 
-const STATUS_TONES = {
-  NOT_CONFIGURED: "neutral",
-  NOT_DUE: "success",
-  DUE_SOON: "warning",
-  DUE: "warning",
-  OVERDUE: "danger",
-  NEEDS_DATA: "info",
-} as const;
+/** Due status pill: tone + sentence-case label from the shared status map. */
 export function DueBadge({ status }: { status: MaintenanceStatus }) {
+  return <StatusBadge status={status} />;
+}
+
+/** Needs-data explanation (or the assessment reasons), mileage warning, booking and baseline source. */
+function PlanNotes({ plan }: { plan: AssessedPlan }) {
+  const missing = needsDataText(plan);
   return (
-    <StatusBadge tone={STATUS_TONES[status]}>
-      {STATUS_LABELS[status]}
-    </StatusBadge>
+    <>
+      {missing ? (
+        <p className="rounded-md border border-warm-border bg-[var(--status-warning-bg)] px-3 py-2 text-sm text-[var(--status-warning-fg)]">
+          {missing}
+        </p>
+      ) : (
+        plan.assessment.reasons.length > 0 && (
+          <p className="text-sm text-neutral-600">
+            {plan.assessment.reasons.join(" ")}
+          </p>
+        )
+      )}
+      {plan.assessment.mileageNeedsUpdate && (
+        <p className="text-sm font-medium text-warning">
+          Mileage update needed
+        </p>
+      )}
+      {plan.scheduledDate && (
+        <p className="rounded-md bg-muted-bg p-3 text-sm">
+          Scheduled {displayDate(plan.scheduledDate)}
+          {plan.workshop ? ` · ${plan.workshop}` : ""}
+        </p>
+      )}
+      {!["MANUAL", "UNCONFIGURED", "FLEETOPS"].includes(
+        plan.source.toUpperCase(),
+      ) && (
+        <p className="text-xs text-neutral-500">
+          Baseline source: {plan.source}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -69,29 +97,7 @@ export default function PlanCard({
           </dd>
         </div>
       </dl>
-      {plan.assessment.reasons.length > 0 && (
-        <p className="text-sm text-neutral-600">
-          {plan.assessment.reasons.join(" ")}
-        </p>
-      )}
-      {plan.assessment.mileageNeedsUpdate && (
-        <p className="text-sm font-medium text-warning">
-          Mileage update needed
-        </p>
-      )}
-      {plan.scheduledDate && (
-        <p className="rounded-md bg-muted-bg p-3 text-sm">
-          Scheduled {displayDate(plan.scheduledDate)}
-          {plan.workshop ? ` · ${plan.workshop}` : ""}
-        </p>
-      )}
-      {!["MANUAL", "UNCONFIGURED", "FLEETOPS"].includes(
-        plan.source.toUpperCase(),
-      ) && (
-        <p className="text-xs text-neutral-500">
-          Baseline source: {plan.source}
-        </p>
-      )}
+      <PlanNotes plan={plan} />
       <div className="mt-auto flex flex-wrap gap-2">
         {canDo("configure") && (
           <button

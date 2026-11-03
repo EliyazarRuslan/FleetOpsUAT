@@ -1,4 +1,5 @@
 import type { StatusTone } from '@/components/ui/StatusBadge';
+import { statusTone } from '@/lib/status/statusTone';
 
 /**
  * Canonical vehicle-availability statuses (from the workbook "Status" legend tab)
@@ -6,45 +7,47 @@ import type { StatusTone } from '@/components/ui/StatusBadge';
  * in the source data — note "Reserved  for Short Term" has a double space,
  * which is canonical.
  */
-export const AVAILABILITY_STATUS_META: Record<string, { tone: StatusTone; description?: string }> = {
-  Available: { tone: 'success' },
-  'Test Drive': { tone: 'warning' },
-  Workshop: { tone: 'warning' },
-  Replacement: { tone: 'info' },
+const AVAILABILITY_STATUS_SOURCE: Record<string, { description?: string }> = {
+  Available: {},
+  'Test Drive': {},
+  Workshop: {},
+  Replacement: {},
   'Reserved For Replacement': {
-    tone: 'warning',
     description: 'Replacement booked in advance due to change of season',
   },
-  'AIG Short Term': { tone: 'info' },
-  'Reserved  for Short Term': { tone: 'warning' },
-  'Reserved for Long Term': { tone: 'warning' },
-  'C&C LOU': { tone: 'info' },
-  'Short Term': { tone: 'info' },
-  'Long Term': { tone: 'info' },
-  LT: { tone: 'info' },
-  'Pending Close Rental': { tone: 'warning' },
-  'Pending QC': { tone: 'warning' },
-  'Reserved for Consignment': { tone: 'warning' },
+  'AIG Short Term': {},
+  'Reserved  for Short Term': {},
+  'Reserved for Long Term': {},
+  'C&C LOU': {},
+  'Short Term': {},
+  'Long Term': {},
+  LT: {},
+  'Pending Close Rental': {},
+  'Pending QC': {},
+  'Reserved for Consignment': {},
   'Reserved for Disposal': {
-    tone: 'danger',
     description: 'Mark for Dispose still can use',
   },
   'Confirmed to Dispose': {
-    tone: 'danger',
     description: 'Sold, pending Dealer collection',
   },
-  'Laid up': { tone: 'danger' },
+  'Laid up': {},
   'LT Standby': {
-    tone: 'neutral',
     description: 'Replacement park at Customer place',
   },
-  Limo: { tone: 'neutral' },
-  'Safe Keep': { tone: 'neutral' },
-  Staff: { tone: 'neutral' },
-  'Pending Dealer collection': { tone: 'danger', description: 'Sold' },
-  Interim: { tone: 'warning' },
-  REPO: { tone: 'danger' },
+  Limo: {},
+  'Safe Keep': {},
+  Staff: {},
+  'Pending Dealer collection': { description: 'Sold' },
+  Interim: {},
+  REPO: {},
 };
+
+/** Status vocabulary with tones from the shared status map, so a vehicle
+ *  status reads the same colour on every page. */
+export const AVAILABILITY_STATUS_META: Record<string, { tone: StatusTone; description?: string }> = Object.fromEntries(
+  Object.entries(AVAILABILITY_STATUS_SOURCE).map(([status, meta]) => [status, { ...meta, tone: statusTone(status) }]),
+);
 
 /** Lowercase, trim, and collapse internal whitespace runs to a single space. */
 function normalizeStatus(status: string): string {
@@ -62,11 +65,11 @@ const NORMALIZED_TONE_LOOKUP: Record<string, StatusTone> = Object.fromEntries(
  * Resolve a StatusBadge tone for a raw status value. Matching is
  * case-insensitive, ignores leading/trailing whitespace, and collapses
  * internal multiple spaces (so "Reserved  for Short Term" and
- * "reserved for short term" both resolve). Unknown values → 'neutral'.
+ * "reserved for short term" both resolve). Unknown values fall back to the shared status map.
  */
 export function availabilityStatusTone(status: string | null): StatusTone {
   if (!status) return 'neutral';
-  return NORMALIZED_TONE_LOOKUP[normalizeStatus(status)] ?? 'neutral';
+  return NORMALIZED_TONE_LOOKUP[normalizeStatus(status)] ?? statusTone(status);
 }
 
 /** Canonical status list for edit dropdowns, in legend order. */

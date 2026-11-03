@@ -3,14 +3,15 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
+import Tabs from '@/components/ui/tabs';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { TAB_MODULES } from '@/lib/managementDashboard/types';
 import { monthSg } from '@/lib/sgTime';
 import { DASH_TABS, buildDashUrl, readDashState, type DashState, type DashTabDef } from './_lib/dashUrl';
 import { useDashQuery } from './_lib/useDashQuery';
 import DashFilterBar from './_components/DashFilterBar';
-import DashTabStrip from './_components/DashTabStrip';
 import ExportMenu from './_components/ExportMenu';
 import TabBody from './_components/TabBody';
 import TvButton from './_components/TvButton';
@@ -48,10 +49,10 @@ function ManagementDashboardInner() {
 
   if (visibleTabs.length === 0) {
     return (
-      <div className="space-y-4 animate-fade-in page-container-fluid">
-        <PageHeader eyebrow="Operations" title="Management Dashboard" />
+      <Page>
+        <PageHeader title="Management Dashboard" />
         <EmptyState title="No dashboard sections granted" description="Ask an administrator for access to a Management Dashboard section." />
-      </div>
+      </Page>
     );
   }
 
@@ -59,6 +60,7 @@ function ManagementDashboardInner() {
     return (
       <TvMode
         tabs={visibleTabs.map((tab) => ({ key: tab.key, label: tab.label }))}
+        initialTab={state.tab}
         render={(tab) => <TabBody tab={tab} state={state} />}
         onExit={() => go({ tv: false })}
       />
@@ -66,17 +68,21 @@ function ManagementDashboardInner() {
   }
 
   return (
-    <div className="space-y-4 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="Operations"
         title="Management Dashboard"
         description={visibleTabs.find((tab) => tab.key === state.tab)?.description}
         actions={<><ExportMenu tab={state.tab} state={state} canExport={canExport[state.tab]} /><TvButton state={state} /></>}
       />
-      <DashTabStrip tabs={visibleTabs} tab={state.tab} onChange={(tab) => go({ tab })} />
+      <Tabs
+        items={visibleTabs.map((tab) => ({ id: tab.key, label: tab.label }))}
+        value={state.tab}
+        onChange={(tab) => go({ tab })}
+        ariaLabel="Management dashboard sections"
+      />
       <DashFilterBar state={state} onChange={go} updatedAt={active.dataUpdatedAt} fetching={active.isFetching} />
       <TabBody tab={state.tab} state={state} />
-    </div>
+    </Page>
   );
 }
 

@@ -2,10 +2,11 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
-import StatCard from '@/components/ui/StatCard';
+import StatStrip from '@/components/ui/stat/StatStrip';
 import { toast } from '@/components/ui/Toast';
 import ExportButton from '@/components/ui/ExportButton';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
@@ -155,9 +156,8 @@ export default function VouchersPage() {
   }, []);
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="Vouchers"
         title="Vouchers"
         description="Recovery and exchange vouchers issued to customers"
         actions={
@@ -168,18 +168,20 @@ export default function VouchersPage() {
               title={userCanExport ? undefined : 'Not permitted for your role'}
             />
             {userCanIssue && (
-              <Button onClick={() => setShowIssue(true)}>+ Issue Voucher</Button>
+              <Button onClick={() => setShowIssue(true)}>+ Issue voucher</Button>
             )}
           </>
         }
       />
 
-      <div className="signature-stats grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard label="Issued today" value={stats.issuedToday} tone="info" />
-        <StatCard label="Sent" value={stats.sent} tone="info" />
-        <StatCard label="Redeemed" value={stats.redeemed} tone="ready" />
-        <StatCard label="Void" value={stats.voided} tone="critical" />
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Issued today', value: stats.issuedToday, tone: 'info' },
+          { label: 'Sent', value: stats.sent, tone: 'info' },
+          { label: 'Redeemed', value: stats.redeemed, tone: 'success' },
+          { label: 'Void', value: stats.voided, tone: 'danger' },
+        ]}
+      />
 
       <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
         <Select
@@ -232,6 +234,6 @@ export default function VouchersPage() {
         onDismiss={closeVoid}
         onConfirm={confirmVoid}
       />
-    </div>
+    </Page>
   );
 }

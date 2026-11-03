@@ -30,11 +30,11 @@ function SortButton<F>({ sort, field, label, onSort }: { sort: SortState<F> | nu
     <button
       type="button"
       onClick={() => onSort(field)}
-      className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${sort?.field === field ? 'text-charcoal' : ''}`}
+      className={`group inline-flex items-center gap-1 rounded-sm transition-colors hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${sort?.field === field ? 'text-charcoal' : ''}`}
       title={`Sort by ${label}`}
     >
       {label}
-      <span aria-hidden className={`text-[9px] leading-none transition-opacity ${sort?.field === field ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>
+      <span aria-hidden className={`text-xs leading-none transition-opacity ${sort?.field === field ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>
         {sort?.field === field && sort.dir === -1 ? '▼' : '▲'}
       </span>
     </button>

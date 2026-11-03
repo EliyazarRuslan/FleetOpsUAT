@@ -172,6 +172,40 @@ export interface QueuedItem {
    * the caller intended. Absent (or `false`), a 409 keeps today's meaning.
    */
   conflictOn409?: boolean;
+  /**
+   * Id of a queued predecessor this item must replay after (e.g. Start
+   * behind an Early Job Depart). While that predecessor is still queued and
+   * not set aside — including inside its transient backoff — this item is
+   * skipped, so a 5xx on the predecessor cannot let this one overtake it.
+   * Mirrored in `public/sw-replay.js`.
+   */
+  waitsFor?: string;
+  /**
+   * Transient (5xx / 429) replay outcomes, counted on EVERY such attempt —
+   * unlike `attempts`, which skips a byte-identical repeat. Lets a waiting
+   * successor give up on a predecessor stuck behind a long 5xx (see
+   * {@link predecessorBlocks}).
+   */
+  transientTries?: number;
+}
+
+/** A predecessor that failed this many times no longer holds its successor back. */
+export const PREDECESSOR_MAX_TRIES = 3;
+/** A successor queued longer than this ago stops waiting for its predecessor. */
+export const PREDECESSOR_MAX_WAIT_MS = 600_000;
+
+/**
+ * Whether `pred` still holds `waiter` back. Released once the predecessor is
+ * gone or set aside, has failed {@link PREDECESSOR_MAX_TRIES} times, or the
+ * waiter has been queued over {@link PREDECESSOR_MAX_WAIT_MS}. The
+ * predecessor itself stays queued and keeps replaying (a late Depart that
+ * then 409s is set aside for the sync screen). Mirrored in sw-replay.js.
+ */
+export function predecessorBlocks(pred: QueuedItem | undefined, waiter: QueuedItem, now: number): boolean {
+  if (!pred || pred.failed) return false;
+  const tries = Math.max(pred.attempts ?? 0, pred.transientTries ?? 0);
+  if (tries >= PREDECESSOR_MAX_TRIES) return false;
+  return now - waiter.createdAt <= PREDECESSOR_MAX_WAIT_MS;
 }
 
 /** Max replay attempts for a permanent client-error response before an item is set aside as `failed`. */
@@ -918,6 +952,16 @@ function withAttempt(item: QueuedItem, status: number, error: string): QueuedIte
  * @param getToken supplies the current bearer token (or null if logged out).
  * @returns counts of `sent` (removed) and `failed` (kept) items this pass.
  */
+/** `waiter`'s predecessor still holds it back. A read failure counts as pending (keep order). */
+async function predecessorPending(waiter: QueuedItem, ownerId: string): Promise<boolean> {
+  try {
+    const pred = (await listQueued(ownerId)).find((item) => item.id === waiter.waitsFor);
+    return predecessorBlocks(pred, waiter, Date.now());
+  } catch {
+    return true;
+  }
+}
+
 export async function flushQueue(
   getToken: () => string | null,
 ): Promise<{ sent: number; failed: number }> {
@@ -943,6 +987,8 @@ export async function flushQueue(
     if (inFlight.has(snapshot.id)) continue;
     // A transient failure is still inside its exponential backoff window.
     if (shouldWaitBeforeRetry(snapshot.id, Date.now())) continue;
+    // Its predecessor (e.g. a Depart before this Start) has not drained yet.
+    if (snapshot.waitsFor && (await predecessorPending(snapshot, ownerId))) continue;
 
     // Claim the item so a concurrent replayer (the worker's Background Sync,
     // or a live `submitOrQueue` send racing a reconnect) cannot send it at
@@ -1071,10 +1117,11 @@ export async function flushQueue(
       const wrote = await updateQueued(
         claimed.id,
         guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+          const tried = { ...current, transientTries: (current.transientTries ?? 0) + 1 };
           if (current.lastStatus === response.status && current.lastError === detail.slice(0, 200)) {
-            return withoutClaim(current);
+            return withoutClaim(tried);
           }
-          return withoutClaim(withAttempt(current, response.status, detail));
+          return withoutClaim(withAttempt(tried, response.status, detail));
         }),
         ownerId,
       ).catch((err: unknown) => {

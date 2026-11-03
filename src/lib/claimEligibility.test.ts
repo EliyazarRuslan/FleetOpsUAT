@@ -65,9 +65,13 @@ describe('enforceTier', () => {
 });
 
 describe('ineligibleReason', () => {
-  it('explains the visit count first', () => {
+  it('explains the Job count first', () => {
     expect(ineligibleReason({ ordinal: 3, startedAt: sgt('08:00'), outcome: 'COMPLETED' }))
-      .toBe('Unlocks from your 5th visit of the day — this is visit 3.');
+      .toBe('Unlocks from Job 5 of the day — this is Job 3.');
+  });
+  it('names an Early Job visit as Job 0', () => {
+    expect(ineligibleReason({ ordinal: 0, startedAt: sgt('08:00'), outcome: 'COMPLETED' }))
+      .toBe('Early Job visit (Job 0) — it pays the Early Job $25, not a visit tier.');
   });
   it('then the start time', () => {
     expect(ineligibleReason({ ordinal: 6, startedAt: sgt('10:12'), outcome: 'COMPLETED' }))

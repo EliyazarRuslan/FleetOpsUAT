@@ -2,19 +2,10 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import type { ClaimDelta, ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
+import { fmtDateTime } from '@/lib/format/date';
 
 function fmtAt(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-SG', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Singapore',
-  });
+  return fmtDateTime(iso, '—');
 }
 
 function fmtMoney(n: number | null): string {
@@ -36,7 +27,7 @@ function chainTitle(s: ClaimSubmission): string {
 function ClaimCell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <span className="block text-3xs font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
+      <span className="block text-xs font-semibold text-neutral-400">{label}</span>
       <span className="text-xs text-neutral-700 tabular-nums">{children}</span>
     </div>
   );
@@ -48,7 +39,7 @@ function ClaimDeltaList({ deltas }: { deltas: ClaimDelta[] }) {
   return (
     <ul className="mt-1.5 space-y-0.5">
       {deltas.map((d) => (
-        <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-neutral-600">
+        <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600">
           <span className="font-semibold text-charcoal" aria-hidden="true">Δ</span>
           <span className="tabular-nums">{signed(d.detailsDelta)} {plural(d.detailsDelta, 'detail')}</span>
           <span aria-hidden="true">·</span>
@@ -71,7 +62,7 @@ function ClaimReportList({ reports, canAmend, onAmend }: {
   return (
     <ul className="mt-1.5 space-y-0.5">
       {reports.map((r) => (
-        <li key={r.id} className="text-2xs text-neutral-600">
+        <li key={r.id} className="text-xs text-neutral-600">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="tabular-nums">
               {r.visitSeq != null ? `Visit ${r.visitSeq} · ` : ''}{r.numberOfDetail} {plural(r.numberOfDetail, 'detail')}
@@ -88,7 +79,7 @@ function ClaimReportList({ reports, canAmend, onAmend }: {
               </button>
             )}
           </div>
-          {r.detailReason && <p className="pl-3 italic text-2xs text-neutral-600">“{r.detailReason}”</p>}
+          {r.detailReason && <p className="pl-3 italic text-xs text-neutral-600">“{r.detailReason}”</p>}
         </li>
       ))}
     </ul>
@@ -106,17 +97,17 @@ function ClaimHeader({ s }: { s: ClaimSubmission }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="text-xs font-semibold text-charcoal">{s.submittedBy ?? 'Unknown'}</span>
-      <span className="text-2xs tabular-nums text-neutral-500">{fmtAt(s.submittedAt)}</span>
+      <span className="text-xs tabular-nums text-neutral-500">{fmtAt(s.submittedAt)}</span>
       {s.approvalStatus && <StatusBadge status={s.approvalStatus} size="sm" />}
       {s.amendmentCount > 0 && (
         <span
-          className="rounded-sm bg-[var(--color-primary)]/15 px-1.5 py-px text-3xs font-bold uppercase text-[var(--color-primary-accessible)]"
+          className="rounded-sm bg-[var(--color-primary)]/15 px-1.5 py-px text-xs font-bold text-[var(--color-primary-accessible)]"
           title={chainTitle(s)}
         >
           Amended ×{s.amendmentCount}
         </span>
       )}
-      {s.approvedByName && <span className="text-2xs text-neutral-500">by {s.approvedByName}</span>}
+      {s.approvedByName && <span className="text-xs text-neutral-500">by {s.approvedByName}</span>}
     </div>
   );
 }
@@ -141,8 +132,8 @@ export default function ClaimSubmissionRow({ s, canAmend, onAmend }: {
       </div>
       <ClaimReportList reports={s.reports} canAmend={canAmend} onAmend={onAmend} />
       <ClaimDeltaList deltas={s.deltas} />
-      {s.overtimeReason && <p className="mt-1 text-2xs italic text-neutral-500">OT: “{s.overtimeReason}”</p>}
-      {s.rejectionReason && <p className="mt-1 text-2xs italic text-red-700/80">Rejected: “{s.rejectionReason}”</p>}
+      {s.overtimeReason && <p className="mt-1 text-xs italic text-neutral-500">OT: “{s.overtimeReason}”</p>}
+      {s.rejectionReason && <p className="mt-1 text-xs italic text-red-700/80">Rejected: “{s.rejectionReason}”</p>}
     </div>
   );
 }

@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getReadPool } from '@/lib/db';
 import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
+import { loadEarlyJobView } from '@/server/claims/earlyJobView';
+import { earlyJobPays } from '@/lib/claims/earlyStart';
+import { allowedTierWithEarlyJob } from '@/lib/claims/earlyJobTier';
 
 /**
  * GET /api/mobile/assignments/[id]/claim-eligibility
@@ -11,6 +14,10 @@ import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
  * that tier and shows `reason` otherwise. Evaluated for a full completion
  * (the form's Submit); failed visits are auto-claimed server-side. The report
  * submit re-checks, so this is guidance, not the gate.
+ *
+ * `earlyJob` — the caller's Early Job view (badge / Depart / locked $25); a
+ * paying Early Job allows `claim25` (a higher rule tier wins), mirroring the
+ * submit check.
  */
 export async function GET(
   request: NextRequest,
@@ -23,14 +30,23 @@ export async function GET(
     }
     const { id } = await params;
     const pool = await getReadPool();
-    const e = await resolveVisitEligibility(pool, id, { email: mobileUser.email, name: mobileUser.fullName ?? null });
+    const who = { email: mobileUser.email, name: mobileUser.fullName ?? null };
+    const [e, earlyJob] = await Promise.all([
+      resolveVisitEligibility(pool, id, who),
+      loadEarlyJobView(pool, id, who).catch((err) => {
+        console.error('[claim-eligibility] early job view failed:', err);
+        return null;
+      }),
+    ]);
+    const pays = earlyJob ? earlyJobPays(earlyJob.state) : false;
     return NextResponse.json({
       success: true,
       data: {
-        allowedTier: e.allowed,
+        allowedTier: allowedTierWithEarlyJob(e.allowed, pays),
         ordinal: e.facts.ordinal,
         startedAt: e.facts.startedAt,
-        reason: e.reason,
+        reason: pays ? null : e.reason,
+        earlyJob,
       },
     });
   } catch (error) {

@@ -1,24 +1,17 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
-import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
-import Select from '@/components/ui/Select';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import SubmitHint from '@/components/ui/form/SubmitHint';
+import CreateFieldControl from './CreateFieldControl';
+import { createPayload, missingCreateFields, type CreateFieldDef } from './createFields';
 
-export interface CreateFieldDef {
-  key: string;
-  label: string;
-  required?: boolean;
-  type?: 'text' | 'date' | 'number' | 'select';
-  options?: { value: string; label: string }[];
-  /** Hint shown inside the empty control, e.g. an expected format. */
-  placeholder?: string;
-}
+export type { CreateFieldDef } from './createFields';
 
 interface CreateVehicleModalProps {
-  /** Modal heading, e.g. "New Vehicle". */
+  /** Modal title, "Verb noun", e.g. "Add vehicle". */
   title: string;
   /** POST target, e.g. "/api/fleet". */
   endpoint: string;
@@ -31,11 +24,22 @@ interface CreateVehicleModalProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
-/** Selects default to their first option; text/date/number start empty. */
+/** Inline errors for filled-in fields; empty fields are left to `required`. */
+function fieldErrors(fields: CreateFieldDef[], form: Record<string, string>): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const f of fields) {
+    const value = (form[f.key] ?? '').trim();
+    const message = value && f.validate ? f.validate(value) : null;
+    if (message) errors[f.key] = message;
+  }
+  return errors;
+}
+
+/** Selects default to their first option (unless `noDefault`); text/date/number start empty. */
 function initialFormState(fields: CreateFieldDef[]): Record<string, string> {
   const init: Record<string, string> = {};
   for (const f of fields) {
-    if (f.type === 'select' && f.options && f.options.length > 0) {
+    if (f.type === 'select' && !f.noDefault && f.options && f.options.length > 0) {
       init[f.key] = f.options[0].value;
     }
   }
@@ -52,16 +56,14 @@ function CreateVehicleDialog({
 }: Omit<CreateVehicleModalProps, 'open'>) {
   const formId = useId();
   const [form, setForm] = useState<Record<string, string>>(() => initialFormState(fields));
+  // Unsaved input = anything differing from the opening defaults.
+  const initialForm = useMemo(() => initialFormState(fields), [fields]);
+  const isDirty = fields.some((f) => (form[f.key] ?? '') !== (initialForm[f.key] ?? ''));
 
   const create = useMutation({
     mutationFn: async () => {
       // Empty values are omitted so the API's own defaults apply.
-      const body: Record<string, string | number> = {};
-      for (const f of fields) {
-        const raw = (form[f.key] ?? '').trim();
-        if (!raw) continue;
-        body[f.key] = f.type === 'number' ? Number(raw) : raw;
-      }
+      const body = createPayload(fields, form);
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -86,31 +88,28 @@ function CreateVehicleDialog({
   });
 
   const setField = (key: string, value: string) => setForm((s) => ({ ...s, [key]: value }));
-  const missingRequired = fields.some((f) => f.required && !(form[f.key] ?? '').trim());
+  const missing = missingCreateFields(fields, form);
+  const errors = fieldErrors(fields, form);
+  const blocked = missing.length > 0 || Object.keys(errors).length > 0;
+  const hintId = `${formId}-missing`;
 
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="modal"
       size={size}
-      ariaLabel={title}
-      header={<h3 className="text-base font-semibold text-charcoal">{title}</h3>}
+      title={title}
+      dirty={isDirty && !create.isPending}
+      padded={false}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="command" onClick={onClose} disabled={create.isPending}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form={formId}
-            variant="primary"
-            disabled={create.isPending || missingRequired}
-            loading={create.isPending}
-          >
-            {create.isPending ? 'Creating…' : 'Create'}
-          </Button>
-        </div>
+        <ModalFooter
+          hint={<SubmitHint id={hintId} missing={missing} />}
+          primaryLabel={create.isPending ? 'Creating…' : 'Create'}
+          form={formId}
+          loading={create.isPending}
+          disabled={blocked}
+          primaryDescribedBy={missing.length ? hintId : undefined}
+        />
       }
     >
       <form
@@ -118,35 +117,20 @@ function CreateVehicleDialog({
         // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
         onSubmit={(e) => {
           e.preventDefault();
-          if (!missingRequired && !create.isPending) create.mutate();
+          if (!blocked && !create.isPending) create.mutate();
         }}
         className="space-y-4 p-6"
       >
         <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           {fields.map((f) => (
             <div key={f.key} className={f.required ? 'sm:col-span-2' : ''}>
-              {f.type === 'select' ? (
-                <Select
-                  id={`create-vehicle-${f.key}`}
-                  label={f.label}
-                  required={f.required}
-                  value={form[f.key] ?? ''}
-                  onChange={(e) => setField(f.key, e.target.value)}
-                  options={f.options ?? []}
-                  selectSize="sm"
-                />
-              ) : (
-                <Input
-                  id={`create-vehicle-${f.key}`}
-                  label={f.label}
-                  required={f.required}
-                  type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}
-                  placeholder={f.placeholder}
-                  value={form[f.key] ?? ''}
-                  onChange={(e) => setField(f.key, e.target.value)}
-                  inputSize="sm"
-                />
-              )}
+              <CreateFieldControl
+                field={f}
+                idPrefix="create-vehicle"
+                value={form[f.key] ?? ''}
+                error={errors[f.key]}
+                onChange={(v) => setField(f.key, v)}
+              />
             </div>
           ))}
         </div>
@@ -156,7 +140,7 @@ function CreateVehicleDialog({
           </p>
         )}
       </form>
-    </Dialog>
+    </Modal>
   );
 }
 

@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { autoTagAfterSave } from '@/server/claims/earlyJobTagging';
+import { flattenChecklistPhotoUrls } from '@/lib/detailingChecklist';
 import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { getDetailingLock } from '@/server/mobile/completionLock';
@@ -191,6 +193,12 @@ export async function POST(
       );
     }
 
+    // Job Time / slot can move a job in or out of Early Job range - same
+    // auto-tag rules as the planner (a no-op once a visit has started).
+    if (typeof parsed.data.startTime === 'string' || typeof parsed.data.timeSlot === 'string') {
+      await autoTagAfterSave(id, { userId: null, email: mobileUser.email, name: mobileUser.fullName });
+    }
+
     // Auto-geocode the keyed-in detail address into fc_location_pings (fire-and-forget).
     if (parsed.data.addressOfDetail) void recordGeocodedPing({ text: parsed.data.addressOfDetail, vehicle: parsed.data.vehicleNumber ?? null, jobId: id }).catch(() => {});
 
@@ -202,11 +210,10 @@ export async function POST(
     }
 
     // Vehicle Checklist shots: categorization in checklist_photos, URLs also
-    // merged into photo_urls so grids/counts stay one source of truth.
+    // merged into photo_urls (incl. replacement) so grids/counts stay one
+    // source of truth.
     const checklist = parsed.data.checklistPhotos;
-    const checklistUrls = checklist
-      ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
-      : [];
+    const checklistUrls = flattenChecklistPhotoUrls(checklist);
     if (checklist && checklistUrls.length > 0) {
       await mergeChecklistPhotos(id, checklist);
       await mergeDetailingJobPhotoUrls(id, checklistUrls);

@@ -1,46 +1,44 @@
 'use client';
 
-import {
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { recoveryDetailRoute } from '@/lib/mobile/routes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
-import SectionHeader from '@/components/mobile/SectionHeader';
-import { YesNoRadioRow } from '@/components/mobile/breakdown/FormControls';
-import Button from '@/components/ui/Button';
+import SectionJumpList from '@/components/mobile/kit/SectionJumpList';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import { mobileApi } from '@/lib/mobile/client';
 import { useWorkshopList } from '@/lib/mobile/useWorkshopList';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import type { FleetPlateSummary } from '@/server/mobile/fleetLookupDto';
 import { submitOrQueue, type SubmitOutcome } from '@/lib/offline/submitOrQueue';
 import { clearStableClientId, CLAIM_CLIENT_ID_TTL_MS } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
 import RecoveryCreatedPanel from './_components/RecoveryCreatedPanel';
 import CustomerSection from './_components/CustomerSection';
-import ErrorBox from './_components/ErrorBox';
-import JobSection from './_components/JobSection';
+import SituationSection from './_components/SituationSection';
 import ScheduleClaimSection from './_components/ScheduleClaimSection';
 import VehicleSection from './_components/VehicleSection';
+import { CreateActionBar, NewRecoverySection } from './_components/NewRecoveryChrome';
 import { useFleetPlates } from './_components/useFleetPlates';
-import { todaySg } from '@/lib/sgTime';
+import { useFleetAutofill } from './_lib/useFleetAutofill';
+import { useOnline } from './_lib/useOnline';
+import { useAssigneeOptions } from './_lib/useAssigneeOptions';
+import { EMPTY_CLAIM, buildCreatePayload } from './_lib/createPayload';
+import {
+  NEW_RECOVERY_ORDER,
+  NEW_RECOVERY_TITLE,
+  deriveNewRecoverySections,
+  newRecoveryDomId,
+} from './_lib/newRecoverySections';
 import { overtimePairIncomplete } from '@/lib/overtime';
 import { deriveTripAllowance } from '@/app/m/(app)/assignments/detailing/_components/tripAllowance';
 import {
   canSubmitRecovery,
   cleanScopePairs,
+  createBlockedReason,
   offlinePlateError,
-  replacementToYesNo,
   splitRecoveryError,
 } from './_components/submitHelpers';
 import {
@@ -53,199 +51,17 @@ import {
   type ReplacementDecision,
   type ScopePair,
   type SrtRosterEntry,
-  type VehicleLookup,
 } from './_components/types';
-
-/** SGT wall clock as "HH:mm" — formatter built once at module scope. */
-const SG_CLOCK_FMT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hour12: false,
-});
-
-const EMPTY_CLAIM = (): ClaimState => ({
-  detailDate: todaySg(),
-  startTime: SG_CLOCK_FMT.format(new Date()),
-  numberOfDetail: '1',
-  totalTripAllowance: '2',
-  claim12: false,
-  claim25: false,
-  claim32: false,
-  claim40: false,
-  overtimeStart: '',
-  overtimeEnd: '',
-  overtimeReason: '',
-});
-
-/** Payload fields that simply carry a trimmed form value and drop out of the
- *  request when empty. */
-const OPTIONAL_FIELDS = [
-  'vehicleModel',
-  'replacementVehicle',
-  'replacementVehicleModel',
-  'company',
-  'customerName',
-  'customerPhone',
-  'location',
-  'workshop',
-  'jobPic',
-  'remarks',
-] as const satisfies readonly (keyof FormState & keyof CreateRecoveryPayload)[];
-
-function optionalPayload(form: FormState): Partial<CreateRecoveryPayload> {
-  const out: Record<string, string> = {};
-  for (const key of OPTIONAL_FIELDS) {
-    const value = form[key].trim();
-    if (value) out[key] = value;
-  }
-  return out;
-}
-
-/** The offline cache only knows plate + model (see `FleetPlateSummary` — no
- *  customer/company data is persisted). A cache hit fills those two fields;
- *  company / customer name / OBU / fuel stay blank until a live lookup
- *  (online) fills them in — same as an unknown plate today. */
-function toOfflineLookup(summary: FleetPlateSummary | undefined): VehicleLookup | null {
-  if (!summary) return null;
-  return {
-    vehicleNumber: summary.vehicleNumber,
-    vehicleModel: summary.vehicleModel,
-    company: null,
-    customerName: null,
-    obuNumber: null,
-    fuelType: null,
-  };
-}
-
-/**
- * Fleet autofill — typing a plate looks it up (debounced) and fills model /
- * company / PIC contract holder plus the read-only OBU + fuel pair. Editable
- * fields are only written when the user hasn't touched them: a field is
- * overwritten when it is empty or still holds the previous lookup's value.
- *
- * Offline (or when the live lookup errors), the debounced plate is resolved
- * from the cached fleet-plate snapshot (`useFleetPlates`) instead — but that
- * cache holds no customer/company data (see `FleetPlateSummary`), so only
- * plate + model autofill offline; the PII fields fill in once back online.
- */
-function useFleetAutofill(
-  form: FormState,
-  setForm: Dispatch<SetStateAction<FormState>>,
-  online: boolean,
-  lookupPlate: (plate: string) => FleetPlateSummary | undefined,
-): void {
-  const [plateQuery, setPlateQuery] = useState('');
-  useEffect(() => {
-    const plate = form.vehicleNumber.trim().toUpperCase();
-    const timer = setTimeout(() => setPlateQuery(plate), 400);
-    return () => clearTimeout(timer);
-  }, [form.vehicleNumber]);
-
-  const { data: fleetOnline, isError } = useQuery<VehicleLookup | null, Error>({
-    queryKey: ['mobile-vehicle-lookup', plateQuery],
-    queryFn: ({ signal }) =>
-      mobileApi.get<VehicleLookup | null>(
-        `/api/mobile/vehicle-lookup?plate=${encodeURIComponent(plateQuery)}`,
-        signal,
-      ),
-    enabled: online && plateQuery.length >= 4,
-    staleTime: 60 * 1000,
-  });
-
-  const fleet: VehicleLookup | null | undefined =
-    plateQuery.length < 4
-      ? undefined
-      : online && !isError
-        ? fleetOnline
-        : toOfflineLookup(lookupPlate(plateQuery));
-
-  const lastAutofill = useRef({ vehicleModel: '', company: '', customerName: '' });
-  // Effect event: reads the latest form without re-running the effect on every
-  // keystroke, and keeps the setForm updater pure (bookkeeping happens here).
-  // `null` means the plate is not in the fleet master, which clears whatever
-  // the previous plate autofilled.
-  const applyFleet = useEffectEvent((data: VehicleLookup | null) => {
-    const auto = lastAutofill.current;
-    const patch: Partial<FormState> = {};
-    for (const key of ['vehicleModel', 'company', 'customerName'] as const) {
-      const incoming = data?.[key] ?? '';
-      if (form[key].trim() === '' || form[key] === auto[key]) {
-        patch[key] = incoming;
-        auto[key] = incoming;
-      }
-    }
-    // OBU + fuel type are display-only mirrors of the fleet record — nothing
-    // types into them, so they always follow the lookup.
-    for (const key of ['obuNumber', 'fuelType'] as const) {
-      const incoming = data?.[key] ?? '';
-      if (form[key] !== incoming) patch[key] = incoming;
-    }
-    if (Object.keys(patch).length > 0) setForm((prev) => ({ ...prev, ...patch }));
-  });
-
-  useEffect(() => {
-    // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent, react-doctor/no-pass-live-state-to-parent -- deliberate controlled-form prefill: the page owns FormState by design and this hook only patches untouched fields from the debounced fleet lookup; splitting field ownership into the hook would fork the form state
-    if (fleet !== undefined) applyFleet(fleet);
-  }, [fleet]);
-}
-
-/** Live connectivity flag. Lazily seeded from the navigator; the mobile shell
- *  renders a spinner until the client-side session check passes, so there is
- *  no SSR mismatch. */
-function useOnline(): boolean {
-  const [online, setOnline] = useState(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine,
-  );
-
-  useEffect(() => {
-    const goOnline = () => setOnline(true);
-    const goOffline = () => setOnline(false);
-    window.addEventListener('online', goOnline);
-    window.addEventListener('offline', goOffline);
-    return () => {
-      window.removeEventListener('online', goOnline);
-      window.removeEventListener('offline', goOffline);
-    };
-  }, []);
-
-  return online;
-}
-
-/** Assign-to dropdown state: the caller's own roster row is the default, and
- *  callers who aren't on the roster keep a real (re-selectable) "me" option
- *  rather than a disabled placeholder — picking it just omits the assignment. */
-function useAssigneeOptions(
-  roster: SrtRosterEntry[],
-  userEmail: string | undefined,
-  assigneePick: string | null,
-): { assignee: string; assigneeOptions: { value: string; label: string }[] } {
-  const selfEntry = useMemo(() => {
-    const email = userEmail?.toLowerCase();
-    if (!email) return undefined;
-    return roster.find((r) => r.email.toLowerCase() === email);
-  }, [roster, userEmail]);
-
-  const assigneeOptions = useMemo(
-    () => [
-      ...(selfEntry ? [] : [{ value: '', label: 'Me (unlisted)' }]),
-      ...roster.map((r) => ({
-        value: r.mobileUserId,
-        label: r.mobileUserId === selfEntry?.mobileUserId ? `${r.name} (me)` : r.name,
-      })),
-    ],
-    [roster, selfEntry],
-  );
-
-  return { assignee: assigneePick ?? selfEntry?.mobileUserId ?? '', assigneeOptions };
-}
-
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 /**
  * New Recovery / Breakdown job capture — mobile-web console.
  *
- * Lets an SRT raise a job from the field instead of phoning it in. The JOB /
- * VEHICLE / CUSTOMER sections mirror the mobile Detailing Form so a CCR moving
- * between the two reads the same layout.
+ * Lets an SRT raise a job from the field instead of phoning it in. Vehicle
+ * and situation (scope, location, replacement) come first — what dispatch
+ * needs — then customer details; the optional schedule / claim / overtime
+ * extras stay closed until opened. Create names what is still missing.
  *
  * Creation is offline-tolerant: the plate is checked against a cached fleet
  * snapshot (`useFleetPlates`) rather than the live server, and the submit
@@ -374,44 +190,20 @@ export default function NewRecoveryPage() {
   const { cleanPairs, joinedScope } = cleanScopePairs(pairs);
   const otIncomplete = overtimePairIncomplete(claim.overtimeStart, claim.overtimeEnd);
 
-  const canSubmit = canSubmitRecovery({
+  const gate = {
     vehicleNumber: form.vehicleNumber,
     joinedScope,
     replacement,
     otIncomplete,
     plateBlocked,
     isPending,
-  });
+  };
+  const canSubmit = canSubmitRecovery(gate);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit || replacement === null) return;
-
-    // Claim/OT values pre-fill the Recovery Form via the job's mobile draft —
-    // the incentive claim itself is raised when the report is submitted.
-    const draft: Record<string, string | boolean> = {
-      numberOfDetail: claim.numberOfDetail,
-      totalTripAllowance: claim.totalTripAllowance,
-      claim12: claim.claim12,
-      claim25: claim.claim25,
-      claim32: claim.claim32,
-      claim40: claim.claim40,
-      ...(claim.overtimeStart ? { overtimeStart: claim.overtimeStart } : {}),
-      ...(claim.overtimeEnd ? { overtimeEnd: claim.overtimeEnd } : {}),
-      ...(claim.overtimeReason.trim() ? { overtimeReason: claim.overtimeReason.trim() } : {}),
-    };
-
-    mutate({
-      vehicleNumber: form.vehicleNumber.trim(),
-      scope: joinedScope,
-      workshopScopes: cleanPairs,
-      detailDate: claim.detailDate || undefined,
-      startTime: claim.startTime || undefined,
-      draft,
-      replacementDecision: replacement,
-      ...optionalPayload(form),
-      ...(assignee ? { assignToMobileUserId: assignee } : {}),
-    });
+    mutate(buildCreatePayload({ form, joinedScope, cleanPairs, claim, replacement, assignee }));
   }
 
   // A rejected plate belongs beside the plate field; everything else (duplicate
@@ -452,6 +244,21 @@ export default function NewRecoveryPage() {
 
   // ── Form ────────────────────────────────────────────────────────────────
 
+  const sections = deriveNewRecoverySections({
+    form,
+    joinedScope,
+    replacement,
+    claim,
+    otIncomplete,
+    vehicleError,
+    assigneeLabel: assigneeOptions.find((o) => o.value === assignee)?.label ?? '',
+  });
+  const jumpTargets = NEW_RECOVERY_ORDER.map((id) => ({
+    id: newRecoveryDomId(id),
+    title: NEW_RECOVERY_TITLE[id],
+    status: sections[id].status,
+  }));
+
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader title="New Recovery Job" leading={backButton} />
@@ -462,86 +269,73 @@ export default function NewRecoveryPage() {
         className="flex-1 overflow-y-auto pb-32"
         noValidate
       >
-        <div className="mx-auto max-w-lg px-4 py-5">
-          <JobSection
-            pairs={pairs}
-            setPairs={setPairs}
-            jobPic={form.jobPic}
-            set={update}
-            jobTypes={jobTypes}
-            workshops={workshops}
-          />
+        {/* Vehicle and situation first (what dispatch needs), then details;
+            optional extras stay closed until opened. */}
+        <div className="mx-auto flex max-w-lg flex-col gap-3 px-4 py-4">
+          <SectionJumpList sections={jumpTargets} />
 
-          <VehicleSection
-            form={form}
-            set={update}
-            vehicleError={vehicleError}
-            onVehicleNumberChange={(value) => {
-              update('vehicleNumber', value);
-              if (vehicleError) reset();
-            }}
-          />
+          <NewRecoverySection id="vehicle" view={sections.vehicle}>
+            <VehicleSection
+              form={form}
+              set={update}
+              vehicleError={vehicleError}
+              onVehicleNumberChange={(value) => {
+                update('vehicleNumber', value);
+                if (vehicleError) reset();
+              }}
+            />
+          </NewRecoverySection>
 
-          <CustomerSection form={form} set={update} />
+          <NewRecoverySection id="situation" view={sections.situation}>
+            <SituationSection
+              pairs={pairs}
+              setPairs={setPairs}
+              location={form.location}
+              set={update}
+              replacement={replacement}
+              onReplacement={setReplacement}
+              jobTypes={jobTypes}
+              workshops={workshops}
+            />
+          </NewRecoverySection>
 
-          <ScheduleClaimSection claim={claim} setClaim={updateClaim} />
+          <NewRecoverySection id="customer" view={sections.customer}>
+            <CustomerSection form={form} set={update} />
+          </NewRecoverySection>
 
-          {/* ── Replacement ──────────────────────────────────────────── */}
-          <SectionHeader title="Replacement" />
-          <YesNoRadioRow
-            label="Replacement vehicle needed?"
-            value={replacementToYesNo(replacement)}
-            onChange={(v) => setReplacement(v ? 'NEEDED' : 'NONE')}
-            required
-          />
+          <NewRecoverySection id="extras" view={sections.extras}>
+            <ScheduleClaimSection claim={claim} setClaim={updateClaim} />
+          </NewRecoverySection>
 
-          {/* ── Assign ───────────────────────────────────────────────── */}
-          <SectionHeader title="Assign" />
-          <Select
-            label="Assign to"
-            selectSize="lg"
-            options={assigneeOptions}
-            value={assignee}
-            onChange={(e) => setAssigneePick(e.target.value)}
-          />
+          <NewRecoverySection id="assign" view={sections.assign}>
+            <Select
+              label="Assign to"
+              selectSize="lg"
+              options={assigneeOptions}
+              value={assignee}
+              onChange={(e) => setAssigneePick(e.target.value)}
+            />
+          </NewRecoverySection>
 
-          {/* ── Notes ────────────────────────────────────────────────── */}
-          <SectionHeader title="Notes" />
-          <Textarea
-            label="Remarks"
-            rows={4}
-            value={form.remarks}
-            onChange={(e) => update('remarks', e.target.value)}
-            placeholder="Optional — anything the workshop should know"
-          />
-
-          {/* Spacer so content isn't hidden under the sticky footer */}
-          <div className="h-4" />
+          <NewRecoverySection id="notes" view={sections.notes}>
+            <Textarea
+              label="Remarks"
+              rows={4}
+              value={form.remarks}
+              onChange={(e) => update('remarks', e.target.value)}
+              placeholder="Optional — anything the workshop should know"
+            />
+          </NewRecoverySection>
         </div>
       </form>
 
-      {/* ── Sticky submit footer ──────────────────────────────────────── */}
-      <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
-        <div className="mx-auto max-w-lg">
-          {submitError && <ErrorBox message={submitError} className="mb-2" />}
-          {!online && (
-            <p role="status" className="mb-2 text-center text-xs text-amber-700">
-              You&apos;re offline — this job will be saved on this phone and created once
-              you&apos;re back online.
-            </p>
-          )}
-          <Button
-            type="submit"
-            form="new-recovery-form"
-            size="lg"
-            loading={isPending}
-            disabled={!canSubmit}
-            className="w-full font-semibold"
-          >
-            {isPending ? 'Creating…' : 'Create Recovery Job'}
-          </Button>
-        </div>
-      </div>
+      <CreateActionBar
+        online={online}
+        isPending={isPending}
+        blockedReason={createBlockedReason(gate, offlinePlateMessage)}
+        submitError={submitError}
+        onCreate={handleSubmit}
+      />
     </div>
   );
 }

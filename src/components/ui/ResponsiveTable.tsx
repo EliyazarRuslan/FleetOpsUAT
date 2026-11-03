@@ -6,6 +6,7 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 import SkeletonRow from './SkeletonRow';
 import SkeletonCard from './SkeletonCard';
+import { rowClickProps } from './table/rowToggle';
 
 /* ------------------------------------------------------------------ *
  * Types
@@ -29,6 +30,10 @@ export interface ResponsiveColumn<T> {
   alignClass?: string;
   /** Drop this column at the md breakpoint (visible at lg+ only). */
   hideOnMd?: boolean;
+  /** Drop this column below xl too (visible at xl+ only) — for tables that
+   *  must fit a 1024px viewport; keep the value reachable elsewhere (stacked
+   *  in another cell, the row's detail view). */
+  hideBelowXl?: boolean;
   /** Opt-in sortable column — emits `onSortChange` callback, does not re-sort data itself. */
   sortable?: boolean;
 }
@@ -92,6 +97,21 @@ export interface ResponsiveTableProps<T> {
 /* ------------------------------------------------------------------ *
  * Icons
  * ------------------------------------------------------------------ */
+
+/** The keyboard control for an expandable row: a real button carrying aria-expanded. */
+function ExpandToggle({ expanded, onToggle, className }: { expanded: boolean; onToggle: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={expanded}
+      aria-label={expanded ? 'Hide row details' : 'Show row details'}
+      className={cn('interactive -m-1 rounded p-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal', className)}
+    >
+      <ChevronRightIcon className={cn(expanded && 'rotate-90')} />
+    </button>
+  );
+}
 
 function ChevronRightIcon({ className }: { className?: string }) {
   return (
@@ -158,13 +178,14 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
 /** Responsive-visibility class for a column at the md vs lg breakpoint. */
 function colVisibilityClass(col: ResponsiveColumn<unknown>): string {
   // Hidden on sm (the table itself is hidden there), visible md and up by default,
-  // but dropped at md when `hideOnMd` is set.
+  // but dropped at md when `hideOnMd` is set, and below xl when `hideBelowXl` is.
+  if (col.hideBelowXl) return 'hidden xl:table-cell';
   return col.hideOnMd ? 'hidden lg:table-cell' : 'table-cell';
 }
 
 /** Count of columns visible at md (used for `colSpan` on expanded rows at md). */
 function countVisibleAtMd<T>(columns: ResponsiveColumn<T>[]): number {
-  return columns.reduce((n, c) => n + (c.hideOnMd ? 0 : 1), 0);
+  return columns.reduce((n, c) => n + (c.hideOnMd || c.hideBelowXl ? 0 : 1), 0);
 }
 
 /* ------------------------------------------------------------------ *
@@ -335,7 +356,9 @@ export default function ResponsiveTable<T>({
             else if (onRowClick) onRowClick(row);
           };
 
-          const interactiveProps = clickable
+          const interactiveProps = expandable
+            ? rowClickProps(handleMobileClick)
+            : clickable
             ? {
                 role: 'button' as const,
                 tabIndex: 0,
@@ -353,7 +376,6 @@ export default function ResponsiveTable<T>({
             <div key={key}>
               <div
                 {...interactiveProps}
-                aria-expanded={expandable ? Boolean(isExpanded) : undefined}
                 className={cn(
                   'px-4 py-3',
                   clickable && 'cursor-pointer transition-colors active:bg-neutral-50',
@@ -362,7 +384,7 @@ export default function ResponsiveTable<T>({
               >
                 <div className="flex items-start gap-3">
                   {expandable && (
-                    <ChevronRightIcon className={cn('mt-1', isExpanded && 'rotate-90')} />
+                    <ExpandToggle expanded={Boolean(isExpanded)} onToggle={handleMobileClick} className="mt-0.5" />
                   )}
                   <div className="min-w-0 flex-1">{mobileCard(row)}</div>
                 </div>
@@ -388,7 +410,7 @@ export default function ResponsiveTable<T>({
           <table className={cn('w-full text-sm', zebra && 'table-zebra')}>
             <thead className="sticky top-0 z-10 backdrop-blur-sm">
               <tr className="border-b border-neutral-200">
-                {expandable && <th scope="col" aria-label="Expand row" className="w-8 p-3" />}
+                {expandable && <th scope="col" className="w-8 p-3"><span className="sr-only">Details</span></th>}
                 {columns.map((col) => {
                   const sortState: 'asc' | 'desc' | 'none' =
                     sort && sort.key === col.key ? sort.direction : 'none';
@@ -449,9 +471,9 @@ export default function ResponsiveTable<T>({
                 return (
                   <Fragment key={key}>
                     <tr
-                      onClick={clickable ? handleRowClick : undefined}
+                      onClick={expandable ? rowClickProps(handleRowClick).onClick : clickable ? handleRowClick : undefined}
                       onKeyDown={
-                        clickable
+                        clickable && !expandable
                           ? (e) => {
                               if (e.target !== e.currentTarget) return;
                               if (e.key === 'Enter' || e.key === ' ') {
@@ -461,7 +483,7 @@ export default function ResponsiveTable<T>({
                             }
                           : undefined
                       }
-                      tabIndex={clickable ? 0 : undefined}
+                      tabIndex={clickable && !expandable ? 0 : undefined}
                       className={cn(
                         'transition-colors',
                         clickable && (variant === 'list'
@@ -472,7 +494,7 @@ export default function ResponsiveTable<T>({
                     >
                       {expandable && (
                         <td className="w-8 px-3 py-2.5 align-top">
-                          <ChevronRightIcon className={cn(isExpanded && 'rotate-90')} />
+                          <ExpandToggle expanded={Boolean(isExpanded)} onToggle={handleRowClick} />
                         </td>
                       )}
                       {columns.map((col) => (

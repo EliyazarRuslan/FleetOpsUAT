@@ -22,8 +22,17 @@ export async function getLinkedWebAccount(email: string): Promise<SessionAccount
     .query<SessionAccount>(`SELECT ${columns} FROM users WHERE email = @email`);
   return result.recordset[0] ?? null;
 }
+/**
+ * The one server identity source. `fullName` is the curated display name so
+ * name columns (`user_name`, `*_by_name`) get a person, not an email; `email`
+ * stays the identity value for columns that are meant to hold an email.
+ */
 export function accountPrincipal(row: SessionAccount): AuthUser {
-  return { userId: row.id, email: row.email, role: row.role, roles: parseRolesCsv(row.roles, row.role), branchId: row.branch_id };
+  const fullName = row.full_name?.trim();
+  return {
+    userId: row.id, email: row.email, role: row.role, roles: parseRolesCsv(row.roles, row.role), branchId: row.branch_id,
+    ...(fullName ? { fullName } : {}),
+  };
 }
 /** A keyed fingerprint permits revocation without exposing password hashes in JWTs. */
 export function credentialVersion(...credentials: string[]): string {
@@ -35,4 +44,22 @@ export function currentMobileRole(account: SessionAccount | null, mobileRole: st
   if (roles.includes('super_admin')) return 'super_admin';
   if (roles.includes('branch_manager')) return 'branch_manager';
   return ['super_admin', 'branch_manager'].includes(mobileRole) ? 'FIELD_OFFICER' : mobileRole;
+}
+
+const MOBILE_WEB_ROLES = new Set([
+  'ccr',
+  'srt',
+  'driver',
+  'recovery_team',
+  'inspector',
+  'super_admin',
+  'branch_manager',
+]);
+
+/** Web-linked accounts are deny-by-default for the mobile application. */
+export function canAccessMobileApp(account: SessionAccount): boolean {
+  return (
+    account.status === 'active' &&
+    parseRolesCsv(account.roles, account.role).some((role) => MOBILE_WEB_ROLES.has(role))
+  );
 }

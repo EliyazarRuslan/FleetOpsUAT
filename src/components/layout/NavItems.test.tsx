@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NavList } from './NavItems';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/fleet' }));
 vi.mock('./useVisibleNav', () => ({ useVisibleNav: () => [
-  { href: '/fleet', label: 'Fleet', icon: '', group: 'core' },
-  { href: '/workshop', label: 'Workshop', icon: '', group: 'operations' },
+  { href: '/fleet', label: 'Fleet', icon: '', group: 'fleet' },
+  { href: '/workshop', label: 'Workshop', icon: '', group: 'today' },
 ] }));
 beforeEach(() => vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -23,7 +23,7 @@ describe('navigation discovery', () => {
   });
   it('reveals a search match in a collapsed group, then restores collapse', () => {
     render(<NavList userRoles={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Operations' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.queryByRole('link', { name: 'Workshop' })).toBeNull();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' WORK ' } });
     expect(screen.getByRole('link', { name: 'Workshop' })).toBeTruthy();
@@ -31,3 +31,23 @@ describe('navigation discovery', () => {
     expect(screen.queryByRole('link', { name: 'Workshop' })).toBeNull();
   });
 });
+
+describe('collapsed sidebar', () => {
+  it('keeps group dividers between groups', () => {
+    render(<NavList userRoles={[]} collapsed />);
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+  });
+  it('keeps a search icon that opens a page finder', () => {
+    render(<NavList userRoles={[]} collapsed />);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Find a page' }));
+    const box = screen.getByRole('searchbox', { name: 'Find a page' });
+    fireEvent.change(box, { target: { value: 'work' } });
+    const finder = screen.getByRole('region', { name: 'Find a page' });
+    expect(within(finder).getAllByRole('link').map((a) => a.textContent)).toEqual(['Workshop']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+});
+

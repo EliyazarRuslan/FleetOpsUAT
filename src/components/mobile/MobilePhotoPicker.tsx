@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import InAppCamera from './InAppCamera';
+import PickedPhotoReview from './PickedPhotoReview';
+import EvidenceWord from './kit/EvidenceWord';
+import { EVIDENCE_STATUS } from '@/lib/mobile/statusLanguage';
 import { canUseInAppCamera } from '@/lib/mobile/camera';
 import { downsampleImage } from '@/lib/mobile/image';
 import { readVideoDuration, validateVideoPick } from '@/lib/mobile/video';
@@ -18,6 +21,8 @@ interface MobilePhotoPickerProps {
   disabled?: boolean;
   /** Offer "Record Video" and accept videos from the gallery. Default true. */
   allowVideo?: boolean;
+  /** When the picks leave the phone, shown beside the "On this phone" count. */
+  pendingHint?: string;
 }
 
 type Source = 'photo' | 'video' | 'gallery' | 'burst';
@@ -56,6 +61,7 @@ export default function MobilePhotoPicker({
   onChange,
   disabled,
   allowVideo = true,
+  pendingHint = 'Sent when you submit.',
 }: MobilePhotoPickerProps) {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -64,6 +70,7 @@ export default function MobilePhotoPicker({
   const [error, setError] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [reviewIdx, setReviewIdx] = useState<number | null>(null);
   const burstAvailable = canUseInAppCamera();
 
   // Object URLs this component created. `remove` revokes on explicit removal;
@@ -86,8 +93,8 @@ export default function MobilePhotoPicker({
       setCameraOpen(true);
       return;
     }
-    const ref = source === 'photo' ? photoInputRef : source === 'video' ? videoInputRef : galleryInputRef;
-    ref.current?.click();
+    const refs = { photo: photoInputRef, video: videoInputRef, gallery: galleryInputRef };
+    refs[source].current?.click();
   };
 
   async function handlePick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -165,36 +172,7 @@ export default function MobilePhotoPicker({
 
       <div className="mt-2 grid grid-cols-3 gap-2">
         {value.map((p, idx) => (
-          <div key={p.previewUrl} className="relative aspect-square overflow-hidden rounded-lg border border-neutral-200 bg-black/5">
-            {p.kind === 'video' ? (
-              <>
-                <video src={p.previewUrl} className="size-full object-cover" muted playsInline preload="metadata" aria-label={`Video ${idx + 1}`} />
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-4 text-[10px] font-semibold text-white">
-                  <svg className="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
-                  {p.durationSec != null && <span className="tabular-nums">{formatDuration(p.durationSec)}</span>}
-                </span>
-              </>
-            ) : (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element -- blob preview */}
-                <img src={p.previewUrl} alt={`Attachment ${idx + 1}`} className="size-full object-cover" />
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => remove(idx)}
-              disabled={disabled}
-              aria-label={`Remove ${p.kind === 'video' ? 'video' : 'photo'} ${idx + 1}`}
-              // 44px hit area; the visible dot stays small via the inner span.
-              className="absolute right-0 top-0 flex size-11 items-center justify-center text-white"
-            >
-              <span className="flex size-7 items-center justify-center rounded-full bg-black/60">
-                <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </span>
-            </button>
-          </div>
+          <PickedThumb key={p.previewUrl} photo={p} idx={idx} disabled={disabled} onReview={() => setReviewIdx(idx)} onRemove={() => remove(idx)} />
         ))}
 
         <button
@@ -203,7 +181,7 @@ export default function MobilePhotoPicker({
           disabled={disabled || busy}
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}
-          className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 text-center text-2xs text-neutral-500 transition-colors hover:border-[var(--color-primary)] hover:bg-white disabled:cursor-default disabled:opacity-60"
+          className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 text-center text-mobile-label text-neutral-600 transition-colors hover:border-[var(--color-primary)] hover:bg-white disabled:cursor-default disabled:opacity-60"
         >
           {busy ? (
             <span>Processing…</span>
@@ -217,6 +195,25 @@ export default function MobilePhotoPicker({
           )}
         </button>
       </div>
+
+      <PendingLine count={value.length} hint={pendingHint} />
+
+      <PickedPhotoReview
+        photos={value}
+        index={reviewIdx}
+        label={label}
+        disabled={disabled}
+        onClose={() => setReviewIdx(null)}
+        onRemove={(i) => {
+          remove(i);
+          setReviewIdx(null);
+        }}
+        onRetake={(i) => {
+          remove(i);
+          setReviewIdx(null);
+          setSheetOpen(true);
+        }}
+      />
 
       {/* Hidden inputs — one per source so `capture` (camera) and the gallery
           chooser (no capture) can coexist. */}
@@ -259,6 +256,72 @@ export default function MobilePhotoPicker({
   );
 }
 
+/** One picked (not yet sent) attachment: tap to review, corner ✕ (44px) to remove. */
+function PickedThumb({
+  photo: p,
+  idx,
+  disabled,
+  onReview,
+  onRemove,
+}: {
+  photo: PickedPhoto;
+  idx: number;
+  disabled?: boolean;
+  onReview: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="relative aspect-square overflow-hidden rounded-lg border border-neutral-200 bg-black/5">
+      <button
+        type="button"
+        onClick={onReview}
+        aria-label={`Review ${p.kind === 'video' ? 'video' : 'photo'} ${idx + 1}`}
+        className="interactive block size-full"
+      >
+        {p.kind === 'video' ? (
+          <>
+            <video src={p.previewUrl} className="size-full object-cover" muted playsInline preload="metadata" aria-label={`Video ${idx + 1}`} />
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-4 text-[10px] font-semibold text-white">
+              <svg className="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+              {p.durationSec != null && <span className="tabular-nums">{formatDuration(p.durationSec)}</span>}
+            </span>
+          </>
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- blob preview */}
+            <img src={p.previewUrl} alt={`Attachment ${idx + 1}`} className="size-full object-cover" />
+          </>
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={disabled}
+        aria-label={`Remove ${p.kind === 'video' ? 'video' : 'photo'} ${idx + 1}`}
+        // 44px hit area; the visible dot stays small via the inner span.
+        className="absolute right-0 top-0 flex size-11 items-center justify-center text-white"
+      >
+        <span className="flex size-7 items-center justify-center rounded-full bg-black/60">
+          <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** "N On this phone — Sent when you …" under the picks; nothing when empty. */
+function PendingLine({ count, hint }: { count: number; hint: string }) {
+  if (count === 0) return null;
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-2">
+      <EvidenceWord word={EVIDENCE_STATUS['on-phone']} count={count} />
+      <span className="text-mobile-label text-neutral-600">{hint}</span>
+    </p>
+  );
+}
+
 function SheetAction({ icon, label, hint, onClick }: { icon: string; label: string; hint: string; onClick: () => void }) {
   return (
     <button
@@ -273,7 +336,7 @@ function SheetAction({ icon, label, hint, onClick }: { icon: string; label: stri
       </span>
       <span className="flex flex-col">
         <span className="text-sm font-semibold text-charcoal">{label}</span>
-        <span className="text-2xs text-neutral-500">{hint}</span>
+        <span className="text-mobile-label text-neutral-600">{hint}</span>
       </span>
     </button>
   );

@@ -1,7 +1,9 @@
 'use client';
 
+import { RowOpenButton, rowClickProps } from '@/components/ui/table';
 import { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
@@ -142,21 +144,20 @@ export default function CustomerBillsPage() {
   const hasFilters = Boolean(status || customerCode || from || to);
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="Finance"
         title="Customer Bills"
         description="Consolidated bill-requests assembled from approved claims and ad-hoc charges"
         actions={
           <>
             <ExportButton
-              items={[{ type: 'customer-bills', label: 'Customer Bills' }]}
+              items={[{ type: 'customer-bills', label: 'Customer bills' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />
             {canCreate && (
               <Button onClick={() => setShowForm(true)} className="hidden md:inline-flex">
-                + New Bill
+                + New bill
               </Button>
             )}
           </>
@@ -194,7 +195,7 @@ export default function CustomerBillsPage() {
           description={hasFilters
             ? 'No bills match the current filters.'
             : 'Create the first bill to consolidate approved claims and ad-hoc charges into a single request.'}
-          action={canCreate ? <Button onClick={() => setShowForm(true)}>+ New Bill</Button> : undefined}
+          action={canCreate ? <Button onClick={() => setShowForm(true)}>+ New bill</Button> : undefined}
         />
       ) : (
         <BillsTable
@@ -204,12 +205,12 @@ export default function CustomerBillsPage() {
         />
       )}
 
-      {canCreate && <FAB label="New Bill" onClick={() => setShowForm(true)} />}
+      {canCreate && <FAB label="New bill" onClick={() => setShowForm(true)} />}
 
       <BillFormModal open={showForm} onClose={() => setShowForm(false)} />
 
       <BillDetailDrawer billId={openBillId} onClose={() => setOpenBillId(null)} />
-    </div>
+    </Page>
   );
 }
 
@@ -238,7 +239,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-neutral-100">
-                <th className="label-th px-4 py-3 text-left">Bill Ref</th>
+                <th className="label-th px-4 py-3 text-left">Bill ref</th>
                 <th className="label-th px-4 py-3 text-left">Customer</th>
                 <th className="label-th px-4 py-3 text-left">Status</th>
                 <th className="label-th px-4 py-3 text-right">Total</th>
@@ -252,35 +253,30 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                 return (
                   <tr
                     key={b.id}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`Open bill ${b.billRef} for ${b.customerName}`}
-                    onClick={() => onRowClick(b)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onRowClick(b);
-                      }
-                    }}
-                    className="border-b border-neutral-50 cursor-pointer hover:bg-amber-50/40 focus-visible:outline-none focus-visible:bg-amber-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)] transition-colors"
+                    {...rowClickProps(() => onRowClick(b))}
+                    className="border-b border-neutral-50 cursor-pointer hover:bg-amber-50/40 transition-colors"
                   >
-                    <td className="px-4 py-3 font-bold text-primary-accessible whitespace-nowrap">{b.billRef}</td>
+                    <td className="px-4 py-3 font-bold text-primary-accessible whitespace-nowrap">
+                      <RowOpenButton onOpen={() => onRowClick(b)} label={`bill ${b.billRef} for ${b.customerName}`}>
+                        {b.billRef}
+                      </RowOpenButton>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-neutral-700">{b.customerName}</div>
-                      <div className="font-mono text-xs text-neutral-400">{b.customerCode}</div>
+                      <div className="text-xs tabular-nums text-neutral-400">{b.customerCode}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-1 items-start">
                         <StatusBadge status={b.status} />
                         {hint && (
-                          <span className="text-2xs text-neutral-400 italic">{hint}</span>
+                          <span className="text-xs text-neutral-400 italic">{hint}</span>
                         )}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-neutral-800 tabular-nums whitespace-nowrap">
                       {formatCurrency(b.totalAmount)}
                     </td>
-                    <td className="px-4 py-3 text-neutral-600 font-mono text-xs whitespace-nowrap">{formatDate(b.createdAt)}</td>
+                    <td className="px-4 py-3 text-neutral-600 text-xs tabular-nums whitespace-nowrap">{formatDate(b.createdAt)}</td>
                     <td className="px-4 py-3 text-right text-neutral-500 text-xs whitespace-nowrap">{ageLabel(b.createdAt)}</td>
                   </tr>
                 );
@@ -309,7 +305,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                 </div>
                 <StatusBadge status={b.status} />
               </div>
-              {hint && <p className="mt-1.5 text-2xs text-neutral-400 italic">{hint}</p>}
+              {hint && <p className="mt-1.5 text-xs text-neutral-400 italic">{hint}</p>}
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-sm font-bold text-neutral-900 tabular-nums">{formatCurrency(b.totalAmount)}</span>
                 <span className="text-xs text-neutral-400">{ageLabel(b.createdAt)} · {formatDate(b.createdAt)}</span>

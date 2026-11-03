@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { laneRankMoveSet } from '@/server/detailing/laneOrder';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import { recordJobMove } from '@/server/detailing/carryForward';
@@ -69,12 +70,14 @@ export async function POST(
 
     // Core (must succeed): park the job back on the Wait List and clear the
     // cover so the CCE can re-assign a fresh replacement.
+    // Parked at the bottom of the Wait List's unranked block.
+    const rankSet = await laneRankMoveSet({ slot: "'WAITLIST'" });
     await pool
       .request()
       .input('id', sql.NVarChar(100), id)
       .query(`
         UPDATE fc_detailing_jobs
-        SET time_slot = 'WAITLIST',
+        SET time_slot = 'WAITLIST'${rankSet},
             replacement_vehicle = NULL,
             replacement_vehicle_model = NULL,
             rpl_veh_location = NULL,

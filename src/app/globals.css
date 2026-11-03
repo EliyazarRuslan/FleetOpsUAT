@@ -86,6 +86,16 @@
   --text-xl: 1.5rem;       /* 24px — page titles */
   --text-2xl: 1.875rem;    /* 30px — hero metrics */
 
+  /* Mobile field scale (/m only) — readable outdoors, no iOS input zoom.
+     Body/input 16px, supporting 14px, labels 12px. Never put the dense
+     10–11px tiers on instructions, addresses or required-field labels. */
+  --text-mobile-body: 1rem;              /* 16px — body, inputs, primary facts */
+  --text-mobile-body--line-height: 1.5rem;
+  --text-mobile-support: 0.875rem;       /* 14px — supporting text, addresses */
+  --text-mobile-support--line-height: 1.25rem;
+  --text-mobile-label: 0.75rem;          /* 12px — labels, status words */
+  --text-mobile-label--line-height: 1rem;
+
   --font-sans: var(--font-inter-tight), 'Inter Tight', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
   --font-display: var(--font-sans);
@@ -136,6 +146,14 @@
      where the bubble floats over content; collapses to normal page padding at lg+. */
   --floating-bubble-gap: 5.5rem;
 
+  /* Assistant bubble geometry (ChatBubble). Clearance = size + offset + 1.5rem
+     of air, at every width: the bubble floats over content on desktop too, so
+     the dashboard <main> always reserves it — pagination, Excel buttons and the
+     last row stay clickable when scrolled to the end. */
+  --floating-bubble-size: 3rem;
+  --floating-bubble-offset: 1rem;
+  --floating-bubble-clearance: calc(var(--floating-bubble-size) + var(--floating-bubble-offset) + 1.5rem);
+
   /* GBCR status tones — per DESIGN.md §9 */
   --status-success-bg: #D1FAE5; /* emerald-100 */
   --status-success-fg: #047857; /* emerald-700 */
@@ -181,9 +199,19 @@
 
 /* Authenticated Control Room only. Body-level portals must opt in explicitly. */
 .dashboard-theme {
+  /* Bands (slot headers, group rows, modal heads) are light inside page
+     content; only the sidebar and top bar stay dark (.dashboard-shell). */
   --color-band-bg: var(--color-surface-raised);
   --color-band-fg: var(--color-charcoal);
   --color-band-fg-muted: var(--color-neutral-500);
+  /* 12px floor: the dense tiers collapse onto text-xs inside the dashboard.
+     The mobile app (/m) keeps its own dense scale. */
+  --text-3xs: 0.75rem;
+  --text-2xs: 0.75rem;
+  /* One family. Serif display and monospace both resolve to the body sans;
+     IDs, plates and refs align through tabular numerals instead. */
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
   --gbcr-table-header-bg: var(--color-muted-bg);
   --gbcr-table-header-text: var(--color-neutral-600);
   --gbcr-table-header-border: var(--color-warm-border);
@@ -198,6 +226,9 @@
 .dashboard-theme .dashboard-control { border-radius: var(--radius-md); }
 .dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-charcoal); outline-offset: 2px; }
 .dashboard-theme .dashboard-pager { flex-wrap: wrap; gap: 0.5rem; }
+/* Keep Leaflet's bottom-right corner (tile attribution) clear of the assistant
+   bubble when a map is scrolled down to the viewport's bottom-right. */
+.dashboard-theme .leaflet-bottom.leaflet-right { padding-right: calc(var(--floating-bubble-size) + var(--floating-bubble-offset)); }
 @media (max-width: 639px) {
   .dashboard-theme .dashboard-pager .dashboard-control { min-width: 2.75rem; height: 2.75rem; }
   .dashboard-theme .dashboard-pager nav { flex-wrap: wrap; min-width: 0; max-width: 100%; }
@@ -216,6 +247,24 @@
   color: var(--color-band-fg);
   border-bottom: 1px solid var(--color-warm-border);
 }
+.dashboard-theme .font-mono { font-variant-numeric: tabular-nums; letter-spacing: normal; }
+/* Sentence case inside the dashboard: label classes keep size and weight but
+   drop forced capitals and letter-spacing. Sidebar group labels style
+   themselves with utilities and are unaffected. */
+.dashboard-theme :is(.label-th, .label-eyebrow, .label-section, .crm-caption) {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.dashboard-theme .crm-list-table thead th { letter-spacing: normal; }
+/* Group rows / section bands inside tables and lists: light surface, thin
+   dividers. Replaces the old charcoal bars. */
+.group-band { background: var(--color-muted-bg); border-top: 1px solid var(--color-warm-border); border-bottom: 1px solid var(--color-warm-border); color: var(--color-charcoal); }
+.group-band-label { font-size: 0.875rem; font-weight: 600; color: var(--color-charcoal); }
+.group-band-count { font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--color-neutral-500); }
+/* Typography roles: page title 24px, section heading 16px, body 14px. */
+.page-title { font-size: 1.5rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.01em; color: var(--color-charcoal); }
+.section-title { font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: var(--color-charcoal); }
 .dashboard-theme .control-room-band :is(h2, h3) { color: var(--color-band-fg); }
 .dashboard-theme .control-room-band .band-caption { color: var(--color-band-fg-muted); }
 .dashboard-theme .control-room-band :focus-visible {
@@ -285,7 +334,7 @@
 .dashboard-theme .signature-stats > .signature-stat:first-child::before { content: ''; position: absolute; top: 0.75rem; left: 1.25rem; width: 1.5rem; height: 0.125rem; background: var(--color-primary); }
 .dashboard-theme .signature-stat :is(.signature-label, .signature-detail) { color: var(--color-neutral-500); }
 .dashboard-theme .signature-stat .signature-label { font-size: var(--text-xs); font-weight: 500; text-transform: none; letter-spacing: normal; }
-.dashboard-theme .signature-stat .signature-value { color: var(--color-charcoal); font-family: var(--font-sans); font-size: var(--text-summary-value, var(--text-2xl)); font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-theme .signature-stat .signature-value { font-family: var(--font-sans); font-size: var(--text-summary-value, var(--text-2xl)); font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .dashboard-theme .signature-stats > .signature-stat:first-child .signature-value { font-size: var(--text-summary-lead); }
 .dashboard-theme .signature-stat .signature-icon { display: none; }
 .dashboard-theme .signature-stat[data-tone="critical"] .signature-value { color: var(--status-danger-fg); }
@@ -395,6 +444,14 @@
 @media (prefers-reduced-motion: reduce) {
   .dashboard-theme *, .dashboard-theme *::before, .dashboard-theme *::after { transition-duration: 0s; }
 }
+
+
+/* Readable field names; values, placeholders and disabled states keep their roles. */
+.dashboard-theme :is(.field-label, .label-th, label) { color: var(--color-neutral-600); font-weight: 600; }
+.dashboard-theme .signature-stat[data-tone="danger"] .signature-value { color: var(--status-danger-fg); }
+.dashboard-theme .signature-stat[data-tone="warning"] .signature-value { color: var(--status-warning-fg); }
+.dashboard-theme .signature-stat[data-tone="success"] .signature-value { color: var(--status-success-fg); }
+.dashboard-theme .signature-stat[data-tone="info"] .signature-value { color: var(--status-info-fg); }
 
 /* Canonical content rail classes */
 .page-container { margin-left: auto; margin-right: auto; width: 100%; max-width: 80rem; /* 1280px */ }
@@ -887,4 +944,3 @@ body {
   100% { opacity: 1; transform: scale(1); }
 }
 
-.dashboard-theme :is(.field-label, .label-th, label) { color: var(--color-neutral-600); font-weight: 600; }

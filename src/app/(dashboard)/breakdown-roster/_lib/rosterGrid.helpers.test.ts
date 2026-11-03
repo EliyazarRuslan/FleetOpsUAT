@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RosterDay } from '@/lib/breakdownRoster/types';
 import {
-  applyDayEdit,
   blankDay,
   buildRows,
   fmtShortDate,
@@ -61,7 +60,7 @@ describe('buildRows', () => {
   });
 });
 
-describe('toDayInput / applyDayEdit', () => {
+describe('toDayInput', () => {
   it('lays staged fields over the cached row and nulls blanks', () => {
     const input = toDayInput('2026-09-02', day('2026-09-02', { main: 'u-yong', standby2: 'u-ken' }), { standby2: '', remarks: '  ' });
     expect(input).toEqual({ date: '2026-09-02', main: 'u-yong', standby2: null, standby3: null, remarks: null });
@@ -71,18 +70,6 @@ describe('toDayInput / applyDayEdit', () => {
     expect(toDayInput('2026-09-03', undefined, { main: 'u-ken', remarks: 'PH cover' })).toEqual({
       date: '2026-09-03', main: 'u-ken', standby2: null, standby3: null, remarks: 'PH cover',
     });
-  });
-
-  it('applyDayEdit returns a new payload and creates missing rows', () => {
-    const data = { days: [day('2026-09-02', { main: 'u-yong' })], crew, holidays: [] };
-    const edited = applyDayEdit(data, '2026-09-02', 'main', 'u-ken');
-    expect(edited?.days[0].main).toBe('u-ken');
-    expect(data.days[0].main).toBe('u-yong'); // immutable
-    const created = applyDayEdit(data, '2026-09-03', 'standby2', 'u-ken');
-    expect(created?.days).toHaveLength(2);
-    expect(created?.days[1]).toMatchObject({ date: '2026-09-03', standby2: 'u-ken', source: 'PLAN' });
-    expect(applyDayEdit(data, '2026-09-02', 'main', '')?.days[0].main).toBeNull();
-    expect(applyDayEdit(undefined, '2026-09-02', 'main', 'x')).toBeUndefined();
   });
 });
 

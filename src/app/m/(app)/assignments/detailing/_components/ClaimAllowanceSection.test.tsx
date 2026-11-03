@@ -111,3 +111,58 @@ describe('ClaimAllowanceSection — detail-count reason', () => {
     expect(screen.queryByRole('button', { name: /edit/i })).toBeNull();
   });
 });
+
+describe('ClaimAllowanceSection — Early Job $25', () => {
+  const view = (state: 'SCHEDULED' | 'ON_TIME' | 'LATE' | 'UNTAGGED', capReached = false) =>
+    ({ state, departedAt: null, cutoff: '08:30', opensAt: '07:00', amount: 25, capReached });
+
+  it('shows the $25 ticked and locked from assignment, before Start', () => {
+    render(<ClaimAllowanceSection form={{ ...EMPTY_FORM, numberOfDetail: '1' }} set={vi.fn()} locked
+      eligibility={{ status: 'loading', allowedTier: null, reason: null, ordinal: null, earlyJob: view('SCHEDULED') }} />);
+    expect(radio('$25').checked).toBe(true);
+    expect(radio('$25').disabled).toBe(true);
+    expect(screen.getByText('Early Job (set by office)')).toBeTruthy();
+    expect(screen.getByText('Depart before 08:30 to keep the $25.')).toBeTruthy();
+    expect((screen.getByLabelText(/Total trip allowance/i) as HTMLInputElement).value).toBe('25');
+  });
+
+  it('keeps the $25 locked on a started form too', () => {
+    const set = vi.fn();
+    render(<ClaimAllowanceSection form={{ ...EMPTY_FORM, numberOfDetail: '1' }} set={set} locked={false}
+      eligibility={{ ...ready('claim25'), earlyJob: view('ON_TIME') }} />);
+    expect(radio('$25').checked).toBe(true);
+    expect(radio('$25').disabled).toBe(true);
+    expect(radio('$12').disabled).toBe(true);
+    expect(screen.getByText('Early Job $25 kept.')).toBeTruthy();
+    expect(screen.queryByText('Eligible')).toBeNull();
+  });
+
+  it('leaves a higher allowed $40 pickable (higher amount wins)', () => {
+    render(<ClaimAllowanceSection form={EMPTY_FORM} set={vi.fn()} locked={false}
+      eligibility={{ ...ready('claim40'), earlyJob: view('ON_TIME') }} />);
+    expect(radio('$40').disabled).toBe(false);
+    expect(radio('$25').checked).toBe(false);
+    expect(screen.queryByText('Early Job (set by office)')).toBeNull();
+  });
+
+  it('shows a held $25 struck through', () => {
+    render(<ClaimAllowanceSection form={EMPTY_FORM} set={vi.fn()} locked={false}
+      eligibility={{ ...ready(null), earlyJob: view('LATE') }} />);
+    expect(radio('$25').checked).toBe(false);
+    expect(screen.getByText('$25 Early Job').className).toContain('line-through');
+    expect(screen.getByText('Held — Traffic reviewing')).toBeTruthy();
+  });
+
+  it('says why a cap hold happened', () => {
+    render(<ClaimAllowanceSection form={EMPTY_FORM} set={vi.fn()} locked={false}
+      eligibility={{ ...ready(null), earlyJob: view('LATE', true) }} />);
+    expect(screen.getByText('Held — you already have an early $25 today')).toBeTruthy();
+  });
+
+  it('hides the Early Job row when untagged', () => {
+    render(<ClaimAllowanceSection form={EMPTY_FORM} set={vi.fn()} locked={false}
+      eligibility={{ ...ready(null, 'No major job claim applies to this visit.'), earlyJob: view('UNTAGGED') }} />);
+    expect(screen.queryByText(/Early Job/)).toBeNull();
+    expect(screen.getByText('No major job claim applies to this visit.')).toBeTruthy();
+  });
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import EmptyState from '@/components/ui/EmptyState';
 import type { CceRow } from '@/lib/managementDashboard/types';
 import { dec1, int } from '../_lib/format';
 import Sparkline from './Sparkline';
@@ -8,7 +9,7 @@ const HEADS = ['#', 'CCE', 'Jobs', 'Today', 'Avg / active day', 'Dispatched', 'L
 
 /** Ranked CCE table — rank 1 carries the single gold accent on this tab. */
 export default function CceLeaderboard({ rows }: { rows: CceRow[] }) {
-  if (rows.length === 0) return <p className="py-10 text-center text-xs text-neutral-400">No jobs raised in this window</p>;
+  if (rows.length === 0) return <EmptyState compact bare title="No jobs raised in this window" />;
 
   return (
     <div className="max-h-[420px] overflow-auto">

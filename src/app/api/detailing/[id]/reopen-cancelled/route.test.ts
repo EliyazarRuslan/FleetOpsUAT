@@ -18,6 +18,7 @@ const m = vi.hoisted(() => {
     recordJobMove: vi.fn(async () => undefined),
     recordJobAction: vi.fn(async () => undefined),
     resolveActorName: vi.fn(async () => 'Cee Cee'),
+    autoTagAfterSave: vi.fn(async () => {}),
   };
 });
 
@@ -27,6 +28,7 @@ vi.mock('@/lib/db', () => ({
   getPool: m.getPool,
   sql: { VarChar: () => 'VarChar', NVarChar: () => 'NVarChar', Int: 'Int' },
 }));
+vi.mock('@/server/claims/earlyJobTagging', () => ({ autoTagAfterSave: m.autoTagAfterSave }));
 vi.mock('@/lib/sgTime', () => ({ todaySg: m.todaySg }));
 vi.mock('@/server/audit', () => ({ logActionAudit: m.logActionAudit }));
 vi.mock('@/server/detailing/carryForward', () => ({ recordJobMove: m.recordJobMove }));
@@ -244,5 +246,23 @@ describe('POST /api/detailing/[id]/reopen-cancelled — transition', () => {
     expect(res.status).toBe(200);
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
+  });
+});
+
+describe('POST /api/detailing/[id]/reopen-cancelled - Early Job', () => {
+  it('re-runs auto-tag after the reopen so a cancel-untagged job gets its tag back', async () => {
+    const { pool } = makePool(happyPathSteps());
+    m.getPool.mockResolvedValue(pool);
+    expect((await POST(req(), { params })).status).toBe(200);
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith(JOB_ID, { userId: 7, email: 'cce@example.com' });
+  });
+
+  it('does not run when the reopen lost the race', async () => {
+    const steps = happyPathSteps();
+    steps[2] = { rowsAffected: [0] };
+    const { pool } = makePool(steps);
+    m.getPool.mockResolvedValue(pool);
+    await POST(req(), { params });
+    expect(m.autoTagAfterSave).not.toHaveBeenCalled();
   });
 });

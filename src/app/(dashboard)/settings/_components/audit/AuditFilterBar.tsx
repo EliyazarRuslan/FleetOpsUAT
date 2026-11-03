@@ -1,6 +1,9 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
+import SearchInput from '@/components/ui/SearchInput';
+import Select from '@/components/ui/Select';
+import { useSearchQuery } from '@/hooks/useSearchQuery';
 import { moduleLabel } from './auditLabels';
 
 export interface AuditFilterState {
@@ -20,7 +23,12 @@ export interface AuditModuleCount {
 /** Modules shown as chips; the rest fold into the "More modules" select. */
 const CHIP_LIMIT = 8;
 
-const ACTIONS = ['CREATE', 'UPDATE', 'DELETE'] as const;
+const ACTION_OPTIONS = [
+  { value: '', label: 'Any action' },
+  { value: 'CREATE', label: 'Created' },
+  { value: 'UPDATE', label: 'Updated' },
+  { value: 'DELETE', label: 'Deleted' },
+];
 
 const CONTROL =
   'h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-2.5 text-xs text-charcoal ' +
@@ -73,40 +81,31 @@ export default function AuditFilterBar({
             />
           ))}
           {rest.length > 0 && (
-            <>
-              <label className="sr-only" htmlFor="audit-module-more">More modules</label>
-              <select
-                id="audit-module-more"
-                value=""
-                onChange={(e) => e.target.value && onChange({ module: e.target.value })}
-                className={`${CONTROL} max-w-[10rem]`}
-              >
-                <option value="">More…</option>
-                {rest.map((m) => (
-                  <option key={m.module} value={m.module}>
-                    {moduleLabel(m.module)} ({m.count})
-                  </option>
-                ))}
-              </select>
-            </>
+            <Select
+              id="audit-module-more"
+              aria-label="More modules"
+              placeholder="More…"
+              value=""
+              selectSize="sm"
+              className="w-40"
+              options={rest.map((m) => ({ value: m.module, label: moduleLabel(m.module), count: m.count }))}
+              onChange={(e) => e.target.value && onChange({ module: e.target.value })}
+            />
           )}
         </div>
       )}
 
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor="audit-action">Action</label>
-        <select
+        <Select
           id="audit-action"
+          aria-label="Action"
+          selectSize="sm"
+          className="w-36"
           value={filters.action}
+          options={ACTION_OPTIONS}
           onChange={(e) => onChange({ action: e.target.value })}
-          className={CONTROL}
-        >
-          <option value="">Any action</option>
-          {ACTIONS.map((a) => (
-            <option key={a} value={a}>{a}</option>
-          ))}
-        </select>
+        />
 
         <SearchField
           // Remounting on the committed value is how an external reset ("Clear
@@ -167,15 +166,10 @@ export default function AuditFilterBar({
 }
 
 /**
- * Text filter that commits on Enter or on blur rather than per keystroke —
- * every commit rewrites the URL and refetches, so it waits until the user has
- * finished typing.
- *
- * Deliberately uncontrolled: the DOM owns the in-progress text, so there is no
- * copy of `committed` in state that could go stale. The parent remounts this
- * field via `key` whenever the committed value changes, which re-applies
- * `defaultValue` — that is what makes "Clear all" and a URL-restored filter
- * show up in the box.
+ * Text filter on the shared SearchInput. It commits after a pause in typing
+ * (every commit rewrites the URL and refetches). The parent remounts it via
+ * `key` when the committed value changes, so "Clear all" and a URL-restored
+ * filter show up in the box.
  */
 function SearchField({
   id,
@@ -192,36 +186,26 @@ function SearchField({
   className?: string;
   onCommit: (value: string) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const commit = () => {
-    const next = inputRef.current?.value.trim() ?? '';
-    if (next !== committed) onCommit(next);
-  };
-
+  const search = useSearchQuery({
+    initial: committed,
+    plate: false,
+    delay: 500,
+    onCommit: (next) => {
+      if (next !== committed) onCommit(next);
+    },
+  });
   return (
-    <>
-      <label className="sr-only" htmlFor={id}>{label}</label>
-      <input
-        ref={inputRef}
-        id={id}
-        type="search"
-        defaultValue={committed}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            commit();
-          }
-        }}
-        // Matches the route's own cap, so an over-long query is impossible
-        // rather than a 400.
-        maxLength={100}
-        placeholder={placeholder}
-        title={`${label} — press Enter to apply`}
-        className={`${CONTROL} ${className ?? ''}`}
-      />
-    </>
+    <SearchInput
+      id={id}
+      aria-label={label}
+      value={search.input}
+      onChange={(e) => search.onChange(e.target.value)}
+      onClear={search.clear}
+      // Matches the route's own cap, so an over-long query is impossible rather than a 400.
+      maxLength={100}
+      placeholder={placeholder}
+      className={className}
+    />
   );
 }
 

@@ -1,19 +1,25 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import SearchInput from '@/components/ui/SearchInput';
 import Select from '@/components/ui/Select';
-import { REGISTER_SECTIONS, type AccidentRegister } from '@/lib/accidentCases';
+import type { AccidentRegister } from '@/lib/accidentCases';
+import { sectionOptions as registerSectionOptions } from './accidentLabels';
 
 interface FilterOption {
   label: string;
   value: string;
+  /** Rows per option, shown right-aligned in the menu. */
+  count?: number;
 }
 
 interface AccidentFiltersProps {
   register: AccidentRegister;
+  /** Search text as typed. */
   q: string;
   onQChange: (q: string) => void;
+  /** Empty the search (× button and Escape). */
+  onQClear: () => void;
   section: string;
   onSectionChange: (section: string) => void;
   cce: string;
@@ -31,6 +37,7 @@ export default function AccidentFilters({
   register,
   q,
   onQChange,
+  onQClear,
   section,
   onSectionChange,
   cce,
@@ -42,15 +49,17 @@ export default function AccidentFilters({
   hasActiveFilters,
   onClear,
 }: AccidentFiltersProps) {
-  const sectionOptions = REGISTER_SECTIONS[register].map((s) => ({ label: s.label, value: s.key }));
+  const sectionOptions = registerSectionOptions(register);
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="min-w-0 flex-1 sm:min-w-[200px]">
-        <Input
+        <SearchInput
+          inputSize="md"
           placeholder="Search plate, MX no, customer, workshop, invoice…"
           value={q}
           onChange={(e) => onQChange(e.target.value)}
+          onClear={onQClear}
           aria-label="Search accident cases"
         />
       </div>
@@ -66,6 +75,7 @@ export default function AccidentFilters({
         options={[{ label: 'All CCEs', value: '' }, ...cceOptions]}
         value={cce}
         onChange={(e) => onCceChange(e.target.value)}
+        hideWhenFewerThan={2}
         className="sm:w-44"
       />
       <Select
@@ -73,6 +83,7 @@ export default function AccidentFilters({
         options={[{ label: 'All claim types', value: '' }, ...claimTypeOptions]}
         value={claimType}
         onChange={(e) => onClaimTypeChange(e.target.value)}
+        hideWhenFewerThan={2}
         className="sm:w-44"
       />
       {hasActiveFilters && (

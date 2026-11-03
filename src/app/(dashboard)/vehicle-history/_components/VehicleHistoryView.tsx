@@ -2,8 +2,8 @@
 
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
-import Spinner from '@/components/ui/spinner';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { downloadHistoryWorkbook, fetchEventPage, fetchSummary } from '../_lib/api';
 import { DEFAULT_RANGE, resolveRange, type RangeSelection } from '../_lib/range';
@@ -147,6 +147,7 @@ export default function VehicleHistoryView({ vehicleNumber }: VehicleHistoryView
         loadingMore={eventsQuery.isFetchingNextPage}
         onLoadMore={() => eventsQuery.fetchNextPage()}
         filtered={types.length > 0 || range.preset !== 'all'}
+        vehicleNumber={vehicleNumber}
         actions={<HistoryExportButton canExport={canExport} unavailable={incomplete || eventsQuery.isPending || eventsQuery.isError || events.length === 0} downloading={downloading} onClick={download} />}
       />
     </div>
@@ -160,13 +161,9 @@ function SummaryError({ vehicleNumber, error, onRetry }: { vehicleNumber: string
       title={`Couldn't look up ${vehicleNumber}`}
       description={error instanceof Error ? error.message : 'The lookup did not respond.'}
       action={
-        <button
-          type="button"
-          onClick={onRetry}
-          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)]"
-        >
+        <Button variant="primary" size="sm" onClick={onRetry}>
           Try again
-        </button>
+        </Button>
       }
     />
   );
@@ -184,26 +181,28 @@ function UnknownPlate({ vehicleNumber }: { vehicleNumber: string }) {
 /** Excel export — disabled without the export grant or while a download is in flight. */
 function HistoryExportButton({ canExport, unavailable, downloading, onClick }: { canExport: boolean; unavailable: boolean; downloading: boolean; onClick: () => void }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="command"
+      size="sm"
       onClick={onClick}
       disabled={!canExport || unavailable || downloading}
       title={!canExport ? NO_EXPORT_RIGHT : unavailable ? 'Export requires loaded records with all sources available' : 'Download this timeline as Excel'}
-      className="interactive inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+      icon={downloading ? undefined : <ExportIcon />}
     >
-      {downloading ? (
-        <Spinner size="sm" />
-      ) : (
-        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden>
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
-          />
-        </svg>
-      )}
       {downloading ? 'Preparing' : 'Export'}
-    </button>
+    </Button>
+  );
+}
+
+function ExportIcon() {
+  return (
+    <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+      />
+    </svg>
   );
 }
 

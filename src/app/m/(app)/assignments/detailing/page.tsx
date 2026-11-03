@@ -12,16 +12,12 @@ import { uploadDetailingPhotos, uploadDetailingPhotosDetailed } from './_lib/upl
 import { startPayload, uploadStartCheckPhoto } from './_lib/startCheck';
 import { startSheetVehicleProps } from './_lib/startSheet';
 import StartVehiclePicker from './_components/start/StartVehiclePicker';
-import { hydrateDraft, splitJobTypes } from './_lib/draftHydration';
+import { hydrateDraft } from './_lib/draftHydration';
+import { formFromCard } from './_lib/formFromCard';
+import { EMPTY_CHECKLIST } from '@/lib/detailingChecklist';
 import { loadDetailingCard } from './_lib/loadDetailingCard';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
-import {
-  canAddJobTypeRow,
-  deriveJobFlags,
-  deriveVisitFlags,
-  recoveryOtAutoStartDue,
-} from './_lib/detailingFormFlags';
-import { submitLockedByOutstandingPairs } from './_lib/submitFooterMode';
+import { deriveJobFlags, deriveVisitFlags, recoveryOtAutoStartDue } from './_lib/detailingFormFlags';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
@@ -32,52 +28,36 @@ import { pickReplacementCard, useReplacementChecks, type GuardedAction, type Gua
 import { useCustomerCheck } from './_lib/useCustomerCheck';
 import { useStartVehicle } from './_lib/useStartVehicle';
 import { useFormRules } from '@/lib/mobile/useFormRules';
-import { findFieldSpec, missingRequired } from '@/lib/formRules/catalog';
+import { findFieldSpec, isRequired, missingRequired } from '@/lib/formRules/catalog';
 import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
 import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
 import { DETAIL_REASON_MESSAGE, detailReasonMissing } from './_lib/claimValidation';
-import { clearStableClientId } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
-import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
-import { JOB_TYPE_OPTIONS } from './_components/constants';
 import { deriveTripAllowance } from './_components/tripAllowance';
-import type { FormState, VehicleExpenseRow } from './_components/types';
-import { buildExpensePayload } from './_lib/buildExpensePayload';
-import VehicleExpensesSection from './_components/VehicleExpensesSection';
-import JobSection from './_components/JobSection';
-import VehicleSection from './_components/VehicleSection';
-import CustomerSection from './_components/CustomerSection';
-import ScheduleSection from './_components/ScheduleSection';
-import ClaimAllowanceSection from './_components/ClaimAllowanceSection';
+import type { FormState } from './_components/types';
 import { AmendClaimPrompt } from './_components/AmendClaimSheet';
 import { useAmendClaim } from './_lib/useAmendClaim';
-import NotesSection from './_components/NotesSection';
-import VehicleOutcomeSection from './_components/VehicleOutcomeSection';
-import { deriveVehicleOutcome, staysOnPageAfterSubmit } from './_lib/vehicleOutcome';
+import { deriveVehicleOutcome } from './_lib/vehicleOutcome';
 import { useWorkshopList } from '@/lib/mobile/useWorkshopList';
 import { useTowVendorNames } from '@/lib/mobile/useTowVendorNames';
-import PhotosSection from './_components/PhotosSection';
-import { EMPTY_PICKED_CHECKLIST, type PickedChecklist } from './_lib/pickedChecklist';
-import FormNotices from './_components/FormNotices';
-import ReviewOnlyFooter from './_components/ReviewOnlyFooter';
-import {
-  CHECKLIST_CATEGORIES,
-  EMPTY_CHECKLIST,
-  type ChecklistCategory,
-  type ChecklistPhotos,
-} from '@/lib/detailingChecklist';
-import SubmitFooter from './_components/SubmitFooter';
-
-/** Request-body flag for Return / Completed Job: the replacement stays with
- *  the customer on this visit (card said so, or the CCR just declared it on
- *  the RETURN sheet — the guard hands the final value to the action). */
-function replacementStaysOutBody(o?: GuardedActionOptions): { replacementStaysOut?: true } {
-  return o?.replacementStaysOut ? { replacementStaysOut: true } : {};
-}
+import { useExpenseRows } from './_lib/useExpenseRows';
+import { useChecklistPhotos } from './_lib/useChecklistPhotos';
+import { useJobTypeRows } from './_lib/useJobTypeRows';
+import { replacementStaysOutBody, useVisitMilestones } from './_lib/useVisitMilestones';
+import { nextVisitState, patchCurrentPair } from './_lib/visitPairs';
+import { buildReportPayload, buildSavePayload } from './_lib/reportPayload';
+import { captureContext, countPhotos, detailingReceiptBase, uploadEvidence, type UploadTally } from './_lib/detailingReceipt';
+import { sendDetailingReport } from './_lib/sendDetailingReport';
+import { deriveDetailingView } from './_lib/detailingView';
+import VisitActionArea from './_components/DetailingActionBar';
+import DetailingFormBody from './_components/DetailingFormBody';
+import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
+import { useVisitDepart } from './_lib/useEarlyJobDepart';
+import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
 // ── Page component ────────────────────────────────────────────────────────────
 
@@ -107,8 +87,8 @@ export default function DetailingFormPage() {
   const srtLeadPending = srtLeadQuery.isPending;
 
   // Review mode (?review=1) — the No. 1 SRT opened the job from "Review job"
-  // to read it before deciding: every section is read-only and the footer
-  // offers no Save/Start (the tappable contact number is the one action).
+  // to read it before deciding: every section is read-only and the action
+  // bar offers no Save/Start (the tappable contact number is the one action).
   // Read once on mount so a later in-place URL change cannot flip the form
   // between read-only and editable mid-session.
   const [reviewMode] = useState<boolean>(() => searchParams.get('review') === '1');
@@ -122,14 +102,6 @@ export default function DetailingFormPage() {
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
-  // Vehicle Checklist condition shots — pending picks per category, plus the
-  // already-uploaded URLs restored from the job card.
-  const [checklist, setChecklist] = useState<PickedChecklist>(EMPTY_PICKED_CHECKLIST);
-  const [savedChecklist, setSavedChecklist] = useState<ChecklistPhotos>({ ...EMPTY_CHECKLIST });
-  // Receipt photos picked per expense row (parallel to form.expenses) —
-  // blobs can't live in FormState (the draft must stay JSON-serializable).
-  const [expensePhotos, setExpensePhotos] = useState<PickedPhoto[][]>([]);
-  const [expenseErrors, setExpenseErrors] = useState<(string | null)[]>([]);
   const [prefillLoading, setPrefillLoading] = useState(true);
   const [prefillError, setPrefillError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -152,16 +124,14 @@ export default function DetailingFormPage() {
   // ANY workshop pair (any CCR's) still open — Submit Job stays locked.
   const [anyPairOutstanding, setAnyPairOutstanding] = useState(false);
   const [reopenStatus, setReopenStatus] = useState<string | null>(null);
-  const [reopening, setReopening] = useState(false);
-
-  // Per-CCR job number (e.g. CRSVC00037-01) when this CCR is assigned to a
-  // specific workshop pair — display only, never written back.
 
   // Planner Workshop & Job Scope pairs — read-only mirror of the web rows;
   // when present they replace the legacy job-type selector.
   const [workshopPairs, setWorkshopPairs] = useState<MobileWorkshopPair[]>([]);
   // Planner replacement decision — 'NONE' hides the replacement fields.
   const [replacementDecision, setReplacementDecision] = useState<string | null>(null);
+  // Early Job $25 view from the cached card — the claim query refreshes it.
+  const [cardEarlyJob, setCardEarlyJob] = useState<EarlyJobView | null>(null);
   // Per-visit Start state — null when the caller has no outstanding pair
   // (legacy jobs fall back to the job-level attendedBy gate).
   const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
@@ -173,13 +143,9 @@ export default function DetailingFormPage() {
   // the same prefill batch as `prefillLoading` — the once-per-load auto-start
   // effect reads `replacementTracked` from that render, so keep it batched.
   const [replacementCard, setReplacementCard] = useState<ReplacementCardFields>({});
-  // Per-visit Collected state — CCR physically collected the vehicle.
+  // Per-visit milestones — CCR collected / handed back / delivered the vehicle.
   const [visitCollected, setVisitCollected] = useState<boolean | null>(null);
-  const [collecting, setCollecting] = useState(false);
-  // Per-visit Return state — CCR handed the vehicle back (Ready-To-Return leg).
   const [visitReturned, setVisitReturned] = useState<boolean | null>(null);
-  const [returning, setReturning] = useState(false);
-  // Per-visit Delivered state — CCR handed the vehicle to the customer.
   const [visitDelivered, setVisitDelivered] = useState<boolean | null>(null);
 
   // "Completed Job" — per-CCR scope completion (job stays open for others).
@@ -199,43 +165,26 @@ export default function DetailingFormPage() {
   // already filed on an earlier visit to the page.
   const [serverLocked, setServerLocked] = useState(false);
 
+  const target = { vehicleNumber: form.vehicleNumber, assignmentId };
+  const expenses = useExpenseRows(form.expenses, setForm, target);
+  const checklist = useChecklistPhotos(target);
+  const jobTypes = useJobTypeRows(form.purposeOfDetail, setForm);
+
   // ── Per-visit photos + leg type ───────────────────────────────────────────
   // Current visit = first outstanding pair assigned to me; earlier pairs
   // render read-only; Open/Close Rental legs change the action set. See
   // deriveVisitFlags for the rules.
-  const {
-    currentVisitPair,
-    currentVisitSaved,
-    previousVisitGroups,
-    openCloseVisit,
-    openRentalVisit,
-    closeRentalVisit,
-  } = deriveVisitFlags(workshopPairs, savedPhotoUrls);
+  const visitFlags = deriveVisitFlags(workshopPairs, savedPhotoUrls);
+  const { currentVisitPair, currentVisitSaved, previousVisitGroups, openCloseVisit, openRentalVisit, closeRentalVisit } = visitFlags;
   // Which vehicle the Start reads + what each visit already had read — see useStartVehicle.
   const startVehicle = useStartVehicle(currentVisitPair?.seq);
   const { hydrate: hydrateStartVehicle } = startVehicle;
-  const [delivering, setDelivering] = useState(false);
-  const [failing, setFailing] = useState(false);
 
   // ── Lock / start / recovery gates ─────────────────────────────────────────
   // Read-only lock, Start gate, recovery-lane holder/viewer rules and the
   // replacement-decision Start block — see deriveJobFlags for the rules
   // (mirrors the server's deriveDetailingLock).
-  const {
-    jobLockedForMe,
-    notStarted,
-    isRecoveryLane,
-    isRecoveryVisit,
-    replDecisionPending,
-    fieldsLocked,
-    leadCheckPending,
-    suppressAutoStart,
-    scopeLocked,
-    showReturn,
-    startBlockedReason,
-    manualStart,
-    photosLocked,
-  } = deriveJobFlags({
+  const jobFlags = deriveJobFlags({
     form,
     workshopPairs,
     currentVisitPair,
@@ -255,7 +204,17 @@ export default function DetailingFormPage() {
     srtLeadPending,
     replacementDecision,
   });
-
+  const {
+    jobLockedForMe,
+    notStarted,
+    isRecoveryLane,
+    isRecoveryVisit,
+    replDecisionPending,
+    fieldsLocked,
+    leadCheckPending,
+    suppressAutoStart,
+    photosLocked,
+  } = jobFlags;
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not finished, and Start pressed → attendedBy set).
@@ -265,7 +224,53 @@ export default function DetailingFormPage() {
     jobId: assignmentId,
   });
 
+  /** Mirror the next outstanding visit (or scope done) after the current one closed. */
+  function applyNextVisit(updated: MobileWorkshopPair[]) {
+    const next = nextVisitState(updated);
+    setVisitStarted(next.visitStarted);
+    setVisitCollected(next.visitCollected);
+    setVisitReturned(next.visitReturned);
+    setVisitDelivered(next.visitDelivered);
+    setScopeCompleted(next.scopeCompleted);
+  }
+
   // ── Prefill from assignments ───────────────────────────────────────────────
+
+  const { resetRows: resetExpenseRows } = expenses;
+  const { setSavedChecklist } = checklist;
+  /** Card → local state, in the one prefill batch (see replacementCard). */
+  const applyCard = useCallback((card: DetailingCard) => {
+    setIsCompleted(card.status === 'COMPLETED');
+    setIsReadyReturn(card.status === 'READY_RETURN');
+    setJobStatus(card.status ?? null);
+    setAnyPairOutstanding(card.anyPairOutstanding ?? false);
+    setReopenStatus(card.reopenStatus ?? null);
+    const draftPatch = hydrateDraft(card.draft);
+    setForm((prev) => ({ ...prev, ...formFromCard(card, draftPatch) }));
+    // Trip allowance is derived (claims replace the per-detail default) —
+    // recompute from the restored claims so a stale drafted value never wins.
+    setForm((prev) => ({ ...prev, totalTripAllowance: deriveTripAllowance(prev) }));
+    // Parallel per-row receipt picker state must match the restored rows.
+    resetExpenseRows((draftPatch.expenses ?? []).length);
+    setSavedPhotoUrls(card.photoUrls ?? []);
+    setSavedChecklist(card.checklistPhotos ?? { ...EMPTY_CHECKLIST });
+    setAttendedBy(card.attendedBy ?? null);
+    setPickUpBy(card.pickUpBy ?? null);
+    setHasAssignedScope(card.assignedPairSeq != null);
+    assignedPairSeqRef.current = card.assignedPairSeq ?? null;
+    setEffectiveReport(card.effectiveReport);
+    setScopeCompleted(card.assignedScopeCompleted ?? false);
+    setWorkshopPairs(card.workshopPairs ?? []);
+    setReplacementDecision(card.replacementDecision ?? null);
+    setCardEarlyJob(card.earlyJob ?? null);
+    setVisitStarted(card.visitStarted ?? null);
+    hydrateMileage(card);
+    setReplacementCard(pickReplacementCard(card));
+    hydrateStartVehicle(card);
+    setVisitCollected(card.visitCollected ?? null);
+    setVisitReturned(card.visitReturned ?? null);
+    setVisitDelivered(card.visitDelivered ?? null);
+  }, [hydrateMileage, hydrateStartVehicle, resetExpenseRows, setSavedChecklist]);
 
   const prefill = useCallback(async () => {
     if (!assignmentId) {
@@ -284,79 +289,7 @@ export default function DetailingFormPage() {
         setPrefillLoading(false);
         return;
       }
-      setIsCompleted(card.status === 'COMPLETED');
-      setIsReadyReturn(card.status === 'READY_RETURN');
-      setJobStatus(card.status ?? null);
-      setAnyPairOutstanding(card.anyPairOutstanding ?? false);
-      setReopenStatus(card.reopenStatus ?? null);
-      const detailNo = card.detailNo ?? card.jobRef ?? '';
-      const draftPatch = hydrateDraft(card.draft);
-      setForm((prev) => ({
-        ...prev,
-        detailingJobId: card.id,
-        dispatchId: card.dispatchId,
-        vehicleNumber: card.vehicleNumber ?? '',
-        vehicleModel: card.vehicleModel ?? '',
-        addressOfDetail: card.addressOfDetail ?? '',
-        purposeOfDetail: splitJobTypes(card.purposeOfDetail),
-        jobPic: card.jobPic ?? '',
-        replacementVehicle: card.replacementVehicle ?? '',
-        replacementVehicleModel: card.replacementVehicleModel ?? '',
-        startTime: card.startTime ?? '',
-        timeSlot: card.timeSlot ?? '',
-        userName: card.userName ?? '',
-        contactNumber: card.contactNumber ?? '',
-        obuNumber: card.obuNumber ?? '',
-        fuelType: card.fuelType ?? '',
-        replacementFuelType: card.replacementFuelType ?? '',
-        company: card.company ?? '',
-        remarks: card.remarks ?? '',
-        // Each visit writes its own Action Taken (job column = latest). Only a
-        // completed job shows the stored text; an open one starts blank so a
-        // later visit cannot submit on the previous CCR's words.
-        actionTaken: card.status === 'COMPLETED' ? card.actionTaken ?? '' : '',
-        detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todaySg(),
-        // A saved mid-job draft restores the exact form state — it wins over
-        // the job-card values for every field it carries. (OBU + fuel type
-        // are fleet-sourced read-only fields — excluded from hydrateDraft so
-        // the fleet master always wins.)
-        ...draftPatch,
-        // The planner's replacement assignment is authoritative: a draft saved
-        // BEFORE the CCE assigned the plate carries '' and would blank it out.
-        // When the job has a plate, it wins; the draft only fills a blank job.
-        ...(card.replacementVehicle
-          ? {
-              replacementVehicle: card.replacementVehicle,
-              replacementVehicleModel: card.replacementVehicleModel ?? '',
-            }
-          : {}),
-        // Detail No. is the CRSVC running number from the dispatch/job ref.
-        // Keep it stable even if an older draft had a blank manual value.
-        detailNo,
-      }));
-      // Trip allowance is derived (claims replace the per-detail default) —
-      // recompute from the restored claims so a stale drafted value never wins.
-      setForm((prev) => ({ ...prev, totalTripAllowance: deriveTripAllowance(prev) }));
-      // Parallel per-row receipt picker state must match the restored rows.
-      setExpensePhotos((draftPatch.expenses ?? []).map(() => []));
-      setExpenseErrors((draftPatch.expenses ?? []).map(() => null));
-      setSavedPhotoUrls(card.photoUrls ?? []);
-      setSavedChecklist(card.checklistPhotos ?? { ...EMPTY_CHECKLIST });
-      setAttendedBy(card.attendedBy ?? null);
-      setPickUpBy(card.pickUpBy ?? null);
-      setHasAssignedScope(card.assignedPairSeq != null);
-      assignedPairSeqRef.current = card.assignedPairSeq ?? null;
-      setEffectiveReport(card.effectiveReport);
-      setScopeCompleted(card.assignedScopeCompleted ?? false);
-      setWorkshopPairs(card.workshopPairs ?? []);
-      setReplacementDecision(card.replacementDecision ?? null);
-      setVisitStarted(card.visitStarted ?? null);
-      hydrateMileage(card);
-      setReplacementCard(pickReplacementCard(card));
-      hydrateStartVehicle(card);
-      setVisitCollected(card.visitCollected ?? null);
-      setVisitReturned(card.visitReturned ?? null);
-      setVisitDelivered(card.visitDelivered ?? null);
+      applyCard(card);
     } catch (err) {
       // A 401 means the session is gone, not merely offline — loadDetailingCard
       // rethrows it rather than masking it with a stale cached card. Bounce to
@@ -374,8 +307,8 @@ export default function DetailingFormPage() {
     } finally {
       setPrefillLoading(false);
     }
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId, queryClient, logout, router are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider, hydrateMileage/hydrateStartVehicle are stable useCallbacks); intentionally narrow so prefill re-runs only on id change
-  }, [assignmentId, queryClient, logout, router, hydrateMileage, hydrateStartVehicle]);
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId, queryClient, logout, router are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider, applyCard is a stable useCallback over stable setters/hydrators); intentionally narrow so prefill re-runs only on id change
+  }, [assignmentId, queryClient, logout, router, applyCard]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async prefill sets state on completion; pre-existing pattern, flagged after react-hooks plugin bump
@@ -438,158 +371,13 @@ export default function DetailingFormPage() {
 
   // Which $12/$25/$40 tier this visit may claim (server-checked again on submit).
   const claimEligibility = useClaimEligibility({
-    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode,
+    assignmentId, loading: prefillLoading, locked: fieldsLocked, reviewMode, unstarted: notStarted, fallbackEarlyJob: cardEarlyJob,
+  });
+  // Depart (Early Job $25) — never on the recovery lane (SRT) or in review.
+  const early = useVisitDepart({
+    assignmentId, visitSeq: currentVisitPair?.seq, isRecoveryLane, reviewMode, notStarted, eligibility: claimEligibility,
   });
 
-  // ── Job type rows ─────────────────────────────────────────────────────────
-
-  function setJobTypeAt(index: number, value: string) {
-    setForm((prev) => ({
-      ...prev,
-      purposeOfDetail: prev.purposeOfDetail.map((v, i) => (i === index ? value : v)),
-    }));
-  }
-
-  function addJobTypeRow() {
-    setForm((prev) => ({
-      ...prev,
-      purposeOfDetail: [...prev.purposeOfDetail, ''],
-    }));
-  }
-
-  function removeJobTypeRow(index: number) {
-    setForm((prev) => {
-      const next = prev.purposeOfDetail.filter((_, i) => i !== index);
-      return { ...prev, purposeOfDetail: next.length > 0 ? next : [''] };
-    });
-  }
-
-  /**
-   * Options for a given row — already-chosen values in OTHER rows are
-   * filtered out so duplicates can't be selected. A legacy/free-form value
-   * not present in JOB_TYPE_OPTIONS is kept so hydrated rows still display.
-   */
-  function jobTypeOptionsFor(index: number): typeof JOB_TYPE_OPTIONS {
-    const chosenElsewhere = new Set(
-      form.purposeOfDetail.filter((v, i) => i !== index && v),
-    );
-    const options = JOB_TYPE_OPTIONS.filter((opt) => !chosenElsewhere.has(opt.value));
-    const current = form.purposeOfDetail[index];
-    if (current && !options.some((opt) => opt.value === current)) {
-      return [{ label: current, value: current }, ...options];
-    }
-    return options;
-  }
-
-  const canAddJobType = canAddJobTypeRow(form.purposeOfDetail);
-
-  // ── Vehicle expense rows ──────────────────────────────────────────────────
-
-  function setExpenseRow(index: number, patch: Partial<VehicleExpenseRow>) {
-    setForm((prev) => ({
-      ...prev,
-      expenses: prev.expenses.map((r, i) => (i === index ? { ...r, ...patch } : r)),
-    }));
-    setExpenseErrors((prev) => prev.map((e, i) => (i === index ? null : e)));
-  }
-
-  function addExpenseRow() {
-    setForm((prev) => ({
-      ...prev,
-      expenses: [...prev.expenses, { type: '', amount: '', billable: '', ccrClaim: '', photoUrls: [], forVehicle: '' }],
-    }));
-    setExpensePhotos((prev) => [...prev, []]);
-    setExpenseErrors((prev) => [...prev, null]);
-  }
-
-  function removeExpenseRow(index: number) {
-    setForm((prev) => ({
-      ...prev,
-      expenses: prev.expenses.filter((_, i) => i !== index),
-    }));
-    setExpensePhotos((prev) => prev.filter((_, i) => i !== index));
-    setExpenseErrors((prev) => prev.filter((_, i) => i !== index));
-  }
-
-  function setExpenseRowPhotos(index: number, picked: PickedPhoto[]) {
-    setExpensePhotos((prev) => {
-      const next = [...prev];
-      while (next.length <= index) next.push([]);
-      next[index] = picked;
-      return next;
-    });
-    setExpenseErrors((prev) => prev.map((e, i) => (i === index ? null : e)));
-  }
-
-  /** A row the user hasn't touched at all — ignored on save/submit. */
-  function isEmptyExpense(r: VehicleExpenseRow, index: number): boolean {
-    return (
-      !r.type && !r.amount.trim() && r.billable === '' && r.ccrClaim === '' &&
-      r.photoUrls.length === 0 && (expensePhotos[index]?.length ?? 0) === 0
-    );
-  }
-
-  /** Validate filled expense rows — Type/Amount/Billable/CCR Claim required;
-   *  a billable expense needs at least one receipt photo. */
-  function validateExpenses(): boolean {
-    const errors = form.expenses.map((r, i) => {
-      if (isEmptyExpense(r, i)) return null;
-      if (!r.type) return 'Select the expense type.';
-      const amount = Number.parseFloat(r.amount);
-      if (!Number.isFinite(amount) || amount <= 0) return 'Enter the amount.';
-      if (r.billable === '') return 'Choose whether this is billable to the customer.';
-      if (r.ccrClaim === '') return 'Choose whether this is a CCR claim.';
-      if (r.billable === 'YES' && r.photoUrls.length === 0 && (expensePhotos[i]?.length ?? 0) === 0) {
-        return 'Attach a receipt photo for a billable expense.';
-      }
-      return null;
-    });
-    setExpenseErrors(errors);
-    return errors.every((e) => e === null);
-  }
-
-  /** Upload the pending Vehicle Checklist picks per category. Returns the
-   *  uploaded URLs by category — empty when nothing was pending (or offline,
-   *  where the picks are queued by the uploader instead). */
-  async function uploadChecklistPhotos(
-    token: string,
-  ): Promise<Partial<Record<ChecklistCategory, string[]>>> {
-    const out: Partial<Record<ChecklistCategory, string[]>> = {};
-    const uploaded = await Promise.all(
-      CHECKLIST_CATEGORIES.map(async (cat) => {
-        if (checklist[cat].length === 0) return [cat, [] as string[]] as const;
-        return [cat, await uploadDetailingPhotos(checklist[cat], token, form.vehicleNumber, assignmentId)] as const;
-      }),
-    );
-    for (const [cat, urls] of uploaded) {
-      if (urls.length > 0) out[cat] = urls;
-    }
-    return out;
-  }
-
-  /** Fold freshly-uploaded checklist URLs into the saved strip and clear the
-   *  uploaded picks so a re-save doesn't duplicate uploads. */
-  function commitChecklistUploads(uploaded: Partial<Record<ChecklistCategory, string[]>>) {
-    if (Object.keys(uploaded).length === 0) return;
-    setSavedChecklist((prev) => {
-      const next = { ...prev };
-      for (const cat of CHECKLIST_CATEGORIES) {
-        const urls = uploaded[cat];
-        if (urls && urls.length > 0) next[cat] = [...new Set([...prev[cat], ...urls])];
-      }
-      return next;
-    });
-    setChecklist((prev) => {
-      const next = { ...prev };
-      for (const cat of CHECKLIST_CATEGORIES) {
-        if (uploaded[cat] && uploaded[cat].length > 0) next[cat] = [];
-      }
-      return next;
-    });
-  }
-
-  /** Upload each row's pending receipt photos and fold the URLs into the row.
-   *  Returns the updated rows (also written into form state). */
   /** Detach a saved photo/video from this job (wrong file). Server strips it
    *  from photo_urls / checklist / visit pairs; mirror that locally so the
    *  thumbnail vanishes without a refetch. */
@@ -598,22 +386,6 @@ export default function DetailingFormPage() {
     setSavedPhotoUrls((prev) => withoutUrl(prev, url));
     setSavedChecklist((prev) => checklistWithoutUrl(prev, url));
     setWorkshopPairs((prev) => pairsWithoutUrl(prev, url));
-  }
-
-  async function uploadExpensePhotos(token: string): Promise<VehicleExpenseRow[]> {
-    const updated = await Promise.all(
-      form.expenses.map(async (row, i) => {
-        const picked = expensePhotos[i] ?? [];
-        if (picked.length === 0) return row;
-        const urls = await uploadDetailingPhotos(picked, token, form.vehicleNumber, assignmentId);
-        return urls.length > 0
-          ? { ...row, photoUrls: [...new Set([...row.photoUrls, ...urls])] }
-          : row;
-      }),
-    );
-    setForm((prev) => ({ ...prev, expenses: updated }));
-    setExpensePhotos(updated.map(() => []));
-    return updated;
   }
 
   // Recovery Form: where the customer's vehicle is when the CCR leaves —
@@ -654,7 +426,7 @@ export default function DetailingFormPage() {
     return Object.keys(errors).length === 0;
   }
 
-  // ── Submit ─────────────────────────────────────────────────────────────────
+  // ── Start ──────────────────────────────────────────────────────────────────
 
   /** Local mirror of a start — identical for a sent and a queued start. */
   function applyStart(res: { attendedBy: string; detailDate?: string; startTime?: string }) {
@@ -668,6 +440,12 @@ export default function DetailingFormPage() {
       ...(res.detailDate ? { detailDate: res.detailDate } : {}),
       ...(res.startTime ? { startTime: res.startTime } : {}),
     }));
+  }
+
+  /** "Saved on this phone" flash for a queued Start / Save. */
+  function flashOffline() {
+    setOfflineFlash(true);
+    setTimeout(() => setOfflineFlash(false), 4000);
   }
 
   // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
@@ -710,8 +488,7 @@ export default function DetailingFormPage() {
         attendedBy: mobileUser?.fullName || mobileUser?.email || 'You',
         ...(form.startTime ? {} : { startTime: nowSgClock() }),
       });
-      setOfflineFlash(true);
-      setTimeout(() => setOfflineFlash(false), 4000);
+      flashOffline();
     } catch (err) {
       setSubmitError(
         err instanceof MobileApiError ? err.message : 'Failed to start. Please try again.',
@@ -733,7 +510,7 @@ export default function DetailingFormPage() {
 
   // The job starts the moment the CCR opens it — no Start Job press. Where a
   // reading is required the Start sheet opens instead (Start fires from it). Fires
-  // once per page load; on failure the footer falls back to a manual Start
+  // once per page load; on failure the action bar falls back to a manual Start
   // button (submitError is set by handleStart). Held while the replacement
   // decision blocks Start (the server would 409) — the CCE's Yes/No landing
   // flips replDecisionPending and the effect fires then. Recovery-lane
@@ -743,200 +520,69 @@ export default function DetailingFormPage() {
   // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- handleStart's post-await setState calls are shared with the manual Start button; the once-per-load ref guard plus handleStart's own `starting` guard make the effect fire exactly once, and a post-unmount setState is a React no-op here
   useEffect(() => {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
-    if (leadCheckPending || suppressAutoStart) return;
+    if (leadCheckPending || suppressAutoStart || early.startPending) return;
     autoStartAttempted.current = true;
+    // An undeparted scheduled Early Job: the CCR sees Depart first, then Starts by hand.
+    if (early.holdsStart) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- handleStart's synchronous `starting` flag is the manual Start button's own guard; this effect is the auto-start trigger (or Start-sheet opener), fired once per load
     openStart();
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- handleStart is stable in behavior (guards on `starting`); the effect must fire exactly once when an unstarted visit finishes prefill
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired]);
+  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart, mileageRequired, early.holdsStart, early.startPending]);
 
-  // Delivered: the CCR arrived at the customer's place and handed the
-  // vehicle over — records the milestone (photos optional; they attach when
-  // present). Completion is the separate Submit Job press. On the Open-Close
-  // leg the same press also collects the close-rental vehicle back.
-  async function handleDelivered() {
-    if (delivering || visitDelivered || scopeCompleted) return;
-    setSubmitError('');
-    setDelivering(true);
-    try {
-      const token = getMobileToken();
-      let photoUrls: string[] = [];
-      if (photos.length > 0 && token) {
-        photoUrls = await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId);
-      }
-      const res = await mobileApi.post<{ delivered: boolean; visitCompleted?: boolean }>(
-        `/api/mobile/assignments/${assignmentId}/delivered`,
-        photoUrls.length > 0 ? { photoUrls } : {},
-      );
-      // Delivered used to be the only Open Rental action — persist remarks
-      // here so notes are not lost when the CCR never sees a Save button.
-      try {
-        await mobileApi.post(`/api/mobile/assignments/${assignmentId}/save`, {
-          remarks: form.remarks,
-          actionTaken: form.actionTaken,
-          ...(photoUrls.length > 0 ? { photoUrls } : {}),
-        });
-      } catch (saveErr) {
-        console.error('[mobile delivered] remarks save failed:', saveErr);
-      }
-      if (photos.length > 0 && photoUrls.length > 0) setPhotos([]);
-      setVisitDelivered(true);
-      if (openCloseVisit) setVisitCollected(true);
-      const completesVisit = res?.visitCompleted === true;
-      // Mirror locally onto the current pair; an Open Rental delivery also
-      // closes the visit and advances to the next outstanding one (same
-      // shape as handleScopeCompleted).
-      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
-      if (idx >= 0) {
-        const updated = workshopPairs.map((p, i) =>
-          i === idx
-            ? {
-                ...p,
-                delivered: true,
-                ...(openCloseVisit ? { collected: true } : {}),
-                ...(completesVisit ? { completed: true } : {}),
-                photos: [...new Set([...p.photos, ...photoUrls])],
-              }
-            : p,
-        );
-        setWorkshopPairs(updated);
-        if (completesVisit) {
-          const nextOut = updated.find((p) => p.mine && !p.completed && !p.unsuccessful);
-          setVisitStarted(nextOut ? nextOut.started : null);
-          setVisitCollected(nextOut ? nextOut.collected : null);
-          setVisitReturned(nextOut ? nextOut.returned : null);
-          setVisitDelivered(nextOut ? nextOut.delivered : null);
-          setScopeCompleted(!nextOut);
-        }
-      } else if (completesVisit) {
-        setScopeCompleted(true);
-      }
-    } catch (err) {
-      setSubmitError(
-        err instanceof MobileApiError
-          ? err.message
-          : 'Failed to mark the vehicle delivered. Please try again.',
-      );
-    } finally {
-      setDelivering(false);
-    }
+  // Selected Additional Major Job Claim, sent with Completed Job / Return so
+  // the auto-claim (which only stores the $2 detail allowance) also records
+  // the tier on the job statement.
+  function majorClaimStamp(): { majorJobClaim?: string; numberOfDetail?: number } {
+    const { majorJobClaim } = claimPayload(form, claimEligibility);
+    const numberOfDetail = parseInt(form.numberOfDetail, 10) || 1;
+    return {
+      ...(majorJobClaim ? { majorJobClaim } : {}),
+      numberOfDetail,
+    };
   }
 
-  // Failed Job (Open Rental only): the handover could not happen — marks the
-  // visit FAILED (planner semantics: unsuccessful flag + permanent failure
-  // record, assignment freed), closes this CCR's dispatch and leaves the page.
-  async function handleFailedJob(reason: string) {
-    if (failing) return;
-    setSubmitError('');
-    setFailing(true);
-    try {
-      await mobileApi.post<{ failed: boolean }>(
-        `/api/mobile/assignments/${assignmentId}/failed`,
-        reason ? { reason } : {},
-      );
-      router.replace(homePath);
-    } catch (err) {
-      setSubmitError(
-        err instanceof MobileApiError
-          ? err.message
-          : 'Failed to mark the job as failed. Please try again.',
-      );
-      setFailing(false);
-    }
+  // Delivered / Collected / Return / Reopen / Failed Job — see useVisitMilestones.
+  const milestones = useVisitMilestones({
+    assignmentId,
+    homePath,
+    replace: (path) => router.replace(path),
+    form,
+    photos,
+    setPhotos,
+    workshopPairs,
+    setWorkshopPairs,
+    visit: { collected: visitCollected, returned: visitReturned, delivered: visitDelivered },
+    setVisitCollected,
+    setVisitReturned,
+    setVisitDelivered,
+    setReopenStatus,
+    setScopeCompleted,
+    setSubmitError,
+    applyNextVisit,
+    openCloseVisit,
+    scopeCompleted,
+    majorClaimStamp,
+  });
+
+  /** Upload the picked visit photos now (detailed — refused ones are parked under Sync). */
+  async function uploadVisitPhotos(token: string | null): Promise<{ urls: string[]; rejected: RejectedPhoto[] }> {
+    if (photos.length === 0 || !token) return { urls: [], rejected: [] };
+    return uploadDetailingPhotosDetailed(photos, token, form.vehicleNumber, assignmentId);
   }
 
-  // Collected: the CCR physically collected the vehicle for this visit —
-  // stamps the pair + logs a MOBILE_COLLECTED event for the CCE timeline.
-  async function handleCollected() {
-    if (collecting || visitCollected) return;
-    setSubmitError('');
-    setCollecting(true);
-    try {
-      const res = await mobileApi.post<{ visitCompleted?: boolean }>(
-        `/api/mobile/assignments/${assignmentId}/collected`,
-        {},
-      );
-      setVisitCollected(true);
-      const completesVisit = res?.visitCompleted === true;
-      // Mirror onto the local pair state so the scope rows stay consistent.
-      // A Close Rental collection also completes the visit and advances to
-      // the next outstanding one (same shape as Delivered).
-      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
-      if (idx >= 0) {
-        const updated = workshopPairs.map((p, i) =>
-          i === idx
-            ? { ...p, collected: true, ...(completesVisit ? { completed: true } : {}) }
-            : p,
-        );
-        setWorkshopPairs(updated);
-        if (completesVisit) {
-          const nextOut = updated.find((p) => p.mine && !p.completed && !p.unsuccessful);
-          setVisitStarted(nextOut ? nextOut.started : null);
-          setVisitCollected(nextOut ? nextOut.collected : null);
-          setVisitReturned(nextOut ? nextOut.returned : null);
-          setVisitDelivered(nextOut ? nextOut.delivered : null);
-          setScopeCompleted(!nextOut);
-        }
-      }
-    } catch (err) {
-      setSubmitError(
-        err instanceof MobileApiError
-          ? err.message
-          : 'Failed to mark the vehicle collected. Please try again.',
-      );
-    } finally {
-      setCollecting(false);
-    }
-  }
-
-  // Return: the CCR handed the vehicle back on this visit (Ready-To-Return
-  // leg) — stamps the pair + logs a MOBILE_RETURNED event for the CCE
-  // timeline. The server rejects a return before the visit was collected.
-  async function handleReturn(o?: GuardedActionOptions) {
-    if (returning || visitReturned) return;
-    setSubmitError('');
-    setReturning(true);
-    try {
-      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/return`, replacementStaysOutBody(o));
-      setVisitReturned(true);
-      // Mirror onto the local pair state so the scope rows stay consistent.
-      setWorkshopPairs((prev) => {
-        const idx = prev.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
-        if (idx < 0) return prev;
-        return prev.map((p, i) => (i === idx ? { ...p, returned: true } : p));
-      });
-    } catch (err) {
-      setSubmitError(
-        err instanceof MobileApiError
-          ? err.message
-          : 'Failed to mark the vehicle returned. Please try again.',
-      );
-    } finally {
-      setReturning(false);
-    }
-  }
-
-  // Reopen: request approval to reopen a completed job — flips the footer to
-  // the amber PENDING APPROVAL state once the request is accepted.
-  async function handleReopen() {
-    if (reopening) return;
-    setSubmitError('');
-    setReopening(true);
-    try {
-      await mobileApi.post<{ reopenStatus: string }>(
-        `/api/mobile/assignments/${assignmentId}/reopen`,
-        {},
-      );
-      setReopenStatus('PENDING');
-    } catch (err) {
-      setSubmitError(
-        err instanceof MobileApiError
-          ? err.message
-          : 'Failed to request reopen. Please try again.',
-      );
-    } finally {
-      setReopening(false);
+  /** Mirror a Completed Job locally: the current visit pair closes; the next
+   *  outstanding visit (if any) resets the Start gate + Completed button. */
+  function mirrorScopeCompleted(photoUrls: string[]) {
+    const { idx, pairs: updated } = patchCurrentPair(workshopPairs, (p) => ({
+      completed: true,
+      photos: [...new Set([...p.photos, ...photoUrls])],
+    }));
+    if (idx >= 0) {
+      setWorkshopPairs(updated);
+      applyNextVisit(updated);
+    } else {
+      setScopeCompleted(true);
     }
   }
 
@@ -945,16 +591,26 @@ export default function DetailingFormPage() {
   // completed pair light green. Whole-job completion = Submit Job.
   async function handleScopeCompleted(o?: GuardedActionOptions) {
     if (scopeCompleting || scopeCompleted) return;
+    // Action Taken (and any other required field) must be filled before this
+    // visit can be marked done. Submit Job already runs validate(); Completed
+    // Job did not, so a blank Action Taken still closed the visit.
+    if (!validate()) {
+      setSubmitError(
+        isRequired(formRules, 'mobile-detailing-job', 'actionTaken', true) && !form.actionTaken.trim()
+          ? 'Action Taken is required before completing the job.'
+          : 'Fill in the required fields before completing the job.',
+      );
+      return;
+    }
     setSubmitError('');
     setScopeCompleting(true);
     try {
       // Upload pending photos first — they attach to the visit being completed.
       const token = getMobileToken();
-      let photoUrls: string[] = [];
-      if (photos.length > 0 && token) {
-        photoUrls = await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId);
-      }
-      const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
+      const photoUrls = photos.length > 0 && token
+        ? await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId)
+        : [];
+      const checklistUploaded = token ? await checklist.uploadChecklistPhotos(token) : {};
       const hasChecklist = Object.keys(checklistUploaded).length > 0;
       await mobileApi.post<{ completedPairs: number }>(
         `/api/mobile/assignments/${assignmentId}/scope-completed`,
@@ -962,29 +618,13 @@ export default function DetailingFormPage() {
           ...(photoUrls.length > 0 ? { photoUrls } : {}),
           ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
           ...replacementStaysOutBody(o),
+          actionTaken: form.actionTaken.trim(),
+          ...majorClaimStamp(),
         },
       );
       if (photos.length > 0) setPhotos([]);
-      commitChecklistUploads(checklistUploaded);
-      // Mirror the completion locally: current visit pair closes; the next
-      // outstanding visit (if any) resets the Start gate + Completed button.
-      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
-      if (idx >= 0) {
-        const updated = workshopPairs.map((p, i) =>
-          i === idx
-            ? { ...p, completed: true, photos: [...new Set([...p.photos, ...photoUrls])] }
-            : p,
-        );
-        setWorkshopPairs(updated);
-        const nextOut = updated.find((p) => p.mine && !p.completed && !p.unsuccessful);
-        setVisitStarted(nextOut ? nextOut.started : null);
-        setVisitCollected(nextOut ? nextOut.collected : null);
-        setVisitReturned(nextOut ? nextOut.returned : null);
-        setVisitDelivered(nextOut ? nextOut.delivered : null);
-        setScopeCompleted(!nextOut);
-      } else {
-        setScopeCompleted(true);
-      }
+      checklist.commitChecklistUploads(checklistUploaded);
+      mirrorScopeCompleted(photoUrls);
     } catch (err) {
       setSubmitError(
         err instanceof MobileApiError
@@ -1004,95 +644,28 @@ export default function DetailingFormPage() {
     setSaving(true);
     try {
       const token = getMobileToken();
-
-      // Upload any pending photos so a mid-job save persists them too. A
-      // photo the server permanently refuses (413 too-large, etc.) is already
-      // durably parked under Sync by the upload helper — `rejectedPhotos` is
-      // only read here to surface a message; it is never re-held in state.
-      let photoUrls: string[] = [];
-      let rejectedPhotos: RejectedPhoto[] = [];
-      if (photos.length > 0 && token) {
-        const result = await uploadDetailingPhotosDetailed(photos, token, form.vehicleNumber, assignmentId);
-        photoUrls = result.urls;
-        rejectedPhotos = result.rejected;
-      }
-      const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
-      const hasChecklist = Object.keys(checklistUploaded).length > 0;
-
+      // Upload pending photos so a mid-job save persists them too. A photo the
+      // server permanently refuses (413 too-large, etc.) is already durably
+      // parked under Sync by the upload helper — `rejected` is only read here
+      // to surface a message; it is never re-held in state.
+      const { urls: photoUrls, rejected: rejectedPhotos } = await uploadVisitPhotos(token);
+      const checklistUploaded = token ? await checklist.uploadChecklistPhotos(token) : {};
       // Upload per-expense receipt photos and fold their URLs into the rows
       // so the draft (and later restore) carries them.
-      const expenseRows = token ? await uploadExpensePhotos(token) : form.expenses;
-
-      // Sync planner-visible fields to their job columns + persist the FULL
-      // form state as a draft so reopening the job restores everything.
-      const purposeOfDetailCsv = Array.from(
-        new Set(
-          form.purposeOfDetail.flatMap((v) => {
-            const t = v.trim();
-            return t ? [t] : [];
-          }),
-        ),
-      ).join(',');
-      // Exclude linkage ids from the draft — they must come from the card.
-      const draftFields: Record<string, unknown> = { ...form };
-      delete draftFields.detailingJobId;
-      delete draftFields.dispatchId;
-      // Expense rows are objects — the draft schema only allows primitives,
-      // so serialize them as a JSON string (hydrateDraft parses it back).
-      delete draftFields.expenses;
-      draftFields.expensesJson = JSON.stringify(expenseRows);
-      const savePayload = {
-        remarks: form.remarks,
-        actionTaken: form.actionTaken,
-        purposeOfDetail: purposeOfDetailCsv,
-        detailNo: form.detailNo,
-        vehicleNumber: form.vehicleNumber,
-        vehicleModel: form.vehicleModel,
-        addressOfDetail: form.addressOfDetail,
-        jobPic: form.jobPic,
-        replacementVehicle: form.replacementVehicle,
-        replacementVehicleModel: form.replacementVehicleModel,
-        startTime: form.startTime,
-        timeSlot: form.timeSlot,
-        company: form.company,
-        draft: draftFields,
-        ...(photoUrls.length > 0 ? { photoUrls } : {}),
-        ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
-      };
-
+      const expenseRows = token ? await expenses.uploadExpensePhotos(token) : form.expenses;
       // Send now, or queue when offline / the link is dead. Either way every
       // photo that DID upload is referenced by the (sent or queued) payload, so
       // the local bookkeeping below is identical; only the confirmation differs.
       const saveOutcome = await submitOrQueue({
         id: `${clientReportId}:save`,
         url: `/api/mobile/assignments/${assignmentId}/save`,
-        body: savePayload,
+        body: buildSavePayload({ form, expenseRows, photoUrls, checklistUploaded }),
         kind: 'detailing-save',
       });
-
-      // Move uploaded photos into the saved-attachments strip (and onto the
-      // current visit's pair — the server attributed them there too).
-      if (photoUrls.length > 0) {
-        setSavedPhotoUrls((prev) => Array.from(new Set([...prev, ...photoUrls])));
-        setWorkshopPairs((prev) => {
-          const idx = prev.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
-          if (idx < 0) return prev;
-          return prev.map((p, i) =>
-            i === idx ? { ...p, photos: [...new Set([...p.photos, ...photoUrls])] } : p,
-          );
-        });
-      }
-      // Clear the picks: they are now uploaded (URLs above), sitting in the
-      // offline queue for replay, or — if the server permanently refused
-      // them — durably parked under Sync (never held here; a tab kill would
-      // lose it). Re-saving must not upload them again.
-      if (photos.length > 0) setPhotos([]);
-      if (rejectedPhotos.length > 0) setSubmitError(rejectedPhotoMessage(rejectedPhotos));
-      commitChecklistUploads(checklistUploaded);
-
+      afterSaveUploads(photoUrls, rejectedPhotos);
+      checklist.commitChecklistUploads(checklistUploaded);
       if (saveOutcome.status === 'queued') {
-        setOfflineFlash(true);
-        setTimeout(() => setOfflineFlash(false), 4000);
+        flashOffline();
         return;
       }
       setSavedFlash(true);
@@ -1101,12 +674,25 @@ export default function DetailingFormPage() {
       // 409 = the job (or our part of it) finished while the form was open.
       // Lock rather than invite a retry that can never succeed.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
-      setSubmitError(
-        err instanceof MobileApiError ? err.message : 'Save failed. Please try again.',
-      );
+      setSubmitError(err instanceof MobileApiError ? err.message : 'Save failed. Please try again.');
     } finally {
       setSaving(false);
     }
+  }
+
+  /** Move uploaded photos into the saved strip (and onto the current visit's
+   *  pair — the server attributed them there too), then clear the picks:
+   *  they are uploaded, queued for replay, or durably parked under Sync. */
+  function afterSaveUploads(photoUrls: string[], rejectedPhotos: RejectedPhoto[]) {
+    if (photoUrls.length > 0) {
+      setSavedPhotoUrls((prev) => Array.from(new Set([...prev, ...photoUrls])));
+      setWorkshopPairs((prev) => {
+        const r = patchCurrentPair(prev, (p) => ({ photos: [...new Set([...p.photos, ...photoUrls])] }));
+        return r.idx < 0 ? prev : r.pairs;
+      });
+    }
+    if (photos.length > 0) setPhotos([]);
+    if (rejectedPhotos.length > 0) setSubmitError(rejectedPhotoMessage(rejectedPhotos));
   }
 
   // Recovery OT auto-trigger: a recovery job still open past the 17:30 shift
@@ -1121,187 +707,98 @@ export default function DetailingFormPage() {
   }
 
   /** Submit behind the replacement handover/return check when one is due. */
+  const submitPress = () => guardAllReadings(() => void handleSubmit())();
   function submitGuarded(e: React.FormEvent) {
     e.preventDefault();
-    guardAllReadings(() => void handleSubmit(e))();
+    submitPress();
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (jobLockedForMe) return;
-    if (submitting) return;
-    // Recovery OT auto-trigger, closing half: the job completes now, so an
-    // auto-opened (or hand-opened) overtime block without an end time gets
-    // the completion clock.
-    let autoOvertimeEnd: string | undefined;
-    if (isRecoveryVisit && form.overtimeStart && !form.overtimeEnd) {
-      const now = nowSgClock();
-      if (now > form.overtimeStart) {
-        autoOvertimeEnd = now;
-        setForm((prev) => (prev.overtimeEnd === '' ? { ...prev, overtimeEnd: now } : prev));
-      }
-    }
-    if (!validate(autoOvertimeEnd)) return;
+  /** Recovery OT auto-trigger, closing half: the job completes now, so an
+   *  auto-opened (or hand-opened) overtime block without an end time gets the
+   *  completion clock. Returns the end time to validate/send with. */
+  function closeRecoveryOvertime(): string | undefined {
+    if (!(isRecoveryVisit && form.overtimeStart && !form.overtimeEnd)) return undefined;
+    const now = nowSgClock();
+    if (now <= form.overtimeStart) return undefined;
+    setForm((prev) => (prev.overtimeEnd === '' ? { ...prev, overtimeEnd: now } : prev));
+    return now;
+  }
+
+  /** Client checks before a submit; false = blocked (errors already shown). */
+  function submitChecksPass(autoOvertimeEnd: string | undefined): boolean {
+    if (!validate(autoOvertimeEnd)) return false;
     if (detailReasonMissing(form)) {
       setSubmitError(DETAIL_REASON_MESSAGE);
-      return;
+      return false;
     }
-    if (!validateExpenses()) {
+    if (!expenses.validateExpenses()) {
       setSubmitError('Complete the vehicle expense rows before submitting.');
-      return;
+      return false;
     }
+    return true;
+  }
 
+  async function handleSubmit() {
+    if (jobLockedForMe) return;
+    if (submitting) return;
+    const autoOvertimeEnd = closeRecoveryOvertime();
+    if (!submitChecksPass(autoOvertimeEnd)) return;
     setSubmitError('');
     setSubmitting(true);
-
     try {
       const token = getMobileToken();
-
       // Upload photos before posting the report. A photo the server
-      // permanently refuses (413 too-large, etc.) is durably parked under
-      // Sync by the upload helper — `rejectedPhotos` here is only read for a
-      // diagnostic log, never re-held in this form's state.
-      let photoUrls: string[] = [];
-      let rejectedPhotos: RejectedPhoto[] = [];
-      if (photos.length > 0 && token) {
-        const result = await uploadDetailingPhotosDetailed(photos, token, form.vehicleNumber, assignmentId);
-        photoUrls = result.urls;
-        rejectedPhotos = result.rejected;
-      }
-      const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
-      const hasChecklist = Object.keys(checklistUploaded).length > 0;
-
-      // Upload per-expense receipts and build the expenses payload —
-      // untouched blank rows are dropped.
-      const expenseRows = token ? await uploadExpensePhotos(token) : form.expenses;
-      const noReplacement = replacementDecision === 'NONE';
-      const vehicleExpenses = buildExpensePayload(expenseRows, {
-        userVehicle: form.vehicleNumber,
-        replacementVehicle: noReplacement ? '' : form.replacementVehicle,
-      });
-
-      // Build majorJobClaim CSV.
-      // A tier the visit no longer qualifies for is dropped, total re-derived.
-      const { majorJobClaim, totalTripAllowance } = claimPayload(form, claimEligibility);
-
-      // Persist multi-select job types as a CSV string ("Servicing,Other") —
-      // backward compatible with single-value rows.
-      const purposeOfDetail = Array.from(
-        new Set(
-          form.purposeOfDetail.flatMap((v) => {
-            const t = v.trim();
-            return t ? [t] : [];
-          }),
-        ),
-      ).join(',');
-
-      const reportPayload = {
+      // permanently refuses is durably parked under Sync by the upload helper
+      // — `rejected` here is only read for a diagnostic, never re-held.
+      const { urls: photoUrls, rejected: rejectedPhotos } = await uploadVisitPhotos(token);
+      const checklistUploaded = token ? await checklist.uploadChecklistPhotos(token) : {};
+      // Upload per-expense receipts — untouched blank rows are dropped by the payload.
+      const expenseRows = token ? await expenses.uploadExpensePhotos(token) : form.expenses;
+      const reportPayload = buildReportPayload({
+        form,
         clientReportId,
-        detailingJobId: form.detailingJobId || undefined,
-        visitSeq: assignedPairSeqRef.current ?? undefined,
-        dispatchId: form.dispatchId || undefined,
-        detailNo: form.detailNo || undefined,
-        vehicleNumber: form.vehicleNumber || undefined,
-        vehicleModel: form.vehicleModel || undefined,
-        addressOfDetail: form.addressOfDetail || undefined,
-        purposeOfDetail: purposeOfDetail || undefined,
-        jobPic: form.jobPic || undefined,
-        replacementVehicle: form.replacementVehicle || undefined,
-        replacementVehicleModel: form.replacementVehicleModel || undefined,
-        detailDate: form.detailDate || undefined,
-        startTime: form.startTime || undefined,
-        timeSlot: form.timeSlot || undefined,
-        reference: form.reference || undefined,
-        userName: form.userName || undefined,
-        contactNumber: form.contactNumber || undefined,
-        fuelType: form.fuelType || undefined,
-        vepNumber: form.vepNumber.trim() || undefined,
-        replacementVepNumber: noReplacement ? undefined : form.replacementVepNumber.trim() || undefined,
-        replacementFuelType: form.replacementFuelType || undefined,
-        company: form.company || undefined,
-        numberOfDetail: parseInt(form.numberOfDetail, 10) || 1,
-        detailReason: form.detailReason.trim() || undefined,
-        majorJobClaim,
-        totalTripAllowance,
-        // Overtime: the times and reason only — the server derives the hours
-        // from the pair so its stored value can't drift from the times.
-        overtimeStart: form.overtimeStart || undefined,
-        overtimeEnd: form.overtimeEnd || autoOvertimeEnd || undefined,
-        overtimeReason: form.overtimeReason.trim() || undefined,
-        remarks: form.remarks || undefined,
-        actionTaken: form.actionTaken.trim() || undefined,
-        vehicleOutcome: vehicleOutcome.payload,
-        workshopName: vehicleOutcome.workshopPayload,
-        towVendor: vehicleOutcome.vendorPayload,
-        photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
-        checklistPhotos: hasChecklist ? checklistUploaded : undefined,
-        vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
-      };
-
+        visitSeq: assignedPairSeqRef.current,
+        replacementDecision,
+        expenseRows,
+        // A tier the visit no longer qualifies for is dropped, total re-derived.
+        claim: claimPayload(form, claimEligibility),
+        autoOvertimeEnd,
+        outcome: vehicleOutcome,
+        photoUrls,
+        checklistUploaded,
+      });
       if (rejectedPhotos.length > 0) {
         console.warn(
           `[detailing report] ${rejectedPhotos.length} photo(s) refused — parked under Sync (needs attention)`,
         );
         setFlash(rejectedPhotoMessage(rejectedPhotos), 'warning');
       }
-
-      // Send now, or queue when offline / the link is dead (clientReportId
-      // dedupes server-side; photos were already uploaded, queued, or — if
-      // permanently refused — durably parked under Sync). A queued submit
-      // navigates away as if it succeeded — it syncs on reconnect.
-      const outcome = await submitOrQueue<{
-        id: string;
-        jobCompleted?: boolean;
-        scopeCompleted?: boolean;
-      }>({
-        id: clientReportId,
-        url: '/api/mobile/detailing-reports',
-        body: reportPayload,
-        kind: 'detailing-report',
-        conflictOn409: true,
-        // If this queues, clear the client id once the queue actually drains
-        // it (flushQueue) rather than only on a live send — otherwise a
-        // background drain would leave the id stuck, and a fresh mount later
-        // would dedupe a genuinely new report onto the now-drained one.
-        scope: `detailing:${assignmentId}`,
+      await sendReport(reportPayload, {
+        picked: photos.length + countPhotos(checklist.checklist), uploaded: photoUrls.length + countPhotos(checklistUploaded),
+        rejected: rejectedPhotos.length, alreadySaved: currentVisitSaved.length + countPhotos(checklist.savedChecklist), hadToken: Boolean(token),
       });
-
-      if (outcome.status === 'queued') {
-        router.replace(homePath);
-        return;
-      }
-      if (outcome.status === 'conflict') {
-        throw new MobileApiError('Detailing report submission conflict — please retry', 409);
-      }
-      const res = outcome.data;
-      // Report was actually SENT (not queued) — safe to let the next visit to
-      // this assignment mint a fresh client id.
-      clearStableClientId(`detailing:${assignmentId}`);
-
-      // Multi-CCR job: this submit completed only this CCR's scope; other CCRs
-      // are still outstanding so the job stays open. Keep the CCR on the page
-      // with a success banner instead of treating it as whole-job completion.
-      // ("Sent to workshop" also leaves the job open — parked for the CCE —
-      // but this CCR is finished, so that leaves like a completion.)
-      if (staysOnPageAfterSubmit(res, vehicleOutcome)) {
-        setScopeCompleted(true);
-        setScopeSubmitted(true);
-        return;
-      }
-
-      router.replace(homePath);
     } catch (err) {
       // 409 = already finished here (e.g. the report was filed on an earlier
       // visit to this page). Lock instead of offering another attempt.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
-      setSubmitError(
-        err instanceof MobileApiError
-          ? err.message
-          : 'Submission failed. Please try again.',
-      );
+      setSubmitError(err instanceof MobileApiError ? err.message : 'Submission failed. Please try again.');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  /** Send (or queue) the report, then leave a receipt — see sendDetailingReport. */
+  async function sendReport(reportPayload: ReturnType<typeof buildReportPayload>, tally: UploadTally) {
+    const receipt = detailingReceiptBase({
+      isRecovery: isRecoveryVisit, plate: form.vehicleNumber, detailNo: form.detailNo, assignmentId, clientReportId,
+      pairs: workshopPairs, claim: claimPayload(form, claimEligibility), evidence: uploadEvidence(tally),
+    });
+    await sendDetailingReport({
+      assignmentId, clientReportId, payload: reportPayload, outcome: vehicleOutcome, homePath, pathname,
+      replace: (path) => router.replace(path),
+      onScopeOnly: () => { setScopeCompleted(true); setScopeSubmitted(true); },
+      receipt,
+    });
   }
 
   // ── Amend claim (filed visit) ─────────────────────────────────────────────
@@ -1318,22 +815,46 @@ export default function DetailingFormPage() {
     },
   });
 
-  // ── Back button ───────────────────────────────────────────────────────────
+  // ── Presentation: identity, sections, next action ─────────────────────────
 
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
-
-  // Recovery/Breakdown jobs (CRSR refs, planner BREAKDOWN slot) share this form
-  // but present as the Recovery Form — same fields, different banner. A
-  // later-added scope's visit presents as a plain Detailing Form instead.
-  const isRecoveryJob = isRecoveryVisit;
-  const formTitle = isRecoveryJob ? 'Recovery Form' : 'Detailing Form';
+  const mileageInfo = mileage.info(notStarted);
+  const view = deriveDetailingView({
+    form,
+    fieldErrors,
+    rules: formRules,
+    jobStatus,
+    isCompleted,
+    reopenStatus,
+    isReadyReturn,
+    anyPairOutstanding,
+    hasAssignedScope,
+    submitError,
+    workshopPairs,
+    visit: visitFlags,
+    job: jobFlags,
+    milestones: { visitStarted, visitCollected, visitReturned, visitDelivered },
+    attendedBy,
+    meFullName: mobileUser?.fullName,
+    scopeCompleted,
+    scopeSubmitted,
+    reviewMode,
+    mileageRequired,
+    currentKm: mileageInfo.currentKm,
+    expenseErrors: expenses.expenseErrors,
+    outcome: vehicleOutcome,
+    photos,
+    checklistPicks: checklist.checklist,
+    early,
+    claimEligibility,
+  });
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
 
   if (prefillLoading) {
     return (
       <div className="flex flex-1 flex-col">
-        <MobileHeader title={formTitle} leading={backButton} />
+        <MobileHeader title={view.formTitle} leading={backButton} />
         <div className="flex flex-1 items-center justify-center py-20">
           <Spinner size="lg" />
         </div>
@@ -1345,168 +866,59 @@ export default function DetailingFormPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <MobileHeader
-        title={formTitle}
-        subtitle={form.vehicleNumber || undefined}
-        leading={backButton}
-      />
+      <MobileHeader title={view.formTitle} leading={backButton} />
 
-      <form
-        onSubmit={submitGuarded}
-        className="flex-1 overflow-y-auto pb-32"
-        noValidate
-      >
-        <div className="mx-auto max-w-lg px-4 py-5">
-
-          <FormNotices prefillError={prefillError} scopeSubmitted={scopeSubmitted} />
-
-          <JobSection
-            form={form}
-            set={set}
-            locked={fieldsLocked}
-            fieldErrors={fieldErrors}
-            attendedBy={attendedBy}
-            locationActive={locationActive}
-            locationDenied={locationDenied}
-            notStarted={notStarted}
-            replDecisionPending={replDecisionPending}
-            workshopPairs={workshopPairs}
-            onJobTypeChangeAt={setJobTypeAt}
-            onAddJobTypeRow={addJobTypeRow}
-            onRemoveJobTypeRow={removeJobTypeRow}
-            jobTypeOptionsFor={jobTypeOptionsFor}
-            canAddJobType={canAddJobType}
-          />
-
-          <VehicleSection
-            form={form}
-            set={set}
-            fieldErrors={fieldErrors}
-            locked={fieldsLocked}
-            hideReplacement={replacementDecision === 'NONE'}
-            rentalLabels={openCloseVisit}
-            mileage={{ ...mileage.info(notStarted), required: mileageRequired && !reviewMode, onEnter: mileage.openSheet }}
-          />
-
-          <CustomerSection form={form} set={set} locked={fieldsLocked} />
-
-          <ScheduleSection form={form} set={set} locked={fieldsLocked} />
-
-          <ClaimAllowanceSection
-            form={form}
-            set={set}
-            locked={fieldsLocked}
-            showSrtTier={isRecoveryJob}
-            overtimeError={fieldErrors.overtimeStart}
-            eligibility={claimEligibility}
-          />
-
-          <AmendClaimPrompt amend={amend} />
-
-          <VehicleExpensesSection
-            rows={form.expenses}
-            pickedPhotos={expensePhotos}
-            onRowChange={setExpenseRow}
-            onRowPhotosChange={setExpenseRowPhotos}
-            onAddRow={addExpenseRow}
-            onRemoveRow={removeExpenseRow}
-            locked={fieldsLocked}
-            busy={submitting || saving}
-            errors={expenseErrors}
-            userVehicle={form.vehicleNumber}
-            replacementVehicle={form.replacementVehicle}
-            hideReplacement={replacementDecision === 'NONE'}
-          />
-
-          <VehicleOutcomeSection
-            show={vehicleOutcome.show}
-            value={vehicleOutcome.value}
-            onChange={(next) => set('vehicleOutcome', next)}
-            locked={fieldsLocked}
-            error={fieldErrors.vehicleOutcome}
-            askWorkshop={vehicleOutcome.askWorkshop}
-            workshopName={vehicleOutcome.workshopName}
-            onWorkshopChange={(next) => set('workshopName', next)}
-            workshopError={fieldErrors.workshopName}
-            workshops={workshops}
-            askVendor={vehicleOutcome.askVendor}
-            towVendor={form.towVendor}
-            onVendorChange={(next) => set('towVendor', next)}
-            vendorError={fieldErrors.towVendor}
-            vendors={vendors}
-          />
-
-          <NotesSection form={form} set={set} locked={fieldsLocked} rules={formRules} fieldErrors={fieldErrors} />
-
-          <PhotosSection
-            previousVisits={previousVisitGroups}
-            savedPhotoUrls={currentVisitSaved}
-            photos={photos}
-            onPhotosChange={setPhotos}
-            savedChecklist={savedChecklist}
-            checklist={checklist}
-            onChecklistChange={(cat, next) => setChecklist((prev) => ({ ...prev, [cat]: next }))}
-            locked={photosLocked}
-            submitting={submitting}
-            saving={saving}
-            onRemoveSaved={removeSavedPhoto}
-            hasReplacement={Boolean(form.replacementVehicle)}
-          />
-
-          {/* Spacer so content isn't hidden under sticky footer */}
-          <div className="h-4" />
-        </div>
+      <form onSubmit={submitGuarded} className="flex-1 overflow-y-auto pb-32" noValidate>
+        <DetailingFormBody
+          notices={{ prefillError, scopeSubmitted, reviewMode }}
+          departResult={<DepartResult early={early} started={!notStarted} />}
+          header={{ identity: view.identity, sharing: { attended: Boolean(attendedBy), active: locationActive, denied: locationDenied } }}
+          sections={view.sections}
+          amendPrompt={<AmendClaimPrompt amend={amend} />}
+          state={{ form, set, fieldErrors, fieldsLocked, photosLocked, replacementDecision, workshopPairs, openCloseVisit, isRecoveryVisit, reviewMode }}
+          jobTypes={jobTypes}
+          vehicle={{ mileage: { ...mileageInfo, required: view.readingNeeded, onEnter: mileage.openSheet } }}
+          claim={{ eligibility: claimEligibility }}
+          expenses={expenses}
+          busy={{ submitting, saving }}
+          outcome={{ state: vehicleOutcome, workshops, vendors }}
+          rules={formRules}
+          photos={{
+            previousVisits: previousVisitGroups,
+            savedPhotoUrls: currentVisitSaved,
+            photos,
+            onPhotosChange: setPhotos,
+            savedChecklist: checklist.savedChecklist,
+            checklist: checklist.checklist,
+            onChecklistChange: checklist.pickChecklist,
+            submitting,
+            saving,
+            onRemoveSaved: removeSavedPhoto,
+            context: captureContext(form, workshopPairs, assignmentId),
+          }}
+        />
       </form>
 
-      {/* ── Sticky submit footer ──────────────────────────────────── */}
-      {reviewMode ? (
-        <ReviewOnlyFooter />
-      ) : (
-      <SubmitFooter
-        submitError={submitError}
-        offlineFlash={offlineFlash}
-        isCompleted={isCompleted}
-        reopenStatus={reopenStatus}
-        reopening={reopening}
-        saving={saving}
-        submitting={submitting}
-        savedFlash={savedFlash}
-        onReopen={handleReopen}
-        onSave={handleSave}
-        onSubmit={submitGuarded}
-        showScopeCompleted={hasAssignedScope}
-        scopeCompleting={scopeCompleting}
-        scopeCompleted={scopeCompleted}
-        onScopeCompleted={guardAllReadings((o) => void handleScopeCompleted(o))}
-        scopeLocked={scopeLocked}
-        isReadyReturn={isReadyReturn}
-        // Recovery: Submit completes the job — do not wait for Ready To Return.
-        anyPairOutstanding={submitLockedByOutstandingPairs(anyPairOutstanding, isRecoveryJob)}
-        notStarted={notStarted}
-        starting={starting}
-        onStart={openStart}
+      <VisitActionArea
+        reviewMode={reviewMode}
+        plan={view.plan}
         openRental={openRentalVisit}
-        openClose={openCloseVisit}
-        closeRental={closeRentalVisit}
-        showDelivered={visitDelivered != null}
-        delivering={delivering}
-        delivered={visitDelivered === true}
-        onDelivered={guardReplacementDelivery(() => void handleDelivered())}
-        failing={failing}
-        onFailed={handleFailedJob}
-        showCollected={visitCollected != null}
-        collecting={collecting}
-        collected={visitCollected === true}
-        onCollected={guardCustomer(() => void handleCollected())}
-        showReturn={showReturn}
-        returning={returning}
-        returned={visitReturned === true}
-        onReturn={guardReplacement((o) => void handleReturn(o))}
-        startBlockedReason={startBlockedReason}
-        // A required reading means Start is a tap (it opens the sheet), never an auto-fire.
-        manualStart={manualStart || mileageRequired}
+        busy={{ saving, submitting, scopeCompleting, starting, departing: early.departing, ...milestones.busy }}
+        feedback={{ submitError, offlineFlash, savedFlash, requiredHint: view.requiredHint }}
+        handlers={{
+          onReopen: milestones.handleReopen,
+          onDepart: early.depart,
+          onStart: openStart,
+          onCollected: guardCustomer(() => void milestones.handleCollected()),
+          onDelivered: guardReplacementDelivery(() => void milestones.handleDelivered()),
+          onReturn: guardReplacement((o) => void milestones.handleReturn(o)),
+          onScopeCompleted: guardAllReadings((o) => void handleScopeCompleted(o)),
+          onSubmit: submitPress,
+          onSave: handleSave,
+          onFailed: milestones.handleFailedJob,
+        }}
+        departStatus={<DepartStatus early={early} started={!notStarted} />}
       />
-      )}
 
       <StartVehiclePicker
         isOpen={startVehicle.pickerOpen}

@@ -2,7 +2,38 @@ import { sql } from '@/lib/db';
 
 type Pool = { request: () => sql.Request };
 
-export type CallerWebUser = { id: number; full_name: string | null; email: string };
+export type CallerWebUser = {
+  id: number;
+  full_name: string | null;
+  email: string;
+  role: string;
+  roles: string | null;
+};
+
+const RECOVERY_CLAIM_ROLES = new Set([
+  'srt',
+  'recovery_team',
+  'super_admin',
+  'branch_manager',
+]);
+const RECOVERY_VIEW_ROLES = new Set([
+  'ccr',
+  ...RECOVERY_CLAIM_ROLES,
+]);
+
+function callerRoles(user: Pick<CallerWebUser, 'role' | 'roles'>): string[] {
+  return [user.role, ...(user.roles ?? '').split(',')]
+    .map((role) => role.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function canViewMobileRecoveryPool(user: Pick<CallerWebUser, 'role' | 'roles'>): boolean {
+  return callerRoles(user).some((role) => RECOVERY_VIEW_ROLES.has(role));
+}
+
+export function canClaimMobileRecovery(user: Pick<CallerWebUser, 'role' | 'roles'>): boolean {
+  return callerRoles(user).some((role) => RECOVERY_CLAIM_ROLES.has(role));
+}
 
 /**
  * Resolve the web `users` row for a mobile caller.
@@ -23,7 +54,7 @@ export async function resolveMobileCallerWebUser(
     .request()
     .input('email', sql.NVarChar(255), normalized)
     .query<CallerWebUser>(
-      'SELECT TOP 1 id, full_name, email FROM users WHERE LOWER(email) = @email',
+      'SELECT TOP 1 id, full_name, email, role, roles FROM users WHERE LOWER(email) = @email',
     );
   if (exact.recordset[0]) return exact.recordset[0];
 
@@ -35,7 +66,7 @@ export async function resolveMobileCallerWebUser(
     .request()
     .input('local', sql.NVarChar(255), local)
     .query<CallerWebUser>(`
-      SELECT TOP 1 id, full_name, email
+      SELECT TOP 1 id, full_name, email, role, roles
       FROM users
       WHERE LOWER(LEFT(email, NULLIF(CHARINDEX('@', email), 0) - 1)) = @local
       ORDER BY CASE

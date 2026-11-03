@@ -2,6 +2,7 @@
 
 import MultiSelect from '@/components/ui/MultiSelect';
 import { useRoles, roleLabel } from '../_lib/useRoles';
+import { pickableRoles } from '../_lib/roleDefaults';
 
 interface RolePickerProps {
   value: string[];
@@ -16,13 +17,9 @@ interface RolePickerProps {
  */
 export default function RolePicker({ value, onChange, disabled }: RolePickerProps) {
   const { roles } = useRoles();
-  const held = new Set(value);
-
   // Hidden built-ins stay visible on users who already hold them so the
-  // selection isn't silently unrepresentable.
-  const options = roles.flatMap((r) =>
-    !r.hidden || held.has(r.key) ? [{ value: r.key, label: roleLabel(r) }] : [],
-  );
+  // selection isn't silently unrepresentable; nobody else is offered them.
+  const options = pickableRoles(roles, value).map((r) => ({ value: r.key, label: roleLabel(r) }));
 
   return (
     <MultiSelect

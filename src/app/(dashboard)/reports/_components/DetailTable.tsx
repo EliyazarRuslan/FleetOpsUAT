@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
+import { fmtCount, fmtInt } from '@/lib/format/number';
 import { cellText } from '../_lib/vizFormat';
 import type { ReportSheet } from '../_lib/vizTypes';
 
@@ -78,13 +79,12 @@ export default function DetailTable({ sheet }: DetailTableProps) {
     <section className="card overflow-hidden" aria-labelledby="report-detail-heading">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--color-warm-border)] px-5 py-3">
         <div className="min-w-0 flex-1">
-          <p className="label-eyebrow text-[var(--color-primary-accessible)]">Underlying rows</p>
-          <h2 id="report-detail-heading" className="mt-0.5 text-sm font-semibold text-charcoal">
-            {sheet.name}
+          <h2 id="report-detail-heading" className="section-title truncate">
+            Rows: {sheet.name}
           </h2>
         </div>
         <span className="text-xs tabular-nums text-neutral-500">
-          {sheet.rows.length.toLocaleString('en-SG')} {sheet.rows.length === 1 ? 'row' : 'rows'}
+          {fmtCount(sheet.rows.length, 'row')}
         </span>
         <button
           type="button"
@@ -115,10 +115,11 @@ export default function DetailTable({ sheet }: DetailTableProps) {
             <>
               {sheet.truncated && (
                 <p className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-5 py-2 text-xs text-neutral-500">
-                  Showing the first {sheet.rows.length.toLocaleString('en-SG')} rows. Download the Excel for the full set.
+                  Showing the first {fmtInt(sheet.rows.length)} rows. Download the Excel for the full set.
                 </p>
               )}
-              <div className="max-h-[32rem] overflow-auto">
+              {/* Horizontal scroll only — the rows grow the page, never an inner box. */}
+              <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
                   <thead className="sticky top-0 z-10 bg-[var(--color-muted-bg)]">
                     <tr>
@@ -138,7 +139,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
                               className={`interactive label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-charcoal ${numeric ? 'justify-end' : 'justify-start'}`}
                             >
                               {column.label}
-                              <span aria-hidden className={`text-3xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300'}`}>
+                              <span aria-hidden className={`text-xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300'}`}>
                                 {active && sort.direction === 'desc' ? '▼' : '▲'}
                               </span>
                             </button>

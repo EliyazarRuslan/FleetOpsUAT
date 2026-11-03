@@ -1,6 +1,10 @@
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import ReasonDialog from '@/components/mobile/ReasonDialog';
 import { MediaThumb } from '@/components/ui/MediaThumb';
+import CaptureChecklist from '@/components/mobile/kit/CaptureChecklist';
+import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
+import JobEvidenceStatus from '@/components/mobile/kit/JobEvidenceStatus';
+import { EVIDENCE_STATUS } from '@/lib/mobile/statusLanguage';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import {
   CHECKLIST_LABELS,
@@ -8,9 +12,11 @@ import {
   type ChecklistCategory,
   type ChecklistPhotos,
 } from '@/lib/detailingChecklist';
-import CollapsibleSection from './CollapsibleSection';
+import DetailingFormSection from './DetailingFormSection';
+import type { SectionView } from '../_lib/sectionStatus';
 import type { PickedChecklist } from '../_lib/pickedChecklist';
 import { useRemoveConfirm } from '../_lib/useRemoveConfirm';
+import { captureCategories, captureAnchor, type CaptureContext } from '../_lib/captureCategories';
 
 export type { PickedChecklist } from '../_lib/pickedChecklist';
 
@@ -45,7 +51,13 @@ interface PhotosSectionProps {
   onRemoveSaved?: (url: string) => Promise<void>;
   /** Job hands over a replacement vehicle — show its own photo group. */
   hasReplacement: boolean;
+  /** Open state / status / summary from the page (absent = standalone, open). */
+  view?: SectionView;
+  /** Vehicle + visit kept in view while capturing, and the job the queue is matched on. */
+  context?: CaptureContext;
 }
+
+const PENDING_HINT = 'Sent when you save or submit.';
 
 export default function PhotosSection({
   previousVisits,
@@ -60,21 +72,21 @@ export default function PhotosSection({
   saving,
   onRemoveSaved,
   hasReplacement,
+  view,
+  context,
 }: PhotosSectionProps) {
   const remove = useRemoveConfirm(onRemoveSaved, !locked);
   const askRemove = remove.ask;
   const removeError = remove.error;
   const busy = submitting || saving;
+  const showReplacement = hasReplacement || savedChecklist.replacement.length > 0;
+  const categories = captureCategories({ savedPhotoUrls, photos, savedChecklist, checklist, showReplacement });
 
   return (
-    <CollapsibleSection
-      title="Photos"
-      badge={
-        !locked && (savedPhotoUrls.length > 0 || photos.length > 0) ? (
-          <span className="rounded-sm px-1 text-3xs font-bold text-emerald-600">✓</span>
-        ) : undefined
-      }
-    >
+    <DetailingFormSection id="photos" view={view}>
+      {context && <CaptureContextChip context={context} />}
+      {!locked && <CaptureChecklist categories={categories} />}
+      {context?.jobId && <JobEvidenceStatus matches={[{ field: 'jobId', value: context.jobId }]} />}
       {/* Earlier visits — read-only reference for the current CCR. */}
       {previousVisits.map((v) => (
         <div key={v.label} className="mb-3">
@@ -87,27 +99,28 @@ export default function PhotosSection({
       ))}
 
       {/* Customer's vehicle — the untagged visit photos. */}
-      {savedPhotoUrls.length > 0 && (
-        <div className="mb-3">
-          <p className="mb-1.5 text-xs font-medium text-neutral-500">
-            Customer&apos;s Vehicle — {previousVisits.length > 0 ? 'this visit' : 'saved'} · {savedPhotoUrls.length}
-          </p>
-          <PhotoGrid urls={savedPhotoUrls} labelPrefix="Customer's Vehicle" onRemove={askRemove} />
-        </div>
-      )}
-      {removeError && <p className="mb-2 text-xs font-medium text-red-600">{removeError}</p>}
+      <div id={captureAnchor('visit')} className="scroll-mt-16">
+        {savedPhotoUrls.length > 0 && (
+          <div className="mb-3">
+            <ReceivedHeader label={`Customer's Vehicle — ${previousVisits.length > 0 ? 'this visit' : 'saved'}`} count={savedPhotoUrls.length} />
+            <PhotoGrid urls={savedPhotoUrls} labelPrefix="Customer's Vehicle" onRemove={askRemove} />
+          </div>
+        )}
+        {removeError && <p className="mb-2 text-xs font-medium text-red-600">{removeError}</p>}
 
-      {!locked && (
-        <MobilePhotoPicker
-          label="Customer's Vehicle"
-          value={photos}
-          onChange={onPhotosChange}
-          disabled={busy}
-        />
-      )}
+        {!locked && (
+          <MobilePhotoPicker
+            label="Customer's Vehicle"
+            value={photos}
+            onChange={onPhotosChange}
+            disabled={busy}
+            pendingHint={PENDING_HINT}
+          />
+        )}
+      </div>
 
       {/* Replacement vehicle — tagged group, only when a replacement is in play. */}
-      {(hasReplacement || savedChecklist.replacement.length > 0) && (
+      {showReplacement && (
         <div className="mt-4 border-t border-neutral-200 pt-3">
           <ChecklistSlot
             cat="replacement"
@@ -152,7 +165,7 @@ export default function PhotosSection({
         onConfirm={() => void remove.confirm()}
         onClose={remove.cancel}
       />
-    </CollapsibleSection>
+    </DetailingFormSection>
   );
 }
 
@@ -176,18 +189,38 @@ function ChecklistSlot({
 }) {
   const label = CHECKLIST_LABELS[cat];
   return (
-    <div>
+    <div id={captureAnchor(cat)} className="scroll-mt-16">
       {saved.length > 0 && (
         <div className="mb-1.5">
-          <p className="mb-1.5 text-xs font-medium text-neutral-500">
-            {label} — saved · {saved.length}
-          </p>
+          <ReceivedHeader label={label} count={saved.length} />
           <PhotoGrid urls={saved} labelPrefix={label} onRemove={onRemove} />
         </div>
       )}
-      {!locked && <MobilePhotoPicker label={label} value={picked} onChange={onChange} disabled={disabled} />}
+      {!locked && (
+        <MobilePhotoPicker label={label} value={picked} onChange={onChange} disabled={disabled} pendingHint={PENDING_HINT} />
+      )}
       {locked && saved.length === 0 && <p className="text-xs text-neutral-400">{label} — none</p>}
     </div>
+  );
+}
+
+/** Saved-group heading: the group name plus its "Received" count (icon + text). */
+function ReceivedHeader({ label, count }: { label: string; count: number }) {
+  return (
+    <p className="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-neutral-500">
+      <span>{label}</span>
+      <EvidenceWord word={EVIDENCE_STATUS.received} count={count} />
+    </p>
+  );
+}
+
+/** Compact plate + visit, pinned while scrolling the capture area. */
+function CaptureContextChip({ context }: { context: CaptureContext }) {
+  return (
+    <p className="sticky top-0 z-10 -mx-1 mb-3 flex items-center gap-2 rounded-full border border-[var(--color-warm-border)] bg-white/95 px-3 py-1.5 backdrop-blur">
+      <span className="font-bold tabular-nums tracking-label text-charcoal">{context.plate || '—'}</span>
+      {context.visitLabel && <span className="text-mobile-label text-neutral-600">· {context.visitLabel}</span>}
+    </p>
   );
 }
 

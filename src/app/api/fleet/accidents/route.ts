@@ -4,7 +4,9 @@ import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
+import { VEHICLE_PLATE_MESSAGE, parseVehiclePlate } from '@/lib/vehiclePlate';
 import { filterEditableFields, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
+import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
 
 export async function GET(request: NextRequest) {
   try {
@@ -112,6 +114,47 @@ const NUMERIC_COLUMNS = new Set<string>([
   'excess_amount',
 ]);
 
+type WritePool = Awaited<ReturnType<typeof getPool>>;
+
+/**
+ * One active workshop job per vehicle (see findActiveWorkshopJob): when the
+ * vehicle already has any non-terminal job — whatever its status or workshop —
+ * reuse it instead of opening a second row on /workshop. Accident cases carry
+ * no FleetOps job id, so there is nothing to link onto the reused job.
+ */
+async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string, unknown>, caseId: string): Promise<void> {
+  const workshopNameRaw = updated.workshop != null ? String(updated.workshop).trim() : '';
+  const workshopName = workshopNameRaw.length > 0 ? workshopNameRaw : 'Unassigned';
+  const mxAccidentNo = updated.mx_accident_no != null ? String(updated.mx_accident_no) : '';
+  const notes = `Moved from Accidents — case ${mxAccidentNo || caseId}`;
+
+  const vehLookup = await pool.request()
+    .input('vn', sql.VarChar(50), String(updated.vehicle_number))
+    .query('SELECT id FROM vehicles WHERE vehicle_number = @vn');
+  const vehicleId = vehLookup.recordset[0]?.id;
+  if (!vehicleId) return;
+
+  const active = await findActiveWorkshopJob(String(vehicleId));
+  if (active) return;
+
+  const wsJobId = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
+  await pool.request()
+    .input('id', sql.VarChar(100), wsJobId)
+    .input('vid', sql.VarChar(100), vehicleId)
+    .input('wsName', sql.NVarChar(255), workshopName)
+    .input('repair', sql.NVarChar(50), 'ACCIDENT_REPAIR')
+    .input('status', sql.NVarChar(32), 'CHECK_IN')
+    .input('notes', sql.NVarChar(1000), notes)
+    .query(`
+      INSERT INTO workshop_jobs
+        (id, vehicle_id, workshop_name, repair_type, status, notes,
+         created_at, updated_at, checked_in_at)
+      VALUES
+        (@id, @vid, @wsName, @repair, @status, @notes,
+         GETDATE(), GETDATE(), GETDATE())
+    `);
+}
+
 export async function PATCH(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
@@ -181,50 +224,11 @@ export async function PATCH(request: NextRequest) {
         .query(`UPDATE fc_fleet_listing SET accident_repair = @val, updated_at = GETDATE() WHERE vehicle_no = @vn`);
     }
 
-    // Side effect: when an accident moves to 'In Workshop', ensure a workshop_jobs row exists
-    // so the case surfaces in the Workshop dashboard. Non-blocking on failure.
+    // Side effect: when an accident moves to 'In Workshop', ensure the vehicle
+    // has a workshop job so the case surfaces on /workshop. Non-blocking.
     if (incomingSection === 'In Workshop' && updated?.vehicle_number) {
       try {
-        const vnForWs = String(updated.vehicle_number);
-        const workshopNameRaw = updated.workshop != null ? String(updated.workshop).trim() : '';
-        const workshopName = workshopNameRaw.length > 0 ? workshopNameRaw : 'Unassigned';
-        const mxAccidentNo = updated.mx_accident_no != null ? String(updated.mx_accident_no) : '';
-        const notes = `Moved from Accidents — case ${mxAccidentNo || id}`;
-
-        // Resolve vehicle_id from vehicle_number
-        const vehLookup = await pool.request()
-          .input('vn', sql.VarChar(50), vnForWs)
-          .query('SELECT id FROM vehicles WHERE vehicle_number = @vn');
-        const vehicleId = vehLookup.recordset[0]?.id;
-
-        if (vehicleId) {
-          // Skip if there's already an open workshop_job for this vehicle (CHECK_IN or ONGOING)
-          const existing = await pool.request()
-            .input('vid', sql.VarChar(100), vehicleId)
-            .query(`
-              SELECT TOP 1 id FROM workshop_jobs
-              WHERE vehicle_id = @vid AND status IN ('CHECK_IN', 'ONGOING')
-            `);
-
-          if (!existing.recordset[0]) {
-            const wsJobId = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
-            await pool.request()
-              .input('id', sql.VarChar(100), wsJobId)
-              .input('vid', sql.VarChar(100), vehicleId)
-              .input('wsName', sql.NVarChar(255), workshopName)
-              .input('repair', sql.NVarChar(50), 'ACCIDENT_REPAIR')
-              .input('status', sql.NVarChar(32), 'CHECK_IN')
-              .input('notes', sql.NVarChar(1000), notes)
-              .query(`
-                INSERT INTO workshop_jobs
-                  (id, vehicle_id, workshop_name, repair_type, status, notes,
-                   created_at, updated_at, checked_in_at)
-                VALUES
-                  (@id, @vid, @wsName, @repair, @status, @notes,
-                   GETDATE(), GETDATE(), GETDATE())
-              `);
-          }
-        }
+        await ensureAccidentWorkshopJob(pool, updated, String(id));
       } catch (err) {
         console.warn('Workshop job creation failed:', err);
       }
@@ -249,20 +253,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { vehicleNumber, section, ...fields } = body;
     if (!vehicleNumber) return NextResponse.json({ success: false, error: 'vehicleNumber required' }, { status: 400 });
+    const plate = parseVehiclePlate(vehicleNumber);
+    if (!plate) return NextResponse.json({ success: false, error: VEHICLE_PLATE_MESSAGE }, { status: 400 });
 
     const pool = await getPool();
-
-    // Idempotently ensure new excess columns exist. Failure here should not block inserts.
-    try {
-      await pool.request().batch(`
-        IF COL_LENGTH('fc_accident_cases', 'malaysia_excess') IS NULL
-          ALTER TABLE fc_accident_cases ADD malaysia_excess DECIMAL(12, 2) NULL;
-        IF COL_LENGTH('fc_accident_cases', 'windscreen_excess') IS NULL
-          ALTER TABLE fc_accident_cases ADD windscreen_excess DECIMAL(12, 2) NULL;
-      `);
-    } catch (e) {
-      console.warn('ALTER fc_accident_cases skipped:', e);
-    }
 
     const id = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
 
@@ -270,11 +264,11 @@ export async function POST(request: NextRequest) {
     const values = ['@id', '@vn', '@sec'];
     const req = pool.request();
     req.input('id', sql.VarChar(100), id);
-    req.input('vn', sql.VarChar(50), vehicleNumber);
+    req.input('vn', sql.VarChar(50), plate);
     req.input('sec', sql.NVarChar, section || 'Active Backlog');
 
     // Try to find vehicle_id
-    const vehResult = await pool.request().input('vn', sql.VarChar(50), vehicleNumber)
+    const vehResult = await pool.request().input('vn', sql.VarChar(50), plate)
       .query('SELECT id FROM vehicles WHERE vehicle_number = @vn');
     if (vehResult.recordset[0]) {
       columns.push('vehicle_id');

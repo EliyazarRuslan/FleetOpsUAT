@@ -5,9 +5,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import CompletedFilterBar from '@/components/mobile/CompletedFilterBar';
-import MyStatsBar from '@/components/mobile/MyStatsBar';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
+import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { EMPTY_COMPLETED_FILTER, type CompletedFilter } from '@/lib/mobile/completedFilter';
 import { prefetchActiveJobDetails } from '@/lib/mobile/prefetchJobs';
@@ -15,16 +15,16 @@ import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import { useAssignmentsList, type AssignmentTab } from './useAssignmentsList';
 import AssignmentTabs from './_components/AssignmentTabs';
 import AssignmentsBody from './_components/AssignmentsBody';
+import JobsSummary from './_components/JobsSummary';
 
 /**
- * Assignments list screen — mobile-web console.
+ * Jobs screen — the field worker's daily starting point.
  *
- * Mirrors the native Android AssignmentsScreen:
- *  - CenterAligned title "Assignments" with Refresh + Logout in the action bar
- *  - LinearProgress stripe while reloading (via refetching state)
- *  - Full-screen Spinner on first load
- *  - EmptyState when list is empty
- *  - Vertically scrollable list of AssignmentCard rows
+ *  - Compact greeting + date, small sync indicator, Refresh + Sign out
+ *  - Compact tappable summary (active · done today · send queue)
+ *  - Active tab: Continue your visit → Next up (with the reason) → other jobs
+ *  - Honest empty / offline / error / stale states (never "up to date" on a
+ *    failed or offline check)
  */
 export default function AssignmentsPage() {
   const router = useRouter();
@@ -32,6 +32,7 @@ export default function AssignmentsPage() {
   // Stamped once per visit — the greeting matches when they opened the app,
   // not a clock that flips mid-scroll.
   const [greeting] = useState(greetingNow);
+  const [today] = useState(todayLabel);
   const [tab, setTab] = useState<AssignmentTab>('active');
   // Completed-tab filters — search + native calendar day/month pickers.
   const [filter, setFilter] = useState<CompletedFilter>(EMPTY_COMPLETED_FILTER);
@@ -47,6 +48,7 @@ export default function AssignmentsPage() {
     completedGroups,
     shownCount,
     filtersActive,
+    checkedAt,
   } = useAssignmentsList(tab, filter);
 
   // Warm the persisted cache with each active detailing job's detail record
@@ -92,10 +94,11 @@ export default function AssignmentsPage() {
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader
-        title="Assignments"
-        subtitle={user ? `${greeting}, ${firstNameOf(user.fullName, user.email)}` : undefined}
+        title="Jobs"
+        subtitle={user ? `${greeting}, ${firstNameOf(user.fullName, user.email)} · ${today}` : today}
         actions={
           <>
+            <SyncIndicator />
             <MobileHeaderAction
               onClick={handleRefresh}
               disabled={isFetching}
@@ -116,12 +119,12 @@ export default function AssignmentsPage() {
           aria-hidden
           className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]"
         >
-          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
+          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)] motion-reduce:animate-none" />
         </div>
       )}
 
-      {/* ── My Jobs summary strip ─────────────────────────────────────── */}
-      <MyStatsBar />
+      {/* ── Compact summary: active · done today · send queue ─────────── */}
+      <JobsSummary onShowTab={setTab} />
 
       {/* ── Active / Completed tabs (segmented control) ───────────────── */}
       <AssignmentTabs tab={tab} onChange={setTab} />
@@ -147,8 +150,11 @@ export default function AssignmentsPage() {
           completedGroups={completedGroups}
           shownCount={shownCount}
           filtersActive={filtersActive}
+          checkedAt={checkedAt}
+          online={online}
           onRefresh={handleRefresh}
           onClearFilters={clearFilters}
+          onShowTab={setTab}
         />
       </div>
     </div>
@@ -157,12 +163,22 @@ export default function AssignmentsPage() {
 
 // ── Greeting helpers ──────────────────────────────────────────────────────────
 
-/** Time-of-day salutation off the device clock: <12 Morning, <18 Afternoon. */
+/** Time-of-day salutation off the device clock: <12 morning, <18 afternoon. */
 function greetingNow(): string {
   const hour = new Date().getHours();
-  if (hour < 12) return 'Good Morning';
-  if (hour < 18) return 'Good Afternoon';
-  return 'Good Evening';
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/** "Mon 13 Oct" — Singapore calendar day. */
+function todayLabel(): string {
+  return new Date().toLocaleDateString('en-SG', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Singapore',
+  });
 }
 
 /** First word of the full name; email localpart when the name is blank. */

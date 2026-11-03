@@ -1,82 +1,55 @@
 'use client';
 
-import { SEMANTIC_TONE_CLASSES } from '@/components/ui/statusTones';
 import { useState } from 'react';
-import type { StatusTone } from '@/components/ui/StatusBadge';
-import { AVAILABILITY_STATUS_OPTIONS, availabilityStatusTone } from '@/lib/availabilityStatus';
+import Select from '@/components/ui/Select';
+import StatusPicker from './StatusPicker';
+import { STATUS_OPTIONS, UNCATEGORISED } from './statusVocabulary';
 import type { AvailabilityEditableField, AvailabilitySave } from './types';
+import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 interface EditorProps {
   row: { id: number };
   onSave: AvailabilitySave;
 }
 
-/** Tone → tinted pill classes (same consolidation as the Replacement Pool select). */
-const TONE_SELECT_COLORS: Partial<Record<StatusTone, string>> = {
-  ...SEMANTIC_TONE_CLASSES,
-  neutral: 'bg-neutral-100 text-neutral-600',
-};
-
 /**
- * Always-visible status select styled as a tone-tinted pill — mirrors the
- * Replacement Pool status column. Staged via onSave; persisted on SaveBar flush.
+ * Always-visible status pill — opens the shared status list (LT and Long Term
+ * read as one "Long term"). Staged via onSave; persisted on SaveBar flush.
  */
 export function StatusSelect({ row, value, onSave, disabled = false }: EditorProps & { value: string | null; disabled?: boolean }) {
-  const current = value?.trim() ?? '';
-  const toneClasses =
-    (current ? TONE_SELECT_COLORS[availabilityStatusTone(current)] : undefined) ?? 'bg-neutral-100 text-neutral-600';
-
   return (
-    <select
-      value={current}
-      aria-label="Edit status"
+    <StatusPicker
+      value={value}
+      options={STATUS_OPTIONS}
+      onChange={(next) => onSave(row.id, 'status', next)}
       disabled={disabled}
-      title={disabled ? 'Your role has no edit permission for this field' : undefined}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => {
-        const next = e.target.value;
-        if (next && next !== current) onSave(row.id, 'status', next);
-      }}
-      className={`h-6 w-full max-w-[12rem] rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${toneClasses}`}
-    >
-      {!current && <option value="">—</option>}
-      {AVAILABILITY_STATUS_OPTIONS.map((s) => (
-        <option key={s} value={s}>
-          {s}
-        </option>
-      ))}
-    </select>
+      ariaLabel="Edit status"
+    />
   );
 }
 
 /**
- * Always-visible category select — assigns the vehicle to a grouped section.
- * Permanent select box (matches the status pill treatment, neutral styling).
+ * Always-visible category picker — assigns the vehicle to a grouped section.
+ * A vehicle without a category reads "Uncategorised".
  */
 export function CategorySelect({ row, value, options, onSave, disabled = false }: EditorProps & { value: string | null; options: string[]; disabled?: boolean }) {
   const current = value?.trim() ?? '';
   const merged = current && !options.includes(current) ? [current, ...options] : options;
-
   return (
-    <select
-      value={current}
-      aria-label="Assign category"
-      disabled={disabled}
-      title={disabled ? 'Your role has no edit permission for this field' : undefined}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => {
-        const next = e.target.value;
-        if (next && next !== current) onSave(row.id, 'category', next);
-      }}
-      className="h-6 w-full max-w-[13rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      {!current && <option value="">Unassigned</option>}
-      {merged.map((c) => (
-        <option key={c} value={c}>
-          {c}
-        </option>
-      ))}
-    </select>
+    <span onClick={(e) => e.stopPropagation()} className="block max-w-[13rem]">
+      <Select
+        aria-label="Assign category"
+        selectSize="compact"
+        value={current}
+        placeholder={UNCATEGORISED}
+        disabled={disabled}
+        options={merged.map((c) => ({ value: c, label: c }))}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next && next !== current) onSave(row.id, 'category', next);
+        }}
+      />
+    </span>
   );
 }
 
@@ -138,7 +111,7 @@ export function EditCell({
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
           ? `flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
@@ -161,7 +134,7 @@ export function EditCell({
         className={variant === 'box'
           ? `interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
           : `interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         title="Click to edit"
       >
         {current || <span className="text-neutral-300">—</span>}
@@ -172,7 +145,7 @@ export function EditCell({
   return (
     <input
       ref={(el) => el?.focus()}
-      aria-label={`Edit ${field}`}
+      aria-label={editFieldLabel(field)}
       value={draft}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => setDraft(e.target.value)}
@@ -207,7 +180,7 @@ export function EditDate({
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
           ? `flex min-h-8 w-full cursor-not-allowed items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
@@ -229,7 +202,7 @@ export function EditDate({
         className={variant === 'box'
           ? `interactive flex min-h-8 w-full cursor-pointer items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
           : `interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         title="Click to edit date"
       >
         {display !== '—' ? display : <span className="text-neutral-300">—</span>}
@@ -249,7 +222,7 @@ export function EditDate({
         }
       }}
       type="date"
-      aria-label={`Edit ${field}`}
+      aria-label={editFieldLabel(field)}
       defaultValue={iso}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => {

@@ -88,6 +88,21 @@ describe('QueuedItemRow — queued job check-in / start refusals', () => {
   });
 });
 
+describe('QueuedItemRow — a set-aside Early Job Depart', () => {
+  it('says the Depart was not recorded, and to tell Traffic', () => {
+    const item = makeItem({
+      kind: 'job-depart', url: '/api/mobile/assignments/J9/depart', failed: true,
+      lastStatus: 409, lastError: 'Conflict — changed elsewhere', conflictOn409: true,
+    });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByText('Depart not recorded — tell Traffic')).toBeInTheDocument();
+    expect(screen.getByText('Tell Traffic, then delete this copy.')).toBeInTheDocument();
+    expect(screen.queryByText('Changed elsewhere — delete this copy.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+  });
+});
+
 describe('QueuedItemRow — a live claim (another replayer is sending this item right now)', () => {
   it('disables Retry and labels it "Sending…" while claimedUntil is in the future', () => {
     const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() + 60_000 });
@@ -138,5 +153,47 @@ describe('QueuedItemRow — a live claim (another replayer is sending this item 
       expect(screen.getByText('Already sending…')).toBeInTheDocument();
     });
     expect(onRetry).toHaveBeenCalledWith('x1');
+  });
+});
+
+describe('QueuedItemRow — photo items speak the evidence vocabulary', () => {
+  const photoItem = (overrides: Partial<QueuedItem> = {}) =>
+    makeItem({
+      kind: 'mobile-photo',
+      url: '/api/mobile/photos',
+      method: 'POST',
+      body: { blob: new Blob(['x']), fileName: 'photo.jpg', fields: { jobId: 'J1' } },
+      ...overrides,
+    });
+
+  it('a waiting photo is "On this phone" and says it sends automatically', () => {
+    render(<QueuedItemRow item={photoItem()} online={false} onRetry={noop} onDiscard={noop} />);
+    expect(screen.getByText('On this phone')).toBeInTheDocument();
+    expect(screen.getByText('It sends automatically when you are back online.')).toBeInTheDocument();
+    expect(screen.queryByText('Waiting')).not.toBeInTheDocument();
+  });
+
+  it('a refused photo is "Needs retry" with a plain recovery step; Retry and Delete stay', () => {
+    const item = photoItem({ failed: true, lastStatus: 413, lastError: 'Photo too large — refused by the server' });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+    expect(screen.getByText('Needs retry')).toBeInTheDocument();
+    expect(screen.getByText(/The office refused this file/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /delete/i })).toBeInTheDocument();
+  });
+});
+
+describe('QueuedItemRow — plain-language recovery for non-photo work', () => {
+  it('says a waiting report is saved on this phone and sends automatically', () => {
+    render(<QueuedItemRow item={makeItem({ kind: 'detailing-report' })} online={true} onRetry={noop} onDiscard={noop} />);
+    expect(screen.getByText('Saved on this phone')).toBeInTheDocument();
+    expect(screen.getByText('It sends automatically — or tap Retry now.')).toBeInTheDocument();
+  });
+
+  it('tells the runner to sign in again for a failed 401', () => {
+    const item = makeItem({ failed: true, lastStatus: 401, lastError: 'expired' });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+    expect(screen.getByText('Needs retry')).toBeInTheDocument();
+    expect(screen.getByText('Sign in again, then tap Retry now.')).toBeInTheDocument();
   });
 });

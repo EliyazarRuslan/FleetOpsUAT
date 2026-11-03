@@ -3,13 +3,26 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import PhotoUpload from '@/components/ui/PhotoUpload';
-import { MediaThumb } from '@/components/ui/MediaThumb';
+import CaseDetail from '@/components/ui/case/CaseDetail';
+import CaseSection from '@/components/ui/case/CaseSection';
+import CaseHistory from '@/components/ui/case/CaseHistory';
+import CaseAttachments from '@/components/ui/case/CaseAttachments';
+import type { CaseField } from '@/components/ui/case/caseFields';
+import type { CaseEditApi } from '@/components/ui/case/useCaseEdit';
+import { mergeHistory } from '@/components/ui/case/historyEvents';
+import { useJobJourney } from '@/components/ui/case/useJobJourney';
 import SrtFormModal from '@/components/recoveries/SrtFormModal';
-import JobDetailPanel from '@/app/(dashboard)/command-center/_components/JobDetailPanel';
 import type { SendTarget } from '@/app/(dashboard)/command-center/_lib/types';
-import { fmtReportedAt, timeAgo } from '@/lib/breakdownTone';
+import { timeAgo } from '@/lib/breakdownTone';
+import { fmtDateTime } from '@/lib/format/date';
+import { statusLabel } from '@/lib/status/statusTone';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
+import { termDefinition } from '@/components/recoveries/recoveryTerms';
 import CaseReplacementControls from './CaseReplacementControls';
 import CaseRunnerProgress from './CaseRunnerProgress';
+import { PlannerJobPanel, SourceJobSection } from './SourceJobSections';
+import { caseCce } from '../_lib/caseView';
+import { recoveryCaseEvents } from '../_lib/caseJourney';
 import type { BreakdownCase } from '../_lib/types';
 
 interface RecoveryCaseDetailProps {
@@ -18,100 +31,82 @@ interface RecoveryCaseDetailProps {
   setSendTarget: (t: SendTarget | null) => void;
   /** Refresh the case list after a replacement decision or assignment. */
   onCaseChanged: () => void;
+  /** Edit state of the source job section (owned by the drawer to guard closing). */
+  jobEdit: CaseEditApi;
 }
 
-/** One labelled fact in the case strip; blank values are dropped by the caller. */
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="inline-flex items-baseline gap-1.5">
-      <span className="label-th">{label}</span>
-      <span className="text-xs text-neutral-700">{value}</span>
-    </span>
-  );
+/** Case-level fields. The status lives in the drawer header (one status per
+ *  case — see caseStatus), so the raw recovery lifecycle is not repeated. */
+function caseFields(c: BreakdownCase, person: (v: string) => string): CaseField[] {
+  return [
+    { key: 'summary', value: c.summary ?? '', wide: true },
+    { key: 'customer', value: [c.customerName, c.customerPhone].filter(Boolean).join(' · ') },
+    { key: 'location', value: c.location ?? '' },
+    { key: 'reportedAt', label: 'Reported', value: fmtDateTime(c.reportedAt) },
+    { key: 'workshopName', label: 'Workshop', value: c.workshopName ?? '' },
+    { key: 'cce', label: 'CCE', value: caseCce(c) ? person(caseCce(c)) : '' },
+    { key: 'recoveryTeam', label: 'Recovery team', value: c.recoveryTeam ?? '' },
+    { key: 'towVendor', label: 'Tow vendor', value: c.towVendor ?? '' },
+    { key: 'onsiteVendor', label: 'On-site vendor', value: c.onsiteVendor ?? '' },
+    { key: 'claimType', label: 'Claim type', value: c.claimType ? statusLabel(c.claimType) : '' },
+    { key: 'reportedBy', value: c.reportedByUser?.fullName ?? '' },
+    { key: 'appointmentAt', label: 'Appointment', value: c.appointmentAt ? fmtDateTime(c.appointmentAt) : '' },
+    { key: 'elapsed', value: timeAgo(c.minutesSinceReport) },
+  ];
 }
 
-/** Case-level fields the table row has no column for. */
-function CaseFacts({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
-  const facts: { label: string; value: string }[] = [
-    { label: 'Recovery', value: c.recoveryStatus ?? '' },
-    { label: 'Team', value: c.recoveryTeam ?? '' },
-    { label: 'Tow', value: c.towVendor ?? '' },
-    { label: 'Onsite', value: c.onsiteVendor ?? '' },
-    { label: 'Claim', value: c.claimType ?? '' },
-    { label: 'Reported by', value: c.reportedByUser?.fullName ?? '' },
-    { label: 'Appointment', value: c.appointmentAt ? fmtReportedAt(c.appointmentAt) : '' },
-    { label: 'Elapsed', value: timeAgo(c.minutesSinceReport) },
-  ].filter((f) => f.value.trim() !== '');
-
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
-      {facts.map((f) => <Fact key={f.label} label={f.label} value={f.value} />)}
-    </div>
-  );
+/** The latest mobile report, when the SRT filed one. */
+function mobileReportFields(r: NonNullable<BreakdownCase['mobileReport']>): CaseField[] {
+  return [
+    { key: 'jobType', value: r.jobType },
+    { key: 'caller', value: [r.callerName, r.callerPhone].filter(Boolean).join(' · ') },
+    { key: 'workshop', value: r.workshop ?? '' },
+    { key: 'tow', value: [r.towingVendor, r.towPhone].filter(Boolean).join(' · ') },
+    { key: 'breakdownDetails', value: r.breakdownDetails, wide: true },
+    { key: 'actionTaken', value: r.actionTaken ?? '', wide: true },
+    { key: 'remarks', value: r.remarks ?? '', wide: true },
+  ];
 }
 
-/** Mobile-app evidence plus the desk-side upload control. */
+/** Mobile-app evidence with the shared lightbox, plus the desk-side upload control. */
 function CaseEvidence({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
-  const photos = c.mobilePhotos ?? [];
   return (
-    <div className="rounded-lg border border-neutral-200 px-4 py-3">
-      <p className="label-th mb-2">Evidence Photos</p>
-      {photos.length > 0 && (
-        <div className="mb-2">
-          <p className="mb-1 text-xs text-neutral-400">From mobile app — tap to enlarge</p>
-          <div className="flex flex-wrap gap-2">
-            {photos.map((p) => (
-              <a
-                key={p.id}
-                href={p.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block size-20 overflow-hidden rounded-lg border border-neutral-200 hover:ring-2 hover:ring-primary"
-              >
-                <MediaThumb url={p.url} alt="Mobile evidence" />
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
-      <PhotoUpload
-        breakdownCaseId={c.id}
-        vehicleId={c.vehicleId}
-        category="breakdown"
-        invalidateKeys={[['breakdowns']]}
-      />
-    </div>
+    <CaseAttachments
+      title="Evidence photos"
+      urls={(c.mobilePhotos ?? []).map((p) => p.url)}
+      label={`${c.vehicle.vehicleNumber} evidence`}
+      emptyText="No photos from the mobile app yet."
+    >
+      <PhotoUpload breakdownCaseId={c.id} vehicleId={c.vehicleId} category="breakdown" invalidateKeys={[['breakdowns']]} />
+    </CaseAttachments>
   );
 }
 
-/**
- * Everything an open case holds beyond its table row: the case-only fields,
- * the replacement decision, the mobile report, the source job's full board
- * detail panel, the case runner feed and evidence photos.
- */
-export default function RecoveryCaseDetail({
-  breakdownCase: c,
-  handleSave,
-  setSendTarget,
-  onCaseChanged,
-}: RecoveryCaseDetailProps) {
-  const [showSrtForm, setShowSrtForm] = useState(false);
-
+/** Case milestones merged with the source job's journey; the runner feed sits underneath. */
+function CaseJourney({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
+  const journey = useJobJourney(c.sourceJob?.id);
   return (
-    <div className="space-y-3 border-t border-b-2 border-neutral-200 bg-[var(--color-cream)]/40 px-4 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <CaseFacts breakdownCase={c} />
-        <span className="flex items-center gap-2">
-          {/* CCE pre-fills the SRT form here; the mobile form opens with it. */}
-          <Button size="compact" variant="outline" onClick={() => setShowSrtForm(true)}>
-            SRT Form
-          </Button>
-          {c.sourceJob && (
-            <CaseReplacementControls job={c.sourceJob} caseId={c.id} onSaved={onCaseChanged} />
-          )}
-        </span>
-      </div>
+    <CaseHistory
+      title="History"
+      events={mergeHistory(recoveryCaseEvents(c), journey.events)}
+      loading={journey.loading}
+      error={journey.error}
+      onRetry={journey.retry}
+    >
+      <CaseRunnerProgress caseId={c.id} />
+    </CaseHistory>
+  );
+}
 
+/** SRT form (CCE pre-fills it; the mobile form opens with it) and the replacement decision. */
+function CaseControls({ breakdownCase: c, onCaseChanged }: { breakdownCase: BreakdownCase; onCaseChanged: () => void }) {
+  const [showSrtForm, setShowSrtForm] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="compact" variant="outline" onClick={() => setShowSrtForm(true)} title={termDefinition('SRT')}>
+        SRT form
+      </Button>
+      {c.sourceJob && <CaseReplacementControls job={c.sourceJob} caseId={c.id} onSaved={onCaseChanged} />}
       {showSrtForm && (
         <SrtFormModal
           breakdownCaseId={c.id}
@@ -122,51 +117,43 @@ export default function RecoveryCaseDetail({
           location={c.location}
           incidentType={c.incidentType}
           onClose={() => setShowSrtForm(false)}
-          // The runner-link handoff lives on the job panel below (Send to SRT)
-          // — after save-and-send just close; the case list refreshes and the
-          // CCE sends from there with the prefill already stored.
+          // The runner-link handoff lives on the planner job panel (Send to
+          // SRT) — after save-and-send just close; the case list refreshes and
+          // the CCE sends from there with the prefill already stored.
           onSendRunnerLink={() => {
             setShowSrtForm(false);
             onCaseChanged();
           }}
         />
       )}
-
-      {c.mobileReport && (
-        <div className="rounded-lg border border-amber-100 bg-amber-50/40 px-3 py-2">
-          <p className="label-th mb-1 text-amber-700">Mobile report</p>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600">
-            <span className="font-medium text-charcoal">{c.mobileReport.jobType}</span>
-            {c.mobileReport.callerName && (
-              <span>Caller: {c.mobileReport.callerName}{c.mobileReport.callerPhone ? ` · ${c.mobileReport.callerPhone}` : ''}</span>
-            )}
-            {c.mobileReport.workshop && <span>Workshop: {c.mobileReport.workshop}</span>}
-            {c.mobileReport.towingVendor && (
-              <span>Tow: {c.mobileReport.towingVendor}{c.mobileReport.towPhone ? ` (${c.mobileReport.towPhone})` : ''}</span>
-            )}
-          </div>
-          {c.mobileReport.breakdownDetails && (
-            <p className="mt-1 text-xs text-neutral-600">{c.mobileReport.breakdownDetails}</p>
-          )}
-          {c.mobileReport.actionTaken && (
-            <p className="mt-1 text-xs text-charcoal"><span className="font-semibold">Action taken:</span> {c.mobileReport.actionTaken}</p>
-          )}
-          {c.mobileReport.remarks && (
-            <p className="mt-0.5 text-xs text-neutral-500">Remarks: {c.mobileReport.remarks}</p>
-          )}
-        </div>
-      )}
-
-      {/* Replicated-from-planner case — the board's own job detail panel, so
-          the job reads and edits identically here and on the planner. */}
-      {c.sourceJob && (
-        <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
-          <JobDetailPanel jobId={c.sourceJob.id} handleSave={handleSave} setSendTarget={setSendTarget} />
-        </div>
-      )}
-
-      <CaseRunnerProgress caseId={c.id} />
-      <CaseEvidence breakdownCase={c} />
     </div>
+  );
+}
+
+/**
+ * Everything an open case holds beyond its table row: the case fields and
+ * controls, the mobile report, the source job (read-only, Edit for permitted
+ * fields), evidence photos, the merged history, and the board's full job
+ * panel behind a toggle.
+ */
+export default function RecoveryCaseDetail({
+  breakdownCase: c,
+  handleSave,
+  setSendTarget,
+  onCaseChanged,
+  jobEdit,
+}: RecoveryCaseDetailProps) {
+  const { name } = usePeopleDirectory();
+  return (
+    <CaseDetail>
+      <CaseSection title="Case" fields={caseFields(c, name)} columns={3}>
+        <CaseControls breakdownCase={c} onCaseChanged={onCaseChanged} />
+      </CaseSection>
+      {c.mobileReport && <CaseSection title="Mobile report" fields={mobileReportFields(c.mobileReport)} />}
+      {c.sourceJob && <SourceJobSection job={c.sourceJob} edit={jobEdit} />}
+      <CaseEvidence breakdownCase={c} />
+      <CaseJourney breakdownCase={c} />
+      {c.sourceJob && <PlannerJobPanel jobId={c.sourceJob.id} handleSave={handleSave} setSendTarget={setSendTarget} />}
+    </CaseDetail>
   );
 }

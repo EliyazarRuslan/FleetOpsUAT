@@ -1,5 +1,6 @@
 'use client';
 
+import Button from '@/components/ui/Button';
 import StatusMenu from '@/components/ui/StatusMenu';
 
 export type ActiveModal = null | 'detailing' | 'recovery' | 'return' | 'rental' | 'register';
@@ -57,16 +58,16 @@ export default function DispatchTriggers({ vehicleNumber, mode, pending, canRetu
       )}
       {mode === 'idle' && (
         <>
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={open('rental')}
             disabled={pending}
-            className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            aria-label={`Open rental for ${vehicleNumber}`}
             title="Assign to a customer → Open Rental in Command Center"
           >
-            <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />
-            Open Rental
-          </button>
+            Open rental
+          </Button>
           <button
             type="button"
             onClick={open('register')}

@@ -18,6 +18,7 @@ import {
 } from '@/lib/accidentCases';
 import { logPatchAudit } from '@/server/audit';
 import { loadCceNormalizer } from '@/server/imports/nameNormalization';
+import { accidentCreateSchema } from './createSchema';
 import type { ConnectionPool } from 'mssql';
 
 /**
@@ -232,30 +233,8 @@ export async function GET(request: NextRequest) {
  * POST /api/accidents — log a new accident case.
  * New cases always start in the Backlog register; section defaults to
  * 'Active Backlog' and must be a Backlog section when supplied.
+ * Body contract: ./createSchema.ts (plate format checked there).
  */
-const createSchema = z.object({
-  vehicleNo: z
-    .string()
-    .trim()
-    .min(1, 'Vehicle number is required')
-    .max(50)
-    .transform((v) => v.toUpperCase()),
-  mxAccidentNo: z.string().trim().max(50).optional(),
-  orderId: z.string().trim().max(100).optional(),
-  section: z.string().trim().max(200).default('Active Backlog'),
-  dateOfAccident: z.string().trim().max(100).optional(),
-  reportingDate: z.string().trim().max(100).optional(),
-  cce: z.string().trim().max(100).optional(),
-  claimType: z.string().trim().max(20).optional(),
-  description: z.string().trim().max(2000).optional(),
-  workshop: z.string().trim().max(255).optional(),
-  customer: z.string().trim().max(500).optional(),
-  vehicleModel: z.string().trim().max(50).optional(),
-  estReadyDate: z.string().trim().max(10).optional(),
-  dateInWs: z.string().trim().max(10).optional(),
-  remarks: z.string().trim().max(1000).optional(),
-});
-
 export async function POST(request: NextRequest) {
   try {
     const user = await requireRole(request, [...ROLES]);
@@ -264,7 +243,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'No permission to create accident cases' }, { status: 403 });
     }
 
-    const parsed = createSchema.safeParse(await request.json().catch(() => null));
+    const parsed = accidentCreateSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }

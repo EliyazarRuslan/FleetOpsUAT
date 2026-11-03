@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import Dialog from '@/components/ui/Dialog';
-import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import Select from '@/components/ui/Select';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import SubmitHint from '@/components/ui/form/SubmitHint';
 import { roleLabel, type RoleEntry } from '../../_lib/useRoles';
 
 interface CopyFromRoleDialogProps {
@@ -51,55 +54,43 @@ export default function CopyFromRoleDialog({
   const sourceEntry = sources.find((r) => r.key === source);
 
   return (
-    <Dialog
-      isOpen={isOpen}
+    <Modal
+      open={isOpen}
       onClose={close}
-      variant="modal"
-      ariaLabel={`Copy permissions into ${roleLabel(target)}`}
-      blockBackdropClose={pending}
+      size="sm"
+      title={`Copy permissions into ${roleLabel(target)}`}
+      description={`Every module, field and action grant is cloned from the source role. ${roleLabel(target)}’s current grants are replaced.`}
+      dirty={source !== '' && !pending}
+      footer={
+        <ModalFooter
+          primaryLabel="Copy permissions"
+          primaryVariant="danger"
+          onPrimary={() => void handleConfirm()}
+          loading={pending}
+          disabled={!source}
+          hint={source ? undefined : <SubmitHint missing={['Source role']} />}
+        />
+      }
     >
-      <div className="p-6">
-        <p className="label-eyebrow">Access control</p>
-        <h3 className="mt-1 text-base font-semibold text-charcoal">
-          Copy permissions into {roleLabel(target)}
-        </h3>
-        <p className="mt-1 text-xs text-neutral-500">
-          Every module, field and action grant is cloned from the source role.
-          {' '}<strong className="font-semibold text-charcoal">{roleLabel(target)}</strong>’s current grants are replaced.
-        </p>
-
-        <label htmlFor="copy-from-role" className="label-th mt-5 block">Source role</label>
-        <select
+      <div className="space-y-3">
+        <Select
           id="copy-from-role"
+          label="Source role"
+          required
+          placeholder="Select a role…"
           value={source}
+          options={sources.map((r) => ({ value: r.key, label: roleLabel(r) }))}
           onChange={(e) => setSource(e.target.value)}
           disabled={pending}
-          className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs text-charcoal focus:border-charcoal focus:outline-none"
-        >
-          <option value="">Select a role…</option>
-          {sources.map((r) => (
-            <option key={r.key} value={r.key}>{roleLabel(r)}</option>
-          ))}
-        </select>
+        />
 
         {sourceEntry && (
-          <p className="mt-3 rounded-lg bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning-fg)]">
+          <p className="rounded-lg bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning-fg)]">
             {roleLabel(target)} will end up with exactly {roleLabel(sourceEntry)}’s access. This cannot be undone.
           </p>
         )}
-        {error && (
-          <p className="mt-3 rounded-lg bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
-            {error}
-          </p>
-        )}
-
-        <div className="mt-5 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={close} disabled={pending}>Cancel</Button>
-          <Button type="button" onClick={handleConfirm} disabled={!source || pending} loading={pending}>
-            {pending ? 'Copying…' : 'Copy permissions'}
-          </Button>
-        </div>
+        {error && <ErrorInlineAlert message={error} />}
       </div>
-    </Dialog>
+    </Modal>
   );
 }

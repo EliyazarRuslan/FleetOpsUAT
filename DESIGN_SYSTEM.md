@@ -182,6 +182,39 @@ Inline SVG (stroke icons, `strokeWidth` 2–2.5) sized with `size-*`. `leaflet` 
 9. No control without a programmatic label (`aria-label` / associated `<label>`).
 10. No new font sizes outside the tokenized tiers (`text-3xs` … `text-2xl`).
 
+## Shared page kit (UI cleanup, 2026-10)
+
+Use these on every dashboard route instead of page-local versions.
+
+| Need | Use |
+|------|-----|
+| Page frame | `ui/Page` (full width, one vertical rhythm) |
+| Page title | `ui/PageHeader` — title = sidebar label, optional one-line description, right-aligned actions. No eyebrow. |
+| Tabs | `ui/tabs` — one pill style; overflow collapses into "More"; active tab always inline |
+| KPIs | `ui/StatCard`, `ui/stat/StatStrip` — neutral values; colour only a non-zero status; strip hides when all zero; no icons |
+| Status pill | `ui/StatusBadge` + `lib/status/statusTone.ts` (the one status → tone map, sentence-case labels, never wraps) |
+| Tables | `ui/table` — `PlateCell`, `TruncCell`, `TableGroupRow`, `RowActions` (one action + "⋮"), `visibleColumns`, `usePagedRows` (50/page) |
+| Empty | `ui/EmptyState` (`compact` for one-line section/table empties) |
+| Dates | `lib/format/date.ts` — `9 Oct 2026`, `9 Oct 2026, 16:29`, `October 2026`, `Updated 16:29` |
+| People | `lib/format/person.ts` — display name first, username only as fallback |
+
+Theme rules inside `.dashboard-theme`: 12px text floor (`text-2xs`/`text-3xs` resolve to 12px), one font family (display + mono resolve to the sans; IDs use tabular numerals), label classes are sentence case, bands and group rows are light (`.group-band`). Only the sidebar and top bar stay dark.
+
+## Editorial summary and field-label refinement — 23 October 2026
+
+Desktop summaries use one white surface with warm dividers, charcoal figures, a
+slightly larger leading value and a short gold rule. Shared StatStrip and StatCard
+preserve current filter selection, zero/loading behavior, semantic status colors
+and sub-text. Command Center retains live slot capacity/count rules and URL-driven
+lane filtering, with total/completed/CCE headline figures and native completion
+progress above the lane metrics. The total visibly excludes cancelled jobs.
+Header is light; sidebar remains charcoal.
+
+Field names use neutral-600 at semibold weight through explicit field-label hooks
+and canonical form labels. Keep entered values dark, placeholders muted and gold
+reserved for actions and selected states. All presentation overrides are scoped
+to dashboard-theme; CCR /m and public surfaces remain unchanged.
+
 ### Command Center layout and scrolling
 
 The app shell stays fixed while main content scrolls. The jobs use a single full-width

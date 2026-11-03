@@ -21,6 +21,8 @@ export interface UserRow {
   failed_login_count: number;
   /** ISO timestamp while a sign-in lock is active; year 9999 = permanent. */
   locked_until: string | null;
+  /** Service / test login (VAPT, AppAdmin, …) — badged here, never offered in pickers. */
+  is_service_account?: boolean;
 }
 
 export interface MeResponse {

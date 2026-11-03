@@ -6,6 +6,10 @@
 // see @/lib/sgTime for the derivation rules that produce them.
 
 import { addDaysIso, fmtIsoDayLabel } from '@/lib/sgTime';
+import type { PlannerView } from './types';
+
+/** The view a picked day opens in — the legend says "open it on the Board". */
+export const CALENDAR_PICK_VIEW: PlannerView = 'kanban';
 
 /** 'yyyy-MM', months 01–12 only. Shared by the API route and the client. */
 export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -87,11 +91,12 @@ export function isWeekendColumn(weekday: number): boolean {
   return weekday >= 5;
 }
 
-/** "31 July 2026, 7 jobs" — the per-cell screen-reader label. */
-export function dayAriaLabel(iso: string, total: number): string {
+/** "31 July 2026, 7 jobs, 2 still open" — the per-cell screen-reader label. */
+export function dayAriaLabel(iso: string, total: number, pastOpen = 0): string {
   const date = fmtIsoDayLabel(iso, { day: 'numeric', month: 'long', year: 'numeric' });
   if (total === 0) return `${date}, no jobs`;
-  return `${date}, ${total === 1 ? '1 job' : `${total} jobs`}`;
+  const base = `${date}, ${total === 1 ? '1 job' : `${total} jobs`}`;
+  return pastOpen > 0 ? `${base}, ${pastOpen} still open` : base;
 }
 
 /** One day's counts, as served by GET /api/detailing/calendar. */
@@ -99,7 +104,32 @@ export interface CalendarDay {
   date: string;
   total: number;
   bySlot: Record<string, number>;
-  statuses: { completed: number; outstanding: number; cancelled: number };
+  /** `open` (added later; absent on old payloads) = jobs still to do, see {@link countsAsOpen}. */
+  statuses: { completed: number; outstanding: number; cancelled: number; open?: number };
+}
+
+/** Statuses that close a job for the "still open on a past day" flag. */
+const CLOSED_STATUSES = new Set(['COMPLETED', 'CANCELLED', 'FAILED', 'READY_RETURN']);
+
+/**
+ * Is this job still work to do on its date? Finished, cancelled, failed and
+ * ready-to-return jobs are not; nor are wait-listed jobs (they queue for a
+ * slot, they were never booked onto that day).
+ */
+export function countsAsOpen(status: string | null | undefined, lane: string): boolean {
+  if (lane === 'WAITLIST') return false;
+  return !CLOSED_STATUSES.has(String(status ?? '').trim().toUpperCase());
+}
+
+/** Jobs still open on a day that is already past; 0 for today and later. */
+export function pastOpenCount(day: CalendarDay | undefined, todayIso: string): number {
+  if (!day || day.date >= todayIso) return 0;
+  return day.statuses.open ?? 0;
+}
+
+/** Past open jobs across the month. */
+export function pastOpenTotal(days: readonly CalendarDay[], todayIso: string): number {
+  return days.reduce((sum, d) => sum + pastOpenCount(d, todayIso), 0);
 }
 
 export type SlotFill = 'empty' | 'partial' | 'full' | 'over';

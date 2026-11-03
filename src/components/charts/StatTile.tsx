@@ -1,5 +1,8 @@
 'use client';
 
+import StatCard from '@/components/ui/StatCard';
+import type { StatTone } from '@/components/ui/stat/statValue';
+
 export interface StatTileProps {
   label: string;
   value: string | number;
@@ -8,33 +11,20 @@ export interface StatTileProps {
   href?: string;
 }
 
-// Accent → value text color + left-bar fill. Mirrors FleetDashboard HealthStat.
-const ACCENT_MAP: Record<NonNullable<StatTileProps['accent']>, { v: string; bar: string }> = {
-  charcoal: { v: 'text-charcoal', bar: 'bg-charcoal' },
-  red: { v: 'text-red-600', bar: 'bg-red-500' },
-  amber: { v: 'text-amber-600', bar: 'bg-amber-500' },
-  green: { v: 'text-emerald-600', bar: 'bg-emerald-500' },
+const ACCENT_TONE: Record<NonNullable<StatTileProps['accent']>, StatTone> = {
+  charcoal: 'neutral',
+  red: 'danger',
+  amber: 'warning',
+  green: 'success',
 };
 
-// ── StatTile — accent-bar hero stat ───────────────────────────────────────
-// New component generalizing FleetDashboard's HealthStat. Larger, opinionated
-// hero figure with a semantic accent bar — distinct from the compact StatCard.
-// Optional href makes the whole tile a focusable link.
+/** Chart-module KPI tile — the shared StatCard, optionally wrapped in a link. */
 export default function StatTile({ label, value, sub, accent = 'charcoal', href }: StatTileProps) {
-  const accentMap = ACCENT_MAP[accent];
-  const displayValue = typeof value === 'number' ? value.toLocaleString() : value;
-  const inner = (
-    <>
-      <span className={`absolute inset-y-0 left-0 w-1 ${accentMap.bar}`} aria-hidden />
-      <p className="signature-label text-2xs font-semibold uppercase tracking-label text-neutral-500">{label}</p>
-      <p className={`signature-value mt-1 text-3xl font-bold leading-none ${accentMap.v} tabular-nums`}>{displayValue}</p>
-      {sub && <p className="signature-detail mt-1.5 text-xs text-neutral-500">{sub}</p>}
-    </>
-  );
-  const base = 'signature-stat relative overflow-hidden rounded-xl border border-neutral-200 bg-white pl-5 pr-4 py-4';
-  return href ? (
-    <a href={href} data-tone={accent} className={`${base} block transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`}>{inner}</a>
-  ) : (
-    <div className={base} data-tone={accent}>{inner}</div>
+  const card = <StatCard label={label} value={value} sub={sub} tone={ACCENT_TONE[accent]} />;
+  if (!href) return card;
+  return (
+    <a href={href} className="block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal [&>div]:hover:border-neutral-300">
+      {card}
+    </a>
   );
 }

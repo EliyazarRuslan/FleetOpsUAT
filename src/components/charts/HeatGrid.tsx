@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CHART, CHART_PRIMARY_RGB } from './chart-tokens';
 import { CspDiv, CspSpan } from '@/components/security/Csp';
-
+import ChartEmpty from './ChartEmpty';
 
 export interface HeatGridProps {
   matrix: number[][];
@@ -23,6 +23,7 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
   const [hover, setHover] = useState<{ d: number; h: number } | null>(null);
   const days = rowLabels;
   const max = Math.max(...matrix.flat(), 1);
+  const empty = !matrix.flat().some((v) => v > 0);
 
   const color = (v: number) => {
     if (v === 0) return 'var(--color-neutral-50)';
@@ -50,13 +51,15 @@ export default function HeatGrid({ matrix, rowLabels = DEFAULT_ROW_LABELS, colLa
     ? `Jobs by day and hour, peak ${peakVal} on ${days[peakD]} ${String(peakH).padStart(2, '0')}:00`
     : 'Jobs by day and hour';
 
+  if (empty) return <ChartEmpty height={160} />;
+
   return (
     <figure role="img" aria-label={heatAriaLabel}>
       <div className="grid gap-[2px] csp-static-125ae7451cfc" >
         {/* Header hour row */}
         <div />
         {Array.from({ length: 24 }).map((_, h) => (
-          <div key={`hh-${h}`} className="text-xs text-neutral-400 text-center tabular-nums h-4 flex items-end justify-center">
+          <div key={`hh-${h}`} className="text-xs text-neutral-500 text-center tabular-nums h-4 flex items-end justify-center">
             {colLabels(h)}
           </div>
         ))}

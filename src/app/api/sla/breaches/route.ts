@@ -12,6 +12,9 @@ import { RECOVERY_IDLE_MINUTES_SQL } from '@/server/sla/recoveryIdle';
  * mutation paths, this query should migrate to fc_job_events as the
  * primary source and the per-table queries should become fallback only.
  *
+ * The case rules (1, 3) count every OPEN breakdown case: a case and its
+ * planner job are independent, so a cancelled planner job never hides a case.
+ *
  * Rules implemented in v0:
  *   1. RECOVERY_IDLE        — breakdown reported >30min ago, no recovery
  *                             dispatched yet. Severity escalates at 60min.
@@ -39,6 +42,10 @@ interface SlaBreach {
   actualMinutes: number;
   message: string;
   href: string;
+  /** Source record id: planner job id (WAITLIST_AGED, RTR_AGED) or breakdown case id. */
+  caseId: string;
+  /** Planner job date (yyyy-MM-dd) for the planner-job rules; null otherwise. */
+  jobDate: string | null;
 }
 
 const RECOVERY_WARN_MIN = 30;
@@ -159,6 +166,8 @@ export async function GET(request: NextRequest) {
         actualMinutes: r.actual_minutes,
         message: `Recovery idle ${r.actual_minutes} min — no dispatch yet`,
         href: `/recoveries`,
+        caseId: r.id,
+        jobDate: null,
       });
     }
 
@@ -182,6 +191,8 @@ export async function GET(request: NextRequest) {
         href: r.job_date
           ? `/command-center?date=${encodeURIComponent(r.job_date)}`
           : `/command-center`,
+        caseId: r.id,
+        jobDate: r.job_date,
       });
     }
 
@@ -202,6 +213,8 @@ export async function GET(request: NextRequest) {
         actualMinutes: r.actual_minutes,
         message: 'Replacement needed · none assigned',
         href: `/replacements?assign=${encodeURIComponent(r.vehicle_no ?? '')}`,
+        caseId: r.id,
+        jobDate: null,
       });
     }
 
@@ -223,6 +236,8 @@ export async function GET(request: NextRequest) {
         actualMinutes: r.actual_days * 1440,
         message: `Ready to Return ${r.actual_days} days — vehicle not collected back`,
         href: `/command-center`,
+        caseId: r.id,
+        jobDate: r.job_date,
       });
     }
 

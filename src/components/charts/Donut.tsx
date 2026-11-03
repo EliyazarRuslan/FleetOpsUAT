@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CHART, CHART_TEXT_MIN, statusColor } from './chart-tokens';
 import { CspSpan } from '@/components/security/Csp';
-
+import ChartEmpty from './ChartEmpty';
 
 export interface DonutProps {
   items: { label: string; count: number }[];
@@ -21,14 +21,14 @@ export interface DonutProps {
 export default function Donut({
   items,
   colorFn = statusColor,
-  centerLabel = 'TOTAL',
+  centerLabel = 'Total',
   valueFormat,
   label = 'Jobs by status',
 }: DonutProps) {
   const [hover, setHover] = useState<number | null>(null);
   const total = items.reduce((s, i) => s + i.count, 0);
   const readValue = (value: number) => (valueFormat ? valueFormat(value) : String(value));
-  if (total === 0) return <div className="flex h-[180px] items-center justify-center text-xs text-neutral-400">No data</div>;
+  if (total === 0) return <ChartEmpty height={180} />;
 
   const R = 70, r = 42, CX = 90, CY = 90;
   const start = -Math.PI / 2;
@@ -66,7 +66,7 @@ export default function Donut({
         <text x={CX} y={CY - 4} fontSize={22} fontWeight={700} textAnchor="middle" fill={CHART.charcoal}>
           {hover === null ? readValue(total) : readValue(arcs[hover].count)}
         </text>
-        <text x={CX} y={CY + 14} fontSize={CHART_TEXT_MIN} fontWeight={600} textAnchor="middle" fill={CHART.text} letterSpacing={1.4}>
+        <text x={CX} y={CY + 14} fontSize={CHART_TEXT_MIN} fontWeight={600} textAnchor="middle" fill={CHART.text}>
           {hover === null ? centerLabel : `${arcs[hover].pct}%`}
         </text>
       </svg>
@@ -77,9 +77,9 @@ export default function Donut({
             className={`flex items-center justify-between gap-2 rounded px-2 py-1 cursor-default transition-colors ${hover === i ? 'bg-neutral-100' : ''}`}>
             <span className="flex items-center gap-2 min-w-0">
               <CspSpan className="size-2.5 rounded-full shrink-0" style={{ background: a.color }} />
-              <span className="truncate font-medium text-charcoal">{a.label.replace(/_/g, ' ')}</span>
+              <span className="truncate font-medium text-charcoal">{String(a.label ?? '').replace(/_/g, ' ')}</span>
             </span>
-            <span className="shrink-0 text-neutral-500 tabular-nums">{readValue(a.count)} <span className="text-neutral-300">· {a.pct}%</span></span>
+            <span className="shrink-0 text-neutral-500 tabular-nums">{readValue(a.count)} <span>· {a.pct}%</span></span>
           </li>
         ))}
       </ul>

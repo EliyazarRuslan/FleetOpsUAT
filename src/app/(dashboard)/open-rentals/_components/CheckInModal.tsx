@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
-import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import { modalTitle } from '@/components/ui/dialogClose';
 import { toast } from '@/components/ui/Toast';
 import RentalEventForm from './RentalEventForm';
 import { useRentalEventForm } from './rentalEventForm.shared';
-import { buildRentalPayload } from './rentalEventForm.shared';
+import { buildRentalPayload, isRentalFormDirty } from './rentalEventForm.shared';
 import MovementHistory from './MovementHistory';
 
 interface CheckInResponse {
@@ -52,11 +52,11 @@ export default function CheckInModal({
   const queryClient = useQueryClient();
   const { value, setValue, reset } = useRentalEventForm();
 
-  useEffect(() => {
-    if (!open) reset();
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- intentionally keyed on `open`: reset is recreated each render (not memoized in useRentalEventForm), so adding it would re-run on every render; the effect only needs to fire when the modal transitions to closed
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally key on open
-  }, [open]);
+  // Reset on every close path (Cancel, X, Escape, success) — no effect needed.
+  const close = () => {
+    reset();
+    onClose();
+  };
 
   const mutation = useMutation({
     mutationFn: async (): Promise<CheckInResponse> => {
@@ -88,7 +88,7 @@ export default function CheckInModal({
       );
       for (const key of invalidateKeys) queryClient.invalidateQueries({ queryKey: key });
       if (vehicleNumber) queryClient.invalidateQueries({ queryKey: ['rental-events', vehicleNumber] });
-      onClose();
+      close();
     },
     onError: (err: unknown) => {
       toast.error(err instanceof Error ? err.message : 'Check-in failed');
@@ -96,41 +96,30 @@ export default function CheckInModal({
   });
 
   return (
-    <Dialog
-      isOpen={open}
-      onClose={onClose}
+    <Modal
+      open={open}
+      onClose={close}
       size="lg"
-      blockBackdropClose
-      ariaLabel="Check in vehicle"
-      header={
-        <div>
-          <p className="text-base font-semibold text-charcoal">
-            {moveToIdle ? 'Close Rental — Check In' : 'Check In Vehicle'}
-          </p>
-          <p className="mt-0.5 text-xs text-neutral-500">{vehicleNumber ?? '—'}</p>
-        </div>
-      }
+      dirty={isRentalFormDirty(value) && !mutation.isPending}
+      title={modalTitle(moveToIdle ? 'Close rental' : 'Check in vehicle', vehicleNumber)}
+      description={moveToIdle ? 'Check the vehicle in and move it to idle vehicles.' : undefined}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
-          <Button
-            onClick={() => mutation.mutate()}
-            loading={mutation.isPending}
-            disabled={!vehicleNumber || !canConfirm}
-            title={canConfirm ? undefined : 'Not permitted for your role'}
-          >
-            {moveToIdle ? 'Confirm Close Rental' : 'Confirm Check In'}
-          </Button>
-        </div>
+        <ModalFooter
+          primaryLabel={moveToIdle ? 'Confirm close rental' : 'Confirm check in'}
+          onPrimary={() => mutation.mutate()}
+          loading={mutation.isPending}
+          disabled={!vehicleNumber || !canConfirm}
+          primaryTitle={canConfirm ? undefined : 'Not permitted for your role'}
+        />
       }
     >
-      <div className="space-y-6 px-6 py-5">
+      <div className="space-y-6">
         <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} canEdit={canEdit} />
         <section className="border-t border-neutral-100 pt-4">
           <h3 className="mb-2 text-sm font-semibold text-charcoal">Movement history</h3>
           <MovementHistory vehicleNumber={vehicleNumber} enabled={open} />
         </section>
       </div>
-    </Dialog>
+    </Modal>
   );
 }

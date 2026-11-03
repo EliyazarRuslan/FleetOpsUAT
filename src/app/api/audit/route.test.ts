@@ -18,7 +18,7 @@ const { requireRoleMock, AuthErrorMock, getReadPoolMock, requestFactoryMock } = 
 vi.mock('@/lib/auth', () => ({ requireRole: requireRoleMock, AuthError: AuthErrorMock }));
 vi.mock('@/lib/db', () => ({
   getReadPool: getReadPoolMock,
-  sql: { VarChar: () => 'VarChar', Int: 'Int', NVarChar: 'NVarChar', DateTime2: 'DateTime2' },
+  sql: { VarChar: () => 'VarChar', Int: 'Int', NVarChar: () => 'NVarChar', DateTime2: 'DateTime2' },
 }));
 
 import { GET } from './route';
@@ -91,7 +91,7 @@ describe('GET /api/audit', () => {
     expect(body.meta.limit).toBe(50);
 
     expect(dataReq.queries[0]).toMatch(/OFFSET 0 ROWS FETCH NEXT 50 ROWS ONLY/);
-    expect(dataReq.queries[0]).not.toMatch(/WHERE/);
+    expect(dataReq.queries[0]).toMatch(/FROM fc_audit_log\s+ORDER BY/);
     expect(countReq.queries[0]).toMatch(/COUNT\(\*\)/);
     expect(dataReq.inputs).toEqual([]);
     expect(countReq.inputs).toEqual([]);
@@ -153,9 +153,31 @@ describe('GET /api/audit', () => {
 
     const res = await GET(new NextRequest('http://localhost/api/audit'));
     const body = await res.json();
-    expect(body.data).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(body.data).toEqual([
+      { id: 1, record_label: null, record_href: null },
+      { id: 2, record_label: null, record_href: null },
+    ]);
     expect(body.meta.total).toBe(7);
     expect(body.meta.totalPages).toBe(1);
+  });
+
+  it('adds the actor display name, record label and link without dropping stored columns', async () => {
+    const dataReq = makeFakeRequest();
+    const countReq = makeFakeRequest();
+    const lookupReq = makeFakeRequest();
+    dataReq.recordset = [{ id: 1, user_name: 'ana@x.com', user_display_name: 'Ana Tan', record_table: 'fc_detailing_jobs', record_id: 'cm1' }];
+    lookupReq.recordset = [{ rid: 'cm1', plate: 'SGX1A', ref: null }];
+    countReq.total = 1;
+    queueRequests(dataReq, countReq, lookupReq);
+
+    const body = await (await GET(new NextRequest('http://localhost/api/audit'))).json();
+    expect(dataReq.queries[0]).toMatch(/LEFT JOIN users u ON u.id = a.user_id/);
+    expect(body.data[0]).toMatchObject({
+      user_name: 'ana@x.com',
+      user_display_name: 'Ana Tan',
+      record_label: 'SGX1A',
+      record_href: '/vehicle-history?vehicle=SGX1A',
+    });
   });
 
   it('action filter binds and reaches both queries', async () => {

@@ -2,24 +2,23 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import Input from '@/components/ui/Input';
+import Textarea from '@/components/ui/textarea';
 import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 import type { RosterCrewMember } from '@/lib/breakdownRoster/types';
 import { apiFetch, errorMessage, jsonInit } from '../_lib/api';
 import { adjustmentFormError, parseSignedAmount, type AdjustmentForm } from '../_lib/payout.helpers';
 import { QK_ADJUSTMENTS, QK_PAYOUT } from '../_lib/rosterTypes';
-import { fmtMonthLabel } from '../_lib/rosterUrl';
+import { fmtMonth } from '@/lib/format/date';
 
 interface Props {
   month: string;
   crew: readonly RosterCrewMember[];
   onClose: () => void;
 }
-
-const INPUT =
-  'mt-1 h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
 
 /** One signed adjustment for a person in this payout month, with a reason (the workbook's hidden cells made explicit). */
 export default function AdjustmentDialog({ month, crew, onClose }: Props) {
@@ -45,65 +44,62 @@ export default function AdjustmentDialog({ month, crew, onClose }: Props) {
     onError: (e: unknown) => toast.error(errorMessage(e, 'Could not add adjustment')),
   });
 
+  const dirty = Boolean(form.userId || form.amount.trim() || form.reason.trim());
+
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="modal"
       size="sm"
-      ariaLabelledBy="adj-title"
-      blockBackdropClose
-      header={
-        <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">{fmtMonthLabel(month)}</p>
-          <h3 id="adj-title" className="text-sm font-semibold text-charcoal">Add adjustment</h3>
-        </div>
-      }
+      dirty={dirty}
+      title={`Add adjustment · ${fmtMonth(month)}`}
+      description="Negative amounts deduct from the payout."
       footer={
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-neutral-500">{problem ?? 'Negative amounts deduct from the payout.'}</p>
-          <div className="flex gap-2">
-            <Button variant="command" size="sm" onClick={onClose} disabled={create.isPending}>Cancel</Button>
-            <Button size="sm" onClick={() => create.mutate()} disabled={problem !== null} loading={create.isPending}>Add</Button>
-          </div>
-        </div>
+        <ModalFooter
+          primaryLabel="Add adjustment"
+          onPrimary={() => create.mutate()}
+          disabled={problem !== null}
+          loading={create.isPending}
+          hint={problem ? <p id="adj-problem" className="text-xs text-neutral-500" aria-live="polite">{problem}</p> : undefined}
+          primaryDescribedBy={problem ? 'adj-problem' : undefined}
+        />
       }
     >
-      <div className="space-y-4 px-6 py-5">
+      <div className="space-y-4">
         <Select
           id="adj-person"
           label="Person"
+          required
           selectSize="md"
           value={form.userId}
-          options={[{ value: '', label: '— pick —' }, ...crew.map((c) => ({ value: c.userId, label: c.name }))]}
+          placeholder="Pick a person"
+          options={crew.map((c) => ({ value: c.userId, label: c.name }))}
           onChange={(e) => patch({ userId: e.target.value })}
         />
-        <div>
-          <label htmlFor="adj-amount" className="label-th">Amount (SGD, signed)</label>
-          <input
-            id="adj-amount"
-            type="number"
-            step={0.01}
-            inputMode="decimal"
-            placeholder="e.g. -30.00"
-            value={form.amount}
-            onChange={(e) => patch({ amount: e.target.value })}
-            className={`${INPUT} tabular-nums`}
-          />
-        </div>
-        <div>
-          <label htmlFor="adj-reason" className="label-th">Reason</label>
-          <textarea
-            id="adj-reason"
-            rows={3}
-            maxLength={300}
-            placeholder="e.g. August payout under-counted 1 Sat duty"
-            value={form.reason}
-            onChange={(e) => patch({ reason: e.target.value })}
-            className={`${INPUT} h-auto py-2`}
-          />
-        </div>
+        <Input
+          id="adj-amount"
+          label="Amount"
+          unit="SGD"
+          required
+          type="number"
+          step={0.01}
+          inputMode="decimal"
+          placeholder="e.g. -30.00"
+          value={form.amount}
+          onChange={(e) => patch({ amount: e.target.value })}
+          className="tabular-nums"
+        />
+        <Textarea
+          id="adj-reason"
+          label="Reason"
+          required
+          rows={3}
+          maxLength={300}
+          placeholder="e.g. August payout under-counted 1 Sat duty"
+          value={form.reason}
+          onChange={(e) => patch({ reason: e.target.value })}
+        />
       </div>
-    </Dialog>
+    </Modal>
   );
 }

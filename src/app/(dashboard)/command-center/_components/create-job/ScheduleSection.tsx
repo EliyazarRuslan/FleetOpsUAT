@@ -1,46 +1,36 @@
 'use client';
 
-import { SLOT_META } from '../../_lib/constants';
-import { CARD_CLS, INPUT_CLS, LABEL_CLS, REQ_MARK, type FormSectionProps } from './formStyles';
+import Select from '@/components/ui/Select';
+import { DateField } from '@/components/ui/form/DateField';
+import { scheduleSlotOptions } from '../../_lib/createJobForm';
+import { CARD_CLS, type FormSectionProps } from './formStyles';
 
 interface ScheduleSectionProps extends FormSectionProps {
   /** Recovery/Breakdown flow locks the Time Slot to the Breakdown lane. */
-  breakdownFlow: boolean;
+  breakdownFlow?: boolean;
 }
 
-/** Schedule card — above Job Details: date + time slot. */
-export default function ScheduleSection({ form, set, breakdownFlow }: ScheduleSectionProps) {
+/** Schedule card — second on Add and Edit job: date + time slot. */
+export default function ScheduleSection({ form, set, breakdownFlow = false, mode = 'create', idPrefix = 'cj' }: ScheduleSectionProps) {
+  // Edit keeps the job's current lane listed, even a legacy one.
+  const slots = scheduleSlotOptions({ breakdownFlow, current: mode === 'edit' ? form.timeSlot : undefined });
   return (
-    <section className={CARD_CLS} aria-labelledby="sec-schedule">
-      <p className="crm-caption">Section</p>
-      <h3 id="sec-schedule" className="crm-heading mt-1">Schedule</h3>
+    <section className={CARD_CLS} aria-labelledby={`${idPrefix}-sec-schedule`}>
+      <h3 id={`${idPrefix}-sec-schedule`} className="crm-heading">Schedule</h3>
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-date">Date {REQ_MARK}</label>
-          <input
-            id="cj-date"
-            type="date"
-            value={form.date || ''}
-            onChange={(e) => set('date', e.target.value)}
-            className={INPUT_CLS}
+        <DateField id={`${idPrefix}-date`} label="Date" required value={form.date || ''} onChange={(v) => set('date', v)} />
+        {/* Breakdown flow: one lane only, so no picker — the form keeps timeSlot = BREAKDOWN. */}
+        {!breakdownFlow && (
+          <Select
+            id={`${idPrefix}-timeSlot`}
+            label="Time slot"
             required
-            aria-required="true"
-          />
-        </div>
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-timeSlot">Time Slot {REQ_MARK}</label>
-          <select
-            id="cj-timeSlot"
             value={form.timeSlot}
             onChange={(e) => set('timeSlot', e.target.value)}
-            className={INPUT_CLS}
-            required
-            aria-required="true"
-          >
-            {(breakdownFlow ? SLOT_META.filter((s) => s.key === 'BREAKDOWN') : SLOT_META)
-              .map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-          </select>
-        </div>
+            options={slots}
+            placeholder="Select time slot"
+          />
+        )}
       </div>
     </section>
   );

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { rolesOf } from '@/types/auth';
+import { isServiceAccount } from '@/server/people/serviceAccounts';
 
 /**
  * Quotation approver pool (Settings → Approvals).
@@ -14,6 +16,11 @@ import { getPool, getReadPool, sql } from '@/lib/db';
  *   assigned_approver set → only that user (or super_admin);
  *   else pool non-empty   → any pool member (or super_admin);
  *   else                  → legacy role check.
+ *
+ * Service / test logins are left out of the picker list. Settings → Approvals
+ * passes ?includeService=1 (honoured for super_admin only) so admins can still
+ * see and remove one that is already in the pool; each row carries
+ * `isServiceAccount` for that view.
  */
 
 export async function GET(request: NextRequest) {
@@ -31,12 +38,17 @@ export async function GET(request: NextRequest) {
       WHERE u.status = 'active'
       ORDER BY name ASC
     `);
-    const data = result.recordset.map((r) => ({
-      id: r.id,
-      userId: r.user_id,
-      name: r.name,
-      email: r.email,
-    }));
+    const includeService = request.nextUrl.searchParams.get('includeService') === '1'
+      && rolesOf(user).includes('super_admin');
+    const data = result.recordset
+      .map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        name: r.name,
+        email: r.email,
+        isServiceAccount: isServiceAccount({ email: r.email, name: r.name }),
+      }))
+      .filter((r) => includeService || !r.isServiceAccount);
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error('[quotation-approvers GET]', error);
@@ -57,6 +69,19 @@ export async function POST(request: NextRequest) {
     }
 
     const pool = await getPool();
+    // Service / test logins are never people — the picker hides them, and the
+    // API refuses them so a crafted request can't route quotations to one.
+    const person = await pool.request()
+      .input('uid', sql.Int, parsed.data.userId)
+      .query<{ email: string; full_name: string | null }>('SELECT email, full_name FROM users WHERE id = @uid');
+    const target = person.recordset[0];
+    if (!target) {
+      return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 });
+    }
+    if (isServiceAccount({ email: target.email, name: target.full_name })) {
+      return NextResponse.json({ success: false, error: 'Service and test accounts cannot be approvers' }, { status: 400 });
+    }
+
     const exists = await pool.request()
       .input('uid', sql.Int, parsed.data.userId)
       .query('SELECT 1 FROM fc_quotation_approvers WHERE user_id = @uid');

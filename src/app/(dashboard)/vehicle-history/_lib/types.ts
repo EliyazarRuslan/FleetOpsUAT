@@ -30,6 +30,14 @@ export interface VehicleTimelineEvent {
   link?: string;
   photos?: string[];
   meta?: Record<string, string>;
+  /** Edit events: each changed field, before → after (null = blank). */
+  changes?: VehicleFieldChange[];
+}
+
+export interface VehicleFieldChange {
+  field: string;
+  from: string | null;
+  to: string | null;
 }
 
 export interface VehicleIdentity {

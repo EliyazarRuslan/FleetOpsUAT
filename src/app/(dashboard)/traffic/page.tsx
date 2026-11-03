@@ -5,6 +5,7 @@ import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useJobUpdate } from '@/hooks/useJobMutation';
 import { todaySg } from '@/lib/sgTime';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import DriverBoard from './_components/DriverBoard';
@@ -16,7 +17,7 @@ import type { TrafficData } from './_components/types';
 const TrafficLiveMap = dynamic(() => import('@/components/traffic/TrafficLiveMap'), {
   ssr: false,
   loading: () => (
-    <div className="card flex h-[520px] items-center justify-center">
+    <div className="card flex h-[566px] items-center justify-center">
       <p className="text-sm text-neutral-400">Loading live traffic map…</p>
     </div>
   ),
@@ -25,7 +26,7 @@ const TrafficLiveMap = dynamic(() => import('@/components/traffic/TrafficLiveMap
 type TrafficResponse = { success: boolean; data: TrafficData };
 
 function boardDescription(traffic: TrafficData | undefined, isError: boolean): string {
-  if (traffic) return `${traffic.summary.totalDrivers} drivers • ${traffic.summary.totalJobs} jobs`;
+  if (traffic) return `${traffic.summary.totalDrivers} drivers · ${traffic.summary.totalJobs} jobs`;
   return isError ? 'Couldn’t load board' : 'Loading…';
 }
 
@@ -64,38 +65,36 @@ export default function TrafficPage() {
   const traffic = data?.data;
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Traffic"
-        title="Driver Assignment Board"
+        title="Traffic"
         description={boardDescription(traffic, isError)}
         actions={
-          <Input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            aria-label="Select date"
-          />
+          <label className="flex items-center gap-2 text-sm text-neutral-600">
+            Date
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
         }
       />
 
-      {/* Summary — render skeletons on first load so the page isn't spinner-dominant */}
       <TrafficSummary summary={traffic?.summary} isPending={isPending} />
 
-      {/* Unassigned alert */}
-      {traffic && <UnassignedAlert unassigned={traffic.unassigned} />}
-
-      {/* Driver cards */}
-      <DriverBoard
-        traffic={traffic}
-        isPending={isPending}
-        isError={isError}
-        error={error}
-        onRetry={() => refetch()}
-        onStatusChange={(jobId, status) => updateJob.mutate({ jobId, payload: { status } })}
-      />
-      {/* Operational queue first; the live map remains available below it. */}
-      <TrafficLiveMap />
-    </div>
+      {/* Map first; driver assignments sit beside it on wide screens and below it otherwise. */}
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <TrafficLiveMap />
+        <section aria-labelledby="driver-assignments-heading" className="min-w-0 space-y-3">
+          <h2 id="driver-assignments-heading" className="section-title">Driver assignments</h2>
+          {traffic && <UnassignedAlert unassigned={traffic.unassigned} />}
+          <DriverBoard
+            traffic={traffic}
+            isPending={isPending}
+            isError={isError}
+            error={error}
+            onRetry={() => refetch()}
+            onStatusChange={(jobId, status) => updateJob.mutate({ jobId, payload: { status } })}
+          />
+        </section>
+      </div>
+    </Page>
   );
 }

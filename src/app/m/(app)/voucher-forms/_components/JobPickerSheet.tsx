@@ -63,12 +63,12 @@ export default function JobPickerSheet({
         // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- dismissible bottom sheet matching BottomNav's More menu; the repo intentionally avoids native <dialog> (see components/ui/Dialog.tsx)
         role="dialog"
         aria-label="Select a job for this voucher"
-        className="animate-slide-up absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--color-warm-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
+        className="animate-slide-up motion-reduce:animate-none absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--color-warm-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
       >
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-neutral-300" />
 
         <div className="px-5 pt-3 pb-2">
-          <p className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+          <p className="text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
             {template.shortTitle}
           </p>
           <h2 className="mt-1 text-base font-semibold text-[var(--color-charcoal)]">
@@ -83,27 +83,6 @@ export default function JobPickerSheet({
         )}
 
         <ul className="space-y-2 px-4 pb-4">
-          <li>
-            <button
-              type="button"
-              onClick={() => onPick(null)}
-              disabled={busy}
-              className="interactive flex min-h-[56px] w-full items-center gap-3 rounded-lg border border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 text-left disabled:opacity-50"
-            >
-              <svg className="size-5 shrink-0 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              <span>
-                <span className="block text-sm font-medium text-[var(--color-charcoal)]">
-                  No job — fill manually
-                </span>
-                <span className="block text-xs text-neutral-500">
-                  Only date, time and your name are pre-filled
-                </span>
-              </span>
-            </button>
-          </li>
-
           {isLoading ? (
             <li className="flex justify-center py-8">
               <Spinner size="lg" />
@@ -126,10 +105,10 @@ export default function JobPickerSheet({
                   className="interactive card flex min-h-[56px] w-full items-center gap-3 p-4 text-left hover:border-[var(--color-primary)] disabled:opacity-50"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-[var(--color-charcoal)]">
+                    <span className="block break-words text-mobile-body font-semibold text-[var(--color-charcoal)]">
                       {card.vehicleNumber ?? card.detailNo ?? card.jobRef ?? card.id}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-neutral-500">
+                    <span className="mt-0.5 block break-words text-mobile-support text-neutral-600">
                       {[card.company, card.assignedDetailNo ?? card.detailNo ?? card.jobRef]
                         .filter(Boolean)
                         .join(' · ') || '—'}
@@ -142,6 +121,26 @@ export default function JobPickerSheet({
               </li>
             ))
           )}
+          <li>
+            <button
+              type="button"
+              onClick={() => onPick(null)}
+              disabled={busy}
+              className="interactive flex min-h-[56px] w-full items-center gap-3 rounded-lg border border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 text-left disabled:opacity-50"
+            >
+              <svg className="size-5 shrink-0 text-neutral-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>
+                <span className="block text-mobile-body font-medium text-[var(--color-charcoal)]">
+                  No job — fill manually
+                </span>
+                <span className="block text-mobile-support text-neutral-600">
+                  Only date, time and your name are pre-filled
+                </span>
+              </span>
+            </button>
+          </li>
         </ul>
       </div>
     </div>

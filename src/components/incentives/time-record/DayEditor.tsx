@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
+import { fmtDate } from '@/lib/format/date';
 import {
   putAdjustment,
   type ApiResponse,
@@ -88,15 +89,15 @@ export default function DayEditor({
   });
 
   const field = 'w-full rounded border border-[var(--color-warm-border)] bg-white px-2 py-1.5 text-sm';
-  const label = 'mb-1 block text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
+  const label = 'mb-1 block text-xs font-medium text-neutral-600';
   const showLegacy = day.incentiveDeduction > 0 || deduction.trim() !== '';
 
   return (
     <tr>
       <td colSpan={colSpan} className="border-b border-[var(--color-warm-border)] bg-[var(--color-cream)]/70 px-4 py-3">
         <div className="mb-3">
-          <p className="mb-1 text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">
-            Day receipt · {day.date}
+          <p className="mb-1 text-xs font-medium text-neutral-600">
+            Day receipt · {fmtDate(day.date)}
           </p>
           <ReceiptStatus query={receiptQuery} receipt={receipt} />
           {receipt && receipt.lines.length > 0 && (
@@ -107,14 +108,14 @@ export default function DayEditor({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <label className="col-span-2 block text-xs">
             <span className={label}>Remarks (shift / off)</span>
-            <input type="text" maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} className={field} placeholder="A SHIFT - NANI / OFF" disabled={!canEdit} />
+            <input type="text" maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} className={field} placeholder="e.g. A shift – Nani / Off" disabled={!canEdit} />
           </label>
           <label className="block text-xs">
-            <span className={label}>Time In override</span>
+            <span className={label}>Time in override</span>
             <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={field} disabled={!canEdit} />
           </label>
           <label className="block text-xs">
-            <span className={label}>Time Out override</span>
+            <span className={label}>Time out override</span>
             <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={field} disabled={!canEdit} />
           </label>
           {showLegacy && (
@@ -130,7 +131,7 @@ export default function DayEditor({
           )}
         </div>
         <div className="mt-3 flex items-center justify-between gap-3">
-          <p className="text-2xs text-neutral-500">
+          <p className="text-xs text-neutral-500">
             {showLegacy
               ? 'Clear the legacy whole-day deduction once it has been re-keyed against a line above.'
               : 'Deduct from a specific line in the receipt — deductions follow the line into the totals and the Excel statement.'}
@@ -139,7 +140,7 @@ export default function DayEditor({
             <Button variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
             {canEdit && (
               <Button size="sm" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-                {mutation.isPending ? 'Saving…' : 'Save Day'}
+                {mutation.isPending ? 'Saving…' : 'Save day'}
               </Button>
             )}
           </span>

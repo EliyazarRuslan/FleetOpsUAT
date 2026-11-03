@@ -1,9 +1,13 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
+import SaveBar from '@/components/ui/SaveBar';
 import { fmtSgDateTime } from '@/lib/sgTime';
+import { stageFlag, withoutKeys, type StagedFlags } from '../_lib/staging';
+import { useSettingsUnsavedGuard } from '../_lib/settingsNavigation';
 
 interface RuleField {
   key: string;
@@ -62,6 +66,8 @@ function RequiredToggle({ checked, disabled, label, onChange }: { checked: boole
 
 function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: RuleField; onToggle: (formKey: string, fieldKey: string, required: boolean) => void; busy: boolean }) {
   const changed = field.required !== field.defaultRequired;
+  // Settings is super_admin only, so web users are readable here.
+  const people = usePeopleDirectory({ includeWebUsers: true });
   return (
     <li className="flex items-center gap-4 border-t border-[var(--color-warm-border)] py-3 first:border-t-0">
       <div className="min-w-0 flex-1">
@@ -79,7 +85,7 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
         <p className="text-xs text-neutral-500">
           {field.hint ?? (field.required ? 'Must be filled before submit' : 'Optional')}
           {field.updatedBy && field.updatedAt && (
-            <span className="text-neutral-400"> · set by {field.updatedBy}, {fmtSgDateTime(field.updatedAt)}</span>
+            <span className="text-neutral-400"> · set by {people.name(field.updatedBy)}, {fmtSgDateTime(field.updatedAt)}</span>
           )}
         </p>
       </div>
@@ -96,50 +102,85 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
   );
 }
 
+const RULES_KEY = ['settings-form-rules'];
+const ruleKey = (formKey: string, fieldKey: string) => `${formKey}::${fieldKey}`;
+
+/** Saved rules with staged toggles laid over them (new objects only). */
+function overlayRules(forms: RuleForm[], staged: StagedFlags): RuleForm[] {
+  return forms.map((form) => ({
+    ...form,
+    fields: form.fields.map((f) => {
+      const next = staged[ruleKey(form.key, f.key)];
+      return next === undefined ? f : { ...f, required: next };
+    }),
+  }));
+}
+
+async function putRule(key: string, required: boolean): Promise<void> {
+  const [formKey, fieldKey] = key.split('::');
+  const res = await fetch('/api/settings/form-rules', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ formKey, fieldKey, required }),
+  });
+  await readEnvelope(res, 'Failed to save');
+}
+
+/** Staged toggles for the Required Fields screen: held locally until save(). */
+function useStagedRules(saved: RuleForm[] | undefined) {
+  const queryClient = useQueryClient();
+  const [staged, setStaged] = useState<StagedFlags>({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const toggle = (formKey: string, fieldKey: string, required: boolean) => {
+    const savedValue = saved?.find((f) => f.key === formKey)?.fields.find((x) => x.key === fieldKey)?.required;
+    setStaged((prev) => stageFlag(prev, ruleKey(formKey, fieldKey), required, savedValue));
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const entries = Object.entries(staged);
+      const results = await Promise.allSettled(entries.map(([key, required]) => putRule(key, required)));
+      const ok = entries.flatMap(([key], i) => (results[i].status === 'fulfilled' ? [key] : []));
+      const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      await queryClient.invalidateQueries({ queryKey: RULES_KEY });
+      setStaged((prev) => withoutKeys(prev, ok));
+      setError(failed ? (failed.reason instanceof Error ? failed.reason.message : 'Failed to save') : '');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const discard = () => {
+    setStaged({});
+    setError('');
+  };
+
+  return { forms: saved ? overlayRules(saved, staged) : undefined, count: Object.keys(staged).length, saving, error, toggle, save, discard };
+}
+
 /**
  * Settings → Required Fields. Admin decides which form fields are mandatory
- * on the mobile forms (and the web surfaces that mirror them). Saves on
- * toggle; the phone picks it up on its next rules fetch.
+ * on the mobile forms (and the web surfaces that mirror them). Toggles are
+ * staged until Save; the phone picks them up on its next rules fetch.
  */
 export default function RequiredFieldsSection() {
-  const queryClient = useQueryClient();
-  const [error, setError] = useState('');
-  const { data, isLoading, isError } = useQuery({ queryKey: ['settings-form-rules'], queryFn: fetchRules });
-
-  const save = useMutation({
-    mutationFn: async (v: { formKey: string; fieldKey: string; required: boolean }) => {
-      const res = await fetch('/api/settings/form-rules', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
-      await readEnvelope(res, 'Failed to save');
-      return v;
-    },
-    onMutate: async (v) => {
-      // Optimistic flip so the switch answers the tap at once.
-      await queryClient.cancelQueries({ queryKey: ['settings-form-rules'] });
-      const previous = queryClient.getQueryData<RuleForm[]>(['settings-form-rules']);
-      queryClient.setQueryData<RuleForm[]>(['settings-form-rules'], (old) =>
-        old?.map((f) => (f.key === v.formKey ? { ...f, fields: f.fields.map((x) => (x.key === v.fieldKey ? { ...x, required: v.required } : x)) } : f)),
-      );
-      setError('');
-      return { previous };
-    },
-    onError: (err, _v, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(['settings-form-rules'], ctx.previous);
-      setError(err instanceof Error ? err.message : 'Failed to save');
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['settings-form-rules'] }),
-  });
+  const { data, isLoading, isError } = useQuery({ queryKey: RULES_KEY, queryFn: fetchRules });
+  const rules = useStagedRules(data);
+  useSettingsUnsavedGuard(rules.count > 0);
 
   return (
     <SettingsSection
       eyebrow="Forms"
       title="Required Fields"
-      description="Choose which fields must be filled before a form can be submitted. Applies to the mobile forms and the web screens that mirror them; changes reach phones within a minute."
+      description="Choose which fields must be filled before a form can be submitted. Changes are held until you press Save, then reach phones within a minute. Applies to the mobile forms and the web screens that mirror them."
     >
-      {error && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
       {isLoading && <p className="text-sm text-neutral-500">Loading…</p>}
       {isError && <p className="text-sm text-[var(--color-danger)]">Could not load required-field rules.</p>}
       <div className="space-y-5">
-        {(data ?? []).map((form) => (
+        {(rules.forms ?? []).map((form) => (
           <section key={form.key} aria-labelledby={`rules-${form.key}`} className="rounded-xl border border-[var(--color-warm-border)] bg-white">
             <header className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3">
               <h3 id={`rules-${form.key}`} className="text-sm font-semibold text-charcoal">{form.label}</h3>
@@ -147,12 +188,13 @@ export default function RequiredFieldsSection() {
             </header>
             <ul className="px-4">
               {form.fields.map((field) => (
-                <FieldRow key={field.key} form={form} field={field} busy={save.isPending} onToggle={(formKey, fieldKey, required) => save.mutate({ formKey, fieldKey, required })} />
+                <FieldRow key={field.key} form={form} field={field} busy={rules.saving} onToggle={rules.toggle} />
               ))}
             </ul>
           </section>
         ))}
       </div>
+      <SaveBar mode="staged" count={rules.count} saving={rules.saving} error={rules.error || null} onSave={() => void rules.save()} onDiscard={rules.discard} />
     </SettingsSection>
   );
 }
