@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
-import { CHAT_TOOLS, runChatTool } from '@/server/chatTools';
+import { availableChatTools, runChatTool } from '@/server/chatTools';
 
 const ANTHROPIC_MODEL = 'claude-sonnet-5';
 const OPENAI_MODEL = 'gpt-4o-mini';
@@ -41,7 +41,7 @@ function getOpenAI(): OpenAI {
 }
 
 function openaiTools(): OpenAI.Chat.ChatCompletionTool[] {
-  return CHAT_TOOLS.map((t) => ({
+  return availableChatTools().map((t) => ({
     type: 'function',
     function: {
       name: t.name,
@@ -111,6 +111,8 @@ async function runAnthropicAssistant(args: {
   messages: { role: 'user' | 'assistant'; content: string }[];
 }): Promise<{ reply: string; usage: { input_tokens: number; output_tokens: number } }> {
   const client = getAnthropic();
+  // Re-read per request so the FLEETOPS_ASSISTANT_SQL_TOOL kill switch applies.
+  const tools = availableChatTools();
   const convo: Anthropic.MessageParam[] = args.messages.map((m) => ({
     role: m.role,
     content: m.content,
@@ -120,7 +122,7 @@ async function runAnthropicAssistant(args: {
     model: ANTHROPIC_MODEL,
     max_tokens: 1024,
     system: args.system,
-    tools: CHAT_TOOLS,
+    tools,
     messages: convo,
   });
   let totalIn = response.usage.input_tokens;
@@ -144,7 +146,7 @@ async function runAnthropicAssistant(args: {
       model: ANTHROPIC_MODEL,
       max_tokens: 1024,
       system: args.system,
-      tools: CHAT_TOOLS,
+      tools,
       messages: convo,
     });
     totalIn += response.usage.input_tokens;
