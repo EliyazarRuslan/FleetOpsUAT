@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fmtDate, parseDateParts } from './date';
 import { isoFromParts, parseSheetDate, toIsoDateDayFirst, toUtcDateDayFirst } from './sheetDate';
 
 /*
@@ -103,6 +104,23 @@ describe('helpers', () => {
   it('gives UTC midnight for Prisma @db.Date', () => {
     expect(toUtcDateDayFirst('03/04/2026')?.toISOString()).toBe('2026-04-03T00:00:00.000Z');
     expect(toUtcDateDayFirst('nope')).toBeNull();
+  });
+});
+
+describe('built on parseDateParts', () => {
+  it.each(['2024-03-13', '2024-03-12T16:00:00.000Z', '2024-03-13 10:15', '13-Mar-24', '2 Sept 2026', 'Mar 13, 2024'])(
+    'agrees with the display parser on %j',
+    (input) => {
+      expect(parseSheetDate(input)).toEqual(parseDateParts(input));
+    },
+  );
+  it('reads numeric D/M/YYYY day-first only here; display stays strict', () => {
+    expect(iso('03/04/2026')).toBe('2026-04-03');
+    expect(parseDateParts('03/04/2026')).toBeNull();
+    expect(fmtDate('03/04/2026')).toBe('03/04/2026');
+  });
+  it('never passes a number to parseDateParts (epoch millis)', () => {
+    expect(parseSheetDate(45364)).toBeNull();
   });
 });
 
