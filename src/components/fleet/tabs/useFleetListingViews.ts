@@ -61,6 +61,7 @@ export function useFleetListingViews(url: TableUrl, visible: readonly FleetColum
   const resolved = new Map<string, ResolvedColumn>(
     views.columns.flatMap((c) => (prodKey.has(c.key) ? [[prodKey.get(c.key)!, c] as const] : [])),
   );
+  // Visibility alone stays adaptive: hiding a column just drops it from the DataTable (unlike the slot tables' nth-child Essential rules).
   const fixed = Boolean(views.activeView) || views.dirtyReasons.some((r) => r === 'widths' || r === 'order');
 
   const order = <T,>(columns: DataColumn<T>[]): DataColumn<T>[] => {
