@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.89.0",
-    "@azure/identity": "^4.6.0",
+    "@azure/identity": "^4.14.1",
     "@prisma/adapter-mssql": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "@tanstack/query-async-storage-persister": "^5.101.0",
@@ -44,9 +44,9 @@
     "leaflet": "^1.9.4",
     "leaflet.heat": "^0.2.0",
     "mssql": "^12.2.1",
-    "next": "^16.2.6",
+    "next": "^16.4.1",
     "node-cron": "^4.2.1",
-    "nodemailer": "^10.0.14",
+    "nodemailer": "^10.1.4",
     "openai": "^6.34.0",
     "pdf-lib": "^1.17.1",
     "prisma": "^7.10.0",
@@ -59,7 +59,7 @@
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
     "tailwind-merge": "^3.5.0",
-    "zod": "^4.3.6"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
@@ -71,7 +71,7 @@
     "@types/react-dom": "^19",
     "@vitest/ui": "^4.1.4",
     "eslint": "^9",
-    "eslint-config-next": "16.2.3",
+    "eslint-config-next": "16.4.1",
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^29.0.2",
     "jszip": "^3.10.1",
