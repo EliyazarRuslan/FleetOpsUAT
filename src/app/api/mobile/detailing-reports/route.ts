@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { toIsoDateDayFirst } from '@/lib/format/sheetDate';
 import { laneRankMoveSetIfKnown } from '@/server/detailing/laneOrder';
 import { warnBlankRequired } from '@/server/formRules/warn';
 import {
@@ -332,25 +333,15 @@ async function insertMobileClaim(args: {
 }
 
 /**
- * Accept ISO "YYYY-MM-DD", full ISO datetime, or "DD/MM/YYYY" (Singapore form
- * widget default). Returns null for anything that doesn't yield a valid Date so
- * mssql doesn't see a malformed string and throw SQL 241.
+ * The report's calendar date as 'yyyy-MM-dd': ISO "YYYY-MM-DD", an ISO
+ * datetime (its Singapore date), "13 Mar 2026", or "DD/MM/YYYY" (Singapore
+ * form widget default) — always DAY-first, never read month-first. Null for
+ * anything that isn't a real date so mssql never sees a malformed value
+ * (SQL 241). Returned as a string, not a Date: the report is stored via
+ * JSON, where a local-midnight Date would serialize to the previous UTC day.
  */
-function parseSafeDate(raw: string | null | undefined): Date | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  // ISO short / ISO full
-  const isoTry = new Date(trimmed);
-  if (!isNaN(isoTry.getTime())) return isoTry;
-  // DD/MM/YYYY → reconstruct
-  const m = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) {
-    const [, dd, mm, yyyy] = m;
-    const d = new Date(`${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`);
-    if (!isNaN(d.getTime())) return d;
-  }
-  return null;
+function parseSafeDate(raw: string | null | undefined): string | null {
+  return toIsoDateDayFirst(raw);
 }
 
 export async function POST(request: NextRequest) {
