@@ -19,7 +19,7 @@ function CaseLink({ caseId }: { caseId: string | null }) {
       href={holdCaseHref(caseId)}
       target="_blank"
       rel="noopener noreferrer"
-      className="interactive inline-block rounded text-sm font-semibold text-charcoal underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+      className="interactive inline-block rounded text-sm font-semibold text-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       Open the accident case
     </a>
@@ -43,7 +43,7 @@ function BlockedNotice({ state }: { state: HoldDialogState }) {
         <div className="flex gap-4">
           <div className="mt-0.5 shrink-0 text-[var(--status-danger-fg)]">{BlockedIcon}</div>
           <div className="min-w-0">
-            <h3 id={titleId} className="text-base font-semibold text-neutral-900">Vehicle on accident hold</h3>
+            <h3 id={titleId} className="text-base font-semibold text-ink">Vehicle on accident hold</h3>
             <p className="mt-1.5 text-sm leading-relaxed text-neutral-600">
               {holdHeadline(conflict.hold)} It cannot be booked out until {ref} is repaired and cleared.
             </p>

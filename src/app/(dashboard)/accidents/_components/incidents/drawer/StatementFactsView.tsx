@@ -15,7 +15,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="min-w-0">
       <dt className="label-th">{label}</dt>
-      <dd className="mt-0.5 text-sm text-charcoal">{children}</dd>
+      <dd className="mt-0.5 text-sm text-ink">{children}</dd>
     </div>
   );
 }
@@ -24,11 +24,11 @@ function PersonRow({ person, onReveal }: { person: StatementPerson; onReveal?: (
   return (
     <li className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
       <span className="text-xs text-neutral-500">{groupName(person.group)}</span>
-      <span className="font-medium text-charcoal">{person.name}</span>
+      <span className="font-medium text-ink">{person.name}</span>
       {person.detail && <span className="text-neutral-600">{person.detail}</span>}
       {person.nricMasked && <span className="font-mono text-xs text-neutral-600">{person.nricMasked}</span>}
       {onReveal && person.target && (
-        <button type="button" onClick={() => onReveal(person)} className={`interactive rounded text-xs font-medium text-charcoal underline underline-offset-2 ${FOCUS}`} aria-label={`Reveal NRIC of ${groupName(person.group).toLowerCase()} ${person.name}`}>
+        <button type="button" onClick={() => onReveal(person)} className={`interactive rounded text-xs font-medium text-ink underline underline-offset-2 ${FOCUS}`} aria-label={`Reveal NRIC of ${groupName(person.group).toLowerCase()} ${person.name}`}>
           Reveal NRIC
         </button>
       )}

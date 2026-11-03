@@ -13,7 +13,7 @@ export default function RepairTab({ detail, canDo, refresh }: IncidentTabProps) 
     { key: 'daysInWs', label: 'Days in workshop', value: r.daysInWs == null ? '' : String(r.daysInWs) },
     ...(r.workshopJobId ? [{
       key: 'jobLink', label: 'Workshop board',
-      value: <Link href={`/workshop?q=${encodeURIComponent(detail.case.vehicleNo)}`} className="interactive rounded font-semibold text-charcoal underline underline-offset-2">Open on the workshop board</Link>,
+      value: <Link href={`/workshop?q=${encodeURIComponent(detail.case.vehicleNo)}`} className="interactive rounded font-semibold text-ink underline underline-offset-2">Open on the workshop board</Link>,
     }] : []),
   ];
   return (

@@ -15,7 +15,7 @@ interface StatementActionBarProps {
   onVoid: () => void;
 }
 
-const LINK = 'interactive inline-flex h-8 items-center rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
+const LINK = 'interactive inline-flex h-8 items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2';
 
 /** The statement's actions; each shows only when the statement state and role allow it. */
 export default function StatementActionBar({ caseId, reportId, actions, makingPdf, onMakePdf, onEmail, onVoid }: StatementActionBarProps) {
@@ -30,7 +30,7 @@ export default function StatementActionBar({ caseId, reportId, actions, makingPd
       {actions.makePdf && <Button variant="command" size="sm" loading={makingPdf} onClick={onMakePdf}>Make PDF</Button>}
       {actions.continueDraft && <Link href={statementEditorHref(caseId, reportId)} className={LINK}>Continue in office</Link>}
       {actions.email && <Button variant="command" size="sm" onClick={onEmail}>Email</Button>}
-      {actions.void && <Button variant="ghost" size="sm" onClick={onVoid} className="text-[var(--color-danger)]">Void</Button>}
+      {actions.void && <Button variant="ghost" size="sm" onClick={onVoid} className="text-[var(--status-danger-fg)]">Void</Button>}
     </div>
   );
 }

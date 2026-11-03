@@ -35,7 +35,7 @@ export default function CheckDetailBody({ detail, onOpenCheck }: CheckDetailBody
       </Section>
       <Section title="Readings">
         <ReadingsPanel detail={detail} onOpenCheck={onOpenCheck} />
-        {condition.remarks && <p className="text-sm text-neutral-600"><span className="font-medium text-charcoal">Remarks: </span>{condition.remarks}</p>}
+        {condition.remarks && <p className="text-sm text-neutral-600"><span className="font-medium text-ink">Remarks: </span>{condition.remarks}</p>}
       </Section>
       <Section title="Photos" aside={<span className="text-xs tabular-nums text-neutral-500">{detail.photos.length}</span>}>
         <PhotoGrid photos={detail.photos} numbers={numbers} />
@@ -52,7 +52,7 @@ export default function CheckDetailBody({ detail, onOpenCheck }: CheckDetailBody
           <Signatures signatures={voucher.signatures} />
           <p className="text-sm text-neutral-600">
             {voucher.sentAt
-              ? <>Sent to <span className="font-medium text-charcoal">{voucher.sentTo ?? 'customer'}</span> at {fmtSgDateTime(voucher.sentAt)}</>
+              ? <>Sent to <span className="font-medium text-ink">{voucher.sentTo ?? 'customer'}</span> at {fmtSgDateTime(voucher.sentAt)}</>
               : 'Customer copy not emailed.'}
           </p>
         </Section>

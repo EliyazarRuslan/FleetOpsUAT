@@ -37,7 +37,7 @@ export default function AttachmentsTab({ detail, caseId, canDo, refresh }: Incid
           ? 'Photos for damage; a photo or PDF for documents. Files from a statement can only be changed on that statement.'
           : 'Your role can view attachments but not add or remove them.'}
       </p>
-      {write.error && !removing && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
+      {write.error && !removing && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{write.error}</p>}
       {slots.map((slot) => (
         <AttachmentSlotCard key={slot.kind} slot={slot} actions={actions && { ...actions, upload: actions.upload(slot.kind) }} />
       ))}
@@ -51,7 +51,7 @@ export default function AttachmentsTab({ detail, caseId, canDo, refresh }: Incid
         variant="danger"
         loading={removing !== null && write.busy === `remove:${removing.attachment.id}`}
       >
-        {write.error && removing && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
+        {write.error && removing && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{write.error}</p>}
       </ConfirmDialog>
     </div>
   );

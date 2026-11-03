@@ -24,7 +24,7 @@ export function MarksTable({ marks, numbers }: { marks: readonly CheckMark[]; nu
         <tbody>
           {marks.map((m) => (
             <tr key={m.id} className="border-t border-[var(--color-warm-border)]">
-              <td className={cn(TD, 'tabular-nums font-semibold text-charcoal')}>{numbers.get(m.id)}</td>
+              <td className={cn(TD, 'tabular-nums font-semibold text-ink')}>{numbers.get(m.id)}</td>
               <td className={cn(TD, 'text-neutral-600')}>{VIEW_LABEL[m.view]}{m.zone ? ` · ${m.zone}` : ''}</td>
               <td className={TD}>{DAMAGE_LABEL[m.damageType] ?? m.damageType}</td>
               <td className={TD}>
@@ -85,7 +85,7 @@ function Reading({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs text-neutral-500">{label}</dt>
-      <dd className="text-sm font-medium tabular-nums text-charcoal">{value}</dd>
+      <dd className="text-sm font-medium tabular-nums text-ink">{value}</dd>
     </div>
   );
 }
@@ -118,7 +118,7 @@ export function Signatures({ signatures }: { signatures: readonly CheckSignature
     <ul className="flex flex-col gap-1">
       {signatures.map((s) => (
         <li key={s.slotKey} className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium text-charcoal">{s.name || 'Signed'}</span>
+          <span className="font-medium text-ink">{s.name || 'Signed'}</span>
           <span className="text-xs tabular-nums text-neutral-500">{fmtSgDateTime(s.signedAt) || '—'}</span>
         </li>
       ))}

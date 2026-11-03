@@ -90,7 +90,7 @@ function RejectForm({ busy, rejecting, onCancel, onReject }: RejectFormProps) {
           onBlur={() => setTouched(true)}
           aria-invalid={reasonError ? true : undefined}
           aria-describedby={reasonError ? `${reasonId}-err` : undefined}
-          className="mt-1 block w-full rounded-[var(--radius-md)] border border-[var(--color-warm-border)] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-charcoal aria-[invalid=true]:border-[var(--color-danger)]"
+          className="mt-1 block w-full rounded-[var(--radius-md)] border border-[var(--color-warm-border)] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ink aria-[invalid=true]:border-[var(--color-danger)]"
           placeholder="What should the vendor change?"
         />
         {reasonError && <p id={`${reasonId}-err`} className="mt-1 text-xs text-[var(--status-danger-fg)]">{reasonError}</p>}

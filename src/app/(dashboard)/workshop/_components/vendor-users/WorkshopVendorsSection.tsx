@@ -61,7 +61,7 @@ export default function WorkshopVendorsSection() {
                 ) : (
                   vendors.map((v) => (
                     <tr key={v.id} className="hover:bg-neutral-50/50">
-                      <td className="px-4 py-2.5 font-medium text-charcoal">{v.name}</td>
+                      <td className="px-4 py-2.5 font-medium text-ink">{v.name}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.contactPerson || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.phone || '—'}</td>
                       <td className="px-4 py-2.5 text-right">

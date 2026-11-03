@@ -3,6 +3,7 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { PIN_TONE_CLASS, type PinTone } from './markModel';
+import { CspButton } from '@/components/security/Csp';
 
 /** A press must travel this far before it becomes a drag — taps stay taps. */
 export const DRAG_THRESHOLD_PX = 6;
@@ -78,7 +79,7 @@ export default function MarkPin(props: MarkPinProps) {
   };
 
   return (
-    <button
+    <CspButton
       type="button"
       data-pin={id}
       data-tone={tone}
@@ -122,7 +123,7 @@ export default function MarkPin(props: MarkPinProps) {
         {tone === 'existing' && <PinBadge className="bg-[var(--color-neutral-600)]" path="M4.5 12.75l6 6 9-13.5" />}
         {needsPhoto && <PinBadge className="bg-[var(--color-charcoal)]" path="M3 8.25h3l1.5-2.25h9L18 8.25h3V19.5H3zM12 16.5a3 3 0 100-6 3 3 0 000 6z" />}
       </span>
-    </button>
+    </CspButton>
   );
 }
 
