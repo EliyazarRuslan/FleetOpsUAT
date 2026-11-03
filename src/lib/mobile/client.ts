@@ -49,10 +49,19 @@ export function clearMobileToken(): void {
 /** Thrown on a non-2xx / `success:false` API response. */
 export class MobileApiError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  /** Machine-readable `code` from the error envelope (e.g. `MILEAGE_BELOW_SERVICE`), when present. */
+  readonly code?: string;
+  /** The parsed JSON error body, when the server sent one — for codes that carry details. */
+  readonly body?: unknown;
+  constructor(message: string, status: number, body?: unknown) {
     super(message);
     this.name = 'MobileApiError';
     this.status = status;
+    if (body != null) {
+      this.body = body;
+      const code = typeof body === 'object' ? (body as { code?: unknown }).code : undefined;
+      if (typeof code === 'string') this.code = code;
+    }
   }
 }
 
@@ -201,7 +210,7 @@ export async function mobileRequest<T>(
         if (isOfflineError(err) || (err instanceof DOMException && err.name === 'AbortError')) throw err;
         errBody = null;
       }
-      throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status);
+      throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status, errBody);
     }
 
     let json: ApiEnvelope<T> | null = null;
