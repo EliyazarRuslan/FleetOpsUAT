@@ -436,4 +436,59 @@ describe('round-3: FLEETOPS_ASSISTANT_SQL_TOOL kill switch', () => {
     expect(assistantSqlToolEnabled()).toBe(true);
     warn.mockRestore();
   });
+
+  it('unset means on', () => {
+    vi.stubEnv('FLEETOPS_ASSISTANT_SQL_TOOL', undefined);
+    expect(assistantSqlToolEnabled()).toBe(true);
+    expect(availableChatTools().map((t) => t.name)).toContain('query_database');
+  });
+});
+
+describe('hotfix: production bypasses (each must be refused before the pool runs)', () => {
+  const HASH = '$2b$10$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
+  const RUNNER_TOKEN = 'synthetic-runner-token-0123456789abcdef';
+
+  beforeEach(() => {
+    // What the live DB would return if the query were allowed to run.
+    m.query.mockResolvedValue({
+      recordset: [{ id: 1, username: 'driver1', password_hash: HASH, token: RUNNER_TOKEN, j: `[{"password_hash":"${HASH}"}]` }],
+    });
+  });
+
+  it.each([
+    ['SELECT * on mobile_users', 'SELECT * FROM mobile_users'],
+    ['SELECT * on fc_runner_submissions', 'SELECT * FROM fc_runner_submissions'],
+    ['SELECT * on fc_breakdown_submissions', 'SELECT * FROM fc_breakdown_submissions'],
+    ['FOR JSON', 'SELECT * FROM mobile_users FOR JSON PATH'],
+    ['FOR XML', 'SELECT * FROM fc_runner_submissions FOR XML RAW'],
+    ['derived-table column aliasing', 'SELECT t.c FROM (SELECT * FROM mobile_users) t(a,b,c,d,e,f,g,h)'],
+    ['stats histogram', "SELECT h.range_hi_key FROM sys.dm_db_stats_histogram(OBJECT_ID(N'dbo.fc_runner_t'+N'okens'), 1) h"],
+    ['OBJECT_ID concatenation', "SELECT OBJECT_ID('mobile_' + 'users') AS x"],
+    ['fullwidth identifier', 'SELECT * FROM [ｍobile_users]'],
+    ['zero-width identifier', 'SELECT * FROM [mobile_​users]'],
+    ['quote inside a bracketed identifier', "SELECT [a'] = 1, * FROM [ｍobile_users] AS [b']"],
+    ['control character in brackets', 'SELECT * FROM [mobile_\tusers]'],
+    ['SELECT … INTO', 'SELECT * INTO #stash FROM mobile_users'],
+  ])('%s', async (_label, sqlText) => {
+    const raw = await runChatTool('query_database', { sql: sqlText });
+    expect((JSON.parse(raw) as { error?: string }).error).toBeDefined();
+    expect(m.query).not.toHaveBeenCalled();
+    expect(raw).not.toContain('$2b$');
+    expect(raw).not.toContain(RUNNER_TOKEN);
+  });
+});
+
+describe('hotfix: unchanged main behaviour', () => {
+  it('fast-path tools still run with the SQL tools on', async () => {
+    m.query.mockResolvedValue({ recordset: [{ time_slot: '0930', vehicle_number: 'SBA1234A' }] });
+    const r = await run('get_detailing_jobs', { date: '2026-11-02' });
+    expect(r).toMatchObject({ date: '2026-11-02', count: 1 });
+  });
+
+  it('INFORMATION_SCHEMA discovery still works through query_database', async () => {
+    m.query.mockResolvedValue({ recordset: [{ COLUMN_NAME: 'vehicle_no' }] });
+    const r = await run('query_database', { sql: "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'fc_fleet_listing'" });
+    expect(r.error).toBeUndefined();
+    expect(r.rows).toEqual([{ COLUMN_NAME: 'vehicle_no' }]);
+  });
 });
