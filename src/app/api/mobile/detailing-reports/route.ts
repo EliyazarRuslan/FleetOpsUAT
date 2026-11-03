@@ -579,7 +579,11 @@ async function submitReport(
     if (startGate.isRecoveryLane && data.currentMileage != null) {
       const kmError = await recoveryMileageError(pool, data.detailingJobId, data.currentMileage);
       if (kmError) {
-        return NextResponse.json({ success: false, error: kmError, code: 'MILEAGE_BELOW_SERVICE' }, { status: 400 });
+        // Reading + floor echoed so a queued (offline) replay can tell the CCR both.
+        return NextResponse.json(
+          { success: false, error: kmError.error, code: 'MILEAGE_BELOW_SERVICE', floorKm: kmError.floorKm, currentMileage: data.currentMileage },
+          { status: 400 },
+        );
       }
       recoveryKm = data.currentMileage;
     }

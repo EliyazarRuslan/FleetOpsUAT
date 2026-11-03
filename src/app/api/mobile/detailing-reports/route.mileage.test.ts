@@ -133,10 +133,10 @@ beforeEach(() => {
 
 describe('POST /api/mobile/detailing-reports — recovery-lane Current Mileage', () => {
   it('400 MILEAGE_BELOW_SERVICE when the typed reading is below the last servicing mileage; no report, no write', async () => {
-    mk.mileageError.mockResolvedValue('Current mileage cannot be less than the last servicing mileage (120,000 km)');
+    mk.mileageError.mockResolvedValue({ error: 'Current mileage cannot be less than the last servicing mileage (120,000 km)', floorKm: 120000 });
     const res = await POST(reportReq({ ...PAYLOAD, currentMileage: 100000 }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ success: false, code: 'MILEAGE_BELOW_SERVICE', error: 'Current mileage cannot be less than the last servicing mileage (120,000 km)' });
+    expect(await res.json()).toMatchObject({ success: false, code: 'MILEAGE_BELOW_SERVICE', error: 'Current mileage cannot be less than the last servicing mileage (120,000 km)', floorKm: 120000, currentMileage: 100000 });
     expect(mk.mileageError).toHaveBeenCalledWith(expect.anything(), 'job-1', 100000);
     expect(m.create).not.toHaveBeenCalled();
     expect(mk.writeMileage).not.toHaveBeenCalled();
@@ -144,6 +144,30 @@ describe('POST /api/mobile/detailing-reports — recovery-lane Current Mileage',
 
   it('files the report and writes an accepted reading', async () => {
     expect((await POST(reportReq({ ...PAYLOAD, currentMileage: 125000 }))).status).toBe(200);
+    expect(m.create).toHaveBeenCalledOnce();
+    expect(mk.writeMileage).toHaveBeenCalledWith(expect.anything(), 'job-1', 125000, 'Ravi Kumar');
+  });
+
+  it('a rejected attempt is not recorded, so the corrected resubmit under the SAME clientReportId files (not deduped)', async () => {
+    // Stateful store: findDetailingReport sees only what createDetailingReport recorded.
+    const filed = new Map<string, { id: string; detailingJobId: string }>();
+    m.findFirst.mockImplementation(async ({ clientId }: { clientId: string }) => filed.get(clientId) ?? null);
+    m.create.mockImplementation(async (input: { data: { clientReportId: string } }) => {
+      filed.set(input.data.clientReportId,{ id: 'rep-1', detailingJobId: 'job-1' });
+      return { id: 'rep-1' };
+    });
+    mk.mileageError.mockImplementation(async (_db: unknown, _job: string, km: number) =>
+      km < 120000 ? { error: 'below', floorKm: 120000 } : null,
+    );
+
+    const rejected = await POST(reportReq({ ...PAYLOAD, currentMileage: 100000 }));
+    expect(rejected.status).toBe(400);
+    expect(filed.size).toBe(0);
+
+    const corrected = await POST(reportReq({ ...PAYLOAD, currentMileage: 125000 }));
+    expect(corrected.status).toBe(200);
+    const body = await corrected.json();
+    expect(body.data.deduped).toBeUndefined();
     expect(m.create).toHaveBeenCalledOnce();
     expect(mk.writeMileage).toHaveBeenCalledWith(expect.anything(), 'job-1', 125000, 'Ravi Kumar');
   });
