@@ -83,8 +83,8 @@ describe('RecordField', () => {
         <RecordField label="Legacy" value="TBC" kind="date" />
       </>,
     );
-    expect(screen.getByText('02 Sep 2026')).toBeTruthy();
-    expect(screen.getByText('03 Nov 2026, 00:05')).toBeTruthy();
+    expect(screen.getByText('2 Sep 2026')).toBeTruthy();
+    expect(screen.getByText('3 Nov 2026, 00:05')).toBeTruthy();
     expect(screen.getByText('TBC')).toBeTruthy();
   });
 

@@ -82,29 +82,29 @@ describe('displayText', () => {
 
 describe('fmtDisplayDate', () => {
   it('formats a date-only ISO string without shifting it', () => {
-    expect(fmtDisplayDate('2026-11-02')).toBe('02 Nov 2026');
+    expect(fmtDisplayDate('2026-11-02')).toBe('2 Nov 2026');
   });
 
   it('renders instants as their Singapore date, across the UTC day boundary', () => {
-    expect(fmtDisplayDate('2026-11-02T06:05:00Z')).toBe('02 Nov 2026');
+    expect(fmtDisplayDate('2026-11-02T06:05:00Z')).toBe('2 Nov 2026');
     // 16:05 UTC on 2 Nov is 00:05 SGT on 3 Nov.
-    expect(fmtDisplayDate('2026-11-02T16:05:00Z')).toBe('03 Nov 2026');
-    expect(fmtDisplayDate('2026-11-02T15:59:00Z')).toBe('02 Nov 2026');
-    expect(fmtDisplayDate(new Date('2026-11-02T16:05:00Z'))).toBe('03 Nov 2026');
+    expect(fmtDisplayDate('2026-11-02T16:05:00Z')).toBe('3 Nov 2026');
+    expect(fmtDisplayDate('2026-11-02T15:59:00Z')).toBe('2 Nov 2026');
+    expect(fmtDisplayDate(new Date('2026-11-02T16:05:00Z'))).toBe('3 Nov 2026');
   });
 
   it('formats the fleet free-text forms', () => {
     expect(fmtDisplayDate('13 Mar 2024')).toBe('13 Mar 2024');
-    expect(fmtDisplayDate('2 Mar 2024')).toBe('02 Mar 2024');
+    expect(fmtDisplayDate('2 Mar 2024')).toBe('2 Mar 2024');
     expect(fmtDisplayDate('13-Mar-2024')).toBe('13 Mar 2024');
     expect(fmtDisplayDate('Mar 13, 2024')).toBe('13 Mar 2024');
   });
 
   it('shows September as "Sep", never "Sept"', () => {
-    expect(fmtDisplayDate('2 Sept 2026')).toBe('02 Sep 2026');
-    expect(fmtDisplayDate('2026-09-02')).toBe('02 Sep 2026');
-    expect(fmtDisplayDate('2026-09-02T02:24:00Z')).toBe('02 Sep 2026');
-    expect(fmtDisplayDate('02 Sep 2026')).toBe('02 Sep 2026');
+    expect(fmtDisplayDate('2 Sept 2026')).toBe('2 Sep 2026');
+    expect(fmtDisplayDate('2026-09-02')).toBe('2 Sep 2026');
+    expect(fmtDisplayDate('2026-09-02T02:24:00Z')).toBe('2 Sep 2026');
+    expect(fmtDisplayDate('2 Sep 2026')).toBe('2 Sep 2026');
   });
 
   it('returns unparseable or ambiguous text raw so meaningful legacy text is never hidden', () => {
@@ -134,32 +134,32 @@ describe('fmtDisplayDate', () => {
 });
 
 describe('fmtDisplayDateTime', () => {
-  it('renders "dd Mon yyyy, HH:mm" in Singapore time, 24-hour', () => {
-    expect(fmtDisplayDateTime('2026-11-02T06:05:00Z')).toBe('02 Nov 2026, 14:05');
+  it('renders "d Mon yyyy, HH:mm" (production format) in Singapore time, 24-hour', () => {
+    expect(fmtDisplayDateTime('2026-11-02T06:05:00Z')).toBe('2 Nov 2026, 14:05');
   });
 
   it('rolls over the SGT day boundary with h23 (never "24:05")', () => {
-    expect(fmtDisplayDateTime('2026-11-02T16:05:00Z')).toBe('03 Nov 2026, 00:05');
-    expect(fmtDisplayDateTime('2026-11-02T15:59:00Z')).toBe('02 Nov 2026, 23:59');
+    expect(fmtDisplayDateTime('2026-11-02T16:05:00Z')).toBe('3 Nov 2026, 00:05');
+    expect(fmtDisplayDateTime('2026-11-02T15:59:00Z')).toBe('2 Nov 2026, 23:59');
   });
 
   it('treats a zone-less ISO timestamp as Singapore wall-clock time', () => {
-    expect(fmtDisplayDateTime('2026-11-02T14:05:00')).toBe('02 Nov 2026, 14:05');
+    expect(fmtDisplayDateTime('2026-11-02T14:05:00')).toBe('2 Nov 2026, 14:05');
   });
 
   it('shows September as "Sep"', () => {
-    expect(fmtDisplayDateTime('2026-09-02T02:24:00Z')).toBe('02 Sep 2026, 10:24');
+    expect(fmtDisplayDateTime('2026-09-02T02:24:00Z')).toBe('2 Sep 2026, 10:24');
   });
 
   it('renders a date-only value as a date only', () => {
-    expect(fmtDisplayDateTime('2026-11-02')).toBe('02 Nov 2026');
-    expect(fmtDisplayDateTime('2 Sept 2026')).toBe('02 Sep 2026');
+    expect(fmtDisplayDateTime('2026-11-02')).toBe('2 Nov 2026');
+    expect(fmtDisplayDateTime('2 Sept 2026')).toBe('2 Sep 2026');
   });
 
   it('handles Date objects and epoch numbers', () => {
     const d = new Date('2026-11-02T06:05:00Z');
-    expect(fmtDisplayDateTime(d)).toBe('02 Nov 2026, 14:05');
-    expect(fmtDisplayDateTime(d.getTime())).toBe('02 Nov 2026, 14:05');
+    expect(fmtDisplayDateTime(d)).toBe('2 Nov 2026, 14:05');
+    expect(fmtDisplayDateTime(d.getTime())).toBe('2 Nov 2026, 14:05');
   });
 
   it('returns raw text when unparseable and the empty value when blank', () => {
@@ -189,11 +189,11 @@ describe('joinParts', () => {
 describe('zone independence (host TZ must not move dates)', () => {
   it.each(['UTC', 'America/Los_Angeles', 'Asia/Singapore', 'Pacific/Kiritimati'])('same output when the host runs in %s', (tz) => {
     process.env.TZ = tz;
-    expect(fmtDisplayDate('2026-11-02')).toBe('02 Nov 2026');
+    expect(fmtDisplayDate('2026-11-02')).toBe('2 Nov 2026');
     expect(fmtDisplayDate('13 Mar 2024')).toBe('13 Mar 2024');
-    expect(fmtDisplayDate('2 Sept 2026')).toBe('02 Sep 2026');
-    expect(fmtDisplayDate('2026-11-02T16:05:00Z')).toBe('03 Nov 2026');
-    expect(fmtDisplayDateTime('2026-11-02T16:05:00Z')).toBe('03 Nov 2026, 00:05');
-    expect(fmtDisplayDateTime('2026-11-02T14:05:00')).toBe('02 Nov 2026, 14:05');
+    expect(fmtDisplayDate('2 Sept 2026')).toBe('2 Sep 2026');
+    expect(fmtDisplayDate('2026-11-02T16:05:00Z')).toBe('3 Nov 2026');
+    expect(fmtDisplayDateTime('2026-11-02T16:05:00Z')).toBe('3 Nov 2026, 00:05');
+    expect(fmtDisplayDateTime('2026-11-02T14:05:00')).toBe('2 Nov 2026, 14:05');
   });
 });

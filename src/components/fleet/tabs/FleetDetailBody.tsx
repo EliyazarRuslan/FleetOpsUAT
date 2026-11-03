@@ -50,7 +50,7 @@ export default function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: Fl
 
         {/* Sections — one column so the panel never scrolls sideways. Shared
             record pieces: label above value, a confirmed "#N/A" reads as
-            missing, dates as "02 Nov 2026"; editors and gates unchanged. */}
+            missing, dates as "2 Nov 2026"; editors and gates unchanged. */}
         <div className="space-y-4">
           <RecordSection title="Operations">
             <RecordFieldGrid>

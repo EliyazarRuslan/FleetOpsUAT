@@ -56,7 +56,7 @@ function formatValue(value: unknown, kind: RecordFieldKind): string {
 
 /**
  * Label-above-value field for record detail surfaces. Read-only values wrap
- * (never clipped), dates format as "02 Nov 2026", and a missing value shows
+ * (never clipped), dates format as "2 Nov 2026", and a missing value shows
  * an em dash. Editors are passed as `children` and rendered untouched.
  * Must sit inside `RecordFieldGrid` (renders the dt/dd pair).
  */

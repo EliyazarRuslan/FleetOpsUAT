@@ -44,7 +44,7 @@ describe('LastServicingField', () => {
   it('shows the provenance line only for a manual correction', () => {
     setup({ lastServicingSource: 'MANUAL', lastServicingEditedBy: 'cce@gbcr.sg', lastServicingEditedAt: '2026-10-07T03:15:00.000Z', lastServicingEditReason: 'Workshop invoice shows 116,000 km.' });
     expect(screen.getByTestId('last-servicing-provenance').textContent)
-      .toBe('Corrected by Cce · 07 Oct 2026, 11:15 · “Workshop invoice shows 116,000 km.”');
+      .toBe('Corrected by Cce · 7 Oct 2026, 11:15 · “Workshop invoice shows 116,000 km.”');
     cleanup();
     setup({ lastServicingSource: 'SHEET' });
     expect(screen.queryByTestId('last-servicing-provenance')).toBeNull();

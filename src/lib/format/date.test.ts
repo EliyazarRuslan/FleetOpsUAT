@@ -37,6 +37,32 @@ describe('fmtDate', () => {
   });
 });
 
+describe('fmtDate never invents or guesses a date', () => {
+  it('keeps ambiguous or partial text verbatim', () => {
+    expect(fmtDate('2')).toBe('2');
+    expect(fmtDate('Mar 2024')).toBe('Mar 2024');
+    // d/m/y vs m/d/y is ambiguous — do not guess.
+    expect(fmtDate('03/04/2026')).toBe('03/04/2026');
+  });
+  it('does not roll an impossible date into the next month', () => {
+    expect(fmtDate('31 Feb 2026')).toBe('31 Feb 2026');
+    expect(fmtDate('2026-02-31')).toBe('2026-02-31');
+  });
+  it('still reads the named-month legacy forms', () => {
+    expect(fmtDate('13-Mar-2024')).toBe('13 Mar 2024');
+    expect(fmtDate('Mar 13, 2024')).toBe('13 Mar 2024');
+    expect(fmtDate('2 September 2026')).toBe('2 Sep 2026');
+  });
+});
+
+describe('zone-less timestamps', () => {
+  it('reads a zone-less ISO / SQL timestamp as Singapore wall-clock time on any machine', () => {
+    expect(fmtDateTime('2026-11-02T14:05:00')).toBe('2 Nov 2026, 14:05');
+    expect(fmtDateTime('2026-11-02 14:05:00')).toBe('2 Nov 2026, 14:05');
+    expect(fmtDate('2026-11-02T23:30:00')).toBe('2 Nov 2026');
+  });
+});
+
 describe('fmtDateTime', () => {
   it('renders "9 Oct 2026, 16:29" in 24h SGT', () => {
     expect(fmtDateTime(INSTANT)).toBe('9 Oct 2026, 16:29');

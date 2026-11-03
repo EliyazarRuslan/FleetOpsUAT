@@ -65,7 +65,7 @@ export function dateError(input: string): string | null {
   return null;
 }
 
-/** "Latest reading: 116,438 km · 07 Oct 2026" for the dialog hint. */
+/** "Latest reading: 116,438 km · 7 Oct 2026" for the dialog hint. */
 export function odometerLine(hint: OdometerHint | undefined): string {
   if (hint?.latestOdometerKm == null) return 'No odometer reading filed for this vehicle yet.';
   const when = hint.latestOdometerAt ? ` · ${fmtSgDate(hint.latestOdometerAt)}` : '';

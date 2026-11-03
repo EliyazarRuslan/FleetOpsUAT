@@ -5,14 +5,14 @@
  * payloads, `input[type=date]` values and PATCH bodies keep their own
  * formats (see `dateField.ts`, `fleetListing.helpers.toDisplayDate`).
  *
- * - Dates read "02 Nov 2026"; timestamps "02 Nov 2026, 14:05" in
- *   Asia/Singapore, 24-hour. September is always "Sep" (en-SG emits "Sept").
+ * - Dates read "2 Nov 2026"; timestamps "2 Nov 2026, 14:05" in
+ *   Asia/Singapore, 24-hour (production's `lib/format/date`, the one standard).
  * - Missing values render as an em dash.
  * - Unparseable non-blank text is returned RAW: legacy fleet columns are free
  *   text and a value we cannot read is still meaningful to the operator.
  */
 
-import { SG_TIME_ZONE, isIsoDateString } from './sgTime';
+import { fmtDate, fmtDateTime } from './format/date';
 
 export const EM_DASH = '—';
 
@@ -63,125 +63,28 @@ export function joinParts(parts: readonly DisplayPart[], separator = ' ', tokens
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────
+// One date standard for the whole dashboard: production's `lib/format/date`
+// ("2 Nov 2026", "2 Nov 2026, 14:05" in Singapore time, "Sep" not "Sept",
+// unparseable / ambiguous text verbatim). These wrappers only add the record
+// surfaces' empty-value rule: blank or an invalid Date → `emptyValue`.
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-
-// Hoisted: Intl construction is the expensive part and these run per cell.
-const SG_PARTS = new Intl.DateTimeFormat('en-SG', {
-  timeZone: SG_TIME_ZONE,
-  day: '2-digit',
-  month: 'numeric',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?$/i;
-// "13 Mar 2024", "2 Sept 2026", "13-Mar-2024", "2 September 2026"
-const DAY_MONTH_YEAR = /^(\d{1,2})[\s\-./]+([A-Za-z]{3,9})\.?[\s\-./,]+(\d{4})$/;
-// "Mar 13, 2024"
-const MONTH_DAY_YEAR = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/;
-
-interface CalendarDate { year: number; month: number; day: number }
-interface WallClock extends CalendarDate { hour: number; minute: number }
-
-function monthIndex(word: string): number {
-  const w = word.toLowerCase();
-  if (w === 'sept') return 8;
-  return MONTH_NAMES.findIndex((name) => w.length >= 3 && name.startsWith(w));
+function isInvalidInstant(value: unknown): boolean {
+  if (value instanceof Date) return Number.isNaN(value.getTime());
+  return typeof value === 'number' && Number.isNaN(new Date(value).getTime());
 }
 
-/** A real calendar date (rejects 31 Feb instead of rolling it into March). */
-function calendarDate(year: number, month: number, day: number): CalendarDate | null {
-  if (month < 0 || month > 11 || day < 1) return null;
-  const probe = new Date(Date.UTC(year, month, day));
-  return probe.getUTCMonth() === month && probe.getUTCDate() === day ? { year, month, day } : null;
+function emptyInput(value: unknown): boolean {
+  return isBlank(value) || isInvalidInstant(value) || (typeof value !== 'string' && !(value instanceof Date) && typeof value !== 'number');
 }
 
-/** Free-text named-month date. Numeric d/m/y is ambiguous and deliberately not parsed. */
-function parseNamedDate(text: string): CalendarDate | null {
-  const dmy = DAY_MONTH_YEAR.exec(text);
-  if (dmy) return calendarDate(Number(dmy[3]), monthIndex(dmy[2]), Number(dmy[1]));
-  const mdy = MONTH_DAY_YEAR.exec(text);
-  if (mdy) return calendarDate(Number(mdy[3]), monthIndex(mdy[1]), Number(mdy[2]));
-  return null;
-}
-
-/** ISO timestamp → instant. A zone-less timestamp is read as Singapore wall-clock time. */
-function parseIsoInstant(text: string): Date | null {
-  const m = ISO_DATE_TIME.exec(text);
-  if (!m) return null;
-  const zone = m[3] ? m[3].toUpperCase() : '+08:00';
-  const date = new Date(`${m[1]}T${m[2]}${zone}`);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function sgWallClock(date: Date): WallClock {
-  const parts = Object.fromEntries(SG_PARTS.formatToParts(date).map((p) => [p.type, p.value]));
-  return {
-    year: Number(parts.year),
-    month: Number(parts.month) - 1,
-    day: Number(parts.day),
-    hour: Number(parts.hour),
-    minute: Number(parts.minute),
-  };
-}
-
-function toInstant(value: unknown): Date | null {
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
-  if (typeof value === 'number') {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date;
-  }
-  return null;
-}
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const dateText = ({ year, month, day }: CalendarDate) => `${pad(day)} ${MONTHS[month]} ${year}`;
-const dateTimeText = (c: WallClock) => `${dateText(c)}, ${pad(c.hour)}:${pad(c.minute)}`;
-
-type Parsed = { kind: 'date'; date: CalendarDate } | { kind: 'instant'; at: Date } | { kind: 'raw'; text: string } | null;
-
-function parseDisplayValue(value: unknown): Parsed {
-  if (isBlank(value)) return null;
-  const instant = toInstant(value);
-  if (instant) return { kind: 'instant', at: instant };
-  if (value instanceof Date || typeof value === 'number') return null;
-  const text = String(value).trim();
-  if (isIsoDateString(text)) {
-    const [y, m, d] = text.split('-').map(Number);
-    return { kind: 'date', date: { year: y, month: m - 1, day: d } };
-  }
-  const at = parseIsoInstant(text);
-  if (at) return { kind: 'instant', at };
-  const named = parseNamedDate(text);
-  if (named) return { kind: 'date', date: named };
-  return { kind: 'raw', text };
-}
-
-/**
- * "02 Nov 2026". Accepts 'yyyy-MM-dd', ISO instants, Date, epoch ms and the
- * fleet free-text forms ("13 Mar 2024", "2 Sept 2026"). Date-only input is
- * never timezone-shifted; instants render as their Singapore date.
- * Unparseable non-blank text → raw; blank/invalid Date → `emptyValue`.
- */
+/** "2 Nov 2026" — see `fmtDate`. Blank / invalid Date → `emptyValue`. */
 export function fmtDisplayDate(value: unknown, emptyValue: string = EM_DASH): string {
-  const parsed = parseDisplayValue(value);
-  if (!parsed) return emptyValue;
-  if (parsed.kind === 'raw') return parsed.text;
-  return dateText(parsed.kind === 'date' ? parsed.date : sgWallClock(parsed.at));
+  if (emptyInput(value)) return emptyValue;
+  return fmtDate(typeof value === 'string' ? value.trim() : (value as Date | number), emptyValue);
 }
 
-/**
- * "02 Nov 2026, 14:05" — Asia/Singapore, 24-hour (h23, so midnight is 00:05,
- * never 24:05). A date-only input renders as the date alone.
- */
+/** "2 Nov 2026, 14:05" (24-hour, SGT); a date-only input renders as the date alone. */
 export function fmtDisplayDateTime(value: unknown, emptyValue: string = EM_DASH): string {
-  const parsed = parseDisplayValue(value);
-  if (!parsed) return emptyValue;
-  if (parsed.kind === 'raw') return parsed.text;
-  if (parsed.kind === 'date') return dateText(parsed.date);
-  return dateTimeText(sgWallClock(parsed.at));
+  if (emptyInput(value)) return emptyValue;
+  return fmtDateTime(typeof value === 'string' ? value.trim() : (value as Date | number), emptyValue);
 }
