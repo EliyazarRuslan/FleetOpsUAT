@@ -47,7 +47,7 @@ export default function FleetKeysSection({ v, onSave, canEdit }: KeysProps) {
   const p = { v, onSave, canEdit };
 
   const missingToggle = (
-    <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-label text-neutral-600">
+    <label className="flex items-center gap-1.5 text-xs font-medium text-neutral-600">
       <input
         type="checkbox"
         checked={Boolean(v.keysMissing)}
@@ -71,7 +71,7 @@ export default function FleetKeysSection({ v, onSave, canEdit }: KeysProps) {
         </RecordField>
         <RecordField label="On Hand">
           {/* Computed (total − handed) — read-only grey box. */}
-          <span className="flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 font-mono text-sm font-bold text-ink">{onHand}</span>
+          <span className="flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 tabular-nums text-sm font-semibold text-ink">{onHand}</span>
         </RecordField>
         <RecordField label="Date Pass Key" className="sm:col-start-1">
           <BlurInput {...p} field="datePassKey" label="Date pass key" type="date" initial={toDateInput(v.datePassKey)} />

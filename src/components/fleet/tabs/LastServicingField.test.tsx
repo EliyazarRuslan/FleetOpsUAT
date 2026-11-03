@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe('LastServicingField', () => {
   it('shows the figure and opens the correction dialog from Edit', () => {
     setup({});
-    expect(screen.getByText('2026-09-20 (116000 km)')).toBeTruthy();
+    expect(screen.getByText('20 Sep 2026 (116000 km)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Edit last servicing' }));
     expect(screen.getByLabelText('Reason for correction')).toBeTruthy();
   });
@@ -44,9 +44,15 @@ describe('LastServicingField', () => {
   it('shows the provenance line only for a manual correction', () => {
     setup({ lastServicingSource: 'MANUAL', lastServicingEditedBy: 'cce@gbcr.sg', lastServicingEditedAt: '2026-10-07T03:15:00.000Z', lastServicingEditReason: 'Workshop invoice shows 116,000 km.' });
     expect(screen.getByTestId('last-servicing-provenance').textContent)
-      .toBe('Corrected by Cce · 7 Oct 2026 · “Workshop invoice shows 116,000 km.”');
+      .toBe('Corrected by Cce · 07 Oct 2026, 11:15 · “Workshop invoice shows 116,000 km.”');
     cleanup();
     setup({ lastServicingSource: 'SHEET' });
     expect(screen.queryByTestId('last-servicing-provenance')).toBeNull();
+  });
+
+  it('treats a spreadsheet #N/A as missing, never part of the figure', () => {
+    setup({ lastServicingDate: '#N/A', lastServicingMileage: '#N/A' });
+    expect(screen.queryByText(/#N\/A/)).toBeNull();
+    expect(screen.getByText('Not recorded')).toBeTruthy();
   });
 });

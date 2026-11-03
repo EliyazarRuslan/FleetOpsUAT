@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { RecordField } from '@/components/ui/record/RecordField';
 import { FLEET_MISSING_TOKENS } from '@/lib/display';
 import { EditArea, EditCell } from './FleetInlineEditors';
@@ -39,9 +38,4 @@ export function AreaField({ label, field, v, onSave, canEdit, gated = true, span
       <EditArea value={s(v[field])} rowId={v.id} field={field} onSave={onSave} disabled={gated ? !canEdit(field) : undefined} />
     </RecordField>
   );
-}
-
-/** Sub-group heading inside a section ("Schedule", "Booking"). */
-export function SubHeading({ children }: { children: ReactNode }) {
-  return <h5 className="mb-2 text-2xs font-semibold uppercase tracking-label text-neutral-500">{children}</h5>;
 }

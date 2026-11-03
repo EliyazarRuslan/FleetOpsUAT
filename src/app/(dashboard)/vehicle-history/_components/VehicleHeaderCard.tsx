@@ -3,6 +3,8 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { fmtDate } from '@/lib/format/date';
+import { RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField';
+import { FLEET_MISSING_TOKENS } from '@/lib/display';
 import type { VehicleHistorySummary } from '../_lib/types';
 
 interface VehicleHeaderCardProps {
@@ -34,9 +36,11 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
             {loading ? (
               <Skeleton className="mt-2 h-3 w-56" />
             ) : vehicle ? (
-              <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-3">
-                {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="label-th">{label}</dt><dd className="mt-1 break-words text-sm text-neutral-600">{value || 'Not recorded'}</dd></div>)}
-              </dl>
+              // Shared record fields: a missing fact is an em dash named "Not
+              // recorded" for screen readers; a fleet "#N/A" counts as missing.
+              <RecordFieldGrid cols={3} className="mt-3 gap-x-6">
+                {facts.map(([label, value]) => <RecordField key={label} label={label ?? ''} value={value} missingTokens={FLEET_MISSING_TOKENS} density="dialog" />)}
+              </RecordFieldGrid>
             ) : (
               <p className="mt-2 text-sm text-neutral-500">
                 Not in the fleet register — showing history recorded against this number.

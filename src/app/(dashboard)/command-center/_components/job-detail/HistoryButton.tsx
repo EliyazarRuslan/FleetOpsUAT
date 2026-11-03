@@ -23,7 +23,7 @@ export function HistoryButton({ onClick, title, ariaLabel, icon, children }: His
       onClick={onClick}
       title={title}
       aria-label={ariaLabel}
-      className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-surface-raised px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-ink hover:text-ink"
+      className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-surface-raised px-2 py-1 text-xs font-semibold text-neutral-600 hover:border-ink hover:text-ink"
     >
       <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d={ICONS[icon]} />

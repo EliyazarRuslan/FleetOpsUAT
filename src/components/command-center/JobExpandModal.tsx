@@ -5,7 +5,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Modal from '@/components/ui/modal';
 import ModalFooter from '@/components/ui/ModalFooter';
 import { modalTitle } from '@/components/ui/dialogClose';
-import { jobExpandFields, type JobExpandField } from './jobExpandFields';
+import { RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField';
+import { jobExpandFields } from './jobExpandFields';
 
 export interface JobExpandData {
   id: string;
@@ -69,9 +70,12 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
       <div className="space-y-5">
         <StatusBadge status={job.status} />
         {fields.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-            {fields.map((f) => <Field key={f.label} field={f} />)}
-          </dl>
+          // Shared record fields: values wrap instead of truncating; empty fields stay hidden.
+          <RecordFieldGrid cols={3} className="gap-x-6 gap-y-4">
+            {fields.map((f) => (
+              <RecordField key={f.label} label={f.label} value={f.value} kind={f.wide ? 'multiline' : f.mono ? 'mono' : 'text'} span={f.wide ? 'full' : 1} density="dialog" />
+            ))}
+          </RecordFieldGrid>
         ) : (
           <p className="text-sm text-neutral-500">No job details recorded yet.</p>
         )}
@@ -80,19 +84,5 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
         )}
       </div>
     </Modal>
-  );
-}
-
-function Field({ field }: { field: JobExpandField }) {
-  return (
-    <div className={field.wide ? 'col-span-2 sm:col-span-3' : undefined}>
-      <dt className="label-section text-[var(--color-gb-ink-soft)]">{field.label}</dt>
-      <dd
-        className={`mt-1 text-sm text-ink ${field.mono ? 'tabular-nums' : ''} ${field.wide ? 'whitespace-pre-wrap' : 'truncate'}`}
-        title={field.wide ? undefined : field.value}
-      >
-        {field.value}
-      </dd>
-    </div>
   );
 }
