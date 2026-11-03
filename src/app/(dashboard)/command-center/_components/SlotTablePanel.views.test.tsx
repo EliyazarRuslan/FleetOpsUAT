@@ -166,6 +166,14 @@ describe('slot table saved views', () => {
     expect(screen.getByRole('button', { name: 'Views: Standard, unsaved changes' })).toBeTruthy();
     expect(prefCalls.filter((c) => c.method === 'PUT')).toHaveLength(0);
   });
+
+  it('a view with the Job time column hides its stacked copy under the Job PIC', async () => {
+    storedViews = FULL_VIEW;
+    renderBoard();
+    await screen.findByRole('button', { name: 'Views: Everything' });
+    expect(headers()).toContain('Job time');
+    expect(table().className).toContain('[&_[data-essential-stack]]:hidden');
+  });
 });
 
 /** Standard and a saved view (every column) must behave the same for rows. */

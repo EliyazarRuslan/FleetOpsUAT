@@ -117,7 +117,9 @@ export default function SlotDesktopTable(props: SlotDesktopTableProps) {
   const getFresh = useFreshRegistry();
   // Standard: production's Essential / All columns (counted from the row end).
   // A saved view: its own columns and fixed widths; the toggle does not apply.
-  const columnMode = layout.fixed ? layout.tableClassName : `w-full [&>thead>tr>th]:table-cell [&>tbody>tr>td]:table-cell ${allColumns ? ALL_COLUMNS : ESSENTIAL_HIDE}`;
+  // A view showing the Job time column also hides the time stacked under the Job PIC.
+  const viewMode = `${layout.tableClassName} ${layout.keys.includes('jobTime') ? ALL_COLUMNS : ''}`.trim();
+  const columnMode = layout.fixed ? viewMode : `w-full [&>thead>tr>th]:table-cell [&>tbody>tr>td]:table-cell ${allColumns ? ALL_COLUMNS : ESSENTIAL_HIDE}`;
   const tableWidth = layout.keys.reduce((sum, key) => sum + (layout.resolved.get(key)?.width ?? 0), 0);
   return (
     <table
