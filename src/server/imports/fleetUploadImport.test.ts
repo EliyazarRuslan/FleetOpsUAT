@@ -193,3 +193,75 @@ describe('suggestMapping — short or fragmentary headers', () => {
     expect(mapOne(header)).toBe(key);
   });
 });
+
+describe('commitUpload — date cells (day-first, timezone-safe)', () => {
+  // Run under TZ=Asia/Singapore and TZ=UTC: the old `new Date(text).toISOString()`
+  // only shifted dates on the SGT server, so both zones must agree.
+  type BulkTable = {
+    columns: { add: { mock: { calls: unknown[][] } } };
+    rows: { add: { mock: { calls: unknown[][] } } };
+  };
+  function bulkRecords(): Record<string, unknown>[] {
+    const table = m.bulkTables[0] as BulkTable;
+    const cols = table.columns.add.mock.calls.map((c) => c[0] as string);
+    return table.rows.add.mock.calls.map((values) => Object.fromEntries(cols.map((c, i) => [c, values[i]])));
+  }
+  const header = ['Vehicle No', 'Reg Date', 'COE End', 'LTA Due Date'];
+  const mapping = { 'Vehicle No': 'vehicle_no', 'Reg Date': 'reg_date', 'COE End': 'coe_end', 'LTA Due Date': 'lta_due_date' };
+
+  it('stores text dates as written, day-first, never a day early', async () => {
+    const buf = await writeWorkbook([{ name: 'Fleet', rows: [
+      header,
+      ['SGA0001A', '13 Mar 2024', '03/04/2026', '13/03/2026'],
+      ['SGA0002B', '13-Mar-24', '2 Sept 2026', '2026-04-03'],
+    ] }]);
+    const result = await commitUpload(buf, mapping, 1);
+    expect(result.errors).toEqual([]);
+    expect(result.unparsedDateCount).toBe(0);
+    expect(bulkRecords()).toEqual([
+      { vehicle_no: 'SGA0001A', reg_date: '2024-03-13', coe_end: '2026-04-03', lta_due_date: '2026-03-13' },
+      { vehicle_no: 'SGA0002B', reg_date: '2024-03-13', coe_end: '2026-09-02', lta_due_date: '2026-04-03' },
+    ]);
+  });
+
+  it('reads real Excel date cells and bare serials', async () => {
+    const buf = await writeWorkbook([{ name: 'Fleet', rows: [
+      header,
+      ['SGA0003C', new Date(Date.UTC(2024, 2, 13)), 45364, null],
+    ] }]);
+    const result = await commitUpload(buf, mapping, 1);
+    expect(result.unparsedDateCount).toBe(0);
+    expect(bulkRecords()).toEqual([
+      { vehicle_no: 'SGA0003C', reg_date: '2024-03-13', coe_end: '2024-03-13', lta_due_date: null },
+    ]);
+  });
+
+  it('keeps impossible or partial dates as raw text and reports each cell', async () => {
+    const buf = await writeWorkbook([{ name: 'Fleet', rows: [
+      header,
+      ['SGA0004D', '31/02/2026', 'Mar 2024', 'TBC'],
+      ['SGA0005E', '3/4/26', '#N/A', ''],
+    ] }]);
+    const result = await commitUpload(buf, mapping, 1);
+    expect(result.errors).toEqual([]);
+    expect(result.unparsedDateCount).toBe(4);
+    expect(result.unparsedDates).toEqual([
+      { row: 2, field: 'reg_date', value: '31/02/2026' },
+      { row: 2, field: 'coe_end', value: 'Mar 2024' },
+      { row: 2, field: 'lta_due_date', value: 'TBC' },
+      { row: 3, field: 'reg_date', value: '3/4/26' },
+    ]);
+    expect(bulkRecords()).toEqual([
+      { vehicle_no: 'SGA0004D', reg_date: '31/02/2026', coe_end: 'Mar 2024', lta_due_date: 'TBC' },
+      { vehicle_no: 'SGA0005E', reg_date: '3/4/26', coe_end: null, lta_due_date: null },
+    ]);
+  });
+
+  it('caps the reported cells but keeps the full count', async () => {
+    const rows = Array.from({ length: 60 }, (_, i) => [`SGX${String(i).padStart(4, '0')}Z`, 'TBC', null, null]);
+    const buf = await writeWorkbook([{ name: 'Fleet', rows: [header, ...rows] }]);
+    const result = await commitUpload(buf, mapping, 1);
+    expect(result.unparsedDateCount).toBe(60);
+    expect(result.unparsedDates).toHaveLength(50);
+  });
+});
