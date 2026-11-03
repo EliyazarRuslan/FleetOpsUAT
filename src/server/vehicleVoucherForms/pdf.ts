@@ -39,74 +39,26 @@ import {
   type VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
 
-import { TENANT } from '@/lib/tenant';
+import {
+  CHARCOAL, CONTENT_W, CREAM, FAINT, GOLD, GOLD_DEEP, GOLD_RULE_H, INK, MARGIN, MUTED, ON_DARK_MUTED,
+  PAGE_H, PAGE_W, SUCCESS, WARM_BORDER, WHITE, ADDRESS_LINES,
+  drawBrandMarkOn, embedBrandMark, formatStamp, plateY, renderPageNumbers, rightAlignedX, safeLine,
+  type Fonts,
+} from '@/server/pdf/houseStyle';
+import type { ConditionDetailDto, ConditionDto } from '@/server/vehicleCondition/rows';
+import { renderConditionBlock } from './conditionBlock';
+import { buildConditionModel, type ConditionBlockModel } from './conditionModel';
+import { loadPdfPhotos } from './pdfPhotoScale';
 /* ── Geometry ──────────────────────────────────────────────────────────── */
 
-const PAGE_W = 595.28;
-const PAGE_H = 841.89;
-const MARGIN = 40;
-const CONTENT_W = PAGE_W - MARGIN * 2;
 const COL_GAP = 16;
 const COL_W = (CONTENT_W - COL_GAP) / 2;
 /** Start a new page once the cursor drops below this. */
 const BOTTOM_LIMIT = 90;
 const HEADER_H = 92;
 const HEADER_CONT_H = 42;
-/** Gold rule painted along the bottom edge of the masthead. */
-const GOLD_RULE_H = 3;
 /** Cream identity band under the masthead (vehicle / company / job). */
 const IDENTITY_H = 22;
-
-const ADDRESS_LINES = [
-  `${TENANT.legalName}  ·  ${TENANT.address}`,
-  `Tel ${TENANT.phone}  ·  ${TENANT.website}`,
-];
-
-/* ── Palette (literal mirrors of the globals.css design tokens) ─────────── */
-
-/** `--color-charcoal` #1C1C1E */
-const CHARCOAL = rgb(0.11, 0.11, 0.12);
-/** `--color-primary` #F5A623 */
-const GOLD = rgb(0.961, 0.651, 0.137);
-/** Deep gold #D48E1A — the pressed/darker end of the brand ramp. */
-const GOLD_DEEP = rgb(0.831, 0.557, 0.102);
-/** `--color-cream` / `--color-surface` #F5F0EB */
-const CREAM = rgb(0.961, 0.941, 0.922);
-/** `--color-warm-border` #E8E0D8 */
-const WARM_BORDER = rgb(0.91, 0.878, 0.847);
-const WHITE = rgb(1, 1, 1);
-const INK = rgb(0.1, 0.1, 0.1);
-const MUTED = rgb(0.45, 0.45, 0.45);
-const FAINT = rgb(0.62, 0.62, 0.62);
-/** `--color-success` #15803D — the "signed" affirmation on signature cards. */
-const SUCCESS = rgb(0.082, 0.502, 0.239);
-/** Muted text on the charcoal masthead. */
-const ON_DARK_MUTED = rgb(0.72, 0.72, 0.73);
-
-/* ── Text safety ───────────────────────────────────────────────────────── */
-
-/** Characters the standard WinAnsi fonts cannot encode, mapped to look-alikes. */
-const REPLACEMENTS: Record<string, string> = {
-  '‘': "'", '’': "'", '‚': "'", '‛': "'",
-  '“': '"', '”': '"', '„': '"',
-  '–': '-', '—': '-', '−': '-',
-  '•': '*', '…': '...', ' ': ' ',
-};
-
-/** Make one line safe to draw: strip control chars, transliterate the rest. */
-function safeLine(text: string): string {
-  let out = '';
-  for (const ch of text.replace(/[\r\n\t]+/g, ' ')) {
-    const mapped = REPLACEMENTS[ch];
-    if (mapped !== undefined) {
-      out += mapped;
-      continue;
-    }
-    const code = ch.codePointAt(0) ?? 0;
-    out += code >= 0x20 && code <= 0xff ? ch : '?';
-  }
-  return out;
-}
 
 /* ── Styled text runs ──────────────────────────────────────────────────── */
 
@@ -114,11 +66,6 @@ interface Run {
   text: string;
   bold?: boolean;
   color?: RGB;
-}
-
-interface Fonts {
-  regular: PDFFont;
-  bold: PDFFont;
 }
 
 interface LineItem {
@@ -207,10 +154,6 @@ function drawLines(
   return topY - y;
 }
 
-function rightAlignedX(text: string, font: PDFFont, size: number): number {
-  return PAGE_W - MARGIN - font.widthOfTextAtSize(safeLine(text), size);
-}
-
 /* ── Values ────────────────────────────────────────────────────────────── */
 
 function valueText(value: VoucherFieldValue | undefined): string {
@@ -287,54 +230,19 @@ interface Ctx {
   form: VehicleVoucherForm;
   /** Goldbell group mark for the masthead; null when the asset is missing. */
   logo: PDFImage | null;
+  /** Vehicle condition block per section key (empty map = no conditions). */
+  conditionModels: ReadonlyMap<string, ConditionBlockModel>;
+  /** Pre-embedded condition photos by url. */
+  conditionImages: ReadonlyMap<string, PDFImage>;
 }
 
-function formatStamp(iso: string | null): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('en-SG', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', hour12: false,
-    timeZone: 'Asia/Singapore',
-  });
-}
-
-/**
- * The mark sits on a white plate so the red wordmark keeps its contrast against
- * the charcoal masthead. Returns the plate's right edge so the caller can lay
- * text beside it — `MARGIN` when there is no mark to draw.
- */
 function drawBrandMark(
   ctx: Ctx,
   plateY: number,
   plateW: number,
   plateH: number,
 ): number {
-  if (!ctx.logo) return MARGIN;
-
-  ctx.page.drawRectangle({
-    x: MARGIN, y: plateY, width: plateW, height: plateH, color: WHITE,
-  });
-  const pad = plateW > 30 ? 6 : 3;
-  const scale = Math.min(
-    (plateW - pad * 2) / ctx.logo.width,
-    (plateH - pad * 2) / ctx.logo.height,
-  );
-  const width = ctx.logo.width * scale;
-  const height = ctx.logo.height * scale;
-  ctx.page.drawImage(ctx.logo, {
-    x: MARGIN + (plateW - width) / 2,
-    y: plateY + (plateH - height) / 2,
-    width,
-    height,
-  });
-  return MARGIN + plateW;
-}
-
-/** Vertically centre a plate of `height` inside a band of `bandH`. */
-function plateY(bandH: number, height: number): number {
-  return PAGE_H - bandH + (bandH - height) / 2;
+  return drawBrandMarkOn(ctx.page, ctx.logo, plateY, plateW, plateH);
 }
 
 function drawContinuationHeader(ctx: Ctx): void {
@@ -787,6 +695,14 @@ async function renderSection(
   }
   if (pending) renderFieldRow(ctx, [pending], section.key, false);
 
+  const condition = ctx.conditionModels.get(section.key);
+  if (condition) {
+    renderConditionBlock(ctx, condition, {
+      ensureSpace: (needed) => ensureSpace(ctx, needed),
+      images: ctx.conditionImages,
+    });
+  }
+
   if (section.acknowledgement) renderAcknowledgement(ctx, section.acknowledgement);
   await renderSignatures(ctx, section, loadImage);
   ctx.y -= 6;
@@ -878,6 +794,43 @@ function renderJobPhotos(
   }
 }
 
+/* ── Vehicle condition ─────────────────────────────────────────────────── */
+
+export interface VoucherPdfConditions {
+  /** The voucher's conditions (one per section key) with marks + photos. */
+  conditions?: readonly ConditionDetailDto[];
+  /** Baselines from OTHER vouchers (same-voucher baselines resolve from `conditions`). */
+  baselines?: readonly ConditionDto[];
+}
+
+function conditionModelsFor(opts: VoucherPdfConditions): Map<string, ConditionBlockModel> {
+  const conditions = opts.conditions ?? [];
+  const byId = new Map<string, ConditionDto>([...(opts.baselines ?? []), ...conditions].map((c) => [c.id, c]));
+  return new Map(conditions.map((c) => [
+    c.sectionKey,
+    buildConditionModel(c, c.baselineConditionId ? (byId.get(c.baselineConditionId) ?? null) : null),
+  ]));
+}
+
+/**
+ * Embed every condition photo the models will print, before layout. Loads are
+ * bounded and each photo downscaled to ≤1280px (pdfPhotoScale.ts) so a voucher
+ * with many photos cannot exhaust memory.
+ */
+async function embedConditionPhotos(
+  doc: PDFDocument,
+  models: ReadonlyMap<string, ConditionBlockModel>,
+  loadImage: VoucherImageLoader,
+): Promise<Map<string, PDFImage>> {
+  const urls = [...new Set([...models.values()].flatMap((m) => m.photos.map((p) => p.url)))];
+  const loaded = await loadPdfPhotos(urls, loadImage);
+  const settled = await Promise.all(loaded.map(async ([url, bytes]) => {
+    const image = bytes ? await embedImage(doc, bytes, 'condition photo') : null;
+    return image ? ([url, image] as const) : null;
+  }));
+  return new Map(settled.filter((e): e is readonly [string, PDFImage] => e !== null));
+}
+
 /* ── Footnotes ─────────────────────────────────────────────────────────── */
 
 function renderFootnotes(ctx: Ctx, footnotes: string[]): void {
@@ -901,25 +854,6 @@ function renderFootnotes(ctx: Ctx, footnotes: string[]): void {
     const used = drawLines(ctx.page, lines, MARGIN, ctx.y, 6.5, 8);
     ctx.y -= used;
   }
-}
-
-function renderPageNumbers(pages: PDFPage[], fonts: Fonts): void {
-  pages.forEach((page, index) => {
-    const label = `Page ${index + 1} of ${pages.length}`;
-    page.drawLine({
-      start: { x: MARGIN, y: 38 },
-      end: { x: PAGE_W - MARGIN, y: 38 },
-      thickness: 0.5,
-      color: WARM_BORDER,
-    });
-    page.drawText('GOLDBELL CAR RENTAL', {
-      x: MARGIN, y: 26, size: 6.5, font: fonts.bold, color: FAINT,
-    });
-    page.drawText(label, {
-      x: rightAlignedX(label, fonts.regular, 6.5),
-      y: 26, size: 6.5, font: fonts.regular, color: FAINT,
-    });
-  });
 }
 
 /* ── Default signature loader ──────────────────────────────────────────── */
@@ -951,26 +885,6 @@ export async function defaultVoucherImageLoader(url: string): Promise<Buffer | n
 
 /* ── Brand mark ────────────────────────────────────────────────────────── */
 
-/**
- * PNG rasterisation of `public/goldbell-group-logo.svg` — pdf-lib cannot embed
- * SVG, so the mark ships as a pre-rendered raster asset alongside it.
- */
-const LOGO_PATH = path.join(PUBLIC_UPLOADS, 'goldbell-group-logo.png');
-
-/**
- * Embed the group mark for this document, or null when the asset is missing or
- * unreadable — a deployment without it still produces a valid voucher, just
- * with a wordmark-only masthead.
- */
-async function embedBrandMark(doc: PDFDocument): Promise<PDFImage | null> {
-  try {
-    return await doc.embedPng(await fs.readFile(LOGO_PATH));
-  } catch (error) {
-    console.error('[voucher-pdf] brand mark unavailable:', error);
-    return null;
-  }
-}
-
 /* ── Entry point ───────────────────────────────────────────────────────── */
 
 /**
@@ -983,12 +897,18 @@ async function embedBrandMark(doc: PDFDocument): Promise<PDFImage | null> {
  * `jobPhotoUrls` are the linked detailing job's photos (`photo_urls`), printed
  * as a contact sheet after the template's own sections. Callers pass them in —
  * the renderer never touches the database.
+ *
+ * `conditionOpts.conditions` adds a "Vehicle condition" block after the fields
+ * of each section that has one (before its acknowledgement and signatures).
+ * Without conditions the output is byte-identical to the pre-condition
+ * renderer (pdf.golden.test.ts).
  */
 export async function renderVoucherPdf(
   form: VehicleVoucherForm,
   template: VoucherTemplate,
   loadImage: VoucherImageLoader = defaultVoucherImageLoader,
   jobPhotoUrls: string[] = [],
+  conditionOpts: VoucherPdfConditions = {},
 ): Promise<Buffer> {
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
@@ -1004,14 +924,16 @@ export async function renderVoucherPdf(
   // sequential (shared cursor/page state), so its awaits have to resolve from
   // these caches rather than serialising disk/network reads.
   const signatureUrls = [...new Set(form.signatures.map((s) => s.url))];
-  const [logo, signatureBytes, photos] = await Promise.all([
-    embedBrandMark(doc),
+  const conditionModels = conditionModelsFor(conditionOpts);
+  const [logo, signatureBytes, photos, conditionImages] = await Promise.all([
+    embedBrandMark(doc, 'voucher-pdf'),
     Promise.all(
       signatureUrls.map(
         async (url) => [url, await loadImage(url).catch(() => null)] as const,
       ),
     ),
     embedJobPhotos(doc, jobPhotoUrls, loadImage),
+    embedConditionPhotos(doc, conditionModels, loadImage),
   ]);
   const prefetched = new Map(signatureBytes);
   const cachedLoader: VoucherImageLoader = async (url) =>
@@ -1019,7 +941,7 @@ export async function renderVoucherPdf(
 
   const first = doc.addPage([PAGE_W, PAGE_H]);
   const ctx: Ctx = {
-    doc, page: first, pages: [first], y: 0, fonts, template, form, logo,
+    doc, page: first, pages: [first], y: 0, fonts, template, form, logo, conditionModels, conditionImages,
   };
   drawHeader(ctx, false);
 

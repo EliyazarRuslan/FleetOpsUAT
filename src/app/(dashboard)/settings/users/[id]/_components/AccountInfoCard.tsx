@@ -40,7 +40,7 @@ export default function AccountInfoCard({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="min-w-0">
           <span className="label-th">User Name</span>
-          <p className="mt-1.5 flex h-9 items-center gap-1.5 truncate rounded-lg border border-neutral-200 bg-[var(--color-muted-bg)] px-3 text-sm text-neutral-500">
+          <p className="mt-1.5 flex h-9 items-center gap-1.5 truncate rounded-md border border-neutral-200 bg-[var(--color-muted-bg)] px-3 text-sm text-neutral-500">
             {target.email}
             <svg className="size-3.5 shrink-0 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
@@ -62,18 +62,18 @@ export default function AccountInfoCard({
         {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of server-provided ISO strings */}
         <div className={metaRow} suppressHydrationWarning>
           <span className="text-neutral-500">Last login</span>
-          <span className="font-medium text-charcoal">{formatLastLogin(target.last_login_at)}</span>
+          <span className="font-medium text-ink">{formatLastLogin(target.last_login_at)}</span>
         </div>
         {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of server-provided ISO strings */}
         <div className={metaRow} suppressHydrationWarning>
           <span className="text-neutral-500">Created</span>
-          <span className="font-medium text-charcoal">{formatLastLogin(target.created_at)}</span>
+          <span className="font-medium text-ink">{formatLastLogin(target.created_at)}</span>
         </div>
         {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- lock state compares a server ISO string with the client clock */}
         <div className={metaRow} suppressHydrationWarning>
           <span className="text-neutral-500">Sign-in lock</span>
           <span className="flex items-center gap-2">
-            {lock === 'none' && <span className="font-medium text-charcoal">None</span>}
+            {lock === 'none' && <span className="font-medium text-ink">None</span>}
             {lock === 'temporary' && (
               <StatusBadge tone="warning" size="sm">
                 Locked until {formatLastLogin(target.locked_until)}

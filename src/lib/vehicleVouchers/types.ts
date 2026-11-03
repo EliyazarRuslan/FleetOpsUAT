@@ -11,6 +11,8 @@
  * Client-safe module: pure types + constants, no DB/server imports.
  */
 
+import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
+
 /* ── Template identity ─────────────────────────────────────────────────── */
 
 export type VoucherTypeId =
@@ -121,6 +123,9 @@ export interface VoucherSection {
   signatures: SignatureSlot[];
   /** Legal/acknowledgement copy printed above the signature block. */
   acknowledgement?: string;
+  /** Vehicle condition capture for this leg (spec 2026-10-21 §4). Only
+   *  surfaced when `conditionEnabled()` — see src/lib/vehicleCondition/flag.ts. */
+  condition?: SectionConditionSpec;
 }
 
 export interface VoucherTemplate {
@@ -151,6 +156,10 @@ export interface VoucherSignature {
   /** Signature image (/api/uploads/… PNG from the signature pad). */
   url: string;
   signedAt: string;
+  /** Device-minted id of the signing intent — an offline replay of the same sign is a no-op. */
+  clientSignatureId?: string;
+  /** SHA-256 (hex) of the PNG as stored at sign time — the PDF refuses a swapped image. */
+  sha256?: string;
 }
 
 export type VoucherStatus = 'DRAFT' | 'SIGNED' | 'VOID';
@@ -172,6 +181,12 @@ export interface VehicleVoucherForm {
   createdAt: string;
   updatedAt: string | null;
   signedAt: string | null;
+  /** Signed legs (sectionKey → ISO lockedAt) — their fields are read-only.
+   *  Empty until the vehicle-condition migration adds the column. */
+  sectionLocks?: Record<string, string>;
+  /** Customer copy last emailed (ISO) and to whom — owner/staff only. */
+  sentAt?: string | null;
+  sentTo?: string[];
 }
 
 export function voucherNoFromId(id: number): string {

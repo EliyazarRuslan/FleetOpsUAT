@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { clearAssistantStorage } from '@/components/assistant/assistantTabs';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
@@ -58,7 +59,12 @@ export default function ChangePasswordPage() {
   }
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch (err) {
+      console.error('[change-password] logout request failed:', err);
+    }
+    clearAssistantStorage();
     router.push('/login');
   }
 
@@ -77,7 +83,7 @@ export default function ChangePasswordPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
             {error}
           </div>
         )}

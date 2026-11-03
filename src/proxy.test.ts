@@ -105,3 +105,96 @@ describe('proxy — static assets', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('VAPT CSP regressions', () => {
+  it('denies framing on public, rejected and redirected requests', async () => {
+    for (const path of ['/login', '/api/not-authenticated', '/settings']) {
+      const res = await proxy(get(path));
+      expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    }
+  });
+
+  it('uses a fresh script nonce and forwards the same policy to Next rendering', async () => {
+    const first = await proxy(get('/login', { 'x-nonce': 'attacker', 'content-security-policy': "script-src 'unsafe-inline'" }));
+    const second = await proxy(get('/login'));
+    const csp = first.headers.get('content-security-policy')!;
+    const script = csp.split(';').find((v) => v.trim().startsWith('script-src '))!;
+    expect(script).not.toContain("'unsafe-inline'");
+    const nonce = script.match(/'nonce-([^']+)'/)?.[1];
+    expect(nonce).toMatch(/^[A-Za-z0-9+/]{24,}={0,2}$/);
+    expect(nonce).not.toBe('attacker');
+    expect(second.headers.get('content-security-policy')).not.toContain(`'nonce-${nonce}'`);
+    expect(first.headers.get('x-middleware-request-content-security-policy')).toBe(csp);
+    expect(first.headers.get('x-middleware-request-x-nonce')).toBe(nonce);
+  });
+});
+
+it('production CSP allows only nonced script/style elements and has no eval allowance', async () => {
+  vi.stubEnv('NODE_ENV', 'production');
+  try {
+    const res = await proxy(get('/login'));
+    const csp = res.headers.get('content-security-policy')!;
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).toMatch(/style-src 'self' 'nonce-[^']+'/);
+    expect(csp.split(';').find((v) => v.trim().startsWith('style-src '))).not.toContain("'unsafe-inline'");
+    expect(csp).toContain("style-src-attr 'none'");
+    expect(csp).not.toContain("'unsafe-inline'");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+describe('proxy — vendor portal and quotation link admission', () => {
+  const lan = { host: '10.88.0.69:4010' };
+  const passes = async (path: string, headers: Record<string, string> = lan) =>
+    (await proxy(get(path, headers))).status === 200;
+
+  it.each([
+    '/v',
+    '/v/login',
+    '/v/jobs/abc',
+    '/api/vendor/auth/login',
+    '/q/abc',
+    '/api/quotations/portal/abc',
+    '/api/quotations/portal/abc/submit',
+  ])('treats %s as public', async (path) => {
+    expect(await passes(path)).toBe(true);
+  });
+
+  it.each(['/api/quotations/portal', '/vendors', '/vehicle-history', '/vouchers', '/api/vendors'])(
+    'does not treat %s as public',
+    async (path) => {
+      expect(await passes(path)).toBe(false);
+    },
+  );
+
+  it('adds vendor-surface headers on /v/login and /api/vendor/*', async () => {
+    for (const path of ['/v/login', '/api/vendor/jobs']) {
+      const res = await proxy(get(path, lan));
+      expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
+      expect(res.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
+      expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+      expect(res.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+    }
+  });
+
+  it('sets Cache-Control no-store on /api/vendor/* only', async () => {
+    expect((await proxy(get('/api/vendor/jobs', lan))).headers.get('Cache-Control')).toBe('no-store');
+    expect((await proxy(get('/v/login', lan))).headers.get('Cache-Control')).toBeNull();
+    const login = await proxy(get('/login', lan));
+    expect(login.headers.get('Cache-Control')).toBeNull();
+    expect(login.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+  });
+
+  it('lets /api/vendor/jobs through with only a staff cookie (route itself 401s)', async () => {
+    expect(await passes('/api/vendor/jobs', { ...lan, cookie: 'fleetops_token=abc' })).toBe(true);
+  });
+
+  it('ignores a vendor cookie on staff routes', async () => {
+    const headers = { ...lan, cookie: 'fleetops_vendor=abc' };
+    const page = await proxy(get('/vendors', headers));
+    expect(page.status).toBe(307);
+    expect(new URL(page.headers.get('location')!).pathname).toBe('/login');
+    expect((await proxy(get('/api/vendors', headers))).status).toBe(401);
+  });
+});

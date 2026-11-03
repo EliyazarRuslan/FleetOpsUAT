@@ -16,7 +16,7 @@ export default function CurrentMileageCell({ job }: { job: Pick<DetailingJob, 'c
     .join(' · ');
   return (
     <span className="flex flex-col">
-      <span className="tabular-nums text-xs font-semibold text-charcoal">
+      <span className="tabular-nums text-xs font-semibold text-ink">
         {formatKm(job.currentMileage)} <span className="text-neutral-500">km</span>
       </span>
       {meta && <span className="text-xs text-neutral-500">{meta}</span>}

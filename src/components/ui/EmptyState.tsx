@@ -39,7 +39,7 @@ function CompactEmpty({ icon, tone = 'neutral', title, description, action, bare
         {icon ?? <InboxIcon className="size-4" />}
       </span>
       <p className="min-w-0 flex-1 text-pretty text-neutral-600">
-        <span className="font-medium text-charcoal">{title}</span>
+        <span className="font-medium text-ink">{title}</span>
         {description && <span className="text-neutral-500"> · {description}</span>}
       </p>
       {action && <div className="shrink-0">{action}</div>}
@@ -57,7 +57,7 @@ export default function EmptyState(props: EmptyStateProps) {
         {icon ?? <InboxIcon className="size-5" />}
       </div>
       <div>
-        <p className="text-base font-semibold text-charcoal">{title}</p>
+        <p className="text-base font-semibold text-ink">{title}</p>
         {description && <p className="mt-1 text-sm text-neutral-500">{description}</p>}
       </div>
       {action && <div className="mt-1">{action}</div>}

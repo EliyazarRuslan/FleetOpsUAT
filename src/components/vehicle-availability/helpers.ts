@@ -37,8 +37,8 @@ export function contractEndClass(value: string | null): string {
   const t = parseIsoDateMs(value);
   if (t == null) return 'text-neutral-600';
   const now = Date.now();
-  if (t < now) return 'font-semibold text-[var(--color-danger)]';
-  if (t - now <= CONTRACT_END_SOON_DAYS * DAY_MS) return 'font-medium text-amber-600';
+  if (t < now) return 'font-semibold text-[var(--status-danger-fg)]';
+  if (t - now <= CONTRACT_END_SOON_DAYS * DAY_MS) return 'font-medium text-[var(--status-warning-fg)]';
   return 'text-neutral-600';
 }
 

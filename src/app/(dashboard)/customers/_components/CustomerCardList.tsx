@@ -17,11 +17,11 @@ function CustomerCardSummary({ customer: c }: { customer: Customer }) {
     <>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-charcoal" title={c.name || undefined}>{c.name || '—'}</p>
+          <p className="truncate text-sm font-semibold text-ink" title={c.name || undefined}>{c.name || '—'}</p>
           <p className="mt-0.5 text-xs tabular-nums text-neutral-500">{c.code}</p>
         </div>
         <span className="shrink-0 text-xs text-neutral-500">
-          <span className="font-semibold tabular-nums text-charcoal">{c.agreementCount}</span> {plural(c.agreementCount, 'agreement')}
+          <span className="font-semibold tabular-nums text-ink">{c.agreementCount}</span> {plural(c.agreementCount, 'agreement')}
         </span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-neutral-500">
@@ -52,17 +52,17 @@ export default function CustomerCardList({ customers, expandedId, expandedCode, 
               aria-expanded={isExpanded}
               className={cn(
                 'w-full px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-primary)]',
-                isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50',
+                isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50',
               )}
             >
               <CustomerCardSummary customer={c} />
             </button>
             {isExpanded && (
-              <div className="space-y-3 border-t border-neutral-200 bg-white p-4">
+              <div className="space-y-3 border-t border-neutral-200 bg-surface-raised p-4">
                 <CustomerInfo customer={c} className="grid grid-cols-2 gap-3 text-xs" />
                 {expandedCode && (
                   <div className="border-t border-neutral-100 pt-2">
-                    <p className="mb-2 text-xs font-semibold text-charcoal">Agreements</p>
+                    <p className="mb-2 text-xs font-semibold text-ink">Agreements</p>
                     <AgreementDetail code={expandedCode} />
                   </div>
                 )}

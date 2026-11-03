@@ -6,11 +6,11 @@ import { toDateInput, toReadyIso } from './readyDate';
 
 /** Always-visible edit affordance: dashed underline + pencil, so the cell reads as editable before hover. */
 const EDIT_TRIGGER =
-  'interactive group -mx-1 inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-1 text-left text-xs hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+  'interactive group -mx-1 inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-1 text-left text-xs hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 function PencilIcon() {
   return (
-    <svg className="size-3 shrink-0 text-neutral-400 group-hover:text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+    <svg className="size-3 shrink-0 text-neutral-400 group-hover:text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.5-1 10.3-10.3a1.87 1.87 0 00-2.65-2.65L5.85 16.35 4 20z" />
     </svg>
   );
@@ -59,7 +59,7 @@ export function EditableReadyDate({ value, onSave }: { value: string | null; onS
         if (e.key === 'Enter') commit();
         if (e.key === 'Escape') { setDraft(toDateInput(value)); setEditing(false); }
       }}
-      className="w-[8.5rem] rounded border border-[var(--color-primary)] bg-white px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+      className="w-[8.5rem] rounded border border-[var(--color-primary)] bg-surface-raised px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ink"
     />
   );
 }
@@ -108,7 +108,7 @@ export function EditableNextJob({ value, onSave, truncateClass = NEXT_JOB_TRUNCA
         if (e.key === 'Enter') commit();
         if (e.key === 'Escape') { setDraft(value ?? ''); setEditing(false); }
       }}
-      className="w-[10rem] rounded border border-[var(--color-primary)] bg-white px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+      className="w-[10rem] rounded border border-[var(--color-primary)] bg-surface-raised px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ink"
     />
   );
 }

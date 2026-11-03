@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import Dialog from '@/components/ui/Dialog';
 import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
 import { EVIDENCE_STATUS } from '@/lib/mobile/statusLanguage';
@@ -19,7 +19,7 @@ interface PickedPhotoReviewProps {
   onRetake: (index: number) => void;
 }
 
-const BIG_BUTTON = 'interactive flex min-h-12 flex-1 items-center justify-center rounded-full px-4 text-mobile-support font-semibold';
+const BIG_BUTTON = 'interactive flex min-h-12 flex-1 items-center justify-center rounded-md px-4 text-mobile-support font-semibold';
 
 /**
  * Full-size review of one picked (not yet sent) photo with large Retake /

@@ -56,13 +56,15 @@ code-level guards stay in place whichever way the switch is set:
 | `fc_runner_token_events` | `token` | same migration |
 | `fc_runner_submissions` | `token` | `prisma/migrations/202604230900_add_runner_claims` |
 | `fc_breakdown_submissions` | `token` | `prisma/migrations/202604241600_breakdown_runner` |
-| `fc_ai_providers` | `key_ciphertext`, `key_hint`, `key_kid` | AI Providers feature (not yet on `main`) |
-| `fc_ai_provider_assignments` | (AI config) | AI Providers feature (not yet on `main`) |
-| `fc_ai_settings_meta` | (AI config) | AI Providers feature (not yet on `main`) |
+| `fc_ai_providers` | `key_ciphertext`, `key_hint`, `key_kid` | `scripts/add-ai-providers.ts` |
+| `fc_ai_provider_assignments` | (AI config) | `scripts/add-ai-providers.ts` |
+| `fc_ai_settings_meta` | (AI config) | `scripts/add-ai-providers.ts` |
 
-The three `fc_ai_*` tables only exist once the AI Providers migration has been applied. The
-code deny-list names them already (harmless when absent). In the SQL below, skip their
-`DENY` lines if the tables do not exist yet, and add them in the same change that creates them.
+The three `fc_ai_*` tables are created by `scripts/add-ai-providers.ts`, which is part of the
+production pre-deploy migrations for this release, so they will exist in production. Apply
+the SQL below **after** that migration has run, and keep all three `fc_ai_*` `DENY` lines
+(a `DENY` on a missing table fails). On any database where the migration has not run yet,
+run the migration first rather than skipping those lines.
 
 Before applying the SQL below, re-check this list against the live schema:
 

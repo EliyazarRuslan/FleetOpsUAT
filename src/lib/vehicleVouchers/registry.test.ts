@@ -83,3 +83,40 @@ describe('voucherFieldValueKey', () => {
     expect(voucherFieldValueKey('open', 'mileageOut')).toBe('open.mileageOut');
   });
 });
+
+describe('section condition specs (spec §4)', () => {
+  const conditionMap = (id: VoucherTypeId) =>
+    Object.fromEntries(getVoucherTemplate(id).sections.filter((s) => s.condition).map((s) => [s.key, s.condition]));
+
+  it.each(['ccr-st-rental-commercial', 'ccr-st-rental-passenger', 'ccr-lt-rental-commercial', 'ccr-lt-rental-passenger'] as const)(
+    '%s: open CHECK_OUT, close CHECK_IN with open baseline',
+    (id) => {
+      expect(conditionMap(id)).toEqual({
+        open: { role: 'CHECK_OUT', vehicle: 'PRIMARY' },
+        close: { role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' },
+      });
+    },
+  );
+
+  it.each(['swop-commercial', 'swop-passenger'] as const)('%s: customer CHECK_IN, replacement CHECK_OUT', (id) => {
+    expect(conditionMap(id)).toEqual({
+      'customer-vehicle': { role: 'CHECK_IN', vehicle: 'PRIMARY' },
+      'replacement-vehicle': { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' },
+    });
+  });
+
+  it.each(['cce-checklist-van', 'cce-checklist-passenger'] as const)('%s: vehicle CHECKLIST', (id) => {
+    expect(conditionMap(id)).toEqual({ vehicle: { role: 'CHECKLIST', vehicle: 'PRIMARY' } });
+  });
+
+  it('spare key has no condition', () => {
+    expect(conditionMap('spare-key-undertaking')).toEqual({});
+  });
+
+  it('baselineFrom always names a section in the same template', () => {
+    for (const t of VOUCHER_TEMPLATES) {
+      const keys = new Set(t.sections.map((s) => s.key));
+      for (const s of t.sections) if (s.condition?.baselineFrom) expect(keys.has(s.condition.baselineFrom)).toBe(true);
+    }
+  });
+});

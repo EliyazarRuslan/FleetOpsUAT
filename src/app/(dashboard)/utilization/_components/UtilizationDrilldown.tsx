@@ -48,11 +48,11 @@ function SortHeader({ col, sort, onSort }: { col: Column; sort: VehicleSort | nu
   const active = sort?.field === col.sortField;
   const ariaSort = active ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined;
   return (
-    <th scope="col" aria-sort={ariaSort} className={`${TH} sticky top-0 z-10 bg-white ${col.className ?? ''}`}>
+    <th scope="col" aria-sort={ariaSort} className={`${TH} sticky top-0 z-10 bg-surface-raised ${col.className ?? ''}`}>
       <button
         type="button"
         onClick={() => onSort(col.sortField)}
-        className={`group inline-flex items-center gap-1 rounded-sm hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${active ? 'text-charcoal' : ''}`}
+        className={`group inline-flex items-center gap-1 rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${active ? 'text-ink' : ''}`}
       >
         {col.label}
         <span aria-hidden className={`text-xs leading-none ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>

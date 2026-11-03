@@ -31,7 +31,7 @@ importScripts('/sw-replay.js');
  * Bump when precached markup must be force-refreshed on installed clients —
  * a redeploy that leaves sw.js byte-identical does NOT re-run `install`.
  */
-const SHELL_CACHE = 'fleetops-shell-v7';
+const SHELL_CACHE = 'fleetops-shell-v10';
 const STATIC_CACHE = 'fleetops-static-v2';
 const KNOWN_CACHES = [SHELL_CACHE, STATIC_CACHE];
 
@@ -66,6 +66,8 @@ const PRECACHE_ROUTES = [
   '/m/lta',
   '/m/rentals/check-in',
   '/m/rentals/check-out',
+  '/m/accidents',
+  '/m/accidents/report',
 ];
 const OFFLINE_FALLBACK = '/m/assignments';
 

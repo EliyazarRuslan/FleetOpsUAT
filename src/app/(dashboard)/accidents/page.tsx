@@ -16,7 +16,7 @@ import CreateVehicleModal from '@/components/fleet/CreateVehicleModal';
 import { claimTypeLabel, isAccidentTabKey, REGISTER_TABS, type AccidentRegister, type AccidentTabKey } from '@/lib/accidentCases';
 import AccidentFilters from '@/components/accidents/AccidentFilters';
 import AccidentStatsStrip from '@/components/accidents/AccidentStatsStrip';
-import AccidentTabBar from '@/components/accidents/AccidentTabBar';
+import AccidentTabBar, { type AccidentViewKey } from '@/components/accidents/AccidentTabBar';
 import { accidentCreateFields } from '@/components/accidents/accidentFields';
 import { filterByKpi } from '@/components/accidents/accidentKpi';
 import { TAB_LABEL } from '@/components/accidents/accidentLabels';
@@ -25,6 +25,8 @@ import AccidentRegisterBody from './_components/AccidentRegisterBody';
 import { registerPhase } from './_components/registerPhase';
 import { useAccidentFilters } from './_lib/useAccidentFilters';
 import { useAccidentList, useAccidentWrites, useTabTotal, type AccidentsResponse } from './_lib/useAccidentData';
+import IncidentsPage from './_components/IncidentsPage';
+import { accidentSasEnabledInBrowserBundle } from '@/lib/accidents/flag';
 
 // "Log accident" fields — the same list (labels, order) as the case drawer;
 // keys are the POST /api/accidents contract (Backlog only).
@@ -91,7 +93,7 @@ function AccidentsInner() {
   const filters = useAccidentFilters(() => { if (page !== 1) setPage(1); });
   const [createOpen, setCreateOpen] = useState(false);
 
-  const handleTabChange = (next: AccidentTabKey) => {
+  const handleTabChange = (next: AccidentViewKey) => {
     if (next === tab) return;
     filters.reset();
     // Replacing the query also drops ?page=.
@@ -144,7 +146,7 @@ function AccidentsInner() {
         onClearFilters={filters.clear}
       />
 
-      <AccidentTabBar activeTab={tab} onTabChange={handleTabChange} counts={counts} />
+      <AccidentTabBar activeTab={tab} onTabChange={handleTabChange} counts={counts} withIncidents={accidentSasEnabledInBrowserBundle()} />
 
       <AccidentFilters
         register={register}
@@ -185,10 +187,17 @@ function AccidentsInner() {
   );
 }
 
+/** `?tab=incidents` (flag on) is the incident-case view; anything else is a register, exactly as before. */
+function AccidentsView() {
+  const searchParams = useSearchParams();
+  if (accidentSasEnabledInBrowserBundle() && searchParams.get('tab') === 'incidents') return <IncidentsPage />;
+  return <AccidentsInner />;
+}
+
 export default function AccidentsPage() {
   return (
     <Suspense fallback={null}>
-      <AccidentsInner />
+      <AccidentsView />
     </Suspense>
   );
 }

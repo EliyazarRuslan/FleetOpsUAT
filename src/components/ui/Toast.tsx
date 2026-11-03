@@ -2,7 +2,10 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { CspDiv } from '@/components/security/Csp';
+
 
 /* ---------- Toast item types ---------- */
 
@@ -14,6 +17,13 @@ interface ToastItem {
   variant: ToastVariant;
   duration: number;
   exiting?: boolean;
+  /** Optional in-app link rendered beside the message (e.g. "View"). */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  href: string;
 }
 
 /**
@@ -92,9 +102,10 @@ export function toast(
   message: string,
   variant: ToastVariant = 'info',
   duration = 3000,
+  action?: ToastAction,
 ) {
   const id = `toast-${++idCounter}`;
-  toasts = [...toasts, { id, message, variant, duration }];
+  toasts = [...toasts, { id, message, variant, duration, ...(action ? { action } : {}) }];
   emit();
   return id;
 }
@@ -134,9 +145,9 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
   }, [item.id, item.exiting, item.duration, onDismiss]);
 
   return (
-    <div
+    <CspDiv
       className={cn(
-        'pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg',
+        'pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 shadow-lg',
         'transition-all duration-300',
         item.exiting ? 'toast-exit opacity-0' : 'toast-enter',
       )}
@@ -149,6 +160,15 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
     >
       {variantIcons[item.variant]}
       <p className="text-sm font-medium flex-1 min-w-0">{item.message}</p>
+      {item.action && (
+        <Link
+          href={item.action.href}
+          onClick={() => onDismiss(item.id)}
+          className="shrink-0 text-sm font-semibold underline underline-offset-2 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {item.action.label}
+        </Link>
+      )}
       <button
         type="button"
         onClick={() => onDismiss(item.id)}
@@ -159,7 +179,7 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
-    </div>
+    </CspDiv>
   );
 }
 
@@ -184,7 +204,8 @@ export default function ToastContainer() {
 
   return createPortal(
     <div
-      className="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      // `toast-region`: globals.css moves it left of the docked assistant (body[data-assistant]).
+      className="toast-region fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
       aria-live="polite"
       aria-label="Notifications"
     >

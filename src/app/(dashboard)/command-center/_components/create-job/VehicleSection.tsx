@@ -1,6 +1,8 @@
 'use client';
 
 import LookupCombobox from '@/components/ui/form/LookupCombobox';
+import AccidentHoldAlert from '@/components/accidents/hold/AccidentHoldAlert';
+import type { AccidentHold } from '@/lib/accidents/bookingHold';
 import FormField from '@/components/ui/form/FormField';
 import { REPLACEMENT_DETAIL_KEYS, showReplacementDetails } from '../../_lib/jobFormFields';
 import JobTextField from './JobTextField';
@@ -12,6 +14,8 @@ interface VehicleSectionProps extends FormSectionProps {
   lookupState?: LookupState;
   /** Fleet autofill — fired when a plate is picked (Add job only). */
   onLookup?: (plate: string) => void;
+  /** Open accident case on a plate this job would hand out (Add job only). */
+  accidentHold?: AccidentHold | null;
 }
 
 const LOOKUP_HINT: Record<LookupState, string | undefined> = {
@@ -22,12 +26,13 @@ const LOOKUP_HINT: Record<LookupState, string | undefined> = {
 };
 
 /** Vehicle card: plate (fleet lookup), model, replacement decision, then replacement details after "Yes". */
-export default function VehicleSection({ form, set, lookupState = 'idle', onLookup, mode = 'create', idPrefix = 'cj' }: VehicleSectionProps) {
+export default function VehicleSection({ form, set, lookupState = 'idle', onLookup, accidentHold = null, mode = 'create', idPrefix = 'cj' }: VehicleSectionProps) {
   const id = (k: string) => `${idPrefix}-${k}`;
   const showDetails = showReplacementDetails(mode, form);
   return (
     <section className={CARD_CLS} aria-labelledby={id('sec-vehicle')}>
       <h3 id={id('sec-vehicle')} className="crm-heading">Vehicle</h3>
+      <AccidentHoldAlert hold={accidentHold} className="mt-3" />
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* A plate outside the fleet list is accepted only via the explicit "Use 'x'" row. */}
         <LookupCombobox
@@ -108,7 +113,7 @@ function ReplacementDecisionToggle({ decision, set, labelId }: { decision: strin
           }}
           aria-pressed={decision === 'NONE'}
           title="No replacement needed"
-          className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal ${decision === 'NONE' ? 'bg-charcoal text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}
+          className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${decision === 'NONE' ? 'bg-inverse text-on-inverse' : 'text-neutral-700 hover:bg-neutral-50'}`}
         >
           No
         </button>

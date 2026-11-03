@@ -29,6 +29,7 @@ interface Chip {
   active?: boolean;
 }
 
+
 const DISPOSAL_KEYS = new Set(['confirmed to dispose', 'reserved for disposal', 'pending dealer collection']);
 
 /** Count for one status key — every stored spelling summed ("LT" + "Long Term"). */

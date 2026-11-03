@@ -182,7 +182,7 @@ export default function SendToBreakdownRunnerModal({
           disabled={submitting}
           error={runnerPhone && !phoneValid ? 'Enter at least 8 digits (country code + number).' : undefined}
         />
-        {error && <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
+        {error && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
       </div>
     </Modal>
   );

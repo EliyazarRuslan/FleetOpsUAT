@@ -115,3 +115,9 @@ it('shows edit events as old → new and captions photos with date and plate', (
   expect(screen.queryByText('cmabc123def456ghi789jkl')).toBeNull();
   expect(screen.getByText(/2026 · SGA1234A$/)).toBeTruthy();
 });
+it('shows a missing identity fact as an em dash named "Not recorded", never a fleet #N/A', () => {
+  render(<VehicleHeaderCard vehicleNumber="TEST123" loading={false} summary={{ vehicle: { vehicleNumber: 'TEST123', model: '#N/A', company: 'Test customer', cceOwner: null, status: null }, totalEvents: 0, firstEventAt: null, counts }} />);
+  expect(screen.queryByText('#N/A')).toBeNull();
+  expect(screen.getAllByText('Not recorded')).toHaveLength(2);
+  expect(screen.getByText('Test customer')).toBeTruthy();
+});

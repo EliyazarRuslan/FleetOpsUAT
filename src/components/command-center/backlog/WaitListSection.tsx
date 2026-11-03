@@ -68,7 +68,7 @@ function WaitJobRow({ job, onJobClick, onPromote, onCancel, rowOrder }: RowHandl
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <RowOpenButton onOpen={open} label={rowLabel(job)}>
-              <span className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</span>
+              <span className="whitespace-nowrap text-sm font-medium tabular-nums text-ink">{job.vehicleNumber || '—'}</span>
             </RowOpenButton>
             <WaitBadges job={job} />
           </div>
@@ -118,9 +118,9 @@ function AgeChips({ counts, value, onChange }: { counts: Record<AgeFilter, numbe
       {AGE_FILTERS.map((key) => {
         const active = value === key;
         const urgent = key === 'critical' && counts[key] > 0 && !active;
-        const tone = active ? 'border-charcoal bg-charcoal text-white' : urgent ? 'border-[var(--status-danger-fg)]/30 text-[var(--status-danger-fg)] bg-white' : 'border-neutral-200 text-neutral-600 bg-white hover:border-neutral-300';
+        const tone = active ? 'border-inverse bg-inverse text-on-inverse' : urgent ? 'border-[var(--status-danger-fg)]/30 text-[var(--status-danger-fg)] bg-surface-raised' : 'border-neutral-200 text-neutral-600 bg-surface-raised hover:border-neutral-300';
         return (
-          <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={active} className={`interactive inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${tone}`}>
+          <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={active} className={`interactive inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${tone}`}>
             {key === 'all' ? 'All' : AGE_BUCKET_META[key].label}
             <span className="tabular-nums opacity-70">{counts[key]}</span>
           </button>

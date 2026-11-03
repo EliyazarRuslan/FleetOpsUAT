@@ -1,0 +1,127 @@
+// Customer copy of a signed voucher (spec 2026-10-21 §6.9): compose + send the
+// stored PDF, record who it went to, audit. Header fields come only from
+// zod-validated emails and a CR/LF-stripped subject; the CCR's note is plain
+// text in the text part and HTML-escaped in the HTML part. No prices and no
+// customer data beyond the plate and voucher number. Audit logs recipients,
+// never the PDF.
+import { getPool, getReadPool, sql } from '@/lib/db';
+import { sendMail, type SendMailResult } from '@/lib/mailer';
+import { logAudit } from '@/server/audit';
+import { escapeHtml } from '@/server/vendorPortal/notify';
+import { hasVehicleConditionSchema } from '@/server/vehicleCondition/schema';
+import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+
+export type RecordKind = 'handover' | 'return' | 'exchange' | 'check';
+
+/** Server-issued PDF url shape (see the generate route) — anything else is never read. */
+export const VOUCHER_PDF_URL = /^\/uploads\/voucher-forms\/(\d{1,10})\/([0-9a-f-]{36})\.pdf$/;
+
+const EMAIL = /^[^\s@<>()",;:\\[\]]+@[^\s@<>()",;:\\[\]]+\.[^\s@<>()",;:\\[\]]+$/;
+
+const oneLine = (s: string): string => s.replace(/[\r\n\t\u0000-\u001f\u007f]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+
+/** Keep line breaks in the note, drop every other control character. */
+const cleanNote = (s: string): string =>
+  s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').trim();
+
+/**
+ * What the record is: a rental voucher is a handover until its close leg is
+ * signed (then a return); SWOP is an exchange; checklists and undertakings
+ * are checks.
+ */
+export function recordKindFor(template: VoucherTemplate, form: Pick<VehicleVoucherForm, 'signatures'>): RecordKind {
+  if (template.category === 'RENTAL') {
+    const closeSlots = new Set(template.sections.find((s) => s.key === 'close')?.signatures.map((s) => s.key) ?? []);
+    return form.signatures.some((s) => closeSlots.has(s.slotKey)) ? 'return' : 'handover';
+  }
+  return template.category === 'EXCHANGE' ? 'exchange' : 'check';
+}
+
+export function composeVoucherEmail(
+  form: Pick<VehicleVoucherForm, 'voucherNo' | 'vehicleNumber' | 'signatures'>,
+  template: VoucherTemplate,
+  note?: string,
+): { subject: string; text: string; html: string } {
+  const kind = recordKindFor(template, form);
+  const plate = oneLine(form.vehicleNumber ?? '') || oneLine(form.voucherNo);
+  const subject = oneLine(`Goldbell vehicle ${kind} record — ${plate}`).slice(0, 200);
+  const ref = oneLine(form.voucherNo);
+  const body = cleanNote(note ?? '');
+  const text = [
+    'Dear Customer,',
+    '',
+    `Please find attached the vehicle ${kind} record ${ref} for ${plate}.`,
+    ...(body ? ['', body] : []),
+    '',
+    'Regards,',
+    'Goldbell Car Rental',
+  ].join('\n');
+  const html = [
+    '<p>Dear Customer,</p>',
+    `<p>Please find attached the vehicle ${kind} record <strong>${escapeHtml(ref)}</strong> for ${escapeHtml(plate)}.</p>`,
+    ...(body ? [`<p style="white-space:pre-line">${escapeHtml(body)}</p>`] : []),
+    '<p>Regards,<br>Goldbell Car Rental</p>',
+  ].join('\n');
+  return { subject, text, html };
+}
+
+/** Optional ops mailbox customers reply to; ignored unless it is one plain address. */
+export function recordReplyTo(): string | undefined {
+  const v = (process.env.VEHICLE_RECORD_REPLY_TO ?? '').trim();
+  return v && EMAIL.test(v) ? v : undefined;
+}
+
+export interface SendCopyInput {
+  form: VehicleVoucherForm;
+  template: VoucherTemplate;
+  pdf: Buffer;
+  to: string[];
+  note?: string;
+  actor: { mobileUserId: string; name: string };
+}
+
+export async function sendVoucherCopy(input: SendCopyInput): Promise<SendMailResult> {
+  const mail = composeVoucherEmail(input.form, input.template, input.note);
+  const result = await sendMail({
+    to: input.to,
+    replyTo: recordReplyTo(),
+    ...mail,
+    attachments: [{ filename: `${input.form.voucherNo}.pdf`, content: input.pdf, contentType: 'application/pdf' }],
+  });
+  // The mail is out; a failed stamp must not turn the send into an error (retry would re-send).
+  await recordSent(input.form.id, input.to).catch((e) => console.error('[voucher-forms] send stamp failed:', e));
+  void logAudit({
+    userId: 0,
+    userEmail: `mobile:${input.actor.mobileUserId}`,
+    userName: input.actor.name,
+    action: 'UPDATE',
+    module: 'vehicle-vouchers',
+    recordTable: 'fc_vehicle_voucher_forms',
+    recordId: String(input.form.id),
+    fieldName: 'VOUCHER_SENT',
+    newValue: JSON.stringify({ to: input.to }),
+    summary: `VOUCHER_SENT ${input.form.voucherNo} to ${input.to.join(', ')}`,
+  }).catch((e) => console.error('[voucher-forms] audit VOUCHER_SENT failed:', e));
+  return result;
+}
+
+/**
+ * Stamp customer_email / sent_at / sent_to. The columns come with the vehicle
+ * condition migration; before it runs the mail still goes out and only the
+ * stamp is skipped (logged).
+ */
+async function recordSent(voucherId: number, to: readonly string[]): Promise<void> {
+  if (!(await hasVehicleConditionSchema(await getReadPool()))) {
+    console.error('[voucher-forms] send stamp skipped: vehicle condition schema missing');
+    return;
+  }
+  const pool = await getPool();
+  await pool
+    .request()
+    .input('id', sql.Int, voucherId)
+    .input('email', sql.NVarChar(255), to[0].slice(0, 255))
+    .input('sent_to', sql.NVarChar(800), to.join(', ').slice(0, 800))
+    .query(`UPDATE fc_vehicle_voucher_forms
+            SET customer_email = @email, sent_at = GETDATE(), sent_to = @sent_to, updated_at = GETDATE()
+            WHERE id = @id`);
+}

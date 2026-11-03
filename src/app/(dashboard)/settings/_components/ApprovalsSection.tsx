@@ -12,6 +12,7 @@ import { fmtCount } from '@/lib/format/number';
 import { useSettingsUsers } from '../_lib/useSettingsUsers';
 import { ErrorBanner, TableRowSkeleton } from './skeletons';
 import ServiceAccountBadge from './ServiceAccountBadge';
+import LegacyQuotationLinkSetting from './LegacyQuotationLinkSetting';
 
 interface Approver {
   id: number;
@@ -97,6 +98,7 @@ export default function ApprovalsSection() {
       title="Quotation Approvals"
       description={`Users allowed to approve or reject workshop quotations. A quotation routed to a specific person can only be decided by them (or a super admin). Empty list = role-based approval. Service and test logins are never offered.${approvers.length ? ` · ${fmtCount(approvers.length, 'approver')}` : ''}`}
     >
+      <LegacyQuotationLinkSetting />
       {isError && <ErrorBanner message="Failed to load approvers" onRetry={() => refetch()} />}
       {actionError && <ErrorInlineAlert className="mb-3" message={actionError} />}
 
@@ -145,7 +147,7 @@ export default function ApprovalsSection() {
             <tbody className="divide-y divide-neutral-100">
               {approvers.map((a) => (
                 <tr key={a.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal">
+                  <td className="px-4 py-2.5 font-semibold text-ink">
                     {a.name}
                     {a.isServiceAccount && <ServiceAccountBadge className="ml-2" />}
                   </td>

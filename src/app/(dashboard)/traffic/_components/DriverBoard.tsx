@@ -11,7 +11,7 @@ const LIST_GRID = 'grid gap-3 lg:grid-cols-2 xl:grid-cols-1';
 
 /** Navigation styled as a command button — jobs are created on the Command Center. */
 const LINK_BUTTON =
-  'interactive inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] px-3 text-xs font-medium text-[var(--color-command-fg)] hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+  'interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] px-3 text-xs font-medium text-[var(--color-command-fg)] hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 function CreateJobsLink() {
   return (
@@ -40,14 +40,14 @@ function DriverBoardSkeleton() {
               </div>
             </div>
             <div className="hidden gap-1.5 sm:flex">
-              <div className="h-5 w-14 animate-pulse rounded-full bg-neutral-100" />
-              <div className="h-5 w-14 animate-pulse rounded-full bg-neutral-100" />
+              <div className="h-5 w-14 animate-pulse rounded-sm bg-neutral-100" />
+              <div className="h-5 w-14 animate-pulse rounded-sm bg-neutral-100" />
             </div>
           </div>
-          <div className="mt-3 h-1.5 animate-pulse rounded-full bg-neutral-100" />
+          <div className="mt-3 h-1.5 animate-pulse rounded-xs bg-neutral-100" />
           <div className="mt-3 space-y-1.5">
             {[0, 1, 2].map((r) => (
-              <div key={r} className="h-8 animate-pulse rounded-lg bg-neutral-50" />
+              <div key={r} className="h-8 animate-pulse rounded-md bg-neutral-50" />
             ))}
           </div>
         </div>

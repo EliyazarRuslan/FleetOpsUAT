@@ -65,7 +65,7 @@ export default function JobPickerSheet({
         aria-label="Select a job for this voucher"
         className="animate-slide-up motion-reduce:animate-none absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--color-warm-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-neutral-300" />
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-xs bg-neutral-300" />
 
         <div className="px-5 pt-3 pb-2">
           <p className="text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
@@ -77,7 +77,7 @@ export default function JobPickerSheet({
         </div>
 
         {error && (
-          <p role="alert" className="mx-5 mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p role="alert" className="mx-5 mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {error}
           </p>
         )}
@@ -126,7 +126,7 @@ export default function JobPickerSheet({
               type="button"
               onClick={() => onPick(null)}
               disabled={busy}
-              className="interactive flex min-h-[56px] w-full items-center gap-3 rounded-lg border border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 text-left disabled:opacity-50"
+              className="interactive flex min-h-[56px] w-full items-center gap-3 rounded-md border border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 text-left disabled:opacity-50"
             >
               <svg className="size-5 shrink-0 text-neutral-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />

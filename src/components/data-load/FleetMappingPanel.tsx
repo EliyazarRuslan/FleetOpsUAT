@@ -70,7 +70,7 @@ function MappingRow({ header, target, options, disabled, onChange }: MappingRowP
   return (
     <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <label htmlFor={selectId} className="truncate text-sm font-medium text-charcoal">
+        <label htmlFor={selectId} className="truncate text-sm font-medium text-ink">
           {header}
         </label>
       </div>
@@ -132,22 +132,22 @@ export default function FleetMappingPanel({
     <div className="space-y-4">
       {/* Summary line */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3 text-sm">
-        <span className="font-semibold text-charcoal">{fileName}</span>
+        <span className="font-semibold text-ink">{fileName}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
         <span className="text-neutral-600">{fmtCount(preview.totalRows, 'row')}</span>
         <span className="text-neutral-400" aria-hidden>·</span>
-        <span className="text-emerald-700">{fmtInt(preview.newCount)} new</span>
+        <span className="text-[var(--status-success-fg)]">{fmtInt(preview.newCount)} new</span>
         <span className="text-neutral-400" aria-hidden>·</span>
-        <span className="text-sky-700">{fmtInt(preview.updateCount)} will update</span>
+        <span className="text-[var(--status-info-fg)]">{fmtInt(preview.updateCount)} will update</span>
       </div>
 
       {/* Required-field guard */}
       {!vehicleNoMapped && (
-        <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3" role="alert">
-          <svg className="size-5 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+        <div className="flex items-start gap-3 rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/60 px-4 py-3" role="alert">
+          <svg className="size-5 shrink-0 text-[var(--status-warning-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
           </svg>
-          <p className="text-xs text-amber-800">
+          <p className="text-xs text-[var(--status-warning-fg)]">
             Map one column to <span className="font-semibold">Vehicle No</span> before importing — it&rsquo;s the key
             used to match existing vehicles.
           </p>
@@ -190,7 +190,7 @@ export default function FleetMappingPanel({
                     return (
                       <th key={header} className={TH}>
                         {field?.label ?? mapping[header]}
-                        {field?.required && <span className="ml-1 text-amber-600">*</span>}
+                        {field?.required && <span className="ml-1 text-[var(--status-warning-fg)]">*</span>}
                         <span className="ml-1.5 font-normal text-neutral-400">({header})</span>
                       </th>
                     );

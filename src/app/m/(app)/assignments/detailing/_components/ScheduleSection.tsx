@@ -50,7 +50,7 @@ export default function ScheduleSection({ form, set, locked, view }: ScheduleSec
             onChange={(e) => set('timeSlot', e.target.value)}
             disabled={locked}
             className={cn(
-              'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
+              'h-11 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
               'appearance-none transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
               locked && 'bg-neutral-50 text-neutral-600',

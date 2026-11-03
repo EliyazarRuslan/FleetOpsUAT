@@ -135,7 +135,7 @@ export default function AssignSrtSheet({
     >
       <div className="flex flex-col gap-4 px-6 py-4">
         {serverError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {serverError}
           </div>
         )}
@@ -156,7 +156,7 @@ export default function AssignSrtSheet({
                   aria-checked={selected}
                   onClick={() => setSelectedId(srt.mobileUserId)}
                   className={cn(
-                    'interactive flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 text-left',
+                    'interactive flex min-h-11 w-full items-center gap-3 rounded-md border px-3 text-left',
                     selected
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-neutral-900'
                       : 'border-neutral-200 bg-white text-neutral-700 hover:border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]',

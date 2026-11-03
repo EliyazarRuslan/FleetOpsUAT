@@ -58,7 +58,7 @@ function RequiredToggle({ checked, disabled, label, onChange }: { checked: boole
     >
       <span
         aria-hidden
-        className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`}
+        className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0.5'}`}
       />
     </button>
   );
@@ -71,7 +71,7 @@ function FieldRow({ form, field, onToggle, busy }: { form: RuleForm; field: Rule
   return (
     <li className="flex items-center gap-4 border-t border-[var(--color-warm-border)] py-3 first:border-t-0">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-charcoal">
+        <p className="text-sm font-medium text-ink">
           {field.label}
           {field.locked && (
             <span className="ml-2 rounded-sm bg-neutral-100 px-1.5 py-px text-3xs font-bold uppercase tracking-label text-neutral-500">Always required</span>
@@ -177,13 +177,14 @@ export default function RequiredFieldsSection() {
       title="Required Fields"
       description="Choose which fields must be filled before a form can be submitted. Changes are held until you press Save, then reach phones within a minute. Applies to the mobile forms and the web screens that mirror them."
     >
+
       {isLoading && <p className="text-sm text-neutral-500">Loading…</p>}
-      {isError && <p className="text-sm text-[var(--color-danger)]">Could not load required-field rules.</p>}
+      {isError && <p className="text-sm text-[var(--status-danger-fg)]">Could not load required-field rules.</p>}
       <div className="space-y-5">
         {(rules.forms ?? []).map((form) => (
-          <section key={form.key} aria-labelledby={`rules-${form.key}`} className="rounded-xl border border-[var(--color-warm-border)] bg-white">
+          <section key={form.key} aria-labelledby={`rules-${form.key}`} className="rounded-xl border border-[var(--color-warm-border)] bg-surface-raised">
             <header className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-3">
-              <h3 id={`rules-${form.key}`} className="text-sm font-semibold text-charcoal">{form.label}</h3>
+              <h3 id={`rules-${form.key}`} className="text-sm font-semibold text-ink">{form.label}</h3>
               <p className="text-xs text-neutral-500">{form.description}</p>
             </header>
             <ul className="px-4">

@@ -127,14 +127,14 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                   aria-current={isActive ? 'true' : undefined}
                   className={`interactive flex min-h-10 min-w-0 flex-1 items-center gap-2 border-l-2 px-3 py-2 text-left text-xs transition-colors lg:min-h-0 ${
                     isActive
-                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-charcoal'
-                      : 'border-transparent font-medium text-neutral-500 hover:bg-[var(--color-muted-bg)] hover:text-charcoal'
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] font-semibold text-ink'
+                      : 'border-transparent font-medium text-neutral-500 hover:bg-[var(--color-muted-bg)] hover:text-ink'
                   }`}
                 >
                   <span className={`size-1.5 shrink-0 rounded-full ${dotClass(r.key)}`} aria-hidden />
                   <span className="min-w-0 flex-1 break-words">{roleLabel(r)}</span>
                   {count > 0 && (
-                    <span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 text-3xs font-semibold text-neutral-400 tabular-nums ring-1 ring-[var(--color-warm-border)]">
+                    <span className="shrink-0 rounded-sm bg-surface-raised px-1.5 py-0.5 text-3xs font-semibold text-neutral-400 tabular-nums ring-1 ring-[var(--color-warm-border)]">
                       {count}
                     </span>
                   )}
@@ -143,7 +143,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                   <IconButton
                     label={`Delete role ${roleLabel(r)}`}
                     onClick={() => handleDelete(r)}
-                    hoverClass="hover:bg-red-50 hover:text-[var(--color-danger)]"
+                    hoverClass="hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
                     path="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"
                   />
                 )}
@@ -151,7 +151,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                   <IconButton
                     label={`Hide role ${roleLabel(r)} (users keep access; restorable)`}
                     onClick={() => handleHide(r)}
-                    hoverClass="hover:bg-neutral-100 hover:text-charcoal"
+                    hoverClass="hover:bg-neutral-100 hover:text-ink"
                     path="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"
                   />
                 )}
@@ -175,20 +175,20 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
                 placeholder="e.g. Claims Officer"
                 aria-label="New role name"
                 autoFocus
-                className="h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-3 text-xs focus:border-charcoal focus:outline-none"
+                className="h-9 w-full rounded-md border border-[var(--color-warm-border)] px-3 text-xs focus:border-ink focus:outline-none"
               />
               <div className="flex gap-2">
                 <button
                   type="submit"
                   disabled={createRole.isPending || newLabel.trim().length < 2}
-                  className="interactive flex-1 rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black disabled:cursor-not-allowed disabled:opacity-50"
+                  className="interactive flex-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {createRole.isPending ? 'Creating…' : 'Create'}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setCreating(false); setNewLabel(''); setActionError(''); }}
-                  className="interactive rounded-lg border border-[var(--color-warm-border)] px-3 py-1.5 text-xs font-medium text-neutral-600"
+                  className="interactive rounded-md border border-[var(--color-warm-border)] px-3 py-1.5 text-xs font-medium text-neutral-600"
                 >
                   Cancel
                 </button>
@@ -198,7 +198,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="interactive flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--color-warm-border)] px-3 py-2 text-xs font-semibold text-[var(--color-primary-accessible)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
+              className="interactive flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-[var(--color-warm-border)] px-3 py-2 text-xs font-semibold text-[var(--color-primary-accessible)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
             >
               <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -206,7 +206,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
               Create Role
             </button>
           )}
-          {actionError && <p className="mt-2 text-2xs text-[var(--color-danger)]">{actionError}</p>}
+          {actionError && <p className="mt-2 text-2xs text-[var(--status-danger-fg)]">{actionError}</p>}
         </div>
       </div>
 
@@ -216,7 +216,7 @@ export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked =
           <p className="label-th mb-2">Hidden roles</p>
           <div className="flex flex-wrap gap-1.5">
             {hidden.map((r) => (
-              <span key={r.key} className="inline-flex items-center gap-1 rounded-full border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2 py-0.5 text-2xs text-neutral-500">
+              <span key={r.key} className="inline-flex items-center gap-1 rounded-sm border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2 py-0.5 text-2xs text-neutral-500">
                 {roleLabel(r)}
                 <button
                   type="button"

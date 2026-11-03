@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
@@ -20,7 +21,7 @@ const breakdownSchema = z.object({
   activationTime: z.string().regex(timeRe, 'HH:MM').optional(),
   callTakenBy: z.string().max(200).optional(),
   jobType: z.enum(['ACCIDENT', 'BREAKDOWN']).optional(),
-  location: z.string().max(500).optional(),
+  location: plainText(500).optional(),
   breakdownDetails: z.string().max(2000).optional(),
   remarks: z.string().max(1000).optional(),
   vehicleNumber: z.string().max(50).optional(),

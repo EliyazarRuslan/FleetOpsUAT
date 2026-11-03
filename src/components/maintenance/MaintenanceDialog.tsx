@@ -30,7 +30,7 @@ export default function MaintenanceDialog({
         event.preventDefault();
         if (!saving) onClose();
       }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-lg border border-warm-border bg-surface-raised p-0 text-charcoal shadow-overlay backdrop:bg-charcoal/40"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-lg border border-warm-border bg-surface-raised p-0 text-ink shadow-overlay backdrop:bg-charcoal/40"
     >
       <div className="flex items-center justify-between gap-3 border-b border-warm-border px-5 py-4">
         <h2 id={titleId} className="font-semibold">

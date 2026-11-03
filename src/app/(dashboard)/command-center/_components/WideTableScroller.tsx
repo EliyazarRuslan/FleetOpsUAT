@@ -79,7 +79,9 @@ export default function WideTableScroller({
   // viewport-relative stickiness.
   return (
     <div id={id} className={`clip-to-radius ${className ?? ''}`.trim()}>
-      <div ref={scrollerRef} className="overflow-x-auto">
+      {/* Native bar hidden: the proxy below is the one visible scrollbar, so
+          the two never stack at the bottom of the panel. */}
+      <div ref={scrollerRef} className="scrollbar-none overflow-x-auto">
         {children}
       </div>
       {/* Focusable so the arrow keys pan for keyboard users too — Chrome only
@@ -90,7 +92,7 @@ export default function WideTableScroller({
         role="group"
         tabIndex={0}
         aria-label={`Scroll ${label} sideways`}
-        className={`${sticky ? 'sticky bottom-0' : 'relative'} z-10 overflow-x-auto overflow-y-hidden rounded-b-[inherit] border-t border-[var(--color-warm-border)] bg-[var(--color-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal/40`}
+        className={`${sticky ? 'sticky bottom-0' : 'relative'} z-10 overflow-x-auto overflow-y-hidden rounded-b-[inherit] border-t border-[var(--color-warm-border)] bg-[var(--color-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40`}
       >
         <div ref={spacerRef} className="h-2.5" />
       </div>

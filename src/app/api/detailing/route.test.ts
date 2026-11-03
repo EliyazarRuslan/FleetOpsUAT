@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   recordFailedVisit: vi.fn(),
   ensureLaneRankColumn: vi.fn(async () => true),
   autoTagAfterSave: vi.fn(async () => {}),
+  releaseToVendor: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -52,6 +53,7 @@ vi.mock('@/server/detailing/laneRankColumn', () => ({
 }));
 vi.mock('@/server/claims/earlyJobTagging', () => ({ autoTagAfterSave: m.autoTagAfterSave }));
 vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: m.syncDetailingToWorkshop }));
+vi.mock('@/server/vendorPortal/release', () => ({ releaseToVendor: m.releaseToVendor }));
 vi.mock('@/server/events', () => ({
   pushDetailingAdded: m.pushDetailingAdded,
   pushBreakdownNew: vi.fn(),
@@ -97,6 +99,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.getUserFromRequest.mockResolvedValue({ userId: 1, email: 'u@x.com', role: 'manager' });
   m.syncDetailingToWorkshop.mockResolvedValue(undefined);
+  m.releaseToVendor.mockResolvedValue({ kind: 'RELEASED', quotationId: 1, vendorId: 'v-1' });
 });
 
 describe('POST /api/detailing', () => {
@@ -645,6 +648,30 @@ describe('PATCH/DELETE /api/detailing — replicated breakdown case stays indepe
     expect(caseCascade(calls)).toBeUndefined();
   });
 
+  it('moving a job to WORKSHOP releases it to its vendor as the acting user', async () => {
+    m.getPool.mockResolvedValue(capturingPool([]));
+    const res = await PATCH(patchReq({ id: 'job-1', status: 'WORKSHOP' }));
+    expect(res.status).toBe(200);
+    expect(m.releaseToVendor).toHaveBeenCalledWith({ detailingJobId: 'job-1', workshopName: null, releasedBy: 1 });
+  });
+
+  it('a release failure is logged and never fails the save', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.getPool.mockResolvedValue(capturingPool([]));
+    m.releaseToVendor.mockRejectedValueOnce(new Error('vendor db down'));
+    const res = await PATCH(patchReq({ id: 'job-1', status: 'WORKSHOP' }));
+    expect(res.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(spy).toHaveBeenCalledWith('[vendor-portal] release failed:', expect.any(Error));
+    spy.mockRestore();
+  });
+
+  it('other status changes do not release', async () => {
+    m.getPool.mockResolvedValue(capturingPool([]));
+    await PATCH(patchReq({ id: 'job-1', status: 'COMPLETED' }));
+    expect(m.releaseToVendor).not.toHaveBeenCalled();
+  });
+
   it('cancelling from the row detail (PATCH status CANCELLED) leaves the case and its dispatches open', async () => {
     const calls: CapturedCall[] = [];
     m.getPool.mockResolvedValue(capturingPool(calls));
@@ -1126,5 +1153,12 @@ describe('PATCH /api/detailing — the Depart stamp is server-owned', () => {
     const saved = savedScopes(values);
     expect(saved[0]).toMatchObject(STAMP);
     expect(saved[1]).not.toHaveProperty('departedAt');
+  });
+});
+
+describe('VAPT plain-text field validation', () => {
+  it.each(['address', 'jobPic'])('rejects stored markup in POST %s before writes', async (field) => {
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: '0930', vehicleNumber: 'SBA8888X', [field]: '<img src=x onerror=alert(1)>' }));
+    expect(res.status).toBe(400);
   });
 });

@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils';
+import { CspDiv } from '@/components/security/Csp';
+
 
 function tone(pct: number): string {
   if (pct <= 15) return 'bg-[var(--color-gb-alert)]';
@@ -24,7 +26,7 @@ export default function BatteryLevel({ value, onChange, disabled }: BatteryLevel
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <div aria-hidden="true" className="relative flex h-9 w-20 items-center rounded-md border-2 border-charcoal p-0.5">
-          <div
+          <CspDiv
             className={cn(
               'h-full origin-left rounded-sm transition-transform duration-300 motion-reduce:transition-none',
               value == null ? 'bg-neutral-200' : tone(value),

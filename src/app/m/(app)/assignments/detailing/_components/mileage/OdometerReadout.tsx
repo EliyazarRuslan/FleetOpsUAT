@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils';
+import { CspSpan } from '@/components/security/Csp';
+
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 /** A car odometer shows at least six wheels. */
@@ -48,7 +50,7 @@ export default function OdometerReadout({ km, tone = 'default', size = 'lg', cla
                 size === 'lg' ? 'h-11 w-8 text-[1.65rem] leading-[2.75rem]' : 'h-7 w-5 text-base leading-7',
               )}
             >
-              <span
+              <CspSpan
                 className="block transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
                 style={{
                   transform: `translateY(-${digit * 10}%)`,
@@ -66,7 +68,7 @@ export default function OdometerReadout({ km, tone = 'default', size = 'lg', cla
                     {d}
                   </span>
                 ))}
-              </span>
+              </CspSpan>
               {/* Drum curvature: shade top and bottom edges of each wheel. */}
               <span className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
             </span>

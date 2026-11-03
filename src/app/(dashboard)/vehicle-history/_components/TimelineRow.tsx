@@ -30,7 +30,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
     <li className="relative">
       <span
         aria-hidden
-        className={cn('absolute -left-[25px] top-3 size-2.5 rounded-full ring-4 ring-white', TYPE_DOT[event.type])}
+        className={cn('absolute -left-[25px] top-3 size-2.5 rounded-full ring-4 ring-surface-raised', TYPE_DOT[event.type])}
       />
 
       <div className="border-b border-[var(--color-warm-border)] py-3 last:border-b-0">
@@ -56,7 +56,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
               href={event.link}
               aria-label={`Open source: ${event.title}`}
               title={`Open ${event.title}`}
-              className="interactive inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-neutral-500 hover:text-[var(--color-primary-accessible)]"
+              className="interactive inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-2 text-xs font-semibold text-neutral-500 hover:text-[var(--color-primary-accessible)]"
             >
               Open source
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden>
@@ -78,7 +78,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
                 {metaEntries.map(([key, value]) => (
                   <div key={key} className="min-w-0">
                     <dt className="label-th">{humanizeKey(key)}</dt>
-                    <dd className="mt-0.5 break-words text-sm text-charcoal">{value}</dd>
+                    <dd className="mt-0.5 break-words text-sm text-ink">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -128,7 +128,7 @@ function RowSummary({ event, expandable, expanded = false }: { event: VehicleTim
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="min-w-0 text-base font-semibold leading-snug text-charcoal">{people.text(event.title)}</p>
+        <p className="min-w-0 text-base font-semibold leading-snug text-ink">{people.text(event.title)}</p>
         {expandable && (
           <span className="shrink-0 text-xs font-medium text-neutral-500">
             {expanded ? 'Hide details' : 'Show details'}
@@ -153,11 +153,11 @@ function ChangeList({ changes }: { changes: readonly VehicleFieldChange[] }) {
       <ul className="mt-1 space-y-1">
         {changes.map((c) => (
           <li key={c.field} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-            <span className="font-medium text-charcoal">{c.field}</span>
+            <span className="font-medium text-ink">{c.field}</span>
             <span className="text-neutral-500 line-through decoration-neutral-400">{c.from ?? '—'}</span>
             <span aria-hidden className="text-neutral-500">→</span>
             <span className="sr-only">changed to</span>
-            <span className="text-charcoal">{c.to ?? '—'}</span>
+            <span className="text-ink">{c.to ?? '—'}</span>
           </li>
         ))}
       </ul>

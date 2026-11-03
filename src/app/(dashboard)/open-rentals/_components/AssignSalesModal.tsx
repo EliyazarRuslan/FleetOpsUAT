@@ -153,14 +153,14 @@ function AssigneeField({ pending, error, empty, value, onChange, options }: Assi
   if (pending) return <p className="text-sm text-neutral-500">Loading customer service users…</p>;
   if (error) {
     return (
-      <p role="alert" className="text-sm text-[var(--color-danger)]">
+      <p role="alert" className="text-sm text-[var(--status-danger-fg)]">
         Could not load customer service users. Please try again.
       </p>
     );
   }
   if (empty) {
     return (
-      <p className="text-sm text-[var(--color-warning)]">
+      <p className="text-sm text-[var(--status-warning-fg)]">
         No active customer service users found. Add users with the Customer Service role in Settings.
       </p>
     );

@@ -1,20 +1,19 @@
 'use client';
 
-import StatusBadge from '@/components/ui/StatusBadge';
-import { fmtDate } from '@/lib/format/date';
+import ResizableTh from '@/components/table-views/ResizableTh';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 import type { ChainSummary } from '@/lib/replacementChain';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import type { DetailingJob, GhostJob, SendTarget } from '../../_lib/types';
 import { s } from '../../_lib/constants';
-import type { SortColumn, SortState } from '../../_lib/sortJobs';
-import SortableTh from '../SortableTh';
+import { ariaSortOf, type SortColumn, type SortState } from '../../_lib/sortJobs';
+import SortableTh, { SortHeaderButton } from '../SortableTh';
 import NewJobForm from '../NewJobForm';
 import SlotJobRow from './SlotJobRow';
 import RunOrderTh from '../run-order/RunOrderTh';
 import { withGrip } from '../run-order/withGrip';
 import type { SlotReorderApi } from '../../_lib/useSlotReorder';
-import { slotTableCols } from '../../_lib/slotRow';
+import { SLOT_COLUMNS, slotColumnClass, type SlotColumn, type SlotTableLayout } from './slotColumns';
 
 /**
  * Essential view hides Company, Workshop, Address, Remarks, Veh repl remarks.
@@ -35,21 +34,6 @@ const ESSENTIAL_HIDE = [
 ].join(' ');
 /** All-columns view shows the Job time column, so its stacked copy hides. */
 const ALL_COLUMNS = '[&_[data-essential-stack]]:hidden';
-
-const HEAD: { column: SortColumn; label: string; className?: string }[] = [
-  { column: 'jobPic', label: 'Job PIC' },
-  { column: 'vehicleNumber', label: 'Vehicle', className: 'min-w-[7.5rem]' },
-  { column: 'company', label: 'Company' },
-  { column: 'jobScope', label: 'Job scope', className: 'hidden lg:table-cell' },
-  { column: 'workshop', label: 'Workshop', className: 'hidden lg:table-cell' },
-  { column: 'ccr', label: 'CCR/SRT', className: 'hidden lg:table-cell' },
-  { column: 'address', label: 'Address', className: 'hidden xl:table-cell' },
-  { column: 'jobTime', label: 'Job time', className: 'hidden lg:table-cell' },
-  { column: 'replacementVehicle', label: 'Repl. vehicle', className: 'hidden lg:table-cell' },
-  { column: 'remarks', label: 'Remarks', className: 'hidden xl:table-cell' },
-  { column: 'vehReplRemarks', label: 'Veh repl remarks', className: 'hidden xl:table-cell' },
-  { column: 'status', label: 'Status' },
-];
 
 export interface SlotDesktopTableProps {
   slotKey: string;
@@ -75,30 +59,51 @@ export interface SlotDesktopTableProps {
   setSendTarget: (t: SendTarget | null) => void;
   /** Timed slots + Breakdown: drag-to-reorder state; null hides the run-order column. */
   reorder: SlotReorderApi | null;
+  /** Standard (adaptive) or a saved view's columns, order and widths. */
+  layout: SlotTableLayout;
 }
 
 /** Read-only tombstone for a job carried forward out of this slot. */
-function GhostRow({ ghost: g, runOrder }: { ghost: GhostJob; runOrder: boolean }) {
+function GhostRow({ ghost: g, runOrder, layout }: { ghost: GhostJob; runOrder: boolean; layout: SlotTableLayout }) {
   return (
     <tr className="bg-neutral-50/70 text-sm text-neutral-400">
       {runOrder && <td className="px-3 py-2" />}
-      <td className="px-3 py-2">{s(g.jobPic) || '—'}</td>
-      <td className="whitespace-nowrap px-3 py-2 tabular-nums line-through decoration-neutral-300">{s(g.vehicleNumber) || '—'}</td>
-      <td className="max-w-[11rem] truncate px-3 py-2 italic" title={s(g.company)}>{s(g.company) || '—'}</td>
-      <td className="hidden max-w-[14rem] truncate px-3 py-2 italic lg:table-cell" title={s(g.jobScope)}>{s(g.jobScope) || '—'}</td>
-      <td className="hidden px-3 py-2 lg:table-cell">—</td>
-      <td className="hidden px-3 py-2 lg:table-cell">—</td>
-      <td className="hidden px-3 py-2 xl:table-cell">—</td>
-      <td className="hidden px-3 py-2 lg:table-cell">—</td>
-      <td className="hidden px-3 py-2 lg:table-cell">—</td>
-      <td className="hidden px-3 py-2 xl:table-cell">—</td>
-      <td className="hidden px-3 py-2 xl:table-cell">—</td>
-      <td className="px-3 py-2">
-        <StatusBadge tone="warning" size="sm">Carried forward → {g.movedToDate ? fmtDate(g.movedToDate) : '—'}</StatusBadge>
-      </td>
-      <td className="px-3 py-2" />
+      {layout.keys.map((key) => {
+        const col = SLOT_COLUMNS[key];
+        return <td key={key} className={`px-3 py-2 ${slotColumnClass(col, layout)}`}>{col.ghost(g)}</td>;
+      })}
     </tr>
   );
+}
+
+interface HeadProps {
+  col: SlotColumn;
+  layout: SlotTableLayout;
+  tableWidth: number;
+  sort: SortState | null;
+  onSort: (column: SortColumn) => void;
+}
+
+/** One header cell: production's sortable th, or a resizable one for a saved view. */
+function HeadCell({ col, layout, tableWidth, sort, onSort }: HeadProps) {
+  const view = layout.resolved.get(col.key);
+  const cls = slotColumnClass(col, layout);
+  if (view) {
+    return (
+      <ResizableTh
+        column={view}
+        tableWidth={tableWidth}
+        onResize={layout.onResize}
+        onResetWidth={layout.onResetWidth}
+        ariaSort={col.sort ? ariaSortOf(sort, col.sort) : undefined}
+        className={col.sort ? `label-th whitespace-nowrap p-0 text-left ${cls}` : `label-th relative p-3 text-right ${layout.fixed ? '' : 'w-8'} ${cls}`}
+      >
+        {col.sort ? <SortHeaderButton column={col.sort} label={col.label} sort={sort} onSort={onSort} /> : <span className="sr-only">{col.label}</span>}
+      </ResizableTh>
+    );
+  }
+  if (!col.sort) return <th className="label-th relative w-8 p-3 text-right"><span className="sr-only">{col.label}</span></th>;
+  return <SortableTh column={col.sort} label={col.label} sort={sort} onSort={onSort} className={cls} />;
 }
 
 /** Handle cell + drag preview for one row, or undefined without a run order. */
@@ -108,24 +113,29 @@ function rowReorder(reorder: SlotReorderApi | null, job: DetailingJob, index: nu
 
 /** The md+ slot table: sortable light header, job rows, ghosts. */
 export default function SlotDesktopTable(props: SlotDesktopTableProps) {
-  const { slotKey, slotLabel, maxSlots, date, rows, jobCount, ghosts, allColumns, sort, onSort, adding, onCloseAdding, onCreated, expandedId, setExpandedId, needsYouFilter, chains, onEdit, onAssign, handleSave, setSendTarget, reorder } = props;
+  const { slotKey, slotLabel, maxSlots, date, rows, jobCount, ghosts, allColumns, sort, onSort, adding, onCloseAdding, onCreated, expandedId, setExpandedId, needsYouFilter, chains, onEdit, onAssign, handleSave, setSendTarget, reorder, layout } = props;
   const getFresh = useFreshRegistry();
+  // Standard: production's Essential / All columns (counted from the row end).
+  // A saved view: its own columns and fixed widths; the toggle does not apply.
+  // A view showing the Job time column also hides the time stacked under the Job PIC.
+  const viewMode = `${layout.tableClassName} ${layout.keys.includes('jobTime') ? ALL_COLUMNS : ''}`.trim();
+  const columnMode = layout.fixed ? viewMode : `w-full [&>thead>tr>th]:table-cell [&>tbody>tr>td]:table-cell ${allColumns ? ALL_COLUMNS : ESSENTIAL_HIDE}`;
+  const tableWidth = layout.keys.reduce((sum, key) => sum + (layout.resolved.get(key)?.width ?? 0), 0);
   return (
     <table
       data-reorder-list
-      data-columns={allColumns ? 'all' : 'essential'}
-      className={`hidden md:table w-full text-sm [&>thead>tr>th]:table-cell [&>tbody>tr>td]:table-cell ${allColumns ? ALL_COLUMNS : ESSENTIAL_HIDE}`}
+      data-columns={layout.fixed ? 'view' : allColumns ? 'all' : 'essential'}
+      className={`hidden md:table text-sm ${columnMode}`}
     >
       <thead>
         <tr className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]">
           {reorder && <RunOrderTh />}
-          {HEAD.map((h) => <SortableTh key={h.column} column={h.column} label={h.label} sort={sort} onSort={onSort} className={h.className} />)}
-          <th className="label-th relative w-8 p-3 text-right"><span className="sr-only">Actions</span></th>
+          {layout.keys.map((key) => <HeadCell key={key} col={SLOT_COLUMNS[key]} layout={layout} tableWidth={tableWidth} sort={sort} onSort={onSort} />)}
         </tr>
       </thead>
       <tbody className="divide-y divide-neutral-100">
         {adding && (
-          <NewJobForm date={date} timeSlot={slotKey} currentCount={jobCount} maxSlots={maxSlots} onClose={onCloseAdding} onCreated={onCreated} colSpan={slotTableCols(Boolean(reorder))} />
+          <NewJobForm date={date} timeSlot={slotKey} currentCount={jobCount} maxSlots={maxSlots} onClose={onCloseAdding} onCreated={onCreated} colSpan={layout.keys.length + (reorder ? 1 : 0)} />
         )}
         {rows.map((j, index) => {
           const expanded = expandedId === j.id;
@@ -146,10 +156,11 @@ export default function SlotDesktopTable(props: SlotDesktopTableProps) {
               handleSave={handleSave}
               setSendTarget={setSendTarget}
               reorder={rowReorder(reorder, j, index)}
+              layout={layout}
             />
           );
         })}
-        {ghosts.map((g) => <GhostRow key={`ghost-${g.id}`} ghost={g} runOrder={Boolean(reorder)} />)}
+        {ghosts.map((g) => <GhostRow key={`ghost-${g.id}`} ghost={g} runOrder={Boolean(reorder)} layout={layout} />)}
       </tbody>
     </table>
   );

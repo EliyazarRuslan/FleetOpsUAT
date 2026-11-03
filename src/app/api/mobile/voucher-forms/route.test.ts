@@ -20,6 +20,9 @@ const m = vi.hoisted(() => ({
 vi.mock('@/lib/mobile-auth', () => ({
   getMobileUserFromRequest: m.getMobileUserFromRequest,
 }));
+const access = vi.hoisted(() => ({ callerJobAccess: vi.fn(), getReadPool: vi.fn() }));
+vi.mock('@/lib/db', () => ({ getReadPool: access.getReadPool }));
+vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: access.callerJobAccess }));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   createVoucherForm: m.createVoucherForm,
   listVoucherForms: m.listVoucherForms,
@@ -27,6 +30,10 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.getVoucherFormWithOwner,
   addSignature: m.addSignature,
   finalizeVoucher: m.finalizeVoucher,
+  SectionLockedError: class SectionLockedError extends Error {
+    sections: string[];
+    constructor(sections: string[]) { super('This part of the form was signed and is locked'); this.sections = sections; }
+  },
 }));
 vi.mock('@/server/vehicleVoucherForms/pdf', () => ({
   renderVoucherPdf: m.renderVoucherPdf,
@@ -76,10 +83,13 @@ function jsonReq(url: string, body: unknown, method = 'POST') {
   });
 }
 
+const OWN_SIG = '/uploads/breakdown-photos/unlinked/mu-1/sig-1.png';
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  access.getReadPool.mockResolvedValue({ read: true });
+  access.callerJobAccess.mockResolvedValue('OK');
   m.getMobileUserFromRequest.mockResolvedValue({
     id: 'mu-1', email: 'ccr@gbcr.com.sg', fullName: 'CCR Tan',
   });
@@ -130,6 +140,27 @@ describe('POST /api/mobile/voucher-forms', () => {
     expect(res.status).toBe(400);
   });
 
+  it('a jobId the caller is not on: created without the job link (manual), logged', async () => {
+    access.callerJobAccess.mockResolvedValueOnce('NOT_ASSIGNED');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const res = await POST(
+      jsonReq('http://x/api/mobile/voucher-forms', {
+        voucherType: 'spare-key-undertaking', jobId: 'JOB-9', formData: {},
+      }),
+    );
+    expect(res.status).toBe(201);
+    expect(access.callerJobAccess).toHaveBeenCalledWith({ read: true }, 'JOB-9', expect.objectContaining({ id: 'mu-1' }));
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ jobId: null }));
+    expect(warn).toHaveBeenCalledWith('[vouchers] job link dropped: caller not on job', expect.objectContaining({ jobId: 'JOB-9' }));
+    warn.mockRestore();
+  });
+
+  it('a manual voucher (no jobId) skips the job check', async () => {
+    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking', formData: {} }));
+    expect(res.status).toBe(201);
+    expect(access.callerJobAccess).not.toHaveBeenCalled();
+  });
+
   it('201 and stamps the caller as creator', async () => {
     const res = await POST(
       jsonReq('http://x/api/mobile/voucher-forms', {
@@ -160,6 +191,15 @@ describe('GET /api/mobile/voucher-forms', () => {
 });
 
 describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
+  // The signed PNG must be readable: its sha256 is recorded on the entry (M1).
+  beforeEach(() => m.loadUploadBytes.mockResolvedValue(Buffer.from('png')));
+
+  it('400 for an /uploads/ URL outside the caller’s own signature key prefix', async () => {
+    const res = await SIGN(jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/breakdown-photos/unlinked/mu-2/x.png' }), params('42'));
+    expect(res.status).toBe(400);
+    expect(m.addSignature).not.toHaveBeenCalled();
+  });
+
   it('400 when the URL is not an /uploads/ path', async () => {
     const res = await SIGN(
       jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: 'https://evil.example/x.png' }),
@@ -180,7 +220,7 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
   it('404 when the voucher belongs to another CCR', async () => {
     m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: DRAFT, createdByMobileUser: 'mu-2' });
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/a.png' }),
+      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(404);
@@ -189,16 +229,32 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
   it('400 when the store rejects the slot key', async () => {
     m.addSignature.mockRejectedValueOnce(new Error('Unknown signature slot: ghost'));
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'ghost', name: 'Tan', url: '/uploads/sig/a.png' }),
+      jsonReq('http://x/s', { slotKey: 'ghost', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(400);
   });
 
+  it('409 SECTION_LOCKED when re-signing a slot of a locked leg', async () => {
+    const { SectionLockedError } = await import('@/server/vehicleVoucherForms/store');
+    m.addSignature.mockRejectedValueOnce(new SectionLockedError(['open']));
+    const res = await SIGN(
+      jsonReq('http://x/s', { slotKey: 'open-hirer', name: 'Tan', url: OWN_SIG }),
+      params('42'),
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'SECTION_LOCKED', sections: ['open'] });
+  });
+
+  it('passes the signer as the lock audit actor', async () => {
+    await SIGN(jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }), params('42'));
+    expect(m.addSignature).toHaveBeenCalledWith(42, expect.objectContaining({ slotKey: 'hirer' }), { mobileUserId: 'mu-1', name: 'CCR Tan' });
+  });
+
   it('409 when the voucher is already signed', async () => {
     m.addSignature.mockResolvedValueOnce(null);
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/a.png' }),
+      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(409);
@@ -206,7 +262,7 @@ describe('POST /api/mobile/voucher-forms/[id]/sign', () => {
 
   it('200 on a valid signature', async () => {
     const res = await SIGN(
-      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: '/api/uploads/abc' }),
+      jsonReq('http://x/s', { slotKey: 'hirer', name: 'Tan', url: OWN_SIG }),
       params('42'),
     );
     expect(res.status).toBe(200);
@@ -223,6 +279,18 @@ describe('POST /api/mobile/voucher-forms/[id]/generate', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('SIGNATURE_REQUIRED');
     expect(m.renderVoucherPdf).not.toHaveBeenCalled();
+  });
+
+  it('a queued generate (awaitSignatures) answers 409 SIGNATURE_PENDING while signs are still syncing', async () => {
+    m.getVoucherFormWithOwner.mockResolvedValueOnce({ form: { ...DRAFT, signatures: [] }, createdByMobileUser: 'mu-1' });
+    const res = await GENERATE(jsonReq('http://x/g', { awaitSignatures: true }), params('42'));
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('SIGNATURE_PENDING');
+    expect(m.renderVoucherPdf).not.toHaveBeenCalled();
+  });
+
+  it('400 on an unknown generate body field', async () => {
+    expect((await GENERATE(jsonReq('http://x/g', { pdfUrl: '/x' }), params('42'))).status).toBe(400);
   });
 
   it('generates, finalizes and attaches when every required slot is signed', async () => {

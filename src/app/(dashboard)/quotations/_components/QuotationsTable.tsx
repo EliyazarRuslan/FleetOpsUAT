@@ -71,7 +71,7 @@ export default function QuotationsTable({ quotations, ...actions }: QuotationAct
         </thead>
         <tbody>
           {quotations.map((q) => (
-            <tr key={q.id} className="border-b border-neutral-50 transition-colors hover:bg-amber-50/30">
+            <tr key={q.id} className="border-b border-neutral-50 transition-colors hover:bg-[var(--status-warning-bg)]/30">
               {columns.map((col) => (
                 <td key={col.key} className={cn(TD, col.className)}>{col.render(q, actions)}</td>
               ))}

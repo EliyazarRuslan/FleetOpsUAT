@@ -43,7 +43,7 @@ export default function JobLifecycleButtons({ status, vehicleNumber, slotLabel, 
         type="button"
         onClick={onReopen}
         disabled={!REOPENABLE_STATUSES.has(status)}
-        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
         title={reopenTitle(status)}
         aria-label={`Reopen job ${vehicleNumber || ''} (${slotLabel})`}
       >

@@ -14,7 +14,7 @@ import {
 } from './ledger.helpers';
 import { putAdjustment, type LedgerLine } from './types';
 
-const FIELD = 'w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm focus:border-charcoal focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const FIELD = 'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 py-2 text-sm focus:border-ink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 const LABEL = 'mb-1 block text-xs font-medium text-neutral-600';
 
 /**
@@ -90,8 +90,8 @@ export default function DeductDialog({
       <div className="space-y-4">
         <dl className="flex items-baseline justify-between rounded-lg bg-[var(--color-cream)]/70 px-3 py-2 text-xs">
           <dt className="text-neutral-500">Line amount · left to deduct</dt>
-          <dd className="font-semibold text-charcoal tabular-nums">
-            {fmtMoney(line.amount)} · <span className="text-[var(--color-success)]">{fmtMoney(remaining)}</span>
+          <dd className="font-semibold text-ink tabular-nums">
+            {fmtMoney(line.amount)} · <span className="text-[var(--status-success-fg)]">{fmtMoney(remaining)}</span>
           </dd>
         </dl>
         <label className="block">
@@ -122,7 +122,7 @@ export default function DeductDialog({
             required
           />
         </label>
-        <p className="min-h-4 text-xs text-[var(--color-danger)]" aria-live="polite">
+        <p className="min-h-4 text-xs text-[var(--status-danger-fg)]" aria-live="polite">
           {showError ? error ?? '' : ''}
         </p>
       </div>

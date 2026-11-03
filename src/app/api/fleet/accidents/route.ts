@@ -1,12 +1,15 @@
 import { rolesOf } from '@/types/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError, getUserFromRequest, requireRole } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
 import { VEHICLE_PLATE_MESSAGE, parseVehiclePlate } from '@/lib/vehiclePlate';
 import { filterEditableFields, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
+import { ACCIDENT_ROLES, requireAccidentActions } from '@/server/accidents/lifecyclePermissions';
+import { sectionMoveActions } from '@/lib/accidentCases';
+import { linkIncidentWorkshopJob, syncIncidentStatus } from '@/server/accidents/statusSync';
 
 export async function GET(request: NextRequest) {
   try {
@@ -119,10 +122,11 @@ type WritePool = Awaited<ReturnType<typeof getPool>>;
 /**
  * One active workshop job per vehicle (see findActiveWorkshopJob): when the
  * vehicle already has any non-terminal job — whatever its status or workshop —
- * reuse it instead of opening a second row on /workshop. Accident cases carry
- * no FleetOps job id, so there is nothing to link onto the reused job.
+ * reuse it instead of opening a second row on /workshop. Returns the created
+ * or reused job id (null when the plate has no vehicles row) so an incident
+ * case can record it in workshop_job_id.
  */
-async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string, unknown>, caseId: string): Promise<void> {
+async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string, unknown>, caseId: string): Promise<string | null> {
   const workshopNameRaw = updated.workshop != null ? String(updated.workshop).trim() : '';
   const workshopName = workshopNameRaw.length > 0 ? workshopNameRaw : 'Unassigned';
   const mxAccidentNo = updated.mx_accident_no != null ? String(updated.mx_accident_no) : '';
@@ -132,10 +136,10 @@ async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string
     .input('vn', sql.VarChar(50), String(updated.vehicle_number))
     .query('SELECT id FROM vehicles WHERE vehicle_number = @vn');
   const vehicleId = vehLookup.recordset[0]?.id;
-  if (!vehicleId) return;
+  if (!vehicleId) return null;
 
   const active = await findActiveWorkshopJob(String(vehicleId));
-  if (active) return;
+  if (active) return active.id;
 
   const wsJobId = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
   await pool.request()
@@ -153,28 +157,45 @@ async function ensureAccidentWorkshopJob(pool: WritePool, updated: Record<string
         (@id, @vid, @wsName, @repair, @status, @notes,
          GETDATE(), GETDATE(), GETDATE())
     `);
+  return wsJobId;
 }
 
 export async function PATCH(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Same gate as PATCH /api/accidents — this route used to admit any
+    // signed-in user and save the permitted subset of a partly denied edit.
+    const user = await requireRole(request, ACCIDENT_ROLES);
 
-    const body = await request.json();
-    const { id, ...rawFields } = body;
-    if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    // Values are bound as NVARCHAR below, as before; only `id` is checked here.
+    const { id, ...rawFields } = (body ?? {}) as { id?: unknown } & Record<string, string>;
+    if (typeof id !== 'string' || !id.trim() || id.length > 100) {
+      return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+    }
 
     // Capture incoming section value (used below to trigger workshop_jobs side effect)
     const incomingSection = rawFields.section != null ? String(rawFields.section) : undefined;
 
-    // Filter fields by role permissions
+    // Filter fields by role permissions — strict: any denied field rejects the PATCH.
     const { allowed: fields, denied } = await filterEditableFields(rolesOf(user), 'accidents', rawFields, EDITABLE_FIELDS);
-    if (denied.length > 0 && Object.keys(fields).length === 0) {
+    if (denied.length > 0) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
     }
 
-    const setClauses: string[] = [];
     const pool = await getPool();
+
+    // A raw group write that crosses the lifecycle (e.g. straight to MX
+    // Closed) needs the same catalog action as the /accidents buttons.
+    if (incomingSection !== undefined) {
+      const current = await pool.request()
+        .input('id', sql.VarChar(100), id)
+        .query('SELECT section FROM fc_accident_cases WHERE id = @id');
+      const found = current.recordset[0] as { section: string | null } | undefined;
+      if (!found) return NextResponse.json({ success: false, error: 'Row not found' }, { status: 404 });
+      await requireAccidentActions(user, sectionMoveActions(found.section ?? null, incomingSection));
+    }
+
+    const setClauses: string[] = [];
     const req = pool.request();
     req.input('id', sql.VarChar(100), id);
 
@@ -224,18 +245,35 @@ export async function PATCH(request: NextRequest) {
         .query(`UPDATE fc_fleet_listing SET accident_repair = @val, updated_at = GETDATE() WHERE vehicle_no = @vn`);
     }
 
+    // Incident cases (status NOT NULL) follow the group write (a repaired
+    // group takes a case at most to QC — group moves never close one); legacy
+    // rows and a pre-M1 database are left alone. A failure is logged and
+    // reported as `statusSync: 'failed'`; the edit stands.
+    let statusSyncFailed = false;
+    if (incomingSection !== undefined) {
+      await syncIncidentStatus(id, { userId: user.userId }, `Fleet Accidents group: ${incomingSection}`).catch((e) => {
+        statusSyncFailed = true;
+        console.error('[fleet accidents PATCH] incident status sync failed:', e);
+      });
+    }
+
     // Side effect: when an accident moves to 'In Workshop', ensure the vehicle
-    // has a workshop job so the case surfaces on /workshop. Non-blocking.
+    // has a workshop job so the case surfaces on /workshop (an incident case
+    // also records the job it went into). Non-blocking.
     if (incomingSection === 'In Workshop' && updated?.vehicle_number) {
       try {
-        await ensureAccidentWorkshopJob(pool, updated, String(id));
+        const jobId = await ensureAccidentWorkshopJob(pool, updated, String(id));
+        if (jobId) await linkIncidentWorkshopJob(id, jobId);
       } catch (err) {
         console.warn('Workshop job creation failed:', err);
       }
     }
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({ success: true, data: updated, ...(statusSyncFailed ? { statusSync: 'failed' } : {}) });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

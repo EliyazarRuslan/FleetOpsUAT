@@ -111,14 +111,14 @@ export default function SyncStatusSection() {
           type="button"
           onClick={() => refetch()}
           disabled={loading}
-          className="h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
+          className="h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 disabled:opacity-50"
         >
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
       {loadError && (
-        <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+        <p className="text-xs text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-md px-3 py-2">
           {loadError}
         </p>
       )}
@@ -154,7 +154,7 @@ export default function SyncStatusSection() {
                       className="border-t border-neutral-100 hover:bg-neutral-50/60"
                     >
                       <td className="px-3 py-2">
-                        <p className="font-semibold text-charcoal">{label}</p>
+                        <p className="font-semibold text-ink">{label}</p>
                         <p className="text-2xs text-neutral-400 font-mono">{r.source}</p>
                         {job && <SyncJobLink label={job.label} enabled={job.enabled} />}
                       </td>
@@ -165,7 +165,7 @@ export default function SyncStatusSection() {
                         {fresh.reason && <p className="mt-1 max-w-56 text-xs text-neutral-500">{fresh.reason}</p>}
                       </td>
                       <td className="px-3 py-2">
-                        <p className="text-charcoal">{formatRelative(r.lastSyncedAt)}</p>
+                        <p className="text-ink">{formatRelative(r.lastSyncedAt)}</p>
                         <p className="text-2xs text-neutral-400">{formatAbsolute(r.lastSyncedAt)}</p>
                       </td>
                       <td className="px-3 py-2 text-right font-mono">
@@ -178,7 +178,7 @@ export default function SyncStatusSection() {
                         <button
                           type="button"
                           onClick={() => setExpanded(isOpen ? null : r.source)}
-                          className={`text-xs font-medium ${isError ? 'text-red-700' : 'text-charcoal'} hover:underline`}
+                          className={`text-xs font-medium ${isError ? 'text-[var(--status-danger-fg)]' : 'text-ink'} hover:underline`}
                         >
                           {isOpen ? 'Hide' : isError ? 'View error' : 'View'}
                         </button>
@@ -190,10 +190,10 @@ export default function SyncStatusSection() {
                         <td colSpan={6} className="px-3 py-3">
                           {isError ? (
                             <div className="space-y-1">
-                              <p className="text-2xs uppercase tracking-section text-red-700 font-semibold">
+                              <p className="text-2xs uppercase tracking-section text-[var(--status-danger-fg)] font-semibold">
                                 Error
                               </p>
-                              <pre className="whitespace-pre-wrap font-mono text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
+                              <pre className="whitespace-pre-wrap font-mono text-xs text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-lg p-3">
                                 {r.lastMessage ?? '(no message recorded)'}
                               </pre>
                               <p className="text-2xs text-neutral-500">
@@ -204,7 +204,7 @@ export default function SyncStatusSection() {
                               </p>
                             </div>
                           ) : (
-                            <pre className="whitespace-pre-wrap font-mono text-xs text-neutral-700 bg-white border border-neutral-200 rounded-lg p-3">
+                            <pre className="whitespace-pre-wrap font-mono text-xs text-neutral-700 bg-surface-raised border border-neutral-200 rounded-lg p-3">
                               {r.lastMessage ?? '(no message recorded)'}
                             </pre>
                           )}

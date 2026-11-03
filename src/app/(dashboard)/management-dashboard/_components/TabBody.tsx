@@ -2,6 +2,7 @@
 
 import type { DashTab } from '@/lib/managementDashboard/types';
 import type { DashState } from '../_lib/dashUrl';
+import AccidentsTab from './AccidentsTab';
 import CceTab from './CceTab';
 import CrewTab from './CrewTab';
 import DailyJobsTab from './DailyJobsTab';
@@ -16,5 +17,6 @@ export default function TabBody({ tab, state }: { tab: DashTab; state: DashState
   if (tab === 'cce') return <CceTab state={scoped} />;
   if (tab === 'incentives') return <IncentivesTab state={scoped} />;
   if (tab === 'crew') return <CrewTab state={scoped} />;
+  if (tab === 'accidents') return <AccidentsTab state={scoped} />;
   return <DailyJobsTab state={scoped} />;
 }

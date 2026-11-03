@@ -62,11 +62,19 @@ export function buildInitialFormData(
   ccrName: string,
 ): VoucherFormData {
   const values = prefillValues(card, ccrName);
+  const replacementValues: Record<PrefillKey, string> = {
+    ...values,
+    vehicleNumber: card?.replacementVehicle ?? '',
+    vehicleModel: card?.replacementVehicleModel ?? '',
+  };
   const data: VoucherFormData = {};
   for (const section of template.sections) {
+    // A section about the replacement (SWOP Form 2) takes the loan vehicle's
+    // plate/model, never the customer vehicle's.
+    const source = section.condition?.vehicle === 'REPLACEMENT' ? replacementValues : values;
     for (const field of section.fields) {
       if (!field.prefill) continue;
-      const value = values[field.prefill];
+      const value = source[field.prefill];
       if (value) data[voucherFieldValueKey(section.key, field.key)] = value;
     }
   }

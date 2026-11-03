@@ -37,6 +37,7 @@ export function Panel({ title, sub, children }: { title: string; sub?: string; c
   );
 }
 
+
 /* ── Filter row — product scope + freshness + refresh ─────────────────────── */
 export function FilterRow({
   products, product, onProduct, source, asOf, isFetching, onRefresh,
@@ -101,7 +102,7 @@ function RateCells({ g, uplift }: { g: UtilizationGroup; uplift: string }) {
       <td className={NUM}>{uplift}</td>
       <td className={`${NUM} text-neutral-500`}>{g.committed || '—'}</td>
       <td className={`${NUM} text-neutral-500`}>{g.mxRate}%</td>
-      <td className={`${NUM} font-semibold text-charcoal`}>{g.combinedRate}%</td>
+      <td className={`${NUM} font-semibold text-ink`}>{g.combinedRate}%</td>
     </>
   );
 }
@@ -125,12 +126,13 @@ export function RatesTable({ groups, totals, product }: { groups: UtilizationGro
           <tbody className="divide-y divide-neutral-100">
             {groups.map((g) => (
               <tr key={`${g.product}-${g.subgroup}`} className="hover:bg-neutral-50/60">
-                <td className={`${TD} min-w-[10rem] font-medium text-charcoal`}>{subgroupLabel(g, product)}</td>
+                <td className={`${TD} min-w-[10rem] font-medium text-ink`}>{subgroupLabel(g, product)}</td>
                 <RateCells g={g} uplift={fmtUplift(g.foReplacement + g.foShortTerm)} />
               </tr>
             ))}
+
           </tbody>
-          <tfoot className="border-t border-neutral-300 font-semibold text-charcoal">
+          <tfoot className="border-t border-neutral-300 font-semibold text-ink">
             <tr>
               <th scope="row" className={`${TD} text-left`}>Total</th>
               <RateCells g={totals} uplift={`+${totals.foReplacement + totals.foShortTerm}`} />
@@ -175,3 +177,4 @@ export function TrendPanel({
     </Panel>
   );
 }
+

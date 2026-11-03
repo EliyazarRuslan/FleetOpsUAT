@@ -78,7 +78,7 @@ export function YesNoRadioRow({
               aria-pressed={selected}
               onClick={() => onChange(opt.val)}
               className={cn(
-                'flex h-11 min-w-[5rem] flex-1 items-center justify-center rounded-lg border text-sm font-medium transition-colors',
+                'flex h-11 min-w-[5rem] flex-1 items-center justify-center rounded-md border text-sm font-medium transition-colors',
                 selected
                   ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
                   : 'border-neutral-200 bg-white text-neutral-700 hover:border-[var(--color-primary)]',

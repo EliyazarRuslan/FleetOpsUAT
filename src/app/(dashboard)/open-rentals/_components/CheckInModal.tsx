@@ -116,7 +116,7 @@ export default function CheckInModal({
       <div className="space-y-6">
         <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} canEdit={canEdit} />
         <section className="border-t border-neutral-100 pt-4">
-          <h3 className="mb-2 text-sm font-semibold text-charcoal">Movement history</h3>
+          <h3 className="mb-2 text-sm font-semibold text-ink">Movement history</h3>
           <MovementHistory vehicleNumber={vehicleNumber} enabled={open} />
         </section>
       </div>

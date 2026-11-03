@@ -1,7 +1,8 @@
 'use client';
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the primary above-the-fold content of this band; lazy loading would only add a skeleton flash
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import EmptyState from '@/components/ui/EmptyState';
 import { CHART, CHART_GRID_STROKE, CHART_LINE_TYPE, CHART_MARGIN, CHART_TICK, ChartLegend, ChartTooltip } from '@/components/charts';
 import type { JobsBucket } from '@/lib/managementDashboard/types';

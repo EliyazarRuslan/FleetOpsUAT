@@ -49,7 +49,9 @@
  * (UNLESS the item's `conflictOn409` is set, in which case a 409 instead
  * means an optimistic-concurrency conflict — set aside `failed` without
  * appending its scope to the drained-scopes list below); a permanent 4xx
- * (not 408/429) → bounded retries then `failed`; anything else → keep,
+ * (not 408/429) → bounded retries then `failed` — except a 400
+ * `MILEAGE_BELOW_SERVICE`, set aside `failed` with `needsAttention` on the
+ * first refusal; anything else → keep,
  * recording the attempt; a network error stops the batch. Bounded to
  * `MAX_ITEMS_PER_SYNC` items and re-registers the sync tag for the next
  * batch when more remain — Background Sync fires once per browser event,
@@ -283,6 +285,41 @@ function withoutClaim(item) {
   return next;
 }
 
+/** Mirrors src/lib/offline/conflict409.ts — keep the two in step. */
+const RETRYABLE_409_CODES = ['SIGNATURE_PENDING'];
+const SECTION_LOCKED_QUEUE_MESSAGE = 'Not saved — that part of the voucher was signed and is locked';
+
+async function read409Body(res) {
+  try {
+    const body = await res.clone().json();
+    return body && typeof body === 'object' ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Mirrors conflict409.ts's stalledPendingMessage. */
+const SIGNATURE_PENDING_MAX_MS = 24 * 60 * 60 * 1000;
+function stalledPendingMessage(item, predecessor, now) {
+  const predecessorLost = Boolean(predecessor && predecessor.failed);
+  const expired = now - (item.pendingSince || now) >= SIGNATURE_PENDING_MAX_MS;
+  if (!predecessorLost && !expired) return null;
+  return item.kind === 'voucher-generate'
+    ? "Waiting for a signature that didn't sync"
+    : "The signature photo didn't upload — open the voucher and sign again";
+}
+
+/** 'retry' (not yet — transient), 'adopt' (take the server's id once), 'set-aside' (conflictOn409 conflict) or 'drop' (server-side dedupe). */
+function classify409(item, body) {
+  const code = typeof body.code === 'string' ? body.code : '';
+  if (RETRYABLE_409_CODES.indexOf(code) !== -1) return { action: 'retry' };
+  const existingId = typeof body.existingId === 'string' && body.existingId ? body.existingId : null;
+  const jsonBody = item.body !== null && typeof item.body === 'object' && !Array.isArray(item.body);
+  if (code === 'ID_CONFLICT' && existingId && item.adoptExistingIdOnce && jsonBody) return { action: 'adopt', existingId };
+  if (!(item.conflictOn409 || item.url === '/api/mobile/detailing-reports')) return { action: 'drop' };
+  return { action: 'set-aside', message: code === 'SECTION_LOCKED' ? SECTION_LOCKED_QUEUE_MESSAGE : 'Conflict — changed elsewhere' };
+}
+
 function recordAttempt(item, status, error) {
   return Object.assign({}, item, {
     attempts: (item.attempts || 0) + 1,
@@ -302,6 +339,30 @@ function predecessorBlocks(pred, waiter, now) {
 
 function isPermanentRejection(status) {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/** Mirrors src/lib/mobile/mileageRejection.ts — a non-negative whole km, else null. */
+function kmOrNull(v) {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null;
+}
+
+/** Mirrors mileageRejectionFromText: the 400 MILEAGE_BELOW_SERVICE details, or null. */
+function mileageRejectionFromText(text) {
+  try {
+    const body = JSON.parse(text);
+    if (!body || typeof body !== 'object' || body.code !== 'MILEAGE_BELOW_SERVICE') return null;
+    return { code: 'MILEAGE_BELOW_SERVICE', currentKm: kmOrNull(body.currentMileage), floorKm: kmOrNull(body.floorKm) };
+  } catch {
+    return null;
+  }
+}
+
+/** Mirrors mileageRejectionNotice (formatKm = en-SG grouping). */
+function mileageRejectionNotice(r) {
+  const km = (n) => n.toLocaleString('en-SG');
+  const reading = r.currentKm != null ? 'Current mileage ' + km(r.currentKm) + ' km' : 'Current mileage';
+  const floor = r.floorKm != null ? ' (' + km(r.floorKm) + ' km)' : '';
+  return reading + ' is below the last service reading' + floor + '. Correct it and resubmit.';
 }
 
 /** Builds the `fetch` init for a queued item — mirrors `queue.ts`'s `buildRequestInit`, including the explicit photo-envelope `fileName` branch. */
@@ -422,7 +483,21 @@ async function replay() {
         break;
       }
 
-      if (res.status === 409 && (claimed.conflictOn409 || claimed.url === '/api/mobile/detailing-reports')) {
+      const verdict = res.status === 409 ? classify409(claimed, await read409Body(res)) : null;
+      if (verdict && verdict.action === 'adopt') {
+        // Mirrors queue.ts: take the server's id once, retry on a later pass.
+        await updateItem(
+          queueDb,
+          claimed.id,
+          guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
+            const next = withoutClaim(recordAttempt(current, 409, "Adopted the server's id " + verdict.existingId));
+            delete next.adoptExistingIdOnce;
+            next.body = Object.assign({}, current.body, { id: verdict.existingId });
+            return next;
+          }),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+      } else if (verdict && verdict.action === 'set-aside') {
+        const conflictMessage = verdict.message;
         // Mirrors queue.ts's flushQueue: this item opted into optimistic-
         // concurrency semantics — a 409 means someone else changed the
         // record first, not "already applied". Set aside immediately, and
@@ -432,10 +507,10 @@ async function replay() {
           queueDb,
           claimed.id,
           guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) =>
-            withoutClaim(Object.assign({}, recordAttempt(current, 409, 'Conflict — changed elsewhere'), { failed: true })),
+            withoutClaim(Object.assign({}, recordAttempt(current, 409, conflictMessage), { failed: true })),
           ),
         ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
-      } else if (res.ok || res.status === 409) {
+      } else if (res.ok || (verdict && verdict.action === 'drop')) {
         // `expectedClaimedUntil` here is the SAME identity check, expressed
         // through deleteItem's own stamp param since there is no `fn` to
         // wrap for a plain delete.
@@ -444,13 +519,40 @@ async function replay() {
           return false;
         });
         if (removed && claimed.scope) await appendDrainedScope(sessionDb, { ownerId, scope: claimed.scope });
-      } else if (isPermanentRejection(res.status)) {
-        const retries = (claimed.retries || 0) + 1;
-        const text = await res.text().catch(() => '');
+      } else if (verdict && verdict.action === 'retry') {
+        // Mirrors queue.ts's recordPending: "not yet", unless the predecessor
+        // was set aside or it has been pending 24 h — then set it aside.
+        const predecessor = claimed.waitsFor
+          ? await listItems(queueDb)
+            .then((all) => all.find((item) => item.id === claimed.waitsFor && item.ownerId === ownerId))
+            .catch(() => undefined)
+          : undefined;
         await updateItem(
           queueDb,
           claimed.id,
           guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
+            const now = Date.now();
+            const stalled = stalledPendingMessage(current, predecessor, now);
+            const tried = Object.assign({}, current, {
+              transientTries: (current.transientTries || 0) + 1,
+              pendingSince: current.pendingSince || now,
+            });
+            if (stalled) return withoutClaim(Object.assign({}, recordAttempt(tried, 409, stalled), { failed: true }));
+            return withoutClaim(recordAttempt(tried, 409, 'Waiting for the signature to sync'));
+          }),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+      } else if (isPermanentRejection(res.status)) {
+        const retries = (claimed.retries || 0) + 1;
+        const text = await res.text().catch(() => '');
+        const attention = res.status === 400 ? mileageRejectionFromText(text) : null;
+        await updateItem(
+          queueDb,
+          claimed.id,
+          guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
+            if (attention) {
+              const flagged = recordAttempt(current, res.status, mileageRejectionNotice(attention));
+              return withoutClaim(Object.assign({}, flagged, { retries, failed: true, needsAttention: attention }));
+            }
             const next = recordAttempt(current, res.status, text);
             if (retries >= MAX_RETRIES) {
               console.warn('[sw-replay] item', claimed.id, 'rejected (' + res.status + ') after', retries, 'attempts; setting aside.');

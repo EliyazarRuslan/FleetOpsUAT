@@ -200,6 +200,20 @@ describe('sw-replay: with a mirrored token', () => {
     expect(item.claimedUntil).toBeUndefined();
   });
 
+  it('a SECTION_LOCKED 409 sets the item aside with the voucher-specific message (mirrors queue.ts)', async () => {
+    await enqueue(makeItem('a', { conflictOn409: true, scope: 'voucher:7:draft' }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, code: 'SECTION_LOCKED' }), { status: 409 }),
+    );
+
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+
+    const [item] = await listQueued();
+    expect(item.failed).toBe(true);
+    expect(item.lastError).toBe('Not saved — that part of the voucher was signed and is locked');
+  });
+
   it('sets a conflictOn409 item aside as failed on a 409, and does NOT append its scope to the drained-scopes list', async () => {
     await enqueue(makeItem('a', { conflictOn409: true, scope: 'voucher:7:draft' }));
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ success: false }), { status: 409 }));
@@ -366,6 +380,36 @@ describe('sw-replay: an item waiting for its predecessor', () => {
     const { swReplay } = await loadSwReplay();
     await swReplay.replay();
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/mobile/assignments/J9/depart', '/api/mobile/assignments/J9/start']);
+  });
+});
+
+describe('sw-replay: 400 MILEAGE_BELOW_SERVICE (mirrors queue.ts)', () => {
+  beforeEach(async () => {
+    await idbStorage.setItem(MIRRORED_TOKEN_KEY, 'e30.eyJzdWIiOiJ0ZXN0LW93bmVyIiwidHlwZSI6Im1vYmlsZSJ9.signature');
+  });
+
+  it('keeps the report, sets it aside on the first refusal with the notice, and does not replay it again', async () => {
+    await enqueue(makeItem('crid-1', { url: '/api/mobile/detailing-reports', kind: 'detailing-report', body: { currentMileage: 1200 } }));
+    const body = JSON.stringify({ success: false, error: 'x', code: 'MILEAGE_BELOW_SERVICE', floorKm: 45000, currentMileage: 1200 });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(body, { status: 400 }));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const { swReplay: pass1 } = await loadSwReplay();
+    await pass1.replay();
+    const [item] = await listQueued();
+    expect(item).toMatchObject({
+      id: 'crid-1',
+      failed: true,
+      lastStatus: 400,
+      needsAttention: { code: 'MILEAGE_BELOW_SERVICE', currentKm: 1200, floorKm: 45000 },
+      lastError: 'Current mileage 1,200 km is below the last service reading (45,000 km). Correct it and resubmit.',
+    });
+    expect(item.claimedUntil).toBeUndefined();
+
+    const { swReplay: pass2 } = await loadSwReplay();
+    await pass2.replay();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(await listQueued()).toHaveLength(1);
   });
 });
 

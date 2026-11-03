@@ -26,6 +26,16 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith({ reason: 'Customer fixed it' });
   });
 
+  it('holds the action until the reason reaches minLength', () => {
+    render(<ConfirmDialog {...base} onConfirm={vi.fn()} reason={{ label: 'Reason', minLength: 10 }} />);
+    const confirm = screen.getByRole('button', { name: 'Resolve case' });
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: '  too short ' } });
+    expect(confirm).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'long enough now' } });
+    expect(confirm).toHaveProperty('disabled', false);
+    expect(screen.getByText('At least 10 characters')).toBeTruthy();
+  });
+
   it('only enables the action once the exact phrase is typed', () => {
     const onConfirm = vi.fn();
     render(<ConfirmDialog {...base} variant="danger" onConfirm={onConfirm} typedConfirmation="WIPE" />);

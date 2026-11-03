@@ -5,6 +5,7 @@ import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import type { buildReportPayload } from './reportPayload';
 import type { DetailingReceiptBase } from './detailingReceipt';
 import { staysOnPageAfterSubmit, type VehicleOutcomeState } from './vehicleOutcome';
+import { dropRefusedSave } from './queuedMileageRestore';
 
 interface SendDetailingReportArgs {
   assignmentId: string;
@@ -52,6 +53,10 @@ export async function sendDetailingReport(a: SendDetailingReportArgs): Promise<v
   // Report was actually SENT (not queued) — safe to let the next visit to
   // this assignment mint a fresh client id.
   clearStableClientId(`detailing:${a.assignmentId}`);
+  // A Save set aside for its mileage is moot now the report is filed.
+  await dropRefusedSave(a.clientReportId).catch((err: unknown) => {
+    console.error('[detailing report] failed to drop a mileage-refused save', err);
+  });
   const job = { completed: outcome.data?.jobCompleted === true };
   // Multi-CCR job: this submit completed only this CCR's scope; other CCRs
   // are still outstanding so the job stays open. Keep the CCR on the page

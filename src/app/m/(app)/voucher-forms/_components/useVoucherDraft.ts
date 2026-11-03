@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { MobileApiError } from '@/lib/mobile/client';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { listQueued, type QueuedItem } from '@/lib/offline/queue';
+import type { SectionLocks } from '@/lib/vehicleVouchers/sectionLocks';
+import { DROPPED_SECTIONS_NOTICE, draftPayload, splitSaveResponse, withLockedValues } from './voucherDraftLocks';
 import type {
   VehicleVoucherForm,
   VoucherFieldValue,
@@ -43,13 +45,13 @@ function seedKey(form: VehicleVoucherForm): string {
 }
 
 /** Fire-and-forget flush of a still-debounced edit, e.g. on unmount — does not touch React state. */
-async function flushPendingSave(voucherId: string, formData: VoucherFormData): Promise<void> {
+async function flushPendingSave(voucherId: string, formData: VoucherFormData, locks: SectionLocks | undefined): Promise<void> {
   await idbStorage.setItem(voucherMirrorKey(voucherId), JSON.stringify({ formData, savedAt: Date.now() }));
   await submitOrQueue<VehicleVoucherForm>({
     id: draftQueueId(voucherId),
     url: `/api/mobile/voucher-forms/${voucherId}`,
     method: 'PATCH',
-    body: { formData },
+    body: draftPayload(formData, locks),
     kind: 'voucher-draft',
   });
 }
@@ -81,6 +83,9 @@ export interface VoucherDraftState {
   /** True once the last autosave was parked in the offline queue rather than confirmed by the server. */
   savedOffline: boolean;
   saveError: string;
+  /** Non-blocking note, e.g. an autosave whose changes to a signed leg were dropped server-side. */
+  saveNotice: string;
+  dismissNotice: () => void;
   /** The voucher left DRAFT on the server while this device still had it open (signed/voided elsewhere). */
   locked: boolean;
   handleChange: (key: string, value: VoucherFieldValue) => void;
@@ -155,6 +160,9 @@ export function useVoucherDraft(
   const [savedFlash, setSavedFlash] = useState(false);
   const [savedOffline, setSavedOffline] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [saveNotice, setSaveNotice] = useState('');
+  // Stable so the toast's auto-hide timer is not restarted on every render.
+  const dismissNotice = useCallback(() => setSaveNotice(''), []);
   const [locked, setLocked] = useState(false);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -260,14 +268,20 @@ export function useVoucherDraft(
       const pending = pendingRef.current;
       pendingRef.current = null;
       if (pending === null) return;
-      void flushPendingSave(voucherId, pending).catch((err: unknown) => {
+      const cached = queryClient.getQueryData<VehicleVoucherForm>(voucherQueryKey(voucherId));
+      void flushPendingSave(voucherId, pending, cached?.sectionLocks).catch((err: unknown) => {
         console.error(`[useVoucherDraft] failed to flush the pending autosave for voucher ${voucherId} on unmount:`, err);
       });
     },
-    [voucherId],
+    [voucherId, queryClient],
   );
 
   const isDraft = form?.status === 'DRAFT' && !locked;
+
+  /** Signed legs as of the freshest cached record (a refetch after a sign updates it before React re-renders). */
+  function currentLocks(): SectionLocks | undefined {
+    return queryClient.getQueryData<VehicleVoucherForm>(voucherQueryKey(voucherId))?.sectionLocks ?? form?.sectionLocks;
+  }
 
   async function save(next: VoucherFormData) {
     // A debounce timer scheduled before a lock (see `lockedRef` above) can
@@ -291,13 +305,15 @@ export function useVoucherDraft(
         id: draftQueueId(voucherId),
         url: `/api/mobile/voucher-forms/${voucherId}`,
         method: 'PATCH',
-        body: { formData: next },
+        body: draftPayload(next, currentLocks()),
         kind: 'voucher-draft',
         // A live 409 resolves { status: 'conflict' } instead of throwing —
         // see the JSDoc above and queue.ts's QueuedItem.conflictOn409 doc.
         conflictOn409: true,
       });
       if (outcome.status === 'sent') {
+        const saved = splitSaveResponse(outcome.data);
+        if (saved.droppedSections.length > 0) setSaveNotice(DROPPED_SECTIONS_NOTICE);
         await idbStorage.removeItem(voucherMirrorKey(voucherId));
         // `pendingRef`/`saveTimer` are nulled at the top of `save()` and
         // re-armed by `handleChange` — if either is set again here, a NEWER
@@ -318,7 +334,7 @@ export function useVoucherDraft(
           // Keep the cache's `updatedAt` in step with what we just saved, so
           // `seedKey` doesn't drift stale and force a spurious reseed on the
           // next render (e.g. from a background window-focus revalidation).
-          queryClient.setQueryData(voucherQueryKey(voucherId), outcome.data);
+          queryClient.setQueryData(voucherQueryKey(voucherId), saved.form);
           setHasPendingEdit(false);
           // A stale save(a) that resolved `queued` AFTER save(b) already
           // started can have left this true — a live confirmation for the
@@ -368,5 +384,8 @@ export function useVoucherDraft(
     handleChanges({ [key]: value });
   }
 
-  return { formData, isDraft, saving, savedFlash, savedOffline, saveError, locked, handleChange, handleChanges };
+  return {
+    formData: withLockedValues(formData, form), isDraft, saving, savedFlash, savedOffline, saveError,
+    saveNotice, dismissNotice, locked, handleChange, handleChanges,
+  };
 }

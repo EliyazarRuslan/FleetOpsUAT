@@ -13,6 +13,7 @@ export const TYPE_ORDER: readonly VehicleEventType[] = [
   'replacement',
   'wash',
   'inspection',
+  'condition',
   'lta',
   'edit',
 ] as const;
@@ -26,6 +27,7 @@ export const TYPE_LABEL: Record<VehicleEventType, string> = {
   replacement: 'Replacements',
   wash: 'Wash',
   inspection: 'Inspections',
+  condition: 'Vehicle checks',
   lta: 'LTA',
   edit: 'Edits',
 };
@@ -43,6 +45,7 @@ export const TYPE_DOT: Record<VehicleEventType, string> = {
   replacement: 'bg-fuchsia-500',
   wash: 'bg-cyan-500',
   inspection: 'bg-indigo-500',
+  condition: 'bg-teal-500',
   lta: 'bg-[var(--color-warning)]',
   edit: 'bg-violet-500',
 };

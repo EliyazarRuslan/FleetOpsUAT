@@ -30,13 +30,13 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
     <div className="space-y-4">
       <div className="card flex flex-col gap-4 p-5">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-100 shrink-0">
-            <svg className="size-5 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+          <div className="flex size-10 items-center justify-center rounded-lg bg-[var(--status-success-bg)] shrink-0">
+            <svg className="size-5 text-[var(--status-success-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
           <div>
-            <p className="text-sm font-semibold text-charcoal">Import complete</p>
+            <p className="text-sm font-semibold text-ink">Import complete</p>
             <p className="text-xs text-neutral-500 mt-0.5">{fileName}</p>
           </div>
         </div>
@@ -51,12 +51,12 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
         {note}
 
         {errors.length > 0 && (
-          <div className="rounded-lg border border-red-200 bg-red-50/50">
+          <div className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
             <button
               type="button"
               onClick={() => setErrorsOpen((o) => !o)}
               aria-expanded={errorsOpen}
-              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-lg"
+              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-md"
             >
               <span>{fmtCount(errors.length, 'row')} could not be imported</span>
               <svg
@@ -67,9 +67,9 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
               </svg>
             </button>
             {errorsOpen && (
-              <ul className="max-h-48 space-y-1 overflow-y-auto border-t border-red-200 px-4 py-2.5">
+              <ul className="max-h-48 space-y-1 overflow-y-auto border-t border-[var(--status-danger-border)] px-4 py-2.5">
                 {errors.map((err) => (
-                  <li key={err} className="text-xs text-red-700">{err}</li>
+                  <li key={err} className="text-xs text-[var(--status-danger-fg)]">{err}</li>
                 ))}
               </ul>
             )}

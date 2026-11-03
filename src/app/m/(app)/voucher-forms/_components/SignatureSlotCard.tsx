@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import SignaturePad from '@/components/mobile/SignaturePad';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -15,6 +15,8 @@ interface SignatureSlotCardProps {
   acknowledgement?: string;
   /** Already captured — the card collapses to the signed state. */
   signature?: VoucherSignature;
+  /** Captured on this phone, still in the offline queue — "Signed — will sync". */
+  pending?: boolean;
   /** Seed for the printed-name box (the signed-in CCR, for STAFF slots). */
   defaultName?: string;
   disabled?: boolean;
@@ -31,6 +33,7 @@ export default function SignatureSlotCard({
   slot,
   acknowledgement,
   signature,
+  pending = false,
   defaultName = '',
   disabled = false,
   onConfirm,
@@ -65,7 +68,11 @@ export default function SignatureSlotCard({
             {slot.required ? ' · Required' : ''}
           </p>
         </div>
-        {signature && <StatusBadge tone="success" size="sm">Signed</StatusBadge>}
+        {pending ? (
+          <StatusBadge tone="warning" size="sm">Will sync</StatusBadge>
+        ) : (
+          signature && <StatusBadge tone="success" size="sm">Signed</StatusBadge>
+        )}
       </div>
 
       {acknowledgement && !signature && (
@@ -74,7 +81,9 @@ export default function SignatureSlotCard({
         </p>
       )}
 
-      {signature ? (
+      {pending ? (
+        <PendingView name={signature?.name ?? ''} />
+      ) : signature ? (
         <SignedView signature={signature} slotLabel={slot.label} />
       ) : (
         <SignatureCapture
@@ -91,6 +100,16 @@ export default function SignatureSlotCard({
         />
       )}
     </div>
+  );
+}
+
+/** Signed on this phone, waiting for the connection — no image URL exists yet. */
+function PendingView({ name }: { name: string }) {
+  return (
+    <p className="rounded-md border border-dashed border-[var(--color-warning)] bg-[var(--status-warning-bg)] px-3 py-3 text-mobile-support text-[var(--status-warning-fg)]">
+      <strong className="font-semibold">Signed — will sync.</strong> {name ? `${name} signed on this phone; ` : ''}it is sent as
+      soon as the phone is back online.
+    </p>
   );
 }
 
@@ -157,7 +176,7 @@ function SignatureCapture({
           onChange={(e) => onNameChange(e.target.value)}
           disabled={locked}
           placeholder={isCustomer ? 'Customer name' : 'Your name'}
-          className="interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:outline-none"
+          className="interactive min-h-[44px] w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:outline-none"
         />
       </div>
 

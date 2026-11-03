@@ -44,12 +44,12 @@ function cceOptions(facets: FleetFacets | undefined, personName: (code: string) 
 
 function AssignedToggle({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-charcoal">
+    <label className="flex min-h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-neutral-200 bg-surface-raised px-3 text-xs font-medium text-ink">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="size-3.5 accent-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-charcoal"
+        className="size-3.5 accent-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-ink"
       />
       Assigned only
     </label>

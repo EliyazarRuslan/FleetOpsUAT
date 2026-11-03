@@ -296,7 +296,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   return (
     <div className="space-y-1.5">
       {rows.map((r, i) => (
-        <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-warning-bg)_70%,white)] px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-success-bg)_70%,white)] px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
+        <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-warning-bg)_70%,var(--color-surface-raised))] px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-success-bg)_70%,var(--color-surface-raised))] px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
           <Combobox
             id={`ws-${jobId}-${i}`}
             aria-label={`Workshop ${i + 1}`}
@@ -331,7 +331,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             disabled={!canEditScopes}
             title={canEditScopes ? 'Remove this workshop entry' : 'Not permitted for your role'}
             aria-label={`Remove workshop entry ${i + 1}`}
-            className="interactive mt-1 shrink-0 rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-400"
+            className="interactive mt-1 shrink-0 rounded p-1 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-400"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -350,7 +350,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => clearCcr(i)}
                   title="Clear assignment — back to the CCR button (doesn't revoke a sent link)"
                   aria-label={`Clear CCR assignment for workshop entry ${i + 1}`}
-                  className="interactive flex shrink-0 items-center px-1.5 text-charcoal/50 hover:bg-[var(--color-primary)]/30 hover:text-charcoal"
+                  className="interactive flex shrink-0 items-center px-1.5 text-ink/50 hover:bg-[var(--color-primary)]/30 hover:text-ink"
                 >
                   <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -361,7 +361,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => setPending({ type: 'reassign', index: i })}
                   title={`Assigned to ${r.ccr.trim()} — click to reassign`}
                   aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
-                  className="interactive min-w-0 flex-1 truncate px-1 text-xs font-semibold text-charcoal hover:bg-[var(--color-primary)]/35"
+                  className="interactive min-w-0 flex-1 truncate px-1 text-xs font-semibold text-ink hover:bg-[var(--color-primary)]/35"
                 >
                   {r.ccr.trim()}
                 </button>
@@ -382,7 +382,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 onClick={() => onSendJob(r, i)}
                 title={`Assign this workshop job to a ${assignLabel}`}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel}`}
-                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-xs font-semibold text-black hover:bg-[var(--color-primary-dark)]"
+                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-xs font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)]"
               >
                 {assignLabel}
               </button>
@@ -433,7 +433,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         onClick={addRow}
         disabled={rows.length >= MAX_PAIRS || !canEditScopes}
         title={canEditScopes ? undefined : 'Not permitted for your role'}
-        className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-charcoal hover:text-charcoal disabled:opacity-40"
+        className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-ink hover:text-ink disabled:opacity-40"
       >
         <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

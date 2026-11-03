@@ -57,7 +57,7 @@ export default function StatusBadge({ status, tone, size = 'md', children, class
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full text-xs font-medium leading-5',
+        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm text-xs font-medium leading-5',
         SIZE_CLASSES[size],
         SEMANTIC_TONE_CLASSES[resolvedTone],
         className,

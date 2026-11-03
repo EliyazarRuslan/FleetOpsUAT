@@ -37,13 +37,13 @@ export default function DeactivateUserDialog({
     >
       {target && (
         <div className="rounded-lg bg-neutral-50 p-3">
-          <p className="text-xs font-semibold text-charcoal">{target.full_name}</p>
+          <p className="text-xs font-semibold text-ink">{target.full_name}</p>
           <p className="text-xs text-neutral-500">{target.email}</p>
           <p className="mt-1 text-xs text-neutral-500">Role: {target.role.replace(/_/g, ' ')}</p>
         </div>
       )}
       {error && (
-        <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
+        <p role="alert" className="rounded-md bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
           {error}
         </p>
       )}

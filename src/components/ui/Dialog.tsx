@@ -79,7 +79,7 @@ function DialogHeader({ header, onClose }: { header: React.ReactNode; onClose: (
       <button
         type="button"
         onClick={onClose}
-        className="shrink-0 text-neutral-500 hover:text-charcoal transition-colors p-1 rounded-lg hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="shrink-0 text-neutral-500 hover:text-ink transition-colors p-1 rounded-md hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         aria-label="Close"
       >
         <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -106,7 +106,7 @@ function DiscardChangesDialog({ open, onKeep, onDiscard }: { open: boolean; onKe
       }
     >
       <div className="px-6 py-5">
-        <h2 id="discard-changes-title" className="text-base font-semibold text-charcoal">Discard changes?</h2>
+        <h2 id="discard-changes-title" className="text-base font-semibold text-ink">Discard changes?</h2>
         <p className="mt-1.5 text-sm text-neutral-600">What you entered in this form will be lost.</p>
       </div>
     </Dialog>
@@ -207,7 +207,7 @@ export default function Dialog({
   const hasChrome = Boolean(header || footer);
   const panelOverflow = hasChrome ? 'overflow-hidden' : 'overflow-y-auto';
   const panelDefaultCls = cn(
-    'relative bg-white shadow-2xl flex flex-col',
+    'relative bg-surface-overlay shadow-2xl ring-1 ring-[var(--color-overlay-ring)] flex flex-col',
     panelVariantClass(variant, size, panelOverflow),
   );
 

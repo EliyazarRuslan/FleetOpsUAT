@@ -69,14 +69,14 @@ export function ClaimsPickList({
   if (pending) {
     return (
       <div className="space-y-2">
-        <Skeleton className="h-10 w-full rounded-lg" />
-        <Skeleton className="h-10 w-full rounded-lg" />
+        <Skeleton className="h-10 w-full rounded-md" />
+        <Skeleton className="h-10 w-full rounded-md" />
       </div>
     );
   }
   if (isError) {
     return (
-      <div className="flex items-center justify-between gap-2 text-sm text-red-700">
+      <div className="flex items-center justify-between gap-2 text-sm text-[var(--status-danger-fg)]">
         <span>{error instanceof Error ? error.message : 'Failed to load claims'}</span>
         <Button variant="ghost" size="compact" onClick={() => refetch()}>Retry</Button>
       </div>
@@ -108,7 +108,7 @@ function ClaimPickRow({
 }) {
   return (
     <li>
-      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-neutral-200/70 bg-white px-3 py-2 hover:border-[var(--color-primary)] hover:bg-[#FDF3E1] transition-colors">
+      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-neutral-200/70 bg-surface-raised px-3 py-2 hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] transition-colors">
         <span className="flex min-w-0 items-center gap-2.5">
           <input
             type="checkbox"
@@ -125,7 +125,7 @@ function ClaimPickRow({
             <span className="block truncate text-xs text-neutral-500 mt-0.5">{claim.description || '—'}</span>
           </span>
         </span>
-        <span className="shrink-0 font-semibold text-neutral-800 tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
+        <span className="shrink-0 font-semibold text-ink tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
       </label>
     </li>
   );

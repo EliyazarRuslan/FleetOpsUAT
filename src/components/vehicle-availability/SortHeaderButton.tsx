@@ -19,7 +19,7 @@ export default function SortHeaderButton({
     <button
       type="button"
       onClick={onClick}
-      className={`group inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-charcoal ${active ? 'text-charcoal' : ''}`}
+      className={`group inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-ink ${active ? 'text-ink' : ''}`}
       title={`Sort by ${label.toLowerCase()}`}
     >
       <span className="text-left">{label}</span>

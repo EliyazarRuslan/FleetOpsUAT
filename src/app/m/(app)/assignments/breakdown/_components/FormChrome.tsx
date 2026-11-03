@@ -26,7 +26,7 @@ export function FormTopNotices({ showSpinner, locked }: { showSpinner: boolean; 
       ) : null}
 
       {locked && (
-        <p role="status" className="chip-success rounded-lg px-3 py-2.5 text-mobile-support font-medium">
+        <p role="status" className="chip-success rounded-md px-3 py-2.5 text-mobile-support font-medium">
           This job is completed — the form is read-only. Ask the CCE to reopen it if
           anything needs to change.
         </p>
@@ -90,7 +90,7 @@ interface BreakdownActionBarProps {
 function BarStatus({ locked, submitError, requiredHint }: Omit<BreakdownActionBarProps, 'submitting' | 'onSubmit'>) {
   if (locked) {
     return (
-      <output className="chip-success flex min-h-12 w-full items-center justify-center rounded-lg px-3 font-medium">
+      <output className="chip-success flex min-h-12 w-full items-center justify-center rounded-md px-3 font-medium">
         Report submitted
       </output>
     );
@@ -98,7 +98,7 @@ function BarStatus({ locked, submitError, requiredHint }: Omit<BreakdownActionBa
   return (
     <>
       {submitError && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 font-medium text-red-700">
+        <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 font-medium text-red-700">
           {submitError}
         </p>
       )}

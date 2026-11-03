@@ -20,9 +20,9 @@ type FeedState = Pick<LayerTogglesProps, 'isLoading' | 'isError' | 'datamallConf
 
 function feedStatus({ isLoading, isError, datamallConfigured, dataUpdatedAt }: FeedState): { label: string; cls: string } {
   if (isLoading) return { label: 'Loading…', cls: 'text-neutral-500' };
-  if (isError) return { label: 'Feed error', cls: 'text-[var(--color-danger)]' };
+  if (isError) return { label: 'Feed error', cls: 'text-[var(--status-danger-fg)]' };
   if (datamallConfigured === false) {
-    return { label: 'Cameras only · set LTA_DATAMALL_KEY for congestion', cls: 'text-[var(--color-warning)]' };
+    return { label: 'Cameras only · set LTA_DATAMALL_KEY for congestion', cls: 'text-[var(--status-warning-fg)]' };
   }
   return { label: fmtUpdated(dataUpdatedAt), cls: 'text-neutral-500' };
 }
@@ -37,11 +37,11 @@ function LayerChip({ on, label, onClick }: { on: boolean; label: string; onClick
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
         on
-          ? 'border-[var(--color-charcoal)] bg-[var(--color-charcoal)] text-white hover:opacity-90'
-          : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-neutral-400 hover:text-charcoal',
+          ? 'border-[var(--color-charcoal)] bg-inverse text-on-inverse hover:opacity-90'
+          : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:border-neutral-400 hover:text-ink',
       )}
     >
       {on && (

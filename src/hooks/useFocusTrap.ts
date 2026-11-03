@@ -56,27 +56,41 @@ function innerWidgetOwnsEscape(target: EventTarget | null): boolean {
   return target.closest('[role="listbox"],[role="menu"]') !== null;
 }
 
-/** `[data-autofocus]`, then the first editable field, then anything focusable. */
+/** Elements Tab can actually reach: matches the selector, not disabled, and
+ *  not removed from the tab order (roving-tabindex items use tabindex=-1). */
+function tabbable(root: HTMLElement, selector = FOCUSABLE_SELECTOR): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
+    (el) => el.tabIndex >= 0 && !el.hasAttribute('disabled'),
+  );
+}
+
+const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+/** `[data-autofocus]`, then the first editable field, then the first tabbable element. */
 function initialFocusTarget(container: HTMLElement): HTMLElement | null {
   return (
     container.querySelector<HTMLElement>('[data-autofocus]') ??
-    container.querySelector<HTMLElement>(FIELD_SELECTOR) ??
-    container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+    tabbable(container, FIELD_SELECTOR)[0] ??
+    tabbable(container)[0] ??
+    null
   );
 }
 
 function cycleTab(e: KeyboardEvent, container: HTMLElement) {
-  const focusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => !el.hasAttribute('disabled'),
-  );
+  const focusable = tabbable(container);
   if (focusable.length === 0) return;
   const first = focusable[0];
   const last = focusable[focusable.length - 1];
   const current = document.activeElement;
-  if (e.shiftKey && current === first) {
+  const outside = !current || !container.contains(current);
+  // Focus may sit on a non-tabbable element (a roving item, a clicked
+  // tabindex=-1 control): wrap when no tabbable lies beyond it.
+  const noneBefore = outside || !focusable.some((el) => follows(el, current));
+  const noneAfter = outside || !focusable.some((el) => follows(current, el));
+  if (e.shiftKey && noneBefore) {
     e.preventDefault();
     last.focus();
-  } else if (!e.shiftKey && current === last) {
+  } else if (!e.shiftKey && noneAfter) {
     e.preventDefault();
     first.focus();
   }
@@ -86,8 +100,9 @@ function cycleTab(e: KeyboardEvent, container: HTMLElement) {
  * Focus trap for modal overlays (used by the Dialog/Modal primitive and the
  * remaining hand-rolled overlays):
  * - moves focus to `[data-autofocus]` or the first form field (falling back to
- *   the first focusable) on activate, unless focus is already inside
- * - cycles Tab / Shift+Tab within the container
+ *   the first TABBABLE element: tabIndex >= 0, not disabled) on activate,
+ *   unless focus is already inside
+ * - cycles Tab / Shift+Tab within the container's tabbable elements
  * - restores focus to the previously focused element on deactivate/unmount
  * - optionally closes on Escape via `onEscape`. Listens in the capture phase
  *   so an inner `stopPropagation()` cannot swallow it; an open combobox
@@ -108,8 +123,11 @@ export function useFocusTrap(
     const previousActive = document.activeElement as HTMLElement | null;
     const container = containerRef.current;
     return () => {
-      if (previousActive && container?.contains(previousActive)) return;
-      previousActive?.focus?.();
+      if (!previousActive || container?.contains(previousActive)) return;
+      previousActive.focus?.();
+      // The opener can still sit inside the inert background here (a sibling
+      // effect lifts `inert` after this cleanup) — retry once it is focusable.
+      if (document.activeElement !== previousActive) queueMicrotask(() => previousActive.focus?.());
     };
   }, [active, containerRef]);
 

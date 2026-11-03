@@ -17,7 +17,7 @@ export default function SyncIndicator() {
     <Link
       href="/m/sync"
       aria-label={`Sync: ${word.label}. ${word.detail}`}
-      className="interactive inline-flex min-h-11 items-center rounded-full px-1"
+      className="interactive inline-flex min-h-11 items-center rounded-md px-1"
     >
       <StatusBadge tone={word.tone} size="sm">
         {word.label}

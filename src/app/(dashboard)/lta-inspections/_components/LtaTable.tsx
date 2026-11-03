@@ -150,8 +150,8 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
               }
             }}
             className={cn(
-              'h-7 w-full rounded-md border border-neutral-200 bg-white px-2 text-xs text-neutral-900',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+              'h-7 w-full rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs text-ink',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
             )}
             placeholder="Add remarks…"
           />
@@ -165,7 +165,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
             }}
             className={cn(
               'w-full truncate rounded-md px-2 py-1 text-left text-xs transition-colors',
-              'hover:bg-neutral-100 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+              'hover:bg-neutral-100 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
               row.remarks ? 'text-neutral-700' : 'text-neutral-400 italic',
             )}
             title={row.remarks ?? 'Click to add remarks'}
@@ -182,8 +182,8 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
           onClick={() => onOpenDocs(row)}
           aria-label={`Documents for ${row.vehicleNumber}`}
           className={cn(
-            'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
-            'text-charcoal hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+            'inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+            'text-ink hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
           )}
         >
           <svg className="size-4" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

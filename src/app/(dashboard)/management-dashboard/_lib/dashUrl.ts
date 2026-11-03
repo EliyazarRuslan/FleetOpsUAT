@@ -5,7 +5,7 @@
  * shareable and TV mode can be entered by URL. Mirrors
  * `breakdown-roster/_lib/rosterUrl.ts`.
  *
- *   ?tab=jobs|cce|incentives|crew&month=YYYY-MM&grain=day|week|month
+ *   ?tab=jobs|cce|incentives|crew|accidents&month=YYYY-MM&grain=day|week|month
  *   &cat=all|detailing|recovery&from=YYYY-MM-DD&to=YYYY-MM-DD&tv=1
  */
 
@@ -25,6 +25,7 @@ export const DASH_TABS: readonly DashTabDef[] = [
   { key: 'cce', label: 'CCE productivity', module: TAB_MODULES.cce, description: 'Jobs raised per customer care executive' },
   { key: 'incentives', label: 'Incentives', module: TAB_MODULES.incentives, description: 'Monthly incentive payout per CCR / SRT' },
   { key: 'crew', label: 'Crew performance', module: TAB_MODULES.crew, description: 'Assigned versus completed jobs per crew member' },
+  { key: 'accidents', label: 'Accidents', module: TAB_MODULES.accidents, description: 'Incident cases, repeat drivers, hotspots and repair cost' },
 ];
 
 export const GRAIN_OPTIONS: readonly { key: Grain; label: string }[] = [

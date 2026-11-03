@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import Dialog from './Dialog';
 import Button, { type Variant as ButtonVariant } from './Button';
 import { cn } from '@/lib/utils';
@@ -17,6 +17,8 @@ interface ReasonField {
   placeholder?: string;
   /** Default true: the action stays disabled until a reason is entered. */
   required?: boolean;
+  /** Minimum trimmed length (e.g. an audited override reason); shown as a hint. */
+  minLength?: number;
 }
 
 interface ConfirmDialogProps {
@@ -69,21 +71,21 @@ const variantIcons: Record<ConfirmVariant, React.ReactNode> = {
 };
 
 const FIELD_CLASS =
-  'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal';
+  'w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink';
 
-type BodyProps = Omit<ConfirmDialogProps, 'open'>;
+type BodyProps = Omit<ConfirmDialogProps, 'open'> & { titleId: string };
 
 /**
  * Dialog body. Rendered only while the dialog is open, so the reason and typed
  * phrase start empty on every open without any reset effect.
  */
 function ConfirmBody({
-  onClose, onConfirm, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
+  titleId, onClose, onConfirm, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
   variant = 'info', loading = false, reason, typedConfirmation, children,
 }: BodyProps) {
   const [reasonText, setReasonText] = useState('');
   const [typed, setTyped] = useState('');
-  const reasonMissing = Boolean(reason && reason.required !== false && reasonText.trim() === '');
+  const reasonMissing = Boolean(reason && reason.required !== false && reasonText.trim().length < Math.max(1, reason.minLength ?? 1));
   const phraseMissing = Boolean(typedConfirmation && typed !== typedConfirmation);
 
   return (
@@ -91,13 +93,13 @@ function ConfirmBody({
       <div className="flex gap-4">
         <div className={cn('shrink-0 mt-0.5', iconClasses[variant])}>{variantIcons[variant]}</div>
         <div className="min-w-0">
-          <h3 className="text-base font-semibold text-neutral-900">{title}</h3>
+          <h3 id={titleId} className="text-base font-semibold text-ink">{title}</h3>
           {description && <p className="mt-1.5 text-sm text-neutral-500 leading-relaxed">{description}</p>}
         </div>
       </div>
       {children}
       {reason && (
-        <label className="block space-y-1.5 text-sm font-medium text-charcoal">
+        <label className="block space-y-1.5 text-sm font-medium text-ink">
           <span>{reason.label}</span>
           <textarea
             rows={3}
@@ -106,10 +108,11 @@ function ConfirmBody({
             placeholder={reason.placeholder}
             className={FIELD_CLASS}
           />
+          {reason.minLength ? <span className="block text-xs font-normal text-neutral-500">At least {reason.minLength} characters</span> : null}
         </label>
       )}
       {typedConfirmation && (
-        <label className="block space-y-1.5 text-sm font-medium text-charcoal">
+        <label className="block space-y-1.5 text-sm font-medium text-ink">
           <span>Type {typedConfirmation} to confirm</span>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className={FIELD_CLASS} />
         </label>
@@ -130,9 +133,11 @@ function ConfirmBody({
 }
 
 export default function ConfirmDialog({ open, ...body }: ConfirmDialogProps) {
+  // The title names the dialog, so screen readers announce what is being confirmed.
+  const titleId = useId();
   return (
-    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm">
-      <ConfirmBody {...body} />
+    <Dialog isOpen={open} onClose={body.onClose} variant="modal" size="sm" ariaLabelledBy={titleId}>
+      <ConfirmBody {...body} titleId={titleId} />
     </Dialog>
   );
 }

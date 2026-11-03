@@ -55,7 +55,7 @@ export default function RosterTodayButton() {
         type="button"
         onClick={() => setOpen(true)}
         title="Today's breakdown roster"
-        className="interactive flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-300 hover:text-charcoal transition-colors"
+        className="interactive flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-300 hover:text-ink transition-colors"
       >
         <CrownIcon className="size-3.5 text-[var(--color-primary-dark)]" />
         <PillLabel data={data} isError={isError} />
@@ -71,7 +71,7 @@ function PillLabel({ data, isError }: { data: RosterSlotsToday | undefined; isEr
   if (!data.main) return <span className="text-[var(--status-warning-fg)]">No roster today</span>;
   return (
     <span>
-      Main SRT: <span className="font-semibold text-charcoal">{data.main.name}</span>
+      Main SRT: <span className="font-semibold text-ink">{data.main.name}</span>
     </span>
   );
 }
@@ -102,7 +102,7 @@ function RosterTodayDialog({
           <Link
             href={ROSTER_HREF}
             onClick={onClose}
-            className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-charcoal hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            className="interactive shrink-0 rounded-md bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-[var(--color-on-primary)] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             Open Breakdown Roster
           </Link>
@@ -117,7 +117,7 @@ function RosterTodayDialog({
 function RosterTodayBody({ data, isError }: { data: RosterSlotsToday | undefined; isError: boolean }) {
   if (isError) {
     return (
-      <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+      <p className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
         Could not load today&apos;s roster.
       </p>
     );
@@ -142,10 +142,10 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
   const lead = slot === 1;
   return (
     <li
-      className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${
+      className={`flex items-center gap-3 rounded-md border px-3 py-2 ${
         lead
           ? 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/10'
-          : 'border-[var(--color-warm-border)] bg-white'
+          : 'border-[var(--color-warm-border)] bg-surface-raised'
       }`}
     >
       <span
@@ -156,12 +156,12 @@ function SlotRow({ slot, person }: { slot: RosterSlot; person: RosterCrewMember 
         {SLOT_SHORT[slot]}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-sm font-semibold ${person ? 'text-charcoal' : 'text-neutral-400'}`}>
+        <span className={`block truncate text-sm font-semibold ${person ? 'text-ink' : 'text-neutral-400'}`}>
           {person?.name ?? 'Not rostered'}
         </span>
         <span className="block truncate text-xs text-neutral-500">{SLOT_LABEL[slot]}</span>
       </span>
-      {lead && <CrownIcon className="size-4 shrink-0 text-[var(--color-primary)]" />}
+      {lead && <CrownIcon className="size-4 shrink-0 text-[var(--color-primary-accessible)]" />}
     </li>
   );
 }

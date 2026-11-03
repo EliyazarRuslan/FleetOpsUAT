@@ -20,8 +20,8 @@ export function CrownIcon({ className }: { className?: string }) {
 
 const SHELL: Readonly<Record<RosterSlot, string>> = {
   1: 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/15 text-[var(--color-primary-accessible)]',
-  2: 'border-[var(--color-warm-border)] bg-white text-neutral-600',
-  3: 'border-[var(--color-warm-border)] bg-white text-neutral-500',
+  2: 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600',
+  3: 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-500',
 };
 
 /**
@@ -44,7 +44,7 @@ export default function RosterSlotChip({
     <span
       title={`Breakdown Roster — ${detail}`}
       aria-label={`Rostered ${SLOT_LABEL[slot]}`}
-      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px tabular-nums text-xs font-bold ${SHELL[slot]}`}
+      className={`inline-flex items-center gap-0.5 rounded-sm border px-1.5 py-px tabular-nums text-xs font-bold ${SHELL[slot]}`}
     >
       {slot === 1 && <CrownIcon className="size-2.5 text-[var(--color-primary-dark)]" />}
       {SLOT_SHORT[slot]}

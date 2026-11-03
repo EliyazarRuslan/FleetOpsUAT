@@ -86,7 +86,7 @@ export default function TrafficLiveMap() {
         </MapContainer>
 
         {isLoading && (
-          <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-white/60">
+          <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-surface-raised/60">
             <p className="text-sm text-neutral-500">Loading live traffic…</p>
           </div>
         )}

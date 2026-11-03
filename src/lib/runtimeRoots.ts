@@ -27,3 +27,13 @@ export function uploadsRoot(cwd = process.cwd()): string {
   if (process.env.UPLOADS_ROOT) return resolveFromRoot(process.env.UPLOADS_ROOT, cwd);
   return path.join(runtimeRoot(cwd), 'public', 'uploads');
 }
+
+/**
+ * Upload buckets that must never be statically servable (accident statements:
+ * NRIC, IC copies, the signed PDF) live here, OUTSIDE public/. Only
+ * access-checked routes read them back (spec 2026-10-23 §3.6).
+ */
+export function privateUploadsRoot(cwd = process.cwd()): string {
+  if (process.env.PRIVATE_UPLOADS_ROOT) return resolveFromRoot(process.env.PRIVATE_UPLOADS_ROOT, cwd);
+  return path.join(runtimeRoot(cwd), 'private-uploads');
+}

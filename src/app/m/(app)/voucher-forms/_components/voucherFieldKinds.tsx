@@ -17,13 +17,13 @@ export interface KindRendererProps {
 }
 
 const CHIP_BASE =
-  'interactive min-h-[44px] rounded-lg border px-3.5 font-mono text-xs font-semibold uppercase tracking-label transition-[background-color,color,box-shadow] active:scale-[0.98]';
+  'interactive min-h-[44px] rounded-md border px-3.5 font-mono text-xs font-semibold uppercase tracking-label transition-[background-color,color,box-shadow] active:scale-[0.98]';
 const CHIP_ON =
   'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-charcoal)] shadow-[inset_0_-2px_0_var(--color-primary-dark)]';
 const CHIP_OFF = 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-neutral-400';
 
 const INPUT_CLS =
-  'interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:shadow-[0_0_0_3px_var(--color-primary-100)] focus:outline-none disabled:bg-neutral-50 disabled:text-neutral-500';
+  'interactive min-h-[44px] w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:shadow-[0_0_0_3px_var(--color-primary-100)] focus:outline-none disabled:bg-neutral-50 disabled:text-neutral-500';
 
 /** "Is this answered?" — for the gold dot beside the label. */
 function isAnswered(value: VoucherFieldValue | undefined): boolean {
@@ -87,7 +87,7 @@ export function CheckboxField({ field, value, onChange, disabled }: KindRenderer
       onClick={() => onChange(!value)}
       disabled={disabled}
       aria-pressed={value === true}
-      className="interactive flex min-h-[44px] w-full items-center gap-3 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-left disabled:opacity-60"
+      className="interactive flex min-h-[44px] w-full items-center gap-3 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-left disabled:opacity-60"
     >
       <span
         className={`flex size-5 shrink-0 items-center justify-center rounded border ${

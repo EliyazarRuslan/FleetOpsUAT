@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { MissingValue } from '@/components/ui/record/RecordField';
 import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 export interface EditAreaProps {
@@ -40,10 +41,10 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
-          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-500'
+          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-500'
           : 'block cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-xs text-neutral-500'}
       >
-        {value || <span className="italic text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </span>
     );
   }
@@ -54,14 +55,14 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         <button
           type="button"
           aria-label={editFieldLabel(field)}
-          className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal"
+          className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink"
           onClick={() => {
             setDraft(value);
             setEditing(true);
           }}
           title="Click to edit"
         >
-          {value || <span className="italic text-neutral-300">-</span>}
+          {value || <MissingValue />}
         </button>
       );
     }
@@ -69,15 +70,15 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
       <button
         type="button"
         aria-label={editFieldLabel(field)}
-        // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is the default-state color; on hover text shifts to amber-900 paired with bg-amber-50
-        className="interactive w-full min-h-[1.2rem] cursor-pointer rounded px-1 py-0.5 text-left text-xs text-neutral-700 hover:text-amber-900 whitespace-pre-wrap break-words transition-colors hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200"
+        // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is the default-state color; on hover text shifts to the --status-warning fg/bg pair
+        className="interactive w-full min-h-[1.2rem] cursor-pointer rounded px-1 py-0.5 text-left text-xs text-neutral-700 hover:text-[var(--status-warning-fg)] whitespace-pre-wrap break-words transition-colors hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]"
         onClick={() => {
           setDraft(value);
           setEditing(true);
         }}
         title="Click to edit"
       >
-        {value || <span className="italic text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </button>
     );
   }
@@ -96,7 +97,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
         }
       }}
       rows={3}
-      className="w-full resize-y rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="w-full resize-y rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
     />
   );
 }

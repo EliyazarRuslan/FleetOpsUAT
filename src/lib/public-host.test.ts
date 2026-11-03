@@ -87,6 +87,15 @@ describe('publicHostDecision', () => {
     '/favicon.ico',
     '/goldbell-group-logo.svg',
     '/uploads/x/y.jpeg',
+    // Vendor quotation portal — workshops log in from the internet like CCRs.
+    '/v',
+    '/v/login',
+    '/v/password',
+    '/v/jobs/wj1',
+    '/api/vendor/auth/login',
+    '/api/vendor/jobs',
+    '/api/vendor/jobs/wj1/photos/0',
+    '/api/vendor/quotations/9/estimated-ready',
   ];
   it.each(allow)('allows %s', (p) => {
     expect(publicHostDecision(p)).toBe('allow');
@@ -107,6 +116,14 @@ describe('publicHostDecision', () => {
     '/api/runner/link',
     '/api/settings/users/5.png',
     '/api/fleet/listing.js',
+    // Lookalikes of the vendor prefixes and the staff-side vendor admin stay off the edge.
+    '/vendors',
+    '/v-admin',
+    '/vehicle-checks',
+    '/api/vendors',
+    '/api/vendorx/jobs',
+    '/api/workshop/vendors',
+    '/api/workshop/quotations/9/approve',
   ];
   it.each(deny)('denies %s', (p) => {
     expect(publicHostDecision(p)).toBe('deny');

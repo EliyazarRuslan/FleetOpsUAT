@@ -70,7 +70,7 @@ function CompletedCaseBody({ row: r }: { row: CompletedRecovery }) {
       <CaseSection title="SRT progress">
         <ScopeProgress jobId={r.id} workshopScopes={r.workshop_scopes} />
       </CaseSection>
-      <ClaimAllowanceCard jobId={r.id} jobLabel={r.detail_id ?? undefined} className="bg-white" />
+      <ClaimAllowanceCard jobId={r.id} jobLabel={r.detail_id ?? undefined} className="bg-surface-raised" />
       <CompletedJourney jobId={r.id} />
     </CaseDetail>
   );

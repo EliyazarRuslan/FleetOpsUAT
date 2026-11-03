@@ -17,6 +17,7 @@ import { VEHICLE_EVENT_TYPES } from './types';
 import { MIN_PAGE_EVENTS, emptyCounts, sliceSchedule, sortAndDedupe, withinRange } from './merge';
 import { sourcesFor } from './sources';
 import { resolveVehicle } from './vehicle';
+import { vehicleAccidentSummary } from '@/server/accidents/vehicleSummary';
 
 /** No FleetOps record predates this; it is the floor when no `since` is given. */
 const EPOCH = new Date(0);
@@ -175,7 +176,14 @@ export async function getVehicleHistorySummary(vehicle: string): Promise<Vehicle
   // Key results off each source's own `type`, never off its position in the
   // request list — the two agree today only because the registry is ordered.
   const sources = sourcesFor([...VEHICLE_EVENT_TYPES]);
-  const settled = await Promise.allSettled(sources.map((s) => s.stats(ref)));
+  const [settled, accidents] = await Promise.all([
+    Promise.allSettled(sources.map((s) => s.stats(ref))),
+    // Accident block (flag-gated, null when off); a failure only loses the block.
+    vehicleAccidentSummary(ref.vehicleNumber).catch((error: unknown) => {
+      console.error(`[vehicle-history] accident summary failed for ${ref.vehicleNumber}:`, error);
+      return null;
+    }),
+  ]);
 
   const counts = emptyCounts();
   const earliestSeen: string[] = [];
@@ -204,6 +212,7 @@ export async function getVehicleHistorySummary(vehicle: string): Promise<Vehicle
     firstEventAt: earliestSeen.length > 0 ? earliestSeen.sort()[0] : null,
     totalEvents,
     ...(failedSources.length ? { failedSources } : {}),
+    ...(accidents ? { accidents } : {}),
   };
 }
 

@@ -7,9 +7,14 @@
 // this table — free text inherited from the sheet import. They are shown as
 // meta, never used to place the event; `created_at` (when the case was logged
 // in FleetOps) and `date_return` (DATETIME2) drive the timeline.
+//
+// Incident cases (accident management, flag on) are emitted by
+// ./accidentIncidents from their typed dates and event trail instead, so the
+// legacy query skips them while that source is on.
 import { getReadPool, sql } from '@/lib/db';
 import type { SourceStats, TimeRange, VehicleHistorySource, VehicleRef, VehicleTimelineEvent } from '../types';
 import { ROW_CAP, compact, detailLine, event, metaOf, oneLine, toIso } from '../util';
+import { fetchIncidentEvents, incidentEventStats, incidentHistoryOn } from './accidentIncidents';
 
 const LINK = '/accidents';
 
@@ -38,6 +43,7 @@ export const accidentSource: VehicleHistorySource = {
 
   async fetch(ref: VehicleRef, range: TimeRange): Promise<VehicleTimelineEvent[]> {
     const pool = await getReadPool();
+    const incidents = await incidentHistoryOn(pool);
 
     const result = await pool.request()
       .input('plate', sql.NVarChar(50), ref.vehicleNumber)
@@ -55,14 +61,14 @@ export const accidentSource: VehicleHistorySource = {
                claim_type, description, excess_amount, workshop, mx_status, customer,
                repair_remarks, days_in_workshop, date_in_workshop, date_return, created_at
         FROM fc_accident_cases
-        WHERE vehicle_number = @plate
+        WHERE vehicle_number = @plate${incidents ? ' AND incident_no IS NULL' : ''}
           AND (created_at < @to OR date_in_workshop < @to OR date_return < @to)
           AND (updated_at IS NULL OR updated_at >= @from
                OR date_in_workshop >= @from OR date_return >= @from)
         ORDER BY created_at DESC
       `);
 
-    return compact(result.recordset.flatMap((row) => {
+    const legacy = compact(result.recordset.flatMap((row) => {
       const shared = metaOf({
         'MX accident no': row.mx_accident_no,
         'Order ID': row.order_id,
@@ -110,18 +116,23 @@ export const accidentSource: VehicleHistorySource = {
         }),
       ];
     }));
+    return incidents ? [...legacy, ...(await fetchIncidentEvents(pool, ref.vehicleNumber, range))] : legacy;
   },
 
   async stats(ref: VehicleRef): Promise<SourceStats> {
     const pool = await getReadPool();
+    const incidents = await incidentHistoryOn(pool);
     const result = await pool.request()
       .input('plate', sql.NVarChar(50), ref.vehicleNumber)
       .query<{ total: number; earliest: Date | null }>(`
         SELECT COUNT(*) + COUNT(date_in_workshop) + COUNT(date_return) AS total,
                MIN(created_at) AS earliest
-        FROM fc_accident_cases WHERE vehicle_number = @plate
+        FROM fc_accident_cases WHERE vehicle_number = @plate${incidents ? ' AND incident_no IS NULL' : ''}
       `);
     const r = result.recordset[0];
-    return { count: r?.total ?? 0, earliest: toIso(r?.earliest) };
+    if (!incidents) return { count: r?.total ?? 0, earliest: toIso(r?.earliest) };
+    const inc = await incidentEventStats(pool, ref.vehicleNumber);
+    const earliest = [toIso(r?.earliest), toIso(inc.earliest)].filter((v): v is string => v !== null).sort()[0] ?? null;
+    return { count: (r?.total ?? 0) + inc.total, earliest };
   },
 };

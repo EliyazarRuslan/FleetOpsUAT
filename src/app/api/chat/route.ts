@@ -1,19 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { configuredChatProvider, runAssistantChat } from '@/server/chatLlm';
+import { AiProviderCallError, runAssistantChat } from '@/server/chatLlm';
+import { resolveAiTarget } from '@/server/ai/providerResolver';
+import { aiNotConfiguredResponse } from '@/server/ai/notConfigured';
 import { assistantSqlToolEnabled } from '@/server/chatTools';
+import { parseChatRequest } from '@/server/chatRequest';
 
 import { TENANT } from '@/lib/tenant';
-const messageSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  content: z.string().min(1).max(4000),
-});
-
-const requestSchema = z.object({
-  messages: z.array(messageSchema).min(1).max(40),
-});
 
 /** Data-discovery guidance; the SQL tools are only described when the kill switch leaves them on. */
 function dataDiscoveryRules(): string {
@@ -71,26 +65,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!configuredChatProvider()) {
+    // Size-capped, strict parse before any provider work (413 / 400).
+    const parsed = await parseChatRequest(request);
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: parsed.error }, { status: parsed.status });
+    }
+
+    const resolved = await resolveAiTarget('ops_assistant');
+    if (resolved.kind === 'unconfigured') {
+      return aiNotConfiguredResponse(user, 'fleetops');
+    }
+    if (resolved.kind === 'assignment-error') {
+      // An explicit assignment that cannot be used never falls back to env.
+      const name = resolved.providerName ? ` "${resolved.providerName}"` : '';
       return NextResponse.json(
-        { success: false, error: 'Chat service not configured' },
+        {
+          success: false,
+          error: `The Operations Assistant's AI provider${name} cannot be used: ${resolved.problem} Ask an administrator to check Settings → AI Providers.`,
+        },
         { status: 503 },
       );
     }
 
-    const body = await request.json().catch(() => null);
-    const parsed = requestSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid request body' },
-        { status: 400 },
-      );
-    }
-
-    const { reply, usage } = await runAssistantChat({
-      system: buildSystemPrompt(),
-      messages: parsed.data.messages,
-    });
+    const { reply, usage } = await runAssistantChat(
+      { system: buildSystemPrompt(), messages: parsed.messages },
+      resolved.target,
+    );
 
     return NextResponse.json({
       success: true,
@@ -99,6 +99,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    if (error instanceof AiProviderCallError) {
+      // Already logged (redacted) by chatLlm; no retry against env or another provider.
+      return NextResponse.json({ success: false, error: error.message }, { status: 502 });
     }
     console.error('[chat] Error:', error);
     return NextResponse.json(

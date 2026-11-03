@@ -22,7 +22,7 @@ interface ModeBannerProps {
  */
 export default function ModeBanner({ title, children, tone = 'info', className }: ModeBannerProps) {
   return (
-    <div role="status" className={cn('rounded-lg px-4 py-3', TONE_CLASS[tone], className)}>
+    <div role="status" className={cn('rounded-md px-4 py-3', TONE_CLASS[tone], className)}>
       <p className="text-mobile-body font-semibold">{title}</p>
       {children && <div className="mt-0.5 text-mobile-support">{children}</div>}
     </div>

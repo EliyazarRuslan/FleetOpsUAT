@@ -138,7 +138,7 @@ function UserList({ users, loading, loadError, selected, onSelect }: {
   onSelect: (id: string) => void;
 }) {
   if (loading) return <p className="py-6 text-center text-sm text-neutral-500">Loading field crew…</p>;
-  if (loadError) return <p role="alert" className="py-6 text-center text-sm text-[var(--color-danger)]">{loadError.message}</p>;
+  if (loadError) return <p role="alert" className="py-6 text-center text-sm text-[var(--status-danger-fg)]">{loadError.message}</p>;
   if (users.length === 0) {
     return <p className="py-6 text-center text-sm text-neutral-500">No active mobile users yet. A field officer appears here after signing in to the mobile app once.</p>;
   }
@@ -164,12 +164,12 @@ function UserOption({ user: u, selected, onSelect }: { user: MobileUser; selecte
         disabled={disabled}
         onClick={onSelect}
         aria-pressed={selected}
-        className={`interactive flex w-full items-start justify-between rounded-lg border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${userOptionClass(selected, disabled)}`}
+        className={`interactive flex w-full items-start justify-between rounded-md border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${userOptionClass(selected, disabled)}`}
       >
         <span>
-          <span className="block text-sm font-medium text-charcoal">{u.fullName}</span>
+          <span className="block text-sm font-medium text-ink">{u.fullName}</span>
           <span className="block text-xs text-neutral-500">{u.email}</span>
-          {disabled && <span className="mt-1 block text-xs text-[var(--color-danger)]">No web account yet — create one before dispatching.</span>}
+          {disabled && <span className="mt-1 block text-xs text-[var(--status-danger-fg)]">No web account yet — create one before dispatching.</span>}
         </span>
         <StatusBadge tone="neutral" size="sm">{statusLabel(u.role)}</StatusBadge>
       </button>

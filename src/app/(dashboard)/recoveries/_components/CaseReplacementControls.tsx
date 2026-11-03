@@ -48,16 +48,16 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
       <span className="label-th">Replacement</span>
       {job.replacementVehicle?.trim() ? (
         <>
-          <span className="text-xs font-semibold text-charcoal">{job.replacementVehicle.trim()}</span>
+          <span className="text-xs font-semibold text-ink">{job.replacementVehicle.trim()}</span>
           <RemoveReplacementButton replacementVehicle={job.replacementVehicle.trim()} sourceVehicleNumber={plate} />
         </>
       ) : job.replacementDecision === 'NONE' ? (
         <>
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">No</span>
+          <span className="rounded-sm bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">No</span>
           <button
             type="button"
             onClick={() => void saveDecision('')}
-            className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+            className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
             aria-label={`Undo no-replacement decision for ${plate || 'job'}`}
           >
             undo
@@ -81,7 +81,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
           <button
             type="button"
             onClick={() => void saveDecision('')}
-            className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+            className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-ink hover:underline"
             aria-label={`Undo replacement-needed decision for ${plate || 'job'}`}
           >
             undo
@@ -103,7 +103,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
             type="button"
             onClick={() => void saveDecision('NONE')}
             disabled={plate === ''}
-            className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal"
+            className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
             title="No replacement needed"
             aria-label={`No replacement needed for ${plate || 'job'}`}
           >

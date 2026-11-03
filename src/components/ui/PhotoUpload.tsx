@@ -140,7 +140,7 @@ export default function PhotoUpload({
             {pending.map((pf, idx) => (
               <div
                 key={`${pf.file.name}-${pf.file.lastModified}-${pf.file.size}`}
-                className="relative rounded-xl border border-neutral-200 bg-white overflow-hidden"
+                className="relative rounded-xl border border-neutral-200 bg-surface-raised overflow-hidden"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
                 <img src={pf.preview} alt="" className="w-full h-24 object-cover" />
@@ -148,7 +148,7 @@ export default function PhotoUpload({
                   type="button"
                   onClick={() => removePending(idx)}
                   aria-label="Remove"
-                  className="absolute top-1 right-1 flex size-8 lg:size-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+                  className="absolute top-1 right-1 flex size-8 lg:size-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   &times;
                 </button>
@@ -158,7 +158,7 @@ export default function PhotoUpload({
                   value={pf.caption}
                   onChange={(e) => updateCaption(idx, e.target.value)}
                   placeholder="Caption..."
-                  className="w-full border-t border-neutral-200 px-2 py-1.5 text-xs focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal"
+                  className="w-full border-t border-neutral-200 px-2 py-1.5 text-xs focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                 />
               </div>
             ))}
@@ -169,21 +169,21 @@ export default function PhotoUpload({
               type="button"
               onClick={handleUploadAll}
               disabled={upload.isPending}
-              className="min-h-[40px] flex-1 rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+              className="min-h-[40px] flex-1 rounded-md bg-inverse px-4 py-2 text-sm font-medium text-on-inverse hover:bg-inverse disabled:opacity-50"
             >
               {upload.isPending ? `Uploading...` : `Upload ${pending.length} photo${pending.length > 1 ? 's' : ''}`}
             </button>
             <button
               type="button"
               onClick={() => { setPending([]); if (inputRef.current) inputRef.current.value = ''; }}
-              className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50"
+              className="min-h-[40px] rounded-md border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50"
             >
               Clear
             </button>
           </div>
 
           {upload.isError && (
-            <p className="text-xs text-red-600" role="alert">{upload.error.message}</p>
+            <p className="text-xs text-[var(--status-danger-fg)]" role="alert">{upload.error.message}</p>
           )}
         </div>
       )}

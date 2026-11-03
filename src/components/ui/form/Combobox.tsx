@@ -8,6 +8,7 @@ import { CONTROL_CLS } from './controlStyles';
 import { emptyMessage, pickMessage, selectedLabel, type ComboboxOption, type ComboboxRow } from './comboboxModel';
 import { useReportUnmatched } from './lookupDrafts';
 import { useCombobox, type MenuPos } from './useCombobox';
+import { CspUl } from '@/components/security/Csp';
 
 interface ComboboxProps {
   id: string;
@@ -89,13 +90,13 @@ interface MenuProps {
 function ComboboxMenu({ listId, idPrefix, label, pos, rows, active, value, status, container, menuRef, onPick, onHover }: MenuProps) {
   return createPortal(
     // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA combobox: focus stays on the input, options are referenced by aria-activedescendant
-    <ul
+    <CspUl
       ref={menuRef}
       id={listId}
       role="listbox"
       aria-label={label}
       style={{ position: 'fixed', top: pos.top, left: pos.left, minWidth: pos.minWidth, maxWidth: `max(${pos.minWidth}px, min(28rem, calc(100vw - ${pos.left + 8}px)))` }}
-      className="z-[80] max-h-72 overflow-y-auto rounded-lg bg-white p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-black/[0.04]"
+      className="z-[80] max-h-72 overflow-y-auto rounded-md bg-surface-raised p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-black/[0.04]"
     >
       {rows.length === 0 && <li role="presentation" className="px-3 py-2 text-xs text-neutral-500">{status}</li>}
       {rows.map((row, i) => (
@@ -110,7 +111,7 @@ function ComboboxMenu({ listId, idPrefix, label, pos, rows, active, value, statu
           onMouseEnter={() => onHover(i)}
           className={cn(
             'flex cursor-pointer items-baseline gap-2 rounded-md px-3 py-2 text-sm',
-            i === active ? 'bg-[var(--color-muted-bg)] text-neutral-900' : 'text-neutral-700',
+            i === active ? 'bg-[var(--color-muted-bg)] text-ink' : 'text-neutral-700',
             row.freeText && 'border-t border-[var(--color-warm-border)] italic',
           )}
         >
@@ -118,7 +119,7 @@ function ComboboxMenu({ listId, idPrefix, label, pos, rows, active, value, statu
           {row.hint && <span className="min-w-0 truncate text-xs text-neutral-500">{row.hint}</span>}
         </li>
       ))}
-    </ul>,
+    </CspUl>,
     container,
   );
 }

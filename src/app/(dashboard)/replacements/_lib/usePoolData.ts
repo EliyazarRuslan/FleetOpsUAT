@@ -31,7 +31,11 @@ async function patchPool(body: Record<string, unknown>): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error('Save failed');
+  if (!res.ok) {
+    // Surface the server's reason (e.g. an accident hold on the picked vehicle).
+    const err: { error?: string } = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Save failed');
+  }
 }
 
 async function postReleaseRoot(p: { vehicle: string; root: string; releasedStatus: string }) {
@@ -86,6 +90,7 @@ export function usePoolAssign(assignVehicle: string | null, onDone: () => void) 
   const mutation = useMutation({
     mutationFn: ({ id, value }: { id: string; value: string }) => patchPool({ id, replacementFor: value }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['replacements'] }),
+    onError: (err: Error) => toast.error(err.message),
   });
   const { mutate } = mutation;
   const onAssign = useCallback((poolVehicleId: string) => {

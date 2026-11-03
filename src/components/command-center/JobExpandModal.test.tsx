@@ -24,4 +24,16 @@ describe('JobExpandModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit job' }));
     expect(onEdit).toHaveBeenCalledWith('j1');
   });
+
+  it('keeps production\'s modal grid: two columns on phones, three from sm, label-section labels', () => {
+    render(<JobExpandModal job={{ ...job, remarks: 'Long note' }} onClose={vi.fn()} />);
+    const grid = screen.getByText('Acme').closest('dl')!;
+    expect(grid.className).toContain('grid-cols-2');
+    expect(grid.className).toContain('sm:grid-cols-3');
+    expect(grid.className).not.toContain('grid-cols-1');
+    const label = screen.getByText('Company');
+    expect(label.tagName).toBe('DT');
+    expect(label.className).toContain('label-section');
+    expect(label.className).not.toContain('label-th');
+  });
 });

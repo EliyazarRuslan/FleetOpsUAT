@@ -5,6 +5,7 @@
  * all access goes through parameterized raw SQL on the write pool.
  */
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { hasVendorPortalSchema } from '@/server/vendorPortal/schema';
 
 export interface QuotationItemDto {
   id: number;
@@ -27,6 +28,8 @@ export interface QuotationDto {
   taxAmount: number;
   totalAmount: number;
   status: string;
+  /** Vendor-portal revision; null when that schema is absent (unmigrated DB). */
+  revision: number | null;
   approvedBy: number | null;
   approvedAt: string | null;
   rejectionReason: string | null;
@@ -91,6 +94,12 @@ const QUOTATION_COLUMNS = `
   q.notes, q.created_by, q.created_at, q.updated_at
 `;
 
+/** QUOTATION_COLUMNS plus `revision` — the column only exists once the vendor-portal schema ran. */
+async function quotationColumns(pool: Awaited<ReturnType<typeof getPool>>): Promise<string> {
+  const revision = (await hasVendorPortalSchema(pool)) ? 'q.revision' : 'CAST(NULL AS INT) AS revision';
+  return `${QUOTATION_COLUMNS}, ${revision}`;
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function isoOrNull(value: any): string | null {
   return value instanceof Date ? value.toISOString() : null;
@@ -120,6 +129,7 @@ function mapQuotation(row: any, items: QuotationItemDto[]): QuotationDto {
     taxAmount: Number(row.tax_amount),
     totalAmount: Number(row.total_amount),
     status: row.status,
+    revision: row.revision == null ? null : Number(row.revision),
     approvedBy: row.approved_by ?? null,
     approvedAt: isoOrNull(row.approved_at),
     rejectionReason: row.rejection_reason ?? null,
@@ -138,12 +148,13 @@ function mapQuotation(row: any, items: QuotationItemDto[]): QuotationDto {
 /** All quotations (with items) for a workshop job, newest first. */
 export async function listQuotationsForJob(workshopJobId: string): Promise<QuotationDto[]> {
   const pool = await getPool();
+  const columns = await quotationColumns(pool);
 
   const quotations = await pool
     .request()
     .input('jobId', sql.NVarChar(100), workshopJobId)
     .query(`
-      SELECT ${QUOTATION_COLUMNS}
+      SELECT ${columns}
       FROM quotations q
       WHERE q.workshop_job_id = @jobId
       ORDER BY q.created_at DESC, q.id DESC
@@ -174,11 +185,12 @@ export async function listQuotationsForJob(workshopJobId: string): Promise<Quota
 /** Single quotation (with items) by ID, or null. */
 export async function getQuotationById(id: number): Promise<QuotationDto | null> {
   const pool = await getPool();
+  const columns = await quotationColumns(pool);
 
   const result = await pool
     .request()
     .input('id', sql.Int, id)
-    .query(`SELECT ${QUOTATION_COLUMNS} FROM quotations q WHERE q.id = @id`);
+    .query(`SELECT ${columns} FROM quotations q WHERE q.id = @id`);
   if (result.recordset.length === 0) return null;
 
   const items = await pool

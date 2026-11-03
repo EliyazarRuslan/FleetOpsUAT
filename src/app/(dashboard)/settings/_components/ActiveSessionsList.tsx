@@ -41,7 +41,7 @@ export default function ActiveSessionsList({ sessions }: { sessions: ActiveSessi
         {sessions.map((s) => (
           <div key={s.id} className="px-4 py-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-charcoal truncate">{s.full_name || s.email}</span>
+              <span className="text-sm font-medium text-ink truncate">{s.full_name || s.email}</span>
               <StatusBadge
                 tone={s.presence === 'online' ? 'success' : 'warning'}
                 size="sm"
@@ -82,7 +82,7 @@ export default function ActiveSessionsList({ sessions }: { sessions: ActiveSessi
             {sessions.map((s) => (
               <tr key={s.id} className="hover:bg-neutral-50/50">
                 <td className="px-3 py-2.5 whitespace-nowrap">
-                  <span className="block font-medium text-charcoal">{s.full_name || s.email}</span>
+                  <span className="block font-medium text-ink">{s.full_name || s.email}</span>
                   <span className="block text-neutral-400">{s.email}</span>
                 </td>
                 <td className="px-3 py-2.5">

@@ -8,6 +8,7 @@ import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
+import { guardMobileBooking, holdResponseExtra } from '@/server/accidents/bookingHold';
 
 /**
  * POST /api/mobile/rentals/exchange  (mobile bearer auth)
@@ -86,6 +87,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    // Accident booking guard (flag-gated): only the incoming vehicle goes out;
+    // no override on the phone.
+    const holdGuard = await guardMobileBooking([data.incomingVehicle]);
+    if (!holdGuard.ok) return holdGuard.response;
+
     const exchangeRef = newExchangeRef();
     const linkNote = (label: string): string => {
       const reason = data.reason ? ` — ${data.reason}` : '';
@@ -151,7 +157,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    return NextResponse.json({ success: true, data: { exchangeRef, voucherRef } }, { status: 201 });
+    return NextResponse.json({ success: true, data: { exchangeRef, voucherRef }, ...holdResponseExtra(holdGuard) }, { status: 201 });
   } catch (err) {
     console.error('[mobile rentals/exchange] failed:', err);
     return NextResponse.json({ success: false, error: 'Failed to record exchange' }, { status: 500 });

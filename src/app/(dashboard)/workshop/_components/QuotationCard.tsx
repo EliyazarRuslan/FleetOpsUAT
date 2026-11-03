@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
+import ReviewDrawer from './quotation-review/ReviewDrawer';
 import { draftInputCls, fmtDate, fmtMoney, type Quotation, type QuotationItem } from './quotationPanelShared';
 
 interface QuotationCardProps {
@@ -25,12 +26,12 @@ function QuotationMeta({ q, assignedApproverName }: { q: Quotation; assignedAppr
         <span>Subtotal {fmtMoney(q.subtotal)}</span>
         <span>GST {fmtMoney(q.taxAmount)}</span>
         {q.status === 'PENDING' && assignedApproverName && (
-          <span className="font-medium text-amber-700">Awaiting: {assignedApproverName}</span>
+          <span className="font-medium text-[var(--status-warning-fg)]">Awaiting: {assignedApproverName}</span>
         )}
       </div>
       {q.notes && <p className="text-xs text-neutral-500">{q.notes}</p>}
       {q.status === 'REJECTED' && q.rejectionReason && (
-        <p className="text-xs text-red-600">Rejected: {q.rejectionReason}</p>
+        <p className="text-xs text-[var(--status-danger-fg)]">Rejected: {q.rejectionReason}</p>
       )}
     </>
   );
@@ -122,14 +123,16 @@ export default function QuotationCard({
   decisionError,
 }: QuotationCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const q = quotation;
 
   return (
     <div className="rounded-xl border border-neutral-200 p-4 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold text-charcoal text-sm">{q.quotationRef}</p>
+        <p className="font-semibold text-ink text-sm">{q.quotationRef}</p>
         <StatusBadge status={q.status} size="sm" />
-        <span className="ml-auto text-sm font-semibold text-charcoal tabular-nums">{fmtMoney(q.totalAmount)}</span>
+        <span className="ml-auto text-sm font-semibold text-ink tabular-nums">{fmtMoney(q.totalAmount)}</span>
+        <Button variant="command" size="sm" onClick={() => setReviewing(true)}>Review</Button>
       </div>
       <QuotationMeta q={q} assignedApproverName={assignedApproverName} />
 
@@ -138,7 +141,7 @@ export default function QuotationCard({
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="text-xs font-medium text-neutral-500 hover:text-charcoal transition-colors"
+        className="text-xs font-medium text-neutral-500 hover:text-ink transition-colors"
       >
         {expanded ? '▾ Hide' : '▸ Show'} {q.items.length} item{q.items.length === 1 ? '' : 's'}
       </button>
@@ -153,7 +156,8 @@ export default function QuotationCard({
           onReject={onReject}
         />
       )}
-      {decisionError && <p className="text-xs text-red-600">{decisionError}</p>}
+      {decisionError && <p className="text-xs text-[var(--status-danger-fg)]">{decisionError}</p>}
+      {reviewing && <ReviewDrawer quotationId={q.id} onClose={() => setReviewing(false)} />}
     </div>
   );
 }

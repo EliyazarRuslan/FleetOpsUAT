@@ -11,6 +11,7 @@ import { BAND_COLORS, BAND_PATH_OPTIONS, FALLBACK_PATH_OPTIONS } from './bandSty
 import { HEAT_GRADIENT, heatGradientCss } from './heatStyles';
 import { fmtTime } from '@/lib/format/date';
 import { CAMERA_ICON, incidentIcon } from './mapIcons';
+import { CspSpan } from '@/components/security/Csp';
 import { fleetMarkerLabel, incidentMarkerLabel } from './markerLabels';
 
 export interface FleetMarker extends FleetMarkerData {
@@ -40,7 +41,7 @@ function SpeedKey() {
       <p className="mb-1 text-xs font-semibold text-neutral-600">Speed</p>
       <div className="flex items-center gap-1">
         {[1, 3, 5, 8].map((band) => (
-          <span key={band} className="h-1.5 w-6 rounded" style={{ background: BAND_COLORS[band] }} />
+          <CspSpan key={band} className="h-1.5 w-6 rounded" style={{ background: BAND_COLORS[band] }} />
         ))}
       </div>
       <div className="flex justify-between text-xs text-neutral-500">
@@ -56,7 +57,7 @@ function HeatKey() {
   return (
     <div>
       <p className="mb-1 text-xs font-semibold text-neutral-600">Field staff activity · last 7 days</p>
-      <span className="block h-1.5 w-full min-w-36 rounded" style={{ background: heatGradientCss() }} aria-hidden />
+      <CspSpan className="block h-1.5 w-full min-w-36 rounded" style={{ background: heatGradientCss() }} aria-hidden />
       <div className="flex justify-between text-xs text-neutral-500">
         <span>Fewer pings</span>
         <span>More pings</span>
@@ -70,7 +71,7 @@ function MapLegend({ bands, heatmap }: { bands: boolean; heatmap: boolean }) {
   if (!bands && !heatmap) return null;
   return (
     <div className="leaflet-bottom leaflet-left">
-      <div className="leaflet-control m-3 space-y-2 rounded-lg bg-white/95 px-3 py-2 shadow" role="group" aria-label="Map legend">
+      <div className="leaflet-control m-3 space-y-2 rounded-md bg-surface-raised/95 px-3 py-2 shadow" role="group" aria-label="Map legend">
         {bands && <SpeedKey />}
         {heatmap && <HeatKey />}
       </div>
@@ -124,19 +125,19 @@ export function MapLayers({ layers, sortedBands, incidents, cameras, fleetMarker
             <dl className="m-0 space-y-0.5 text-xs">
               <div>
                 <dt className="inline text-neutral-400">CCR/SRT </dt>
-                <dd className="inline m-0 font-bold text-charcoal">{m.userName || '—'}</dd>
+                <dd className="inline m-0 font-bold text-ink">{m.userName || '—'}</dd>
               </div>
               <div>
                 <dt className="inline text-neutral-400">Vehicle </dt>
-                <dd className="inline m-0 whitespace-nowrap font-semibold tabular-nums text-charcoal">{m.vehicle || '—'}</dd>
+                <dd className="inline m-0 whitespace-nowrap font-semibold tabular-nums text-ink">{m.vehicle || '—'}</dd>
               </div>
               <div>
                 <dt className="inline text-neutral-400">Model </dt>
-                <dd className="inline m-0 text-charcoal">{m.vehicleModel || '—'}</dd>
+                <dd className="inline m-0 text-ink">{m.vehicleModel || '—'}</dd>
               </div>
               <div>
                 <dt className="inline text-neutral-400">Job </dt>
-                <dd className="inline m-0 tabular-nums text-charcoal">{m.jobNumber || '—'}</dd>
+                <dd className="inline m-0 tabular-nums text-ink">{m.jobNumber || '—'}</dd>
               </div>
               <p className="m-0 pt-0.5 tabular-nums text-neutral-500">
                 Last seen {fmtTime(m.at)} · {m.ageMin === 0 ? 'just now' : `${m.ageMin} min ago`}

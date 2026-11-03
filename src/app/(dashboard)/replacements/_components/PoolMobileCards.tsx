@@ -33,7 +33,7 @@ function PoolMobileAssignAction({ v, assignVehicle, canAssign, alreadyAssigned, 
           Assign {assignVehicle} → {v.vehicle}
         </Button>
       ) : alreadyAssigned ? (
-        <div className="chip-success flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold">
+        <div className="chip-success flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold">
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
           Already assigned to {v.replacementFor}
         </div>
@@ -55,13 +55,13 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
       <button
         type="button"
         onClick={() => onToggleExpanded(v.id)}
-        className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-[-2px]"
+        className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-[-2px]"
         aria-haspopup="dialog"
       >
         {/* Top row: vehicle + status */}
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="whitespace-nowrap font-semibold text-sm tabular-nums text-charcoal">{v.vehicle}</span>
+            <span className="whitespace-nowrap font-semibold text-sm tabular-nums text-ink">{v.vehicle}</span>
           </div>
           <VehicleStatusBadge status={v.status} size="md" />
         </div>
@@ -73,7 +73,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
 
         {/* Secondary: assigned-to + date */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 min-w-0">
-          {v.dateReadyToReturn && <span className="w-full font-medium text-charcoal">Ready to return: {fmtDate(v.dateReadyToReturn)}</span>}
+          {v.dateReadyToReturn && <span className="w-full font-medium text-ink">Ready to return: {fmtDate(v.dateReadyToReturn)}</span>}
           {v.replacementFor && (
             <span className="min-w-0 truncate">
               <span className="text-neutral-400">For:</span>{' '}

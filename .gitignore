@@ -70,6 +70,14 @@ backups/
 
 # Runtime-uploaded files (photos from mobile web)
 public/uploads/
+/private-uploads/
 
 # Server runtime logs
 /logs/
+
+# Local QA/release artifacts and Playwright CLI scratch
+output/
+.playwright-cli/
+
+# VAPT evidence (audit JSON, header captures, test logs) — kept local only
+docs/security/2026-09-14-*

@@ -41,10 +41,12 @@ export interface SavePayloadInput {
   expenseRows: readonly VehicleExpenseRow[];
   photoUrls: readonly string[];
   checklistUploaded: ChecklistUploads;
+  /** Current Mileage typed on the recovery lane (null = not typed / other lanes). */
+  currentMileage?: number | null;
 }
 
 /** Mid-job Save: planner-visible job columns + the full draft. */
-export function buildSavePayload({ form, expenseRows, photoUrls, checklistUploaded }: SavePayloadInput) {
+export function buildSavePayload({ form, expenseRows, photoUrls, checklistUploaded, currentMileage }: SavePayloadInput) {
   const hasChecklist = Object.keys(checklistUploaded).length > 0;
   return {
     remarks: form.remarks,
@@ -60,6 +62,7 @@ export function buildSavePayload({ form, expenseRows, photoUrls, checklistUpload
     startTime: form.startTime,
     timeSlot: form.timeSlot,
     company: form.company,
+    ...(currentMileage != null ? { currentMileage } : {}),
     draft: draftFields(form, expenseRows),
     ...(photoUrls.length > 0 ? { photoUrls: [...photoUrls] } : {}),
     ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
@@ -77,6 +80,8 @@ export interface ReportPayloadInput {
   outcome: Pick<VehicleOutcomeState, 'payload' | 'workshopPayload' | 'vendorPayload'>;
   photoUrls: readonly string[];
   checklistUploaded: ChecklistUploads;
+  /** Current Mileage typed on the recovery lane (null = not typed / other lanes). */
+  currentMileage?: number | null;
 }
 
 /** Vehicle + replacement fields of the report (replacement VEP dropped when none). */
@@ -120,6 +125,7 @@ export function buildReportPayload(i: ReportPayloadInput) {
     userName: form.userName || undefined,
     contactNumber: form.contactNumber || undefined,
     company: form.company || undefined,
+    currentMileage: i.currentMileage ?? undefined,
     numberOfDetail: parseInt(form.numberOfDetail, 10) || 1,
     detailReason: form.detailReason.trim() || undefined,
     majorJobClaim: i.claim.majorJobClaim,

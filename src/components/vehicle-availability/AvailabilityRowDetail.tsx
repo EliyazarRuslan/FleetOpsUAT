@@ -42,7 +42,7 @@ function DetailCard({ title, fields }: { title: string; fields: DetailField[] })
   return (
     <div className="overflow-hidden rounded-lg border border-neutral-200">
       <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
-        <h4 className="text-xs font-semibold text-charcoal">{title}</h4>
+        <h4 className="text-xs font-semibold text-ink">{title}</h4>
       </div>
       <div className="grid grid-cols-2 gap-3 px-4 py-3">
         {visible.map((f) => (
@@ -149,7 +149,7 @@ function rentalFields(
 function DetailHeader({ row, onSave, categoryOptions, canEdit }: EditorContext & { categoryOptions: string[] }) {
   return (
     <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-neutral-100 pb-4">
-      <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{row.vehicleNo}</span>
+      <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{row.vehicleNo}</span>
       <span className="text-xs text-neutral-500">
         {[row.makeModel, row.colour].filter(Boolean).join(' · ') || '—'}
       </span>
@@ -183,7 +183,7 @@ function RemarksCard({ row, onSave, canEdit }: EditorContext) {
     return (
       <div className="overflow-hidden rounded-lg border border-neutral-200">
         <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
-          <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
+          <h4 className="text-xs font-semibold text-ink">Remarks</h4>
         </div>
         <div className="px-4 py-3">
           <RemarksArea row={row} value={row.remarks} onSave={onSave} disabled={!canEdit('remarks')} variant="box" />
@@ -195,7 +195,7 @@ function RemarksCard({ row, onSave, canEdit }: EditorContext) {
   return (
     <div className="overflow-hidden rounded-lg border border-neutral-200">
       <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
-        <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
+        <h4 className="text-xs font-semibold text-ink">Remarks</h4>
       </div>
       <p className="whitespace-pre-wrap break-words px-4 py-3 text-xs text-neutral-700">{row.remarks}</p>
     </div>
@@ -212,7 +212,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
   const load = useCoverLoads(coverPlates).get(row.vehicleNo?.trim().toUpperCase() ?? '');
 
   return (
-    <div className="border-b-2 border-t border-neutral-200 bg-white px-6 py-5">
+    <div className="border-b-2 border-t border-neutral-200 bg-surface-raised px-6 py-5">
       <DetailHeader row={row} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">

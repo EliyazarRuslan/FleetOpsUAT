@@ -30,7 +30,7 @@ function MileageBanner({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warm-border bg-[var(--status-warning-bg)] px-4 py-2.5 text-sm text-[var(--status-warning-fg)]"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warm-border bg-[var(--status-warning-bg)] px-4 py-2.5 text-sm text-[var(--status-warning-fg)]"
     >
       <p>
         <span className="font-semibold tabular-nums">{stale}</span> of{" "}

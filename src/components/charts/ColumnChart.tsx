@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CHART, CHART_TEXT_MIN } from './chart-tokens';
+import { CspDiv } from '@/components/security/Csp';
 import { barPath, computeColumnLayout, DEFAULT_W, PAD_R, PAD_T } from './columnChartLayout';
 import { PeakLabel } from './ColumnChartParts';
 import { hasChartData } from './theme';
@@ -92,7 +93,7 @@ export default function ColumnChart({
             opacity={hover === di ? 0.04 : 1}
             onMouseEnter={() => setHover(di)}
             onMouseLeave={() => setHover(null)}
-            style={{ cursor: 'pointer' }}
+            className="csp-static-9463ff4798ce"
           />
         ))}
 
@@ -103,7 +104,7 @@ export default function ColumnChart({
             d={mark.rounded ? barPath(mark.x, mark.y, mark.w, mark.h) : `M${mark.x},${mark.y} h${mark.w} v${mark.h} h${-mark.w} Z`}
             fill={mark.color}
             opacity={hover === null || hover === mark.di ? 1 : 0.4}
-            style={{ transition: 'opacity .15s', pointerEvents: 'none' }}
+            className="csp-static-6bc86123992e"
           />
         ))}
 
@@ -127,10 +128,10 @@ export default function ColumnChart({
       </svg>
 
       {hover !== null && data[hover] && (
-        <div aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2" style={{ left: `${Math.min(85, Math.max(15, ((padL + hover * slotW + slotW / 2) / W) * 100))}%` }}>
+        <CspDiv aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2" style={{ left: `${Math.min(85, Math.max(15, ((padL + hover * slotW + slotW / 2) / W) * 100))}%` }}>
           <ChartTooltip series={series} stacked={stacked} active label={layout.shownLabels[hover]} format={valueFormat}
             payload={[{ dataKey: series[0].key, value: data[hover].values[series[0].key], payload: data[hover].values }]} />
-        </div>
+        </CspDiv>
       )}
 
       {series.length > 1 && <ChartLegend series={series} stacked={stacked} />}

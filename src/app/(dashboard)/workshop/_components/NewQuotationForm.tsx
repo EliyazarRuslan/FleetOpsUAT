@@ -87,7 +87,7 @@ export default function NewQuotationForm({
       }}
       className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-4 space-y-3"
     >
-      <h4 className="text-sm font-semibold text-charcoal">New quotation</h4>
+      <h4 className="text-sm font-semibold text-ink">New quotation</h4>
 
       {/* Line items */}
       <div className="space-y-2">
@@ -136,7 +136,7 @@ export default function NewQuotationForm({
               onClick={() => removeItem(it.key)}
               disabled={items.length === 1}
               aria-label={`Remove item ${idx + 1}`}
-              className="justify-self-end text-neutral-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-neutral-400 p-1 rounded transition-colors"
+              className="justify-self-end text-neutral-400 hover:text-[var(--status-danger-fg)] disabled:opacity-30 disabled:hover:text-neutral-400 p-1 rounded transition-colors"
             >
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -153,7 +153,7 @@ export default function NewQuotationForm({
       <div className="ml-auto w-full sm:w-56 space-y-1 text-xs text-neutral-600">
         <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{fmtMoney(subtotal)}</span></div>
         <div className="flex justify-between"><span>GST (9%)</span><span className="tabular-nums">{fmtMoney(gst)}</span></div>
-        <div className="flex justify-between border-t border-neutral-200 pt-1 text-sm font-semibold text-charcoal">
+        <div className="flex justify-between border-t border-neutral-200 pt-1 text-sm font-semibold text-ink">
           <span>Total</span><span className="tabular-nums">{fmtMoney(total)}</span>
         </div>
       </div>
@@ -194,7 +194,7 @@ export default function NewQuotationForm({
           Submit quotation
         </Button>
       </div>
-      {error && <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
     </form>
   );
 }

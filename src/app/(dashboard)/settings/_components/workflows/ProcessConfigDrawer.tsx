@@ -169,7 +169,7 @@ function DrawerFooter({ edits }: { edits: ProcessEdits }) {
           <Button variant="ghost" size="sm" onClick={edits.discard} disabled={edits.saving}>Discard</Button>
         )
       }
-      hint={edits.error ? <span className="text-[var(--color-danger)]">{edits.error}</span> : edits.resulting === 'ACTIVE' ? 'Active processes route new work as soon as they are published.' : 'Draft processes never route new work.'}
+      hint={edits.error ? <span className="text-[var(--status-danger-fg)]">{edits.error}</span> : edits.resulting === 'ACTIVE' ? 'Active processes route new work as soon as they are published.' : 'Draft processes never route new work.'}
     />
   );
 }
@@ -180,7 +180,7 @@ function StateToggle({ value, disabled, onChange }: { value: ProcessState; disab
   return (
     <div className="flex flex-wrap items-center gap-3">
       <span id="process-state-label" className="label-th">State</span>
-      <div role="radiogroup" aria-labelledby="process-state-label" className="inline-flex rounded-lg border border-[var(--color-warm-border)] bg-white p-0.5">
+      <div role="radiogroup" aria-labelledby="process-state-label" className="inline-flex rounded-lg border border-[var(--color-warm-border)] bg-surface-raised p-0.5">
         {states.map((s) => (
           <button
             key={s}
@@ -192,8 +192,8 @@ function StateToggle({ value, disabled, onChange }: { value: ProcessState; disab
             className={cn(
               'interactive rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
               value === s
-                ? s === 'ACTIVE' ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]' : 'bg-charcoal text-white'
-                : 'text-neutral-500 hover:text-charcoal',
+                ? s === 'ACTIVE' ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]' : 'bg-inverse text-on-inverse'
+                : 'text-neutral-500 hover:text-ink',
             )}
           >
             {PROCESS_STATE_LABEL[s]}

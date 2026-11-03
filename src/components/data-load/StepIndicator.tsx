@@ -23,8 +23,8 @@ export default function StepIndicator({ labels, activeIndex }: StepIndicatorProp
             <span
               className={cn(
                 'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors',
-                state === 'done' && 'bg-emerald-100 text-emerald-700',
-                state === 'current' && 'bg-[var(--color-primary)] text-charcoal',
+                state === 'done' && 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+                state === 'current' && 'bg-[var(--color-primary)] text-[var(--color-on-primary)]',
                 state === 'upcoming' && 'bg-neutral-100 text-neutral-400',
               )}
               aria-current={state === 'current' ? 'step' : undefined}
@@ -37,7 +37,7 @@ export default function StepIndicator({ labels, activeIndex }: StepIndicatorProp
                 i + 1
               )}
             </span>
-            <span className={cn('text-xs font-medium truncate', state === 'current' ? 'text-charcoal' : 'text-neutral-400')}>
+            <span className={cn('text-xs font-medium truncate', state === 'current' ? 'text-ink' : 'text-neutral-400')}>
               {label}
             </span>
             {i < labels.length - 1 && <span aria-hidden className="hidden sm:block h-px w-8 bg-neutral-200" />}

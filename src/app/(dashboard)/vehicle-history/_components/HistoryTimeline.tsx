@@ -97,7 +97,7 @@ export default function HistoryTimeline({
         <div className="mt-5 space-y-6">
           {groups.map((group) => (
             <div key={group.key}>
-              <h3 className="label-section sticky top-0 z-10 bg-white/95 py-1 backdrop-blur-sm">{group.label}</h3>
+              <h3 className="label-section sticky top-0 z-10 bg-surface-raised/95 py-1 backdrop-blur-sm">{group.label}</h3>
               <ol className="relative ml-1.5 mt-1 border-l border-[var(--color-warm-border)] pl-6">
                 {group.events.map((event) => (
                   <TimelineRow key={event.id} event={event} vehicleNumber={vehicleNumber} />
@@ -219,7 +219,7 @@ function PagerButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="interactive inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-semibold text-charcoal hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
+      className="interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface-raised"
     >
       {loading && <Spinner size="sm" />}
       {label}

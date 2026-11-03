@@ -9,7 +9,7 @@ function FieldGrid({ fields, agreement, className }: { fields: AgreementField[];
       {fields.map((f) => (
         <div key={f.label}>
           <dt className="text-neutral-500">{f.label}</dt>
-          <dd className={cn('mt-0.5 text-charcoal', f.strong && 'font-semibold', f.numeric && 'tabular-nums')}>{f.value(agreement)}</dd>
+          <dd className={cn('mt-0.5 text-ink', f.strong && 'font-semibold', f.numeric && 'tabular-nums')}>{f.value(agreement)}</dd>
         </div>
       ))}
     </dl>
@@ -43,7 +43,7 @@ export default function AgreementRowDetail({ group, colSpan }: { group: Agreemen
   const a = group.terms;
   return (
     <tr>
-      <td colSpan={colSpan} className="bg-white p-0">
+      <td colSpan={colSpan} className="bg-surface-raised p-0">
         <section className="space-y-3 border-y border-neutral-200 px-4 py-3" aria-label={`Agreement ${group.agreement} details`}>
           <VehicleInfo vehicles={group.vehicles} />
           <FieldGrid fields={agreementFields(a)} agreement={a} className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" />

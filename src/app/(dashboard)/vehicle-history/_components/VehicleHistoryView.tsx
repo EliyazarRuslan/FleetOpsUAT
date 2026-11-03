@@ -115,7 +115,7 @@ export default function VehicleHistoryView({ vehicleNumber }: VehicleHistoryView
         loading={summaryQuery.isPending}
       />
 
-      {incomplete && <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-[var(--color-warning)]"><p>Incomplete history — unavailable sources: {failedSources.map(type => TYPE_LABEL[type]).join(', ')}. Counts may be understated.</p><button type="button" onClick={() => { void summaryQuery.refetch(); void eventsQuery.refetch(); }} className="interactive min-h-11 rounded-lg px-3 font-semibold">Retry sources</button></div>}
+      {incomplete && <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-[var(--status-warning-fg)]"><p>Incomplete history — unavailable sources: {failedSources.map(type => TYPE_LABEL[type]).join(', ')}. Counts may be understated.</p><button type="button" onClick={() => { void summaryQuery.refetch(); void eventsQuery.refetch(); }} className="interactive min-h-11 rounded-md px-3 font-semibold">Retry sources</button></div>}
       <div className="card flex flex-wrap items-end gap-x-6 gap-y-3 p-4">
       <TypeFilterBand
         counts={summary?.counts}
@@ -129,7 +129,7 @@ export default function VehicleHistoryView({ vehicleNumber }: VehicleHistoryView
       </div>
 
       {downloadError && (
-        <p role="alert" className="rounded-lg border border-[var(--color-danger)] bg-white px-4 py-3 text-sm text-[var(--color-danger)]">
+        <p role="alert" className="rounded-md border border-[var(--color-danger)] bg-surface-raised px-4 py-3 text-sm text-[var(--status-danger-fg)]">
           {downloadError}
         </p>
       )}

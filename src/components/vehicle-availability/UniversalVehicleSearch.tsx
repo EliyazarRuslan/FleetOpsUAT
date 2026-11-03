@@ -59,7 +59,7 @@ function LocateStrip({
 }) {
   const eyebrow = 'text-xs font-medium text-neutral-500';
   if (loading) return <p className={eyebrow}>Searching all tabs…</p>;
-  if (error) return <p className="text-xs font-medium text-[var(--color-danger)]">Cross-tab search unavailable right now.</p>;
+  if (error) return <p className="text-xs font-medium text-[var(--status-danger-fg)]">Cross-tab search unavailable right now.</p>;
   if (groups.length === 0) {
     return <p className={eyebrow}>No vehicle matching &ldquo;{q}&rdquo; in any tab</p>;
   }
@@ -83,19 +83,19 @@ function hitSummary(hits: LocateHit[]): string {
 
 function TabHitChip({ group, isCurrent, onJump }: { group: LocateGroup; isCurrent: boolean; onJump: (tab: LocateTab) => void }) {
   const tone = isCurrent
-    ? 'border-charcoal bg-charcoal text-white'
-    : 'border-[var(--color-warm-border)] bg-white text-charcoal hover:border-[var(--color-primary)] hover:bg-[var(--color-cream)]';
+    ? 'border-inverse bg-inverse text-on-inverse'
+    : 'border-[var(--color-warm-border)] bg-surface-raised text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-cream)]';
   return (
     <button
       type="button"
       onClick={() => onJump(group.tab)}
       aria-current={isCurrent ? 'true' : undefined}
       title={isCurrent ? 'Showing this tab' : `Open ${group.label}`}
-      className={`interactive flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${tone}`}
+      className={`interactive flex items-center gap-2 rounded-md border px-3 py-1 text-xs ${tone}`}
     >
       <span className="font-semibold">{group.label}</span>
       <span className={isCurrent ? 'text-white/80' : 'text-neutral-500'}>{hitSummary(group.hits)}</span>
-      <span className={`rounded-full px-1.5 text-xs font-bold tabular-nums ${isCurrent ? 'bg-white/20' : 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)]'}`}>
+      <span className={`rounded-sm px-1.5 text-xs font-bold tabular-nums ${isCurrent ? 'bg-white/20' : 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)]'}`}>
         {group.hits.length}
       </span>
     </button>

@@ -57,9 +57,9 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
             type="button"
             onClick={() => onViewChange(view)}
             aria-pressed={activeView === view}
-            className={`px-3 py-2 text-sm rounded-lg whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${
+            className={`px-3 py-2 text-sm rounded-md whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
               activeView === view
-                ? 'bg-primary text-charcoal'
+                ? 'bg-primary text-[var(--color-on-primary)]'
                 : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
             }`}
           >
@@ -74,11 +74,11 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
       </div>
 
       {/* Vehicle SVG with damage pins */}
-      <div className="bg-neutral-50 rounded-xl border border-neutral-200 p-4">
+      <div className="light-surface bg-[var(--color-white)] rounded-xl border border-neutral-200 p-4">
         <p className="text-xs text-neutral-500 mb-2 text-center">Tap on the diagram to mark damage</p>
         <svg
           viewBox="0 0 400 250"
-          className="w-full cursor-crosshair focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="w-full cursor-crosshair focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           onClick={handleSvgClick}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -90,7 +90,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
           // react-doctor-disable-next-line react-doctor/no-noninteractive-tabindex -- interactive damage-marking canvas: Enter/Space adds a pin; role="button" would be invalid with nested interactive pin children
           tabIndex={0}
           aria-label={`${VIEW_LABELS[activeView]} damage diagram. Press Enter to add damage at center.`}
-          style={{ touchAction: 'manipulation' }}
+
         >
           {/* Vehicle outline based on active view */}
           {activeView === 'top' && <TopView />}
@@ -114,7 +114,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
               role="button"
               tabIndex={0}
               aria-label={`Damage ${i + 1}`}
-              className="cursor-pointer focus-visible:outline-2 focus-visible:outline-charcoal"
+              className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ink"
             >
               <circle r="12" fill={d.is_pre_existing ? '#16a34a' : (SEVERITY_COLORS[d.severity as keyof typeof SEVERITY_COLORS] || '#dc2626')} opacity="0.9" />
               <circle r="12" fill="none" stroke="white" strokeWidth="2" />

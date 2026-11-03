@@ -200,7 +200,7 @@ export default function SignaturePad({
           type="button"
           onClick={undo}
           disabled={disabled || isEmpty}
-          className="interactive min-h-[36px] rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-neutral-600 disabled:opacity-40"
+          className="interactive min-h-[36px] rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-neutral-600 disabled:opacity-40"
         >
           Undo
         </button>
@@ -208,7 +208,7 @@ export default function SignaturePad({
           type="button"
           onClick={clear}
           disabled={disabled || isEmpty}
-          className="interactive min-h-[36px] rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-neutral-600 disabled:opacity-40"
+          className="interactive min-h-[36px] rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-xs font-medium text-neutral-600 disabled:opacity-40"
         >
           Clear
         </button>

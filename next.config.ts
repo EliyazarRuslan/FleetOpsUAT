@@ -38,7 +38,21 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       afterFiles: [{ source: '/uploads/:path*', destination: '/api/media/:path*' }],
-      beforeFiles: [],
+      // Condition photos always go through /api/media, even when on this
+      // host's disk, so the route can refuse `*.orig.*` originals (full EXIF).
+      // The second rule catches any other `*.orig.*` before static serving;
+      // the media route then answers 404 (or 400 if the slashes arrive encoded).
+      beforeFiles: [
+        { source: '/uploads/vehicle-condition/:path*', destination: '/api/media/vehicle-condition/:path*' },
+        // Accident statement files (NRIC, IC copies, the signed PDF) are never
+        // served from disk or the media route — access-checked routes only.
+        // Case-insensitive: Windows / macOS disks would serve /uploads/Accident-Reports/… otherwise.
+        {
+          source: '/uploads/:bucket([aA][cC][cC][iI][dD][eE][nN][tT]-[rR][eE][pP][oO][rR][tT][sS])/:path*',
+          destination: '/api/media/:bucket/:path*',
+        },
+        { source: '/uploads/:path(.*\\.[oO][rR][iI][gG]\\.[A-Za-z0-9]+)', destination: '/api/media/:path' },
+      ],
       fallback: [],
     };
   },
@@ -48,7 +62,6 @@ const nextConfig: NextConfig = {
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
     ];
     return [
       // HTML/RSC documents must not sit in a proxy or browser cache across

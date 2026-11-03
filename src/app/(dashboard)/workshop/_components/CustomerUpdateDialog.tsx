@@ -21,7 +21,7 @@ export default function CustomerUpdateDialog({ job, onClose }: { job: CustomerUp
     >
       <pre
         aria-label="Message preview"
-        className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3 font-sans text-sm text-charcoal"
+        className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3 font-sans text-sm text-ink"
       >
         {message}
       </pre>

@@ -14,7 +14,7 @@ export default function ReportDashboardHeader({ payload }: { payload: ReportData
           payload ? (
             <>
               {payload.description} Figures cover{' '}
-              <span className="font-medium text-charcoal">{fmtRangeLabel(payload.from, payload.to)}</span>.
+              <span className="font-medium text-ink">{fmtRangeLabel(payload.from, payload.to)}</span>.
             </>
           ) : (
             'Loading this report…'

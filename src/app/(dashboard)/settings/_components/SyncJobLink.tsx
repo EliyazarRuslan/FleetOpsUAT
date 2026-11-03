@@ -18,7 +18,7 @@ export default function SyncJobLink({ label, enabled }: SyncJobLinkProps) {
       <Link
         href="/settings?section=scheduled-jobs"
         onClick={() => goTo('scheduled-jobs')}
-        className={`font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${enabled ? 'text-charcoal' : 'text-[var(--status-warning-fg)]'}`}
+        className={`font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${enabled ? 'text-ink' : 'text-[var(--status-warning-fg)]'}`}
       >
         {label} ({enabled ? 'enabled' : 'disabled'})
       </Link>

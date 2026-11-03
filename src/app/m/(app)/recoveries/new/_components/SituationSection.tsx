@@ -39,7 +39,7 @@ export default function SituationSection({
   const workshopListId = useId();
 
   const pill =
-    'h-12 rounded-full border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-charcoal focus:outline-none';
+    'h-12 rounded-md border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-charcoal focus:outline-none';
 
   return (
     <>
@@ -98,7 +98,7 @@ export default function SituationSection({
               <button
                 type="button"
                 onClick={() => setPairs((prev) => [...prev, { workshop: '', scope: '' }])}
-                className="interactive rounded-full border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-charcoal hover:text-charcoal"
+                className="interactive rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-charcoal hover:text-charcoal"
               >
                 + Add workshop
               </button>

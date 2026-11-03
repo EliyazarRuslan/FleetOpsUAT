@@ -11,6 +11,8 @@ import SectionJumpList from '@/components/mobile/kit/SectionJumpList';
 import StickyActionBar from '@/components/mobile/kit/StickyActionBar';
 import Textarea from '@/components/ui/textarea';
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
+import AccidentHoldBlockedCard from '@/components/mobile/AccidentHoldBlockedCard';
+import { mobileHoldBlock } from '@/lib/accidents/holdClient';
 import { showReceipt } from '@/lib/mobile/receiptStore';
 import type { CompletionReceipt } from '@/lib/mobile/receipt';
 import {
@@ -100,6 +102,8 @@ export default function RentalForm({ mode }: RentalFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [vehicleError, setVehicleError] = useState('');
+  // Accident booking guard refused the hand-out (no override on the phone).
+  const [holdBlock, setHoldBlock] = useState<string | null>(null);
 
   function toggleChecklist(key: ChecklistKey) {
     setChecklist((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -115,6 +119,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
     }
     setVehicleError('');
     setError('');
+    setHoldBlock(null);
     setSubmitting(true);
 
     try {
@@ -144,9 +149,9 @@ export default function RentalForm({ mode }: RentalFormProps) {
       showReceipt(rentalReceipt(copy.title, vehicleNumber, presetDetailNo, photos.length, photoUrls.length));
       router.replace(presetJobId ? `/m/rentals?jobId=${encodeURIComponent(presetJobId)}` : '/m/rentals');
     } catch (err) {
-      setError(
-        err instanceof MobileApiError ? err.message : 'Submission failed. Please try again.',
-      );
+      const blocked = mobileHoldBlock(err);
+      if (blocked) setHoldBlock(blocked);
+      else setError(err instanceof MobileApiError ? err.message : 'Submission failed. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -162,6 +167,8 @@ export default function RentalForm({ mode }: RentalFormProps) {
     customerConfirmed,
   });
   const section = (id: string) => sections.find((x) => x.id === id) ?? sections[0];
+  // Shown beside the confirm button, where the CCR is looking when it is refused.
+  const barStatus = holdBlock ? <AccidentHoldBlockedCard message={holdBlock} /> : error ? <FormError message={error} /> : null;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -186,6 +193,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
               vehicleError={vehicleError}
               onChange={(v) => {
                 setVehicleNumber(v);
+                setHoldBlock(null);
                 if (vehicleError) setVehicleError('');
               }}
             />
@@ -225,7 +233,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
         </div>
 
         <StickyActionBar
-          status={error ? <FormError message={error} /> : null}
+          status={barStatus}
           primary={{
             label: submitting ? 'Recording…' : copy.submitLabel,
             onClick: handleSubmit,

@@ -105,7 +105,7 @@ export default function AmendClaimSheet({
             onChange={(e) => setCount(e.target.value)}
             disabled={submitting}
             className={cn(
-              'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
+              'h-11 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
               'appearance-none transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
             )}
@@ -130,7 +130,7 @@ export default function AmendClaimSheet({
             disabled={submitting}
             placeholder="e.g. customer added a second car on site"
             className={cn(
-              'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900',
+              'w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900',
               'placeholder:text-neutral-400 transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
             )}
@@ -146,7 +146,7 @@ export default function AmendClaimSheet({
         {error && (
           <p
             role="alert"
-            className="rounded-lg border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]"
+            className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]"
           >
             {error}
           </p>

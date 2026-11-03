@@ -1,0 +1,73 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getMailerStatus, MAX_ATTACHMENT_BYTES, MailAttachmentTooLarge } from '@/lib/mailer';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
+import { resolveServedBytes } from '@/server/sharepoint/serve';
+import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
+import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { sendVoucherCopy, VOUCHER_PDF_URL } from '@/server/vehicleVoucherForms/sendCopy';
+
+/**
+ * POST /api/mobile/voucher-forms/[id]/send — email the customer a copy of the
+ * caller's SIGNED voucher PDF (spec 2026-10-21 §6.9).
+ *
+ * Body: { to: email[1..3], note?: ≤500 chars }. Someone else's voucher is 404;
+ * unsigned / no PDF is 409; 10 sends per mobile user per hour (429); mailer
+ * not configured is 503; a PDF over the 10 MB attachment cap is 413. Records
+ * customer_email / sent_at / sent_to and audits VOUCHER_SENT (recipients only).
+ */
+const SEND_LIMIT = { max: 10, windowMs: 60 * 60 * 1000 };
+
+const bodySchema = z.strictObject({
+  to: z.array(z.email().max(254)).min(1).max(3),
+  note: z.string().max(500).optional(),
+});
+
+const fail = (error: string, status: number, code?: string) =>
+  NextResponse.json({ success: false, error, ...(code ? { code } : {}) }, { status });
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<NextResponse> {
+  try {
+    const mobileUser = await getMobileUserFromRequest(request);
+    if (!mobileUser) return fail('Unauthorized', 401);
+
+    const id = parseVoucherId((await params).id);
+    if (id === null) return fail('Invalid voucher id', 400);
+    const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return fail('Give 1–3 valid email addresses and a note under 500 characters', 400);
+    const to = [...new Set(parsed.data.to.map((e) => e.trim().toLowerCase()))];
+
+    const found = await getVoucherFormWithOwner(id);
+    if (!found || found.createdByMobileUser !== mobileUser.id) return fail('Voucher not found', 404);
+    const form = found.form;
+    const match = form.pdfUrl ? VOUCHER_PDF_URL.exec(form.pdfUrl) : null;
+    if (form.status !== 'SIGNED' || !match || Number(match[1]) !== form.id) {
+      return fail('Finish and sign the voucher first', 409, 'NOT_SIGNED');
+    }
+    const template = VOUCHER_TEMPLATES.find((t) => t.id === form.voucherType);
+    if (!template) return fail('Unknown voucher type', 422);
+
+    const limit = await checkRateLimit(`voucher-send:${mobileUser.id}`, SEND_LIMIT);
+    if (!limit.allowed) return fail('Too many emails sent — try again later', 429);
+    if (!getMailerStatus().enabled) return fail('Email is not set up', 503);
+
+    const file = await resolveServedBytes({ appUrl: form.pdfUrl! });
+    if (!file) return fail('PDF file not found on this server', 404);
+    if (file.buffer.byteLength > MAX_ATTACHMENT_BYTES) return fail('The PDF is too large to email', 413);
+
+    const result = await sendVoucherCopy({
+      form, template, pdf: file.buffer, to, note: parsed.data.note,
+      actor: { mobileUserId: mobileUser.id, name: mobileUser.fullName || mobileUser.email },
+    });
+    return NextResponse.json({ success: true, data: { sentTo: to, sentAt: new Date().toISOString(), accepted: result.accepted, rejected: result.rejected } });
+  } catch (error) {
+    if (error instanceof MailAttachmentTooLarge) return fail('The PDF is too large to email', 413);
+    console.error('[voucher-form send] failed:', error);
+    return fail('Failed to send the email', 500);
+  }
+}

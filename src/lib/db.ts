@@ -5,6 +5,8 @@ import sql from 'mssql';
  *
  * writePool — DB_* vars (WriteUser) — auth routes, user mutations
  * readPool  — PLATFORM_* vars (ReadUser) — operational read queries
+ * lockPool  — DB_* vars, max 4 — sp_getapplock guard transactions only, so
+ *             long-held app locks can never starve the write pool
  */
 
 function buildConfig(prefix: 'DB' | 'PLATFORM'): sql.config {
@@ -41,11 +43,13 @@ const globalForDb = globalThis as unknown as {
   writePoolPromise: Promise<sql.ConnectionPool> | undefined;
   readPool: sql.ConnectionPool | undefined;
   readPoolPromise: Promise<sql.ConnectionPool> | undefined;
+  lockPool: sql.ConnectionPool | undefined;
+  lockPoolPromise: Promise<sql.ConnectionPool> | undefined;
 };
 
 async function connectPool(
-  key: 'writePool' | 'readPool',
-  promiseKey: 'writePoolPromise' | 'readPoolPromise',
+  key: 'writePool' | 'readPool' | 'lockPool',
+  promiseKey: 'writePoolPromise' | 'readPoolPromise' | 'lockPoolPromise',
   config: sql.config,
 ): Promise<sql.ConnectionPool> {
   if (globalForDb[key]?.connected) {
@@ -88,6 +92,24 @@ export async function getReadPool(): Promise<sql.ConnectionPool> {
   if (!config.password) throw new Error('PLATFORM_PASSWORD environment variable is required');
   if (!config.server) throw new Error('PLATFORM_SERVER environment variable is required');
   return connectPool('readPool', 'readPoolPromise', config);
+}
+
+/**
+ * App-lock pool (WriteUser, max 4) — holds the guard transactions of
+ * sp_getapplock (vendor portal). Kept apart from the write pool so a burst of
+ * lock holders cannot exhaust the connections their own work needs.
+ */
+export async function getLockPool(): Promise<sql.ConnectionPool> {
+  const base = buildConfig('DB');
+  if (!base.password) throw new Error('DB_PASSWORD environment variable is required');
+  if (!base.server) throw new Error('DB_SERVER environment variable is required');
+  // acquireTimeoutMillis (tarn, passed through by mssql): a saturated lock
+  // pool fails fast instead of queueing requests behind long lock holders.
+  const config: sql.config = {
+    ...base,
+    pool: { max: 4, min: 0, idleTimeoutMillis: 30000, acquireTimeoutMillis: 3000 },
+  };
+  return connectPool('lockPool', 'lockPoolPromise', config);
 }
 
 export { sql };

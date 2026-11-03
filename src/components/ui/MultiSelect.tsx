@@ -4,6 +4,8 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { bindViewportClose, scrollOptionIntoMenu } from './listboxMenu';
+import { CspUl } from '@/components/security/Csp';
+
 
 interface MultiSelectOption {
   label: string;
@@ -161,7 +163,7 @@ export default function MultiSelect({
         ref={boxRef}
         htmlFor={inputId}
         className={cn(
-          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border bg-white px-2 py-1.5 transition-colors',
+          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border bg-surface-raised px-2 py-1.5 transition-colors',
           disabled && 'cursor-not-allowed bg-[var(--color-muted-bg)]',
           open
             ? 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]'
@@ -173,7 +175,7 @@ export default function MultiSelect({
           return (
             <span
               key={v}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,white)] px-2.5 py-1 text-xs font-medium text-charcoal"
+              className="inline-flex items-center gap-1 rounded-sm border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,var(--color-surface-raised))] px-2.5 py-1 text-xs font-medium text-ink"
             >
               {labelOf.get(v) ?? v}
               <button
@@ -208,8 +210,8 @@ export default function MultiSelect({
           placeholder={value.length === 0 ? placeholder : ''}
           // Suppress the global unlayered *:focus-visible outline — the wrapper
           // control already paints the gold focus ring.
-          style={{ outline: 'none' }}
-          className="min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-neutral-900 placeholder:text-neutral-400 focus:ring-0 disabled:cursor-not-allowed"
+
+          className="min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-ink placeholder:text-neutral-400 focus:ring-0 disabled:cursor-not-allowed csp-static-32dc532dccb1"
         />
         <svg className="mr-1 size-4 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
@@ -218,7 +220,7 @@ export default function MultiSelect({
 
       {open && mounted && pos && createPortal(
         // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; keyboard handled on the combobox input
-        <ul
+        <CspUl
           ref={menuRef}
           id={listboxId}
           role="listbox"
@@ -233,9 +235,9 @@ export default function MultiSelect({
             ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
           }}
           className={cn(
-            'z-[80] overflow-y-auto rounded-lg bg-white p-1.5',
+            'z-[80] overflow-y-auto rounded-md bg-surface-overlay p-1.5',
             'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
-            'ring-1 ring-black/[0.04]',
+            'ring-1 ring-[var(--color-overlay-ring)]',
           )}
         >
           {filtered.length === 0 && (
@@ -257,9 +259,9 @@ export default function MultiSelect({
                 className={cn(
                   'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                   isSel
-                    ? 'bg-[var(--color-primary-50)] font-semibold text-charcoal'
+                    ? 'bg-[var(--color-primary-50)] font-semibold text-ink'
                     : active
-                      ? 'bg-[var(--color-muted-bg)] text-neutral-800'
+                      ? 'bg-[var(--color-muted-bg)] text-ink'
                       : 'text-neutral-700',
                 )}
               >
@@ -272,7 +274,7 @@ export default function MultiSelect({
               </li>
             );
           })}
-        </ul>,
+        </CspUl>,
         document.body,
       )}
     </div>

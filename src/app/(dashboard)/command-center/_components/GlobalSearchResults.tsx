@@ -53,9 +53,9 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
   const otherDays = hits.filter((h) => h.jobDate !== currentDate);
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white">
+    <div className="rounded-xl border border-neutral-200 bg-surface-raised">
       <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-2">
-        <p className="text-sm font-medium text-charcoal">
+        <p className="text-sm font-medium text-ink">
           All days · “{q}”
         </p>
         <span className="text-xs tabular-nums text-neutral-500">
@@ -79,9 +79,9 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
                   className={`interactive flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-neutral-50 ${isCurrent ? 'opacity-60' : ''}`}
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >
-                  <span className="w-24 shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-charcoal">{fmtDate(h.jobDate)}</span>
+                  <span className="w-24 shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-ink">{fmtDate(h.jobDate)}</span>
                   <span className="w-24 shrink-0 truncate tabular-nums text-xs text-neutral-500" title={slotLabel}>{slotLabel}</span>
-                  <span className="min-w-[7.5rem] shrink-0 whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{h.vehicleNumber || '—'}</span>
+                  <span className="min-w-[7.5rem] shrink-0 whitespace-nowrap text-sm font-medium tabular-nums text-ink">{h.vehicleNumber || '—'}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-neutral-600" title={[h.company, h.jobScope].filter(Boolean).join(' · ') || undefined}>
                     {[h.company, h.jobScope].filter(Boolean).join(' · ') || '—'}
                   </span>

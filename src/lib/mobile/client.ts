@@ -49,11 +49,32 @@ export function clearMobileToken(): void {
 /** Thrown on a non-2xx / `success:false` API response. */
 export class MobileApiError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  /** Machine-readable `code` from the error envelope (e.g. SECTION_LOCKED, MILEAGE_BELOW_SERVICE), when the server sent one. */
+  readonly code?: string;
+  /** ID_CONFLICT: the id the server already holds the record under (e.g. a vehicle condition). */
+  readonly existingId?: string;
+  /** The parsed JSON error body, when the server sent one — for codes that carry details (e.g. MILEAGE_BELOW_SERVICE's floor). */
+  readonly body?: unknown;
+  constructor(message: string, status: number, code?: string, existingId?: string, body?: unknown) {
     super(message);
     this.name = 'MobileApiError';
     this.status = status;
+    if (code !== undefined) this.code = code;
+    if (existingId !== undefined) this.existingId = existingId;
+    if (body != null) this.body = body;
   }
+}
+
+/** The envelope's `code` when it is a string. */
+function envelopeCode(body: unknown): string | undefined {
+  const code = (body as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/** The envelope's `existingId` when it is a string. */
+function envelopeExistingId(body: unknown): string | undefined {
+  const id = (body as { existingId?: unknown } | null)?.existingId;
+  return typeof id === 'string' && id ? id : undefined;
 }
 
 /** Default timeout for JSON reads (GET). */
@@ -201,7 +222,7 @@ export async function mobileRequest<T>(
         if (isOfflineError(err) || (err instanceof DOMException && err.name === 'AbortError')) throw err;
         errBody = null;
       }
-      throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status);
+      throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status, envelopeCode(errBody), envelopeExistingId(errBody), errBody);
     }
 
     let json: ApiEnvelope<T> | null = null;
@@ -214,7 +235,7 @@ export async function mobileRequest<T>(
 
     if (!json || json.success === false) {
       const message = json?.error || `Request failed (HTTP ${res.status})`;
-      throw new MobileApiError(message, res.status);
+      throw new MobileApiError(message, res.status, envelopeCode(json), envelopeExistingId(json));
     }
 
     return json.data as T;

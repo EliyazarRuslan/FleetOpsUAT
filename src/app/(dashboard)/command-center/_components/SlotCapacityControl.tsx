@@ -12,6 +12,7 @@ import {
   restoreSlotCapacities,
   writeSlotCapacity,
 } from '../_lib/useSlotCapacities';
+import { CspDialog } from '@/components/security/Csp';
 
 const MIN_CAPACITY = 1;
 const MAX_CAPACITY = 30;
@@ -137,12 +138,12 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
         // keeps the trigger's context; portaled to <body> with a clamped fixed
         // position because the slot header clips overflow. Escape/focus via
         // usePopoverDismiss; outside-click above.
-        <dialog
+        <CspDialog
           ref={popRef}
           open
           aria-label={`${slotLabel} capacity`}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
-          className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
+          className="z-[70] m-0 rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-left text-ink shadow-xl animate-fade-in"
         >
           <p className="text-xs font-bold text-neutral-500">Jobs per {slotLabel}</p>
           <div className="mt-2 flex items-center justify-between gap-2">
@@ -151,7 +152,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               onClick={() => setDraft((v) => Math.max(MIN_CAPACITY, v - 1))}
               disabled={draft <= MIN_CAPACITY}
               aria-label="Decrease capacity"
-              className="interactive flex size-8 items-center justify-center rounded-lg border border-neutral-200 text-lg font-bold leading-none text-charcoal hover:border-charcoal disabled:opacity-40"
+              className="interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink disabled:opacity-40"
             >
               −
             </button>
@@ -161,13 +162,13 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               onClick={() => setDraft((v) => Math.min(MAX_CAPACITY, v + 1))}
               disabled={draft >= MAX_CAPACITY}
               aria-label="Increase capacity"
-              className="interactive flex size-8 items-center justify-center rounded-lg border border-neutral-200 text-lg font-bold leading-none text-charcoal hover:border-charcoal disabled:opacity-40"
+              className="interactive flex size-8 items-center justify-center rounded-md border border-neutral-200 text-lg font-bold leading-none text-ink hover:border-ink disabled:opacity-40"
             >
               +
             </button>
           </div>
           {draft < count && (
-            <p className="mt-2 text-xs font-semibold text-[var(--color-danger)]">
+            <p className="mt-2 text-xs font-semibold text-[var(--status-danger-fg)]">
               {count} jobs already booked — the lane will read over capacity.
             </p>
           )}
@@ -183,7 +184,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="interactive rounded-lg px-2 py-1 text-xs font-semibold text-neutral-500 hover:text-charcoal"
+              className="interactive rounded-md px-2 py-1 text-xs font-semibold text-neutral-500 hover:text-ink"
             >
               Cancel
             </button>
@@ -191,12 +192,12 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               type="button"
               onClick={save}
               disabled={saving}
-              className="interactive rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-60"
+              className="interactive rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-60"
             >
               {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
-        </dialog>,
+        </CspDialog>,
         document.body,
       )}
     </div>

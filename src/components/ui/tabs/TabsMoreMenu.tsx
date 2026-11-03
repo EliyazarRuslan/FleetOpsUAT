@@ -64,7 +64,7 @@ export default function TabsMoreMenu({ items, value, onChange }: TabsMoreMenuPro
         <Chevron open={open} />
       </button>
       {open && (
-        <div role="menu" aria-label="More tabs" className="absolute right-0 top-full z-50 mt-1 min-w-48 rounded-xl border border-neutral-200 bg-white py-1 shadow-[var(--shadow-raised)]">
+        <div role="menu" aria-label="More tabs" className="absolute right-0 top-full z-50 mt-1 min-w-48 rounded-md border border-neutral-200 bg-surface-raised py-1 shadow-[var(--shadow-raised)]">
           {items.map((item) => (
             <button
               key={item.id}
@@ -74,7 +74,7 @@ export default function TabsMoreMenu({ items, value, onChange }: TabsMoreMenuPro
               onClick={() => pick(item.id)}
               className={cn(
                 'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm focus-visible:bg-neutral-50 focus-visible:outline-none',
-                item.id === value ? 'bg-neutral-100 font-semibold text-charcoal' : 'text-neutral-600 hover:bg-neutral-50',
+                item.id === value ? 'bg-neutral-100 font-semibold text-ink' : 'text-neutral-600 hover:bg-neutral-50',
               )}
             >
               <span className="truncate">{item.label}</span>

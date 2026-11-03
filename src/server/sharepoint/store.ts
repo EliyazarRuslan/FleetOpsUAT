@@ -5,13 +5,14 @@
  *   FleetOps/{vehicleNumber|_unlinked}/{category}/{filename}
  * and a mapping row links the app-relative URL for in-app viewing.
  *
- * When disabled, falls back to writing under public/uploads (or a caller-
- * supplied local writer) so UAT can run without Graph permissions.
+ * When disabled, falls back to writing under public/uploads so UAT can run
+ * without Graph permissions. Private buckets such as accident-reports always
+ * use the private uploads root (outside public/), SharePoint on or off.
  */
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { uploadsRoot } from '@/lib/runtimeRoots';
+import { isPrivateUploadKey, uploadDiskPath } from '@/lib/privateUploads';
 import {
   isSharePointEnabled,
   sharePointRootFolder,
@@ -119,7 +120,10 @@ export async function putUpload(args: PutUploadArgs): Promise<PutUploadResult> {
   const relativeKey = buildRelativeKey(args, vehicleFolder, filename);
   const appUrl = normalizeAppUrl(args.appUrl ?? `/uploads/${relativeKey}`);
 
-  if (isSharePointEnabled()) {
+  // Private buckets (accident statements: full NRIC, IC / licence scans,
+  // signatures) never go to SharePoint — anyone on the site could open them
+  // there, outside reveal-nric and its audit trail.
+  if (isSharePointEnabled() && !isPrivateUploadKey(relativeKey)) {
     // Always FleetOps/{plate|_unlinked}/{category}/ — relativeKey is the
     // app URL only (it still uses breakdown-photos/unlinked/ for allowlists).
     const uploaded = await uploadFile(
@@ -144,8 +148,9 @@ export async function putUpload(args: PutUploadArgs): Promise<PutUploadResult> {
     };
   }
 
-  // Local fallback
-  const diskPath = path.join(uploadsRoot(), relativeKey);
+  // Local fallback (private buckets land outside public/ — lib/privateUploads.ts)
+  const diskPath = uploadDiskPath(relativeKey);
+  if (!diskPath) throw new Error(`[putUpload] refused upload key outside its root: ${relativeKey}`);
   await fs.mkdir(path.dirname(diskPath), { recursive: true });
   await fs.writeFile(diskPath, args.buffer);
   return {
@@ -156,48 +161,54 @@ export async function putUpload(args: PutUploadArgs): Promise<PutUploadResult> {
   };
 }
 
+type UploadBytes = { buffer: Buffer; contentType: string };
+
+async function readMappedUpload(normalized: string): Promise<UploadBytes | null> {
+  const mapped = await findSharePointByAppUrl(normalized);
+  if (!mapped) return null;
+  const file = await downloadFile(mapped.driveItemId);
+  return {
+    buffer: file.buffer,
+    contentType: mapped.contentType || file.contentType,
+  };
+}
+
+async function readLocalUpload(normalized: string): Promise<UploadBytes | null> {
+  if (!normalized.startsWith('/uploads/')) return null;
+  const diskPath = uploadDiskPath(normalized.slice('/uploads/'.length));
+  if (!diskPath) return null;
+  try {
+    const buffer = await fs.readFile(diskPath);
+    const ext = path.extname(diskPath).toLowerCase();
+    const contentType =
+      {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.gif': 'image/gif',
+        '.webp': 'image/webp',
+        '.heic': 'image/heic',
+        '.heif': 'image/heif',
+        '.pdf': 'application/pdf',
+      }[ext] || 'application/octet-stream';
+    return { buffer, contentType };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Read bytes for an app URL — SharePoint mapping first, then local disk under
- * public/uploads for `/uploads/…` paths.
+ * public/uploads for `/uploads/…` paths. Private buckets are the reverse:
+ * putUpload keeps them on disk, so the disk copy wins over any mapping left
+ * from before that rule.
  */
-export async function readUploadByAppUrl(appUrl: string): Promise<{
-  buffer: Buffer;
-  contentType: string;
-} | null> {
+export async function readUploadByAppUrl(appUrl: string): Promise<UploadBytes | null> {
   const normalized = normalizeAppUrl(appUrl);
-  const mapped = await findSharePointByAppUrl(normalized);
-  if (mapped) {
-    const file = await downloadFile(mapped.driveItemId);
-    return {
-      buffer: file.buffer,
-      contentType: mapped.contentType || file.contentType,
-    };
+  if (normalized.startsWith('/uploads/') && isPrivateUploadKey(normalized.slice('/uploads/'.length))) {
+    return (await readLocalUpload(normalized)) ?? readMappedUpload(normalized);
   }
-
-  if (normalized.startsWith('/uploads/')) {
-    const rel = normalized.slice('/uploads/'.length);
-    const diskPath = path.join(uploadsRoot(), ...rel.split('/').filter(Boolean));
-    try {
-      const buffer = await fs.readFile(diskPath);
-      const ext = path.extname(diskPath).toLowerCase();
-      const contentType =
-        {
-          '.jpg': 'image/jpeg',
-          '.jpeg': 'image/jpeg',
-          '.png': 'image/png',
-          '.gif': 'image/gif',
-          '.webp': 'image/webp',
-          '.heic': 'image/heic',
-          '.heif': 'image/heif',
-          '.pdf': 'application/pdf',
-        }[ext] || 'application/octet-stream';
-      return { buffer, contentType };
-    } catch {
-      return null;
-    }
-  }
-
-  return null;
+  return (await readMappedUpload(normalized)) ?? readLocalUpload(normalized);
 }
 
 /**

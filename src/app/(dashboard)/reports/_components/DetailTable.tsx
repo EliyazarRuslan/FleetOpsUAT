@@ -91,7 +91,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="interactive inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-charcoal hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
+          className="interactive inline-flex h-9 items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)]"
         >
           {open ? 'Hide rows' : 'Show rows'}
           <svg
@@ -136,7 +136,7 @@ export default function DetailTable({ sheet }: DetailTableProps) {
                             <button
                               type="button"
                               onClick={() => toggleSort(column.key)}
-                              className={`interactive label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-charcoal ${numeric ? 'justify-end' : 'justify-start'}`}
+                              className={`interactive label-th flex w-full items-center gap-1 whitespace-nowrap px-4 py-2.5 hover:text-ink ${numeric ? 'justify-end' : 'justify-start'}`}
                             >
                               {column.label}
                               <span aria-hidden className={`text-xs ${active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300'}`}>

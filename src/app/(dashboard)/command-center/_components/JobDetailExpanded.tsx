@@ -15,6 +15,7 @@ import JobDetailHeader from './job-detail/JobDetailHeader';
 import JobDetailsCard from './job-detail/JobDetailsCard';
 import VehicleNotesCard from './job-detail/VehicleNotesCard';
 import RunnerProgressSection from './job-detail/RunnerProgressSection';
+import RecordSection from '@/components/ui/record/RecordSection';
 
 interface JobDetailExpandedProps {
   job: DetailingJob;
@@ -72,7 +73,7 @@ export default function JobDetailExpanded({
     }
   };
   return (
-    <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
+    <div className="border-t border-b-2 border-neutral-200 bg-surface-raised px-4 py-5 sm:px-6">
       <JobDetailHeader
         job={j}
         date={date}
@@ -97,9 +98,8 @@ export default function JobDetailExpanded({
         cancelLabel="Keep job"
       />
 
-      {/* Two-column card layout */}
-      {/* Left card wider (3/5) so the Workshop rows fit Assign to CCR +
-          Ready to Return; Vehicle & Notes narrows to 2/5. */}
+      {/* Two-column section layout. Left wider (3/5) so the Workshop rows fit
+          Assign to CCR + Ready to Return; Vehicle & Notes narrows to 2/5. */}
       <div className="grid gap-4 lg:grid-cols-5">
         <JobDetailsCard
           job={j}
@@ -126,14 +126,9 @@ export default function JobDetailExpanded({
 
       {/* Job Journey — full movement history: created,
           carried-forward hops, reschedules, return. */}
-      <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
-        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-          <h4 className="text-xs font-semibold text-charcoal">Job Journey</h4>
-        </div>
-        <div className="px-4 py-3">
-          <JobJourneyTimeline jobId={j.id} />
-        </div>
-      </div>
+      <RecordSection title="Job Journey" className="mt-4">
+        <JobJourneyTimeline jobId={j.id} />
+      </RecordSection>
 
       {showHistory && (
         <JobHistoryModal jobId={j.id} vehicleNumber={s(j.vehicleNumber)} onClose={() => setShowHistory(false)} />

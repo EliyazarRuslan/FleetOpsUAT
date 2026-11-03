@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomBytes } from 'node:crypto';
 import { verifyToken } from '@/lib/auth';
 import type { Role } from '@/types/auth';
 import { rolesOf } from '@/types/auth';
@@ -54,6 +55,13 @@ function isPublicPath(pathname: string): boolean {
   // Runner public page (token-gated at client level via PIN) + short-URL redirect
   if (pathname.startsWith('/r/')) return true;
   if (pathname.startsWith('/j/')) return true;
+  // Vendor portal (spec 2026-10-19): pages guard client-side via /api/vendor/auth/me;
+  // /api/vendor/* enforces requireVendor() (vendor cookie, never fleetops_token).
+  if (pathname === '/v' || pathname.startsWith('/v/')) return true;
+  if (pathname.startsWith('/api/vendor/')) return true;
+  // Legacy login-less quotation link (bug fix: previously bounced to /login).
+  if (pathname.startsWith('/q/')) return true;
+  if (/^\/api\/quotations\/portal\/[^/]+(\/submit)?$/.test(pathname)) return true;
   // Runner API routes that are cookie-gated (rt_<token>) or PIN-gated, not JWT-gated.
   //   /api/runner/link                → JWT-gated (CCE+ auth)
   //   /api/runner/tokens              → JWT-gated (CCE+ auth)
@@ -74,7 +82,7 @@ function isPublicPath(pathname: string): boolean {
   return false;
 }
 
-function addSecurityHeaders(response: NextResponse): void {
+function addSecurityHeaders(response: NextResponse, nonce: string): void {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -85,8 +93,8 @@ function addSecurityHeaders(response: NextResponse): void {
 
   const isDev = process.env.NODE_ENV !== 'production';
   const scriptSrc = isDev
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
-    : "script-src 'self' 'unsafe-inline'";
+    ? `script-src 'self' 'nonce-${nonce}' 'unsafe-eval'`
+    : `script-src 'self' 'nonce-${nonce}'`;
   const configuredSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
   const socketConnectSrc = configuredSocketUrl
     ? `${configuredSocketUrl.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:')} ${configuredSocketUrl}`
@@ -97,7 +105,10 @@ function addSecurityHeaders(response: NextResponse): void {
     [
       "default-src 'self'",
       scriptSrc,
-      "style-src 'self' 'unsafe-inline'",
+      isDev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
+      // Static classes and nonced dynamic stylesheets replace style attributes.
+      // Retain the development allowance for framework debugging overlays only.
+      isDev ? "style-src-attr 'unsafe-inline'" : "style-src-attr 'none'",
       // OSM tiles = live-traffic basemap · amazonaws / data.gov.sg = camera snapshots
       "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://dm-traffic-camera-itsc.s3.ap-southeast-1.amazonaws.com https://*.data.gov.sg",
       "font-src 'self'",
@@ -114,9 +125,11 @@ function addSecurityHeaders(response: NextResponse): void {
         'http://10.10.0.213:3002',
       ].filter(Boolean).join(' '),
       "frame-src 'none'",
+      "frame-ancestors 'none'",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
+      "frame-ancestors 'none'",
     ].join('; '),
   );
 
@@ -125,6 +138,20 @@ function addSecurityHeaders(response: NextResponse): void {
       'Strict-Transport-Security',
       'max-age=31536000; includeSubDomains; preload',
     );
+  }
+}
+
+function isVendorSurface(pathname: string): boolean {
+  return pathname === '/v' || pathname.startsWith('/v/') || pathname.startsWith('/api/vendor/');
+}
+
+function addVendorSurfaceHeaders(response: NextResponse, pathname: string): void {
+  if (!isVendorSurface(pathname)) return;
+  response.headers.set('Referrer-Policy', 'no-referrer');
+  response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  response.headers.set('X-Frame-Options', 'DENY');
+  if (pathname.startsWith('/api/vendor/')) {
+    response.headers.set('Cache-Control', 'no-store');
   }
 }
 
@@ -141,6 +168,15 @@ function checkRoleAccess(pathname: string, roles: Role[]): boolean {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // Never trust client-supplied nonce/CSP headers. Forward the generated policy
+  // so Next applies this nonce to its runtime and hydration scripts.
+  const nonce = randomBytes(32).toString('base64');
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  const policyCarrier = NextResponse.next();
+  addSecurityHeaders(policyCarrier, nonce);
+  requestHeaders.set('Content-Security-Policy', policyCarrier.headers.get('Content-Security-Policy')!);
+  const next = () => NextResponse.next({ request: { headers: requestHeaders } });
 
   // Public mobile edge (Entra Application Proxy / DMZ): the public hostname
   // serves only the mobile console + its APIs. Everything else is 404 here,
@@ -154,21 +190,22 @@ export async function proxy(request: NextRequest) {
       // internal alias (fleetops-mobile.internal), which phones cannot open.
       const redirectHost = canonicalExternalPublicHost() || publicHost;
       const response = NextResponse.redirect(`https://${redirectHost}/m`);
-      addSecurityHeaders(response);
+      addSecurityHeaders(response, nonce);
       return response;
     }
     if (decision === 'deny') {
       const response = pathname.startsWith('/api/')
         ? NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
         : new NextResponse(null, { status: 404 });
-      addSecurityHeaders(response);
+      addSecurityHeaders(response, nonce);
       return response;
     }
   }
 
   if (isPublicPath(pathname)) {
-    const response = NextResponse.next();
-    addSecurityHeaders(response);
+    const response = next();
+    addSecurityHeaders(response, nonce);
+    addVendorSurfaceHeaders(response, pathname);
     return response;
   }
 
@@ -180,12 +217,12 @@ export async function proxy(request: NextRequest) {
         { success: false, error: 'Not authenticated' },
         { status: 401 },
       );
-      addSecurityHeaders(response);
+      addSecurityHeaders(response, nonce);
       return response;
     }
     const loginUrl = new URL('/login', request.url);
     const response = NextResponse.redirect(loginUrl);
-    addSecurityHeaders(response);
+    addSecurityHeaders(response, nonce);
     return response;
   }
 
@@ -196,12 +233,12 @@ export async function proxy(request: NextRequest) {
         { success: false, error: 'Invalid or expired token' },
         { status: 401 },
       );
-      addSecurityHeaders(response);
+      addSecurityHeaders(response, nonce);
       return response;
     }
     const loginUrl = new URL('/login', request.url);
     const response = NextResponse.redirect(loginUrl);
-    addSecurityHeaders(response);
+    addSecurityHeaders(response, nonce);
     return response;
   }
 
@@ -218,12 +255,12 @@ export async function proxy(request: NextRequest) {
         { success: false, error: 'Mobile-only account' },
         { status: 403 },
       );
-      addSecurityHeaders(response);
+      addSecurityHeaders(response, nonce);
       return response;
     }
     const mobileUrl = new URL('/m', request.url);
     const response = NextResponse.redirect(mobileUrl);
-    addSecurityHeaders(response);
+    addSecurityHeaders(response, nonce);
     return response;
   }
 
@@ -234,17 +271,17 @@ export async function proxy(request: NextRequest) {
         { success: false, error: 'Insufficient permissions' },
         { status: 403 },
       );
-      addSecurityHeaders(response);
+      addSecurityHeaders(response, nonce);
       return response;
     }
     const homeUrl = new URL('/', request.url);
     const response = NextResponse.redirect(homeUrl);
-    addSecurityHeaders(response);
+    addSecurityHeaders(response, nonce);
     return response;
   }
 
-  const response = NextResponse.next();
-  addSecurityHeaders(response);
+  const response = next();
+  addSecurityHeaders(response, nonce);
   return response;
 }
 

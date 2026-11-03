@@ -4,6 +4,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { resolveWebUserId } from '@/lib/mobile/resolveWebUserId';
 import { getReadPool, sql } from '@/lib/db';
 import { reject } from '@/server/workflow';
+import { afterWorkflowDecided } from '@/server/vendorPortal/notify';
 import { parseRolesCsv, type Role } from '@/types/auth';
 import type { ApiResponse, WorkflowInstance } from '@/server/workflow';
 
@@ -74,6 +75,8 @@ export async function POST(
     });
 
     if (result.success) {
+      afterWorkflowDecided(result.data, parsed.data.reason)
+        .catch((e) => console.error('[mobile workflow reject] vendor notify failed:', e));
       return NextResponse.json(result, { status: 200 });
     }
     return NextResponse.json(result, { status: statusForEngineError(result.error) });

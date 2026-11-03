@@ -198,7 +198,7 @@ export default function ChargeFormModal({ open, charge, onClose }: ChargeFormMod
         className="space-y-4"
       >
         <ChargeFields form={form} update={update} isEdit={isEdit} canEdit={canEdit} />
-        {error && <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">{error}</p>}
+        {error && <p role="alert" className="text-xs font-medium text-[var(--status-danger-fg)]">{error}</p>}
       </form>
     </Modal>
   );

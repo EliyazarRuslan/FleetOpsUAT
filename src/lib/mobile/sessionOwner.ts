@@ -20,7 +20,12 @@ export function currentOwnerId(): string | null {
   }
 }
 
-/** Namespace device-only keys; never changes server idempotency IDs in request bodies. */
+/**
+ * Namespace device-only keys; never changes server idempotency IDs in request bodies.
+ * Owner-scoped data deliberately survives logout (see auth.tsx `logout`): unsent
+ * signature PNGs and condition drafts stay for their owner, and nobody else's
+ * session reads them, because every read goes through this key / the queue's `ownerId`.
+ */
 export function ownerScopedKey(key: string): string {
   const ownerId = currentOwnerId();
   return `${ownerId ? encodeURIComponent(ownerId) : 'unowned'}:${key}`;

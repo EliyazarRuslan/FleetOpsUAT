@@ -46,19 +46,20 @@ export default function Input({
         id={inputId}
         required={required}
         aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
         readOnly={readOnly}
         className={cn(
-          'dashboard-control w-full rounded-lg border border-neutral-200 bg-white text-neutral-900',
+          'dashboard-control w-full rounded-md border border-neutral-200 bg-surface-raised text-ink',
           'placeholder:text-neutral-400 transition-all duration-200',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
           sizeClasses[inputSize],
           // Muted, non-editable look — same pattern as the dashboard read-only fields.
           readOnly ? 'bg-neutral-50 text-neutral-600' : '',
-          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]' : '',
+          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]' : '',
         )}
         {...rest}
       />
-      {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
       {hint && !error && <p className="text-xs text-neutral-500">{hint}</p>}
     </div>
   );

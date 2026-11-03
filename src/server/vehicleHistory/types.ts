@@ -8,10 +8,11 @@
 //
 // The client codes against `VehicleTimelineEvent` verbatim — treat every field
 // here as public API.
+import type { VehicleAccidentSummary } from '@/server/accidents/vehicleSummary';
 
 export const VEHICLE_EVENT_TYPES = [
   'job', 'breakdown', 'workshop', 'accident', 'rental', 'replacement', 'wash', 'inspection',
-  'lta', 'edit',
+  'lta', 'edit', 'condition',
 ] as const;
 
 export type VehicleEventType = (typeof VEHICLE_EVENT_TYPES)[number];
@@ -101,6 +102,8 @@ export interface VehicleHistorySummary {
   counts: Record<VehicleEventType, number>;
   firstEventAt: string | null;
   totalEvents: number;
+  /** Accident-management block; absent while the flag is off. */
+  accidents?: VehicleAccidentSummary;
 }
 
 export interface VehicleHistoryPage {

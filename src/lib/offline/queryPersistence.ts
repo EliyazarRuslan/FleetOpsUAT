@@ -43,8 +43,10 @@ export const QUERY_CACHE_KEY = 'fleetops-mobile-rq';
  *      MobileWorkshopPair gained replacementKept ("Replacement stays with
  *      customer" on the Ready To Return leg).
  *   v8 (2026-10-14) — DetailingCard gained earlyJob (Early Job $25 state,
- *      Depart stamp) — a stale card would hide the badge and Depart. */
-export const QUERY_CACHE_BUSTER = 'v8';
+ *      Depart stamp) — a stale card would hide the badge and Depart.
+ *   v9 (2026-10-21) — DetailingCard gained vehicleType,
+ *      replacementVehicleType and userEmail (vehicle condition prefill). */
+export const QUERY_CACHE_BUSTER = 'v9';
 
 /** How long a persisted cache is trusted before being discarded (24 h). */
 export const QUERY_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;

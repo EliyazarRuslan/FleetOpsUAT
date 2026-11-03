@@ -23,7 +23,7 @@ import VehicleSection from './_components/VehicleSection';
 import { CreateActionBar, NewRecoverySection } from './_components/NewRecoveryChrome';
 import { useFleetPlates } from './_components/useFleetPlates';
 import { useFleetAutofill } from './_lib/useFleetAutofill';
-import { useOnline } from './_lib/useOnline';
+import { useOnline } from '@/lib/mobile/useOnline';
 import { useAssigneeOptions } from './_lib/useAssigneeOptions';
 import { EMPTY_CLAIM, buildCreatePayload } from './_lib/createPayload';
 import {

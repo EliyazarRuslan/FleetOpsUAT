@@ -14,7 +14,7 @@ interface DateRangeBarProps {
 }
 
 const INPUT_CLASS =
-  'interactive h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-charcoal';
+  'interactive h-9 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink';
 
 /**
  * The one control the whole page shares. Sticky at the top of the scroll area
@@ -50,13 +50,13 @@ export default function DateRangeBar({ from, to, onChange, onResetToMonth, error
         <button
           type="button"
           onClick={onResetToMonth}
-          className="interactive h-9 rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm font-medium text-charcoal hover:bg-[var(--color-muted-bg)]"
+          className="interactive h-9 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm font-medium text-ink hover:bg-[var(--color-muted-bg)]"
         >
           This month
         </button>
 
         <p className="text-sm text-neutral-500" aria-live="polite">
-          {error ? <span className="font-medium text-[var(--color-danger)]">{error}</span> : fmtRangeLabel(from, to)}
+          {error ? <span className="font-medium text-[var(--status-danger-fg)]">{error}</span> : fmtRangeLabel(from, to)}
         </p>
 
         {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{actions}</div>}

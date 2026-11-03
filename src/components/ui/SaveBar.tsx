@@ -20,8 +20,7 @@ interface SaveBarProps {
 }
 
 const FLOATING_CLS =
-  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20';
-const FLOATING_STYLE = { bottom: 'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))' };
+  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-surface-raised/85 group-data-[assistant=docked]/shell:right-[calc(var(--assistant-panel-width)+1rem)] csp-static-da00adfdee1b'; // steps clear of the docked assistant; static class holds the bottom offset (strict CSP)
 const INLINE_CLS = 'flex flex-wrap items-center gap-2';
 
 function stagedLabel(count: number, saving: boolean, error: string | null | undefined): string {
@@ -32,7 +31,7 @@ function stagedLabel(count: number, saving: boolean, error: string | null | unde
 
 /** Status dot + text shared by the staged bar. */
 function StagedStatus({ failed, saving, label }: { failed: boolean; saving: boolean; label: string }) {
-  const textCls = failed ? 'text-[var(--color-danger)]' : 'text-[var(--color-primary-accessible)]';
+  const textCls = failed ? 'text-[var(--status-danger-fg)]' : 'text-[var(--color-primary-accessible)]';
   return (
     <>
       <span
@@ -45,8 +44,8 @@ function StagedStatus({ failed, saving, label }: { failed: boolean; saving: bool
 }
 
 const PLACEMENT = {
-  floating: { className: FLOATING_CLS, style: FLOATING_STYLE },
-  inline: { className: INLINE_CLS, style: undefined },
+  floating: { className: FLOATING_CLS },
+  inline: { className: INLINE_CLS },
 } as const;
 
 /** Staged-changes bar: "N unsaved changes" + Discard + Save. Hidden while clean. */
@@ -81,7 +80,6 @@ function AutoSaveBar({ count, saving, error, onSave }: SaveBarProps) {
   return (
     <div
       className={FLOATING_CLS}
-      style={FLOATING_STYLE}
       role={error && !saving ? 'alert' : 'status'}
       aria-live="polite"
     >
@@ -89,11 +87,11 @@ function AutoSaveBar({ count, saving, error, onSave }: SaveBarProps) {
         className={`size-2 shrink-0 rounded-full ${error && !saving ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-primary)]'} ${saving ? 'animate-pulse' : ''}`}
         aria-hidden="true"
       />
-      <span className={`text-xs font-semibold ${error && !saving ? 'text-[var(--color-danger)]' : 'text-[var(--color-primary-accessible)]'}`}>
+      <span className={`text-xs font-semibold ${error && !saving ? 'text-[var(--status-danger-fg)]' : 'text-[var(--color-primary-accessible)]'}`}>
         {saving ? 'Saving…' : error || 'Auto-saving…'}
       </span>
       {error && !saving && onSave && (
-        <button type="button" onClick={onSave} className="interactive min-h-11 shrink-0 rounded-lg border border-[var(--color-warm-border)] px-3 text-xs font-semibold text-charcoal">
+        <button type="button" onClick={onSave} className="interactive min-h-11 shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 text-xs font-semibold text-ink">
           Retry
         </button>
       )}

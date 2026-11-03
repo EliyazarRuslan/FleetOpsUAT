@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
@@ -29,10 +30,14 @@ import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
 import { computeClaimTotals } from '@/server/claims/projectRunnerClaim';
 import { recordJobAction } from '@/server/detailing/jobActions';
 import { recordVehicleOutcome } from '@/server/recoveries/vehicleOutcomeHistory';
+import { getLinkedWebAccount } from '@/server/sessionAccount';
+import { releaseToVendor } from '@/server/vendorPortal/release';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { recoveryMileageError, writeRecoveryMileage } from '@/server/recoveries/recoveryMileage';
+import { MILEAGE_MAX } from '@/lib/mileage';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -69,11 +74,11 @@ const reportSchema = z.object({
   detailNo: z.string().max(100).optional(),
   vehicleNumber: z.string().max(50).optional(),
   vehicleModel: z.string().max(255).optional(),
-  addressOfDetail: z.string().max(500).optional(),
+  addressOfDetail: plainText(500).optional(),
   // Single value ("Servicing") or CSV of multiple job types
   // ("Servicing,Detail Only") — stored as-is in purpose_of_detail.
   purposeOfDetail: z.string().max(255).optional(),
-  jobPic: z.string().max(255).optional(),
+  jobPic: plainText(255).optional(),
   replacementVehicle: z.string().max(50).optional(),
   replacementVehicleModel: z.string().max(255).optional(),
 
@@ -96,6 +101,9 @@ const reportSchema = z.object({
   replacementVepNumber: z.string().trim().max(50).optional(),
   replacementFuelType: z.string().max(50).optional(),
   company: z.string().max(255).optional(),
+  /** Recovery lane only — the SRT-keyed odometer (no Start-sheet reading on
+   *  that lane). Ignored on every other lane. */
+  currentMileage: z.number().int().min(1).max(MILEAGE_MAX).optional(),
 
   // Claim / allowance
   numberOfDetail: z.number().int().min(1).max(20).optional(),
@@ -369,8 +377,9 @@ export async function POST(request: NextRequest) {
     const transaction = new sql.Transaction(await getPool());
     await transaction.begin();
     let result: NextResponse;
+    const effects: SubmitEffects = { parkedAtWorkshop: false };
     try {
-      result = await submitReport(data, mobileUser, { request: () => new sql.Request(transaction) });
+      result = await submitReport(data, mobileUser, { request: () => new sql.Request(transaction) }, effects);
       await transaction.commit();
     } catch (error) {
       await transaction.rollback().catch((rollbackError) => console.error('[detailing-reports] rollback failed:', rollbackError));
@@ -378,6 +387,10 @@ export async function POST(request: NextRequest) {
     }
     if (result.ok) {
       await recordOutcomeAfterCommit(data, mobileUser, result);
+      if (effects.parkedAtWorkshop && data.detailingJobId) {
+        releaseAfterCommit(data.detailingJobId, data.workshopName ?? null, mobileUser.email)
+          .catch((err) => console.error('[vendor-portal] release failed:', err));
+      }
       if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null })
         .catch((error) => console.error('[detailing-reports] geocode failed:', error));
       if (data.detailingJobId) await accrueIncentiveForJob({
@@ -395,6 +408,19 @@ export async function POST(request: NextRequest) {
   }
 }
 
+
+/** Side effects of the submit transaction the route acts on after commit. */
+interface SubmitEffects {
+  /** parkJobAtWorkshop moved the job to WORKSHOP (Recovery Form "Sent to workshop"). */
+  parkedAtWorkshop: boolean;
+}
+
+/** Vendor portal: release the parked job to its workshop vendor (Task 2.8).
+ *  Released by the CCR's linked web account when there is one. */
+async function releaseAfterCommit(detailingJobId: string, workshopName: string | null, email: string): Promise<void> {
+  const account = email ? await getLinkedWebAccount(email) : null;
+  await releaseToVendor({ detailingJobId, workshopName, releasedBy: account?.id ?? null });
+}
 
 /** Recovery Form outcome → job History, once per fresh submit (an offline
  *  replay returns `deduped` and already logged it). Best-effort. */
@@ -488,7 +514,10 @@ async function submitReport(
   data: z.infer<typeof reportSchema>,
   mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
   pool: DetailingExecutor,
+  effects: SubmitEffects,
 ): Promise<NextResponse> {
+  /** Recovery-lane odometer, set once it passes the floor check below. */
+  let recoveryKm: number | undefined;
   // Serialize this caller's retries even across jobs and collation-equivalent
   // client IDs. The job lock protects visit JSON against other callers too.
   if (data.clientReportId) {
@@ -558,6 +587,17 @@ async function submitReport(
         },
         { status: 403 },
       );
+    }
+    if (startGate.isRecoveryLane && data.currentMileage != null) {
+      const kmError = await recoveryMileageError(pool, data.detailingJobId, data.currentMileage);
+      if (kmError) {
+        // Reading + floor echoed so a queued (offline) replay can tell the CCR both.
+        return NextResponse.json(
+          { success: false, error: kmError.error, code: 'MILEAGE_BELOW_SERVICE', floorKm: kmError.floorKm, currentMileage: data.currentMileage },
+          { status: 400 },
+        );
+      }
+      recoveryKm = data.currentMileage;
     }
   }
 
@@ -733,6 +773,12 @@ async function submitReport(
       }
     }
 
+    // Recovery-lane Current Mileage → the job row (same executor: the row is
+    // locked by this transaction).
+    if (recoveryKm != null) {
+      await writeRecoveryMileage(pool, data.detailingJobId, recoveryKm, mobileUser.fullName || mobileUser.email);
+    }
+
     // Action Taken → the job row (Command Center / Completed pages read it
     // from fc_detailing_jobs). Best-effort: the report is already filed.
     // Same executor as the rest of the submit — the job row is already
@@ -813,7 +859,7 @@ async function submitReport(
     const parkJobAtWorkshop = async () => {
       jobCompleted = false;
       scopeCompleted = true;
-      await pool
+      const parked = await pool
         .request()
         .input('id', sql.NVarChar(100), data.detailingJobId)
         .input('ws_name', sql.NVarChar(255), data.workshopName ?? null)
@@ -822,6 +868,7 @@ async function submitReport(
           SET status = 'WORKSHOP', send_to_workshop = @ws_name, updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP'))
         `);
+      effects.parkedAtWorkshop = parked.rowsAffected[0] === 1;
     };
     // Outsourced: GBCR's part ends when the vendor takes over, so the job
     // completes as normal — the vendor lands on the linked breakdown case

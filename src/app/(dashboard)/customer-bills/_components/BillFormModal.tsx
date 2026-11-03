@@ -345,8 +345,8 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
               <dd className="font-semibold text-neutral-700 tabular-nums">{formatCurrency(tax)}</dd>
             </div>
             <div className="flex justify-between border-t border-neutral-200 pt-1 mt-1">
-              <dt className="text-neutral-900 font-bold">Total</dt>
-              <dd className="font-bold text-neutral-900 tabular-nums">{formatCurrency(total)}</dd>
+              <dt className="text-ink font-bold">Total</dt>
+              <dd className="font-bold text-ink tabular-nums">{formatCurrency(total)}</dd>
             </div>
           </dl>
         </section>
@@ -359,7 +359,7 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
           placeholder="Optional — context for the approver or finance"
         />
 
-        {error && <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">{error}</p>}
+        {error && <p role="alert" className="text-xs font-medium text-[var(--status-danger-fg)]">{error}</p>}
       </form>
     </Modal>
   );
@@ -385,7 +385,7 @@ function LineRow({ line, index, canRemove, canEdit = () => true, onChange, onRem
   const lineTotal = line.quantity * line.unitPrice;
 
   return (
-    <div className="grid grid-cols-12 gap-2 items-end rounded-xl bg-white border border-neutral-200/70 p-3">
+    <div className="grid grid-cols-12 gap-2 items-end rounded-xl bg-surface-raised border border-neutral-200/70 p-3">
       <div className="col-span-12 sm:col-span-5">
         <div className="flex items-center gap-2 mb-1.5">
           <span className="label-th">Description</span>
@@ -437,7 +437,7 @@ function LineRow({ line, index, canRemove, canEdit = () => true, onChange, onRem
           onClick={onRemove}
           disabled={!canRemove}
           aria-label={`Remove line ${index + 1}`}
-          className="p-2 rounded-lg text-neutral-400 hover:text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className="p-2 rounded-md text-neutral-400 hover:text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-danger-border)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -467,11 +467,11 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
       <p className="label-th mb-2">Approved claims</p>
       {loading ? (
         <div className="space-y-2">
-          <Skeleton className="h-10 w-full rounded-lg" />
-          <Skeleton className="h-10 w-full rounded-lg" />
+          <Skeleton className="h-10 w-full rounded-md" />
+          <Skeleton className="h-10 w-full rounded-md" />
         </div>
       ) : error ? (
-        <div className="flex items-center justify-between gap-2 text-sm text-red-700">
+        <div className="flex items-center justify-between gap-2 text-sm text-[var(--status-danger-fg)]">
           <span>{error}</span>
           <Button type="button" variant="ghost" size="compact" onClick={onRetry}>Retry</Button>
         </div>
@@ -487,7 +487,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
                   type="button"
                   onClick={() => onPick(claim)}
                   disabled={picked}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-neutral-200/70 bg-white px-3 py-2 text-left hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-neutral-200/70"
+                  className="flex w-full items-center justify-between gap-3 rounded-md border border-neutral-200/70 bg-surface-raised px-3 py-2 text-left hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-50)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-surface-raised disabled:hover:border-neutral-200/70"
                   aria-label={`Add claim ${claim.claimRef} (${formatCurrency(claim.amount)})`}
                 >
                   <span className="min-w-0">
@@ -498,7 +498,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
                     <span className="block truncate text-xs text-neutral-500 mt-0.5">{claim.description || '—'}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block font-semibold text-neutral-800 tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
+                    <span className="block font-semibold text-ink tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
                     <span className="text-xs font-semibold text-[var(--color-primary-dark)]">{picked ? 'Added' : 'Add'}</span>
                   </span>
                 </button>
