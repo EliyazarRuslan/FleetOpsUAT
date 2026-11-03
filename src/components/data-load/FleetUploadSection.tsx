@@ -39,6 +39,9 @@ interface CommitData {
   normalizedNames?: number;
   /** Plates whose CCE-corrected Last Servicing outranked the sheet. */
   keptManualServicing?: string[];
+  /** Date cells that were not a real date; stored as the text written. */
+  unparsedDateCount?: number;
+  unparsedDates?: Array<{ row: number; field: string; value: string }>;
 }
 
 const SPEC = loaderSpec('fleet');
@@ -47,12 +50,17 @@ const SPEC = loaderSpec('fleet');
 function ResultNote({ result }: { result: CommitData }) {
   const names = result.normalizedNames ?? 0;
   const kept = result.keptManualServicing ?? [];
+  const unparsed = result.unparsedDateCount ?? 0;
+  const unparsedTitle = (result.unparsedDates ?? []).map((c) => `Row ${c.row} ${c.field}: ${c.value}`).join('\n');
   return (
     <p className="text-xs text-neutral-600">
       {fmtCount(result.syncedVehicles, 'vehicle')} synced to the fleet listing.
       {names > 0 && <> {fmtCount(names, 'CCE/salesman name')} standardized to roster spelling.</>}
       {kept.length > 0 && (
         <span title={kept.join(', ')}> {fmtCount(kept.length, 'manual servicing correction')} kept (sheet date not newer).</span>
+      )}
+      {unparsed > 0 && (
+        <span title={unparsedTitle}> {fmtCount(unparsed, 'date cell')} not a recognisable date — kept as written, not converted.</span>
       )}
     </p>
   );

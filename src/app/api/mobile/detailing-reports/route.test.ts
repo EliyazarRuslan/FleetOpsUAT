@@ -126,6 +126,28 @@ describe('POST /api/mobile/detailing-reports', () => {
     expect(m.create).toHaveBeenCalledOnce();
   });
 
+  describe('detail date (day-first, never shifted)', () => {
+    // Stored through JSON → OPENJSON(date): it must arrive as 'yyyy-MM-dd'. The
+    // old Date return serialized local midnight as the previous UTC day.
+    const filedDate = () => m.create.mock.calls[0][0].data.detailDate;
+
+    it.each([
+      ['2026-04-03', '2026-04-03'],
+      ['03/04/2026', '2026-04-03'], // 3 April — not 4 March, not 3 March
+      ['13/03/2026', '2026-03-13'],
+      ['3 Apr 2026', '2026-04-03'],
+      ['2026-04-02T16:30:00.000Z', '2026-04-03'], // that instant is 3 April in Singapore
+    ])('%s → %s', async (input, expected) => {
+      expect((await POST(reportReq({ ...PAYLOAD, detailDate: input }))).status).toBe(200);
+      expect(filedDate()).toBe(expected);
+    });
+
+    it.each(['31/02/2026', '04/2026', 'yesterday'])('stores no date for %j rather than guessing', async (input) => {
+      expect((await POST(reportReq({ ...PAYLOAD, detailDate: input }))).status).toBe(200);
+      expect(filedDate()).toBeNull();
+    });
+  });
+
   describe('detail-count reason', () => {
     it('stores the reason the CCR gave for filing more than one detail', async () => {
       expect((await POST(reportReq({ ...PAYLOAD, numberOfDetail: 3, detailReason: '3 sub jobs done' }))).status).toBe(200);
