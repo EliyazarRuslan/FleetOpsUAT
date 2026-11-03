@@ -25,10 +25,21 @@ export type JobActionKind =
   | 'RECOVERY_PEND_REPLACEMENT'
   | 'RECOVERY_CANCELLED'
   | 'RECOVERY_STATUS'
+  /** Recovery Form "Where is the customer's vehicle now?" — see @/lib/recoveries/vehicleOutcome. */
+  | 'RECOVERY_OUTCOME_FIXED'
+  | 'RECOVERY_OUTCOME_WORKSHOP'
+  | 'RECOVERY_OUTCOME_OUTSOURCED'
   /** Report submit lowered/removed a major-job claim tier the visit was not eligible for. */
   | 'CLAIM_TIER_ADJUSTED'
   /** A failed visit earned the automatic $12 major-job claim. */
-  | 'CLAIM_AUTO_FAILED';
+  | 'CLAIM_AUTO_FAILED'
+  /** Early Job $25 (spec 2026-10-14): tagged / untagged (office or Traffic),
+   *  departed on time, held late, restored by Traffic. */
+  | 'EARLY_JOB_TAGGED'
+  | 'EARLY_JOB_UNTAGGED'
+  | 'EARLY_JOB_DEPARTED'
+  | 'EARLY_JOB_LATE'
+  | 'EARLY_JOB_RESTORED';
 
 export interface JobActionEntry {
   jobId: string;

@@ -102,6 +102,16 @@
   --text-xl: 1.5rem;       /* 24px — page titles */
   --text-2xl: 1.875rem;    /* 30px — hero metrics */
 
+  /* Mobile field scale (/m only) — readable outdoors, no iOS input zoom.
+     Body/input 16px, supporting 14px, labels 12px. Never put the dense
+     10–11px tiers on instructions, addresses or required-field labels. */
+  --text-mobile-body: 1rem;              /* 16px — body, inputs, primary facts */
+  --text-mobile-body--line-height: 1.5rem;
+  --text-mobile-support: 0.875rem;       /* 14px — supporting text, addresses */
+  --text-mobile-support--line-height: 1.25rem;
+  --text-mobile-label: 0.75rem;          /* 12px — labels, status words */
+  --text-mobile-label--line-height: 1rem;
+
   --font-sans: var(--font-inter-tight), 'Inter Tight', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
   --font-display: var(--font-sans);

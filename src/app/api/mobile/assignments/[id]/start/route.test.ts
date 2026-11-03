@@ -7,8 +7,10 @@ const m = vi.hoisted(() => ({
   callerMayStartRecoveryJob: vi.fn(),
   pushRunnerUpdate: vi.fn(),
   saveReading: vi.fn(),
+  markLateOnStart: vi.fn(async () => {}),
 }));
 
+vi.mock('@/server/claims/earlyJobStart', () => ({ markLateOnStart: m.markLateOnStart }));
 vi.mock('@/server/vehicleReadings/store', () => ({ saveReading: m.saveReading }));
 
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.getMobileUserFromRequest }));
@@ -260,5 +262,28 @@ describe('POST /api/mobile/assignments/[id]/start — replacement vehicle readin
     expect(res.status).toBe(200);
     expect(updateCall(calls)?.inputs.currentMileage).toBe(81204);
     expect(m.saveReading).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ role: 'USER', vehicleNo: 'GBN2441A' }));
+  });
+});
+
+describe('POST /api/mobile/assignments/[id]/start — Early Job', () => {
+  it('checks for a Start with no Depart after stamping the visit (R3)', async () => {
+    const scopes = JSON.stringify([{ seq: 1, workshop: 'GBS', scope: 'Servicing', ccr: 'Ravi Kumar', ccrEmail: 'ravi@goldbellcorp.com' }]);
+    const { pool } = makePool([
+      [{ ...JOB, workshop_scopes: scopes }],
+      [{ full_name: 'Ravi Kumar' }],
+      [{ date_of_actual_detail: '2026-10-14', job_time: '08:45', workshop_scopes: scopes }],
+      [], // runner token lookup — none
+    ]);
+    m.getPool.mockResolvedValue(pool);
+    const res = await POST(startReq({ currentMileage: 81204 }), { params });
+    expect(res.status).toBe(200);
+    expect(m.markLateOnStart).toHaveBeenCalledWith('job-1', { id: 'mu-1', email: 'ravi@goldbellcorp.com', fullName: 'Ravi Kumar' });
+  });
+
+  it('skips the check when no visit of the caller was started', async () => {
+    const { pool } = poolFor();
+    m.getPool.mockResolvedValue(pool);
+    await POST(startReq({ currentMileage: 81204 }), { params });
+    expect(m.markLateOnStart).not.toHaveBeenCalled();
   });
 });

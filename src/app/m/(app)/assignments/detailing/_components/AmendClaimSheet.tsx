@@ -115,7 +115,7 @@ export default function AmendClaimSheet({
             ))}
           </select>
           {!changed && (
-            <p className="text-2xs text-neutral-500">Pick a different count from the {filedLabel} filed.</p>
+            <p className="text-mobile-label text-neutral-500">Pick a different count from the {filedLabel} filed.</p>
           )}
         </div>
 
@@ -136,7 +136,7 @@ export default function AmendClaimSheet({
             )}
           />
           <p
-            className={cn('text-right text-2xs', reasonOk ? 'text-neutral-500' : 'text-[var(--color-warning)]')}
+            className={cn('text-right text-mobile-label', reasonOk ? 'text-neutral-500' : 'text-[var(--color-warning)]')}
             aria-live="polite"
           >
             {reasonCounter(trimmedReason.length)}

@@ -37,7 +37,7 @@ function VehicleChoice({ role, vehicleNumber, vehicleModel, onPick }: StartVehic
       <span className="min-w-0 flex-1">
         <span className="block font-display text-xs font-bold uppercase tracking-eyebrow text-neutral-500">{t.title}</span>
         <span className="mt-0.5 block font-mono text-xl font-semibold tracking-tight text-charcoal">{vehicleNumber || '—'}</span>
-        <span className="block truncate text-xs text-neutral-500">{vehicleModel || t.hint}</span>
+        <span className="block break-words text-xs text-neutral-500">{vehicleModel || t.hint}</span>
       </span>
       <span aria-hidden="true" className="text-neutral-300 transition-colors group-hover:text-[var(--color-primary)]">›</span>
     </button>

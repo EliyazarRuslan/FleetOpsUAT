@@ -1,6 +1,7 @@
 import Textarea from '@/components/ui/textarea';
 import { isRequired, type FormRules } from '@/lib/formRules/catalog';
-import CollapsibleSection from './CollapsibleSection';
+import DetailingFormSection from './DetailingFormSection';
+import type { SectionView } from '../_lib/sectionStatus';
 import type { FieldErrors, FormState, SetField } from './types';
 
 interface NotesSectionProps {
@@ -11,12 +12,15 @@ interface NotesSectionProps {
   /** Effective required-field rules (Settings → Required Fields). */
   rules?: FormRules;
   fieldErrors?: FieldErrors;
+  /** Open state / status / summary from the page (absent = standalone, open). */
+  view?: SectionView;
 }
 
 /** Action Taken (what was done on the job) + free Remarks. */
-export default function NotesSection({ form, set, locked, rules, fieldErrors = {} }: NotesSectionProps) {
+export default function NotesSection({ form, set, locked, rules, fieldErrors = {}, view }: NotesSectionProps) {
   return (
-    <CollapsibleSection title="Notes">
+    <DetailingFormSection id="notes" view={view}>
+      <div className="flex flex-col gap-4">
       <Textarea
         label="Action Taken"
         required={isRequired(rules, 'mobile-detailing-job', 'actionTaken', true)}
@@ -37,6 +41,7 @@ export default function NotesSection({ form, set, locked, rules, fieldErrors = {
         readOnly={locked}
         placeholder="Any additional notes…"
       />
-    </CollapsibleSection>
+      </div>
+    </DetailingFormSection>
   );
 }

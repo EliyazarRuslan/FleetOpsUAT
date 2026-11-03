@@ -18,16 +18,17 @@ describe('deriveTripAllowance', () => {
     expect(deriveTripAllowance({ ...base, numberOfDetail: 'x' })).toBe('2');
   });
 
-  it('ADDS a checked major-job claim on top of the per-detail base', () => {
-    expect(deriveTripAllowance({ ...base, claim12: true })).toBe('14');
-    expect(deriveTripAllowance({ ...base, claim25: true })).toBe('27');
-    expect(deriveTripAllowance({ ...base, claim32: true })).toBe('34');
-    expect(deriveTripAllowance({ ...base, claim40: true })).toBe('42');
+  it('pays a checked major-job claim flat — it REPLACES the per-detail base', () => {
+    expect(deriveTripAllowance({ ...base, claim12: true })).toBe('12');
+    expect(deriveTripAllowance({ ...base, claim25: true })).toBe('25');
+    expect(deriveTripAllowance({ ...base, claim32: true })).toBe('32');
+    expect(deriveTripAllowance({ ...base, claim40: true })).toBe('40');
+    expect(deriveTripAllowance({ ...base, claim25: true, numberOfDetail: '4' })).toBe('25');
   });
 
-  it('sums multiple checked claims on top of the detail total', () => {
-    expect(deriveTripAllowance({ ...base, claim12: true, claim25: true, numberOfDetail: '5' })).toBe('47');
-    expect(deriveTripAllowance({ ...base, claim12: true, claim25: true, claim40: true })).toBe('79');
+  it('sums multiple checked claims (legacy records) without the detail total', () => {
+    expect(deriveTripAllowance({ ...base, claim12: true, claim25: true, numberOfDetail: '5' })).toBe('37');
+    expect(deriveTripAllowance({ ...base, claim12: true, claim25: true, claim40: true })).toBe('77');
   });
 
   it('returns to the default when claims are unchecked again', () => {

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { pushRunnerUpdate } from '@/server/events';
-import { autoClaimScopeVisit } from '@/server/detailing/autoClaim';
+import { autoClaimScopeVisit, stampMajorJobClaim } from '@/server/detailing/autoClaim';
 import {
   normalizeWorkshopScopes,
   withPairSeqs,
@@ -15,6 +15,8 @@ const bodySchema = z.object({
   // with the customer on THIS visit, so its RETURN dashboard check was not
   // asked. Stamped on the pair; asked again on the visit that brings it back.
   replacementStaysOut: z.boolean().optional(),
+  majorJobClaim: z.string().max(50).optional(),
+  numberOfDetail: z.number().int().min(1).max(99).optional(),
 });
 
 /**
@@ -54,7 +56,6 @@ export async function POST(
     }
 
     const { id } = await params;
-
     // Older clients post an empty body (or none) — both parse to no flags.
     const body = await request.json().catch(() => ({}));
     const parsed = bodySchema.safeParse(body ?? {});
@@ -151,6 +152,20 @@ export async function POST(
         });
       } catch (claimErr) {
         console.error('[mobile return] auto-claim failed:', claimErr);
+      }
+    }
+
+    if (parsed.data.majorJobClaim || parsed.data.numberOfDetail) {
+      try {
+        await stampMajorJobClaim({
+          jobId: id,
+          mobileUserId: mobileUser.id,
+          email: mobileUser.email,
+          majorJobClaim: parsed.data.majorJobClaim,
+          numberOfDetail: parsed.data.numberOfDetail,
+        });
+      } catch (claimErr) {
+        console.error('[mobile return] major-job claim stamp failed:', claimErr);
       }
     }
 

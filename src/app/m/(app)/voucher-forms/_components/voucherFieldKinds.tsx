@@ -23,7 +23,7 @@ const CHIP_ON =
 const CHIP_OFF = 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-neutral-400';
 
 const INPUT_CLS =
-  'interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:shadow-[0_0_0_3px_var(--color-primary-100)] focus:outline-none disabled:bg-neutral-50 disabled:text-neutral-500';
+  'interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:shadow-[0_0_0_3px_var(--color-primary-100)] focus:outline-none disabled:bg-neutral-50 disabled:text-neutral-500';
 
 /** "Is this answered?" — for the gold dot beside the label. */
 function isAnswered(value: VoucherFieldValue | undefined): boolean {
@@ -158,13 +158,11 @@ export function FuelField({ field, text, onChange, disabled }: KindRendererProps
               disabled={disabled}
               aria-pressed={i === index}
               aria-label={`Fuel level ${level}`}
-              className={`interactive min-h-[44px] border-l border-[var(--color-warm-border)] font-mono text-3xs font-bold first:border-l-0 ${
+              className={`interactive min-h-[44px] border-l border-[var(--color-warm-border)] font-mono text-mobile-label font-bold first:border-l-0 ${
                 lit
                   ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
-                  : 'bg-white text-neutral-400'
-              } ${i === index ? 'shadow-[inset_0_-3px_0_var(--color-primary-dark)]' : ''} ${
-                i === 0 || i === FUEL_LEVELS.length - 1 ? 'text-[0.7rem]' : ''
-              }`}
+                  : 'bg-white text-neutral-600'
+              } ${i === index ? 'shadow-[inset_0_-3px_0_var(--color-primary-dark)]' : ''}`}
             >
               {level}
             </button>

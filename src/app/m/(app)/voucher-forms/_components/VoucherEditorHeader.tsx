@@ -1,6 +1,7 @@
 'use client';
 
 import MobileBackButton from '@/components/mobile/MobileBackButton';
+import { WORK_STATUS } from '@/lib/mobile/statusLanguage';
 import type { VehicleVoucherForm, VoucherFormData, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import { sectionProgress } from './formHelpers';
 import { sectionAnchorId, sectionStage, type SectionStage } from './voucherLegs';
@@ -17,9 +18,9 @@ interface VoucherEditorHeaderProps {
   onBack: () => void;
 }
 
-/** Autosave indicator — a dot + word, blank once neither state applies. */
+/** Autosave indicator — a dot + word in the shared vocabulary, blank once neither state applies. */
 function SaveState({ saving, savedFlash, savedOffline }: { saving: boolean; savedFlash: boolean; savedOffline: boolean }) {
-  const label = saving ? 'Saving' : savedOffline ? 'On phone' : savedFlash ? 'Saved' : '';
+  const label = saving ? 'Saving…' : savedOffline ? WORK_STATUS['saved-on-phone'].label : savedFlash ? 'Saved' : '';
   if (!label) return null;
   const dot = saving
     ? 'bg-[var(--color-primary)] animate-pulse'
@@ -27,8 +28,8 @@ function SaveState({ saving, savedFlash, savedOffline }: { saving: boolean; save
       ? 'bg-[var(--color-warning)]'
       : 'bg-[var(--color-success)]';
   return (
-    <span role="status" className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-label text-neutral-500">
-      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />
+    <span role="status" className="flex shrink-0 items-center gap-1.5 text-mobile-label font-semibold text-neutral-600">
+      <span aria-hidden className={`size-2 rounded-full motion-reduce:animate-none ${dot}`} />
       {label}
     </span>
   );
@@ -66,9 +67,9 @@ export default function VoucherEditorHeader({
       <div className="flex items-center gap-2 px-3 pt-2">
         <MobileBackButton onClick={onBack} label="Back to vouchers" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-sm font-semibold text-[var(--color-charcoal)]">{template.shortTitle}</p>
+          <p className="break-words text-mobile-support font-semibold text-[var(--color-charcoal)]">{template.title}</p>
+          <p className="text-mobile-label tabular-nums text-neutral-600">{form.voucherNo}</p>
         </div>
-        <span className="font-mono text-xs font-semibold text-[var(--color-charcoal)]">{form.voucherNo}</span>
         {isDraft && <SaveState saving={saving} savedFlash={savedFlash} savedOffline={savedOffline} />}
       </div>
 
@@ -85,25 +86,25 @@ export default function VoucherEditorHeader({
               onClick={() => jump(section.key)}
               aria-current={stage === 'active' ? 'step' : undefined}
               aria-label={`${i + 1}. ${section.title} — ${state}`}
-              className={`interactive flex shrink-0 items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-3 text-left ${STAGE_RING[stage]} ${
+              className={`interactive flex min-h-11 shrink-0 items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-3 text-left ${STAGE_RING[stage]} ${
                 stage === 'upcoming' ? 'opacity-70' : ''
               }`}
             >
               <span
-                className={`flex size-6 items-center justify-center rounded-full font-mono text-2xs font-bold ${
+                className={`flex size-7 items-center justify-center rounded-full text-mobile-label font-bold ${
                   complete || stage === 'done'
                     ? 'bg-[var(--color-success)] text-white'
                     : stage === 'upcoming'
-                      ? 'bg-neutral-100 text-neutral-400'
+                      ? 'bg-neutral-100 text-neutral-600'
                       : 'bg-[var(--color-charcoal)] text-[var(--color-primary)]'
                 }`}
               >
                 <span aria-hidden>{complete || stage === 'done' ? '✓' : i + 1}</span>
               </span>
               <span className="leading-tight" aria-hidden>
-                <span className="block max-w-[9rem] truncate text-xs font-semibold text-[var(--color-charcoal)]">{section.title}</span>
+                <span className="block whitespace-nowrap text-mobile-label font-semibold text-[var(--color-charcoal)]">{section.title}</span>
                 {progress.total > 0 && (
-                  <span className="block font-mono text-3xs tabular-nums text-neutral-500">
+                  <span className="block text-mobile-label tabular-nums text-neutral-600">
                     {progress.filled}/{progress.total}
                   </span>
                 )}

@@ -7,6 +7,7 @@ import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRen
 import { callerMayStartRecoveryJob, pairIsMine } from '@/server/recoveries/recoveryStartGate';
 import { parseMileage, formatKm } from '@/lib/mileage';
 import { readingInputSchema, type ReadingInput, type ReadingRole } from '@/lib/vehicleReadings';
+import { markLateOnStart } from '@/server/claims/earlyJobStart';
 import { saveReading } from '@/server/vehicleReadings/store';
 
 /**
@@ -285,6 +286,9 @@ export async function POST(
         .input('scopes', sql.NVarChar(sql.MAX), JSON.stringify(pairs))
         .query(`UPDATE fc_detailing_jobs SET workshop_scopes = @scopes WHERE id = @id`);
     }
+
+    // Early Job $25: a Start with no Depart on a SCHEDULED job is late (R3).
+    if (target) await markLateOnStart(id, { id: String(mobileUser.id), email: mobileUser.email, fullName: attendedBy });
 
     // ── Dashboard check at this visit's START — customer or replacement ───
     if (reading) {

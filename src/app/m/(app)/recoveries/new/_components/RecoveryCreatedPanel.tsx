@@ -53,7 +53,7 @@ export default function RecoveryCreatedPanel({
         </svg>
       </div>
 
-      <p className="mt-5 text-3xs font-semibold uppercase tracking-widest text-[var(--color-primary-dark)]">
+      <p className="mt-5 text-mobile-label font-semibold uppercase tracking-widest text-[var(--color-primary-dark)]">
         {queued ? 'Recovery job saved' : 'Recovery job created'}
       </p>
 

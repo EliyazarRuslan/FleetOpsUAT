@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import Input from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
-import CollapsibleSection from './CollapsibleSection';
+import DetailingFormSection from './DetailingFormSection';
+import type { SectionView } from '../_lib/sectionStatus';
 import type { VehicleOutcome } from './types';
 
 interface VehicleOutcomeSectionProps {
@@ -26,6 +27,8 @@ interface VehicleOutcomeSectionProps {
   vendorError?: string;
   /** Datalist suggestions (Settings → Tow Vendors). */
   vendors: string[];
+  /** Open state / status / summary from the page (absent = standalone, open). */
+  view?: SectionView;
 }
 
 const OPTIONS: { value: Exclude<VehicleOutcome, ''>; title: string; hint: string; after: string }[] = [
@@ -59,7 +62,7 @@ export default function VehicleOutcomeSection(p: VehicleOutcomeSectionProps) {
   const vendorListId = useId();
   if (!show) return null;
   return (
-    <CollapsibleSection title="Vehicle Outcome">
+    <DetailingFormSection id="outcome" view={p.view}>
       <div role="radiogroup" aria-label="Where is the customer's vehicle now?" className="flex flex-col gap-2">
         <p className="text-sm text-neutral-600">Where is the customer&apos;s vehicle now?</p>
         {OPTIONS.map((opt) => {
@@ -94,7 +97,7 @@ export default function VehicleOutcomeSection(p: VehicleOutcomeSectionProps) {
                 <span className="block text-sm font-semibold text-charcoal">{opt.title}</span>
                 <span className="block text-xs text-neutral-500">{opt.hint}</span>
               </span>
-              <span className="shrink-0 font-display text-[10px] font-bold uppercase tracking-label text-neutral-500">
+              <span className="shrink-0 font-display text-mobile-label font-bold uppercase tracking-label text-neutral-600">
                 {opt.after}
               </span>
             </button>
@@ -142,6 +145,6 @@ export default function VehicleOutcomeSection(p: VehicleOutcomeSectionProps) {
           </>
         )}
       </div>
-    </CollapsibleSection>
+    </DetailingFormSection>
   );
 }

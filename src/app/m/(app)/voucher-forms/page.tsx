@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { voucherFormRoute } from '@/lib/mobile/routes';
 import { useQuery } from '@tanstack/react-query';
@@ -9,23 +8,94 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
-import EmptyState from '@/components/ui/EmptyState';
-import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import MobileEmptyState from '@/components/mobile/kit/MobileEmptyState';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import { fmtSgDateTime } from '@/lib/sgTime';
+import { listState, type ListState } from '@/lib/mobile/listState';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import type { DetailingCard } from '@/lib/mobile/types';
-import type { VehicleVoucherForm, VoucherStatus, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import type { VehicleVoucherForm, VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import TemplatePicker from './_components/TemplatePicker';
 import JobPickerSheet from './_components/JobPickerSheet';
-import { buildInitialFormData, findVoucherTemplate } from './_components/formHelpers';
-import { openVoucherPdf } from './_components/openPdf';
+import { buildInitialFormData } from './_components/formHelpers';
+import VoucherFormRow from './_components/VoucherFormRow';
+import { splitVoucherForms } from './_components/voucherList';
 
-const STATUS_TONE: Record<VoucherStatus, StatusTone> = {
-  DRAFT: 'warning',
-  SIGNED: 'success',
-  VOID: 'neutral',
-};
+function VoucherGroup({ id, title, hint, forms }: { id: string; title: string; hint?: string; forms: VehicleVoucherForm[] }) {
+  if (forms.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <div>
+        <h2 id={id} className="m-0 text-mobile-label font-semibold uppercase tracking-label text-neutral-600">
+          {title} · {forms.length}
+        </h2>
+        {hint && <p className="m-0 text-mobile-support text-neutral-600">{hint}</p>}
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {forms.map((form) => (
+          <li key={form.id}>
+            <VoucherFormRow form={form} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+interface VoucherListProps {
+  data: VehicleVoucherForm[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  online: boolean;
+  dataUpdatedAt: number;
+  onRetry: () => void;
+}
+
+function listEmptyCopy(state: ListState, error: unknown): { title: string; description: string } {
+  if (state === 'error') {
+    return { title: "Couldn't load your vouchers", description: error instanceof MobileApiError ? error.message : 'Check your signal and try again.' };
+  }
+  if (state === 'offline-empty') return { title: "You're offline", description: 'Your vouchers can be listed once you are back online.' };
+  return { title: 'No vouchers yet', description: 'Start one from a job and it fills itself in.' };
+}
+
+/** Drafts to continue first, then issued / void — with honest empty, error and offline states. */
+function VoucherList({ data, isLoading, isError, error, online, dataUpdatedAt, onRetry }: VoucherListProps) {
+  const state = listState({ isLoading, isError, online, count: data?.length ?? 0 });
+  if (state === 'loading') {
+    return (
+      <div className="flex justify-center py-16">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+  if (state !== 'list' || !data) {
+    const copy = listEmptyCopy(state, error);
+    return (
+      <MobileEmptyState
+        tone={state === 'error' ? 'error' : 'neutral'}
+        title={copy.title}
+        description={copy.description}
+        checkedAt={dataUpdatedAt || null}
+        action={
+          state === 'empty' ? undefined : (
+            <Button variant="command" size="lg" className="text-mobile-body" onClick={onRetry}>
+              Try again
+            </Button>
+          )
+        }
+      />
+    );
+  }
+  const { drafts, finished } = splitVoucherForms(data);
+  return (
+    <div className="flex flex-col gap-5">
+      <VoucherGroup id="voucher-drafts" title="Continue a draft" hint="Not issued yet — finish and collect signatures." forms={drafts} />
+      <VoucherGroup id="voucher-finished" title="Issued and void" forms={finished} />
+    </div>
+  );
+}
 
 /**
  * Vehicle Vouchers — the CCR/SRT's voucher book.
@@ -43,7 +113,8 @@ export default function VoucherFormsPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
-  const { data, isLoading, error } = useQuery<VehicleVoucherForm[]>({
+  const { online } = useOfflineQueue();
+  const { data, isLoading, isError, error, dataUpdatedAt, refetch } = useQuery<VehicleVoucherForm[]>({
     queryKey: ['mobile-voucher-forms'],
     queryFn: () => mobileApi.get<VehicleVoucherForm[]>('/api/mobile/voucher-forms'),
     staleTime: 15_000,
@@ -109,7 +180,7 @@ export default function VoucherFormsPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
-      <MobileHeader title="Vehicle Vouchers" />
+      <MobileHeader title="Vehicle Vouchers" subtitle="Signed vehicle documents — rental, exchange, checklists" />
 
       <div className="flex-1 space-y-5 p-4 pb-8">
         <Button
@@ -126,102 +197,16 @@ export default function VoucherFormsPage() {
           New voucher
         </Button>
 
-        <section>
-          <div className="mb-3 flex items-center gap-2">
-            <span className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
-              Recent vouchers
-            </span>
-            <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
-          </div>
-
-          {isLoading ? (
-            <div className="flex justify-center py-16">
-              <Spinner size="lg" />
-            </div>
-          ) : error ? (
-            <p role="alert" className="py-10 text-center text-sm text-[var(--color-danger)]">
-              {error instanceof MobileApiError ? error.message : 'Failed to load vouchers.'}
-            </p>
-          ) : !data || data.length === 0 ? (
-            <EmptyState
-              title="No vouchers yet"
-              description="Start one from a job and it fills itself in."
-            />
-          ) : (
-            <ul className="space-y-2">
-              {data.map((form) => (
-                <li key={form.id}>
-                  <VoucherRowLink form={form} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <VoucherList
+          data={data}
+          isLoading={isLoading}
+          isError={isError}
+          error={error}
+          online={online}
+          dataUpdatedAt={dataUpdatedAt}
+          onRetry={() => void refetch()}
+        />
       </div>
     </div>
-  );
-}
-
-/**
- * A signed voucher's destination is its PDF (streamed through the authed
- * mobile route — the raw /uploads path renders as garbage where the front
- * proxy mislabels PDFs); a draft's is the editor.
- */
-function VoucherRowLink({ form }: { form: VehicleVoucherForm }) {
-  const template = findVoucherTemplate(form.voucherType);
-  const signedPdf = form.status === 'SIGNED' && form.pdfUrl;
-  const [pdfError, setPdfError] = useState('');
-
-  const body = (
-    <>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate text-sm font-semibold text-[var(--color-charcoal)]">
-            {form.vehicleNumber ?? template?.shortTitle ?? form.voucherType}
-          </span>
-        </span>
-        <span className="mt-0.5 block truncate text-xs text-neutral-500">
-          {[template?.shortTitle, form.voucherNo, fmtSgDateTime(form.createdAt)]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-      </span>
-      <StatusBadge tone={STATUS_TONE[form.status]} size="sm">
-        {form.status}
-      </StatusBadge>
-    </>
-  );
-
-  const className =
-    'interactive card flex min-h-[56px] w-full items-center gap-3 p-4 text-left hover:border-[var(--color-primary)]';
-
-  if (signedPdf) {
-    return (
-      <>
-        <button
-          type="button"
-          className={className}
-          onClick={() => {
-            setPdfError('');
-            openVoucherPdf(form.id).catch((err: unknown) => {
-              setPdfError(err instanceof MobileApiError ? err.message : 'Could not open the PDF.');
-            });
-          }}
-        >
-          {body}
-        </button>
-        {pdfError && (
-          <p role="alert" className="mt-1 px-1 text-xs text-[var(--color-danger)]">
-            {pdfError}
-          </p>
-        )}
-      </>
-    );
-  }
-
-  return (
-    <Link href={voucherFormRoute(form.id)} className={className}>
-      {body}
-    </Link>
   );
 }

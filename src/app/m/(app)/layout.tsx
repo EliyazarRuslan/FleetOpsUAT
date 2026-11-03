@@ -7,6 +7,7 @@ import { requestPersistentStorage } from '@/lib/offline/persistentStorage';
 import BottomNav from '@/components/mobile/BottomNav';
 import OfflineBanner from '@/components/mobile/OfflineBanner';
 import FlashToast from '@/components/mobile/FlashToast';
+import ReceiptHost from '@/components/mobile/ReceiptHost';
 import ServiceWorkerRegister from '@/components/mobile/ServiceWorkerRegister';
 import ChunkErrorRecovery from '@/components/ChunkErrorRecovery';
 import Spinner from '@/components/ui/spinner';
@@ -50,6 +51,7 @@ export default function MobileAppLayout({
       <ServiceWorkerRegister />
       <OfflineBanner />
       <FlashToast />
+      <ReceiptHost />
       <div className="flex flex-1 flex-col overflow-y-auto">
         {/* Detail screens read their record id via useSearchParams, which needs a
             Suspense boundary above it for the static prerender. */}

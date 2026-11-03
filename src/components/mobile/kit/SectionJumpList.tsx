@@ -1,0 +1,38 @@
+'use client';
+
+import { SECTION_STATUS_TEXT, type SectionStatus } from './sectionState';
+import { requestSectionOpen } from './sectionNav';
+
+export interface JumpTarget {
+  id: string;
+  title: string;
+  status: SectionStatus;
+}
+
+/**
+ * Horizontal "jump to section" strip so experienced staff can move between
+ * form sections freely instead of stepping through each one. A jump opens
+ * the target section even when it is collapsed (the hash link still works
+ * without script).
+ */
+export default function SectionJumpList({ sections }: { sections: readonly JumpTarget[] }) {
+  if (sections.length < 2) return null;
+  return (
+    <nav aria-label="Form sections" className="-mx-4 overflow-x-auto px-4 scrollbar-none">
+      <ul className="m-0 flex list-none gap-2 p-0">
+        {sections.map((s) => (
+          <li key={s.id} className="shrink-0">
+            <a
+              href={`#${s.id}`}
+              onClick={() => requestSectionOpen(s.id)}
+              className="interactive flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--color-warm-border)] bg-white px-3 text-mobile-support text-charcoal"
+            >
+              <span className="font-semibold">{s.title}</span>
+              <span className="text-mobile-label text-neutral-500">· {SECTION_STATUS_TEXT[s.status]}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

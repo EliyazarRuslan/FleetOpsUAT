@@ -5,7 +5,10 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
 import { clearHold } from '@/server/recoveries/breakdownHold';
 import { recordRecoveryAction, stampRecoveryPair } from '@/server/recoveries/recoveryJourney';
-import { resolveMobileCallerWebUser } from '@/server/mobile/resolveCallerWebUser';
+import {
+  canClaimMobileRecovery,
+  resolveMobileCallerWebUser,
+} from '@/server/mobile/resolveCallerWebUser';
 
 /**
  * POST /api/mobile/recoveries/[id]/accept
@@ -47,6 +50,12 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: 'Your account has no web identity — ask an admin to provision one' },
         { status: 409 },
+      );
+    }
+    if (!canClaimMobileRecovery(callerWebUser)) {
+      return NextResponse.json(
+        { success: false, error: 'Only SRT or recovery team users can accept recovery jobs' },
+        { status: 403 },
       );
     }
 

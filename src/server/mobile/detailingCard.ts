@@ -7,6 +7,7 @@ import {
   withPairSeqs,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
+import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
 /**
  * Shared server-side card shapes + row mapper for the mobile assignments
@@ -165,6 +166,9 @@ export interface DetailingCard {
   /** Completed tab only: this CCR's effective filed report for the card's
    *  visit (null on the active feed and when nothing matches). */
   effectiveReport: EffectiveReport | null;
+  /** Early Job $25 for the caller's visit (spec 2026-10-14); attached by the
+   *  active feed, absent elsewhere. */
+  earlyJob?: EarlyJobView | null;
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;

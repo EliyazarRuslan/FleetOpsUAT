@@ -21,6 +21,40 @@ export const RECOVERY_IDLE_MINUTES_SQL = `
   END
 `;
 
+const SGT_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * `breakdown_cases.reported_at` is a datetime2 with no offset. Prisma
+ * `now()` writes a UTC clock face; `GETDATE()` writes Singapore wall time.
+ * The driver (`useUTC: false`) surfaces that clock face as local components.
+ *
+ * A face still ahead of real UTC is Singapore wall time and is shifted back
+ * 8 hours. Anything else is already a UTC face. A job reported just now
+ * otherwise reads as 8 hours old on the phone.
+ */
+export function sqlWallClockToInstant(value: Date, nowMs: number = Date.now()): Date {
+  const clockAsUtc = Date.UTC(
+    value.getFullYear(),
+    value.getMonth(),
+    value.getDate(),
+    value.getHours(),
+    value.getMinutes(),
+    value.getSeconds(),
+    value.getMilliseconds(),
+  );
+  const instant = clockAsUtc > nowMs ? clockAsUtc - SGT_OFFSET_MS : clockAsUtc;
+  return new Date(instant);
+}
+
+/** ISO instant for a reported_at value read from SQL. Strings are left as parsed. */
+export function reportedAtIso(value: Date | string | null | undefined, nowMs?: number): string {
+  const now = nowMs ?? Date.now();
+  if (value == null) return new Date(now).toISOString();
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return new Date(now).toISOString();
+  return (value instanceof Date ? sqlWallClockToInstant(date, now) : date).toISOString();
+}
+
 /** JS mirror of RECOVERY_IDLE_MINUTES_SQL using naive clock-face millis. */
 export function recoveryIdleMinutes(
   reportedAtMs: number,

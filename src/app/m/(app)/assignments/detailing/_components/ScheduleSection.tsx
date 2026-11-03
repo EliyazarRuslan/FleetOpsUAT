@@ -1,6 +1,7 @@
 import Input from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
-import CollapsibleSection from './CollapsibleSection';
+import DetailingFormSection from './DetailingFormSection';
+import type { SectionView } from '../_lib/sectionStatus';
 import { TIME_SLOT_OPTIONS } from './constants';
 import type { FormState, SetField } from './types';
 
@@ -9,12 +10,14 @@ interface ScheduleSectionProps {
   set: SetField;
   /** Fields render read-only — job completed OR not started yet. */
   locked: boolean;
+  /** Open state / status / summary from the page (absent = standalone, open). */
+  view?: SectionView;
 }
 
-export default function ScheduleSection({ form, set, locked }: ScheduleSectionProps) {
+export default function ScheduleSection({ form, set, locked, view }: ScheduleSectionProps) {
   return (
     <>
-      <CollapsibleSection title="Schedule">
+      <DetailingFormSection id="schedule" view={view}>
       <div className="flex flex-col gap-4">
         {/* Detail Date + Start Time are the job clock — stamped by the Start
             button (server writes date_of_actual_detail + job_time), never
@@ -69,7 +72,7 @@ export default function ScheduleSection({ form, set, locked }: ScheduleSectionPr
           placeholder="Detailing location"
         />
       </div>
-    </CollapsibleSection>
+    </DetailingFormSection>
     </>
   );
 }

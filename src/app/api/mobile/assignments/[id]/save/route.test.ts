@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   mergeDetailingJobPhotoUrls: vi.fn(),
   appendVisitPhotos: vi.fn(),
   recordGeocodedPing: vi.fn(),
+  autoTagAfterSave: vi.fn(async () => {}),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({
@@ -25,6 +26,7 @@ vi.mock('@/server/detailingPhotos', () => ({
   mergeDetailingJobPhotoUrls: m.mergeDetailingJobPhotoUrls,
   appendVisitPhotos: m.appendVisitPhotos,
 }));
+vi.mock('@/server/claims/earlyJobTagging', () => ({ autoTagAfterSave: m.autoTagAfterSave }));
 vi.mock('@/server/geocode', () => ({ recordGeocodedPing: m.recordGeocodedPing }));
 
 import { POST } from './route';
@@ -144,4 +146,18 @@ it.each(['addressOfDetail', 'jobPic'])('rejects markup in saved %s before touchi
   const res = await POST(saveReq({ [field]: '<img src=x onerror=alert(1)>' }), { params });
   expect(res.status).toBe(400);
   expect(m.getPool).not.toHaveBeenCalled();
+});
+
+describe('POST /api/mobile/assignments/[id]/save - Early Job auto-tag', () => {
+  it.each([{ startTime: '08:45' }, { timeSlot: '0930' }])('runs when %o is saved', async (body) => {
+    m.getPool.mockResolvedValue(makePool().pool);
+    expect((await POST(saveReq(body), { params })).status).toBe(200);
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith('job-1', { userId: null, email: 'ravi@goldbellcorp.com', name: 'Ravi Kumar' });
+  });
+
+  it('skips unrelated saves', async () => {
+    m.getPool.mockResolvedValue(makePool().pool);
+    await POST(saveReq({ remarks: 'call first' }), { params });
+    expect(m.autoTagAfterSave).not.toHaveBeenCalled();
+  });
 });

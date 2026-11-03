@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { laneRankMoveSetIfKnown } from '@/server/detailing/laneOrder';
 import { warnBlankRequired } from '@/server/formRules/warn';
 import {
   OVERTIME_PAIR_MESSAGE,
@@ -11,17 +12,23 @@ import {
   type OvertimeColumns,
 } from '@/lib/overtime';
 import { overtimeShape } from '@/lib/overtimeSchema';
+import { flattenChecklistPhotoUrls } from '@/lib/detailingChecklist';
 import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { getDetailingLock } from '@/server/mobile/completionLock';
 import { createDetailingReport, findDetailingReport, completeDetailingDispatch, type DetailingExecutor } from '@/server/mobile/detailingReportStore';
 import { splitExpenseClaims, type FiledExpenseRow } from '@/server/mobile/expenseClaimSplit';
+import { hasVepColumns } from '@/server/mobile/reportVepColumns';
+import { hasAmendmentColumns } from '@/server/mobile/reportAmendmentColumns';
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
+import { earlyJobPaysForReport } from '@/server/claims/earlyJobReport';
+import { allowedTierWithEarlyJob } from '@/lib/claims/earlyJobTier';
 import { resolveVisitEligibility } from '@/server/claims/visitEligibility';
 import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
 import { computeClaimTotals } from '@/server/claims/projectRunnerClaim';
 import { recordJobAction } from '@/server/detailing/jobActions';
+import { recordVehicleOutcome } from '@/server/recoveries/vehicleOutcomeHistory';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -49,8 +56,8 @@ const optionalDateString = z
   .optional()
   .transform((v) => (v ? v : undefined));
 
-export const WORKSHOP_NAME_MESSAGE = 'Enter the workshop the vehicle was sent to.';
-export const TOW_VENDOR_MESSAGE = 'Enter the vendor the recovery was outsourced to.';
+const WORKSHOP_NAME_MESSAGE = 'Enter the workshop the vehicle was sent to.';
+const TOW_VENDOR_MESSAGE = 'Enter the vendor the recovery was outsourced to.';
 
 const reportSchema = z.object({
   // Linkage
@@ -204,65 +211,6 @@ const OVERTIME_UPDATE_SETS =
  * claim finance has already actioned is left untouched and logged; the
  * unique index rules out a second row.
  */
-const VEP_COLUMNS = ['vep_number', 'replacement_vep_number', 'replacement_fuel_type'] as const;
-let vepColumnsReady: boolean | null = null;
-
-/** Test hook — the column check is cached per process. */
-export function __resetVepColumnsCache(): void {
-  vepColumnsReady = null;
-}
-
-/**
- * True once scripts/add-report-vep-columns.ts has run. Checked once per
- * process; while false the VEP / replacement-fuel keys are dropped from the
- * report so submissions keep filing.
- */
-async function hasVepColumns(pool: DetailingExecutor): Promise<boolean> {
-  if (vepColumnsReady != null) return vepColumnsReady;
-  const res = await pool.request().query<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM sys.columns
-     WHERE object_id = OBJECT_ID('detailing_reports')
-       AND name IN ('vep_number', 'replacement_vep_number', 'replacement_fuel_type')`,
-  );
-  vepColumnsReady = Number(res.recordset[0]?.n ?? 0) === VEP_COLUMNS.length;
-  if (!vepColumnsReady) {
-    console.error(
-      '[detailing-reports] VEP columns missing — run scripts/add-report-vep-columns.ts; VEP / replacement fuel type not stored',
-    );
-  }
-  return vepColumnsReady;
-}
-
-let amendmentColumnsReady: boolean | null = null;
-
-/** Test hook — the column check is cached per process. */
-export function __resetAmendmentColumnsCache(): void {
-  amendmentColumnsReady = null;
-}
-
-/**
- * True once scripts/add-claim-amendments.ts has run. Checked once per
- * process; while false the claim mirror omits the amendment columns, the
- * totals ignore the (absent) superseded predicate and visitSeq is dropped
- * from the report so submissions keep filing.
- */
-async function hasAmendmentColumns(pool: DetailingExecutor): Promise<boolean> {
-  if (amendmentColumnsReady != null) return amendmentColumnsReady;
-  const res = await pool.request().query<{ ready: number }>(
-    `SELECT CASE
-       WHEN COL_LENGTH('fc_runner_submissions', 'amendment_count') IS NOT NULL
-        AND COL_LENGTH('detailing_reports', 'visit_seq') IS NOT NULL
-       THEN 1 ELSE 0 END AS ready`,
-  );
-  amendmentColumnsReady = Number(res.recordset[0]?.ready ?? 0) === 1;
-  if (!amendmentColumnsReady) {
-    console.error(
-      '[detailing-reports] claim amendment columns missing — run scripts/add-claim-amendments.ts; visit seq and amendment chain not stored',
-    );
-  }
-  return amendmentColumnsReady;
-}
-
 /** Auto-row cleanup fragments gated on hasAmendmentColumns(). Fixed literals. */
 const AUTO_CLEANUP_SUPERSEDED = ' AND superseded_at IS NULL';
 const AUTO_CLEANUP_VISIT_SCOPE = ' AND (visit_seq IS NULL OR visit_seq = @visit_seq)';
@@ -444,6 +392,7 @@ export async function POST(request: NextRequest) {
       throw error;
     }
     if (result.ok) {
+      await recordOutcomeAfterCommit(data, mobileUser, result);
       if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null })
         .catch((error) => console.error('[detailing-reports] geocode failed:', error));
       if (data.detailingJobId) await accrueIncentiveForJob({
@@ -462,7 +411,46 @@ export async function POST(request: NextRequest) {
 }
 
 
+/** Recovery Form outcome → job History, once per fresh submit (an offline
+ *  replay returns `deduped` and already logged it). Best-effort. */
+async function recordOutcomeAfterCommit(
+  data: z.infer<typeof reportSchema>,
+  mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
+  result: NextResponse,
+): Promise<void> {
+  if (!data.vehicleOutcome || !data.detailingJobId) return;
+  try {
+    const body = (await result.clone().json()) as { data?: { deduped?: boolean } };
+    if (body.data?.deduped) return;
+    await recordVehicleOutcome({
+      jobId: data.detailingJobId,
+      outcome: data.vehicleOutcome,
+      workshopName: data.workshopName,
+      towVendor: data.towVendor,
+      actorEmail: mobileUser.email,
+      actorName: mobileUser.fullName || mobileUser.email,
+    });
+  } catch (error) {
+    console.error('[detailing-reports] vehicle outcome history failed:', error);
+  }
+}
+
 const TIER_LABEL = { claim12: '$12', claim25: '$25', claim40: '$40' } as const;
+
+/** Best-effort History line: the $25 was stripped because the Early Job check errored, not because it was late. */
+function recordEarlyCheckFailure(
+  jobId: string,
+  mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
+): void {
+  recordJobAction({
+    jobId,
+    action: 'CLAIM_TIER_ADJUSTED',
+    reason: 'Early Job check failed — $25 held for Traffic',
+    detail: null,
+    actorEmail: mobileUser.email,
+    actorName: mobileUser.fullName || mobileUser.email,
+  }).catch((err) => console.error('[detailing-reports] early job check history failed:', err));
+}
 
 /** Re-check the report's major-claim tier against the caller's visit. A report
  *  without a job cannot be placed in the day's visits, so its tier is dropped. */
@@ -475,11 +463,25 @@ async function applyClaimEligibility(
   const eligibility = data.detailingJobId
     ? await resolveVisitEligibility(pool, data.detailingJobId, { email: mobileUser.email, name: mobileUser.fullName ?? null })
     : null;
+  // Early Job $25 (spec 2026-10-14): a paying Early Job keeps the locked 25
+  // the phone sent; a held one is stripped like any ineligible tier.
+  // The server picks the paying visit and CCR (Q1); the state is read under the
+  // job row lock this transaction already holds (see submitReport).
+  const earlyPays = data.detailingJobId
+    ? await earlyJobPaysForReport(pool, data.detailingJobId, {
+        visitSeq: data.visitSeq ?? null, mobileUserId: String(mobileUser.id), email: mobileUser.email,
+      }).catch((err) => {
+        console.error(`[detailing-reports] early job check failed (job ${data.detailingJobId}, ccr ${mobileUser.id}):`, err);
+        recordEarlyCheckFailure(data.detailingJobId as string, mobileUser);
+        return false;
+      })
+    : false;
   const result = enforceReportClaim(
-    { majorJobClaim: data.majorJobClaim, totalTripAllowance: data.totalTripAllowance },
-    eligibility?.allowed ?? null,
+    { majorJobClaim: data.majorJobClaim, totalTripAllowance: data.totalTripAllowance, numberOfDetail: data.numberOfDetail },
+    allowedTierWithEarlyJob(eligibility?.allowed ?? null, earlyPays),
   );
-  if (!result.adjustment) return data;
+  const checked = { ...data, majorJobClaim: result.majorJobClaim, totalTripAllowance: result.totalTripAllowance };
+  if (!result.adjustment) return checked;
   const { from, to } = result.adjustment;
   if (data.detailingJobId) {
     // Best-effort History line so the CCE sees why the claim differs.
@@ -489,12 +491,12 @@ async function applyClaimEligibility(
       reason: to
         ? `Major job claim ${TIER_LABEL[from]} lowered to ${TIER_LABEL[to]}`
         : `Major job claim ${TIER_LABEL[from]} removed`,
-      detail: eligibility?.reason ?? `Visit ${eligibility?.facts.ordinal ?? '?'} of the day`,
+      detail: eligibility?.reason ?? `Job ${eligibility?.facts.ordinal ?? '?'} of the day`,
       actorEmail: mobileUser.email,
       actorName: mobileUser.fullName || mobileUser.email,
     }).catch((err) => console.error('[detailing-reports] claim adjustment history failed:', err));
   }
-  return { ...data, majorJobClaim: result.majorJobClaim, totalTripAllowance: result.totalTripAllowance };
+  return checked;
 }
 
 async function submitReport(
@@ -710,11 +712,10 @@ async function submitReport(
     }
 
     // Vehicle Checklist shots: categorization in checklist_photos, URLs
-    // also merged into photo_urls so grids/counts stay one source of truth.
+    // also merged into photo_urls (incl. replacement) so grids/counts stay
+    // one source of truth.
     const checklist = data.checklistPhotos;
-    const checklistUrls = checklist
-      ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
-      : [];
+    const checklistUrls = flattenChecklistPhotoUrls(checklist);
     if (checklist && checklistUrls.length > 0) {
       await mergeChecklistPhotos(data.detailingJobId, checklist, pool);
       await mergeDetailingJobPhotoUrls(data.detailingJobId, checklistUrls, pool);
@@ -827,7 +828,7 @@ async function submitReport(
           SET status = 'COMPLETED',
               runner_status = 'DELIVERED',
               task_status = 'DONE',
-              completed_by = @completed_by,
+              completed_by = @completed_by${laneRankMoveSetIfKnown({ status: "'COMPLETED'" })},
               updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP', 'READY_RETURN'))
         `);

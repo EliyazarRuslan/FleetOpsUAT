@@ -3,6 +3,7 @@ import {
   checklistCaptionLabels,
   checklistIsEmpty,
   EMPTY_CHECKLIST,
+  flattenChecklistPhotoUrls,
   parseChecklistPhotos,
 } from './detailingChecklist';
 
@@ -47,6 +48,24 @@ describe('checklistIsEmpty', () => {
   it('true for empty, false when any category has a photo', () => {
     expect(checklistIsEmpty(EMPTY_CHECKLIST)).toBe(true);
     expect(checklistIsEmpty({ front: [], back: ['/uploads/x'], obu: [], replacement: [] })).toBe(false);
+  });
+});
+
+describe('flattenChecklistPhotoUrls', () => {
+  it('includes replacement (not only front/back/dashboard)', () => {
+    expect(
+      flattenChecklistPhotoUrls({
+        front: ['/uploads/f'],
+        back: ['/uploads/b'],
+        obu: ['/uploads/d'],
+        replacement: ['/uploads/r1', '/uploads/r2'],
+      }),
+    ).toEqual(['/uploads/f', '/uploads/b', '/uploads/d', '/uploads/r1', '/uploads/r2']);
+  });
+
+  it('returns [] for null/undefined', () => {
+    expect(flattenChecklistPhotoUrls(null)).toEqual([]);
+    expect(flattenChecklistPhotoUrls(undefined)).toEqual([]);
   });
 });
 

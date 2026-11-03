@@ -18,6 +18,7 @@ import {
   type DetailingCard,
   type EffectiveReportRow,
 } from '@/server/mobile/detailingCard';
+import { attachEarlyJobs } from '@/server/claims/earlyJobView';
 
 /**
  * GET /api/mobile/assignments
@@ -369,8 +370,13 @@ export async function GET(request: NextRequest) {
     // ── 3. Enrich each card with its job ref from fc_runner_tokens ─────────
     await enrichJobRefs(pool, out);
     stampAssignedDetailNos(out);
+    const cards = await attachEarlyJobs(pool, out, { email: mobileUser.email, name: mobileUser.fullName ?? null })
+      .catch((err) => {
+        console.error('[mobile-assignments] early job attach failed:', err);
+        return out;
+      });
 
-    return NextResponse.json({ success: true, data: out }, {
+    return NextResponse.json({ success: true, data: cards }, {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {

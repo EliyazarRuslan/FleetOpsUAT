@@ -29,6 +29,8 @@ export interface AssignmentsList {
   /** Cards surviving the completed-tab filter. */
   shownCount: number;
   filtersActive: boolean;
+  /** When the server last answered for this tab (ms; 0 = never this session). */
+  checkedAt: number;
 }
 
 /**
@@ -52,7 +54,7 @@ export function useAssignmentsList(tab: AssignmentTab, filter: CompletedFilter):
       return count < 2;
     },
   });
-  const { data: assignments, isLoading, isFetching, isError, error, refetch } = query;
+  const { data: assignments, isLoading, isFetching, isError, error, refetch, dataUpdatedAt } = query;
 
   // Completed tab: apply filters, then bucket into per-day groups with a
   // sticky date header — the flat 20-card list was unscannable.
@@ -73,5 +75,6 @@ export function useAssignmentsList(tab: AssignmentTab, filter: CompletedFilter):
     completedGroups,
     shownCount,
     filtersActive: hasActiveFilter(filter),
+    checkedAt: dataUpdatedAt,
   };
 }
