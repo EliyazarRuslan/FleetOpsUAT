@@ -3,6 +3,8 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { TD, TH, rowClickProps } from '@/components/ui/table';
+import ResizableTh from '@/components/table-views/ResizableTh';
+import type { ResolvedColumn } from '@/lib/tableViews/types';
 import type { SortDir, SortState } from './dataTableModel';
 
 /**
@@ -29,24 +31,70 @@ const STACK_LINE: Record<NonNullable<DataColumn<unknown>['stack']>, string> = { 
 const SORT_GLYPH: Record<SortDir, string> = { asc: '▲', desc: '▼' };
 const ARIA_SORT: Record<SortDir, 'ascending' | 'descending'> = { asc: 'ascending', desc: 'descending' };
 
-function HeaderCell<T>({ col, sort, onSort }: { col: DataColumn<T>; sort?: SortState; onSort?: (key: string) => void }) {
-  const cls = cn(col.className, col.stack && STACK_COL[col.stack]);
-  if (!col.sortKey || !onSort) return <th scope="col" className={cn(TH, cls)}>{col.label}</th>;
+/**
+ * Saved-view layout (CSP-safe widths): the table carries one nonced width
+ * class, each th/td its `fc-cw-{index}` column class, and headers get a
+ * resize separator. Responsive stacking is off — the user chose the columns.
+ */
+export interface DataTableLayout {
+  tableClassName: string;
+  /** Resolved view column per DataColumn key. */
+  columns: ReadonlyMap<string, ResolvedColumn>;
+  /** Fixed widths in force (a saved view or a width/order edit); false = adaptive Standard. */
+  fixed: boolean;
+  onResize: (key: string, width: number) => void;
+  onResetWidth: (key: string) => void;
+}
+
+function SortButton<T>({ col, sort, onSort }: { col: DataColumn<T> & { sortKey: string }; sort?: SortState; onSort: (key: string) => void }) {
   const active = sort?.key === col.sortKey;
-  const sortKey = col.sortKey;
   return (
-    <th scope="col" className={cn('label-th p-0 text-left', cls)} aria-sort={active && sort ? ARIA_SORT[sort.dir] : undefined}>
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        aria-label={`Sort by ${col.label}`}
-        className="interactive flex w-full items-center gap-1 whitespace-nowrap px-3 py-2 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+    <button
+      type="button"
+      onClick={() => onSort(col.sortKey)}
+      aria-label={`Sort by ${col.label}`}
+      className="interactive flex w-full items-center gap-1 whitespace-nowrap px-3 py-2 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+    >
+      {col.label}
+      <span aria-hidden className={cn('text-xs leading-none', active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300')}>
+        {active && sort ? SORT_GLYPH[sort.dir] : '⇅'}
+      </span>
+    </button>
+  );
+}
+
+interface HeaderCellProps<T> {
+  col: DataColumn<T>;
+  sort?: SortState;
+  onSort?: (key: string) => void;
+  layout?: DataTableLayout;
+  tableWidth: number;
+}
+
+function HeaderCell<T>({ col, sort, onSort, layout, tableWidth }: HeaderCellProps<T>) {
+  const sortable = col.sortKey && onSort ? { ...col, sortKey: col.sortKey } : null;
+  const active = sortable && sort?.key === sortable.sortKey;
+  const ariaSort = active && sort ? ARIA_SORT[sort.dir] : undefined;
+  const viewCol = layout?.columns.get(col.key);
+  if (layout && viewCol) {
+    return (
+      <ResizableTh
+        column={viewCol}
+        tableWidth={tableWidth}
+        onResize={layout.onResize}
+        onResetWidth={layout.onResetWidth}
+        ariaSort={ariaSort}
+        className={cn(sortable ? 'label-th p-0 text-left' : TH, !layout.fixed && cn(col.className, col.stack && STACK_COL[col.stack]))}
       >
-        {col.label}
-        <span aria-hidden className={cn('text-xs leading-none', active ? 'text-[var(--color-primary-accessible)]' : 'text-neutral-300')}>
-          {active && sort ? SORT_GLYPH[sort.dir] : '⇅'}
-        </span>
-      </button>
+        {sortable && onSort ? <SortButton col={sortable} sort={sort} onSort={onSort} /> : col.label}
+      </ResizableTh>
+    );
+  }
+  const cls = cn(col.className, col.stack && STACK_COL[col.stack]);
+  if (!sortable || !onSort) return <th scope="col" className={cn(TH, cls)}>{col.label}</th>;
+  return (
+    <th scope="col" className={cn('label-th p-0 text-left', cls)} aria-sort={ariaSort}>
+      <SortButton col={sortable} sort={sort} onSort={onSort} />
     </th>
   );
 }
@@ -66,9 +114,18 @@ interface RowProps<T> {
   stacked: DataColumn<T>[];
   active: boolean;
   onRowClick?: (row: T) => void;
+  layout?: DataTableLayout;
 }
 
-function BodyRow<T>({ row, columns, stacked, active, onRowClick }: RowProps<T>) {
+/** Column classes for a cell: the view's width class, or the adaptive responsive ones. */
+function columnClass<T>(col: DataColumn<T>, layout?: DataTableLayout): string {
+  const viewCol = layout?.columns.get(col.key);
+  const width = viewCol ? `fc-cw-${viewCol.index}` : '';
+  if (layout?.fixed) return width;
+  return cn(width, col.className, col.stack && STACK_COL[col.stack]);
+}
+
+function BodyRow<T>({ row, columns, stacked, active, onRowClick, layout }: RowProps<T>) {
   const clickable = onRowClick ? rowClickProps(() => onRowClick(row)) : {};
   return (
     <tr
@@ -76,7 +133,7 @@ function BodyRow<T>({ row, columns, stacked, active, onRowClick }: RowProps<T>) 
       {...clickable}
     >
       {columns.map((col, i) => (
-        <td key={col.key} className={cn(TD, 'text-neutral-700', col.className, col.cellClassName, col.stack && STACK_COL[col.stack])}>
+        <td key={col.key} className={cn(TD, 'text-neutral-700', columnClass(col, layout), col.cellClassName)}>
           {col.cell(row)}
           {i === 0 && stacked.length > 0 && <StackedValues row={row} stacked={stacked} />}
         </td>
@@ -98,6 +155,8 @@ export interface FleetDataTableProps<T> {
   activeKey?: string | null;
   /** Keep the table on phones (scrolls sideways) when the tab has no card layout. */
   showOnPhones?: boolean;
+  /** Saved views: widths, resize handles; columns arrive already ordered/filtered. */
+  layout?: DataTableLayout;
 }
 
 /**
@@ -106,20 +165,22 @@ export interface FleetDataTableProps<T> {
  * the tab's own cards (render them beside this; the table is `md:block`)
  * unless `showOnPhones`.
  */
-export default function FleetDataTable<T>({ columns, rows, rowKey, ariaLabel, sort, onSort, onRowClick, activeKey, showOnPhones = false }: FleetDataTableProps<T>) {
-  const stacked = columns.filter((c) => c.stack);
+export default function FleetDataTable<T>({ columns, rows, rowKey, ariaLabel, sort, onSort, onRowClick, activeKey, showOnPhones = false, layout }: FleetDataTableProps<T>) {
+  // Fixed view widths stack nothing: every chosen column keeps its own cell.
+  const stacked = layout?.fixed ? [] : columns.filter((c) => c.stack);
+  const tableWidth = layout ? columns.reduce((sum, c) => sum + (layout.columns.get(c.key)?.width ?? 0), 0) : 0;
   return (
     <div className={cn('crm-list-table overflow-x-auto', showOnPhones ? 'block' : 'hidden md:block')}>
-      <table className="w-full text-sm" aria-label={ariaLabel}>
+      <table className={cn('text-sm', layout?.fixed ? layout.tableClassName : 'w-full')} aria-label={ariaLabel}>
         <thead>
           <tr>
-            {columns.map((col) => <HeaderCell key={col.key} col={col} sort={sort} onSort={onSort} />)}
+            {columns.map((col) => <HeaderCell key={col.key} col={col} sort={sort} onSort={onSort} layout={layout} tableWidth={tableWidth} />)}
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100">
           {rows.map((row) => {
             const key = rowKey(row);
-            return <BodyRow key={key} row={row} columns={columns} stacked={stacked} active={activeKey === key} onRowClick={onRowClick} />;
+            return <BodyRow key={key} row={row} columns={columns} stacked={stacked} active={activeKey === key} onRowClick={onRowClick} layout={layout} />;
           })}
         </tbody>
       </table>

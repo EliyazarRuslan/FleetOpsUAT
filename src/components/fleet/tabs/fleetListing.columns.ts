@@ -1,36 +1,49 @@
 import type { TableViewsConfig } from '@/lib/tableViews/types';
+import { FLEET_COLUMNS, type FleetColumn, type FleetColumnKey } from './fleetListingColumns';
 
-/** Saved views are on for the CCE Fleet Listing tab only; the sibling tabs pass no table id. */
+/** Saved views are on for the CCE fleet listing only (the Idle tab has none). */
 export const FLEET_LISTING_TABLE_ID = 'fleet-cce-listing';
 
-/** Column keys in today's order; sortable keys are the GET /api/fleet whitelist. */
-export const FLEET_COLUMN_KEYS = [
-  'vehicleNumber', 'customerName', 'model', 'cceOwner', 'backupCce', 'salesman', 'servicingOverdue', 'dispatch',
-] as const;
-export type FleetColumnKey = (typeof FLEET_COLUMN_KEYS)[number];
-
-const TYPES = new Set(['PV', 'CV', 'BV']);
-
-export function fleetListingViewsConfig(tableId: string): TableViewsConfig {
-  return {
-    tableId,
-    columns: [
-      { key: 'vehicleNumber', label: 'Vehicle', defaultWidth: 176, minWidth: 120, pinned: 'start', resizable: true, sortable: true },
-      { key: 'customerName', label: 'Customer', defaultWidth: 220, sortable: true },
-      { key: 'model', label: 'Model', defaultWidth: 200, sortable: true },
-      { key: 'cceOwner', label: 'CCE', defaultWidth: 120, sortable: true },
-      { key: 'backupCce', label: 'Backup', defaultWidth: 120, sortable: true },
-      { key: 'salesman', label: 'Salesperson', defaultWidth: 140, sortable: true },
-      { key: 'servicingOverdue', label: 'Servicing', defaultWidth: 112, sortable: true },
-      // The operational action: never hidden, resizable so long button sets fit.
-      { key: 'dispatch', label: 'Dispatch', defaultWidth: 224, minWidth: 180, pinned: 'end', resizable: true },
-    ],
-    // null = the API default (vehicle_no ASC).
-    defaultSort: null,
-    filters: {
-      type: { default: '', validate: (v) => (TYPES.has(v) ? v : null) },
-      overdue: { default: '', validate: (v) => (v === 'servicing' ? v : null) },
-      cce: { default: '', validate: (v) => { const t = v.trim(); return t && t.length <= 100 ? t : null; } },
-    },
-  };
+/**
+ * A column's key inside a saved view: the server sort key where there is one,
+ * so views saved before the shared DataTable (vehicleNumber, customerName…)
+ * still resolve, and a view's sort key is the URL's `?sort=` value.
+ */
+export function viewKeyOf(col: Pick<FleetColumn, 'key' | 'sortKey'>): string {
+  return col.sortKey ?? col.key;
 }
+
+const WIDTH: Record<FleetColumnKey, number> = {
+  vehicle: 176, customer: 220, model: 200, cce: 120, backup: 120, salesperson: 140, servicing: 112, dispatch: 224,
+};
+
+const TRIMMED = (max: number) => (v: string) => {
+  const t = v.trim();
+  return t && t.length <= max ? t : null;
+};
+
+/**
+ * Views store what the listing's URL holds: visible columns, order, widths,
+ * `?sort=`/`?dir=` and the filters (type, servicing, CCE, Assigned only).
+ * Filters are validated by format only — facet values change with the data.
+ */
+export const fleetListingViewsConfig: TableViewsConfig = {
+  tableId: FLEET_LISTING_TABLE_ID,
+  columns: FLEET_COLUMNS.map((c) => ({
+    key: viewKeyOf(c),
+    label: c.label,
+    defaultWidth: WIDTH[c.key],
+    ...(c.key === 'vehicle' ? { minWidth: 120, pinned: 'start' as const, resizable: true } : {}),
+    // The operational action: never hidden, resizable so long button sets fit.
+    ...(c.key === 'dispatch' ? { minWidth: 180, pinned: 'end' as const, resizable: true } : {}),
+    sortable: Boolean(c.sortKey),
+  })),
+  // null = the API default (vehicle_no ASC).
+  defaultSort: null,
+  filters: {
+    type: { default: '', validate: TRIMMED(50) },
+    svc: { default: '', validate: TRIMMED(32) },
+    cce: { default: '', validate: TRIMMED(100) },
+    assigned: { default: '', validate: (v) => (v === '1' || v === '0' ? v : null) },
+  },
+};
