@@ -49,7 +49,9 @@
  * (UNLESS the item's `conflictOn409` is set, in which case a 409 instead
  * means an optimistic-concurrency conflict — set aside `failed` without
  * appending its scope to the drained-scopes list below); a permanent 4xx
- * (not 408/429) → bounded retries then `failed`; anything else → keep,
+ * (not 408/429) → bounded retries then `failed` — except a 400
+ * `MILEAGE_BELOW_SERVICE`, set aside `failed` with `needsAttention` on the
+ * first refusal; anything else → keep,
  * recording the attempt; a network error stops the batch. Bounded to
  * `MAX_ITEMS_PER_SYNC` items and re-registers the sync tag for the next
  * batch when more remain — Background Sync fires once per browser event,
@@ -304,6 +306,30 @@ function isPermanentRejection(status) {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
+/** Mirrors src/lib/mobile/mileageRejection.ts — a non-negative whole km, else null. */
+function kmOrNull(v) {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null;
+}
+
+/** Mirrors mileageRejectionFromText: the 400 MILEAGE_BELOW_SERVICE details, or null. */
+function mileageRejectionFromText(text) {
+  try {
+    const body = JSON.parse(text);
+    if (!body || typeof body !== 'object' || body.code !== 'MILEAGE_BELOW_SERVICE') return null;
+    return { code: 'MILEAGE_BELOW_SERVICE', currentKm: kmOrNull(body.currentMileage), floorKm: kmOrNull(body.floorKm) };
+  } catch {
+    return null;
+  }
+}
+
+/** Mirrors mileageRejectionNotice (formatKm = en-SG grouping). */
+function mileageRejectionNotice(r) {
+  const km = (n) => n.toLocaleString('en-SG');
+  const reading = r.currentKm != null ? 'Current mileage ' + km(r.currentKm) + ' km' : 'Current mileage';
+  const floor = r.floorKm != null ? ' (' + km(r.floorKm) + ' km)' : '';
+  return reading + ' is below the last service reading' + floor + '. Correct it and resubmit.';
+}
+
 /** Builds the `fetch` init for a queued item — mirrors `queue.ts`'s `buildRequestInit`, including the explicit photo-envelope `fileName` branch. */
 function buildInit(item, token) {
   const headers = Object.assign({}, item.headers || {});
@@ -447,10 +473,15 @@ async function replay() {
       } else if (isPermanentRejection(res.status)) {
         const retries = (claimed.retries || 0) + 1;
         const text = await res.text().catch(() => '');
+        const attention = res.status === 400 ? mileageRejectionFromText(text) : null;
         await updateItem(
           queueDb,
           claimed.id,
           guardStamp(claimed.id, claimed.claimedUntil, ownerId, (current) => {
+            if (attention) {
+              const flagged = recordAttempt(current, res.status, mileageRejectionNotice(attention));
+              return withoutClaim(Object.assign({}, flagged, { retries, failed: true, needsAttention: attention }));
+            }
             const next = recordAttempt(current, res.status, text);
             if (retries >= MAX_RETRIES) {
               console.warn('[sw-replay] item', claimed.id, 'rejected (' + res.status + ') after', retries, 'attempts; setting aside.');

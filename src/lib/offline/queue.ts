@@ -79,6 +79,7 @@ import { currentOwnerId, ownerFromToken } from '@/lib/mobile/sessionOwner';
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
 import { requestBackgroundSync } from './backgroundSync';
 import { clearStableClientId } from './clientId';
+import { mileageRejectionFromText, mileageRejectionNotice, type MileageRejection } from '@/lib/mobile/mileageRejection';
 
 const DB_NAME = 'fleetops-offline';
 const DB_VERSION = 1;
@@ -187,6 +188,17 @@ export interface QueuedItem {
    * {@link predecessorBlocks}).
    */
   transientTries?: number;
+  /**
+   * Set (with `failed: true`) when the server refused the body for a reason
+   * only the CCR can fix — today a recovery-lane Current Mileage below the
+   * last servicing mileage (400 `MILEAGE_BELOW_SERVICE`). The item is set
+   * aside on that FIRST refusal (resending the same body can only fail the
+   * same way) and kept, so the detailing form can restore its values and
+   * flag the field. Cleared by {@link retryQueued}, or replaced when the
+   * corrected form is re-queued under the same id. Mirrored in
+   * `public/sw-replay.js`.
+   */
+  needsAttention?: MileageRejection;
 }
 
 /** A predecessor that failed this many times no longer holds its successor back. */
@@ -757,6 +769,7 @@ export async function retryQueued(id: string, ownerId = currentOwnerId()): Promi
       delete rest.lastStatus;
       delete rest.lastError;
       delete rest.lastAttemptAt;
+      delete rest.needsAttention;
       // An EXPIRED claim never blocks an explicit user-initiated retry.
       delete rest.claimedUntil;
       store.put(rest);
@@ -928,6 +941,9 @@ function withAttempt(item: QueuedItem, status: number, error: string): QueuedIte
  *    (`failed: true`, console.warn'd) so it stops retrying but stays listable
  *    — this bounds a stale-token/invalid-record item so the 30 s auto-flush
  *    cadence (see `useOfflineQueue`) doesn't hammer it forever;
+ *  - EXCEPT a 400 `MILEAGE_BELOW_SERVICE`: set aside on the first refusal
+ *    with `needsAttention` and the CCR-facing notice as `lastError` — only
+ *    a corrected reading can succeed (see `QueuedItem.needsAttention`);
  *  - keeps items on other non-2xx responses (5xx, 408, 429) for a later attempt,
  *    uncounted — those are transient;
  *  - STOPS the whole flush on a network error or per-item timeout (45 s) —
@@ -1086,6 +1102,8 @@ export async function flushQueue(
       // then set aside so a stale token / invalid record isn't hammered forever.
       const retries = (claimed.retries ?? 0) + 1;
       const detail = await response.text().catch(() => '');
+      // A body only the CCR can correct: set aside now, never re-sent as-is.
+      const attention = response.status === 400 ? mileageRejectionFromText(detail) : null;
       const recordAttempt = (err: unknown) => {
         console.error('[offline queue] failed to record attempt', claimed.id, err);
         return false;
@@ -1093,6 +1111,10 @@ export async function flushQueue(
       const wrote = await updateQueued(
         claimed.id,
         guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+          if (attention) {
+            const flagged = withAttempt(current, response.status, mileageRejectionNotice(attention));
+            return withoutClaim({ ...flagged, retries, failed: true, needsAttention: attention });
+          }
           const next = withAttempt(current, response.status, detail);
           if (retries >= MAX_RETRIES) {
             console.warn(

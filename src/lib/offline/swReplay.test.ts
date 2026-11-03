@@ -369,3 +369,33 @@ describe('sw-replay: an item waiting for its predecessor', () => {
   });
 });
 
+describe('sw-replay: 400 MILEAGE_BELOW_SERVICE (mirrors queue.ts)', () => {
+  beforeEach(async () => {
+    await idbStorage.setItem(MIRRORED_TOKEN_KEY, 'e30.eyJzdWIiOiJ0ZXN0LW93bmVyIiwidHlwZSI6Im1vYmlsZSJ9.signature');
+  });
+
+  it('keeps the report, sets it aside on the first refusal with the notice, and does not replay it again', async () => {
+    await enqueue(makeItem('crid-1', { url: '/api/mobile/detailing-reports', kind: 'detailing-report', body: { currentMileage: 1200 } }));
+    const body = JSON.stringify({ success: false, error: 'x', code: 'MILEAGE_BELOW_SERVICE', floorKm: 45000, currentMileage: 1200 });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(body, { status: 400 }));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const { swReplay: pass1 } = await loadSwReplay();
+    await pass1.replay();
+    const [item] = await listQueued();
+    expect(item).toMatchObject({
+      id: 'crid-1',
+      failed: true,
+      lastStatus: 400,
+      needsAttention: { code: 'MILEAGE_BELOW_SERVICE', currentKm: 1200, floorKm: 45000 },
+      lastError: 'Current mileage 1,200 km is below the last service reading (45,000 km). Correct it and resubmit.',
+    });
+    expect(item.claimedUntil).toBeUndefined();
+
+    const { swReplay: pass2 } = await loadSwReplay();
+    await pass2.replay();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(await listQueued()).toHaveLength(1);
+  });
+});
+

@@ -190,6 +190,22 @@ describe('QueuedItemRow — plain-language recovery for non-photo work', () => {
     expect(screen.getByText('It sends automatically — or tap Retry now.')).toBeInTheDocument();
   });
 
+  it('a mileage-refused report shows the notice and sends the CCR back to the job to correct it', () => {
+    const notice = 'Current mileage 1,200 km is below the last service reading (45,000 km). Correct it and resubmit.';
+    const item = makeItem({
+      kind: 'detailing-report',
+      url: '/api/mobile/detailing-reports',
+      failed: true,
+      lastStatus: 400,
+      lastError: notice,
+      needsAttention: { code: 'MILEAGE_BELOW_SERVICE', currentKm: 1200, floorKm: 45000 },
+    });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.getByText('Open the job, correct the Current Mileage, then submit again.')).toBeInTheDocument();
+    expect(screen.queryByText(/office could not accept/i)).not.toBeInTheDocument();
+  });
+
   it('tells the runner to sign in again for a failed 401', () => {
     const item = makeItem({ failed: true, lastStatus: 401, lastError: 'expired' });
     render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
