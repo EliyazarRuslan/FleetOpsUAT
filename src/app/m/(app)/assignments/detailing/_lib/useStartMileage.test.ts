@@ -66,3 +66,33 @@ describe('useStartMileage — typed (recovery lane) reading', () => {
     expect(result.current.info(false, true).currentKm).toBe(18000);
   });
 });
+
+describe('useStartMileage — a server-refused reading (flagRejected)', () => {
+  it('puts the refused reading back in the field, editable, with the error highlighted', () => {
+    const { result } = setup(20500);
+    act(() => result.current.flagRejected({ code: 'MILEAGE_BELOW_SERVICE', currentKm: 1200, floorKm: 45000 }));
+    const field = result.current.editable();
+    expect(field.value).toBe('1200');
+    expect(field.error).toBe('Cannot be less than the last servicing mileage (45,000 km).');
+    // Still editable: typing clears the flag.
+    act(() => result.current.editable().onChange('46000'));
+    expect(result.current.editable()).toMatchObject({ value: '46000', error: undefined });
+  });
+
+  it('adopts the server floor when the card\'s is lower, so a re-entry below it is caught before sending', () => {
+    const { result } = setup();
+    act(() => result.current.flagRejected({ code: 'MILEAGE_BELOW_SERVICE', currentKm: 20000, floorKm: 45000 }));
+    act(() => result.current.editable().onChange('30000'));
+    let check = { ok: true, km: null as number | null };
+    act(() => { check = result.current.checkTyped(); });
+    expect(check.ok).toBe(false);
+    expect(result.current.info(false, true).lastServiceKm).toBe(45000);
+  });
+
+  it('keeps the typed value when the response did not echo the reading', () => {
+    const { result } = setup(20500);
+    act(() => result.current.flagRejected({ code: 'MILEAGE_BELOW_SERVICE', currentKm: null, floorKm: null }));
+    expect(result.current.editable().value).toBe('20500');
+    expect(result.current.editable().error).toBe('Below the last servicing mileage. Correct it and resubmit.');
+  });
+});

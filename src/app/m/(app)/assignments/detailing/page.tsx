@@ -31,6 +31,7 @@ import { useFormRules } from '@/lib/mobile/useFormRules';
 import { findFieldSpec, isRequired, missingRequired } from '@/lib/formRules/catalog';
 import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
+import { useMileageRejection } from './_lib/useMileageRejection';
 import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
 import { DETAIL_REASON_MESSAGE, detailReasonMissing } from './_lib/claimValidation';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
@@ -509,6 +510,19 @@ export default function DetailingFormPage() {
     if (!typed.ok) setSubmitError('Check the Current Mileage in the Vehicle section.');
     return typed;
   }
+  // A Current Mileage the server refused — queued (banner + restore) or live (field).
+  const mileageRefusal = useMileageRejection({
+    clientReportId,
+    ready: !prefillLoading && mileageTyped,
+    onRestore: (patch) => {
+      setForm((prev) => {
+        const next = { ...prev, ...patch };
+        return { ...next, totalTripAllowance: deriveTripAllowance(next) };
+      });
+      if (patch.expenses) resetExpenseRows(patch.expenses.length);
+    },
+    flagField: mileage.flagRejected,
+  });
   // With a tracked replacement the CCR first picks which vehicle they are with.
   const openStart = () => (mileageRequired ? startVehicle.begin(replacementTracked, mileage.openSheet) : void handleStart());
   const startSheetVehicle = startSheetVehicleProps(startVehicle.role, {
@@ -684,6 +698,7 @@ export default function DetailingFormPage() {
       // 409 = the job (or our part of it) finished while the form was open.
       // Lock rather than invite a retry that can never succeed.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
+      mileageRefusal.flagLive(err);
       setSubmitError(err instanceof MobileApiError ? err.message : 'Save failed. Please try again.');
     } finally {
       setSaving(false);
@@ -794,6 +809,7 @@ export default function DetailingFormPage() {
       // 409 = already finished here (e.g. the report was filed on an earlier
       // visit to this page). Lock instead of offering another attempt.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
+      mileageRefusal.flagLive(err);
       setSubmitError(err instanceof MobileApiError ? err.message : 'Submission failed. Please try again.');
     } finally {
       setSubmitting(false);
@@ -885,7 +901,7 @@ export default function DetailingFormPage() {
 
       <form onSubmit={submitGuarded} className="flex-1 overflow-y-auto pb-32" noValidate>
         <DetailingFormBody
-          notices={{ prefillError, scopeSubmitted, reviewMode }}
+          notices={{ prefillError, scopeSubmitted, reviewMode, mileageNotice: mileageRefusal.notice }}
           departResult={<DepartResult early={early} started={!notStarted} />}
           header={{ identity: view.identity, sharing: { attended: Boolean(attendedBy), active: locationActive, denied: locationDenied } }}
           sections={view.sections}

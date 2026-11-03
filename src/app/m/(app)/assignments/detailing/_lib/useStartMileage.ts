@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { parseMileage, validateCurrentMileage } from '@/lib/mileage';
+import { formatKm, parseMileage, validateCurrentMileage } from '@/lib/mileage';
+import type { MileageRejection } from '@/lib/mobile/mileageRejection';
 import type { EditableMileage, MileageInfo } from '../_components/mileage/MileageFields';
 
 /** Card fields the odometer reads (absent on older cached cards). */
@@ -66,6 +67,22 @@ export function useStartMileage() {
       const error = validateCurrentMileage(typedKm, service.last);
       setTypedError(error ?? undefined);
       return error ? { ok: false, km: null } : { ok: true, km: parseMileage(typedKm) };
+    },
+    /**
+     * The server refused the typed reading (400 `MILEAGE_BELOW_SERVICE`,
+     * live or on a queued replay): put the refused value back in the field,
+     * flag it, and adopt the server's floor when the card's is lower so a
+     * re-entry below it is caught before sending again.
+     */
+    flagRejected(r: MileageRejection) {
+      if (r.currentKm != null) setTypedKm(String(r.currentKm));
+      const floor = r.floorKm;
+      if (floor != null) setService((s) => (s.last != null && s.last >= floor ? s : { ...s, last: floor }));
+      setTypedError(
+        floor != null
+          ? `Cannot be less than the last servicing mileage (${formatKm(floor)} km).`
+          : 'Below the last servicing mileage. Correct it and resubmit.',
+      );
     },
     /** A Start carrying `km` was sent or queued — it is now this visit's reading. */
     record(km: number | undefined) {
