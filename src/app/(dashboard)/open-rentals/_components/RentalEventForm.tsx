@@ -80,14 +80,14 @@ export default function RentalEventForm({ value, onChange, disabled, canEdit = (
           {CHECKLIST_ITEMS.map((item) => (
             <label
               key={item.key}
-              className="flex items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-neutral-50"
+              className="flex items-center gap-2 rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-neutral-700 transition-colors hover:bg-neutral-50"
             >
               <input
                 type="checkbox"
                 checked={value.checklist[item.key]}
                 onChange={() => toggleChecklist(item.key)}
                 disabled={disabled}
-                className="size-4 rounded border-neutral-300 text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+                className="size-4 rounded border-neutral-300 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
               />
               {item.label}
             </label>
@@ -105,13 +105,13 @@ export default function RentalEventForm({ value, onChange, disabled, canEdit = (
       />
 
       <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-3">
-        <label className="flex items-center gap-2 text-sm font-medium text-charcoal">
+        <label className="flex items-center gap-2 text-sm font-medium text-ink">
           <input
             type="checkbox"
             checked={value.issueVoucher}
             onChange={(e) => patch({ issueVoucher: e.target.checked })}
             disabled={disabled}
-            className="size-4 rounded border-neutral-300 text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1"
+            className="size-4 rounded border-neutral-300 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1"
           />
           Issue voucher
         </label>

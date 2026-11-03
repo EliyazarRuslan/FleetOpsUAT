@@ -1,4 +1,6 @@
 'use client';
+import { CspButton, CspDiv, CspP, CspSpan } from '@/components/security/Csp';
+
 
 // ═══════════════════════════════════════════════════════════
 // VARIANT B — NEO-BRUTALIST
@@ -69,12 +71,12 @@ function StatusSquare({ label, tone }: { label: string; tone: 'gold' | 'red' | '
     white: { bg: '#FFFFFF', fg: C.ink },
   }[tone];
   return (
-    <span
+    <CspSpan
       className="inline-block border-2 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-widest"
       style={{ background: tones.bg, color: tones.fg, borderColor: C.ink }}
     >
       {label}
-    </span>
+    </CspSpan>
   );
 }
 
@@ -105,21 +107,21 @@ function chargeTone(status: (typeof CHARGES)[number]['status']) {
 
 function HeaderBar({ title, counter }: { title: string; counter: string }) {
   return (
-    <div className="flex items-center justify-between border-b-[3px] px-4 py-3" style={{ background: C.ink, borderColor: C.ink }}>
+    <CspDiv className="flex items-center justify-between border-b-[3px] px-4 py-3" style={{ background: C.ink, borderColor: C.ink }}>
       <h1 className="font-mono text-base font-black uppercase tracking-widest text-white">{title}</h1>
-      <span
+      <CspSpan
         className="border-2 px-2 py-1 font-mono text-[11px] font-black uppercase tracking-widest"
         style={{ background: C.gold, color: C.ink, borderColor: C.gold }}
       >
         {counter}
-      </span>
-    </div>
+      </CspSpan>
+    </CspDiv>
   );
 }
 
 function FilterButton({ label, active }: { label: string; active?: boolean }) {
   return (
-    <button
+    <CspButton
       type="button"
       className="flex-1 border-2 px-2 py-2 font-mono text-[11px] font-bold uppercase tracking-widest"
       style={{
@@ -129,13 +131,13 @@ function FilterButton({ label, active }: { label: string; active?: boolean }) {
       }}
     >
       {label}
-    </button>
+    </CspButton>
   );
 }
 
 function Fab() {
   return (
-    <button
+    <CspButton
       type="button"
       aria-label="Add"
       className="absolute bottom-5 right-4 flex h-14 w-14 items-center justify-center border-[3px] font-mono text-2xl font-black"
@@ -147,7 +149,7 @@ function Fab() {
       }}
     >
       +
-    </button>
+    </CspButton>
   );
 }
 
@@ -158,47 +160,47 @@ function RecoveriesScreen() {
     <>
       <HeaderBar title="RECOVERIES" counter="12 OPEN" />
 
-      <div className="flex gap-2 border-b-[3px] px-4 py-3" style={{ borderColor: C.ink, background: C.bg }}>
+      <CspDiv className="flex gap-2 border-b-[3px] px-4 py-3" style={{ borderColor: C.ink, background: C.bg }}>
         <FilterButton label="ALL" active />
         <FilterButton label="URGENT" />
         <FilterButton label="MINE" />
-      </div>
+      </CspDiv>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3" style={{ background: C.bg }}>
+      <CspDiv className="flex-1 space-y-3 overflow-y-auto px-4 py-3" style={{ background: C.bg }}>
         {RECOVERIES.map((r) => (
-          <div
+          <CspDiv
             key={r.plate + r.time}
             className="relative border-2 p-3"
             style={{ borderColor: C.ink, background: C.panel, boxShadow: `4px 4px 0 0 ${C.ink}` }}
           >
             <div className="flex items-start justify-between">
-              <span className="font-mono text-[11px] font-bold uppercase tracking-widest" style={{ color: C.ink }}>
+              <CspSpan className="font-mono text-[11px] font-bold uppercase tracking-widest" style={{ color: C.ink }}>
                 {r.time}
-              </span>
+              </CspSpan>
               <StatusSquare label={r.status} tone={recoveryTone(r.status)} />
             </div>
 
-            <p className="mt-1 font-mono text-2xl font-black uppercase tracking-wider" style={{ color: C.ink }}>
+            <CspP className="mt-1 font-mono text-2xl font-black uppercase tracking-wider" style={{ color: C.ink }}>
               {r.plate}
-            </p>
-            <p className="font-mono text-[11px] font-bold uppercase tracking-widest" style={{ color: C.ink }}>
+            </CspP>
+            <CspP className="font-mono text-[11px] font-bold uppercase tracking-widest" style={{ color: C.ink }}>
               {r.customer}
-            </p>
-            <p className="mt-1 pr-10 font-mono text-[10px] uppercase tracking-wider" style={{ color: C.ink, opacity: 0.7 }}>
+            </CspP>
+            <CspP className="mt-1 pr-10 font-mono text-[10px] uppercase tracking-wider" style={{ color: C.ink, opacity: 0.7 }}>
               {r.incident}
-            </p>
+            </CspP>
 
-            <button
+            <CspButton
               type="button"
               aria-label="Open"
               className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center border-2 font-mono text-base font-black"
               style={{ background: C.panel, color: C.ink, borderColor: C.ink }}
             >
               →
-            </button>
-          </div>
+            </CspButton>
+          </CspDiv>
         ))}
-      </div>
+      </CspDiv>
 
       <Fab />
     </>
@@ -210,51 +212,51 @@ function VouchersScreen() {
     <>
       <HeaderBar title="VOUCHERS" counter="42" />
 
-      <div className="grid grid-cols-2 gap-3 px-4 pt-3" style={{ background: C.bg }}>
-        <div className="border-2 p-3" style={{ borderColor: C.ink, background: C.panel, boxShadow: `4px 4px 0 0 ${C.ink}` }}>
+      <CspDiv className="grid grid-cols-2 gap-3 px-4 pt-3" style={{ background: C.bg }}>
+        <CspDiv className="border-2 p-3" style={{ borderColor: C.ink, background: C.panel, boxShadow: `4px 4px 0 0 ${C.ink}` }}>
           <p className="font-mono text-[10px] font-bold uppercase tracking-widest">ISSUED</p>
-          <p className="mt-1 font-mono text-6xl font-black leading-none" style={{ color: C.ink }}>
+          <CspP className="mt-1 font-mono text-6xl font-black leading-none" style={{ color: C.ink }}>
             12
-          </p>
-        </div>
-        <div className="border-2 p-3" style={{ borderColor: C.ink, background: C.gold, boxShadow: `4px 4px 0 0 ${C.ink}` }}>
+          </CspP>
+        </CspDiv>
+        <CspDiv className="border-2 p-3" style={{ borderColor: C.ink, background: C.gold, boxShadow: `4px 4px 0 0 ${C.ink}` }}>
           <p className="font-mono text-[10px] font-bold uppercase tracking-widest">REDEEMED</p>
-          <p className="mt-1 font-mono text-6xl font-black leading-none" style={{ color: C.ink }}>
+          <CspP className="mt-1 font-mono text-6xl font-black leading-none" style={{ color: C.ink }}>
             03
-          </p>
-        </div>
-      </div>
+          </CspP>
+        </CspDiv>
+      </CspDiv>
 
-      <div className="flex gap-2 px-4 py-3" style={{ background: C.bg }}>
+      <CspDiv className="flex gap-2 px-4 py-3" style={{ background: C.bg }}>
         <FilterButton label="ALL" active />
         <FilterButton label="RECOVERY" />
         <FilterButton label="EXCHANGE" />
-      </div>
+      </CspDiv>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-3" style={{ background: C.bg }}>
+      <CspDiv className="flex-1 space-y-3 overflow-y-auto px-4 pb-3" style={{ background: C.bg }}>
         {VOUCHERS.map((v) => (
-          <div
+          <CspDiv
             key={v.ref}
             className="border-2 p-3"
             style={{ borderColor: C.ink, background: C.panel, boxShadow: `4px 4px 0 0 ${C.ink}` }}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-[12px] font-black uppercase tracking-wider" style={{ color: C.ink }}>
+                <CspP className="font-mono text-[12px] font-black uppercase tracking-wider" style={{ color: C.ink }}>
                   {v.ref}
-                </p>
-                <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: C.ink }}>
+                </CspP>
+                <CspP className="mt-1 font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: C.ink }}>
                   {v.customer}
-                </p>
-                <p className="mt-0.5 font-mono text-[11px] font-black uppercase tracking-wider" style={{ color: C.ink }}>
+                </CspP>
+                <CspP className="mt-0.5 font-mono text-[11px] font-black uppercase tracking-wider" style={{ color: C.ink }}>
                   {v.amount} · {v.kind}
-                </p>
+                </CspP>
               </div>
               <StatusSquare label={v.status} tone={voucherTone(v.status)} />
             </div>
-          </div>
+          </CspDiv>
         ))}
-      </div>
+      </CspDiv>
 
       <Fab />
     </>
@@ -266,9 +268,9 @@ function ChargesScreen() {
     <>
       <HeaderBar title="CHARGES" counter="40" />
 
-      <div className="grid grid-cols-2 gap-3 px-4 pt-3" style={{ background: C.bg }}>
+      <CspDiv className="grid grid-cols-2 gap-3 px-4 pt-3" style={{ background: C.bg }}>
         {CHARGE_STATS.map((s) => (
-          <div
+          <CspDiv
             key={s.label}
             className="border-2 p-3"
             style={{
@@ -278,48 +280,48 @@ function ChargesScreen() {
             }}
           >
             <p className="font-mono text-[10px] font-bold uppercase tracking-widest">{s.label}</p>
-            <p className="mt-1 font-mono text-4xl font-black leading-none" style={{ color: C.ink }}>
+            <CspP className="mt-1 font-mono text-4xl font-black leading-none" style={{ color: C.ink }}>
               {s.value}
-            </p>
-          </div>
+            </CspP>
+          </CspDiv>
         ))}
-      </div>
+      </CspDiv>
 
-      <div className="flex gap-2 px-4 py-3" style={{ background: C.bg }}>
+      <CspDiv className="flex gap-2 px-4 py-3" style={{ background: C.bg }}>
         <FilterButton label="ALL" active />
         <FilterButton label="OPEN" />
         <FilterButton label="CLOSED" />
-      </div>
+      </CspDiv>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-3" style={{ background: C.bg }}>
+      <CspDiv className="flex-1 space-y-3 overflow-y-auto px-4 pb-3" style={{ background: C.bg }}>
         {CHARGES.map((c) => (
-          <div
+          <CspDiv
             key={c.ref}
             className="border-2 p-3"
             style={{ borderColor: C.ink, background: C.panel, boxShadow: `4px 4px 0 0 ${C.ink}` }}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="font-mono text-[12px] font-black uppercase tracking-wider" style={{ color: C.ink }}>
+                <CspP className="font-mono text-[12px] font-black uppercase tracking-wider" style={{ color: C.ink }}>
                   {c.ref}
-                </p>
-                <p className="mt-1 font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: C.ink }}>
+                </CspP>
+                <CspP className="mt-1 font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: C.ink }}>
                   {c.customer}
-                </p>
-                <p className="mt-0.5 font-mono text-[10px] uppercase tracking-widest" style={{ color: C.ink, opacity: 0.7 }}>
+                </CspP>
+                <CspP className="mt-0.5 font-mono text-[10px] uppercase tracking-widest" style={{ color: C.ink, opacity: 0.7 }}>
                   {c.category}
-                </p>
+                </CspP>
               </div>
               <div className="flex flex-col items-end gap-2">
-                <p className="font-mono text-2xl font-black leading-none" style={{ color: C.ink }}>
+                <CspP className="font-mono text-2xl font-black leading-none" style={{ color: C.ink }}>
                   {c.amount.replace('SGD ', '')}
-                </p>
+                </CspP>
                 <StatusSquare label={c.status} tone={chargeTone(c.status)} />
               </div>
             </div>
-          </div>
+          </CspDiv>
         ))}
-      </div>
+      </CspDiv>
 
       <Fab />
     </>
@@ -330,13 +332,13 @@ function ChargesScreen() {
 
 export default function VariantB({ screen }: VariantBProps) {
   return (
-    <div
+    <CspDiv
       className="relative flex h-[844px] w-[390px] flex-col overflow-hidden"
       style={{ background: C.bg, color: C.ink }}
     >
       {screen === 'recoveries' && <RecoveriesScreen />}
       {screen === 'vouchers' && <VouchersScreen />}
       {screen === 'customer-charges' && <ChargesScreen />}
-    </div>
+    </CspDiv>
   );
 }

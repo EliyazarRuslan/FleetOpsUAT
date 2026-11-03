@@ -79,7 +79,7 @@ function StepButton({ side, label, onClick }: { side: 'left' | 'right'; label: s
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`interactive absolute top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-charcoal hover:bg-white ${
+      className={`interactive absolute top-1/2 -translate-y-1/2 rounded-full bg-[var(--color-white)]/90 p-2 text-charcoal hover:bg-[var(--color-white)] ${
         side === 'left' ? 'left-3' : 'right-3'
       }`}
     >
@@ -100,7 +100,7 @@ function CloseButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Close photo viewer"
-      className="interactive absolute right-3 top-3 rounded-full bg-white/90 p-2 text-charcoal hover:bg-white"
+      className="interactive absolute right-3 top-3 rounded-full bg-[var(--color-white)]/90 p-2 text-charcoal hover:bg-[var(--color-white)]"
     >
       <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

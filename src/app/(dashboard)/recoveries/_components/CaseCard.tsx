@@ -26,7 +26,7 @@ export default function CaseCard({ breakdownCase: c, selected, closing, showCate
   const cceCode = caseCce(c);
   const cce = cceCode ? name(cceCode) : '';
   return (
-    <div className={c.urgency === 'URGENT' ? 'bg-red-50/30' : ''}>
+    <div className={c.urgency === 'URGENT' ? 'bg-[var(--status-danger-bg)]/30' : ''}>
       <div className="px-4 py-3">
         {/* Only the summary block opens the drawer — the actions sit outside
             it so no control ends up nested inside another. */}
@@ -36,7 +36,7 @@ export default function CaseCard({ breakdownCase: c, selected, closing, showCate
           aria-label={`Open details for ${c.vehicle.vehicleNumber}`}
           aria-current={selected || undefined}
           onClick={onOpen}
-          className="interactive block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="interactive block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <span className="flex items-start justify-between gap-2">
             <span className="min-w-0 flex-1">

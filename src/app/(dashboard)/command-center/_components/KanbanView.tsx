@@ -74,7 +74,7 @@ export default function KanbanView({
   const queryClient = useQueryClient();
   const laneJobs = boardLaneJobs(detail.slots);
   return (
-    <WideTableScroller sticky={false} label="the board" className="rounded-lg border border-[var(--color-warm-border)] bg-white">
+    <WideTableScroller sticky={false} label="the board" className="rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
     <KanbanBoard
       bounded
       columns={[

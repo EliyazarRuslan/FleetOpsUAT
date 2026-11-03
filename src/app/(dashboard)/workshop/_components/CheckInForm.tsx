@@ -71,7 +71,7 @@ export default function CheckInForm({ draft, onPatch, onSubmit, onCancel, isPend
         <div className="sm:col-span-2">
           <Textarea id={wsNotesId} label="Notes" rows={3} value={draft.wsNotes} onChange={(e) => onPatch({ wsNotes: e.target.value })} placeholder="Optional remarks..." />
         </div>
-        {error !== null && <p role="alert" className="sm:col-span-2 text-xs text-red-600">{error}</p>}
+        {error !== null && <p role="alert" className="sm:col-span-2 text-xs text-[var(--status-danger-fg)]">{error}</p>}
       </form>
     </Modal>
   );

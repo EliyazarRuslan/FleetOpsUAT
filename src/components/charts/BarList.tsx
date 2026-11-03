@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CHART } from './chart-tokens';
+import { CspDiv } from '@/components/security/Csp';
 import { hasChartData } from './theme';
 import ChartEmpty from './ChartEmpty';
 
@@ -35,7 +36,7 @@ export default function BarList({ items, colorFn, valueFormat }: BarListProps) {
             className={`-mx-2 rounded-md px-2 py-1 transition-colors ${isHover ? 'bg-[var(--color-muted-bg)]' : ''}`}
           >
             <dl className="flex items-center justify-between text-sm">
-              <dt className="min-w-0 truncate font-medium text-charcoal">{String(item.label ?? '').replace(/_/g, ' ')}</dt>
+              <dt className="min-w-0 truncate font-medium text-ink">{String(item.label ?? '').replace(/_/g, ' ')}</dt>
               <dd className="shrink-0 pl-3 text-neutral-500 tabular-nums">
                 {valueFormat ? valueFormat(item.count) : item.count}
                 {isHover && total > 0 && (
@@ -44,7 +45,7 @@ export default function BarList({ items, colorFn, valueFormat }: BarListProps) {
               </dd>
             </dl>
             <div className="mt-1 h-2 overflow-hidden rounded-xs bg-neutral-100">
-              <div
+              <CspDiv
                 className="h-2 w-full origin-left rounded-xs transition-[transform,opacity]"
                 style={{
                   transform: `scaleX(${item.count / max})`,

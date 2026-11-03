@@ -92,7 +92,7 @@ export default function WashJobsPage() {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {jobs.map((j) => (
-                    <tr key={j.id} className="hover:bg-amber-50/30 transition-colors">
+                    <tr key={j.id} className="hover:bg-[var(--status-warning-bg)]/30 transition-colors">
                       <td className="px-4 py-3">
                         <p><PlateCell plate={j.sourceVehicle?.vehicleNumber} className="font-semibold" /></p>
                         <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
@@ -102,8 +102,8 @@ export default function WashJobsPage() {
                       <td className="px-4 py-3 text-xs text-neutral-500 whitespace-nowrap tabular-nums">{fmtDate(j.createdAt, '—')}</td>
                       <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
                       <td className="px-4 py-3">
-                        {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
-                        {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200">Complete</Button>}
+                        {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)] hover:bg-[var(--status-info-border)]">Start</Button>}
+                        {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)] hover:bg-[var(--status-success-border)]">Complete</Button>}
                       </td>
                     </tr>
                   ))}
@@ -125,8 +125,8 @@ export default function WashJobsPage() {
                     {j.washVendor && <span>{j.washVendor}</span>}
                     <span className="tabular-nums">{fmtDate(j.createdAt, '—')}</span>
                   </div>
-                  {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
-                  {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200">Complete</Button>}
+                  {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)] hover:bg-[var(--status-info-border)]">Start</Button>}
+                  {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)] hover:bg-[var(--status-success-border)]">Complete</Button>}
                 </div>
               ))}
             </div>

@@ -119,8 +119,8 @@ function ComplianceBars({ kpis }: { kpis: Kpis }) {
   ];
   const hasData = bars.some((b) => b.levels.some((l) => l.value > 0));
   return (
-    <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4">
-      <h3 className="text-sm font-semibold text-charcoal">Compliance</h3>
+    <div className="space-y-4 rounded-xl border border-neutral-200 bg-surface-raised p-4">
+      <h3 className="text-sm font-semibold text-ink">Compliance</h3>
       {hasData
         ? bars.map((b) => <AlertBar key={b.label} label={b.label} levels={b.levels} />)
         : <EmptyState compact bare title="No compliance data" />}
@@ -135,8 +135,8 @@ export function AccountabilitySection({ kpis, cceWorkload }: { kpis: Kpis; cceWo
       <SectionTitle title="CCE workload and compliance" />
       {/* items-start: each card sizes to its own content — no stretched blank area. */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <h3 className="mb-3 text-sm font-semibold text-charcoal">Vehicles per CCE <span className="font-normal text-neutral-500">· ranked by overdue burden</span></h3>
+        <div className="rounded-xl border border-neutral-200 bg-surface-raised p-4">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Vehicles per CCE <span className="font-normal text-neutral-500">· ranked by overdue burden</span></h3>
           <CceWorkload rows={cceWorkload} />
         </div>
         <ComplianceBars kpis={kpis} />
@@ -149,9 +149,9 @@ export function AccountabilitySection({ kpis, cceWorkload }: { kpis: Kpis; cceWo
 export function AccidentSummarySection({ accidents }: { accidents: Kpis['accidents'] }) {
   const n = accidents.active;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-700">
+    <p className="flex flex-wrap items-center gap-x-2 rounded-xl border border-neutral-200 bg-surface-raised px-4 py-3 text-sm text-neutral-700">
       <span>
-        <span className="font-semibold tabular-nums text-charcoal">{n.toLocaleString('en-SG')}</span> active {n === 1 ? 'accident' : 'accidents'}
+        <span className="font-semibold tabular-nums text-ink">{n.toLocaleString('en-SG')}</span> active {n === 1 ? 'accident' : 'accidents'}
         {accidents.longStay > 0 && <span className="text-neutral-500"> · {accidents.longStay} over 30 days in workshop</span>}
         {n > 0 && <span className="text-neutral-500"> · avg {accidents.avgDaysInWs} days in workshop</span>}
       </span>

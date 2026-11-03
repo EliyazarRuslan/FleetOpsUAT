@@ -64,7 +64,7 @@ export function IntakeRow(props: IntakeRowProps) {
       </td>
       <td className="px-4 py-3">{intake.channel ? <StatusBadge status={intake.channel} /> : '—'}</td>
       <td className="px-4 py-3">
-        <div className="font-medium text-charcoal">{intake.customer_name ?? '—'}</div>
+        <div className="font-medium text-ink">{intake.customer_name ?? '—'}</div>
         <div className="text-xs text-neutral-400">
           {[intake.customer_code, intake.customer_phone].filter(Boolean).join(' · ') || ''}
         </div>
@@ -105,7 +105,7 @@ export function IntakeCard(props: IntakeRowProps) {
     <div className="card p-4 space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-medium text-charcoal">{intake.customer_name ?? 'Unknown customer'}</p>
+          <p className="font-medium text-ink">{intake.customer_name ?? 'Unknown customer'}</p>
           <p className="text-xs text-neutral-400">
             {fmtDateTime(intake.received_at, '—')}
             {intake.vehicle_number ? ` · ${intake.vehicle_number}` : ''}

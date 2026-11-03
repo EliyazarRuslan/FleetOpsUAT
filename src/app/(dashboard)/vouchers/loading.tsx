@@ -9,10 +9,10 @@ export default function Loading() {
         <div className="h-3 w-80 animate-pulse rounded bg-[var(--color-warm-border)]" />
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4" aria-hidden>
-        <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-24" />
-        <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-24" />
-        <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-24" />
-        <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-24" />
+        <div className="animate-pulse rounded-2xl bg-surface-raised border border-[var(--color-warm-border)] h-24" />
+        <div className="animate-pulse rounded-2xl bg-surface-raised border border-[var(--color-warm-border)] h-24" />
+        <div className="animate-pulse rounded-2xl bg-surface-raised border border-[var(--color-warm-border)] h-24" />
+        <div className="animate-pulse rounded-2xl bg-surface-raised border border-[var(--color-warm-border)] h-24" />
       </div>
       <SkeletonTable rows={8} cols={7} />
       <span className="sr-only">Loading vouchers</span>

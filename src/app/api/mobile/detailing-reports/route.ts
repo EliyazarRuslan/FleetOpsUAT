@@ -1,7 +1,9 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { toIsoDateDayFirst } from '@/lib/format/sheetDate';
 import { laneRankMoveSetIfKnown } from '@/server/detailing/laneOrder';
 import { warnBlankRequired } from '@/server/formRules/warn';
 import {
@@ -34,6 +36,8 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { recoveryMileageError, writeRecoveryMileage } from '@/server/recoveries/recoveryMileage';
+import { MILEAGE_MAX } from '@/lib/mileage';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -70,11 +74,11 @@ const reportSchema = z.object({
   detailNo: z.string().max(100).optional(),
   vehicleNumber: z.string().max(50).optional(),
   vehicleModel: z.string().max(255).optional(),
-  addressOfDetail: z.string().max(500).optional(),
+  addressOfDetail: plainText(500).optional(),
   // Single value ("Servicing") or CSV of multiple job types
   // ("Servicing,Detail Only") — stored as-is in purpose_of_detail.
   purposeOfDetail: z.string().max(255).optional(),
-  jobPic: z.string().max(255).optional(),
+  jobPic: plainText(255).optional(),
   replacementVehicle: z.string().max(50).optional(),
   replacementVehicleModel: z.string().max(255).optional(),
 
@@ -97,6 +101,9 @@ const reportSchema = z.object({
   replacementVepNumber: z.string().trim().max(50).optional(),
   replacementFuelType: z.string().max(50).optional(),
   company: z.string().max(255).optional(),
+  /** Recovery lane only — the SRT-keyed odometer (no Start-sheet reading on
+   *  that lane). Ignored on every other lane. */
+  currentMileage: z.number().int().min(1).max(MILEAGE_MAX).optional(),
 
   // Claim / allowance
   numberOfDetail: z.number().int().min(1).max(20).optional(),
@@ -326,25 +333,15 @@ async function insertMobileClaim(args: {
 }
 
 /**
- * Accept ISO "YYYY-MM-DD", full ISO datetime, or "DD/MM/YYYY" (Singapore form
- * widget default). Returns null for anything that doesn't yield a valid Date so
- * mssql doesn't see a malformed string and throw SQL 241.
+ * The report's calendar date as 'yyyy-MM-dd': ISO "YYYY-MM-DD", an ISO
+ * datetime (its Singapore date), "13 Mar 2026", or "DD/MM/YYYY" (Singapore
+ * form widget default) — always DAY-first, never read month-first. Null for
+ * anything that isn't a real date so mssql never sees a malformed value
+ * (SQL 241). Returned as a string, not a Date: the report is stored via
+ * JSON, where a local-midnight Date would serialize to the previous UTC day.
  */
-function parseSafeDate(raw: string | null | undefined): Date | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  // ISO short / ISO full
-  const isoTry = new Date(trimmed);
-  if (!isNaN(isoTry.getTime())) return isoTry;
-  // DD/MM/YYYY → reconstruct
-  const m = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) {
-    const [, dd, mm, yyyy] = m;
-    const d = new Date(`${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`);
-    if (!isNaN(d.getTime())) return d;
-  }
-  return null;
+function parseSafeDate(raw: string | null | undefined): string | null {
+  return toIsoDateDayFirst(raw);
 }
 
 export async function POST(request: NextRequest) {
@@ -519,6 +516,8 @@ async function submitReport(
   pool: DetailingExecutor,
   effects: SubmitEffects,
 ): Promise<NextResponse> {
+  /** Recovery-lane odometer, set once it passes the floor check below. */
+  let recoveryKm: number | undefined;
   // Serialize this caller's retries even across jobs and collation-equivalent
   // client IDs. The job lock protects visit JSON against other callers too.
   if (data.clientReportId) {
@@ -588,6 +587,17 @@ async function submitReport(
         },
         { status: 403 },
       );
+    }
+    if (startGate.isRecoveryLane && data.currentMileage != null) {
+      const kmError = await recoveryMileageError(pool, data.detailingJobId, data.currentMileage);
+      if (kmError) {
+        // Reading + floor echoed so a queued (offline) replay can tell the CCR both.
+        return NextResponse.json(
+          { success: false, error: kmError.error, code: 'MILEAGE_BELOW_SERVICE', floorKm: kmError.floorKm, currentMileage: data.currentMileage },
+          { status: 400 },
+        );
+      }
+      recoveryKm = data.currentMileage;
     }
   }
 
@@ -761,6 +771,12 @@ async function submitReport(
         console.error('[detailing-report] expense mirror failed:', expErr);
         throw expErr;
       }
+    }
+
+    // Recovery-lane Current Mileage → the job row (same executor: the row is
+    // locked by this transaction).
+    if (recoveryKm != null) {
+      await writeRecoveryMileage(pool, data.detailingJobId, recoveryKm, mobileUser.fullName || mobileUser.email);
     }
 
     // Action Taken → the job row (Command Center / Completed pages read it

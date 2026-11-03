@@ -9,6 +9,12 @@ vi.mock('@/server/sharepoint/store', () => ({ putUpload: m.putUpload }));
 vi.mock('@/server/customerClaims', () => ({ attachClaimPhotos: vi.fn() }));
 vi.mock('@/server/vehicleReadings/store', () => ({ attachReadingPhoto: vi.fn() }));
 vi.mock('@/server/db', () => ({ db: {} }));
+// The 2-byte fixture is not a decodable image; magic-byte validation is
+// covered in route.test.ts, so pass it through as a PNG here.
+vi.mock('@/server/media/validateUpload', () => ({
+  InvalidMediaError: class InvalidMediaError extends Error {},
+  validateMobileUpload: vi.fn(async (buffer: Buffer) => ({ buffer, mime: 'image/png', extension: 'png' })),
+}));
 vi.mock('@/lib/db', () => ({ getPool: vi.fn(), getReadPool: vi.fn(), sql: {} }));
 vi.mock('@/server/vehicleVoucherForms/signatureIntegrity', () => ({
   SIGNATURE_IMMUTABLE_CODE: 'SIGNATURE_IMMUTABLE',

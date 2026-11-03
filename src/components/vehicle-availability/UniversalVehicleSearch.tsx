@@ -59,7 +59,7 @@ function LocateStrip({
 }) {
   const eyebrow = 'text-xs font-medium text-neutral-500';
   if (loading) return <p className={eyebrow}>Searching all tabs…</p>;
-  if (error) return <p className="text-xs font-medium text-[var(--color-danger)]">Cross-tab search unavailable right now.</p>;
+  if (error) return <p className="text-xs font-medium text-[var(--status-danger-fg)]">Cross-tab search unavailable right now.</p>;
   if (groups.length === 0) {
     return <p className={eyebrow}>No vehicle matching &ldquo;{q}&rdquo; in any tab</p>;
   }
@@ -83,8 +83,8 @@ function hitSummary(hits: LocateHit[]): string {
 
 function TabHitChip({ group, isCurrent, onJump }: { group: LocateGroup; isCurrent: boolean; onJump: (tab: LocateTab) => void }) {
   const tone = isCurrent
-    ? 'border-charcoal bg-charcoal text-white'
-    : 'border-[var(--color-warm-border)] bg-white text-charcoal hover:border-[var(--color-primary)] hover:bg-[var(--color-cream)]';
+    ? 'border-inverse bg-inverse text-on-inverse'
+    : 'border-[var(--color-warm-border)] bg-surface-raised text-ink hover:border-[var(--color-primary)] hover:bg-[var(--color-cream)]';
   return (
     <button
       type="button"

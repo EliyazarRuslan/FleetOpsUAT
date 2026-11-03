@@ -20,7 +20,7 @@ interface FieldLabelProps {
 export default function FieldLabel({ label, unit, required, htmlFor, id, className }: FieldLabelProps) {
   const text = withUnit(label, unit);
   const marker = required ? (
-    <span className="ml-0.5 text-[var(--color-danger)]" aria-hidden="true">*</span>
+    <span className="ml-0.5 text-[var(--status-danger-fg)]" aria-hidden="true">*</span>
   ) : null;
   if (!htmlFor) {
     return (

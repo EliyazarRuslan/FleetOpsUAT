@@ -46,12 +46,12 @@ export default function DayGrid({
         <p className="text-sm text-neutral-500">
           {hidden > 0 ? `${days.length} of ${ts.days.length} days shown` : `${ts.days.length} days`}
         </p>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-charcoal">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink">
           <input
             type="checkbox"
             checked={hideIdle}
             onChange={(e) => setHideIdle(e.target.checked)}
-            className="size-4 rounded border-neutral-300 accent-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            className="size-4 rounded border-neutral-300 accent-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           Hide days with no activity
         </label>
@@ -141,14 +141,14 @@ function DayRow({
         }}
         tabIndex={0}
         aria-expanded={editing}
-        className={['interactive cursor-pointer hover:bg-[var(--color-primary)]/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal', rowBg, muted].join(' ')}
+        className={['interactive cursor-pointer hover:bg-[var(--color-primary)]/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink', rowBg, muted].join(' ')}
         title={d.publicHoliday ?? undefined}
       >
         <DayDateCells d={d} isSunday={isSunday} dateLabel={fmtDayShort(d.date)} />
         <DayTimeCells d={d} worked={worked} hasOt={hasOt} />
         <DayOtReasonCell d={d} />
-        <td className={`${CELL} font-semibold text-charcoal`}>{detailingCount > 0 ? detailingCount : ''}</td>
-        <td className={`${CELL} font-semibold text-charcoal`}>{recoveryCount > 0 ? recoveryCount : ''}</td>
+        <td className={`${CELL} font-semibold text-ink`}>{detailingCount > 0 ? detailingCount : ''}</td>
+        <td className={`${CELL} font-semibold text-ink`}>{recoveryCount > 0 ? recoveryCount : ''}</td>
         <DayRemarksCell d={d} remarks={remarks} />
       </tr>
       {editing && (

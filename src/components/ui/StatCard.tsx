@@ -69,7 +69,7 @@ export default function StatCard(props: StatCardProps) {
   const semantic = LEGACY_TONE[tone] ?? 'neutral';
   const toneClass = loading ? 'text-neutral-300' : isZeroValue(value) ? VALUE_TONE_CLASS.neutral : VALUE_TONE_CLASS[semantic];
   const body = <StatBody label={label} value={loading ? '—' : formatStatValue(value)} sub={sub} delta={resolvedDelta} toneClass={toneClass} />;
-  const shell = 'signature-stat min-w-0 rounded-lg border bg-white px-4 py-3 text-left';
+  const shell = 'signature-stat min-w-0 rounded-lg border bg-surface-raised px-4 py-3 text-left';
 
   if (!onClick) return <div className={cn(shell, 'border-neutral-200')}>{body}</div>;
   return (
@@ -79,7 +79,7 @@ export default function StatCard(props: StatCardProps) {
       aria-pressed={selected ?? false}
       className={cn(
         shell,
-        'interactive w-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+        'interactive w-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
         selected ? 'border-charcoal ring-1 ring-charcoal' : 'border-neutral-200 hover:border-neutral-300 hover:bg-[var(--color-muted-bg)]',
       )}
     >

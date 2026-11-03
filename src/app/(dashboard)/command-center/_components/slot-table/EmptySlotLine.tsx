@@ -25,7 +25,7 @@ export default function EmptySlotLine({ slotKey, label, maxSlots, booked = 0, on
         type="button"
         onClick={onAdd}
         aria-label={`Add a job to ${label}`}
-        className="interactive rounded-md px-1.5 py-0.5 font-medium text-charcoal hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="interactive rounded-md px-1.5 py-0.5 font-medium text-ink hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         + Add
       </button>

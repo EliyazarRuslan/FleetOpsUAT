@@ -48,7 +48,7 @@ export default function VoucherSignatures({ slots, signatureBySlot, pendingSlots
   if (slots.length === 0) return null;
   const noted = new Set<string>();
   return (
-    <section className="animate-voucher-rise space-y-3 pt-2" style={{ animationDelay: '320ms' }}>
+    <section className="animate-voucher-rise space-y-3 pt-2 csp-static-5448df3625c5">
       <div className="flex items-center gap-3">
         <h2 className="m-0 text-mobile-label font-bold uppercase tracking-label text-[var(--color-primary-accessible)]">
           Signatures

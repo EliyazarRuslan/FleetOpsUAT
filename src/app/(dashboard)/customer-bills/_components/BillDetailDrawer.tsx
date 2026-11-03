@@ -146,6 +146,7 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
     },
   });
 
+
   return (
     <Modal
       open={isOpen}
@@ -206,7 +207,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
       <aside className="border-b lg:border-b-0 lg:border-r border-neutral-100 bg-[var(--color-muted-bg)] px-6 py-5 space-y-5">
         <div>
           <p className="label-th">Customer</p>
-          <p className="mt-1 text-base font-semibold text-charcoal">{bill.customerName}</p>
+          <p className="mt-1 text-base font-semibold text-ink">{bill.customerName}</p>
           <p className="text-xs tabular-nums text-neutral-400">{bill.customerCode}</p>
         </div>
 
@@ -220,7 +221,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
         <Timeline bill={bill} />
 
         {bill.notes && (
-          <div className="rounded-xl border border-neutral-200/70 bg-white p-3">
+          <div className="rounded-xl border border-neutral-200/70 bg-surface-raised p-3">
             <p className="label-th">Notes</p>
             <p className="mt-1 text-sm text-neutral-600 whitespace-pre-wrap">{bill.notes}</p>
           </div>
@@ -253,7 +254,7 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
                     </td>
                     <td className="px-4 py-3 text-right text-neutral-600 tabular-nums">{line.quantity}</td>
                     <td className="px-4 py-3 text-right text-neutral-600 tabular-nums">{formatCurrency(line.unitPrice)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-neutral-800 tabular-nums">{formatCurrency(line.totalPrice)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-ink tabular-nums">{formatCurrency(line.totalPrice)}</td>
                   </tr>
                 ))}
                 {sortedLines.length === 0 && (
@@ -274,8 +275,8 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
               <dd className="font-semibold text-neutral-700 tabular-nums w-28 text-right">{formatCurrency(bill.taxAmount)}</dd>
             </div>
             <div className="flex justify-between gap-8 border-t border-neutral-200 pt-1 mt-1">
-              <dt className="text-neutral-900 font-bold">Total</dt>
-              <dd className="font-bold text-neutral-900 tabular-nums w-28 text-right">{formatCurrency(bill.totalAmount)}</dd>
+              <dt className="text-ink font-bold">Total</dt>
+              <dd className="font-bold text-ink tabular-nums w-28 text-right">{formatCurrency(bill.totalAmount)}</dd>
             </div>
           </dl>
         </section>
@@ -308,7 +309,7 @@ function SubmittedBillActions({ bill, working, canSubmit, onSubmit }: {
   if (!bill.workflowStatus) {
     return (
       <div className="space-y-3 border-t border-[var(--color-warm-border)] pt-4">
-        <p className="text-sm text-[var(--color-warning)]">Approval could not be found. Retry submission to check or start approval.</p>
+        <p className="text-sm text-[var(--status-warning-fg)]">Approval could not be found. Retry submission to check or start approval.</p>
         <Button onClick={onSubmit} loading={working} disabled={!canSubmit} title={canSubmit ? undefined : 'Not permitted for your role'}>Retry submission</Button>
       </div>
     );
@@ -362,7 +363,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
 
   if (bill.status === 'REJECTED') {
     return (
-      <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      <div className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-fg)]">
         <span className="font-semibold">Rejected.</span>{' '}
         {bill.rejectionReason ? bill.rejectionReason : 'No reason provided.'}
       </div>
@@ -497,7 +498,7 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
   const currentIdx = pipelineIndex(bill.status);
 
   return (
-    <section className="rounded-xl border border-neutral-200/70 bg-white p-4">
+    <section className="rounded-xl border border-neutral-200/70 bg-surface-raised p-4">
       <h4 className="label-section">Status timeline</h4>
       <ol className="mt-3 space-y-3">
         {PIPELINE.map((step, idx) => {
@@ -515,10 +516,10 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
             <li key={step.key} className="relative flex items-start gap-3">
               <div className="relative flex flex-col items-center">
                 <span className={`mt-1 size-2.5 shrink-0 rounded-full ${dotCls}`} aria-hidden />
-                {!isLast && <span className="mt-1 w-px flex-1 bg-neutral-200" style={{ minHeight: 18 }} aria-hidden />}
+                {!isLast && <span className="mt-1 w-px flex-1 bg-neutral-200 csp-static-67866c9f632b"  aria-hidden />}
               </div>
               <div className="min-w-0 flex-1 pb-1">
-                <p className={`text-sm font-semibold ${reached ? 'text-neutral-800' : 'text-neutral-400'}`}>{step.label}</p>
+                <p className={`text-sm font-semibold ${reached ? 'text-ink' : 'text-neutral-400'}`}>{step.label}</p>
                 {stamp ? (
                   <p
                     className="mt-0.5 text-xs tabular-nums text-neutral-400"
@@ -540,9 +541,9 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
               <span className="mt-1 size-2.5 shrink-0 rounded-full bg-red-500" aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-red-700">Rejected</p>
+              <p className="text-sm font-semibold text-[var(--status-danger-fg)]">Rejected</p>
               {bill.rejectionReason && (
-                <p className="mt-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700">
+                <p className="mt-1 rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2 py-1 text-xs text-[var(--status-danger-fg)]">
                   {bill.rejectionReason}
                 </p>
               )}

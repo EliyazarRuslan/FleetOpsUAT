@@ -2,39 +2,30 @@
  * Shared date-field helpers for inline date-picker columns.
  *
  * Fleet date columns are stored as free-text nvarchar in mixed formats
- * ("13 Mar 2024", "2 Sept 2026", ISO "2026-03-13"). These normalize the
- * quirks (notably "Sept", which native Date parsing rejects) and degrade
- * gracefully: an unparseable value is shown verbatim rather than blanked.
+ * ("13 Mar 2024", "2 Sept 2026", ISO "2026-03-13"). Parsing is the strict
+ * `parseDateParts` from `lib/format/date`, so a value it cannot read is never
+ * turned into an invented date: the cell shows it verbatim and the picker
+ * opens empty.
  */
 
-import { fmtIsoDate } from './sgTime';
+import { fmtDate as fmtDateStandard, parseDateParts, type DateInput } from './format/date';
 
-/** Fix month spellings native Date() rejects ("Sept" → "Sep"). */
-export function normalizeDateStr(v: unknown): string {
-  return String(v ?? '').replace(/\bSept\b/gi, 'Sep');
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** A stored cell value as the shared formatter's input. */
+function asDateInput(v: unknown): DateInput {
+  if (v == null || v instanceof Date || typeof v === 'number') return v;
+  return String(v);
 }
 
-/**
- * Any stored value → "2026-03-13" for input[type=date]. '' if unparseable.
- *
- * Free text like "13 Mar 2024" has no timezone of its own — `new Date(...)`
- * parses it as LOCAL midnight, so reading the LOCAL Y/M/D components back off
- * (instead of round-tripping through `toISOString()`, which is UTC and would
- * shift the date a day back in any UTC+ zone) reproduces the date as written.
- */
-export function toISODate(v: unknown): string {
-  if (!v) return '';
-  const d = new Date(normalizeDateStr(v));
-  if (isNaN(d.getTime())) return '';
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-/** Any stored value → "13 Mar 2026" for display. Falls back to raw text if unparseable. */
+/** Any stored value → "13 Mar 2026": production's `lib/format/date` fmtDate (raw text when unreadable). */
 export function fmtDate(v: unknown): string {
-  if (!v) return '';
-  const iso = toISODate(v);
-  return iso ? fmtIsoDate(iso) : String(v);
+  return fmtDateStandard(asDateInput(v));
+}
+
+/** Any stored value → "2026-03-13" for input[type=date]. '' if unreadable. */
+export function toISODate(v: unknown): string {
+  if (v == null || v === '') return '';
+  const p = parseDateParts(asDateInput(v));
+  return p ? `${p.y}-${pad2(p.m)}-${pad2(p.d)}` : '';
 }

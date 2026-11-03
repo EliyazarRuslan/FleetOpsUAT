@@ -80,12 +80,12 @@ export default function MaintenanceVehicleDetail({
       </div>
       {query.isPending && <p role="status">Loading maintenance records…</p>}
       {query.error && (
-        <p role="alert" className="card p-5 text-danger">
+        <p role="alert" className="card p-5 text-[var(--status-danger-fg)]">
           {query.error.message}
         </p>
       )}
       {saved && (
-        <p role="status" className="text-sm font-medium text-success">
+        <p role="status" className="text-sm font-medium text-[var(--status-success-fg)]">
           Maintenance information saved.
         </p>
       )}
@@ -93,7 +93,7 @@ export default function MaintenanceVehicleDetail({
         <>
           <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
             <div>
-              <h2 className="text-2xl font-semibold text-charcoal">
+              <h2 className="text-2xl font-semibold text-ink">
                 {vehicle.vehicleNumber}
               </h2>
               <p className="text-sm text-neutral-600">

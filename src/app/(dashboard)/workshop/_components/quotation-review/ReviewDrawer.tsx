@@ -38,7 +38,7 @@ export default function ReviewDrawer({ quotationId, onClose, knownAssignee = fal
       ariaLabel={`Review quotation ${ctx?.quotation.ref ?? ''}`.trim()}
       header={
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold text-charcoal">Review {ctx?.quotation.ref ?? 'quotation'}</h2>
+          <h2 className="text-lg font-semibold text-ink">Review {ctx?.quotation.ref ?? 'quotation'}</h2>
           {status && <StatusBadge status={status} size="sm" />}
         </div>
       }

@@ -32,7 +32,7 @@ export function BoardColumn({
         <span className="whitespace-nowrap group-band-label">
           {label}
         </span>
-        <span className="ml-auto rounded-sm bg-white px-2 py-0.5 group-band-count">
+        <span className="ml-auto rounded-sm bg-surface-raised px-2 py-0.5 group-band-count">
           {count}
         </span>
       </div>
@@ -65,7 +65,7 @@ interface BoardCardProps {
 function BoardCardBody({ plate, makeModel, colour, tag, covers, meta }: Omit<BoardCardProps, 'onOpen'>) {
   return (
     <>
-      <span className="block whitespace-nowrap text-sm font-semibold tabular-nums text-charcoal">{plate}</span>
+      <span className="block whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{plate}</span>
       {makeModel?.trim() && <span className="mt-0.5 block truncate text-xs text-neutral-600">{makeModel}</span>}
       {colour?.trim() && <span className="block truncate text-xs text-neutral-500">{colour}</span>}
       {(tag?.trim() || covers?.trim()) && (
@@ -87,7 +87,7 @@ function BoardCardBody({ plate, makeModel, colour, tag, covers, meta }: Omit<Boa
   );
 }
 
-const CARD_CLASS = 'block w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-left transition-shadow';
+const CARD_CLASS = 'block w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-left transition-shadow';
 
 /** A vehicle card; with `onOpen` the whole card opens the detail panel. */
 export function BoardCard({ onOpen, ...body }: BoardCardProps) {
@@ -99,7 +99,7 @@ export function BoardCard({ onOpen, ...body }: BoardCardProps) {
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
-      className={`${CARD_CLASS} interactive hover:border-charcoal hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]`}
+      className={`${CARD_CLASS} interactive hover:border-ink hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]`}
     >
       <BoardCardBody {...body} />
     </button>

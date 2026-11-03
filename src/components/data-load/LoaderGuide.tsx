@@ -53,7 +53,7 @@ function CopySheetName({ name }: { name: string }) {
       type="button"
       onClick={() => void copy()}
       aria-label={`Copy sheet name ${name}`}
-      className="interactive rounded-md px-1.5 py-0.5 text-xs font-medium text-[var(--color-primary-accessible)] hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+      className="interactive rounded-md px-1.5 py-0.5 text-xs font-medium text-[var(--color-primary-accessible)] hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {copied ? 'Copied' : 'Copy'}
     </button>
@@ -71,7 +71,7 @@ function SheetNames({ spec }: { spec: LoaderSpec }) {
             return (
               <li key={name} className="flex flex-wrap items-center gap-2 text-sm">
                 {/* whitespace-pre keeps double / trailing spaces visible inside the quotes */}
-                <code className="whitespace-pre rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs text-charcoal">&ldquo;{name}&rdquo;</code>
+                <code className="whitespace-pre rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs text-ink">&ldquo;{name}&rdquo;</code>
                 {notes.length > 0 && <span className="text-xs text-neutral-500">({notes.join(', ')})</span>}
                 <CopySheetName name={name} />
               </li>
@@ -86,14 +86,14 @@ function SheetNames({ spec }: { spec: LoaderSpec }) {
 
 export default function LoaderGuide({ spec }: { spec: LoaderSpec }) {
   return (
-    <div className="grid gap-4 rounded-lg border border-[var(--color-warm-border)] bg-white px-4 py-3 md:grid-cols-2">
+    <div className="grid gap-4 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-4 py-3 md:grid-cols-2">
       <div>
         <p className="label-section">Steps</p>
         <ol className="mt-1.5 space-y-1 text-sm text-neutral-700">
           {spec.steps.map((text, i) => (
             <li key={LOADER_STEP_LABELS[i]} className="flex gap-2">
-              <span className="w-4 shrink-0 font-semibold tabular-nums text-charcoal">{i + 1}.</span>
-              <span><span className="font-medium text-charcoal">{LOADER_STEP_LABELS[i]}:</span> {text}</span>
+              <span className="w-4 shrink-0 font-semibold tabular-nums text-ink">{i + 1}.</span>
+              <span><span className="font-medium text-ink">{LOADER_STEP_LABELS[i]}:</span> {text}</span>
             </li>
           ))}
         </ol>

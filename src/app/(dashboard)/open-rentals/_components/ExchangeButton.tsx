@@ -194,7 +194,7 @@ function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: 
       <ExchangeFields form={form} set={set} disabled={submitting} showMismatch={bothPlates && !differ} />
       <AccidentHoldAlert hold={accidentHold} className="mt-4" />
       {error && (
-        <p role="alert" className="mt-4 rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
+        <p role="alert" className="mt-4 rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
           {error}
         </p>
       )}
@@ -218,7 +218,7 @@ function ExchangeFields({ form, set, disabled, showMismatch }: FieldsProps) {
         <LookupCombobox kind="plate" id="exc-outgoing" label="Outgoing (returned)" required value={form.outgoing} onChange={(v) => set('outgoing', v.toUpperCase())} disabled={disabled} />
         <LookupCombobox kind="plate" id="exc-incoming" label="Incoming (handed over)" required value={form.incoming} onChange={(v) => set('incoming', v.toUpperCase())} disabled={disabled} />
       </div>
-      {showMismatch && <p className="text-xs text-[var(--color-gb-alert)]">Outgoing and incoming vehicles must differ.</p>}
+      {showMismatch && <p className="text-xs text-[var(--status-danger-fg)]">Outgoing and incoming vehicles must differ.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <LookupCombobox
           kind="customer"
@@ -240,12 +240,12 @@ function ExchangeFields({ form, set, disabled, showMismatch }: FieldsProps) {
       </div>
       <Input id="exc-reason" label="Reason" value={form.reason} onChange={(e) => set('reason', e.target.value)} placeholder="e.g. accident repair, customer request" autoComplete="off" disabled={disabled} />
       <Textarea id="exc-notes" label="Notes" rows={2} value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Optional" disabled={disabled} />
-      <label className="flex items-center gap-2 text-sm text-charcoal">
+      <label className="flex items-center gap-2 text-sm text-ink">
         <input
           type="checkbox"
           checked={form.issueVoucher}
           onChange={(e) => set('issueVoucher', e.target.checked)}
-          className="size-4 rounded border-neutral-300 text-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="size-4 rounded border-neutral-300 text-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           disabled={disabled}
         />
         Issue exchange voucher

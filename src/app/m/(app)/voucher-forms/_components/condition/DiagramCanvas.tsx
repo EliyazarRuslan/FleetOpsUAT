@@ -11,6 +11,7 @@ import { AddMarkButton, PinLegend, ZoomControls } from './CanvasChrome';
 import { useCanvasGestures } from './useCanvasGestures';
 import { clampUnit, markNumbers, markSummary, pinTone, viewCounts, VIEW_LABEL, zoneId, zoneLabel, type MarkView } from './markModel';
 import { clientToDiagram, projectToWindow, visibleBox } from './viewport';
+import { CspDiv } from '@/components/security/Csp';
 
 export interface DiagramCanvasProps {
   diagramType: DiagramType;
@@ -116,7 +117,7 @@ export default function DiagramCanvas({
           {VIEW_LABEL[view]}
           {gestures.viewport.scale > 1 ? ` · ${gestures.viewport.scale.toFixed(1)}×` : ''}
         </span>
-        <div
+        <CspDiv
           key={view}
           className="relative motion-safe:animate-[fade-in_0.24s_ease-out]"
           style={{ width: `min(100% - 0.5rem, (${boardHeight(ratio)} - 6rem) * ${ratio})`, aspectRatio: `${ratio}` }}
@@ -162,7 +163,7 @@ export default function DiagramCanvas({
               );
             })}
           </div>
-        </div>
+        </CspDiv>
         {!readOnly && <ZoomControls scale={gestures.viewport.scale} onZoom={gestures.zoomBy} onReset={gestures.resetZoom} />}
       </div>
       <PinLegend showBaseline={marks.some((m) => m.fromBaseline)} />

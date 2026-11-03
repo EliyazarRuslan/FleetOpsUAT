@@ -14,7 +14,7 @@ export default function RevisionDiff({ diff }: { diff: NonNullable<ApproverConte
   return (
     <section aria-labelledby="diff-heading" className="card space-y-3 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="diff-heading" className="text-base font-semibold text-charcoal">
+        <h3 id="diff-heading" className="text-base font-semibold text-ink">
           Changes r{diff.fromRevision} → r{diff.toRevision}
         </h3>
         <p className={`text-sm font-semibold tabular-nums ${delta > 0 ? 'text-[var(--status-danger-fg)]' : delta < 0 ? 'text-[var(--status-success-fg)]' : 'text-neutral-600'}`}>
@@ -49,10 +49,10 @@ function LineEntry({ kind, line }: { kind: 'added' | 'removed'; line: DiffLine }
 function ChangeEntry({ change }: { change: DiffChange }) {
   const numeric = typeof change.from === 'number' && typeof change.to === 'number';
   const up = numeric && (change.to as number) > (change.from as number);
-  const tone = !numeric ? 'text-charcoal' : up ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]';
+  const tone = !numeric ? 'text-ink' : up ? 'text-[var(--status-danger-fg)]' : 'text-[var(--status-success-fg)]';
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-3 py-2">
-      <span className="text-charcoal">
+      <span className="text-ink">
         {change.description} <span className="text-neutral-500">· {FIELD_LABEL[change.field]}</span>
       </span>
       <span className={`tabular-nums ${tone}`}>

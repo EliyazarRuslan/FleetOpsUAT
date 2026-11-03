@@ -21,11 +21,11 @@ export interface BacklogJob {
   laneRank?: number | null;
 }
 
-const PLATE_BUTTON = 'interactive rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const PLATE_BUTTON = 'interactive rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 /** The row's keyboard control: an expand toggle when the row expands, else a plain button. */
 function PlateButton({ job, isExpanded, expandable, onClick }: { job: BacklogJob; isExpanded: boolean; expandable: boolean; onClick: () => void }) {
-  const plate = <span className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</span>;
+  const plate = <span className="whitespace-nowrap text-sm font-medium tabular-nums text-ink">{job.vehicleNumber || '—'}</span>;
   const label = `${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}`;
   if (expandable) {
     return <RowExpandButton expanded={isExpanded} onToggle={onClick} label={label}>{plate}</RowExpandButton>;
@@ -62,7 +62,7 @@ export default function BacklogRow({
     <li {...reorderUnitProps(reorder, j.id, glow)}>
       <div
         {...rowClickProps(() => onJobClick?.(j.id))}
-        className={`w-full cursor-pointer py-2 pr-4 text-left transition-colors ${reorder ? 'pl-1' : 'pl-4'} ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/70'}`}
+        className={`w-full cursor-pointer py-2 pr-4 text-left transition-colors ${reorder ? 'pl-1' : 'pl-4'} ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/70'}`}
       >
         <div className="flex items-start gap-2">
           {reorder && <div className="shrink-0">{reorder.grip}</div>}

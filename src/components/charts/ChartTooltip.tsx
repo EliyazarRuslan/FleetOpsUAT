@@ -1,6 +1,7 @@
 'use client';
 
 import { tooltipRows, type ChartSeries } from './theme';
+import { CspSpan } from '@/components/security/Csp';
 
 interface TipEntry {
   dataKey?: string | number | ((row: unknown) => unknown);
@@ -57,22 +58,22 @@ export default function ChartTooltip({
   const heading = label == null ? '' : labelFormat ? labelFormat(String(label)) : String(label);
   return (
     <div className="card min-w-36 px-3 py-2 text-xs shadow-md">
-      {heading && <p className="mb-1 font-semibold text-charcoal">{heading}</p>}
+      {heading && <p className="mb-1 font-semibold text-ink">{heading}</p>}
       <ul className="space-y-0.5">
         {rows.map((row) => (
           <li key={row.key} className="flex items-center justify-between gap-4 whitespace-nowrap">
             <span className="flex items-center gap-1.5 text-neutral-600">
-              <span aria-hidden className="size-2 shrink-0 rounded-sm" style={{ background: row.color }} />
+              <CspSpan aria-hidden className="size-2 shrink-0 rounded-sm" style={{ background: row.color }} />
               {row.label}
             </span>
-            <span className="font-semibold tabular-nums text-charcoal">{row.value === null ? '—' : format(row.value)}</span>
+            <span className="font-semibold tabular-nums text-ink">{row.value === null ? '—' : format(row.value)}</span>
           </li>
         ))}
       </ul>
       {showTotal && series.length > 1 && total !== null && (
         <p className="mt-1 flex justify-between gap-4 border-t border-[var(--color-warm-border)] pt-1 text-neutral-600">
           <span>Total</span>
-          <span className="font-semibold tabular-nums text-charcoal">{format(total)}</span>
+          <span className="font-semibold tabular-nums text-ink">{format(total)}</span>
         </p>
       )}
       {details && <TooltipDetails lines={details(payload[0]?.payload ?? {})} />}
@@ -88,7 +89,7 @@ function TooltipDetails({ lines }: { lines: ReadonlyArray<{ label: string; value
       {lines.map((line) => (
         <li key={line.label} className="flex justify-between gap-4 whitespace-nowrap">
           <span>{line.label}</span>
-          <span className="tabular-nums text-charcoal">{line.value}</span>
+          <span className="tabular-nums text-ink">{line.value}</span>
         </li>
       ))}
     </ul>

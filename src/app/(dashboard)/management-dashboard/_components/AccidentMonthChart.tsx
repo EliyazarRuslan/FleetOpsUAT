@@ -1,7 +1,8 @@
 'use client';
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the band's primary content, same as the other dashboard charts
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import EmptyState from '@/components/ui/EmptyState';
 import {
   CHART_CURSOR, CHART_GRID_STROKE, CHART_MARGIN, CHART_TICK, ChartLegend, ChartTooltip, hasChartData, integerAxis,

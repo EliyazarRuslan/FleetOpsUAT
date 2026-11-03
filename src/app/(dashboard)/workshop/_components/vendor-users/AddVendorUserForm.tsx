@@ -10,7 +10,7 @@ interface AddVendorUserFormProps {
   onCreate: (values: NewVendorUser) => Promise<boolean>;
 }
 
-const inputCls = 'w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal transition-colors hover:border-[var(--color-warm-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal aria-[invalid=true]:border-[var(--status-danger-fg)]';
+const inputCls = 'w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink transition-colors hover:border-[var(--color-warm-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-[invalid=true]:border-[var(--status-danger-fg)]';
 
 /** Keep browsers and password managers from offering to save or fill these fields. */
 const NO_AUTOFILL = { autoComplete: 'off', 'data-1p-ignore': true, 'data-lpignore': 'true' } as const;

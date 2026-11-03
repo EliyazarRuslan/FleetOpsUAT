@@ -14,7 +14,7 @@ const SEVERITY_OPTIONS = [{ label: 'All severities', value: '' }, ...optionsOf(S
 const CLAIM_OPTIONS = [{ label: 'All claim states', value: '' }, ...optionsOf(CLAIM_STATUS_LABELS)];
 
 const DATE_CLS =
-  'h-9 rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm tabular-nums text-charcoal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal';
+  'h-9 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink';
 
 function DateRange({ list }: { list: IncidentListState }) {
   const id = useId();

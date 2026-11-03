@@ -41,7 +41,7 @@ function NoAccessPanel() {
       <div className="card flex flex-col items-center gap-5 px-8 py-10">
         <div className="flex size-14 items-center justify-center rounded-2xl bg-charcoal">
           <svg
-            className="size-7 text-primary"
+            className="size-7 text-[var(--color-primary-on-dark)]"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -57,7 +57,7 @@ function NoAccessPanel() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold text-charcoal">No access to this module</h1>
+          <h1 className="text-2xl font-bold text-ink">No access to this module</h1>
           <p className="text-sm leading-relaxed text-neutral-500">
             Your account isn&apos;t granted this part of FleetOps. If you need it for your work,
             ask a System Admin to grant the module under Settings → Access Control.
@@ -66,7 +66,7 @@ function NoAccessPanel() {
 
         <Link
           href="/command-center"
-          className="interactive rounded-md bg-charcoal px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="interactive rounded-md bg-inverse px-5 py-2.5 text-sm font-semibold text-on-inverse hover:bg-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Back to Command Center
         </Link>

@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 
 /** Plate / vehicle number: never wraps, never truncates, tabular digits. */
 export function PlateCell({ plate, className }: { plate: string | null | undefined; className?: string }) {
-  return <span className={cn('whitespace-nowrap font-medium tabular-nums text-charcoal', className)}>{plate || '—'}</span>;
+  return <span className={cn('whitespace-nowrap font-medium tabular-nums text-ink', className)}>{plate || '—'}</span>;
 }
 
 /** Job refs and IDs: body font, tabular digits, one line. */

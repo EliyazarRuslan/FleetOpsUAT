@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { warnBlankRequired } from '@/server/formRules/warn';
 import { z } from 'zod';
@@ -56,7 +57,7 @@ const richSchema = z.looseObject({
   company: z.string().optional(),
   callerName: z.string().optional(),
   callerHp: z.string().optional(),
-  location: z.string().optional(),
+  location: plainText(500).optional(),
   breakdownDetails: z.string().optional(),
   actionTaken: z.string().nullish(),
   remarks: z.string().optional(),
@@ -178,10 +179,20 @@ export async function POST(
     // a field is absent or the JSON can't be parsed.
     let rich: z.infer<typeof richSchema> | null = null;
     if (input.notes) {
+      let decoded: unknown;
       try {
-        rich = richSchema.parse(JSON.parse(input.notes));
+        decoded = JSON.parse(input.notes);
       } catch {
-        rich = null;
+        // Legacy clients also sent plain notes. Only malformed JSON keeps
+        // the old case-data fallback; a parsed invalid form must not complete.
+        decoded = null;
+      }
+      if (decoded !== null) {
+        const richParsed = richSchema.safeParse(decoded);
+        if (!richParsed.success) {
+          return NextResponse.json({ success: false, error: richParsed.error.issues[0].message }, { status: 400 });
+        }
+        rich = richParsed.data;
       }
     }
 

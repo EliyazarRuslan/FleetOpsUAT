@@ -45,6 +45,7 @@ export default function EarningsPulse({ pulse }: { pulse: EarningsPulseData }) {
           <p className="text-xs font-medium text-neutral-500">
             Daily net · {dutyDays > 0 ? `${fmtCount(dutyDays, 'roster duty day')} in gold` : 'no roster duty this month'}
           </p>
+
           <Sparkline bars={bars} />
         </div>
       </div>
@@ -74,6 +75,7 @@ function DeltaBadge({ delta }: { delta: PulseDelta | null }) {
     </p>
   );
 }
+
 
 const BAR_W = 6;
 const BAR_GAP = 3;

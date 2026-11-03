@@ -37,4 +37,22 @@ describe('useSearchQuery', () => {
     act(() => vi.advanceTimersByTime(400));
     expect(result.current.query).toBe('snc 1');
   });
+
+  it('reseeds in place when its URL value changes from outside (top-bar search deep link)', () => {
+    const onCommit = vi.fn();
+    const { result, rerender } = renderHook(({ initial }) => useSearchQuery({ initial, onCommit }), { initialProps: { initial: 'SBA1' } });
+    expect(result.current.input).toBe('SBA1');
+    rerender({ initial: 'SBB2' });
+    expect(result.current.input).toBe('SBB2');
+    expect(result.current.query).toBe('SBB2');
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('does not reseed when the URL catches up with what the user typed', () => {
+    const { result, rerender } = renderHook(({ initial }) => useSearchQuery({ initial }), { initialProps: { initial: '' } });
+    act(() => result.current.onChange('acme'));
+    act(() => vi.advanceTimersByTime(300));
+    rerender({ initial: 'acme' });
+    expect(result.current.input).toBe('acme');
+  });
 });

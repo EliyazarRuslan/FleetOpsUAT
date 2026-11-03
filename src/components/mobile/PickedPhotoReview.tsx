@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import Dialog from '@/components/ui/Dialog';
 import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
 import { EVIDENCE_STATUS } from '@/lib/mobile/statusLanguage';

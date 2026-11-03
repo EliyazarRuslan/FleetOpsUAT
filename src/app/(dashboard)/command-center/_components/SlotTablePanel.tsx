@@ -22,6 +22,7 @@ import SlotPanelHeader from './slot-table/SlotPanelHeader';
 import EmptySlotLine from './slot-table/EmptySlotLine';
 import SlotMobileList from './slot-table/SlotMobileList';
 import SlotDesktopTable from './slot-table/SlotDesktopTable';
+import { STANDARD_SLOT_LAYOUT, type SlotTableLayout } from './slot-table/slotColumns';
 
 const NO_GHOSTS: GhostJob[] = [];
 
@@ -62,6 +63,8 @@ interface SlotTablePanelProps {
    *  lane's run order is shared across boards, so it pauses while the list
    *  is partial; the timed slots stay subset-safe. */
   listFiltered?: boolean;
+  /** Saved table views (page-level, shared by every panel); absent = Standard. */
+  layout?: SlotTableLayout;
 }
 
 /** Panel-local UI state: sort, column mode, and the two modals. */
@@ -97,7 +100,7 @@ function usePanelReorder(input: {
  * and the expanded job-detail row. An empty slot collapses to a single line.
  */
 export default function SlotTablePanel(props: SlotTablePanelProps) {
-  const { slot: sm, date, jobs, booked = jobs.length, ghosts = NO_GHOSTS, detail, isLoading, isError, isFetching, refetch, collapsed, onToggleCollapse, expandedId, setExpandedId, addingSlot, setAddingSlot, setCreateModalSlot, setShowCreateModal, needsYouFilter, handleSave, setSendTarget, invalidateDetailing, headerAction, listFiltered = false } = props;
+  const { slot: sm, date, jobs, booked = jobs.length, ghosts = NO_GHOSTS, detail, isLoading, isError, isFetching, refetch, collapsed, onToggleCollapse, expandedId, setExpandedId, addingSlot, setAddingSlot, setCreateModalSlot, setShowCreateModal, needsYouFilter, handleSave, setSendTarget, invalidateDetailing, headerAction, listFiltered = false, layout = STANDARD_SLOT_LAYOUT } = props;
   // Field-level edit grants — null while loading = don't grey (server enforces).
   const editableFields = useEditableFields('detailing');
   const canEdit = (field: string) => editableFields === null || editableFields.has(field);
@@ -132,7 +135,8 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
         collapsed={collapsed}
         onToggleCollapse={onToggleCollapse}
         allColumns={st.allColumns}
-        onToggleColumns={() => st.setAllColumns(!st.allColumns)}
+        // A saved view decides the columns; the toggle is Standard's.
+        onToggleColumns={layout.fixed ? undefined : () => st.setAllColumns(!st.allColumns)}
         headerAction={headerAction}
       />
       <RunOrderA11y api={reorder.api} />
@@ -179,6 +183,7 @@ export default function SlotTablePanel(props: SlotTablePanelProps) {
                 handleSave={handleSave}
                 setSendTarget={setSendTarget}
                 reorder={reorder.api}
+                layout={layout}
               />
             </WideTableScroller>
           )}

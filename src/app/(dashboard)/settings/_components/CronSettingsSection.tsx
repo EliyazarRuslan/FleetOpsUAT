@@ -99,14 +99,14 @@ function CronJobCard({ job }: { job: CronJob }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-semibold text-charcoal">{job.label}</h3>
+            <h3 className="text-base font-semibold text-ink">{job.label}</h3>
             <span className="rounded-sm border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-500" title="Where the active schedule comes from">
               {SOURCE_LABEL[job.source]}
             </span>
           </div>
           <p className="mt-1 text-xs text-neutral-500">{job.description}</p>
         </div>
-        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-charcoal">
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-ink">
           <input
             type="checkbox"
             checked={enabled}
@@ -144,7 +144,7 @@ function CronJobCard({ job }: { job: CronJob }) {
         <div className="text-xs text-neutral-500">
           <span className="font-semibold text-neutral-500">Next run</span>{' '}
           {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- computed from the client clock; element suppresses hydration warning */}
-          <span className="font-medium text-charcoal" suppressHydrationWarning>{nextRunText(nextRun, enabled)}</span>
+          <span className="font-medium text-ink" suppressHydrationWarning>{nextRunText(nextRun, enabled)}</span>
           {dirty && <span className="ml-1 text-neutral-400">(after save)</span>}
           {job.updatedAt && (
             <span className="ml-3 text-neutral-400">

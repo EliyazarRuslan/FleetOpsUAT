@@ -28,6 +28,7 @@ interface RecoveryCasesTableProps {
 /** Lists whose rows move when a source job in the drawer is edited. */
 const INVALIDATE_KEYS: QueryKey[] = [['breakdowns'], ['detailing']];
 
+
 /**
  * Open recovery cases as one flat jobs table — no slot grouping. A row opens
  * the case detail in a right-side drawer (outside the horizontal scroller, so
@@ -114,3 +115,4 @@ export default function RecoveryCasesTable({ cases, layout, onCloseCase, closing
     </>
   );
 }
+

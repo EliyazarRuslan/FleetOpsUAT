@@ -1,8 +1,10 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { toUtcDateDayFirst } from '@/lib/format/sheetDate';
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { insertMobileBreakdownClaim } from '@/server/recoveries/breakdownClaim';
@@ -40,7 +42,7 @@ const reportSchema = z.object({
 
   // Incident
   // Configurable in Settings → Required Fields — the phone enforces, the server accepts blank.
-  location: z.string().max(500).optional().default(''),
+  location: plainText(500).optional().default(''),
   breakdownDetails: z.string().max(2000).optional().default(''),
   actionTaken: z.string().max(2000).optional(),
   remarks: z.string().max(2000).optional().default(''),
@@ -75,11 +77,13 @@ const reportSchema = z.object({
 
 type ReportInput = z.infer<typeof reportSchema>;
 
+/**
+ * A filed calendar date → UTC midnight for the Prisma `@db.Date` columns.
+ * Day-first ("03/04/2026" is 3 April) and never shifted by the server zone;
+ * undefined for anything that isn't a real date.
+ */
 function parseOptionalDate(raw: string | undefined): Date | undefined {
-  if (!raw) return undefined;
-  const d = new Date(raw);
-  if (isNaN(d.getTime())) return undefined;
-  return d;
+  return toUtcDateDayFirst(raw) ?? undefined;
 }
 
 

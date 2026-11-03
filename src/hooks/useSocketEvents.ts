@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
 import { toast } from '@/components/ui/Toast';
 import { markFresh } from '@/hooks/useFreshJobs';
+import { setSocketStatus } from '@/hooks/useSocketStatus';
 import { MY_APPROVALS_KEY } from '@/app/(dashboard)/my-approvals/_lib/query-keys';
 import { readyReturnToast } from '@/lib/vendorPortal/readyReturnToast';
 
@@ -95,6 +96,18 @@ export function useSocketEvents() {
 
   useEffect(() => {
     const s = getSocket();
+    const onConnect = () => setSocketStatus('connected');
+    const onDrop = (reason?: unknown) => {
+      setSocketStatus(navigator.onLine === false ? 'offline' : 'reconnecting');
+      // The server closed the socket on purpose; socket.io will not retry by itself.
+      if (reason === 'io server disconnect') s.connect();
+    };
+    const onOffline = () => setSocketStatus('offline');
+    s.on('connect', onConnect);
+    s.on('disconnect', onDrop);
+    s.on('connect_error', onDrop);
+    window.addEventListener('offline', onOffline);
+    setSocketStatus(s.connected ? 'connected' : 'reconnecting');
 
     s.on('breakdown:new', (payload: { id?: string }) => {
       invalidateDashboard(queryClient);
@@ -217,6 +230,10 @@ export function useSocketEvents() {
     });
 
     return () => {
+      s.off('connect', onConnect);
+      s.off('disconnect', onDrop);
+      s.off('connect_error', onDrop);
+      window.removeEventListener('offline', onOffline);
       s.off('breakdown:new');
       s.off('breakdown:updated');
       s.off('status:changed');

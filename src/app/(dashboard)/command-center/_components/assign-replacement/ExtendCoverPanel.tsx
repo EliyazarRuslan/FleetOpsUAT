@@ -35,20 +35,20 @@ export default function ExtendCoverPanel({
   const plate = candidate.vehicle ?? '';
   return (
     <div className="space-y-3 px-5 py-4">
-      <p className="text-sm font-semibold text-charcoal">{plate} currently covers {roots}.</p>
+      <p className="text-sm font-semibold text-ink">{plate} currently covers {roots}.</p>
       <fieldset className="space-y-2">
         <legend className="sr-only">How should {plate} be assigned?</legend>
-        <label className="flex items-start gap-2 text-xs text-charcoal">
+        <label className="flex items-start gap-2 text-xs text-ink">
           <input type="radio" name="cover-mode" value="extend" checked={coverMode === 'extend'} onChange={() => onCoverMode('extend')} className="mt-0.5" />
           <span><span className="font-semibold">Also cover {target}</span> — keeps covering {roots}.</span>
         </label>
-        <label className="flex items-start gap-2 text-xs text-charcoal">
+        <label className="flex items-start gap-2 text-xs text-ink">
           <input type="radio" name="cover-mode" value="swap" checked={coverMode === 'swap'} onChange={() => onCoverMode('swap')} className="mt-0.5" />
           <span><span className="font-semibold">Move to {target}</span> — releases {roots}.</span>
         </label>
       </fieldset>
       {coverMode === 'swap' && (
-        <div className="flex items-center gap-1.5 text-xs text-amber-800">
+        <div className="flex items-center gap-1.5 text-xs text-[var(--status-warning-fg)]">
           <span>{roots} goes to</span>
           <Select
             aria-label={`${roots} goes to`}

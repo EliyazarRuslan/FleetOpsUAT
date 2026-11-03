@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
@@ -282,10 +283,10 @@ const createSchema = z.object({
   company: z.string().trim().max(200, 'Company too long').optional(),
   customerName: z.string().trim().max(200, 'Customer name too long').optional(),
   customerPhone: z.string().trim().max(255, 'Customer phone too long').optional(),
-  location: z.string().trim().max(500, 'Location too long').optional(),
+  location: plainText(500).trim().optional(),
   workshop: z.string().trim().max(255, 'Workshop too long').optional(),
   scope: z.string().trim().min(2, 'Job scope is required').max(500, 'Job scope too long'),
-  jobPic: z.string().trim().max(100, 'Job PIC too long').optional(),
+  jobPic: plainText(100).trim().optional(),
   replacementDecision: z.enum(['NEEDED', 'NONE']),
   remarks: z.string().trim().max(1000, 'Remarks too long').optional(),
   assignToMobileUserId: z.string().trim().max(100, 'Invalid assignee').optional(),

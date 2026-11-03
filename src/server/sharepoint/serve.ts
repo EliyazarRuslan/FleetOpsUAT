@@ -106,6 +106,7 @@ export function responseHeadersFor(
 ): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': contentType,
+    'X-Content-Type-Options': 'nosniff',
     'Content-Length': String(bufferLength),
     'Cache-Control': 'private, max-age=86400',
   };

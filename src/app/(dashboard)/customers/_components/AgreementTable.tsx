@@ -27,17 +27,17 @@ const COLUMNS = [
 function AgreementRow({ group, expanded, onToggle }: { group: AgreementGroup; expanded: boolean; onToggle: () => void }) {
   const a = group.terms;
   return (
-    <tr className={cn('cursor-pointer transition-colors', expanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30')} {...rowClickProps(onToggle)}>
+    <tr className={cn('cursor-pointer transition-colors', expanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30')} {...rowClickProps(onToggle)}>
       <td className={TD}>
         <RowExpandButton expanded={expanded} onToggle={onToggle} label={`agreement ${group.agreement}`}>
-          <span className="whitespace-nowrap font-semibold tabular-nums text-charcoal">{group.agreement}</span>
+          <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{group.agreement}</span>
         </RowExpandButton>
       </td>
       <td className={cn(TD, 'text-neutral-700')}><RegNosCell raw={agreementPlates(group) || null} /></td>
       <td className={cn(TD, WIDE_COL, 'whitespace-nowrap tabular-nums text-neutral-600')}>{dateOrDash(a.startDate)}</td>
       <td className={cn(TD, 'text-neutral-600')}><ContractEnd date={a.endDate} /></td>
       <td className={cn(TD, WIDE_COL, 'whitespace-nowrap text-neutral-600')}>{a.billCycle || '—'}</td>
-      <td className={cn(TD, WIDE_COL, 'whitespace-nowrap text-right tabular-nums text-charcoal')}>{fmtMoney(a.rentalAmount)}</td>
+      <td className={cn(TD, WIDE_COL, 'whitespace-nowrap text-right tabular-nums text-ink')}>{fmtMoney(a.rentalAmount)}</td>
     </tr>
   );
 }

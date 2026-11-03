@@ -224,7 +224,7 @@ function RowStateBadge({ item, liveClaim }: { item: QueuedItem; liveClaim: boole
 /** The plain-language next step for this item. */
 function recoveryHint(item: QueuedItem, online: boolean, liveClaim: boolean): string {
   if (item.kind === 'mobile-photo') return photoRecoveryHint(photoEvidenceState(item, liveClaim), item.lastStatus, online);
-  return workRecoveryHint(queuedWorkState(item.failed, liveClaim), item.kind, item.lastStatus, online);
+  return workRecoveryHint(queuedWorkState(item.failed, liveClaim), item.kind, item.lastStatus, online, Boolean(item.needsAttention));
 }
 
 /** Recovery step, what went wrong last time, and the dead-end hint. */

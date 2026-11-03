@@ -30,7 +30,7 @@ function Totals({ lines }: { lines: readonly DraftLine[] }) {
     <dl className="ml-auto w-full max-w-56 space-y-1 text-sm">
       <div className="flex justify-between text-neutral-600"><dt>Subtotal</dt><dd className="tabular-nums">{fmtMoney(t.subtotal)}</dd></div>
       <div className="flex justify-between text-neutral-600"><dt>GST (9%)</dt><dd className="tabular-nums">{fmtMoney(t.gst)}</dd></div>
-      <div className="flex justify-between border-t border-[var(--color-warm-border)] pt-1 font-semibold text-charcoal"><dt>Total</dt><dd className="tabular-nums">{fmtMoney(t.total)}</dd></div>
+      <div className="flex justify-between border-t border-[var(--color-warm-border)] pt-1 font-semibold text-ink"><dt>Total</dt><dd className="tabular-nums">{fmtMoney(t.total)}</dd></div>
     </dl>
   );
 }
@@ -142,7 +142,7 @@ export default function CreateQuotationModal({ open, onClose, onCreated }: { ope
         </section>
 
         <Textarea id={`${formId}-notes`} label="Notes" rows={2} value={header.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Optional" />
-        {formError && <p role="alert" className="text-xs text-[var(--color-danger)]">{formError}</p>}
+        {formError && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{formError}</p>}
       </form>
     </Modal>
   );

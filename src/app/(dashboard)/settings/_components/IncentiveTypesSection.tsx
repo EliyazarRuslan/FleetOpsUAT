@@ -36,7 +36,7 @@ export default function IncentiveTypesSection() {
   return (
     <div className="card space-y-6 p-5">
       <div>
-        <h3 className="font-semibold text-charcoal">Incentive Types</h3>
+        <h3 className="font-semibold text-ink">Incentive Types</h3>
         <p className="text-xs text-neutral-500">
           Options offered in each incentive table&apos;s type dropdown on the Incentives record
           sheet. Inactive types stay on saved months but stop being offered.
@@ -46,7 +46,7 @@ export default function IncentiveTypesSection() {
       {query.isLoading ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : query.isError ? (
-        <p className="text-sm text-[var(--color-danger)]">
+        <p className="text-sm text-[var(--status-danger-fg)]">
           {query.error instanceof Error ? query.error.message : 'Failed to load'}
         </p>
       ) : (

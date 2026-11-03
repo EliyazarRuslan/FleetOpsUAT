@@ -15,7 +15,7 @@ export default function VendorUserRow({ user, busy, onAction }: VendorUserRowPro
   const status = vendorUserStatus(user);
   return (
     <tr className="hover:bg-neutral-50/50">
-      <td className="px-4 py-2.5 font-medium text-charcoal">{user.displayName}</td>
+      <td className="px-4 py-2.5 font-medium text-ink">{user.displayName}</td>
       <td className="px-4 py-2.5 text-neutral-600">{user.username}</td>
       <td className="px-4 py-2.5 text-neutral-600 tabular-nums">{user.lastLoginAt ? fmtSgDateTime(user.lastLoginAt) : 'Never'}</td>
       <td className="px-4 py-2.5">

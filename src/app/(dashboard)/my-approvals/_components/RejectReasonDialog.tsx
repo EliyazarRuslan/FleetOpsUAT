@@ -55,7 +55,7 @@ export default function RejectReasonDialog({
       <form id={formId} onSubmit={onSubmit}>
         <p className="mb-3 text-sm text-neutral-600">
           This will be returned to{' '}
-          <span className="font-medium text-charcoal">
+          <span className="font-medium text-ink">
             {requester === UNKNOWN_REQUESTER ? 'the requester' : requester}
           </span>
           .

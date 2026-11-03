@@ -93,13 +93,13 @@ export default function WorkshopSummary() {
                 {readySoon.map((j) => (
                   <li key={j.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                     <span className="min-w-0 truncate">
-                      <span className="whitespace-nowrap font-semibold tabular-nums text-charcoal">{j.vehicleNumber}</span>
+                      <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{j.vehicleNumber}</span>
                       <span className="ml-2 text-xs text-neutral-500" title={j.workshopName}>{j.workshopName}</span>
                     </span>
                     {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- overdue check against the current time on a server-provided ISO string */}
                     <span
                       suppressHydrationWarning
-                      className={`shrink-0 whitespace-nowrap text-xs font-medium tabular-nums ${isOverdue(j.estimatedReadyAt) ? 'text-[var(--color-danger)]' : 'text-neutral-600'}`}
+                      className={`shrink-0 whitespace-nowrap text-xs font-medium tabular-nums ${isOverdue(j.estimatedReadyAt) ? 'text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}
                     >
                       {fmtDate(j.estimatedReadyAt)}
                       {isOverdue(j.estimatedReadyAt) && ' · overdue'}
@@ -116,7 +116,7 @@ export default function WorkshopSummary() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="section-title">Busiest workshop groups</h3>
                 {workshops.length > 5 && (
-                  <button type="button" aria-expanded={showAll} aria-controls="workshop-load-list" onClick={() => setShowAll(!showAll)} className="interactive min-h-9 rounded-md px-2 text-xs font-semibold text-charcoal underline underline-offset-4">
+                  <button type="button" aria-expanded={showAll} aria-controls="workshop-load-list" onClick={() => setShowAll(!showAll)} className="interactive min-h-9 rounded-md px-2 text-xs font-semibold text-ink underline underline-offset-4">
                     {showAll ? 'Show busiest five' : `View all ${workshops.length} workshop groups`}
                   </button>
                 )}
@@ -127,10 +127,10 @@ export default function WorkshopSummary() {
                     key={w.workshopName}
                     className="flex items-center gap-2 py-2 text-xs text-neutral-600"
                   >
-                    <span className="min-w-0 flex-1 truncate font-semibold text-charcoal" title={w.workshopName}>{w.workshopName}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold text-ink" title={w.workshopName}>{w.workshopName}</span>
                     <span className="shrink-0 tabular-nums">{w.active} active</span>
                     <span aria-hidden>·</span>
-                    <span className={`shrink-0 tabular-nums ${w.avgDays >= 7 ? 'text-[var(--color-danger)] font-medium' : w.avgDays >= 3 ? 'text-[var(--color-warning)]' : ''}`}>
+                    <span className={`shrink-0 tabular-nums ${w.avgDays >= 7 ? 'text-[var(--status-danger-fg)] font-medium' : w.avgDays >= 3 ? 'text-[var(--status-warning-fg)]' : ''}`}>
                       {w.avgDays}d avg
                     </span>
                   </li>

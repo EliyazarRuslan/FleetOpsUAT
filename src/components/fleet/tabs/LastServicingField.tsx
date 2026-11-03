@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
-import { fmtDate } from '@/lib/format/date';
+import { MissingValue } from '@/components/ui/record/RecordField';
+import { FLEET_MISSING_TOKENS, fmtDisplayDate, fmtDisplayDateTime, isMissing } from '@/lib/display';
 import CorrectServicingDialog from './CorrectServicingDialog';
 import { s } from './fleetListing.helpers';
 import type { FleetVehicle } from './fleetListingTypes';
@@ -20,14 +21,18 @@ export default function LastServicingField({ v }: { v: FleetVehicle }) {
   const [open, setOpen] = useState(false);
   const date = s(v.lastServicingDate);
   const km = s(v.lastServicingMileage);
-  const value = date ? `${date} (${km} km)` : km ? `${km} km` : '';
+  // A confirmed spreadsheet "#N/A" is missing, never part of the figure.
+  const dateText = isMissing(date, FLEET_MISSING_TOKENS) ? '' : fmtDisplayDate(date, '');
+  const kmText = isMissing(km, FLEET_MISSING_TOKENS) ? '' : `${km} km`;
+  const value = dateText && kmText ? `${dateText} (${kmText})` : dateText || kmText;
   const manual = s(v.lastServicingSource) === 'MANUAL';
   const canCorrect = canDo('correct-servicing');
 
   return (
+    // dt/dd pair: sits in a RecordFieldGrid beside the other servicing facts.
     <div className="min-w-0">
-      <div className="flex items-center justify-between gap-2">
-        <span className="label-th text-neutral-400">Last SVC</span>
+      <dt className="flex items-center justify-between gap-2">
+        <span className="label-th">Last SVC</span>
         {canCorrect && (
           <button
             type="button"
@@ -38,15 +43,17 @@ export default function LastServicingField({ v }: { v: FleetVehicle }) {
             Edit
           </button>
         )}
-      </div>
-      <div className="mt-0.5 min-h-8 w-full rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600 whitespace-pre-wrap break-words">{value || '—'}</div>
+      </dt>
+      <dd className="min-w-0">
+      <div className="mt-0.5 min-h-8 w-full rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600 whitespace-pre-wrap break-words">{value || <MissingValue source={date || km || undefined} />}</div>
       {manual && (
         <p className="mt-1 text-xs leading-snug text-neutral-500" data-testid="last-servicing-provenance">
           Corrected by {s(v.lastServicingEditedBy) ? name(s(v.lastServicingEditedBy)) : 'unknown'}
-          {v.lastServicingEditedAt ? ` · ${fmtDate(s(v.lastServicingEditedAt))}` : ''}
+          {v.lastServicingEditedAt ? ` · ${fmtDisplayDateTime(s(v.lastServicingEditedAt))}` : ''}
           {s(v.lastServicingEditReason) ? ` · “${s(v.lastServicingEditReason)}”` : ''}
         </p>
       )}
+      </dd>
       {open && (
         <CorrectServicingDialog
           key={v.id}

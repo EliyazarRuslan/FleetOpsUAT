@@ -56,7 +56,7 @@ export function DeductButton({ line, canEdit, onDeduct }: { line: LedgerLine; ca
       type="button"
       onClick={() => onDeduct(line)}
       aria-label={`Deduct from ${lineLabel(line)}`}
-      className="interactive rounded-sm px-1.5 py-px text-xs font-semibold text-[var(--color-danger)] hover:bg-red-50"
+      className="interactive rounded-sm px-1.5 py-px text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
     >
       Deduct
     </button>
@@ -72,7 +72,7 @@ export function LineAmount({ line }: { line: LedgerLine }) {
   return (
     <span className="inline-flex flex-col items-end leading-tight">
       <span className="text-xs text-neutral-400 line-through tabular-nums">{fmtMoney(line.amount)}</span>
-      <span className="font-semibold text-charcoal tabular-nums">{fmtMoney(remaining)}</span>
+      <span className="font-semibold text-ink tabular-nums">{fmtMoney(remaining)}</span>
     </span>
   );
 }
@@ -100,7 +100,7 @@ export function AmendedChip({ line }: { line: JobLine }) {
 
 export function JobLineRow({ line, canEdit, onDeduct }: { line: JobLine; canEdit: boolean; onDeduct: (line: LedgerLine) => void }) {
   return (
-    <tr className={line.failure ? 'bg-red-50/30' : undefined}>
+    <tr className={line.failure ? 'bg-[var(--status-danger-bg)]/30' : undefined}>
       <td className={`${TD} tabular-nums text-xs`}>
         <span className="whitespace-nowrap"><JobRefLabel line={line} /></span>
         <AmendedChip line={line} />
@@ -138,7 +138,7 @@ export function IncentiveLineRow({ line, canEdit, onDeduct }: { line: Exclude<Le
       </td>
       <td className={TD}><span className={TYPE_IN_COLUMN}><CategoryTag category={line.category} /></span></td>
       <td className={TD} colSpan={7}>
-        <span className="font-medium text-charcoal">{lineLabel(line)}</span>
+        <span className="font-medium text-ink">{lineLabel(line)}</span>
         {line.evidence.note && <span className="ml-2 text-xs text-neutral-500">{line.evidence.note}</span>}
         {line.evidence.jobRefs.map((ref) => (
           <span key={ref} className="ml-1 rounded-sm bg-neutral-100 px-1.5 py-px tabular-nums text-xs text-neutral-500">{ref}</span>
@@ -154,23 +154,23 @@ export function IncentiveLineRow({ line, canEdit, onDeduct }: { line: Exclude<Le
 export function DeductionRow({ deduction, canEdit, onDelete }: { deduction: LedgerDeduction; canEdit: boolean; onDelete: (d: LedgerDeduction) => void }) {
   return (
     <tr className="text-xs">
-      <td className="border-t border-dashed border-red-100 bg-red-50/40 px-2 py-1 pl-6 text-[var(--color-danger)]" colSpan={RECEIPT_COLUMNS - 2}>
+      <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1 pl-6 text-[var(--status-danger-fg)]" colSpan={RECEIPT_COLUMNS - 2}>
         <span className="mr-2 font-semibold tabular-nums">−${fmtMoney(deduction.amount)}</span>
-        <span className="rounded-sm border border-red-200 bg-white px-2 py-px text-xs font-semibold text-[var(--color-danger)]">{deduction.remarks}</span>
+        <span className="rounded-sm border border-[var(--status-danger-border)] bg-surface-raised px-2 py-px text-xs font-semibold text-[var(--status-danger-fg)]">{deduction.remarks}</span>
         <span className="ml-2 text-neutral-500">
           {deduction.byName ? `by ${deduction.byName}` : ''}{deduction.at ? ` · ${fmtDate(deduction.at)}` : ''}
         </span>
       </td>
-      <td className="border-t border-dashed border-red-100 bg-red-50/40 px-2 py-1 text-right font-semibold text-[var(--color-danger)] tabular-nums">
+      <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1 text-right font-semibold text-[var(--status-danger-fg)] tabular-nums">
         −{fmtMoney(deduction.amount)}
       </td>
-      <td className="border-t border-dashed border-red-100 bg-red-50/40 px-2 py-1 text-right">
+      <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1 text-right">
         {canEdit && (
           <button
             type="button"
             onClick={() => onDelete(deduction)}
             aria-label={`Remove deduction of $${fmtMoney(deduction.amount)}`}
-            className="interactive rounded-sm p-0.5 text-neutral-400 hover:bg-red-100 hover:text-[var(--color-danger)]"
+            className="interactive rounded-sm p-0.5 text-neutral-400 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -186,12 +186,12 @@ export function DeductionRow({ deduction, canEdit, onDelete }: { deduction: Ledg
 export function LegacyDayDeductionRow({ deduction }: { deduction: LedgerDeduction }) {
   return (
     <tr className="text-xs">
-      <td className={`${TD} text-[var(--color-danger)]`} colSpan={RECEIPT_COLUMNS - 2}>
+      <td className={`${TD} text-[var(--status-danger-fg)]`} colSpan={RECEIPT_COLUMNS - 2}>
         <StatusBadge tone="warning" size="sm" className="mr-2">Legacy</StatusBadge>
         Whole-day deduction{deduction.remarks ? ` — ${deduction.remarks}` : ''}
         <span className="ml-2 text-neutral-500">Migrate: deduct the specific line above, then clear the legacy field below.</span>
       </td>
-      <td className={`${TD} text-right font-semibold text-[var(--color-danger)] tabular-nums`}>−{fmtMoney(deduction.amount)}</td>
+      <td className={`${TD} text-right font-semibold text-[var(--status-danger-fg)] tabular-nums`}>−{fmtMoney(deduction.amount)}</td>
       <td className={TD} />
     </tr>
   );

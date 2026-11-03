@@ -60,7 +60,7 @@ export default function CostLineForm({ line, saving, serverError, onSubmit, onCl
           primaryLabel={line ? 'Save changes' : 'Add line'}
           form={formId}
           loading={saving}
-          hint={alert ? <p role="alert" className="text-xs text-[var(--color-danger)]">{alert}</p> : undefined}
+          hint={alert ? <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{alert}</p> : undefined}
         />
       )}
     >

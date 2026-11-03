@@ -160,7 +160,7 @@ export default function SendToRunnerModal({
           loading={submitting}
           disabled={!canSubmit}
           primaryTitle={canSubmit ? undefined : `Pick a ${crewLabel} first`}
-          hint={error ? <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p> : undefined}
+          hint={error ? <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{error}</p> : undefined}
         />
       }
     >

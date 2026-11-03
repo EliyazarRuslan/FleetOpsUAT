@@ -58,27 +58,27 @@ export default function UploadDropzone({
       onDrop={previewing ? undefined : onDrop}
       className={cn(
         'card flex flex-col items-center justify-center gap-3 px-6 py-12 text-center transition-colors border-2 border-dashed',
-        dragging ? 'border-[var(--color-primary)] bg-[#FDF3E1]' : 'border-neutral-300 bg-neutral-50',
+        dragging ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)]' : 'border-neutral-300 bg-neutral-50',
       )}
     >
       <div className="flex size-12 items-center justify-center rounded-xl bg-neutral-100">
         {previewing ? (
           <Spinner size="md" />
         ) : (
-          <svg className="size-6 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+          <svg className="size-6 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M7.5 8.25L12 3.75m0 0l4.5 4.5M12 3.75v12.75" />
           </svg>
         )}
       </div>
       {previewing ? (
         <div>
-          <p className="text-sm font-semibold text-charcoal">Reading {fileName ?? 'workbook'}…</p>
+          <p className="text-sm font-semibold text-ink">Reading {fileName ?? 'workbook'}…</p>
           <p className="text-xs text-neutral-500 mt-0.5">{previewingSubtitle}</p>
         </div>
       ) : (
         <>
           <div>
-            <p className="text-sm font-semibold text-charcoal">Drag &amp; drop your spreadsheet here</p>
+            <p className="text-sm font-semibold text-ink">Drag &amp; drop your spreadsheet here</p>
             <p className="text-xs text-neutral-500 mt-0.5">{idleSubtitle}</p>
           </div>
           <Button type="button" variant="primary" size="sm" onClick={() => inputRef.current?.click()}>

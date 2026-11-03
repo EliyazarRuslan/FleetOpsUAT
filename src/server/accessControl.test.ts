@@ -27,7 +27,7 @@ import { AuthError } from '@/lib/auth';
 import { POLICY_ROLE, POLICY_MODULE, POLICY_V2_FIELD } from '@/lib/accessCatalog';
 import { clearFieldPermissionCache } from './fieldPermissions';
 import {
-  canPerformAction, requireModuleView, requireModuleCreate, requireModuleAction,
+  canPerformAction, canViewModuleFor, requireModuleView, requireModuleCreate, requireModuleAction,
 } from './accessControl';
 
 type PermRow = { role: string; module: string; field_name: string; can_edit: boolean };
@@ -276,5 +276,36 @@ describe('multi-role union', () => {
     ]);
     expect(await canPerformAction(['cce', 'finance'], 'customer-bills', 'mark-paid')).toBe(true);
     expect(await canPerformAction(['cce'], 'customer-bills', 'mark-paid')).toBe(false);
+  });
+});
+
+describe('canViewModuleFor (non-throwing twin of requireModuleView)', () => {
+  const user = (...roles: Role[]): AuthUser => ({ userId: 1, email: 'u@gbcr.test', role: roles[0], roles, branchId: null });
+
+  it('super_admin bypasses without reading permissions', async () => {
+    expect(await canViewModuleFor(user('super_admin'), 'customers')).toBe(true);
+    expect(queryMock).not.toHaveBeenCalled();
+  });
+
+  it('legacy: default-allow, legacyRoles gate, explicit deny wins', async () => {
+    setRows([{ role: 'cce', module: 'customers', field_name: '__module__', can_edit: false }]);
+    expect(await canViewModuleFor(user('driver'), 'customers')).toBe(true);
+    expect(await canViewModuleFor(user('driver'), 'vehicle-history', { legacyRoles: ['cce'] })).toBe(false);
+    expect(await canViewModuleFor(user('cce'), 'vehicle-history', { legacyRoles: ['cce'] })).toBe(true);
+    expect(await canViewModuleFor(user('cce'), 'customers')).toBe(false);
+  });
+
+  it('v2: deny-by-default, union across roles', async () => {
+    setRows([V2_MARKER, { role: 'finance', module: 'detailing', field_name: '__module__', can_edit: true }]);
+    expect(await canViewModuleFor(user('cce'), 'detailing', { legacyRoles: ['cce'] })).toBe(false);
+    expect(await canViewModuleFor(user('cce', 'finance'), 'detailing')).toBe(true);
+  });
+
+  it('agrees with requireModuleView for the same inputs', async () => {
+    setRows([]);
+    asUser('driver');
+    const allowed = await canViewModuleFor(user('driver'), 'detailing', { legacyRoles: ['cce'] });
+    expect(allowed).toBe(false);
+    await expect403(requireModuleView(request, 'detailing', { legacyRoles: ['cce'] }));
   });
 });

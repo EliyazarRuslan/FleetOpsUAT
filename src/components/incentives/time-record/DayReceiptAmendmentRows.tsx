@@ -19,7 +19,7 @@ function AmendmentRow({ amendment: a }: { amendment: LineAmendment }) {
     <tr>
       <td className={SUB} colSpan={RECEIPT_COLUMNS}>
         <span aria-hidden className="mr-1 text-[var(--color-primary-dark)]">↳</span>
-        <span className="font-semibold text-charcoal">amended {a.fromDetails} → {a.toDetails}</span>
+        <span className="font-semibold text-ink">amended {a.fromDetails} → {a.toDetails}</span>
         {a.by && <span className="text-neutral-600"> · {a.by}</span>}
         <span className="text-neutral-500"> · {fmtSgTime(a.at)}</span>
         {a.via && <span className="ml-1 rounded-sm bg-neutral-100 px-1 py-px text-xs text-neutral-500">{a.via}</span>}
@@ -64,8 +64,8 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
   const sign = delta.detailsDelta > 0 ? '+' : '';
   return (
     <tr className="text-xs">
-      <td className={`${SUB} font-semibold text-charcoal`} colSpan={RECEIPT_COLUMNS - 2}>
-        <span aria-hidden className="mr-1 text-[var(--color-warning)]">↳</span>
+      <td className={`${SUB} font-semibold text-ink`} colSpan={RECEIPT_COLUMNS - 2}>
+        <span aria-hidden className="mr-1 text-[var(--status-warning-fg)]">↳</span>
         <span className="tabular-nums">{`${sign}${delta.detailsDelta} ${plural(Math.abs(delta.detailsDelta), 'detail')} · $${fmtMoney(Math.abs(delta.amountDelta))}`}</span>
         <StatusBadge status={delta.approvalStatus} size="sm" className="ml-2" />
         <span className="ml-2 font-normal italic text-neutral-600">“{delta.reason}”</span>

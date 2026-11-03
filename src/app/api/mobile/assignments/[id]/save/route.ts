@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
@@ -8,6 +9,8 @@ import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } f
 import { recordGeocodedPing } from '@/server/geocode';
 import { getDetailingLock } from '@/server/mobile/completionLock';
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
+import { recoveryMileageError, writeRecoveryMileage } from '@/server/recoveries/recoveryMileage';
+import { MILEAGE_MAX } from '@/lib/mileage';
 
 /**
  * POST /api/mobile/assignments/[id]/save
@@ -43,13 +46,17 @@ const saveSchema = z.object({
   detailNo: optStr(100),
   vehicleNumber: optStr(50),
   vehicleModel: optStr(100),
-  addressOfDetail: optStr(500),
-  jobPic: optStr(100),
+  addressOfDetail: plainText(500).optional(),
+  jobPic: plainText(100).optional(),
   replacementVehicle: optStr(50),
   replacementVehicleModel: optStr(100),
   startTime: optStr(20),
   timeSlot: optStr(20),
   company: optStr(255),
+
+  // Recovery lane only — the SRT keys the odometer into the Vehicle section
+  // (no Start-sheet reading on that lane). Ignored on every other lane.
+  currentMileage: z.number().int().min(1).max(MILEAGE_MAX).optional(),
 
   // Full form snapshot for exact mobile restore (validated as a flat record
   // of primitives; size-capped below).
@@ -155,6 +162,18 @@ export async function POST(
       );
     }
 
+    const recoveryKm = startGate.isRecoveryLane ? parsed.data.currentMileage : undefined;
+    if (recoveryKm != null) {
+      const kmError = await recoveryMileageError(readPool, id, recoveryKm);
+      if (kmError) {
+        return NextResponse.json(
+          // Reading + floor echoed so a queued (offline) replay can tell the CCR both.
+          { success: false, error: kmError.error, code: 'MILEAGE_BELOW_SERVICE', floorKm: kmError.floorKm, currentMileage: recoveryKm },
+          { status: 400 },
+        );
+      }
+    }
+
     const draftJson = parsed.data.draft ? JSON.stringify(parsed.data.draft) : null;
     if (draftJson && draftJson.length > MAX_DRAFT_JSON) {
       return NextResponse.json(
@@ -190,6 +209,10 @@ export async function POST(
         { success: false, error: 'Job not found' },
         { status: 404 },
       );
+    }
+
+    if (recoveryKm != null) {
+      await writeRecoveryMileage(pool, id, recoveryKm, mobileUser.fullName || mobileUser.email);
     }
 
     // Job Time / slot can move a job in or out of Early Job range - same

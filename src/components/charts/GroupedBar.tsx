@@ -2,8 +2,9 @@
 
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is primary chart content; lazy loading would just delay above-the-fold render with a skeleton flash
 import {
-  BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip,
 } from 'recharts';
+import ResponsiveContainer from '@/components/security/CspResponsiveContainer';
 import { CHART_CURSOR, CHART_GRID_STROKE, CHART_MARGIN, CHART_TICK, hasChartData } from './theme';
 import ChartEmpty from './ChartEmpty';
 import ChartLegend from './ChartLegend';

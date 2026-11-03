@@ -92,7 +92,7 @@ export default function WideTableScroller({
         role="group"
         tabIndex={0}
         aria-label={`Scroll ${label} sideways`}
-        className={`${sticky ? 'sticky bottom-0' : 'relative'} z-10 overflow-x-auto overflow-y-hidden rounded-b-[inherit] border-t border-[var(--color-warm-border)] bg-[var(--color-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal/40`}
+        className={`${sticky ? 'sticky bottom-0' : 'relative'} z-10 overflow-x-auto overflow-y-hidden rounded-b-[inherit] border-t border-[var(--color-warm-border)] bg-[var(--color-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40`}
       >
         <div ref={spacerRef} className="h-2.5" />
       </div>

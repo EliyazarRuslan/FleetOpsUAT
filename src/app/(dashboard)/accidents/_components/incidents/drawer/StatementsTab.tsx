@@ -26,7 +26,7 @@ export default function StatementsTab({ detail, caseId, canDo, refresh }: Incide
         <h3 className="section-title">Statements</h3>
         {canCreate && <Button variant="primary" size="sm" loading={write.busy === 'new'} onClick={startNew}>New statement</Button>}
       </div>
-      {write.error && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
+      {write.error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{write.error}</p>}
       {detail.statements.length === 0 ? (
         <EmptyState compact title="No statements yet" description={canCreate ? 'Start one here, or the driver can fill it in on mobile.' : 'The driver can fill one in on mobile.'} />
       ) : (

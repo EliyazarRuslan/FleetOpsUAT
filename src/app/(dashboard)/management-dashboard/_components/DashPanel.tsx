@@ -34,7 +34,7 @@ export default function DashPanel({ title, hint, titleId, actions, className = '
 /** Quiet title above a chart, with an optional trailing note. */
 export function PanelCaption({ id, title, note }: { id?: string; title: string; note?: string }) {
   return (
-    <p id={id} className="text-sm font-semibold text-charcoal">
+    <p id={id} className="text-sm font-semibold text-ink">
       {title}
       {note && <span className="ml-1 font-normal text-neutral-500"> · {note}</span>}
     </p>

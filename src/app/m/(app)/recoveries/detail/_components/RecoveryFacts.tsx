@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import StatusBadge from '@/components/ui/StatusBadge';
 import SummaryCard, { type SummaryFact } from '@/components/mobile/kit/SummaryCard';
 import { formatDateTime } from '@/lib/mobile/format';
@@ -57,7 +57,6 @@ function PhotosRow({ photos }: { photos: RecoveryDetailDto['photos'] }) {
           <div
             key={photo.id}
             className="relative size-18 shrink-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100"
-            style={{ width: 72, height: 72 }}
           >
             <Image
               src={photo.url}

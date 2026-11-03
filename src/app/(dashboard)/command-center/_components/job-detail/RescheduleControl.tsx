@@ -45,7 +45,7 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         aria-label="Move to another date"
         value={draftDate}
         onChange={(e) => setDraftDate(e.target.value)}
-        className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded w-28"
+        className="h-6 border-none bg-transparent text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 rounded w-28"
         title="Pick a date, then press Reschedule"
       />
       <Select
@@ -60,7 +60,7 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         type="button"
         onClick={applyReschedule}
         disabled={!rescheduleDirty}
-        className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-charcoal px-2 text-xs font-semibold text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-inverse px-2 text-xs font-semibold text-on-inverse hover:bg-inverse-hover disabled:cursor-not-allowed disabled:opacity-40"
         title={rescheduleDirty ? 'Move this job to the picked date and slot' : 'Pick a different date or slot first'}
         aria-label={`Reschedule job ${vehicleNumber || ''} to the picked date and slot`}
       >

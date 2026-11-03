@@ -1,3 +1,5 @@
+
+import { CspButton, CspDiv, CspH1, CspP, CspSpan } from '@/components/security/Csp';
 /**
  * VariantA — Editorial direction (mobile mockup)
  *
@@ -93,12 +95,12 @@ function PlusGlyph() {
 // ─────────────────────────────────────────────────────────────
 function Eyebrow({ section }: { section: string }) {
   return (
-    <p
+    <CspP
       className="font-mono text-[9px] uppercase"
       style={{ color: C.inkSoft, letterSpacing: '0.22em' }}
     >
       FLEETOPS&nbsp;&nbsp;/&nbsp;&nbsp;{section}
-    </p>
+    </CspP>
   );
 }
 
@@ -114,7 +116,7 @@ function FilterChips({
       {options.map((opt) => {
         const isActive = opt === active;
         return (
-          <span
+          <CspSpan
             key={opt}
             className="text-[10px] font-semibold uppercase"
             style={{
@@ -125,7 +127,7 @@ function FilterChips({
             }}
           >
             {opt}
-          </span>
+          </CspSpan>
         );
       })}
     </div>
@@ -135,13 +137,10 @@ function FilterChips({
 function StickyFab({ label }: { label: string }) {
   return (
     <div
-      className="absolute bottom-0 left-0 right-0 flex items-center justify-end px-6 pb-6 pt-3"
-      style={{
-        background:
-          'linear-gradient(to top, rgba(250,248,244,1) 60%, rgba(250,248,244,0) 100%)',
-      }}
+      className="absolute bottom-0 left-0 right-0 flex items-center justify-end px-6 pb-6 pt-3 csp-static-26fbe07cc000"
+
     >
-      <button
+      <CspButton
         type="button"
         className="flex items-center gap-2 px-5 py-3 text-[11px] font-bold uppercase"
         style={{
@@ -153,7 +152,7 @@ function StickyFab({ label }: { label: string }) {
       >
         <PlusGlyph />
         {label}
-      </button>
+      </CspButton>
     </div>
   );
 }
@@ -166,45 +165,45 @@ function RecoveriesScreen() {
     <>
       <header className="px-6 pt-10 pb-4">
         <Eyebrow section="RECOVERIES" />
-        <h1
+        <CspH1
           className="font-serif text-[34px] font-normal leading-[1.05] tracking-tight"
           style={{ color: C.ink, marginTop: 14 }}
         >
           Active
           <br />
           Recoveries
-        </h1>
-        <p className="mt-3 font-mono text-[10px]" style={{ color: C.inkSoft, letterSpacing: '0.08em' }}>
+        </CspH1>
+        <CspP className="mt-3 font-mono text-[10px]" style={{ color: C.inkSoft, letterSpacing: '0.08em' }}>
           Wed · 26 May 2026 · 6 open
-        </p>
+        </CspP>
       </header>
 
       <FilterChips options={['URGENT', 'OPEN', 'RESOLVED']} active="URGENT" />
 
       <div className="px-6">
-        <div style={{ borderTop: `1px solid ${C.divider}` }} />
+        <CspDiv style={{ borderTop: `1px solid ${C.divider}` }} />
         {RECOVERIES.map((r) => (
-          <div
+          <CspDiv
             key={r.plate + r.time}
             className="flex items-center justify-between py-4"
             style={{ borderBottom: `1px solid ${C.divider}` }}
           >
             <div className="flex-1 min-w-0">
-              <p
+              <CspP
                 className="font-mono text-[10px]"
                 style={{ color: C.inkSoft, letterSpacing: '0.1em' }}
               >
                 {r.time}
-              </p>
-              <p className="mt-1 text-[13px] font-semibold" style={{ color: C.ink, letterSpacing: '0.04em' }}>
+              </CspP>
+              <CspP className="mt-1 text-[13px] font-semibold" style={{ color: C.ink, letterSpacing: '0.04em' }}>
                 {r.plate}
-              </p>
-              <p className="mt-0.5 font-serif text-[15px] leading-tight" style={{ color: C.ink }}>
+              </CspP>
+              <CspP className="mt-0.5 font-serif text-[15px] leading-tight" style={{ color: C.ink }}>
                 {r.customer}
-              </p>
+              </CspP>
               <div className="mt-1.5 flex items-center gap-2">
                 {r.urgent ? (
-                  <span
+                  <CspSpan
                     className="px-1.5 py-0.5 text-[9px] font-bold uppercase"
                     style={{
                       background: C.goldSoft,
@@ -213,17 +212,17 @@ function RecoveriesScreen() {
                     }}
                   >
                     URGENT
-                  </span>
+                  </CspSpan>
                 ) : null}
-                <span className="text-[11px]" style={{ color: C.inkSoft }}>
+                <CspSpan className="text-[11px]" style={{ color: C.inkSoft }}>
                   {r.incident}
-                </span>
+                </CspSpan>
               </div>
             </div>
             <div className="ml-3 shrink-0">
               <Chevron />
             </div>
-          </div>
+          </CspDiv>
         ))}
       </div>
 
@@ -240,68 +239,68 @@ function VouchersScreen() {
     <>
       <header className="px-6 pt-10 pb-4">
         <Eyebrow section="VOUCHERS" />
-        <h1
+        <CspH1
           className="font-serif text-[34px] font-normal leading-[1.05] tracking-tight"
           style={{ color: C.ink, marginTop: 14 }}
         >
           Issued
           <br />
           Vouchers
-        </h1>
+        </CspH1>
       </header>
 
       {/* Stat strip */}
       <div className="grid grid-cols-2 gap-0 px-6 pb-6 pt-2">
-        <div style={{ borderRight: `1px solid ${C.divider}`, paddingRight: 16 }}>
-          <p className="font-serif text-[44px] font-normal leading-none" style={{ color: C.ink }}>
+        <CspDiv style={{ borderRight: `1px solid ${C.divider}`, paddingRight: 16 }}>
+          <CspP className="font-serif text-[44px] font-normal leading-none" style={{ color: C.ink }}>
             12
-          </p>
-          <p
+          </CspP>
+          <CspP
             className="mt-2 font-mono text-[9px] uppercase"
             style={{ color: C.inkSoft, letterSpacing: '0.18em' }}
           >
             Issued today
-          </p>
-        </div>
-        <div style={{ paddingLeft: 16 }}>
-          <p className="font-serif text-[44px] font-normal leading-none" style={{ color: C.ink }}>
+          </CspP>
+        </CspDiv>
+        <div className="csp-static-5b6994387c54">
+          <CspP className="font-serif text-[44px] font-normal leading-none" style={{ color: C.ink }}>
             3
-          </p>
-          <p
+          </CspP>
+          <CspP
             className="mt-2 font-mono text-[9px] uppercase"
             style={{ color: C.inkSoft, letterSpacing: '0.18em' }}
           >
             Redeemed
-          </p>
+          </CspP>
         </div>
       </div>
 
       <FilterChips options={['ALL', 'RECOVERY', 'EXCHANGE']} active="ALL" />
 
       <div className="px-6">
-        <div style={{ borderTop: `1px solid ${C.divider}` }} />
+        <CspDiv style={{ borderTop: `1px solid ${C.divider}` }} />
         {VOUCHERS.map((v) => (
-          <div
+          <CspDiv
             key={v.ref}
             className="flex items-start justify-between py-4"
             style={{ borderBottom: `1px solid ${C.divider}` }}
           >
             <div className="flex-1 min-w-0 pr-4">
-              <p
+              <CspP
                 className="font-mono text-[10px]"
                 style={{ color: C.inkSoft, letterSpacing: '0.06em' }}
               >
                 {v.ref}
-              </p>
-              <p className="mt-1 font-serif text-[15px] leading-tight" style={{ color: C.ink }}>
+              </CspP>
+              <CspP className="mt-1 font-serif text-[15px] leading-tight" style={{ color: C.ink }}>
                 {v.customer}
-              </p>
+              </CspP>
             </div>
             <div className="text-right">
-              <p className="font-serif text-[16px] leading-none" style={{ color: C.ink }}>
+              <CspP className="font-serif text-[16px] leading-none" style={{ color: C.ink }}>
                 {v.amount}
-              </p>
-              <p
+              </CspP>
+              <CspP
                 className="mt-1.5 text-[10px] lowercase"
                 style={{
                   color: v.status === 'redeemed' ? C.gold : C.inkSoft,
@@ -309,9 +308,9 @@ function VouchersScreen() {
                 }}
               >
                 {v.status}
-              </p>
+              </CspP>
             </div>
-          </div>
+          </CspDiv>
         ))}
       </div>
 
@@ -334,92 +333,92 @@ function CustomerChargesScreen() {
     <>
       <header className="px-6 pt-10 pb-4">
         <Eyebrow section="FINANCE" />
-        <h1
+        <CspH1
           className="font-serif text-[34px] font-normal leading-[1.05] tracking-tight"
           style={{ color: C.ink, marginTop: 14 }}
         >
           Customer
           <br />
           Charges
-        </h1>
+        </CspH1>
       </header>
 
       {/* Three-number strip */}
       <div className="grid grid-cols-3 gap-0 px-6 pb-6 pt-2">
-        <div style={{ borderRight: `1px solid ${C.divider}`, paddingRight: 12 }}>
-          <p className="font-serif text-[36px] font-normal leading-none" style={{ color: C.ink }}>
+        <CspDiv style={{ borderRight: `1px solid ${C.divider}`, paddingRight: 12 }}>
+          <CspP className="font-serif text-[36px] font-normal leading-none" style={{ color: C.ink }}>
             7
-          </p>
-          <p
+          </CspP>
+          <CspP
             className="mt-2 font-mono text-[9px] uppercase"
             style={{ color: C.inkSoft, letterSpacing: '0.16em' }}
           >
             Draft
-          </p>
-        </div>
-        <div style={{ borderRight: `1px solid ${C.divider}`, paddingLeft: 12, paddingRight: 12 }}>
-          <p className="font-serif text-[36px] font-normal leading-none" style={{ color: C.ink }}>
+          </CspP>
+        </CspDiv>
+        <CspDiv style={{ borderRight: `1px solid ${C.divider}`, paddingLeft: 12, paddingRight: 12 }}>
+          <CspP className="font-serif text-[36px] font-normal leading-none" style={{ color: C.ink }}>
             14
-          </p>
-          <p
+          </CspP>
+          <CspP
             className="mt-2 font-mono text-[9px] uppercase"
             style={{ color: C.inkSoft, letterSpacing: '0.16em' }}
           >
             Sent
-          </p>
-        </div>
-        <div style={{ paddingLeft: 12 }}>
-          <p className="font-serif text-[36px] font-normal leading-none" style={{ color: C.ink }}>
+          </CspP>
+        </CspDiv>
+        <div className="csp-static-cfd9193af489">
+          <CspP className="font-serif text-[36px] font-normal leading-none" style={{ color: C.ink }}>
             22
-          </p>
-          <p
+          </CspP>
+          <CspP
             className="mt-2 font-mono text-[9px] uppercase"
             style={{ color: C.inkSoft, letterSpacing: '0.16em' }}
           >
             Paid
-          </p>
+          </CspP>
         </div>
       </div>
 
       <FilterChips options={['ALL', 'DRAFT', 'SENT', 'PAID', 'WAIVED']} active="ALL" />
 
       <div className="px-6">
-        <div style={{ borderTop: `1px solid ${C.divider}` }} />
+        <CspDiv style={{ borderTop: `1px solid ${C.divider}` }} />
         {CHARGES.map((c) => (
-          <div
+          <CspDiv
             key={c.ref}
             className="flex items-start justify-between py-4"
             style={{ borderBottom: `1px solid ${C.divider}` }}
           >
             <div className="flex-1 min-w-0 pr-4">
-              <p
+              <CspP
                 className="font-mono text-[10px]"
                 style={{ color: C.inkSoft, letterSpacing: '0.06em' }}
               >
                 {c.ref}
-              </p>
-              <p className="mt-1 font-serif text-[15px] leading-tight" style={{ color: C.ink }}>
+              </CspP>
+              <CspP className="mt-1 font-serif text-[15px] leading-tight" style={{ color: C.ink }}>
                 {c.customer}
-              </p>
-              <p
+              </CspP>
+              <CspP
                 className="mt-1.5 text-[9px] font-semibold uppercase"
                 style={{ color: C.gold, letterSpacing: '0.16em' }}
               >
                 {c.category}
-              </p>
+              </CspP>
             </div>
             <div className="text-right">
-              <p className="font-serif text-[16px] leading-none" style={{ color: C.ink }}>
+              <CspP className="font-serif text-[16px] leading-none" style={{ color: C.ink }}>
                 {c.amount}
-              </p>
-              <p
+              </CspP>
+              <CspP
                 className="mt-1.5 text-[10px] lowercase"
                 style={{ color: chargeStatusColor(c.status), letterSpacing: '0.08em' }}
               >
                 {c.status}
-              </p>
+              </CspP>
             </div>
-          </div>
+          </CspDiv>
         ))}
       </div>
 
@@ -433,7 +432,7 @@ function CustomerChargesScreen() {
 // ─────────────────────────────────────────────────────────────
 export default function VariantA({ screen }: { screen: ScreenKey }) {
   return (
-    <div
+    <CspDiv
       className="relative overflow-hidden"
       style={{
         width: 390,
@@ -445,13 +444,13 @@ export default function VariantA({ screen }: { screen: ScreenKey }) {
       }}
     >
       {/* Editorial top hairline */}
-      <div style={{ background: C.gold, height: 2 }} />
+      <CspDiv style={{ background: C.gold, height: 2 }} />
 
-      <div className="relative" style={{ height: 'calc(100% - 2px)', overflow: 'hidden' }}>
+      <div className="relative csp-static-74e510942f51" >
         {screen === 'recoveries' && <RecoveriesScreen />}
         {screen === 'vouchers' && <VouchersScreen />}
         {screen === 'customer-charges' && <CustomerChargesScreen />}
       </div>
-    </div>
+    </CspDiv>
   );
 }

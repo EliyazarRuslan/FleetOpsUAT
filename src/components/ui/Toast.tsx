@@ -4,6 +4,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { CspDiv } from '@/components/security/Csp';
+
 
 /* ---------- Toast item types ---------- */
 
@@ -143,7 +145,7 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
   }, [item.id, item.exiting, item.duration, onDismiss]);
 
   return (
-    <div
+    <CspDiv
       className={cn(
         'pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 shadow-lg',
         'transition-all duration-300',
@@ -177,7 +179,7 @@ function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
-    </div>
+    </CspDiv>
   );
 }
 
@@ -202,7 +204,8 @@ export default function ToastContainer() {
 
   return createPortal(
     <div
-      className="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      // `toast-region`: globals.css moves it left of the docked assistant (body[data-assistant]).
+      className="toast-region fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
       aria-live="polite"
       aria-label="Notifications"
     >

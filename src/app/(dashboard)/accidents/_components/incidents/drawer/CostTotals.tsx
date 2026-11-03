@@ -16,7 +16,7 @@ function TotalsList({ title, rows }: { title: string; rows: TotalRow[] }) {
           {rows.map((row) => (
             <div key={row.key} className="flex items-baseline justify-between gap-3 text-sm">
               <dt className="text-neutral-600">{row.label}</dt>
-              <dd className="tabular-nums text-charcoal">{fmtMoney(row.amount)}</dd>
+              <dd className="tabular-nums text-ink">{fmtMoney(row.amount)}</dd>
             </div>
           ))}
         </dl>
@@ -35,8 +35,8 @@ export function CostTotals({ totals }: { totals: CostsDto['totals'] }) {
         <TotalsList title="By payer" rows={rows.byPayer} />
       </div>
       <div className="mt-4 flex items-baseline justify-between border-t border-[var(--color-warm-border)] pt-3">
-        <span className="text-sm font-semibold text-charcoal">Grand total</span>
-        <span className="text-lg font-semibold tabular-nums text-charcoal">{fmtMoney(totals.total, '$0.00')}</span>
+        <span className="text-sm font-semibold text-ink">Grand total</span>
+        <span className="text-lg font-semibold tabular-nums text-ink">{fmtMoney(totals.total, '$0.00')}</span>
       </div>
     </section>
   );
@@ -53,7 +53,7 @@ export function LegacyLines({ lines }: { lines: LegacyExcessLine[] }) {
         {lines.map((line) => (
           <div key={line.column} className="flex items-baseline justify-between gap-3 px-3 py-2 text-sm">
             <dt className="text-neutral-600">{line.label}</dt>
-            <dd className="text-right text-charcoal">{line.text}</dd>
+            <dd className="text-right text-ink">{line.text}</dd>
           </div>
         ))}
       </dl>

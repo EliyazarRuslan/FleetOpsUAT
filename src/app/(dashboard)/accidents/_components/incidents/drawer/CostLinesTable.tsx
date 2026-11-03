@@ -14,7 +14,7 @@ interface CostLinesTableProps {
 }
 
 const TH = 'label-th px-3 py-2 text-left';
-const TD = 'px-3 py-2 align-top text-sm text-charcoal';
+const TD = 'px-3 py-2 align-top text-sm text-ink';
 
 function LineActions({ line, onEdit, onRemove, busy }: { line: CostLineDto; onEdit: (l: CostLineDto) => void; onRemove: (l: CostLineDto) => void; busy: boolean }) {
   const name = `${COST_TYPE_LABELS[line.costType]} ${fmtMoney(line.amount)}`;

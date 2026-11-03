@@ -23,6 +23,8 @@
  */
 
 import { useState } from 'react';
+import { CspArticle, CspB, CspButton, CspDiv, CspH1, CspH2, CspH3, CspHeader, CspLi, CspP, CspSpan, CspTable, CspTd, CspTh, CspTr, CspUl } from '@/components/security/Csp';
+
 
 // Design-preview only: font stacks are plain CSS so this showcase page never
 // pulls Google Fonts at build time (that network dependency broke the Docker
@@ -104,22 +106,22 @@ export default function DesignPreviewPage() {
   const [active, setActive] = useState<DirectionKey>('classic');
 
   return (
-    <div
+    <CspDiv
       style={PREVIEW_FONT_VARS}
     >
       {/* ── Sticky tab switcher ── */}
-      <div
+      <CspDiv
         className="sticky top-0 z-50 flex items-center gap-2 overflow-x-auto border-b bg-white px-4 py-3 shadow-sm"
         style={{ fontFamily: 'var(--f-inter)', borderColor: BRAND.divider }}
       >
-        <span
+        <CspSpan
           className="mr-3 shrink-0 text-xs font-bold uppercase tracking-[0.15em]"
           style={{ color: BRAND.inkSoft }}
         >
           Goldbell · Direction
-        </span>
+        </CspSpan>
         {DIRECTIONS.map((d) => (
-          <button
+          <CspButton
             key={d.key}
             type="button"
             onClick={() => setActive(d.key)}
@@ -131,19 +133,19 @@ export default function DesignPreviewPage() {
             }
           >
             {d.name}
-          </button>
+          </CspButton>
         ))}
-        <span className="ml-auto hidden text-xs md:block" style={{ color: BRAND.inkSoft }}>
-          Using brand hex: <b style={{ color: BRAND.goldDeep, fontFamily: 'var(--f-plex-mono)' }}>#F8B324</b>{' '}
-          · <span style={{ fontFamily: 'var(--f-plex-mono)' }}>#323232</span>
-        </span>
-      </div>
+        <CspSpan className="ml-auto hidden text-xs md:block" style={{ color: BRAND.inkSoft }}>
+          Using brand hex: <CspB style={{ color: BRAND.goldDeep, fontFamily: 'var(--f-plex-mono)' }}>#F8B324</CspB>{' '}
+          · <span className="csp-static-5aab340ea068">#323232</span>
+        </CspSpan>
+      </CspDiv>
 
       {active === 'classic' && <ClassicVariant />}
       {active === 'dark' && <DarkVariant />}
       {active === 'editorial' && <EditorialVariant />}
       {active === 'minimal' && <MinimalVariant />}
-    </div>
+    </CspDiv>
   );
 }
 
@@ -152,22 +154,22 @@ export default function DesignPreviewPage() {
 // ═══════════════════════════════════════════════════════════
 function ClassicVariant() {
   return (
-    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-jakarta)', color: BRAND.ink }} className="min-h-dvh">
+    <CspDiv style={{ background: BRAND.canvas, fontFamily: 'var(--f-jakarta)', color: BRAND.ink }} className="min-h-dvh">
       {/* Header — gold band under dark bar */}
-      <header style={{ background: BRAND.dark }} className="text-white">
+      <CspHeader style={{ background: BRAND.dark }} className="text-white">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between px-8 py-4">
           <div className="flex items-center gap-3">
-            <div
+            <CspDiv
               style={{ background: BRAND.gold, color: BRAND.black }}
               className="flex size-9 items-center justify-center rounded-md text-sm font-black"
             >
               GB
-            </div>
+            </CspDiv>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.3em]" style={{ color: BRAND.gold }}>
+              <CspP className="text-[10px] uppercase tracking-[0.3em]" style={{ color: BRAND.gold }}>
                 Goldbell · Car Rental
-              </p>
-              <h1 style={{ fontFamily: 'var(--f-archivo)' }} className="text-xl font-semibold tracking-tight">
+              </CspP>
+              <h1  className="text-xl font-semibold tracking-tight csp-static-4f6e498a58bb">
                 Fleet Command Center
               </h1>
             </div>
@@ -175,105 +177,105 @@ function ClassicVariant() {
           <div className="flex items-center gap-6 text-sm">
             <div className="text-right">
               <p className="text-[10px] uppercase tracking-[0.2em] opacity-60">Today</p>
-              <p style={{ fontFamily: 'var(--f-plex-mono)' }}>{MOCK.dateLabel}</p>
+              <p className="csp-static-5aab340ea068">{MOCK.dateLabel}</p>
             </div>
             <div className="h-10 w-px bg-white/20" />
             <div className="text-right">
               <p className="text-[10px] uppercase tracking-[0.2em] opacity-60">Ready</p>
-              <p style={{ color: BRAND.gold, fontFamily: 'var(--f-archivo)' }} className="text-2xl font-black leading-none">
+              <CspP style={{ color: BRAND.gold, fontFamily: 'var(--f-archivo)' }} className="text-2xl font-black leading-none">
                 {MOCK.readyPct}%
-              </p>
+              </CspP>
             </div>
           </div>
         </div>
-        <div style={{ background: BRAND.gold }} className="h-1" />
-      </header>
+        <CspDiv style={{ background: BRAND.gold }} className="h-1" />
+      </CspHeader>
 
       <main className="mx-auto max-w-[1400px] space-y-8 p-8">
         {/* KPI — gold left-rule card */}
         <section>
-          <h2
+          <CspH2
             className="mb-3 text-xs uppercase tracking-[0.25em]"
             style={{ color: BRAND.inkSoft, fontFamily: 'var(--f-archivo)' }}
           >
             Capacity · Today
-          </h2>
+          </CspH2>
           <div className="grid grid-cols-3 gap-4">
             {MOCK.slots.map((s) => (
-              <div
+              <CspDiv
                 key={s.key}
                 style={{ background: BRAND.canvas, border: `1px solid ${BRAND.divider}` }}
                 className="relative overflow-hidden p-5 transition-shadow hover:shadow-md"
               >
-                <div style={{ background: BRAND.gold }} className="absolute left-0 top-0 h-full w-1" />
-                <p className="text-[10px] uppercase tracking-[0.25em]" style={{ color: BRAND.inkSoft }}>
+                <CspDiv style={{ background: BRAND.gold }} className="absolute left-0 top-0 h-full w-1" />
+                <CspP className="text-[10px] uppercase tracking-[0.25em]" style={{ color: BRAND.inkSoft }}>
                   {s.label}
-                </p>
+                </CspP>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span
+                  <CspSpan
                     style={{ fontFamily: 'var(--f-archivo)', color: BRAND.inkHeading }}
                     className="text-5xl font-black leading-none tabular-nums"
                   >
                     {s.used}
-                  </span>
-                  <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-lg">
+                  </CspSpan>
+                  <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-lg">
                     / {s.max}
-                  </span>
+                  </CspSpan>
                 </div>
-                <div style={{ background: BRAND.divider }} className="mt-4 h-1.5 w-full overflow-hidden rounded-full">
-                  <div
+                <CspDiv style={{ background: BRAND.divider }} className="mt-4 h-1.5 w-full overflow-hidden rounded-full">
+                  <CspDiv
                     style={{ background: BRAND.gold, transform: `scaleX(${s.used / s.max})` }}
                     className="h-full w-full origin-left rounded-full transition-transform"
                   />
-                </div>
-              </div>
+                </CspDiv>
+              </CspDiv>
             ))}
           </div>
         </section>
 
         {/* Slot section */}
         <section>
-          <div
+          <CspDiv
             style={{ background: BRAND.dark, color: BRAND.canvas, borderBottom: `3px solid ${BRAND.gold}` }}
             className="flex items-center justify-between rounded-t-md px-5 py-3"
           >
             <div className="flex items-center gap-3">
-              <span style={{ color: BRAND.gold, fontFamily: 'var(--f-plex-mono)' }} className="text-xs font-bold">
+              <CspSpan style={{ color: BRAND.gold, fontFamily: 'var(--f-plex-mono)' }} className="text-xs font-bold">
                 01
-              </span>
-              <h3 style={{ fontFamily: 'var(--f-archivo)' }} className="text-lg font-semibold tracking-tight">
+              </CspSpan>
+              <h3  className="text-lg font-semibold tracking-tight csp-static-4f6e498a58bb">
                 0930 · 1000
               </h3>
-              <span style={{ color: BRAND.gold }} className="text-[10px] uppercase tracking-[0.3em]">
+              <CspSpan style={{ color: BRAND.gold }} className="text-[10px] uppercase tracking-[0.3em]">
                 Morning block
-              </span>
+              </CspSpan>
             </div>
             <div className="flex items-center gap-3">
-              <span style={{ fontFamily: 'var(--f-plex-mono)' }} className="text-sm tabular-nums">
-                <span style={{ color: BRAND.gold }}>6</span>
+              <span  className="text-sm tabular-nums csp-static-5aab340ea068">
+                <CspSpan style={{ color: BRAND.gold }}>6</CspSpan>
                 <span className="mx-1 opacity-50">/</span>9
               </span>
               <CapacityPips used={6} max={9} fill={BRAND.gold} bgDim="rgba(255,255,255,0.18)" />
             </div>
-          </div>
+          </CspDiv>
 
-          <div
+          <CspDiv
             style={{ border: `1px solid ${BRAND.divider}`, borderTop: 'none', background: BRAND.canvas }}
             className="rounded-b-md"
           >
-            <table className="w-full" style={{ fontFamily: 'var(--f-plex-mono)' }}>
+            <table className="w-full csp-static-5aab340ea068" >
               <thead>
-                <tr style={{ background: BRAND.surface, borderBottom: `1px solid ${BRAND.divider}` }}>
+                <CspTr style={{ background: BRAND.surface, borderBottom: `1px solid ${BRAND.divider}` }}>
                   <Th>Vehicle</Th>
                   <Th>Company</Th>
                   <Th>Job scope</Th>
                   <Th>PIC</Th>
                   <Th align="right">Status</Th>
-                </tr>
+                </CspTr>
               </thead>
               <tbody>
                 {MOCK.jobs.map((j, i) => (
-                  <tr
+                  <CspTr
                     key={j.vehicle}
                     className="group transition-colors hover:bg-[var(--hover)]"
                     style={
@@ -283,28 +285,28 @@ function ClassicVariant() {
                       } as React.CSSProperties
                     }
                   >
-                    <td className="relative px-5 py-3 text-sm font-semibold" style={{ color: BRAND.inkHeading }}>
-                      <span
+                    <CspTd className="relative px-5 py-3 text-sm font-semibold" style={{ color: BRAND.inkHeading }}>
+                      <CspSpan
                         style={{ background: BRAND.gold }}
                         className="absolute left-0 top-2 bottom-2 w-[3px] opacity-0 transition-opacity group-hover:opacity-100"
                       />
                       {j.vehicle}
-                    </td>
-                    <td style={{ fontFamily: 'var(--f-jakarta)' }} className="px-5 py-3 text-sm">
+                    </CspTd>
+                    <td  className="px-5 py-3 text-sm csp-static-3b0d7f790d78">
                       {j.company}
                     </td>
-                    <td style={{ fontFamily: 'var(--f-jakarta)', color: BRAND.inkSoft }} className="px-5 py-3 text-sm">
+                    <CspTd style={{ fontFamily: 'var(--f-jakarta)', color: BRAND.inkSoft }} className="px-5 py-3 text-sm">
                       {j.scope}
-                    </td>
+                    </CspTd>
                     <td className="px-5 py-3 text-sm">{j.pic}</td>
                     <td className="px-5 py-3 text-right">
                       <StatusPill status={j.status} variant="classic" />
                     </td>
-                  </tr>
+                  </CspTr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </CspDiv>
         </section>
 
         {/* Backlog */}
@@ -314,7 +316,7 @@ function ClassicVariant() {
           <BacklogCard variant="classic" tone="red" title="Breakdown" subtitle="Unscheduled · needs dispatch" rows={MOCK.breakdown} emptyText="All clear" />
         </section>
       </main>
-    </div>
+    </CspDiv>
   );
 }
 
@@ -323,139 +325,139 @@ function ClassicVariant() {
 // ═══════════════════════════════════════════════════════════
 function DarkVariant() {
   return (
-    <div style={{ background: BRAND.dark, fontFamily: 'var(--f-inter-tight)', color: '#E4E4E4' }} className="min-h-dvh">
-      <header style={{ borderBottom: `1px solid ${BRAND.dark3}` }} className="px-8 py-5">
+    <CspDiv style={{ background: BRAND.dark, fontFamily: 'var(--f-inter-tight)', color: '#E4E4E4' }} className="min-h-dvh">
+      <CspHeader style={{ borderBottom: `1px solid ${BRAND.dark3}` }} className="px-8 py-5">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between">
           <div className="flex items-center gap-3">
-            <div
+            <CspDiv
               style={{ background: BRAND.gold, color: BRAND.black }}
               className="flex size-9 items-center justify-center rounded-sm text-sm font-black"
             >
               GB
-            </div>
+            </CspDiv>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.3em]" style={{ color: BRAND.gold }}>
+              <CspP className="text-[10px] uppercase tracking-[0.3em]" style={{ color: BRAND.gold }}>
                 Goldbell · 24/7 Ops
-              </p>
-              <h1 style={{ fontFamily: 'var(--f-archivo)' }} className="text-xl font-semibold tracking-tight text-white">
+              </CspP>
+              <h1  className="text-xl font-semibold tracking-tight text-white csp-static-4f6e498a58bb">
                 Fleet Command
               </h1>
             </div>
           </div>
           <div className="flex items-center gap-6">
             <div className="text-right">
-              <p className="text-[10px] uppercase tracking-[0.2em]" style={{ color: BRAND.inkSoft }}>
+              <CspP className="text-[10px] uppercase tracking-[0.2em]" style={{ color: BRAND.inkSoft }}>
                 Shift
-              </p>
-              <p style={{ fontFamily: 'var(--f-plex-mono)' }} className="text-sm text-white">
+              </CspP>
+              <p  className="text-sm text-white csp-static-5aab340ea068">
                 {MOCK.dateLabel}
               </p>
             </div>
-            <div className="h-10 w-px" style={{ background: BRAND.dark3 }} />
+            <CspDiv className="h-10 w-px" style={{ background: BRAND.dark3 }} />
             <div className="flex items-center gap-2">
-              <span className="size-2 animate-pulse rounded-full" style={{ background: BRAND.gold }} />
-              <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.gold }} className="text-2xl font-black tabular-nums">
+              <CspSpan className="size-2 animate-pulse rounded-full" style={{ background: BRAND.gold }} />
+              <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.gold }} className="text-2xl font-black tabular-nums">
                 {MOCK.readyPct}%
-              </span>
+              </CspSpan>
             </div>
           </div>
         </div>
-      </header>
+      </CspHeader>
 
       <main className="mx-auto max-w-[1400px] space-y-6 p-8">
         {/* KPI */}
         <section className="grid grid-cols-3 gap-3">
           {MOCK.slots.map((s) => (
-            <div
+            <CspDiv
               key={s.key}
               style={{ background: BRAND.dark2, border: `1px solid ${BRAND.dark3}` }}
               className="p-5"
             >
               <div className="flex items-center justify-between">
-                <p className="text-[10px] uppercase tracking-[0.3em]" style={{ color: BRAND.gold }}>
+                <CspP className="text-[10px] uppercase tracking-[0.3em]" style={{ color: BRAND.gold }}>
                   {s.label}
-                </p>
-                <span
+                </CspP>
+                <CspSpan
                   style={{ background: 'rgba(248,179,36,0.15)', color: BRAND.gold, fontFamily: 'var(--f-plex-mono)' }}
                   className="rounded-sm px-2 py-0.5 text-[10px] font-bold"
                 >
                   LIVE
-                </span>
+                </CspSpan>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span
-                  style={{ fontFamily: 'var(--f-archivo)', color: '#FFFFFF' }}
-                  className="text-5xl font-black leading-none tabular-nums"
+
+                  className="text-5xl font-black leading-none tabular-nums csp-static-c7a965ed930b"
                 >
                   {s.used}
                 </span>
-                <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-xl">
+                <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-xl">
                   / {s.max}
-                </span>
+                </CspSpan>
               </div>
               <div className="mt-3 flex gap-[3px]">
                 {Array.from({ length: s.max }).map((_, i) => (
-                  <div
+                  <CspDiv
                     key={i}
                     className="h-2 flex-1"
                     style={{ background: i < s.used ? BRAND.gold : BRAND.dark3 }}
                   />
                 ))}
               </div>
-            </div>
+            </CspDiv>
           ))}
         </section>
 
         {/* Slot */}
         <section>
-          <div
+          <CspDiv
             style={{ background: BRAND.black, borderTop: `1px solid ${BRAND.gold}`, borderBottom: `1px solid ${BRAND.dark3}` }}
             className="flex items-center justify-between px-5 py-3"
           >
             <div className="flex items-center gap-3">
-              <span style={{ color: BRAND.gold, fontFamily: 'var(--f-plex-mono)' }} className="text-xs font-bold">
+              <CspSpan style={{ color: BRAND.gold, fontFamily: 'var(--f-plex-mono)' }} className="text-xs font-bold">
                 BLOCK · 01
-              </span>
-              <h3 style={{ fontFamily: 'var(--f-archivo)' }} className="text-lg font-semibold tracking-tight text-white">
+              </CspSpan>
+              <h3  className="text-lg font-semibold tracking-tight text-white csp-static-4f6e498a58bb">
                 0930 to 1000
               </h3>
             </div>
             <CapacityPips used={6} max={9} fill={BRAND.gold} bgDim={BRAND.dark3} />
-          </div>
-          <table className="w-full" style={{ background: BRAND.dark2, fontFamily: 'var(--f-plex-mono)' }}>
+          </CspDiv>
+          <CspTable className="w-full" style={{ background: BRAND.dark2, fontFamily: 'var(--f-plex-mono)' }}>
             <thead>
-              <tr style={{ background: BRAND.black, borderBottom: `1px solid ${BRAND.dark3}` }}>
+              <CspTr style={{ background: BRAND.black, borderBottom: `1px solid ${BRAND.dark3}` }}>
                 <Th dark>Vehicle</Th>
                 <Th dark>Company</Th>
                 <Th dark>Job scope</Th>
                 <Th dark>PIC</Th>
                 <Th dark align="right">Status</Th>
-              </tr>
+              </CspTr>
             </thead>
             <tbody>
               {MOCK.jobs.map((j, i) => (
-                <tr
+                <CspTr
                   key={j.vehicle}
                   style={{ borderBottom: i < MOCK.jobs.length - 1 ? `1px solid ${BRAND.dark3}` : 'none' }}
                 >
                   <td className="px-5 py-3 text-sm font-semibold text-white">{j.vehicle}</td>
-                  <td style={{ fontFamily: 'var(--f-inter-tight)' }} className="px-5 py-3 text-sm">
+                  <td  className="px-5 py-3 text-sm csp-static-ab255b520283">
                     {j.company}
                   </td>
-                  <td
+                  <CspTd
                     style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkSoft }}
                     className="px-5 py-3 text-sm"
                   >
                     {j.scope}
-                  </td>
+                  </CspTd>
                   <td className="px-5 py-3 text-sm">{j.pic}</td>
                   <td className="px-5 py-3 text-right">
                     <StatusPill status={j.status} variant="dark" />
                   </td>
-                </tr>
+                </CspTr>
               ))}
             </tbody>
-          </table>
+          </CspTable>
         </section>
 
         {/* Backlog */}
@@ -465,7 +467,7 @@ function DarkVariant() {
           <BacklogCard variant="dark" tone="red" title="Breakdown" subtitle="Needs dispatch" rows={MOCK.breakdown} emptyText="All clear" />
         </section>
       </main>
-    </div>
+    </CspDiv>
   );
 }
 
@@ -474,35 +476,35 @@ function DarkVariant() {
 // ═══════════════════════════════════════════════════════════
 function EditorialVariant() {
   return (
-    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-jakarta)', color: BRAND.ink }} className="min-h-dvh">
+    <CspDiv style={{ background: BRAND.canvas, fontFamily: 'var(--f-jakarta)', color: BRAND.ink }} className="min-h-dvh">
       {/* Hero band in gold */}
-      <header style={{ background: BRAND.gold, color: BRAND.black }}>
+      <CspHeader style={{ background: BRAND.gold, color: BRAND.black }}>
         <div className="mx-auto max-w-[1400px] px-10 py-12">
           <div className="flex items-end justify-between">
             <div>
-              <p style={{ fontFamily: 'var(--f-plex-mono)' }} className="text-[10px] uppercase tracking-[0.4em]">
+              <p  className="text-[10px] uppercase tracking-[0.4em] csp-static-5aab340ea068">
                 Goldbell · Est. 1980 · Singapore
               </p>
               <h1
-                style={{ fontFamily: 'var(--f-cormorant)' }}
-                className="mt-2 text-7xl font-light italic leading-none tracking-tight"
+
+                className="mt-2 text-7xl font-light italic leading-none tracking-tight csp-static-c0df4799e3ca"
               >
                 Command Center
               </h1>
-              <p className="mt-3 max-w-md text-sm leading-relaxed" style={{ color: BRAND.inkHeading }}>
+              <CspP className="mt-3 max-w-md text-sm leading-relaxed" style={{ color: BRAND.inkHeading }}>
                 Daily detailing operations: {MOCK.dateLabel}. {MOCK.readyPct}% of today&rsquo;s fleet ready for delivery.
-              </p>
+              </CspP>
             </div>
             <div className="text-right">
               <p className="text-[10px] uppercase tracking-[0.3em]">Ready</p>
-              <p style={{ fontFamily: 'var(--f-cormorant)' }} className="text-8xl font-light leading-none">
+              <p  className="text-8xl font-light leading-none csp-static-c0df4799e3ca">
                 {MOCK.readyPct}<span className="opacity-50">%</span>
               </p>
             </div>
           </div>
         </div>
-        <div style={{ background: BRAND.black }} className="h-1" />
-      </header>
+        <CspDiv style={{ background: BRAND.black }} className="h-1" />
+      </CspHeader>
 
       <main className="mx-auto max-w-[1400px] space-y-16 px-10 py-14">
         {/* KPI as editorial columns */}
@@ -510,59 +512,59 @@ function EditorialVariant() {
           {MOCK.slots.map((s, idx) => (
             <div key={s.key}>
               <div className="flex items-baseline justify-between">
-                <span
+                <CspSpan
                   style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.goldDeep }}
                   className="text-xs uppercase tracking-[0.3em]"
                 >
                   Volume {String(idx + 1).padStart(2, '0')}
-                </span>
-                <span
+                </CspSpan>
+                <CspSpan
                   style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }}
                   className="text-xs"
                 >
                   {s.label}
-                </span>
+                </CspSpan>
               </div>
               <div className="mt-2 flex items-baseline gap-3">
-                <span
+                <CspSpan
                   style={{ fontFamily: 'var(--f-cormorant)', color: BRAND.inkHeading }}
                   className="text-7xl font-light leading-none tabular-nums"
                 >
                   {s.used}
-                </span>
-                <span
+                </CspSpan>
+                <CspSpan
                   style={{ fontFamily: 'var(--f-cormorant)', color: BRAND.inkSoft }}
                   className="text-2xl font-light italic"
                 >
                   of {s.max}
-                </span>
+                </CspSpan>
               </div>
-              <div style={{ background: BRAND.black }} className="mt-6 h-px w-full" />
-              <div style={{ background: BRAND.divider }} className="mt-2 h-[2px] w-full">
-                <div style={{ background: BRAND.gold, width: `${(s.used / s.max) * 100}%` }} className="h-full" />
-              </div>
+              <CspDiv style={{ background: BRAND.black }} className="mt-6 h-px w-full" />
+              <CspDiv style={{ background: BRAND.divider }} className="mt-2 h-[2px] w-full">
+                <CspDiv style={{ background: BRAND.gold, width: `${(s.used / s.max) * 100}%` }} className="h-full" />
+              </CspDiv>
             </div>
           ))}
         </section>
 
         {/* Slot */}
         <section>
-          <div className="mb-6 flex items-baseline justify-between border-b-2 pb-4" style={{ borderColor: BRAND.black }}>
+          <CspDiv className="mb-6 flex items-baseline justify-between border-b-2 pb-4" style={{ borderColor: BRAND.black }}>
             <div className="flex items-baseline gap-6">
-              <span
+              <CspSpan
                 style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.goldDeep }}
                 className="text-sm uppercase tracking-[0.3em]"
               >
                 I.
-              </span>
-              <h2 style={{ fontFamily: 'var(--f-cormorant)' }} className="text-5xl font-light italic">
+              </CspSpan>
+              <h2  className="text-5xl font-light italic csp-static-c0df4799e3ca">
                 Morning slot: 0930
               </h2>
             </div>
-            <span style={{ fontFamily: 'var(--f-plex-mono)' }} className="text-sm tabular-nums">
-              <span style={{ color: BRAND.goldDeep }}>6</span> / 9
+            <span  className="text-sm tabular-nums csp-static-5aab340ea068">
+              <CspSpan style={{ color: BRAND.goldDeep }}>6</CspSpan> / 9
             </span>
-          </div>
+          </CspDiv>
 
           <table className="w-full">
             <thead>
@@ -576,30 +578,30 @@ function EditorialVariant() {
             </thead>
             <tbody>
               {MOCK.jobs.map((j, i) => (
-                <tr
+                <CspTr
                   key={j.vehicle}
                   style={{ borderBottom: i < MOCK.jobs.length - 1 ? `1px solid ${BRAND.divider}` : 'none' }}
                 >
-                  <td
+                  <CspTd
                     style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkHeading }}
                     className="py-5 text-sm tabular-nums"
                   >
                     {j.vehicle}
-                  </td>
-                  <td
+                  </CspTd>
+                  <CspTd
                     style={{ fontFamily: 'var(--f-cormorant)', color: BRAND.inkHeading }}
                     className="py-5 text-xl font-light italic"
                   >
                     {j.company}
-                  </td>
-                  <td className="py-5 text-sm" style={{ color: BRAND.inkSoft }}>
+                  </CspTd>
+                  <CspTd className="py-5 text-sm" style={{ color: BRAND.inkSoft }}>
                     {j.scope}
-                  </td>
+                  </CspTd>
                   <td className="py-5 text-sm">{j.pic}</td>
                   <td className="py-5 text-right">
                     <StatusPill status={j.status} variant="editorial" />
                   </td>
-                </tr>
+                </CspTr>
               ))}
             </tbody>
           </table>
@@ -612,7 +614,7 @@ function EditorialVariant() {
           <BacklogCard variant="editorial" tone="red" title="Breakdown" subtitle="Needs dispatch" rows={MOCK.breakdown} emptyText="All clear" />
         </section>
       </main>
-    </div>
+    </CspDiv>
   );
 }
 
@@ -621,40 +623,40 @@ function EditorialVariant() {
 // ═══════════════════════════════════════════════════════════
 function MinimalVariant() {
   return (
-    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-inter)', color: BRAND.ink }} className="min-h-dvh">
+    <CspDiv style={{ background: BRAND.canvas, fontFamily: 'var(--f-inter)', color: BRAND.ink }} className="min-h-dvh">
       <header className="mx-auto max-w-[1400px] px-12 pt-12">
         <div className="flex items-start justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <span className="size-1.5 rounded-full" style={{ background: BRAND.gold }} />
-              <p style={{ color: BRAND.inkSoft }} className="text-[10px] uppercase tracking-[0.3em]">
+              <CspSpan className="size-1.5 rounded-full" style={{ background: BRAND.gold }} />
+              <CspP style={{ color: BRAND.inkSoft }} className="text-[10px] uppercase tracking-[0.3em]">
                 Goldbell · Fleet Operations
-              </p>
+              </CspP>
             </div>
-            <h1
+            <CspH1
               style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }}
               className="mt-3 text-4xl font-semibold tracking-tight"
             >
               Command Center
-            </h1>
+            </CspH1>
           </div>
           <div className="text-right">
-            <p style={{ color: BRAND.inkSoft }} className="text-[10px] uppercase tracking-[0.3em]">
+            <CspP style={{ color: BRAND.inkSoft }} className="text-[10px] uppercase tracking-[0.3em]">
               {MOCK.dateLabel}
-            </p>
+            </CspP>
             <div className="mt-2 flex items-baseline justify-end gap-2">
-              <span
+              <CspSpan
                 style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }}
                 className="text-4xl font-bold tabular-nums"
               >
                 {MOCK.readyPct}
-              </span>
-              <span style={{ color: BRAND.gold }} className="text-xl font-bold">
+              </CspSpan>
+              <CspSpan style={{ color: BRAND.gold }} className="text-xl font-bold">
                 %
-              </span>
-              <span style={{ color: BRAND.inkSoft }} className="text-xs uppercase tracking-[0.3em]">
+              </CspSpan>
+              <CspSpan style={{ color: BRAND.inkSoft }} className="text-xs uppercase tracking-[0.3em]">
                 ready
-              </span>
+              </CspSpan>
             </div>
           </div>
         </div>
@@ -665,23 +667,23 @@ function MinimalVariant() {
         <section className="grid grid-cols-3 gap-10">
           {MOCK.slots.map((s) => (
             <div key={s.key}>
-              <p style={{ color: BRAND.inkSoft }} className="text-[10px] uppercase tracking-[0.3em]">
+              <CspP style={{ color: BRAND.inkSoft }} className="text-[10px] uppercase tracking-[0.3em]">
                 {s.label}
-              </p>
+              </CspP>
               <div className="mt-2 flex items-baseline gap-2">
-                <span
+                <CspSpan
                   style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }}
                   className="text-6xl font-bold leading-none tabular-nums"
                 >
                   {s.used}
-                </span>
-                <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-lg">
+                </CspSpan>
+                <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-lg">
                   / {s.max}
-                </span>
+                </CspSpan>
               </div>
-              <div style={{ background: BRAND.divider }} className="mt-5 h-px w-full">
-                <div style={{ background: BRAND.gold, width: `${(s.used / s.max) * 100}%` }} className="h-px" />
-              </div>
+              <CspDiv style={{ background: BRAND.divider }} className="mt-5 h-px w-full">
+                <CspDiv style={{ background: BRAND.gold, width: `${(s.used / s.max) * 100}%` }} className="h-px" />
+              </CspDiv>
             </div>
           ))}
         </section>
@@ -690,21 +692,21 @@ function MinimalVariant() {
         <section>
           <div className="mb-4 flex items-baseline justify-between">
             <div className="flex items-baseline gap-4">
-              <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.goldDeep }} className="text-xs">
+              <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.goldDeep }} className="text-xs">
                 01
-              </span>
-              <h2
+              </CspSpan>
+              <CspH2
                 style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }}
                 className="text-2xl font-semibold tracking-tight"
               >
                 0930 to 1000
-              </h2>
+              </CspH2>
             </div>
-            <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-xs tabular-nums">
+            <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-xs tabular-nums">
               6 / 9
-            </span>
+            </CspSpan>
           </div>
-          <div style={{ background: BRAND.divider }} className="h-px w-full" />
+          <CspDiv style={{ background: BRAND.divider }} className="h-px w-full" />
 
           <table className="w-full">
             <thead>
@@ -718,30 +720,30 @@ function MinimalVariant() {
             </thead>
             <tbody>
               {MOCK.jobs.map((j, i) => (
-                <tr
+                <CspTr
                   key={j.vehicle}
                   style={{ borderBottom: i < MOCK.jobs.length - 1 ? `1px solid ${BRAND.divider}` : 'none' }}
                   className="group"
                 >
-                  <td
+                  <CspTd
                     style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkHeading }}
                     className="relative py-4 text-sm font-semibold"
                   >
-                    <span
+                    <CspSpan
                       style={{ background: BRAND.gold }}
                       className="absolute -left-4 top-1/2 size-1 -translate-y-1/2 rounded-full opacity-0 transition-opacity group-hover:opacity-100"
                     />
                     {j.vehicle}
-                  </td>
+                  </CspTd>
                   <td className="py-4 text-sm">{j.company}</td>
-                  <td style={{ color: BRAND.inkSoft }} className="py-4 text-sm">
+                  <CspTd style={{ color: BRAND.inkSoft }} className="py-4 text-sm">
                     {j.scope}
-                  </td>
+                  </CspTd>
                   <td className="py-4 text-sm">{j.pic}</td>
                   <td className="py-4 text-right">
                     <StatusPill status={j.status} variant="minimal" />
                   </td>
-                </tr>
+                </CspTr>
               ))}
             </tbody>
           </table>
@@ -754,7 +756,7 @@ function MinimalVariant() {
           <BacklogCard variant="minimal" tone="red" title="Breakdown" subtitle="Needs dispatch" rows={MOCK.breakdown} emptyText="All clear" />
         </section>
       </main>
-    </div>
+    </CspDiv>
   );
 }
 
@@ -778,42 +780,42 @@ function Th({
   const base = 'text-[10px] uppercase tracking-[0.25em] py-3';
   if (dark) {
     return (
-      <th
+      <CspTh
         className={`${base} text-left font-bold px-5 ${align === 'right' ? 'text-right' : ''}`}
         style={{ color: BRAND.gold, fontFamily: 'var(--f-plex-mono)' }}
       >
         {children}
-      </th>
+      </CspTh>
     );
   }
   if (editorial) {
     return (
       // react-doctor-disable-next-line react-doctor/no-wide-letter-spacing -- editorial design-preview table header; intentionally wide tracking on short italic label per editorial direction
-      <th
+      <CspTh
         className={`${base} text-left font-medium italic ${align === 'right' ? 'text-right' : ''}`}
         style={{ color: BRAND.goldDeep, borderBottom: `1px solid ${BRAND.divider}`, paddingBottom: 12, paddingTop: 24, fontFamily: 'var(--f-cormorant)', fontSize: 13, letterSpacing: '0.15em' }}
       >
         {children}
-      </th>
+      </CspTh>
     );
   }
   if (minimal) {
     return (
-      <th
+      <CspTh
         className={`${base} text-left font-semibold ${align === 'right' ? 'text-right' : ''}`}
         style={{ color: BRAND.inkSoft, paddingTop: 16, paddingBottom: 12 }}
       >
         {children}
-      </th>
+      </CspTh>
     );
   }
   return (
-    <th
+    <CspTh
       className={`${base} text-left font-semibold px-5 ${align === 'right' ? 'text-right' : ''}`}
       style={{ color: BRAND.inkSoft, fontFamily: 'var(--f-plex-mono)' }}
     >
       {children}
-    </th>
+    </CspTh>
   );
 }
 
@@ -821,7 +823,7 @@ function CapacityPips({ used, max, fill, bgDim }: { used: number; max: number; f
   return (
     <div className="flex gap-[3px]">
       {Array.from({ length: max }).map((_, i) => (
-        <span key={i} className="h-3 w-1" style={{ background: i < used ? fill : bgDim }} />
+        <CspSpan key={i} className="h-3 w-1" style={{ background: i < used ? fill : bgDim }} />
       ))}
     </div>
   );
@@ -845,45 +847,45 @@ function StatusPill({ status, variant }: { status: string; variant: DirectionKey
   if (variant === 'classic') {
     const c = CLASSIC_STATUS_MAP[s] ?? CLASSIC_STATUS_MAP.pending;
     return (
-      <span
+      <CspSpan
         style={{ background: c.bg, color: c.fg, fontFamily: 'var(--f-plex-mono)' }}
         className="rounded-sm px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em]"
       >
         {status}
-      </span>
+      </CspSpan>
     );
   }
 
   if (variant === 'dark') {
     const c = DARK_STATUS_MAP[s] ?? DARK_STATUS_MAP.pending;
     return (
-      <span
+      <CspSpan
         style={{ background: c.bg, color: c.fg, fontFamily: 'var(--f-plex-mono)' }}
         className="rounded-sm px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.2em]"
       >
         {status}
-      </span>
+      </CspSpan>
     );
   }
 
   if (variant === 'editorial') {
     return (
-      <span
+      <CspSpan
         style={{ color: s === 'ready' ? BRAND.ok : BRAND.goldDeep, fontFamily: 'var(--f-cormorant)' }}
         className="text-sm italic"
       >
         : {status}
-      </span>
+      </CspSpan>
     );
   }
 
   // minimal
   const dotColor = s === 'ready' ? BRAND.ok : s === 'in progress' ? BRAND.gold : BRAND.borderMid;
   return (
-    <span className="inline-flex items-center gap-2 text-xs" style={{ color: BRAND.ink }}>
-      <span className="size-1.5 rounded-full" style={{ background: dotColor }} />
+    <CspSpan className="inline-flex items-center gap-2 text-xs" style={{ color: BRAND.ink }}>
+      <CspSpan className="size-1.5 rounded-full" style={{ background: dotColor }} />
       {status}
-    </span>
+    </CspSpan>
   );
 }
 
@@ -940,31 +942,31 @@ function BacklogCard({
     return (
       <article>
         <div className="flex items-baseline justify-between">
-          <h3 style={{ fontFamily: 'var(--f-cormorant)', color: BRAND.inkHeading }} className="text-3xl font-light italic">
+          <CspH3 style={{ fontFamily: 'var(--f-cormorant)', color: BRAND.inkHeading }} className="text-3xl font-light italic">
             {title}
-          </h3>
-          <span style={{ fontFamily: 'var(--f-plex-mono)', color: c.fg }} className="text-sm tabular-nums">
+          </CspH3>
+          <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: c.fg }} className="text-sm tabular-nums">
             {count}
-          </span>
+          </CspSpan>
         </div>
-        <p style={{ color: BRAND.inkSoft }} className="text-xs">
+        <CspP style={{ color: BRAND.inkSoft }} className="text-xs">
           {subtitle}
-        </p>
-        <div style={{ background: c.accent }} className="my-3 h-px w-full" />
+        </CspP>
+        <CspDiv style={{ background: c.accent }} className="my-3 h-px w-full" />
         {rows.length === 0 ? (
-          <p style={{ color: BRAND.inkSoft, fontFamily: 'var(--f-cormorant)' }} className="py-3 text-sm italic">
+          <CspP style={{ color: BRAND.inkSoft, fontFamily: 'var(--f-cormorant)' }} className="py-3 text-sm italic">
             {emptyText}
-          </p>
+          </CspP>
         ) : (
           <ul className="space-y-2">
             {rows.map((r) => (
               <li key={r.vehicle} className="flex items-baseline justify-between">
-                <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkHeading }} className="text-sm">
+                <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkHeading }} className="text-sm">
                   {r.vehicle}
-                </span>
-                <span style={{ fontFamily: 'var(--f-cormorant)', color: BRAND.inkSoft }} className="text-sm italic">
+                </CspSpan>
+                <CspSpan style={{ fontFamily: 'var(--f-cormorant)', color: BRAND.inkSoft }} className="text-sm italic">
                   {r.company}
-                </span>
+                </CspSpan>
               </li>
             ))}
           </ul>
@@ -978,36 +980,36 @@ function BacklogCard({
       <article>
         <div className="flex items-baseline justify-between">
           <div className="flex items-center gap-2">
-            <span className="size-1.5 rounded-full" style={{ background: c.accent }} />
-            <h3 style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }} className="text-base font-semibold">
+            <CspSpan className="size-1.5 rounded-full" style={{ background: c.accent }} />
+            <CspH3 style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }} className="text-base font-semibold">
               {title}
-            </h3>
+            </CspH3>
           </div>
-          <span
+          <CspSpan
             style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }}
             className="text-xs tabular-nums"
           >
             {count}
-          </span>
+          </CspSpan>
         </div>
-        <p style={{ color: BRAND.inkSoft }} className="mt-0.5 text-xs">
+        <CspP style={{ color: BRAND.inkSoft }} className="mt-0.5 text-xs">
           {subtitle}
-        </p>
-        <div style={{ background: BRAND.divider }} className="mt-3 h-px" />
+        </CspP>
+        <CspDiv style={{ background: BRAND.divider }} className="mt-3 h-px" />
         {rows.length === 0 ? (
-          <p style={{ color: BRAND.inkSoft }} className="py-3 text-xs italic">
+          <CspP style={{ color: BRAND.inkSoft }} className="py-3 text-xs italic">
             {emptyText}
-          </p>
+          </CspP>
         ) : (
           <ul className="mt-2 space-y-1.5">
             {rows.map((r) => (
               <li key={r.vehicle} className="flex items-baseline justify-between py-1">
-                <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkHeading }} className="text-xs">
+                <CspSpan style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkHeading }} className="text-xs">
                   {r.vehicle}
-                </span>
-                <span style={{ color: BRAND.inkSoft }} className="text-xs">
+                </CspSpan>
+                <CspSpan style={{ color: BRAND.inkSoft }} className="text-xs">
                   {r.company}
-                </span>
+                </CspSpan>
               </li>
             ))}
           </ul>
@@ -1018,51 +1020,51 @@ function BacklogCard({
 
   // classic + dark: solid headed card
   return (
-    <article
+    <CspArticle
       style={{
         background: variant === 'dark' ? BRAND.dark2 : BRAND.canvas,
         border: variant === 'dark' ? `1px solid ${BRAND.dark3}` : `1px solid ${BRAND.divider}`,
       }}
       className="overflow-hidden rounded-md"
     >
-      <div style={{ background: c.bg, color: c.fg }} className="flex items-center justify-between px-4 py-3">
+      <CspDiv style={{ background: c.bg, color: c.fg }} className="flex items-center justify-between px-4 py-3">
         <div>
-          <p style={{ fontFamily: 'var(--f-archivo)' }} className="text-sm font-extrabold tracking-tight">
+          <p  className="text-sm font-extrabold tracking-tight csp-static-4f6e498a58bb">
             {title}
           </p>
           <p className="text-[11px] opacity-80">{subtitle}</p>
         </div>
-        <span
+        <CspSpan
           style={{ background: 'rgba(255,255,255,0.22)', color: c.fg, fontFamily: 'var(--f-plex-mono)' }}
           className="rounded-sm px-2 py-0.5 text-xs font-bold tabular-nums"
         >
           {count}
-        </span>
-      </div>
+        </CspSpan>
+      </CspDiv>
       {rows.length === 0 ? (
-        <p
+        <CspP
           className="py-5 text-center text-xs italic"
           style={{ color: variant === 'dark' ? BRAND.inkSoft : BRAND.inkSoft }}
         >
           {emptyText}
-        </p>
+        </CspP>
       ) : (
-        <ul
+        <CspUl
           className="divide-y"
           style={{ borderColor: variant === 'dark' ? BRAND.dark3 : BRAND.divider, color: variant === 'dark' ? '#E4E4E4' : BRAND.ink }}
         >
           {rows.map((r, i) => (
-            <li key={r.vehicle} className="px-4 py-2.5" style={{ borderTop: i === 0 ? 'none' : undefined }}>
-              <p style={{ fontFamily: 'var(--f-plex-mono)' }} className="text-sm font-semibold">
+            <CspLi key={r.vehicle} className="px-4 py-2.5" style={{ borderTop: i === 0 ? 'none' : undefined }}>
+              <p  className="text-sm font-semibold csp-static-5aab340ea068">
                 {r.vehicle}
               </p>
-              <p className="text-[11px]" style={{ color: variant === 'dark' ? BRAND.inkSoft : BRAND.inkSoft }}>
+              <CspP className="text-[11px]" style={{ color: variant === 'dark' ? BRAND.inkSoft : BRAND.inkSoft }}>
                 {r.company}
-              </p>
-            </li>
+              </CspP>
+            </CspLi>
           ))}
-        </ul>
+        </CspUl>
       )}
-    </article>
+    </CspArticle>
   );
 }

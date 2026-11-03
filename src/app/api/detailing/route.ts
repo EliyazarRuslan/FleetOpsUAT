@@ -1,3 +1,4 @@
+import { jobTextError } from '@/lib/plainText';
 import { rolesOf } from '@/types/auth';
 import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
@@ -640,6 +641,8 @@ export async function PATCH(request: NextRequest) {
 
     const body = await request.json();
     const { id, ...rawFields } = body;
+    const textError = jobTextError(rawFields);
+    if (textError) return NextResponse.json({ success: false, error: textError }, { status: 400 });
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
     // The replacement Yes/No decision is an operational action — gated on the
@@ -1196,6 +1199,8 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, accidentHoldOverride, ...fields } = body;
+    const textError = jobTextError(fields);
+    if (textError) return NextResponse.json({ success: false, error: textError }, { status: 400 });
     let date = bodyDate;
     if (!date || !timeSlot) return NextResponse.json({ success: false, error: 'date and timeSlot required' }, { status: 400 });
     const duplicateOf = typeof duplicateOfRaw === 'string' ? duplicateOfRaw.trim().slice(0, 100) : '';

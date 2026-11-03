@@ -67,7 +67,7 @@ export default function ApproveReopenDialog({ target, onClose, onApproved }: App
       {target && (
         <>
           <p className="text-sm text-neutral-600">
-            Requested by <span className="font-medium text-charcoal">{target.reopenRequestedBy ?? '—'}</span>
+            Requested by <span className="font-medium text-ink">{target.reopenRequestedBy ?? '—'}</span>
           </p>
           {error && (
             <p role="alert" className="mt-3 rounded-md border border-[var(--color-danger)]/30 bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">

@@ -9,6 +9,8 @@ import { dec1, int } from '../_lib/format';
 import PctBar from './PctBar';
 import RankChip from './RankChip';
 import SegmentedControl from './SegmentedControl';
+import { CspSpan } from '@/components/security/Csp';
+
 
 const SORTS: readonly { key: SortKey; label: string }[] = [
   { key: 'completed', label: 'Completed' },
@@ -39,8 +41,8 @@ function SplitBar({ detailing, recovery }: { detailing: number; recovery: number
   return (
     <span className="flex items-center justify-end gap-2" title={`${detailing} detailing · ${recovery} recovery`}>
       <span className="flex h-1.5 w-16 overflow-hidden rounded-xs" aria-hidden>
-        <span style={{ width: `${(detailing / total) * 100}%`, background: CAT_PALETTE[1] }} />
-        <span style={{ width: `${(recovery / total) * 100}%`, background: CAT_PALETTE[0] }} />
+        <CspSpan style={{ width: `${(detailing / total) * 100}%`, background: CAT_PALETTE[1] }} />
+        <CspSpan style={{ width: `${(recovery / total) * 100}%`, background: CAT_PALETTE[0] }} />
       </span>
       <span className="w-14 text-right text-xs tabular-nums text-neutral-500">{int(detailing)} / {int(recovery)}</span>
     </span>
@@ -72,11 +74,11 @@ export default function CrewLeaderboard({ rows }: { rows: CrewRow[] }) {
             {sorted.map((row) => (
               <tr key={row.mobileUserId} className={`border-t border-[var(--color-warm-border)] ${row.rank === 1 ? 'dash-rank-1 border-l-4 border-l-[var(--color-primary)]' : ''}`}>
                 <td className="py-2 pl-3 pr-2"><RankChip rank={row.rank} /></td>
-                <th scope="row" className="px-2 py-2 text-left text-xs font-semibold text-charcoal">
+                <th scope="row" className="px-2 py-2 text-left text-xs font-semibold text-ink">
                   <span className="block max-w-[8rem] truncate xl:max-w-[12rem]" title={row.name}>{row.name}</span>
                 </th>
                 <td className={`${XL_COL} px-2 py-2 text-right text-xs tabular-nums text-neutral-600`}>{int(row.assigned)}</td>
-                <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-charcoal">
+                <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-ink">
                   {int(row.completed)}
                   <span className={STACKED}>of {int(row.assigned)}</span>
                 </td>

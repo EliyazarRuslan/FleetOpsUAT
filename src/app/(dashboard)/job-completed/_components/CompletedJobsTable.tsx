@@ -104,7 +104,7 @@ const mobileCard = (r: CompletedJob) => (
     <div className="mt-2 flex items-center justify-between">
       <span className="text-xs text-neutral-500">CCR/SRT: {r.pickUpBy ?? '—'}</span>
       {r.tripAllowanceTotal != null && (
-        <span className="text-sm font-semibold tabular-nums text-neutral-900">
+        <span className="text-sm font-semibold tabular-nums text-ink">
           {formatCurrency(r.tripAllowanceTotal)}
         </span>
       )}

@@ -74,7 +74,7 @@ export default function NewIncidentModal({ open, onClose, onCreated }: Props) {
           <Input id={`${formId}-ra`} label="Rental agreement no." value={draft.rentalAgreementNo} onChange={(e) => put('rentalAgreementNo')(e.target.value)} />
         </div>
         <Textarea id={`${formId}-desc`} label="What happened" rows={3} maxLength={2000} value={draft.description} onChange={(e) => put('description')(e.target.value)} />
-        {error && <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{error}</p>}
       </form>
     </Modal>
   );

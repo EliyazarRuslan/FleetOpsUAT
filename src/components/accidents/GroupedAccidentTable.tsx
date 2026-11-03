@@ -16,6 +16,7 @@ import type { AccidentPatch } from './useAccidentEdits';
 import type { AccidentActionRunner } from './useAccidentLifecycle';
 import type { AccidentRow, AccidentSave } from './types';
 
+
 interface GroupedAccidentTableProps {
   rows: AccidentRow[];
   register: AccidentRegister;
@@ -37,7 +38,7 @@ const ALWAYS = () => true;
 
 function DesktopRow({ row, cols, selected, onOpen }: { row: AccidentRow; cols: AccidentColumn[]; selected: boolean; onOpen: () => void }) {
   return (
-    <tr className={`cursor-pointer transition-colors ${selected ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`} {...rowClickProps(onOpen)}>
+    <tr className={`cursor-pointer transition-colors ${selected ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30'}`} {...rowClickProps(onOpen)}>
       <td className={`${TD} ${PLATE_COL}`}>
         <VehicleCell row={row} onOpen={onOpen} />
       </td>

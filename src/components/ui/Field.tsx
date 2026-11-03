@@ -37,7 +37,7 @@ export default function Field({
     <div className={cn('flex flex-col', compact ? 'gap-1' : 'gap-1.5', className)}>
       {label && <FieldLabel label={label} unit={unit} required={required} htmlFor={htmlFor ?? ''} />}
       {children}
-      {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
       {hint && !error && <p className="text-xs text-neutral-500">{hint}</p>}
     </div>
   );

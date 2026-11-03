@@ -18,7 +18,7 @@ function CompletionSection({ data, job }: { data: DetailData; job: JobDetail }) 
   return (
     <section aria-label="Completion" className="rounded-lg border border-[var(--status-success-bg)] bg-[var(--status-success-bg)]/40 px-4 py-3">
       <p className="text-xs font-medium text-[var(--status-success-fg)]">Completed by</p>
-      <p className="mt-0.5 text-base font-semibold text-charcoal">{data.completedBy ?? data.runnerName ?? job.pickUpBy ?? DASH}</p>
+      <p className="mt-0.5 text-base font-semibold text-ink">{data.completedBy ?? data.runnerName ?? job.pickUpBy ?? DASH}</p>
       <p className="mt-1 text-xs text-neutral-600">{fmtDateTime(data.completedAt, DASH)}</p>
     </section>
   );

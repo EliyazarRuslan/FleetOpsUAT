@@ -154,7 +154,7 @@ export default function InAppCamera({ onDone, onCancel, maxShots = 20 }: InAppCa
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
               </svg>
             </button>
-            <button type="button" onClick={() => onDone(shots.map((s) => s.file))} disabled={shots.length === 0} className="interactive rounded-md bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-charcoal disabled:opacity-40">
+            <button type="button" onClick={() => onDone(shots.map((s) => s.file))} disabled={shots.length === 0} className="interactive rounded-md bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-[var(--color-on-primary)] disabled:opacity-40">
               Done{shots.length > 0 ? ` (${shots.length})` : ''}
             </button>
           </div>

@@ -39,7 +39,7 @@ export default function LegacyQuotationLinkSetting() {
   return (
     <div className="card mb-4 flex items-start gap-4 p-4">
       <div className="min-w-0 flex-1">
-        <p id="legacy-link-label" className="text-sm font-semibold text-charcoal">Legacy quotation links</p>
+        <p id="legacy-link-label" className="text-sm font-semibold text-ink">Legacy quotation links</p>
         <p className="mt-0.5 text-xs text-neutral-500">
           Lets staff create a login-free link for a workshop to submit a quote. Switch off once workshops use the vendor
           portal — links already sent keep working until they expire.
@@ -58,7 +58,7 @@ export default function LegacyQuotationLinkSetting() {
           enabled ? 'border-[var(--color-primary-dark)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'
         }`}
       >
-        <span aria-hidden className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        <span aria-hidden className={`inline-block size-5 rounded-full bg-[var(--color-white)] shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
       </button>
     </div>
   );
