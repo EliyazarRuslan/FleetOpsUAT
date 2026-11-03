@@ -724,6 +724,8 @@ export default function DetailingFormPage() {
   // Every visit Start needs an odometer reading except on the recovery lane,
   // where the SRT moves before reaching the vehicle.
   const mileageRequired = notStarted && !isRecoveryLane;
+  // …so on that lane the SRT types Current Mileage into the Vehicle section.
+  const mileageTyped = isRecoveryLane && !fieldsLocked && !reviewMode;
   // With a tracked replacement the CCR first picks which vehicle they are with.
   const openStart = () => (mileageRequired ? startVehicle.begin(replacementTracked, mileage.openSheet) : void handleStart());
   const startSheetVehicle = startSheetVehicleProps(startVehicle.role, {
@@ -1000,6 +1002,11 @@ export default function DetailingFormPage() {
   // back to fc_detailing_jobs so the Command Center planner reflects them.
   async function handleSave() {
     if (jobLockedForMe || saving || submitting) return;
+    const typedKm = mileageTyped ? mileage.checkTyped() : { ok: true, km: null };
+    if (!typedKm.ok) {
+      setSubmitError('Check the Current Mileage in the Vehicle section.');
+      return;
+    }
     setSubmitError('');
     setSaving(true);
     try {
@@ -1055,6 +1062,7 @@ export default function DetailingFormPage() {
         startTime: form.startTime,
         timeSlot: form.timeSlot,
         company: form.company,
+        ...(typedKm.km != null ? { currentMileage: typedKm.km } : {}),
         draft: draftFields,
         ...(photoUrls.length > 0 ? { photoUrls } : {}),
         ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
@@ -1150,6 +1158,11 @@ export default function DetailingFormPage() {
       setSubmitError('Complete the vehicle expense rows before submitting.');
       return;
     }
+    const typedKm = mileageTyped ? mileage.checkTyped() : { ok: true, km: null };
+    if (!typedKm.ok) {
+      setSubmitError('Check the Current Mileage in the Vehicle section.');
+      return;
+    }
 
     setSubmitError('');
     setSubmitting(true);
@@ -1219,6 +1232,7 @@ export default function DetailingFormPage() {
         replacementVepNumber: noReplacement ? undefined : form.replacementVepNumber.trim() || undefined,
         replacementFuelType: form.replacementFuelType || undefined,
         company: form.company || undefined,
+        currentMileage: typedKm.km ?? undefined,
         numberOfDetail: parseInt(form.numberOfDetail, 10) || 1,
         detailReason: form.detailReason.trim() || undefined,
         majorJobClaim,
@@ -1385,7 +1399,12 @@ export default function DetailingFormPage() {
             locked={fieldsLocked}
             hideReplacement={replacementDecision === 'NONE'}
             rentalLabels={openCloseVisit}
-            mileage={{ ...mileage.info(notStarted), required: mileageRequired && !reviewMode, onEnter: mileage.openSheet }}
+            mileage={{
+              ...mileage.info(notStarted, mileageTyped),
+              required: mileageRequired && !reviewMode,
+              onEnter: mileage.openSheet,
+              editable: mileageTyped ? mileage.editable() : undefined,
+            }}
           />
 
           <CustomerSection form={form} set={set} locked={fieldsLocked} />

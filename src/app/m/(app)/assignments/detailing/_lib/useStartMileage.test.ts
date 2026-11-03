@@ -25,3 +25,44 @@ describe('useStartMileage', () => {
     expect(result.current.info(false).currentKm).toBeNull();
   });
 });
+
+const setup = (currentMileage: number | null = null) => {
+  const hook = renderHook(() => useStartMileage());
+  act(() => hook.result.current.hydrate({ lastServicingMileage: 17190, currentMileage }));
+  return hook;
+};
+
+describe('useStartMileage — typed (recovery lane) reading', () => {
+  it('prefills from the card and keeps digits only', () => {
+    const { result } = setup(20500);
+    expect(result.current.editable().value).toBe('20500');
+    act(() => result.current.editable().onChange('21,0a00 km'));
+    expect(result.current.editable().value).toBe('21000');
+  });
+
+  it('treats blank as ok with no km', () => {
+    const { result } = setup();
+    let check = { ok: false, km: 1 as number | null };
+    act(() => { check = result.current.checkTyped(); });
+    expect(check).toEqual({ ok: true, km: null });
+    expect(result.current.editable().error).toBeUndefined();
+  });
+
+  it('rejects a reading below the last servicing mileage', () => {
+    const { result } = setup();
+    act(() => result.current.editable().onChange('17000'));
+    let check = { ok: true, km: null as number | null };
+    act(() => { check = result.current.checkTyped(); });
+    expect(check.ok).toBe(false);
+    expect(result.current.editable().error).toMatch(/17,190/);
+  });
+
+  it('accepts a valid reading and feeds the gauge', () => {
+    const { result } = setup();
+    act(() => result.current.editable().onChange('18000'));
+    let check = { ok: false, km: null as number | null };
+    act(() => { check = result.current.checkTyped(); });
+    expect(check).toEqual({ ok: true, km: 18000 });
+    expect(result.current.info(false, true).currentKm).toBe(18000);
+  });
+});

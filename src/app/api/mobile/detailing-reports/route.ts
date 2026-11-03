@@ -26,6 +26,8 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { recoveryMileageError, writeRecoveryMileage } from '@/server/recoveries/recoveryMileage';
+import { MILEAGE_MAX } from '@/lib/mileage';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -89,6 +91,9 @@ const reportSchema = z.object({
   replacementVepNumber: z.string().trim().max(50).optional(),
   replacementFuelType: z.string().max(50).optional(),
   company: z.string().max(255).optional(),
+  /** Recovery lane only — the SRT-keyed odometer (no Start-sheet reading on
+   *  that lane). Ignored on every other lane. */
+  currentMileage: z.number().int().min(1).max(MILEAGE_MAX).optional(),
 
   // Claim / allowance
   numberOfDetail: z.number().int().min(1).max(20).optional(),
@@ -497,6 +502,8 @@ async function submitReport(
   mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
   pool: DetailingExecutor,
 ): Promise<NextResponse> {
+  /** Recovery-lane odometer, set once it passes the floor check below. */
+  let recoveryKm: number | undefined;
   // Serialize this caller's retries even across jobs and collation-equivalent
   // client IDs. The job lock protects visit JSON against other callers too.
   if (data.clientReportId) {
@@ -566,6 +573,13 @@ async function submitReport(
         },
         { status: 403 },
       );
+    }
+    if (startGate.isRecoveryLane && data.currentMileage != null) {
+      const kmError = await recoveryMileageError(pool, data.detailingJobId, data.currentMileage);
+      if (kmError) {
+        return NextResponse.json({ success: false, error: kmError, code: 'MILEAGE_BELOW_SERVICE' }, { status: 400 });
+      }
+      recoveryKm = data.currentMileage;
     }
   }
 
@@ -740,6 +754,12 @@ async function submitReport(
         console.error('[detailing-report] expense mirror failed:', expErr);
         throw expErr;
       }
+    }
+
+    // Recovery-lane Current Mileage → the job row (same executor: the row is
+    // locked by this transaction).
+    if (recoveryKm != null) {
+      await writeRecoveryMileage(pool, data.detailingJobId, recoveryKm, mobileUser.fullName || mobileUser.email);
     }
 
     // Action Taken → the job row (Command Center / Completed pages read it

@@ -7,6 +7,8 @@ import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } f
 import { recordGeocodedPing } from '@/server/geocode';
 import { getDetailingLock } from '@/server/mobile/completionLock';
 import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
+import { recoveryMileageError, writeRecoveryMileage } from '@/server/recoveries/recoveryMileage';
+import { MILEAGE_MAX } from '@/lib/mileage';
 
 /**
  * POST /api/mobile/assignments/[id]/save
@@ -49,6 +51,10 @@ const saveSchema = z.object({
   startTime: optStr(20),
   timeSlot: optStr(20),
   company: optStr(255),
+
+  // Recovery lane only — the SRT keys the odometer into the Vehicle section
+  // (no Start-sheet reading on that lane). Ignored on every other lane.
+  currentMileage: z.number().int().min(1).max(MILEAGE_MAX).optional(),
 
   // Full form snapshot for exact mobile restore (validated as a flat record
   // of primitives; size-capped below).
@@ -154,6 +160,17 @@ export async function POST(
       );
     }
 
+    const recoveryKm = startGate.isRecoveryLane ? parsed.data.currentMileage : undefined;
+    if (recoveryKm != null) {
+      const kmError = await recoveryMileageError(readPool, id, recoveryKm);
+      if (kmError) {
+        return NextResponse.json(
+          { success: false, error: kmError, code: 'MILEAGE_BELOW_SERVICE' },
+          { status: 400 },
+        );
+      }
+    }
+
     const draftJson = parsed.data.draft ? JSON.stringify(parsed.data.draft) : null;
     if (draftJson && draftJson.length > MAX_DRAFT_JSON) {
       return NextResponse.json(
@@ -189,6 +206,10 @@ export async function POST(
         { success: false, error: 'Job not found' },
         { status: 404 },
       );
+    }
+
+    if (recoveryKm != null) {
+      await writeRecoveryMileage(pool, id, recoveryKm, mobileUser.fullName || mobileUser.email);
     }
 
     // Auto-geocode the keyed-in detail address into fc_location_pings (fire-and-forget).

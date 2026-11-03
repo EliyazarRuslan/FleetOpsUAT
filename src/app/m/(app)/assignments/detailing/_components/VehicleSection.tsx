@@ -2,7 +2,7 @@ import Input from '@/components/ui/Input';
 import CollapsibleSection from './CollapsibleSection';
 import { FUEL_TYPE_OPTIONS } from './constants';
 import type { FormState, FieldErrors, SetField } from './types';
-import MileageFields, { type MileageInfo } from './mileage/MileageFields';
+import MileageFields, { type MileageInfo, type EditableMileage } from './mileage/MileageFields';
 
 /** VEHICLE labels. An Open-Close Rental visit is one trip carrying two rental
  *  vehicles — the job's vehicle is the Open Rental (delivered) and the
@@ -47,7 +47,7 @@ interface VehicleSectionProps {
   /** Open-Close Rental visit — label the plates by their rental leg. */
   rentalLabels: boolean;
   /** Service mileage + this visit's reading, and the Start-sheet opener. */
-  mileage: MileageInfo & { required: boolean; onEnter: () => void };
+  mileage: MileageInfo & { required: boolean; onEnter: () => void; editable?: EditableMileage };
 }
 
 export default function VehicleSection({
@@ -94,6 +94,7 @@ export default function VehicleSection({
           currentKm={mileage.currentKm}
           mileageRequired={mileage.required}
           onEnterMileage={mileage.onEnter}
+          editable={mileage.editable}
         />
 
         {!hideReplacement && (
