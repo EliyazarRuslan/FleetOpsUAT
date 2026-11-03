@@ -831,7 +831,9 @@ export default function DetailingFormPage() {
   // ── Presentation: identity, sections, next action ─────────────────────────
 
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
-  const mileageInfo = mileage.info(notStarted, mileageTyped);
+  // The view's reading check uses the Start-sheet reading; the typed
+  // recovery-lane value only feeds the Vehicle section's editor.
+  const mileageInfo = mileage.info(notStarted);
   const view = deriveDetailingView({
     form,
     fieldErrors,
@@ -890,7 +892,7 @@ export default function DetailingFormPage() {
           amendPrompt={<AmendClaimPrompt amend={amend} />}
           state={{ form, set, fieldErrors, fieldsLocked, photosLocked, replacementDecision, workshopPairs, openCloseVisit, isRecoveryVisit, reviewMode }}
           jobTypes={jobTypes}
-          vehicle={{ mileage: { ...mileageInfo, required: view.readingNeeded, onEnter: mileage.openSheet, editable: mileageTyped ? mileage.editable() : undefined } }}
+          vehicle={{ mileage: { ...mileage.info(notStarted, mileageTyped), required: view.readingNeeded, onEnter: mileage.openSheet, editable: mileageTyped ? mileage.editable() : undefined } }}
           claim={{ eligibility: claimEligibility }}
           expenses={expenses}
           busy={{ submitting, saving }}

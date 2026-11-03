@@ -56,7 +56,7 @@ function PhotosRow({ photos }: { photos: RecoveryDetailDto['photos'] }) {
         {photos.map((photo) => (
           <div
             key={photo.id}
-            className="relative size-18 shrink-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100 csp-static-59c7c2f06701"
+            className="relative size-18 shrink-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100"
           >
             <Image
               src={photo.url}
