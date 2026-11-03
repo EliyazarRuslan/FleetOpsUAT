@@ -11,8 +11,12 @@ The Operations Assistant (`/api/chat`, `src/server/chatTools.ts`) can run model-
 
 The code-level defences are:
 
-- a text check that blocks writes, `EXEC`, credential column names and `fc_ai_*` table names;
-- a check that rejects non-ASCII and other ignorable characters outside string literals;
+- a text check that blocks writes, `EXEC`, `SELECT … INTO`, `FOR JSON` / `FOR XML`, catalog/DMV
+  and metadata functions, credential column names and `fc_ai_*` table names;
+- a sensitive-table deny list (static names plus a cached `INFORMATION_SCHEMA` lookup of
+  every table with a password/token/hash/secret/PIN-like column);
+- a check that rejects non-ASCII and other ignorable characters anywhere in the SQL, and
+  control characters inside bracketed or quoted identifiers;
 - a result-side filter that drops credential columns and redacts sealed or bcrypt values.
 
 These are defence in depth. Only a database principal that **cannot read** the secret
@@ -55,6 +59,12 @@ code-level guards stay in place whichever way the switch is set:
 | `fc_ai_providers` | `key_ciphertext`, `key_hint`, `key_kid` | `scripts/add-ai-providers.ts` |
 | `fc_ai_provider_assignments` | (AI config) | `scripts/add-ai-providers.ts` |
 | `fc_ai_settings_meta` | (AI config) | `scripts/add-ai-providers.ts` |
+
+The three `fc_ai_*` tables are created by `scripts/add-ai-providers.ts`, which is part of the
+production pre-deploy migrations for this release, so they will exist in production. Apply
+the SQL below **after** that migration has run, and keep all three `fc_ai_*` `DENY` lines
+(a `DENY` on a missing table fails). On any database where the migration has not run yet,
+run the migration first rather than skipping those lines.
 
 Before applying the SQL below, re-check this list against the live schema:
 

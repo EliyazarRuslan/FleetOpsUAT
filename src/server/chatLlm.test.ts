@@ -132,6 +132,13 @@ describe('tool list honours the SQL kill switch', () => {
     const names = (captured[0].body.tools as { name: string }[]).map((t) => t.name);
     expect(names).toEqual(['get_fleet_summary']);
   });
+
+  it('offers the SQL tools when the switch is on', async () => {
+    stubFetch(() => json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+    await runAssistantChat({ system: 's', messages: [{ role: 'user', content: 'hi' }] }, target({ type: 'anthropic', endpoint: 'https://api.anthropic.com' }));
+    const names = (captured[0].body.tools as { name: string }[]).map((t) => t.name);
+    expect(names).toEqual(['get_fleet_summary', 'query_database']);
+  });
 });
 
 describe('redirect refusal', () => {

@@ -39,14 +39,16 @@ describe('system prompt and the SQL kill switch', () => {
 
   it('mentions the SQL tools when they are on', async () => {
     sqlTool.enabled = true;
-    await post();
+    const res = await post();
+    expect(res.status).toBe(200);
     const system = m.runAssistantChat.mock.calls.at(-1)?.[0].system as string;
     expect(system).toContain('query_database');
   });
 
   it('does not mention the SQL tools when they are off', async () => {
     sqlTool.enabled = false;
-    await post();
+    const res = await post();
+    expect(res.status).toBe(200);
     const system = m.runAssistantChat.mock.calls.at(-1)?.[0].system as string;
     expect(system).not.toMatch(/query_database|list_tables|describe_table/);
     expect(system).toContain('get_detailing_jobs');
