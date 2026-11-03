@@ -22,6 +22,8 @@ export interface RecordFieldProps {
   span?: 1 | 2 | 'full';
   /** 'dialog' uses the larger quick-view text size. */
   density?: 'inline' | 'dialog';
+  /** Label classes; default the record label (`label-th`). */
+  labelClass?: string;
   className?: string;
 }
 
@@ -70,6 +72,7 @@ export function RecordField({
   hideWhenMissing = false,
   span = 1,
   density = 'inline',
+  labelClass = 'label-th',
   className,
 }: RecordFieldProps) {
   const hasEditor = children !== undefined;
@@ -88,7 +91,7 @@ export function RecordField({
 
   return (
     <div className={cn('min-w-0', SPAN[span], className)}>
-      <dt className="label-th">{label}</dt>
+      <dt className={labelClass}>{label}</dt>
       <dd className="min-w-0">
         {hasEditor ? (
           <div className="mt-0.5 min-w-0">{children}</div>
@@ -101,11 +104,13 @@ export function RecordField({
 }
 
 const COLS = {
-  2: 'sm:grid-cols-2',
-  3: 'sm:grid-cols-2 md:grid-cols-3',
+  2: 'grid-cols-1 sm:grid-cols-2',
+  3: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3',
+  /** Dense quick-view grid (production's modal standard): 2 columns on phones, 3 from `sm`. */
+  'dense-3': 'grid-cols-2 sm:grid-cols-3',
 } as const;
 
-/** Responsive description-list grid: 1 column on phones, up to `cols` from `sm`/`md`. */
-export function RecordFieldGrid({ cols = 2, className, children }: { cols?: 2 | 3; className?: string; children: ReactNode }) {
-  return <dl className={cn('grid min-w-0 grid-cols-1 gap-3 [&>*]:min-w-0', COLS[cols], className)}>{children}</dl>;
+/** Responsive description-list grid: 1 column on phones, up to `cols` from `sm`/`md` (or the dense quick-view grid). */
+export function RecordFieldGrid({ cols = 2, className, children }: { cols?: keyof typeof COLS; className?: string; children: ReactNode }) {
+  return <dl className={cn('grid min-w-0 gap-3 [&>*]:min-w-0', COLS[cols], className)}>{children}</dl>;
 }

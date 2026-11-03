@@ -70,10 +70,20 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
       <div className="space-y-5">
         <StatusBadge status={job.status} />
         {fields.length > 0 ? (
-          // Shared record fields: values wrap instead of truncating; empty fields stay hidden.
-          <RecordFieldGrid cols={3} className="gap-x-6 gap-y-4">
+          // Shared record fields in production's modal grid and label style;
+          // values wrap instead of truncating; empty fields stay hidden.
+          <RecordFieldGrid cols="dense-3" className="gap-x-6 gap-y-4">
             {fields.map((f) => (
-              <RecordField key={f.label} label={f.label} value={f.value} kind={f.wide ? 'multiline' : f.mono ? 'mono' : 'text'} span={f.wide ? 'full' : 1} density="dialog" />
+              <RecordField
+                key={f.label}
+                label={f.label}
+                value={f.value}
+                kind={f.wide ? 'multiline' : 'text'}
+                span={f.wide ? 'full' : 1}
+                density="dialog"
+                labelClass="label-section text-[var(--color-gb-ink-soft)]"
+                className={f.mono ? '[&_dd]:tabular-nums' : undefined}
+              />
             ))}
           </RecordFieldGrid>
         ) : (
