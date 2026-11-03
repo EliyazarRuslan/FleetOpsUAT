@@ -14,6 +14,17 @@ describe('parseDateParts (strict, shared)', () => {
     expect(parseDateParts('2 Sept 2026')).toEqual({ y: 2026, m: 9, d: 2 });
     expect(parseDateParts(new Date('2026-03-01T00:00:00.000Z'))).toEqual({ y: 2026, m: 3, d: 1 });
   });
+  it('expands a 2-digit year on a named month to 20yy', () => {
+    expect(parseDateParts('18-Mar-26')).toEqual({ y: 2026, m: 3, d: 18 });
+    expect(parseDateParts('18 Mar 26')).toEqual({ y: 2026, m: 3, d: 18 });
+    expect(parseDateParts('2 Sept 26')).toEqual({ y: 2026, m: 9, d: 2 });
+    expect(toISODate('18-Mar-26')).toBe('2026-03-18');
+    expect(fmtDate('18 Mar 26')).toBe('18 Mar 2026');
+  });
+  it('keeps numeric-only short years ambiguous', () => {
+    for (const v of ['18/03/26', '03-18-26', '18.03.26', '31-Feb-26']) expect(parseDateParts(v), v).toBeNull();
+    expect(fmtDate('18/03/26')).toBe('18/03/26');
+  });
   it('returns null instead of inventing a date', () => {
     for (const v of ['2', 'Mar 2024', '03/04/2026', '31 Feb 2026', '2026-02-31', 'TBC', '#N/A', '', null, undefined]) {
       expect(parseDateParts(v as string | null | undefined), String(v)).toBeNull();
@@ -59,5 +70,9 @@ describe('fleet export dates', () => {
   it('stays yyyy-mm-dd for ISO and "2 Nov 2026" stored values', () => {
     const [row] = fleetSheetRows([{ id: '1', vehicleNumber: 'SBA1', ltaDueDate: '2026-11-02', avpDueDate: '2 Nov 2026', contractEndDate: '2 Sept 2026' }], (c) => c);
     expect(row).toMatchObject({ 'LTA due': '2026-11-02', 'AVP due': '2026-11-02', 'Contract end': '2026-09-02' });
+  });
+  it('exports an unreadable stored date exactly as stored, never an empty cell', () => {
+    const [row] = fleetSheetRows([{ id: '1', vehicleNumber: 'SBA1', ltaDueDate: 'TBC ', avpDueDate: '03/04/2026', contractEndDate: '2026-11-02', coeEnd: null }], (c) => c);
+    expect(row).toMatchObject({ 'LTA due': 'TBC', 'AVP due': '03/04/2026', 'Contract end': '2026-11-02' });
   });
 });

@@ -11,7 +11,7 @@
  * must always be named); a zone-less ISO / SQL timestamp is Singapore
  * wall-clock time on every machine. Date-only 'yyyy-MM-dd' strings render
  * exactly as written. Legacy named-month dates ("2 Sept 2026", "13-Mar-2024",
- * "Mar 13, 2024") are parsed; anything else — partial ("Mar 2024"), numeric
+ * "Mar 13, 2024", "18-Mar-26" → 2026) are parsed; anything else — partial ("Mar 2024"), numeric
  * d/m/y (ambiguous), impossible (31 Feb) — is shown verbatim, never guessed.
  *
  * Months come from a fixed table: `Intl` in en-SG/en-GB emits "Sept", which
@@ -26,8 +26,8 @@ const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?$/i;
-// "13 Mar 2024", "2 Sept 2026", "13-Mar-2024", "2 September 2026"
-const DAY_MONTH_YEAR = /^(\d{1,2})[\s\-./]+([A-Za-z]{3,9})\.?[\s\-./,]+(\d{4})$/;
+// "13 Mar 2024", "2 Sept 2026", "13-Mar-2024", "2 September 2026", "18-Mar-26"
+const DAY_MONTH_YEAR = /^(\d{1,2})[\s\-./]+([A-Za-z]{3,9})\.?[\s\-./,]+(\d{4}|\d{2})$/;
 // "Mar 13, 2024"
 const MONTH_DAY_YEAR = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/;
 const MONTH_NAMES = MONTHS_LONG.map((m) => m.toLowerCase());
@@ -76,7 +76,8 @@ function calendarParts(year: number, month: number, day: number): Parts | null {
 /** Named-month free text only; numeric d/m/y is ambiguous and deliberately not parsed. */
 function freeTextParts(text: string): Parts | null {
   const dmy = DAY_MONTH_YEAR.exec(text);
-  if (dmy) return calendarParts(Number(dmy[3]), monthIndex(dmy[2]) + 1, Number(dmy[1]));
+  // A named month makes a 2-digit year unambiguous: 20yy, as the OBU sheet writes it.
+  if (dmy) return calendarParts(dmy[3].length === 2 ? 2000 + Number(dmy[3]) : Number(dmy[3]), monthIndex(dmy[2]) + 1, Number(dmy[1]));
   const mdy = MONTH_DAY_YEAR.exec(text);
   if (mdy) return calendarParts(Number(mdy[3]), monthIndex(mdy[1]) + 1, Number(mdy[2]));
   return null;
