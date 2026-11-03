@@ -1,15 +1,19 @@
 import { formatCurrency } from '@/lib/utils';
+import { fmtDateTimeRange } from '@/lib/format/date';
 import type { DetailResponse, TimelineEvent } from './completedJobDetail.types';
 
+// Slot codes → one-line labels. Times use an unspaced en dash so the job date
+// reads "5 Oct 2026 · 1130–1200" on a single line.
 const SLOT_LABEL: Record<string, string> = {
-  '0930': '0930 – 1000',
-  '1130': '1130 – 1200',
-  '1330': '1330 – 1400',
-  OPEN_RENTAL: 'Open Rental',
-  CLOSE_RENTAL: 'Close Rental',
-  SAFEKEEPING: 'Safekeeping Vehicle',
-  RETURNS: 'Open / Close Rental',
-  WAITLIST: 'Wait List',
+  '0930': '0930–1000',
+  '1130': '1130–1200',
+  '1330': '1330–1400',
+  OPEN_RENTAL: 'Open rental',
+  CLOSE_RENTAL: 'Close rental',
+  SAFEKEEPING: 'Safekeeping vehicle',
+  RETURNS: 'Open / close rental',
+  TEST_DRIVE: 'Test drive / self drive',
+  WAITLIST: 'Wait list',
 };
 
 export const DASH = '—';
@@ -20,29 +24,15 @@ export const orDash = <T,>(v: T | null | undefined): T | string => v ?? DASH;
 export const moneyOrDash = (n: number | null | undefined): string =>
   (n != null ? formatCurrency(n) : DASH);
 
-export const slotLabel = (timeSlot: string | null): string =>
-  (timeSlot ? SLOT_LABEL[timeSlot] ?? timeSlot : DASH);
+const slotRange = (timeSlot: string | null): string =>
+  (timeSlot ? SLOT_LABEL[timeSlot] ?? timeSlot : '');
 
-export function fmtDate(v: string | null): string {
-  if (!v) return DASH;
-  const d = new Date(v);
-  if (isNaN(d.getTime())) return v;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
-}
+export const slotLabel = (timeSlot: string | null): string => slotRange(timeSlot) || DASH;
 
-export function fmtDateTime(v: string | null): string {
-  if (!v) return DASH;
-  const d = new Date(v);
-  if (isNaN(d.getTime())) return v;
-  return d.toLocaleString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Singapore',
-  });
+/** "5 Oct 2026 · 1130–1200" — the job date and slot on one line; the slot alone when undated. */
+export function jobDateLabel(jobDate: string | null, timeSlot: string | null): string {
+  if (!jobDate) return slotLabel(timeSlot);
+  return fmtDateTimeRange(jobDate, slotRange(timeSlot));
 }
 
 const EVENT_LABEL: Record<string, string> = {

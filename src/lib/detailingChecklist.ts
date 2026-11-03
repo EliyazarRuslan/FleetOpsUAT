@@ -65,6 +65,18 @@ export function checklistIsEmpty(cl: ChecklistPhotos): boolean {
 }
 
 /**
+ * Flat list of every checklist URL (Front / Back / Dashboard / Replacement).
+ * Used when mirroring checklist shots into job-level `photo_urls` so the web
+ * Attachment grid stays one source of truth — do not omit `replacement`.
+ */
+export function flattenChecklistPhotoUrls(
+  cl: Partial<Record<ChecklistCategory, string[]>> | null | undefined,
+): string[] {
+  if (!cl) return [];
+  return CHECKLIST_CATEGORIES.flatMap((cat) => cl[cat] ?? []);
+}
+
+/**
  * url → "Checklist · Front" style caption labels, for merging over the
  * per-visit caption map in the web attachment grids.
  */

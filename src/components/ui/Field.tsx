@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import FieldLabel from './form/FieldLabel';
 
 interface FieldProps {
   /** Label text displayed above the control */
@@ -12,6 +13,8 @@ interface FieldProps {
   hint?: string;
   /** Show required indicator (*) after label */
   required?: boolean;
+  /** Unit in brackets after the label, e.g. "km" or "SGD". */
+  unit?: string;
   /** Compact mode reduces spacing for dense forms */
   compact?: boolean;
   /** The form control (Input, Select, Textarea, etc.) */
@@ -25,21 +28,17 @@ export default function Field({
   error,
   hint,
   required,
+  unit,
   compact,
   children,
   className,
 }: FieldProps) {
   return (
     <div className={cn('flex flex-col', compact ? 'gap-1' : 'gap-1.5', className)}>
-      {label && (
-        <label htmlFor={htmlFor} className="label-th">
-          {label}
-          {required && <span className="ml-1 text-[var(--status-danger-fg)]">*</span>}
-        </label>
-      )}
+      {label && <FieldLabel label={label} unit={unit} required={required} htmlFor={htmlFor ?? ''} />}
       {children}
       {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
-      {hint && !error && <p className="text-xs text-neutral-400">{hint}</p>}
+      {hint && !error && <p className="text-xs text-neutral-500">{hint}</p>}
     </div>
   );
 }

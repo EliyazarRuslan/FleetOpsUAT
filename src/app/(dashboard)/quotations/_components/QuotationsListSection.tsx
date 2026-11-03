@@ -2,20 +2,15 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import { SkeletonTable } from '@/components/ui/Skeleton';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
-import { isPendingStatus, notPermitted, type Quotation, type QuotationsListPhase } from './types';
+import { PlateCell, RefCell } from '@/components/ui/table';
+import QuotationsTable from './QuotationsTable';
+import QuotationRowActions, { type QuotationActionHandlers } from './QuotationRowActions';
+import type { Quotation, QuotationsListPhase } from './types';
 
-type CanDo = (action: string) => boolean;
-
-interface RowActions {
-  canDo: CanDo;
-  onApprove: (id: number) => void;
-  onReject: (id: number) => void;
-}
-
-interface QuotationsListSectionProps extends RowActions {
+interface QuotationsListSectionProps extends QuotationActionHandlers {
   phase: QuotationsListPhase;
   slowLoad: boolean;
   loadError: string | null;
@@ -25,110 +20,50 @@ interface QuotationsListSectionProps extends RowActions {
   onCreate: () => void;
 }
 
-const ACTION_SIZE = { row: 'compact', card: 'sm' } as const;
-const APPROVE_CLS = {
-  row: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-border)]',
-  card: 'flex-1 bg-[var(--status-success-bg)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-border)]',
-} as const;
-const REJECT_CLS = {
-  row: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)]',
-  card: 'flex-1 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)]',
-} as const;
-
-/** Approve / Reject pair; `layout` picks the table-row or mobile-card sizing. */
-function ApproveRejectButtons({ id, layout, canDo, onApprove, onReject }: RowActions & { id: number; layout: 'row' | 'card' }) {
+function QuotationCard({ quotation: q, ...actions }: QuotationActionHandlers & { quotation: Quotation }) {
   return (
-    <>
-      <Button variant="ghost" size={ACTION_SIZE[layout]} onClick={() => onApprove(id)}
-        disabled={!canDo('approve')} title={notPermitted(canDo('approve'))}
-        className={APPROVE_CLS[layout]}>
-        Approve
-      </Button>
-      <Button variant="ghost" size={ACTION_SIZE[layout]} onClick={() => onReject(id)}
-        disabled={!canDo('reject')} title={notPermitted(canDo('reject'))}
-        className={REJECT_CLS[layout]}>
-        Reject
-      </Button>
-    </>
+    <article className="card p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <RefCell value={q.quotation_ref} className="text-sm font-semibold text-[var(--color-primary-accessible)]" />
+          <p className="mt-0.5 truncate text-xs font-medium text-neutral-600" title={q.customer_name ?? undefined}>{q.customer_name || 'No customer'}</p>
+        </div>
+        <StatusBadge status={q.status} />
+      </div>
+      <div className="mt-2 flex items-center gap-3 text-xs text-neutral-500">
+        <PlateCell plate={q.vehicle_regno} className="text-xs text-neutral-600" />
+        {q.wo_num && <><span className="text-neutral-300">|</span><span className="tabular-nums">WO {q.wo_num}</span></>}
+      </div>
+      <div className="mt-2 flex items-center justify-between">
+        <span className="text-sm font-semibold tabular-nums text-ink">{formatCurrency(q.total_amount)}</span>
+        <span className="text-xs tabular-nums text-neutral-500">{q.item_count} item{q.item_count !== 1 ? 's' : ''}</span>
+      </div>
+      <div className="mt-3 flex justify-end empty:hidden">
+        <QuotationRowActions quotation={q} {...actions} />
+      </div>
+    </article>
   );
 }
 
-const COLUMNS = ['Ref', 'Customer', 'Vehicle', 'WO#', 'Items', 'Total', 'Status', 'Created', 'Actions'];
-
-function QuotationsTable({ quotations, ...actions }: RowActions & { quotations: Quotation[] }) {
+function QuotationCardList({ quotations, ...actions }: QuotationActionHandlers & { quotations: Quotation[] }) {
   return (
-    <div className="crm-list-table card hidden md:block overflow-visible">
-      <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-neutral-100">
-            {COLUMNS.map((col) => (
-              <th key={col} className="label-th px-4 py-3 text-left">{col}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {quotations.map(q => (
-            <tr key={q.id} className="border-b border-neutral-50 hover:bg-[var(--status-warning-bg)]/30 transition-colors">
-              <td className="px-4 py-3 font-bold text-[var(--color-primary-accessible)]">{q.quotation_ref}</td>
-              <td className="px-4 py-3 text-neutral-700 font-medium">{q.customer_name || '-'}</td>
-              <td className="px-4 py-3 text-neutral-600">{q.vehicle_regno || '-'}</td>
-              <td className="px-4 py-3 text-neutral-600 font-mono text-xs">{q.wo_num || '-'}</td>
-              <td className="px-4 py-3 text-neutral-600 text-center">{q.item_count}</td>
-              <td className="px-4 py-3 text-neutral-700 font-semibold">{formatCurrency(q.total_amount)}</td>
-              <td className="px-4 py-3"><StatusBadge status={q.status.toUpperCase()} /></td>
-              <td className="px-4 py-3 text-neutral-600 font-mono text-xs">{formatDate(q.created_at)}</td>
-              <td className="px-4 py-3">
-                <div className="flex gap-1.5">
-                  {isPendingStatus(q.status) && (
-                    <ApproveRejectButtons id={q.id} layout="row" {...actions} />
-                  )}
-                </div>
-              </td>
-            </tr>
-          ))}
-          {quotations.length === 0 && (
-            <tr><td colSpan={9}>
-              <EmptyState bare title="No quotations match the current filters" />
-            </td></tr>
-          )}
-        </tbody>
-      </table>
-      </div>
+    <div className="space-y-3 md:hidden">
+      {quotations.length === 0
+        ? <EmptyState compact title="No quotations match the current filter" />
+        : quotations.map((q) => <QuotationCard key={q.id} quotation={q} {...actions} />)}
     </div>
   );
 }
 
-function QuotationCardList({ quotations, ...actions }: RowActions & { quotations: Quotation[] }) {
+function LoadingState({ slowLoad, onRetry }: { slowLoad: boolean; onRetry: () => void }) {
   return (
-    <div className="md:hidden space-y-3">
-      {quotations.length === 0 ? (
-        <EmptyState title="No quotations match the current filters" />
-      ) : (
-        quotations.map(q => (
-          <div key={q.id} className="card p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-bold text-[var(--color-primary-accessible)] text-sm">{q.quotation_ref}</p>
-                <p className="text-xs font-medium text-neutral-600 mt-0.5">{q.customer_name || 'No customer'}</p>
-              </div>
-              <StatusBadge status={q.status.toUpperCase()} />
-            </div>
-            <div className="mt-2 flex items-center gap-3 text-xs font-medium text-neutral-500">
-              <span>{q.vehicle_regno || '-'}</span>
-              {q.wo_num && <><span className="text-neutral-300">|</span><span>WO: {q.wo_num}</span></>}
-            </div>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-sm font-bold text-ink">{formatCurrency(q.total_amount)}</span>
-              <span className="text-xs text-neutral-400">{q.item_count} item{q.item_count !== 1 ? 's' : ''}</span>
-            </div>
-            {isPendingStatus(q.status) && (
-              <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
-                <ApproveRejectButtons id={q.id} layout="card" {...actions} />
-              </div>
-            )}
-          </div>
-        ))
+    <div className="space-y-3">
+      <SkeletonTable rows={8} cols={9} />
+      {slowLoad && (
+        <div className="flex flex-col items-center gap-2 pt-2 text-center">
+          <p className="text-xs text-neutral-500">Still loading…</p>
+          <Button variant="command" size="sm" onClick={onRetry}>Retry</Button>
+        </div>
       )}
     </div>
   );
@@ -143,30 +78,16 @@ export default function QuotationsListSection({
   canCreate,
   onRetry,
   onCreate,
-  canDo,
-  onApprove,
-  onReject,
+  ...actions
 }: QuotationsListSectionProps) {
-  if (phase === 'loading') {
-    return (
-      <div className="space-y-3">
-        <SkeletonTable rows={8} cols={9} />
-        {slowLoad && (
-          <div className="flex flex-col items-center gap-2 pt-2 text-center">
-            <p className="text-xs text-neutral-500">Still loading…</p>
-            <Button variant="outline" size="sm" onClick={onRetry}>Retry</Button>
-          </div>
-        )}
-      </div>
-    );
-  }
+  if (phase === 'loading') return <LoadingState slowLoad={slowLoad} onRetry={onRetry} />;
   if (phase === 'error') {
     return (
       <EmptyState
         tone="error"
         title="Couldn't load quotations"
         description={loadError ?? undefined}
-        action={<Button variant="secondary" onClick={onRetry}>Retry</Button>}
+        action={<Button variant="command" onClick={onRetry}>Retry</Button>}
       />
     );
   }
@@ -174,18 +95,15 @@ export default function QuotationsListSection({
     return (
       <EmptyState
         title="No quotations yet"
-        description="Create your first quotation to get started."
-        action={canCreate ? <Button onClick={onCreate}>+ New Quotation</Button> : undefined}
+        description={canCreate ? 'Create your first quotation to get started.' : undefined}
+        action={canCreate ? <Button onClick={onCreate}>New quotation</Button> : undefined}
       />
     );
   }
   return (
     <>
-      {/* Desktop table — gold list-page header band */}
-      <QuotationsTable quotations={quotations} canDo={canDo} onApprove={onApprove} onReject={onReject} />
-
-      {/* Mobile: card list */}
-      <QuotationCardList quotations={quotations} canDo={canDo} onApprove={onApprove} onReject={onReject} />
+      <QuotationsTable quotations={quotations} {...actions} />
+      <QuotationCardList quotations={quotations} {...actions} />
     </>
   );
 }

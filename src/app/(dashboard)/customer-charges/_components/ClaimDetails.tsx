@@ -4,7 +4,6 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import {
   CATEGORY_TONE,
-  STATUS_TONE,
   humanizeCategory,
   type CustomerClaimDto,
 } from './claimTypes';
@@ -17,7 +16,7 @@ export default function ClaimDetails({ claim }: { claim: CustomerClaimDto }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge status={claim.status} tone={STATUS_TONE[claim.status]} />
+        <StatusBadge status={claim.status} />
         <StatusBadge tone={CATEGORY_TONE[claim.category]} size="sm">
           {humanizeCategory(claim.category)}
         </StatusBadge>
@@ -47,10 +46,10 @@ export default function ClaimDetails({ claim }: { claim: CustomerClaimDto }) {
 function Info({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div>
-      <div className="text-3xs font-semibold uppercase tracking-section text-neutral-400">
+      <div className="text-xs font-medium text-neutral-500">
         {label}
       </div>
-      <div className={`text-sm text-neutral-700 ${mono ? 'font-mono' : ''}`}>{value}</div>
+      <div className={`text-sm text-neutral-700 ${mono ? 'tabular-nums' : ''}`}>{value}</div>
     </div>
   );
 }

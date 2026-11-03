@@ -1,9 +1,8 @@
 'use client';
 
-import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ROW_ACTION_CLASS } from '@/components/billing/rowActionTone';
+import { PlateCell, RowActions, type RowAction } from '@/components/ui/table';
 import { humanizeCategory, type CustomerCharge } from './types';
 
 interface TableProps {
@@ -26,9 +25,10 @@ function sourceLabel(c: CustomerCharge): string {
 }
 
 /* ------------------------------------------------------------------ *
- * Row actions — one descriptor list per actionable status.
+ * Row actions — one descriptor list per actionable status. The first is
+ * the visible action; the rest sit behind the row's "⋮" menu.
  * `perm` is the RBAC action key (none for Edit); `handler` names the
- * TableProps callback; `className` is the row-action tone.
+ * TableProps callback.
  * ------------------------------------------------------------------ */
 
 type ActionHandler = 'onEdit' | 'onSend' | 'onMarkPaid' | 'onWaive' | 'onDispute';
@@ -37,15 +37,15 @@ interface ActionSpec {
   label: string;
   handler: ActionHandler;
   perm?: string;
-  className?: string;
+  danger?: boolean;
 }
 
 const EDIT: ActionSpec = { label: 'Edit', handler: 'onEdit' };
-const SEND: ActionSpec = { label: 'Send', handler: 'onSend', perm: 'send', className: ROW_ACTION_CLASS.send };
-const RESEND: ActionSpec = { label: 'Resend', handler: 'onSend', perm: 'send', className: ROW_ACTION_CLASS.resend };
-const MARK_PAID: ActionSpec = { label: 'Mark Paid', handler: 'onMarkPaid', perm: 'mark-paid', className: ROW_ACTION_CLASS.markPaid };
-const WAIVE: ActionSpec = { label: 'Waive', handler: 'onWaive', perm: 'waive', className: ROW_ACTION_CLASS.waive };
-const DISPUTE: ActionSpec = { label: 'Dispute', handler: 'onDispute', perm: 'dispute', className: ROW_ACTION_CLASS.dispute };
+const SEND: ActionSpec = { label: 'Send', handler: 'onSend', perm: 'send' };
+const RESEND: ActionSpec = { label: 'Resend', handler: 'onSend', perm: 'send' };
+const MARK_PAID: ActionSpec = { label: 'Mark paid', handler: 'onMarkPaid', perm: 'mark-paid' };
+const WAIVE: ActionSpec = { label: 'Waive', handler: 'onWaive', perm: 'waive', danger: true };
+const DISPUTE: ActionSpec = { label: 'Dispute', handler: 'onDispute', perm: 'dispute' };
 
 const ROW_ACTIONS: Partial<Record<CustomerCharge['status'], ActionSpec[]>> = {
   DRAFT: [EDIT, SEND, WAIVE],
@@ -53,31 +53,23 @@ const ROW_ACTIONS: Partial<Record<CustomerCharge['status'], ActionSpec[]>> = {
   DISPUTED: [RESEND, WAIVE],
 };
 
-const NOT_PERMITTED = 'Not permitted for your role';
+const NOT_PERMITTED = 'not permitted for your role';
 
-function RowActions({ c, busy, canDo = () => true, ...handlers }: TableProps & { c: CustomerCharge }) {
+function ChargeRowActions({ c, busy, canDo = () => true, ...handlers }: TableProps & { c: CustomerCharge }) {
   const specs = ROW_ACTIONS[c.status];
   if (!specs) return <span className="text-xs text-neutral-400">—</span>;
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {specs.map((spec) => {
-        const allowed = spec.perm ? canDo(spec.perm) : true;
-        return (
-          <Button
-            key={spec.label}
-            variant="ghost"
-            size="compact"
-            disabled={busy || !allowed}
-            title={allowed ? undefined : NOT_PERMITTED}
-            onClick={() => handlers[spec.handler](c)}
-            className={spec.className}
-          >
-            {spec.label}
-          </Button>
-        );
-      })}
-    </div>
-  );
+  const actions: RowAction[] = specs.map((spec) => {
+    const allowed = spec.perm ? canDo(spec.perm) : true;
+    return {
+      label: spec.label,
+      danger: spec.danger,
+      disabled: busy || !allowed,
+      ariaLabel: allowed ? undefined : `${spec.label} — ${NOT_PERMITTED}`,
+      onClick: () => handlers[spec.handler](c),
+    };
+  });
+  const [primary, ...items] = actions;
+  return <RowActions primary={primary} items={items} ariaLabel={`Actions for ${c.charge_ref}`} />;
 }
 
 export default function ChargesTable(props: TableProps) {
@@ -106,18 +98,18 @@ export default function ChargesTable(props: TableProps) {
               {charges.map((c) => (
                 <tr key={c.id} className="border-b border-neutral-50 hover:bg-[var(--status-warning-bg)]/30 transition-colors">
                   <td className="px-4 py-3 font-bold text-primary-accessible">{c.charge_ref}</td>
-                  <td className="px-4 py-3 text-neutral-600 text-xs font-mono">{sourceLabel(c)}</td>
+                  <td className="px-4 py-3 text-neutral-600 text-xs tabular-nums">{sourceLabel(c)}</td>
                   <td className="px-4 py-3">
                     <div className="font-medium text-neutral-700">{c.customer_name || '—'}</div>
-                    <div className="text-xs text-neutral-400 font-mono">{c.customer_code || ''}</div>
+                    <div className="text-xs text-neutral-400 tabular-nums">{c.customer_code || ''}</div>
                   </td>
-                  <td className="px-4 py-3 text-neutral-600 text-xs font-mono">{c.vehicle_id || '—'}</td>
+                  <td className="px-4 py-3 text-xs"><PlateCell plate={c.vehicle_id} /></td>
                   <td className="px-4 py-3"><StatusBadge tone="neutral">{humanizeCategory(c.category)}</StatusBadge></td>
                   <td className="px-4 py-3 text-neutral-700 font-semibold text-right tabular-nums">{formatCurrency(Number(c.amount))}</td>
                   <td className="px-4 py-3 text-neutral-500 text-right tabular-nums">{c.tax_amount != null ? formatCurrency(Number(c.tax_amount)) : '—'}</td>
                   <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
-                  <td className="px-4 py-3 text-neutral-500 font-mono text-xs">{formatDate(c.created_at)}</td>
-                  <td className="px-4 py-3"><RowActions {...props} c={c} /></td>
+                  <td className="px-4 py-3 text-neutral-500 text-xs whitespace-nowrap tabular-nums">{formatDate(c.created_at)}</td>
+                  <td className="px-4 py-3"><ChargeRowActions {...props} c={c} /></td>
                 </tr>
               ))}
             </tbody>
@@ -142,7 +134,7 @@ export default function ChargesTable(props: TableProps) {
               <span className="text-sm font-bold text-ink tabular-nums">{formatCurrency(Number(c.amount))}</span>
             </div>
             <div className="mt-3 border-t border-neutral-100 pt-3">
-              <RowActions {...props} c={c} />
+              <ChargeRowActions {...props} c={c} />
             </div>
           </div>
         ))}

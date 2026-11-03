@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { MissingValue } from '@/components/ui/record/RecordField';
+import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 export interface TimeCellProps {
   value: string;
@@ -42,7 +43,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs tabular-nums text-neutral-500'
@@ -57,7 +58,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
     return (
       <button
         type="button"
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         className={variant === 'box'
           ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs tabular-nums hover:border-ink'
           : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
@@ -73,7 +74,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
     <input
       ref={(el) => { el?.focus(); }}
       type="time"
-      aria-label={`Edit ${field}`}
+      aria-label={editFieldLabel(field)}
       defaultValue={toHHMM(value)}
       onBlur={(e) => {
         const v = e.target.value;

@@ -1,6 +1,7 @@
 'use client';
 
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import { fmtCount } from '@/lib/format/number';
 import { DOW_LABELS, type IncentiveCategory } from './types';
 import { fmtDayShort, fmtMoney, type AutoCell, type EvidenceRow, type WhyAmount } from './ledger.helpers';
 
@@ -26,29 +27,21 @@ export default function WhyAmountPopover({
   onClose: () => void;
 }) {
   return (
-    <Dialog
-      isOpen
+    <Modal
+      open
       onClose={onClose}
-      variant="modal"
       size="sm"
-      ariaLabel={`Why ${type} is ${fmtMoney(cell.net)}`}
-      header={
-        <div>
-          <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)] uppercase">
-            Why this amount · {category === 'RECOVERY' ? 'Recovery' : 'Detailing'}
-          </p>
-          <p className="mt-0.5 font-display text-base font-semibold text-ink">{type}</p>
-        </div>
-      }
+      title={type}
+      description={`Why this amount · ${category === 'RECOVERY' ? 'Recovery' : 'Detailing'}`}
       footer={
-        <p className="text-2xs text-neutral-500">
+        <p className="text-xs text-neutral-500">
           {why.rows.length === 0
             ? 'No qualifying days yet this month.'
-            : `${why.rows.length} qualifying day${why.rows.length === 1 ? '' : 's'} · click a day to open it in the record.`}
+            : `${fmtCount(why.rows.length, 'qualifying day')} · click a day to open it in the record.`}
         </p>
       }
     >
-      <div className="space-y-4 px-6 py-5">
+      <div className="space-y-4">
         <p className="text-sm leading-relaxed text-neutral-700">{why.rule}</p>
         <AmountBreakdown cell={cell} />
         {why.rows.length > 0 && (
@@ -59,7 +52,7 @@ export default function WhyAmountPopover({
           </ol>
         )}
       </div>
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -83,7 +76,7 @@ const STAT_TONE = {
 function Stat({ label, value, tone = 'default' }: { label: string; value: string; tone?: keyof typeof STAT_TONE }) {
   return (
     <div className="bg-surface-raised px-2 py-2">
-      <dt className="text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">{label}</dt>
+      <dt className="text-xs font-medium text-neutral-500">{label}</dt>
       <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${STAT_TONE[tone]}`}>{value}</dd>
     </div>
   );
@@ -99,7 +92,7 @@ function EvidenceItem({ row, onOpen }: { row: EvidenceRow; onOpen: () => void })
         className="interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-primary)]/5"
       >
         <span className="w-14 shrink-0 text-xs font-semibold text-ink tabular-nums">{fmtDayShort(row.date)}</span>
-        <span className="w-8 shrink-0 text-3xs font-semibold text-neutral-400">{DOW_LABELS[weekday]}</span>
+        <span className="w-8 shrink-0 text-xs font-medium text-neutral-500">{DOW_LABELS[weekday]}</span>
         <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">{row.label}</span>
         {row.amount != null && (
           <span className="shrink-0 text-xs font-semibold text-ink tabular-nums">{fmtMoney(row.amount)}</span>

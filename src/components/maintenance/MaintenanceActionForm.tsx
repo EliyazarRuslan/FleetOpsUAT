@@ -5,13 +5,13 @@ import { useMutation } from "@tanstack/react-query";
 import type { MaintenancePlan } from "@/lib/maintenance/types";
 import { singaporeToday } from "@/lib/maintenance/rules";
 import { mutationSchema } from "@/lib/maintenance/validation";
+import { OutcomeField, ScheduleFields } from "./ActionFields";
 import {
   buttonClass,
   ConfigureFields,
   Field,
   inputClass,
   primaryClass,
-  SelectField,
 } from "./formFields";
 
 export type MaintenanceAction =
@@ -22,6 +22,17 @@ const SAVE_LABELS: Record<MaintenanceAction, string> = {
   schedule: "Save appointment",
   complete: "Record completion",
 };
+
+/** Cancels the appointment: the schedule action with no date clears date and workshop. */
+function removeBookingPayload(plan: MaintenancePlan) {
+  return {
+    action: "schedule" as const,
+    category: plan.category,
+    revision: plan.revision,
+    date: null,
+    workshop: "",
+  };
+}
 
 function formPayload(
   form: HTMLFormElement,
@@ -146,44 +157,17 @@ export default function MaintenanceActionForm({
           </div>
         )}
         {action === "schedule" && (
-          <>
-            <Field
-              label="Appointment date"
-              name="date"
-              type="date"
-              min={today}
-              defaultValue={plan.scheduledDate ?? ""}
-            />
-            <Field
-              label="Workshop"
-              name="workshop"
-              maxLength={255}
-              defaultValue={plan.workshop ?? ""}
-            />
-            <p className="text-sm text-neutral-600">
-              Clear the appointment date to remove the booking. Scheduling keeps
-              the due alert active until work is completed.
-            </p>
-          </>
+          <ScheduleFields
+            plan={plan}
+            today={today}
+            onRemoveBooking={() => {
+              if (!mutation.isPending) mutation.mutate(removeBookingPayload(plan));
+            }}
+          />
         )}
         {action === "complete" && (
           <>
-            <SelectField
-              label="Work performed"
-              name="outcome"
-              defaultValue={
-                plan.category === "SERVICING" ? "SERVICE" : "INSPECTION"
-              }
-            >
-              {plan.category === "SERVICING" ? (
-                <option value="SERVICE">Routine service</option>
-              ) : (
-                <>
-                  <option value="INSPECTION">Inspection</option>
-                  <option value="REPLACEMENT">Replacement</option>
-                </>
-              )}
-            </SelectField>
+            <OutcomeField plan={plan} />
             <label className="grid gap-1 text-sm font-medium">
               <span>Completion notes</span>
               <textarea

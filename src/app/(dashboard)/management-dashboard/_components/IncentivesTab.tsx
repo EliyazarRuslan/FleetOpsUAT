@@ -1,8 +1,10 @@
 'use client';
 
 import { AreaTrend, CAT_PALETTE, CHART, Donut } from '@/components/charts';
+import EmptyState from '@/components/ui/EmptyState';
+import StatStrip from '@/components/ui/stat/StatStrip';
+import { fmtMonth } from '@/lib/format/date';
 import type { IncentivesPayload } from '@/lib/managementDashboard/types';
-import { fmtMonthLabel } from '@/lib/monthUtils';
 import type { DashState } from '../_lib/dashUrl';
 import { money } from '../_lib/format';
 import { incentivesHero } from '../_lib/heroTiles';
@@ -13,7 +15,6 @@ import CrewIncentiveTable from './CrewIncentiveTable';
 import DashPanel from './DashPanel';
 import DashSectionHeader from './DashSectionHeader';
 import { DashError, DashSkeleton } from './DashStates';
-import HeroTiles from './HeroTiles';
 
 const SPLIT_COLOR: Record<string, string> = {
   Detailing: CAT_PALETTE[1],
@@ -40,29 +41,33 @@ export default function IncentivesTab({ state }: { state: DashState }) {
 
   return (
     <div className="space-y-5">
-      <HeroTiles tiles={incentivesHero(data)} />
+      <StatStrip items={incentivesHero(data)} />
 
       <section className="space-y-3">
-        <DashSectionHeader eyebrow="Payout" title={`Incentives — ${fmtMonthLabel(data.month)}`} />
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <DashSectionHeader title={`Incentives, ${fmtMonth(data.month)}`} />
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <DashPanel title="Payout per crew" hint="detailing · recovery · roster duty">
             <CrewIncentiveBars crew={data.crew} />
           </DashPanel>
           <div className="space-y-4">
-            <DashPanel title="Where the money goes" hint="roster duty carved out of recovery">
-              <Donut items={splitSlices(data.split)} colorFn={sliceColor} centerLabel="PAYOUT" valueFormat={money} label="Incentive payout split" />
+            <DashPanel title="Where the money goes" hint="month total incl. planned roster duty">
+              {data.split.detailing + data.split.recovery + data.split.rosterDuty > 0
+                ? <Donut items={splitSlices(data.split)} colorFn={sliceColor} centerLabel="Payout" valueFormat={money} label="Incentive payout split" />
+                : <EmptyState compact bare title="No payout this month" />}
             </DashPanel>
             <DashPanel title="Six-month trend" hint="detailing and recovery stack to the month total">
-              <AreaTrend series={trendSeries(data.trend)} keys={TREND_KEYS} period="month" valueFormat={money} axisFormat={money} formatLabel={fmtMonthLabel} fill viewWidth={640} />
+              {data.trend.length > 0
+                ? <AreaTrend series={trendSeries(data.trend)} keys={TREND_KEYS} period="month" valueFormat={money} axisFormat={money} formatLabel={fmtMonth} fill viewWidth={640} />
+                : <EmptyState compact bare title="No payout history yet" />}
             </DashPanel>
           </div>
         </div>
       </section>
 
       <section className="space-y-3">
-        <DashSectionHeader eyebrow="Detail" title="Per-crew ledger figures" />
-        <DashPanel title="Crew payout" hint="sorted by total">
-          <CrewIncentiveTable crew={data.crew} />
+        <DashSectionHeader title="Per-crew ledger figures" />
+        <DashPanel title="Crew payout" hint="month total incl. planned roster duty · sorted by total">
+          <CrewIncentiveTable crew={data.crew} month={data.month} />
         </DashPanel>
       </section>
     </div>

@@ -6,7 +6,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toast } from '@/components/ui/Toast';
 import type { RosterAdjustment, RosterCrewMember } from '@/lib/breakdownRoster/types';
-import { fmtSgDate } from '@/lib/sgTime';
+import { fmtDate } from '@/lib/format/date';
 import { formatCurrency } from '@/lib/utils';
 import { apiFetch, errorMessage } from '../_lib/api';
 import { fmtSigned, groupAdjustments } from '../_lib/payout.helpers';
@@ -29,7 +29,7 @@ function AdjustmentLine({ adj, canAdjust, onDelete }: { adj: RosterAdjustment; c
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-ink">{adj.reason}</p>
-        <p className="text-2xs text-neutral-400">{adj.createdBy ? `${adj.createdBy} · ` : ''}{fmtSgDate(adj.createdAt)}</p>
+        <p className="text-xs text-neutral-500">{adj.createdBy ? `${adj.createdBy} · ` : ''}{fmtDate(adj.createdAt)}</p>
       </div>
       {canAdjust && (
         <Button variant="ghost" size="compact" onClick={onDelete} aria-label={`Delete adjustment ${fmtSigned(adj.amount, formatCurrency)}: ${adj.reason}`} title="Delete adjustment">
@@ -61,16 +61,14 @@ export default function AdjustmentsPanel({ month, adjustments, crew, canAdjust }
   return (
     <section className="card overflow-hidden" aria-label="Adjustments">
       <div className="flex items-center justify-between border-b border-[var(--color-warm-border)] px-4 py-3">
-        <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">Adjustments</p>
-          <h2 className="text-sm font-semibold text-ink">{adjustments.length === 0 ? 'None this month' : `${adjustments.length} this month`}</h2>
-        </div>
+        <h2 className="section-title">Adjustments</h2>
+        <span className="text-sm tabular-nums text-neutral-500">{adjustments.length === 0 ? 'None this month' : `${adjustments.length} this month`}</span>
       </div>
       {groups.length > 0 && (
         <div className="divide-y divide-[var(--color-warm-border)]">
           {groups.map(([userId, list]) => (
             <div key={userId}>
-              <p className="bg-neutral-50/80 px-4 py-1.5 text-xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-600">{crewName(crew, userId)}</p>
+              <p className="group-band group-band-label border-t-0 px-4 py-1.5">{crewName(crew, userId)}</p>
               <ul className="divide-y divide-[var(--color-warm-border)]/60">
                 {list.map((adj) => <AdjustmentLine key={adj.id} adj={adj} canAdjust={canAdjust} onDelete={() => setPending(adj)} />)}
               </ul>

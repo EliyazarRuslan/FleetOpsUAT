@@ -9,18 +9,22 @@ import {
   MONTH_PATTERN,
   monthEnd,
   monthStart,
+  countsAsOpen,
   type CalendarDay,
 } from '@/app/(dashboard)/command-center/_lib/calendar';
+import { countsTowardBoard, laneOf } from '@/app/(dashboard)/command-center/_lib/boardCounts';
 
 /**
  * Month roll-up behind the Command Center calendar view: one row per day that
  * has jobs, with the per-lane counts the grid draws its fill bars from.
  *
- * Counting rule — `total` and `bySlot` exclude CANCELLED jobs, because a
+ * Counting rule (shared: _lib/boardCounts) — `total` and `bySlot` exclude CANCELLED jobs, because a
  * cancelled row leaves the board and frees its slot (see the POST capacity
  * guard in ../route.ts). A day with five cancellations is an empty day, not a
  * busy one. The cancelled count is still reported under `statuses` so the cell
  * can show it. `total` therefore equals `statuses.completed + statuses.outstanding`.
+ * `statuses.open` (additive) counts jobs still to do — see `countsAsOpen` — and
+ * drives the calendar's "still open on a past day" flag.
  *
  * Days with no jobs at all are omitted; the client fills the grid.
  */
@@ -32,7 +36,7 @@ const querySchema = z.object({
 interface DayAccumulator {
   total: number;
   bySlot: Record<string, number>;
-  statuses: { completed: number; outstanding: number; cancelled: number };
+  statuses: { completed: number; outstanding: number; cancelled: number; open: number };
 }
 
 export async function GET(request: NextRequest) {
@@ -70,18 +74,18 @@ export async function GET(request: NextRequest) {
     for (const row of result.recordset ?? []) {
       const date = String(row.job_date ?? '').slice(0, 10);
       if (!date) continue;
-      const slot = String(row.time_slot ?? '').trim() || '0930';
+      const slot = laneOf(row.time_slot);
       const status = String(row.status ?? '').trim().toUpperCase();
       const count = Number(row.cnt ?? 0);
       if (!Number.isFinite(count) || count <= 0) continue;
 
       let acc = byDate.get(date);
       if (!acc) {
-        acc = { total: 0, bySlot: {}, statuses: { completed: 0, outstanding: 0, cancelled: 0 } };
+        acc = { total: 0, bySlot: {}, statuses: { completed: 0, outstanding: 0, cancelled: 0, open: 0 } };
         byDate.set(date, acc);
       }
 
-      if (status === 'CANCELLED') {
+      if (!countsTowardBoard(status)) {
         acc.statuses.cancelled += count;
         continue;
       }
@@ -89,6 +93,7 @@ export async function GET(request: NextRequest) {
       acc.bySlot[slot] = (acc.bySlot[slot] ?? 0) + count;
       if (status === 'COMPLETED') acc.statuses.completed += count;
       else acc.statuses.outstanding += count;
+      if (countsAsOpen(status, slot)) acc.statuses.open += count;
     }
 
     const days: CalendarDay[] = [...byDate.entries()]

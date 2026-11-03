@@ -8,8 +8,9 @@ import ValueChips from './ValueChips';
 /**
  * The expanded body of a change event: one line per field, old → new.
  *
- * `old_value` is null for most writers (see logPatchAudit), so a change with no
- * previous value reads "set to X" rather than showing a misleading "empty → X".
+ * `old_value` is null for most writers (see logPatchAudit); the API fills the
+ * "before" from the field's previous logged value. A change with no previous
+ * value at all reads "set to X" rather than a misleading "empty → X".
  */
 export default function FieldDiffList({
   changes,
@@ -36,8 +37,16 @@ export default function FieldDiffList({
             <dd className="min-w-0 text-xs">
               {change.fieldName === null && newValue.kind === 'empty' ? (
                 <span className="text-neutral-500">{change.summary ?? 'No field detail recorded'}</span>
-              ) : hasPrevious ? (
+              ) : hasPrevious && (change.oldValue ?? '') === (change.newValue ?? '') ? (
                 <span className="flex flex-wrap items-baseline gap-2">
+                  <ValueChips value={newValue} tone="new" />
+                  <span className="text-neutral-400">unchanged (saved again)</span>
+                </span>
+              ) : hasPrevious ? (
+                <span
+                  className="flex flex-wrap items-baseline gap-2"
+                  title={change.beforeInferred ? 'Before value taken from the previous logged change' : undefined}
+                >
                   <ValueChips value={oldValue} tone="old" />
                   <span aria-hidden className="text-neutral-300">→</span>
                   <span className="sr-only">changed to</span>

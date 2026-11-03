@@ -63,7 +63,7 @@ export default function FuelGauge({ value, onChange, disabled }: FuelGaugeProps)
           );
         })}
       </div>
-      <div className="flex items-baseline justify-between font-mono text-2xs uppercase tracking-label text-neutral-500">
+      <div className="flex items-baseline justify-between font-mono text-mobile-label uppercase tracking-label text-neutral-500">
         <span>E</span>
         <span className="text-sm font-bold normal-case tracking-normal text-charcoal" aria-live="polite">
           {value == null ? 'Tap the fuel level' : value === 0 ? 'Empty' : value === FUEL_EIGHTHS_MAX ? 'Full' : `${FUEL_LABELS[value]} tank`}

@@ -31,7 +31,7 @@ export default function RunnerProgressSection({ jobId, workshopScopes, latestJob
           </svg>
           <h4 className="text-xs font-semibold text-ink">CCR/SRT Progress</h4>
           {latestJobRef && (
-            <span className="font-mono text-2xs font-semibold tracking-wider text-neutral-500 truncate">
+            <span className="tabular-nums text-xs font-semibold text-neutral-500 truncate">
               · {latestJobRef}
             </span>
           )}

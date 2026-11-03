@@ -3,7 +3,7 @@ import type { SearchGroup, SearchHit } from '@/lib/search/constants';
 import { buildOptionGroups, liveMessage, optionId, PAGES_WITH_RECORDS } from './search-options';
 import type { RecordSearchState } from './useRecordSearch';
 
-const page = (label: string) => ({ href: `/${label.toLowerCase()}`, label, icon: '' });
+const page = (label: string) => ({ href: `/${label.toLowerCase()}`, label, icon: '', group: 'today' as const });
 const PAGES = ['Sales 1', 'Sales 2', 'Sales 3', 'Sales 4', 'Sales 5', 'Sales 6'].map(page);
 
 const hit = (entity: SearchHit['entity'], id: string, match: SearchHit['match'] = 'prefix'): SearchHit =>

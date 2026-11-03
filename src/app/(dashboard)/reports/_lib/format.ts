@@ -1,11 +1,7 @@
-import { monthSg, fmtIsoDate } from '@/lib/sgTime';
+import { fmtDate } from '@/lib/format/date';
+import { monthSg } from '@/lib/sgTime';
 
-/** en-SG display date for an ISO yyyy-mm-dd string. */
-export function fmtDate(iso: string): string {
-  return fmtIsoDate(iso);
-}
-
-/** "01 Jul 2026 – 31 Jul 2026", or a single date when from === to. */
+/** "1 Jul 2026 – 31 Jul 2026", or a single date when from === to. */
 export function fmtRangeLabel(from: string, to: string): string {
   if (!from || !to) return '';
   return from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`;

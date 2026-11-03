@@ -1,52 +1,45 @@
 import StatusBadge from '@/components/ui/StatusBadge';
-import { formatAge, fullTimestamp, initiatorLabel, itemTitle, slaIndicator } from './approvalCard.helpers';
+import { formatAge, fullTimestamp, itemTitle, requesterLabel, slaIndicator } from './approvalCard.helpers';
 import type { PendingItem } from './ApprovalQueueCard';
 
 interface ApprovalCardSummaryProps {
   item: PendingItem;
 }
 
-/**
- * Left column of the queue card: step badge, SLA indicator, age, title,
- * subtitle and requester.
- */
-export default function ApprovalCardSummary({ item }: ApprovalCardSummaryProps) {
+function SlaBadge({ item }: { item: PendingItem }) {
   // Derived at render time — never persisted (SLA-03).
   const sla = slaIndicator(item.dueAt, item.slaMinutes);
+  if (sla === 'overdue') return <StatusBadge tone="danger" size="sm">Overdue</StatusBadge>;
+  if (sla === 'due-soon') return <StatusBadge tone="warning" size="sm">Due soon</StatusBadge>;
+  return null;
+}
 
+/**
+ * Left side of an approval row: what is being approved (title + step/SLA
+ * badges), the supporting line, then who asked and when.
+ */
+export default function ApprovalCardSummary({ item }: ApprovalCardSummaryProps) {
   return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-2">
+    <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        {/* Vehicle + job number when the object could be resolved; the raw
+            id is the fallback, and stays available as the tooltip. */}
+        <p className="min-w-0 truncate text-base font-semibold tabular-nums text-ink" title={item.objectId}>
+          {itemTitle(item)}
+        </p>
         <StatusBadge status={item.currentStepKey ?? item.status} size="sm" />
-        {sla === 'overdue' && (
-          <StatusBadge tone="danger" size="sm">
-            Overdue
-          </StatusBadge>
-        )}
-        {sla === 'due-soon' && (
-          <StatusBadge tone="warning" size="sm">
-            Due soon
-          </StatusBadge>
-        )}
-        <span className="text-2xs font-medium text-neutral-400" title={fullTimestamp(item.createdAt)}>
-          {formatAge(item.createdAt)}
-        </span>
+        <SlaBadge item={item} />
       </div>
-      {/* Vehicle + job number when the object could be resolved; the raw
-          id is the fallback, and stays available as the tooltip. */}
-      <p className="mt-1.5 truncate text-sm font-semibold text-ink" title={item.objectId}>
-        {itemTitle(item)}
-      </p>
+
       {item.subtitle && (
-        <p className="mt-0.5 truncate text-xs text-neutral-500">{item.subtitle}</p>
+        <p className="mt-0.5 truncate text-sm text-neutral-600" title={item.subtitle}>
+          {item.subtitle}
+        </p>
       )}
-      <p className="mt-0.5 text-xs text-neutral-500">
-        {/* A mobile CCR request is raised by the system on their behalf, so
-            the object's own requester wins when it records one. */}
-        Requested by{' '}
-        <span className="font-medium text-neutral-700">
-          {item.requestedBy ?? initiatorLabel(item)}
-        </span>
+      <p className="mt-1 text-sm text-neutral-500">
+        Requested by <span className="font-medium text-neutral-700">{requesterLabel(item)}</span>
+        <span aria-hidden> · </span>
+        <span title={fullTimestamp(item.createdAt)}>{formatAge(item.createdAt)}</span>
       </p>
     </div>
   );

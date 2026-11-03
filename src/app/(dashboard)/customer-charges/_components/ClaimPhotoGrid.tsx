@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
 import { MediaFull, MediaThumb } from '@/components/ui/MediaThumb';
 import { type ClaimPhotoDto, type CustomerClaimDto } from './claimTypes';
 
@@ -16,7 +16,7 @@ export default function ClaimPhotoGrid({ claim }: { claim: CustomerClaimDto }) {
   return (
     <>
       <section className="rounded-xl border border-neutral-100 bg-surface-raised p-4">
-        <h4 className="label-section">Photos &amp; Videos ({claim.photos.length})</h4>
+        <h4 className="label-section">Photos &amp; videos ({claim.photos.length})</h4>
         {claim.photos.length === 0 ? (
           <p className="mt-3 text-sm text-neutral-400">No photos attached.</p>
         ) : (
@@ -38,19 +38,19 @@ export default function ClaimPhotoGrid({ claim }: { claim: CustomerClaimDto }) {
         )}
       </section>
 
-      <Dialog
-        isOpen={lightbox !== null}
+      <Modal
+        open={lightbox !== null}
         onClose={() => setLightbox(null)}
-        variant="modal"
         size="xl"
-        ariaLabel="Enlarged claim photo"
+        padded={false}
+        title={`Claim photo · ${claim.claimRef}`}
       >
         {lightbox && (
           <div className="flex items-center justify-center bg-neutral-900 p-2">
             <MediaFull url={lightbox.url} alt={`Claim ${claim.claimRef} attachment (enlarged)`} />
           </div>
         )}
-      </Dialog>
+      </Modal>
     </>
   );
 }

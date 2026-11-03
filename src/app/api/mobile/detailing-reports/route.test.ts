@@ -14,9 +14,11 @@ const m = vi.hoisted(() => ({
   rollback: vi.fn(),
   resolveVisitEligibility: vi.fn(),
   recordJobAction: vi.fn(),
+  earlyJobPaysForReport: vi.fn(),
 }));
 
 vi.mock('@/server/claims/visitEligibility', () => ({ resolveVisitEligibility: m.resolveVisitEligibility }));
+vi.mock('@/server/claims/earlyJobReport', () => ({ earlyJobPaysForReport: m.earlyJobPaysForReport }));
 vi.mock('@/server/detailing/jobActions', () => ({ recordJobAction: m.recordJobAction }));
 
 vi.mock('@/lib/mobile-auth', () => ({
@@ -55,9 +57,12 @@ vi.mock('@/server/geocode', () => ({ recordGeocodedPing: m.recordGeocodedPing })
 vi.mock('@/server/detailingPhotos', () => ({
   mergeDetailingJobPhotoUrls: vi.fn(),
   appendVisitPhotos: vi.fn(),
+  mergeChecklistPhotos: vi.fn(),
 }));
 
-import { POST, __resetVepColumnsCache, __resetAmendmentColumnsCache } from './route';
+import { __resetVepColumnsCache } from '@/server/mobile/reportVepColumns';
+import { __resetAmendmentColumnsCache } from '@/server/mobile/reportAmendmentColumns';
+import { POST } from './route';
 
 /** Pool that answers every SELECT with `rows` (empty recordset by default). */
 function makePool(rows: Record<string, unknown>[] = []) {
@@ -99,6 +104,7 @@ beforeEach(() => {
   // Default: the visit is eligible for the $25 most claim tests send.
   m.resolveVisitEligibility.mockResolvedValue({ facts: { ordinal: 5, startedAt: null, outcome: 'COMPLETED' }, allowed: 'claim25', reason: null });
   m.recordJobAction.mockResolvedValue(undefined);
+  m.earlyJobPaysForReport.mockResolvedValue(false);
   m.findFirst.mockResolvedValue(null);
   m.create.mockResolvedValue({ id: 'rep-1' });
   m.updateMany.mockResolvedValue({ count: 1 });
@@ -208,6 +214,55 @@ describe('POST /api/mobile/detailing-reports', () => {
       const { res } = await statusUpdates({ ...PAYLOAD, vehicleOutcome: 'OUTSOURCED' });
       expect(res.status).toBe(400);
       expect((await res.json()).error).toContain('vendor');
+    });
+
+    const outcomeCalls = () =>
+      m.recordJobAction.mock.calls
+        .map(([entry]) => entry as { action: string; detail?: string | null; reason: string })
+        .filter((e) => e.action.startsWith('RECOVERY_OUTCOME_'));
+
+    it('records the outcome on the job History once the submit commits', async () => {
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'WORKSHOP', workshopName: 'MV Changi' }));
+      expect(res.status).toBe(200);
+      expect(outcomeCalls()).toEqual([
+        expect.objectContaining({
+          jobId: PAYLOAD.detailingJobId,
+          action: 'RECOVERY_OUTCOME_WORKSHOP',
+          detail: 'MV Changi',
+          reason: 'Vehicle outcome: Sent to workshop',
+        }),
+      ]);
+      expect(m.commit.mock.invocationCallOrder[0]).toBeLessThan(m.recordJobAction.mock.invocationCallOrder.at(-1) ?? 0);
+    });
+
+    it('records the vendor for Outsourced and no destination for Fixed on site', async () => {
+      await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'OUTSOURCED', towVendor: 'ABC Towing' }));
+      await POST(reportReq({ ...PAYLOAD, clientReportId: 'crid-2', vehicleOutcome: 'RETURNED' }));
+      expect(outcomeCalls().map((e) => [e.action, e.detail])).toEqual([
+        ['RECOVERY_OUTCOME_OUTSOURCED', 'ABC Towing'],
+        ['RECOVERY_OUTCOME_FIXED', null],
+      ]);
+    });
+
+    it('does not record an outcome when none was sent', async () => {
+      await POST(reportReq(PAYLOAD));
+      expect(outcomeCalls()).toHaveLength(0);
+    });
+
+    it('does not record the outcome twice for an offline replay', async () => {
+      m.findFirst.mockResolvedValueOnce({ id: 'rep-1', detailingJobId: PAYLOAD.detailingJobId });
+      m.getPool.mockResolvedValue(makePool([{ status: 'COMPLETED' }]));
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'RETURNED' }));
+      expect((await res.json()).data.deduped).toBe(true);
+      expect(outcomeCalls()).toHaveLength(0);
+    });
+
+    it('keeps the submit successful when the History write fails', async () => {
+      m.recordJobAction.mockRejectedValue(new Error('db down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const res = await POST(reportReq({ ...PAYLOAD, vehicleOutcome: 'RETURNED' }));
+      expect(res.status).toBe(200);
+      vi.mocked(console.error).mockRestore();
     });
 
     it('400s an unknown outcome', async () => {
@@ -693,7 +748,7 @@ describe('major job claim eligibility on submit', () => {
       facts: { ordinal: 5, startedAt: '2026-09-29T00:10:00Z', outcome: 'COMPLETED' }, allowed: 'claim25', reason: null,
     });
     expect((await POST(reportReq(CLAIM))).status).toBe(200);
-    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 27 });
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 25 });
     expect(m.recordJobAction).toHaveBeenCalledWith(expect.objectContaining({
       jobId: 'job-1', action: 'CLAIM_TIER_ADJUSTED', reason: 'Major job claim $40 lowered to $25',
     }));
@@ -714,11 +769,60 @@ describe('major job claim eligibility on submit', () => {
     }));
   });
 
-  it('keeps an eligible tier untouched', async () => {
+  it('keeps an eligible tier and pays it flat (an old phone that added $2 is corrected)', async () => {
     m.getPool.mockResolvedValue(makePool([]));
     m.resolveVisitEligibility.mockResolvedValue({ facts: { ordinal: 6, startedAt: null, outcome: 'COMPLETED' }, allowed: 'claim40', reason: null });
     expect((await POST(reportReq(CLAIM))).status).toBe(200);
-    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 42 });
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 40 });
     expect(m.recordJobAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('Early Job $25 on submit', () => {
+  const EARLY = { ...PAYLOAD, numberOfDetail: 1, majorJobClaim: '25', totalTripAllowance: 27 };
+  const NOT_ELIGIBLE = {
+    facts: { ordinal: 1, startedAt: '2026-10-14T00:20:00Z', outcome: 'COMPLETED' }, allowed: null,
+    reason: 'Unlocks from your 5th visit of the day — this is visit 1.',
+  };
+
+  it('keeps the locked $25 when the Early Job pays, although the 5th-visit rule allows nothing', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue(NOT_ELIGIBLE);
+    m.earlyJobPaysForReport.mockResolvedValue(true);
+    expect((await POST(reportReq(EARLY))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '25', totalTripAllowance: 25 });
+    expect(m.recordJobAction).not.toHaveBeenCalled();
+    expect(m.earlyJobPaysForReport).toHaveBeenCalledWith(expect.anything(), 'job-1', expect.objectContaining({ visitSeq: null, mobileUserId: 'mu-1', email: 'ravi@goldbellcorp.com' }));
+  });
+
+  it('keeps a $40 the rule allows even while the Early Job pays (higher amount wins)', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue({ ...NOT_ELIGIBLE, allowed: 'claim40' });
+    m.earlyJobPaysForReport.mockResolvedValue(true);
+    expect((await POST(reportReq({ ...EARLY, majorJobClaim: '40', totalTripAllowance: 42 }))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data).toMatchObject({ majorJobClaim: '40', totalTripAllowance: 40 });
+  });
+
+  it('strips the $25 when the Early Job is held (LATE / untagged)', async () => {
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue(NOT_ELIGIBLE);
+    expect((await POST(reportReq(EARLY))).status).toBe(200);
+    const data = m.create.mock.calls[0][0].data;
+    expect(data.majorJobClaim).toBeUndefined();
+    expect(data.totalTripAllowance).toBe(2);
+  });
+
+  it('strips the $25, logs with context and notes it in History when the Early Job check errors', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.getPool.mockResolvedValue(makePool([]));
+    m.resolveVisitEligibility.mockResolvedValue(NOT_ELIGIBLE);
+    m.earlyJobPaysForReport.mockRejectedValue(new Error('db down'));
+    expect((await POST(reportReq(EARLY))).status).toBe(200);
+    expect(m.create.mock.calls[0][0].data.majorJobClaim).toBeUndefined();
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('job job-1'), expect.any(Error));
+    expect(m.recordJobAction).toHaveBeenCalledWith(expect.objectContaining({
+      jobId: 'job-1', reason: 'Early Job check failed — $25 held for Traffic',
+    }));
+    err.mockRestore();
   });
 });

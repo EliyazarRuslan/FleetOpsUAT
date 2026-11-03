@@ -26,6 +26,8 @@ export interface AuthUser {
   /** All roles the user holds. Access is the union across these. */
   roles?: Role[];
   branchId: number | null;
+  /** Curated display name (users.full_name) when set. Use for name columns and UI; never as an identity key. */
+  fullName?: string;
 }
 
 /** All roles for a user, tolerant of legacy single-role tokens. */

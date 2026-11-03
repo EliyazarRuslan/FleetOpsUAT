@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
+import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
+import { laneRankMoveSet } from '@/server/detailing/laneOrder';
 import { getUserFromRequest } from '@/lib/auth';
 import { verifyRunnerAttachment } from '@/server/runnerAttachments';
 import { pushRunnerUpdate } from '@/server/events';
@@ -128,8 +130,8 @@ export async function POST(
     const perDetailRate = rates['per_detail'] ?? 0;
     const majorAmount =
       majorClaimTier ? rates[tierMap[majorClaimTier]] ?? 0 : 0;
-    const detailsTotal = (c.numDetails ?? 0) * perDetailRate;
-    const tripAllowance = Number((detailsTotal + majorAmount).toFixed(2));
+    // A tier pays flat and replaces the per-detail base.
+    const tripAllowance = tripAllowanceTotal(c.numDetails ?? 0, majorAmount, perDetailRate);
 
     // Insert submission
     const insertReq = pool.request();
@@ -201,7 +203,9 @@ export async function POST(
       ),
     );
 
-    // Mark job DONE + overall status COMPLETED
+    // Mark job DONE + overall status COMPLETED (leaving its lane's run order
+    // unless it was already in Ready to return).
+    const rankSet = await laneRankMoveSet({ status: "'COMPLETED'" });
     await pool
       .request()
       .input('id', sql.NVarChar(100), tokenRow.job_id)
@@ -209,7 +213,7 @@ export async function POST(
         UPDATE fc_detailing_jobs
         SET task_status = 'DONE',
             runner_status = 'DELIVERED',
-            status = 'COMPLETED',
+            status = 'COMPLETED'${rankSet},
             updated_at = GETDATE()
         WHERE id = @id
       `);

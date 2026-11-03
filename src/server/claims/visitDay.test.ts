@@ -69,6 +69,44 @@ describe('evaluateVisit', () => {
   });
 });
 
+describe('Job 0 — Early Job visit', () => {
+  // Job E is tagged Early Job; its first pair (seq 1) is the early visit.
+  const early = { ...job('E', [
+    { seq: 1, workshop: 'W', scope: 'S', ccrEmail: WHO.email, completed: true, completedAt: t('08:45'), startedAt: t('08:10') },
+  ]), early_job: true, detail_id: 'CD-1', time_slot: 'MORNING' };
+  const later = job('A', [1, 2, 3, 4].map((seq) => ({
+    seq, workshop: 'W', scope: 'S', ccrEmail: WHO.email, completed: true, completedAt: t(`1${seq}:00`),
+  })));
+
+  it('marks the early visit and skips it in the Job count', () => {
+    const visits = collectDayVisits([early, later], WHO, DAY);
+    expect(visits.map((v) => v.early)).toEqual([true, false, false, false, false]);
+    expect(evaluateVisit(visits, { jobId: 'E', seq: 1, startedAt: null }, 'COMPLETED').ordinal).toBe(0);
+    expect(evaluateVisit(visits, { jobId: 'A', seq: 1, startedAt: null }, 'COMPLETED').ordinal).toBe(1);
+    // Job 0 + 4 visits done: the next one is Job 5, not visit 6.
+    expect(evaluateVisit(visits, { jobId: 'Z', seq: 1, startedAt: null }, 'COMPLETED').ordinal).toBe(5);
+  });
+
+  it('counts the same visit normally once the job is not tagged', () => {
+    const visits = collectDayVisits([{ ...early, early_job: false }, later], WHO, DAY);
+    expect(evaluateVisit(visits, { jobId: 'Z', seq: 1, startedAt: null }, 'COMPLETED').ordinal).toBe(6);
+  });
+
+  it('honours an explicit early override (Traffic untag / re-tag in flight)', () => {
+    const visits = collectDayVisits([early, later], WHO, DAY);
+    expect(evaluateVisit(visits, { jobId: 'E', seq: 1, startedAt: null, early: false }, 'COMPLETED').ordinal).toBe(1);
+    expect(evaluateVisit(visits, { jobId: 'Z', seq: 1, startedAt: null, early: true }, 'COMPLETED').ordinal).toBe(0);
+  });
+
+  it('on a recovery job the early visit is the second pair (the first is the SRT)', () => {
+    const recovery = { ...job('R', [
+      { seq: 1, workshop: 'W', scope: 'S', ccrEmail: WHO.email, completed: true, completedAt: t('08:00') },
+      { seq: 2, workshop: 'W', scope: 'S', ccrEmail: WHO.email, completed: true, completedAt: t('09:00') },
+    ]), early_job: 1, detail_id: 'CRSR-1', time_slot: null };
+    expect(collectDayVisits([recovery], WHO, DAY).map((v) => [v.seq, v.early])).toEqual([[1, false], [2, true]]);
+  });
+});
+
 describe('likePattern', () => {
   it('escapes LIKE wildcards', () => {
     expect(likePattern('a_b%c[d')).toBe('%a\\_b\\%c\\[d%');

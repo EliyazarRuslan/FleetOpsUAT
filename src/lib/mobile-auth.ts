@@ -15,7 +15,12 @@ import { db } from '@/server/db';
 import type { MobileUser } from '@prisma/client';
 import { getMobileJwtSecret } from '@/lib/jwt-secrets';
 
-import { getLinkedWebAccount, credentialVersion, currentMobileRole } from '@/server/sessionAccount';
+import {
+  canAccessMobileApp,
+  credentialVersion,
+  currentMobileRole,
+  getLinkedWebAccount,
+} from '@/server/sessionAccount';
 
 export interface MobilePayload {
   sub: string; // mobileUser.id
@@ -36,7 +41,9 @@ export async function comparePassword(
 
 export async function signMobileToken(user: MobileUser): Promise<string> {
   const account = await getLinkedWebAccount(user.email);
-  if (!user.active || (account && account.status !== 'active')) throw new Error('Account disabled');
+  if (!user.active || (account && !canAccessMobileApp(account))) {
+    throw new Error('Account is not authorized for mobile access');
+  }
   const payload: MobilePayload = {
     sub: user.id,
     email: user.email,
@@ -92,7 +99,7 @@ export async function getMobileUserFromRequest(
     const user = await db.mobileUser.findUnique({ where: { id: payload.sub } });
     if (!user || !user.active) return null;
     const account = await getLinkedWebAccount(user.email);
-    if (account && account.status !== 'active') return null;
+    if (account && !canAccessMobileApp(account)) return null;
     if (payload.credentialVersion !== credentialVersion(user.passwordHash, account?.password_hash ?? '')) return null;
     return { ...user, role: currentMobileRole(account, user.role) };
   } catch (error) {

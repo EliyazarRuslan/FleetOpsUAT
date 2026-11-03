@@ -1,4 +1,8 @@
-import { getLinkedWebAccount, currentMobileRole } from '@/server/sessionAccount';
+import {
+  canAccessMobileApp,
+  currentMobileRole,
+  getLinkedWebAccount,
+} from '@/server/sessionAccount';
 import { pickMobileFullName } from '@/server/mobileDisplayName';
 /**
  * Mobile SSO endpoint.
@@ -133,7 +137,13 @@ export async function POST(request: NextRequest) {
     const SSO_SENTINEL = 'sso:azure-ad';
     const linkedAccount = await getLinkedWebAccount(email);
     const existingMobile = await db.mobileUser.findUnique({ where: { email } });
-    if ((linkedAccount && linkedAccount.status !== 'active') || (existingMobile && !existingMobile.active)) {
+    if (!linkedAccount || !canAccessMobileApp(linkedAccount)) {
+      return NextResponse.json(
+        { success: false, error: 'Account is not authorized for mobile access' },
+        { status: 403 },
+      );
+    }
+    if (existingMobile && !existingMobile.active) {
       return NextResponse.json({ success: false, error: 'Account disabled' }, { status: 401 });
     }
 

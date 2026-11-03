@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { formatKm } from '@/lib/mileage';
-import { fmtSgDateTime } from '@/lib/sgTime';
+import { fmtDateTime } from '@/lib/format/date';
 import { formatEnergy, isStalePhoto, replacementUsage, type ReadingView } from '@/lib/vehicleReadings';
 
 const POINT_LABEL: Record<ReadingView['checkpoint'], string> = {
@@ -31,24 +31,24 @@ function ReadingRow({ r }: { r: ReadingView }) {
           <img src={r.photoUrl} alt="" width={48} height={48} loading="lazy" className="size-full object-cover" />
         </a>
       ) : (
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-dashed border-neutral-300 text-center text-3xs leading-tight text-neutral-400">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-dashed border-neutral-300 text-center text-xs leading-tight text-neutral-400">
           Photo pending
         </span>
       )}
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold text-ink">
           {who} <span className="font-normal text-neutral-500">· {point}</span>
-          {r.vehicleNo && <span className="ml-1 font-mono text-3xs text-neutral-500">{r.vehicleNo}</span>}
+          {r.vehicleNo && <span className="ml-1 tabular-nums text-xs text-neutral-500">{r.vehicleNo}</span>}
         </p>
-        <p className="font-mono text-xs tabular-nums text-ink">
+        <p className="tabular-nums text-xs text-ink">
           {formatKm(r.odometer)} km <span className="text-neutral-300">·</span>{' '}
           {r.energy === 'EV' ? 'Battery ' : 'Fuel '}
           {formatEnergy(r)}
         </p>
-        <p className="text-3xs text-neutral-500">
-          {[r.capturedBy, fmtSgDateTime(r.capturedAt)].filter(Boolean).join(' · ')}
+        <p className="text-xs text-neutral-500">
+          {[r.capturedBy, fmtDateTime(r.capturedAt)].filter(Boolean).join(' · ')}
           {stale && (
-            <span className="ml-1.5 rounded-sm bg-[var(--color-warning)]/10 px-1 py-px font-bold uppercase text-[var(--status-warning-fg)]">
+            <span className="ml-1.5 rounded-sm bg-[var(--color-warning)]/10 px-1 py-px font-bold text-[var(--status-warning-fg)]">
               Old photo
             </span>
           )}
@@ -79,7 +79,7 @@ export default function VehicleReadingsPanel({ jobId }: { jobId: string }) {
 
   return (
     <div>
-      <span className="field-label text-xs font-semibold uppercase tracking-wider text-neutral-400">Dashboard checks</span>
+      <span className="field-label text-xs font-semibold text-neutral-400">Dashboard checks</span>
       <div className="mt-1.5 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 py-1">
         {isLoading && <p className="py-2 text-xs text-neutral-400">Loading…</p>}
         {isError && <p className="py-2 text-xs text-[var(--status-danger-fg)]">Could not load dashboard checks.</p>}

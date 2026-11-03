@@ -28,12 +28,12 @@ it('opens the register modal from the dispatch menu', () => {
   renderCell('fleet');
   fireEvent.click(screen.getByRole('button', { name: 'Dispatch TEST123' }));
   fireEvent.click(screen.getByRole('option', { name: 'Availability / Replacement' }));
-  expect(screen.getByRole('dialog', { name: 'Assign TEST123 to a register' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: /Add to availability \/ replacement · TEST123/  })).toBeTruthy();
 });
 
-it('idle mode offers the register action next to Open Rental', () => {
+it('idle mode offers the register action next to Open rental', () => {
   renderCell('idle');
-  expect(screen.getByRole('button', { name: 'Open Rental' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Open rental/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Availability / Replacement' }));
-  expect(screen.getByRole('dialog', { name: 'Assign TEST123 to a register' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: /Add to availability \/ replacement · TEST123/  })).toBeTruthy();
 });

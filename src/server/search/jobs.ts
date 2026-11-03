@@ -4,7 +4,8 @@
 import { getReadPool, sql } from '@/lib/db';
 import { fmtIsoDate } from '@/lib/sgTime';
 import { SEARCH_CONTAINS_MIN_CHARS, type SearchHit } from '@/lib/search/constants';
-import { STATUS_LABEL, STATUS_TONE, slotLabelOf } from '@/app/(dashboard)/command-center/_lib/constants';
+import { slotLabelOf } from '@/app/(dashboard)/command-center/_lib/constants';
+import { statusLabel, statusTone } from '@/lib/status/statusTone';
 import {
   bindExclusions, chips, JOB_MATCH, likePatterns, matchOf, normalizePlate, stripVisitSuffix,
   textParamType, type SearchRequest,
@@ -115,7 +116,7 @@ function toHit(r: JobRow): SearchHit {
     id,
     primary: r.detail_id?.trim() || r.vehicle_number?.trim() || id,
     secondary: chips([r.vehicle_number, when, r.company]),
-    ...(status ? { status: { label: STATUS_LABEL[status] ?? status, tone: STATUS_TONE[status] ?? 'neutral' } } : {}),
+    ...(status ? { status: { label: statusLabel(status), tone: statusTone(status) } } : {}),
     href: jobHref(id, r.job_date),
     match: matchOf(JOB_MATCH, r.match_rank),
   };

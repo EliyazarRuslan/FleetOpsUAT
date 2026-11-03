@@ -1,5 +1,6 @@
 'use client';
 
+import SortHeaderButton from '@/components/vehicle-availability/SortHeaderButton';
 import type { SortKey, SortState } from './poolSort';
 
 export function SortableTh({
@@ -12,25 +13,13 @@ export function SortableTh({
   className?: string;
 }) {
   const active = sort?.key === sortKey;
+  const descending = active && sort?.dir === -1;
   return (
     <th
       className={`px-3 py-2.5 label-th ${className}`}
-      aria-sort={active ? (sort!.dir === 1 ? 'ascending' : 'descending') : undefined}
+      aria-sort={active ? (descending ? 'descending' : 'ascending') : undefined}
     >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-ink ${active ? 'text-ink' : ''}`}
-        title={`Sort by ${label}`}
-      >
-        <span className="text-left">{label}</span>
-        <span
-          aria-hidden
-          className={`text-[9px] leading-none transition-opacity ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}
-        >
-          {active && sort!.dir === -1 ? '▼' : '▲'}
-        </span>
-      </button>
+      <SortHeaderButton label={label} active={active} descending={descending} onClick={() => onSort(sortKey)} />
     </th>
   );
 }

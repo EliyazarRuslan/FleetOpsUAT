@@ -1,14 +1,14 @@
 import type { StatusTone } from '@/components/ui/StatusBadge';
 import { toISODate } from '@/lib/dateField';
-import { fmtIsoDate } from '@/lib/sgTime';
-import { FLEET_MISSING_TOKENS, fmtDisplayDate, isMissing, joinParts } from '@/lib/display';
 import type { RecordHeaderMetric } from '@/components/ui/record/RecordHeader';
+import { FLEET_MISSING_TOKENS, fmtDisplayDate, isMissing, joinParts } from '@/lib/display';
+import { fmtDate } from '@/lib/format/date';
 
 export function servicingBadge(level: string | null): { text: string; tone: StatusTone } | null {
   if (!level) return null;
-  if (level.includes('4.Overdue')) return { text: 'OVERDUE', tone: 'danger' };
-  if (level.includes('3.Servicing Due')) return { text: 'SVC DUE', tone: 'warning' };
-  if (level.includes('2.Due Soon')) return { text: 'DUE SOON', tone: 'warning' };
+  if (level.includes('4.Overdue')) return { text: 'Overdue', tone: 'danger' };
+  if (level.includes('3.Servicing Due')) return { text: 'Servicing due', tone: 'warning' };
+  if (level.includes('2.Due Soon')) return { text: 'Due soon', tone: 'warning' };
   if (level.includes('1.Not Due')) return { text: 'OK', tone: 'success' };
   return null;
 }
@@ -26,7 +26,7 @@ export function s(v: unknown): string { return String(v ?? ''); }
 // Not a display helper (see @/lib/display); keep its output unchanged.
 export function toDisplayDate(iso: string): string {
   if (!iso) return '';
-  return fmtIsoDate(iso);
+  return fmtDate(iso);
 }
 
 // Coerce any stored date value to `yyyy-mm-dd` for `<input type="date">`.

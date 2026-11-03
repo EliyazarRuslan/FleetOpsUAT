@@ -6,7 +6,7 @@ import { autoCell, fmtMoney, unattributedDeductions, whyAmount, type AutoCell } 
 import type { AutoAmountsView, IncentiveCategory, IncentiveRow, TimesheetDay } from './types';
 
 const CELL = 'border-b border-[var(--color-warm-border)] px-3 py-1.5 text-sm';
-const FOOT = 'border-t-2 border-ink px-3 py-1.5';
+const FOOT = 'border-t border-neutral-300 px-3 py-1.5';
 
 interface RowView {
   row: IncentiveRow;
@@ -52,11 +52,11 @@ export default function IncentiveViewTable({
     <>
       <table className="w-full border-collapse">
         <thead>
-          <tr className="bg-charcoal text-2xs font-semibold tracking-[var(--tracking-label)] text-white uppercase">
+          <tr className="border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] text-xs font-semibold text-neutral-600">
             <th className="w-10 rounded-tl-lg px-3 py-2">S/N</th>
-            <th className="px-3 py-2 text-left">CCR Incentive Type</th>
+            <th className="px-3 py-2 text-left">CCR incentive type</th>
             <th className="w-36 px-3 py-2 text-right">Amount $ (CCR)</th>
-            <th className="w-40 rounded-tr-lg px-3 py-2 text-right">Amount $ (Admin Check)</th>
+            <th className="w-40 rounded-tr-lg px-3 py-2 text-right">Amount $ (admin check)</th>
           </tr>
         </thead>
         <tbody>
@@ -101,7 +101,7 @@ export default function IncentiveViewTable({
   );
 }
 
-/** "AUTO 10.00 −5.00" chip — the whole cell is the popover trigger. */
+/** "Auto 10.00 −5.00" chip — the whole cell is the popover trigger. */
 function AutoAmount({ cell, type, onWhy }: { cell: AutoCell; type: string; onWhy: () => void }) {
   return (
     <button
@@ -112,7 +112,7 @@ function AutoAmount({ cell, type, onWhy }: { cell: AutoCell; type: string; onWhy
       title="Auto-calculated — click for the rule and evidence days"
       className="interactive inline-flex items-baseline gap-1 rounded-sm px-1 py-px hover:bg-[var(--color-primary)]/10"
     >
-      <span className="rounded bg-[var(--color-primary)]/15 px-1 py-px text-[9px] font-bold text-[var(--color-primary-accessible)]">AUTO</span>
+      <span className="rounded bg-[var(--color-primary)]/15 px-1 py-px text-xs font-bold text-[var(--color-primary-accessible)]">Auto</span>
       {cell.deduction > 0 ? (
         <>
           <span className="text-xs text-neutral-400 line-through">{fmtMoney(cell.gross)}</span>

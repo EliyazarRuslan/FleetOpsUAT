@@ -1,11 +1,10 @@
 'use client';
 
-import StatusBadge from '@/components/ui/StatusBadge';
+import { VehicleStatusBadge } from './StatusPicker';
 import ChainChip from '@/components/replacements/ChainChip';
 import CoverLoadChip from '@/components/replacements/CoverLoadChip';
 import { useChainSummaries } from '@/hooks/useChainSummaries';
 import { useCoverLoads } from '@/hooks/useCoverLoads';
-import { availabilityStatusTone } from '@/lib/availabilityStatus';
 import { replacementInfoRoots, type ChainSummary, type CoverLoad } from '@/lib/replacementChain';
 import { displayDate } from './helpers';
 import { CategorySelect, RemarksArea, StatusSelect, TextInput } from './InlineEditors';
@@ -104,7 +103,7 @@ function vehicleFields({ row, onSave, canEdit }: EditorContext): DetailField[] {
 function movementFields(row: AvailabilityRow): DetailField[] {
   return [
     { label: 'Date Out', value: dateOrNull(row.dateOut) },
-    { label: 'Days Out', value: row.daysOut },
+    { label: 'Days Out', value: row.daysOut ? `${row.daysOut} days` : null },
     { label: 'Ready to Return', value: row.dateReadyToReturn },
     { label: 'Contract End', value: dateOrNull(row.contractEndDate) },
     { label: 'Location', value: row.location },
@@ -122,6 +121,9 @@ function rentalFields(
   const hasChain = chainRoots.some((r) => chains.has(r)) || (load?.roots.length ?? 0) > 1;
   return [
     { label: 'Customer', value: row.customer },
+    // Company / Sales: list columns on some tabs, hidden there below xl.
+    { label: 'Company', value: row.company },
+    { label: 'Sales', value: row.sales },
     { label: 'Reservation Date', value: row.reservationDate },
     { label: 'Test Drive', value: row.testDriveDatetime },
     { label: 'Roll Out Date', value: row.rollOutDate },
@@ -147,7 +149,7 @@ function rentalFields(
 function DetailHeader({ row, onSave, categoryOptions, canEdit }: EditorContext & { categoryOptions: string[] }) {
   return (
     <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-neutral-100 pb-4">
-      <span className="text-sm font-bold text-ink">{row.vehicleNo}</span>
+      <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-ink">{row.vehicleNo}</span>
       <span className="text-xs text-neutral-500">
         {[row.makeModel, row.colour].filter(Boolean).join(' · ') || '—'}
       </span>
@@ -165,14 +167,10 @@ function DetailHeader({ row, onSave, categoryOptions, canEdit }: EditorContext &
         {onSave ? (
           <StatusSelect row={row} value={row.status} onSave={onSave} disabled={!canEdit('status')} />
         ) : (
-          row.status && (
-            <StatusBadge tone={availabilityStatusTone(row.status)} size="sm">
-              {row.status}
-            </StatusBadge>
-          )
+          row.status && <VehicleStatusBadge status={row.status} />
         )}
         {row.daysOut?.trim() && (
-          <span className="font-mono text-xs tabular-nums text-neutral-500">{row.daysOut} days out</span>
+          <span className="whitespace-nowrap text-xs tabular-nums text-neutral-500">{row.daysOut} days out</span>
         )}
       </span>
     </div>

@@ -11,8 +11,9 @@ import { recordRecoveryAction, type RecoveryActionKind } from '@/server/recoveri
 /**
  * POST /api/mobile/recoveries/[id]/lead-action
  *
- * Week-lead ("Nombor 1 SRT") controls over an open breakdown job. Only the
- * CCE-nominated lead may call this; everyone else gets 403.
+ * Roster controls over an open breakdown job. Anyone on today's roster
+ * (No. 1, 2, or 3), or the manual nominee, may call this; everyone else
+ * gets 403.
  *
  *   PEND              — park the job with a reason (stays in the pool,
  *                       flagged PENDED).
@@ -64,7 +65,7 @@ export async function POST(
         {
           success: false,
           error: access.lead
-            ? `Only ${access.lead.name} (No. 1 SRT this week) can do this`
+            ? `Only today's rostered SRTs can do this (${access.lead.name} is No. 1)`
             : 'No No. 1 SRT is nominated this week — ask the CCE to set one',
         },
         { status: 403 },

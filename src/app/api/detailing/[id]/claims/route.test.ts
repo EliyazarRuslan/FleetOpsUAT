@@ -68,6 +68,9 @@ describe('GET /api/detailing/[id]/claims', () => {
       amendments: [{ fromDetails: 1, toDetails: 2, by: 'y@gb.com', at: '2026-10-05T06:37:00.000Z', reason: 'second car', via: 'MOBILE' }],
     });
     expect(sub.deltas[0]).toEqual({ id: 9, detailsDelta: 1, amountDelta: 2, reason: 'second car', approvalStatus: 'PENDING' });
+    const reportsSql = m.query.mock.calls.map(([q]) => String(q)).find((q) => q.includes('FROM detailing_reports dr') && q.includes('visit_seq'));
+    expect(reportsSql).toBeDefined();
+    expect(reportsSql).not.toMatch(/auto_claimed = 0/);
   });
 
   it('runs no report, chain or delta queries when there are no submissions', async () => {

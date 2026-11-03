@@ -3,6 +3,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool } from '@/lib/db';
 import { parseRolesCsv, type Role } from '@/types/auth';
+import { withoutServiceAccounts } from '@/server/people/serviceAccounts';
 
 const LIST_ROLES: Role[] = [
   'cce',
@@ -33,7 +34,9 @@ export async function GET(request: NextRequest) {
       ORDER BY full_name, email
     `);
 
-    const data = result.recordset.flatMap((row) => {
+    // Service / test logins (e.g. AppAdmin) are never offered as sales exec.
+    const people = withoutServiceAccounts(result.recordset, (r) => ({ email: r.email, name: r.full_name }));
+    const data = people.flatMap((row) => {
       const roles = parseRolesCsv(row.roles, row.role);
       if (!roles.includes('customer_service')) return [];
       return [{

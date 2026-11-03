@@ -1,14 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
+import Input from '@/components/ui/Input';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import Combobox from '@/components/ui/form/Combobox';
+import SubmitHint from '@/components/ui/form/SubmitHint';
+import { useMissingFields } from '@/components/ui/form/missingFields';
 import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { toast } from '@/components/ui/Toast';
 import { formatCurrency } from '@/lib/utils';
 import { ROLES, humanizeRole } from '../_lib/types';
+import { incentiveJobTypeOptions, jobTypeLabel } from '../_lib/incentiveJobTypes';
 import { ErrorBanner, TableRowSkeleton } from './skeletons';
 
 /* ------------------------------------------------------------------ *
@@ -142,16 +149,17 @@ export default function IncentiveRulesSection() {
         </>
       }
       actions={
-        <Button variant="primary" onClick={() => setShowAdd((v) => !v)}>
-          {showAdd ? 'Close' : '+ Add Rule'}
+        <Button variant="primary" onClick={() => setShowAdd(true)}>
+          + Add rule
         </Button>
       }
     >
       {errorMsg && !isLoading && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
 
       {showAdd && (
-        <AddRuleForm
-          onCancel={() => setShowAdd(false)}
+        <AddRuleDialog
+          ruleJobTypes={rules.map((r) => r.jobType)}
+          onClose={() => setShowAdd(false)}
           onSubmit={handleAdd}
           pending={upsertRule.isPending}
         />
@@ -168,7 +176,7 @@ export default function IncentiveRulesSection() {
       ) : rules.length === 0 ? (
         <EmptyState
           title="No incentive rules yet"
-          description="Add one above to start paying out incentives by job type and role."
+          description="Use “Add rule” to start paying out incentives by job type and role."
         />
       ) : (
         <RulesList rules={rules} onSave={handleSaveRow} pending={upsertRule.isPending} />
@@ -252,12 +260,15 @@ function RuleRow({
 
   return (
     <tr className="hover:bg-neutral-50/50">
-      <td className="px-4 py-2.5 font-mono font-semibold text-ink">{rule.jobType}</td>
+      <td className="px-4 py-2.5">
+        <span className="font-semibold text-ink">{jobTypeLabel(rule.jobType)}</span>
+        <span className="block font-mono text-xs text-neutral-500">{rule.jobType}</span>
+      </td>
       <td className="px-4 py-2.5 text-neutral-700">{roleLabel(rule.role)}</td>
       <td className="px-4 py-2.5">
         <input
           type="text"
-          aria-label={`Label for ${rule.jobType} · ${roleLabel(rule.role)}`}
+          aria-label={`Label for ${jobTypeLabel(rule.jobType)} · ${roleLabel(rule.role)}`}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           placeholder="—"
@@ -273,7 +284,7 @@ function RuleRow({
             inputMode="decimal"
             step="0.01"
             min="0"
-            aria-label={`Amount for ${rule.jobType} · ${roleLabel(rule.role)}`}
+            aria-label={`Amount for ${jobTypeLabel(rule.jobType)} · ${roleLabel(rule.role)}`}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             className="h-8 w-20 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
@@ -284,7 +295,7 @@ function RuleRow({
         <ActiveToggle
           active={rule.active}
           disabled={pending}
-          label={`${rule.jobType} · ${roleLabel(rule.role)}`}
+          label={`${jobTypeLabel(rule.jobType)} · ${roleLabel(rule.role)}`}
           onToggle={() => onSave(rule, { active: !rule.active })}
         />
       </td>
@@ -295,7 +306,7 @@ function RuleRow({
           disabled={!dirty || !validAmount || pending}
           loading={pending && dirty}
           onClick={() => onSave(rule, { amount: parsed, label: label.trim() || undefined })}
-          aria-label={`Save changes to ${rule.jobType} · ${roleLabel(rule.role)}`}
+          aria-label={`Save changes to ${jobTypeLabel(rule.jobType)} · ${roleLabel(rule.role)}`}
         >
           Save
         </Button>
@@ -328,14 +339,15 @@ function RuleMobileRow({
     <div>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-mono text-sm font-semibold text-ink">{rule.jobType}</p>
+          <p className="text-sm font-semibold text-ink">{jobTypeLabel(rule.jobType)}</p>
+          <p className="font-mono text-xs text-neutral-500">{rule.jobType}</p>
           <p className="mt-0.5 text-xs text-neutral-500">{roleLabel(rule.role)}</p>
           <p className="text-2xs text-neutral-400">Current: {formatCurrency(rule.amount)}</p>
         </div>
         <ActiveToggle
           active={rule.active}
           disabled={pending}
-          label={`${rule.jobType} · ${roleLabel(rule.role)}`}
+          label={`${jobTypeLabel(rule.jobType)} · ${roleLabel(rule.role)}`}
           onToggle={() => onSave(rule, { active: !rule.active })}
         />
       </div>
@@ -418,12 +430,14 @@ function ActiveToggle({
  * Add-rule form
  * ------------------------------------------------------------------ */
 
-function AddRuleForm({
-  onCancel,
+function AddRuleDialog({
+  ruleJobTypes,
+  onClose,
   onSubmit,
   pending,
 }: {
-  onCancel: () => void;
+  ruleJobTypes: string[];
+  onClose: () => void;
   onSubmit: (payload: RulePayload) => void;
   pending: boolean;
 }) {
@@ -431,77 +445,66 @@ function AddRuleForm({
   const [role, setRole] = useState('ANY');
   const [amount, setAmount] = useState('');
   const [label, setLabel] = useState('');
+  const jobTypeOptions = useMemo(() => incentiveJobTypeOptions(ruleJobTypes), [ruleJobTypes]);
 
   const parsed = Number(amount);
-  const valid = jobType.trim().length > 0 && Number.isFinite(parsed) && parsed >= 0;
+  const missing = useMissingFields([
+    { label: 'Job type', value: jobType },
+    { label: 'Amount', ok: amount.trim() !== '' && Number.isFinite(parsed) && parsed >= 0 },
+  ]);
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!valid) return;
-    onSubmit({
-      jobType: jobType.trim(),
-      role,
-      amount: parsed,
-      label: label.trim() || undefined,
-      active: true,
-    });
+  const submit = () => {
+    if (missing.length > 0) return;
+    onSubmit({ jobType, role, amount: parsed, label: label.trim() || undefined, active: true });
   };
 
   return (
-    <form onSubmit={submit} className="card space-y-3 p-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="flex flex-col gap-1">
-          <span className="label-th">Job type</span>
-          <input
-            ref={(el) => el?.focus()}
-            type="text"
-            value={jobType}
-            onChange={(e) => setJobType(e.target.value)}
-            placeholder="e.g. RECOVERY"
-            maxLength={60}
-            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
-          />
-        </label>
-        <Select
-          label="Role"
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-          options={ROLE_OPTIONS}
-          selectSize="md"
+    <Modal
+      open
+      onClose={pending ? () => {} : onClose}
+      size="md"
+      title="Add incentive rule"
+      description="Saving a job type + role that already has a rule updates that rule."
+      dirty={!pending && (jobType !== '' || amount !== '' || label.trim() !== '' || role !== 'ANY')}
+      footer={
+        <ModalFooter
+          primaryLabel="Add rule"
+          onPrimary={submit}
+          loading={pending}
+          disabled={missing.length > 0}
+          primaryDescribedBy="add-rule-hint"
+          hint={<SubmitHint id="add-rule-hint" missing={missing} />}
         />
-        <label className="flex flex-col gap-1">
-          <span className="label-th">Amount (SGD)</span>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min="0"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="0.00"
-            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="label-th">Label (optional)</span>
-          <input
-            type="text"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="e.g. Recovery callout"
-            maxLength={120}
-            className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
-          />
-        </label>
+      }
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Combobox
+          id="rule-job-type"
+          label="Job type"
+          required
+          noun="job types"
+          value={jobType}
+          onChange={(value) => setJobType(value)}
+          options={jobTypeOptions}
+          placeholder="Search job types…"
+          hint="The job's type code — what the payout matches on."
+        />
+        <Select label="Role" id="rule-role" value={role} onChange={(e) => setRole(e.target.value)} options={ROLE_OPTIONS} selectSize="md" />
+        <Input
+          id="rule-amount"
+          label="Amount"
+          unit="SGD"
+          required
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          min="0"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="0.00"
+        />
+        <Input id="rule-label" label="Label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Recovery callout" maxLength={120} />
       </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" disabled={!valid || pending} loading={pending}>
-          {pending ? 'Saving…' : 'Add rule'}
-        </Button>
-      </div>
-    </form>
+    </Modal>
   );
 }

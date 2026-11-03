@@ -6,12 +6,14 @@ import { useModulePermissions } from '@/hooks/useModulePermissions';
 import type { ClaimReport, ClaimSubmission } from '@/lib/claims/claimCardTypes';
 import AmendClaimDialog from './AmendClaimDialog';
 import ClaimSubmissionRow from './ClaimSubmissionRow';
+import EarlyJobClaimNote from './early-jobs/EarlyJobClaimNote';
 
 /**
  * Claim / Allowance — mirror of the mobile form's claim section
  * (fc_runner_submissions) so a CCE can see what each CCR/SRT claimed on a
  * job, how it was amended and why, without leaving the Command Center. A CCE
  * holding incentives:ccr-amend can amend the No. of Detail with a reason;
+ * Traffic (detailing:authorize-early-start) restores / untags the Early Job $25 here;
  * approval stays in Incentives → Runner Claims.
  */
 export default function ClaimAllowanceCard({
@@ -31,6 +33,7 @@ export default function ClaimAllowanceCard({
   const [amending, setAmending] = useState<ClaimReport | null>(null);
   const { canDo } = useModulePermissions('incentives');
   const canAmend = canDo('ccr-amend');
+  const canDecideEarlyJob = useModulePermissions('detailing').canDo('authorize-early-start');
   const { data, isLoading, isError } = useQuery<{ success: boolean; data?: ClaimSubmission[] }>({
     queryKey: ['job-claims', jobId],
     queryFn: async () => {
@@ -75,6 +78,7 @@ export default function ClaimAllowanceCard({
               ))}
             </div>
           )}
+          <EarlyJobClaimNote jobId={jobId} canDecide={canDecideEarlyJob} />
         </div>
       )}
       {amending && (

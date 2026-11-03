@@ -136,7 +136,7 @@ export default function DashboardLayout({
           </div>
           <div className="flex flex-col items-center gap-2">
             <Spinner size="sm" className="size-5" />
-            <p className="text-xs font-medium uppercase tracking-widest text-neutral-400">
+            <p className="text-xs font-medium text-neutral-400">
               Loading
             </p>
           </div>

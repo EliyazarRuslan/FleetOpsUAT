@@ -3,20 +3,11 @@
 import { useState } from 'react';
 import type { DetailingJob } from '../../_lib/types';
 import { normalizeWorkshopScopes } from '../../_lib/workshopScopes';
+import { fmtDateTime } from '@/lib/format/date';
 
 /** dd MMM HH:mm (SGT) for the Failed History rows. */
 function fmtFailedAt(iso: string | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-SG', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Singapore',
-  });
+  return fmtDateTime(iso, '—');
 }
 
 interface FailedHistoryProps {
@@ -43,13 +34,13 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={`failed-history-${jobId}`}
-        className="interactive flex items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wider text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+        className="interactive flex items-center gap-1.5 rounded text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
       >
         <svg className={`size-3 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
         Failed History
-        <span className="rounded-full bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-3xs font-bold text-[var(--status-danger-fg)]">{failures.length}</span>
+        <span className="rounded-full bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-xs font-bold text-[var(--status-danger-fg)]">{failures.length}</span>
       </button>
       {open && (
       <div id={`failed-history-${jobId}`} className="mt-1.5 divide-y divide-[var(--status-danger-border)] rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
@@ -58,13 +49,13 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <span className="font-semibold text-ink">{f.workshop || '—'}</span>
               <span className="min-w-0 flex-1 truncate text-neutral-600" title={f.scope}>{f.scope || '—'}</span>
-              <span className="text-3xs font-extrabold uppercase tracking-label text-[var(--status-danger-fg)]">
+              <span className="text-xs font-semibold text-[var(--status-danger-fg)]">
                 {f.ccr || 'Unassigned'}
               </span>
               <span className="tabular-nums text-neutral-500">{fmtFailedAt(f.at)}</span>
             </div>
             {f.reason && (
-              <p className="mt-0.5 text-2xs italic text-[var(--status-danger-fg)]/80">“{f.reason}”</p>
+              <p className="mt-0.5 text-xs italic text-[var(--status-danger-fg)]/80">“{f.reason}”</p>
             )}
           </div>
         ))}

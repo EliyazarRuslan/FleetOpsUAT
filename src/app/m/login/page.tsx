@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from '@/components/security/CspImage';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { MobileApiError } from '@/lib/mobile/client';
+import { mobileSsoStartUrl } from '@/lib/mobile/ssoStart';
 
-import { staffEmailPlaceholder } from '@/lib/tenant';
+import { TENANT, staffEmailPlaceholder } from '@/lib/tenant';
 const SSO_ERRORS: Record<string, string> = {
   sso_denied: 'Microsoft sign-in was cancelled.',
   sso_error: 'Microsoft sign-in failed. Try again.',
@@ -67,23 +69,27 @@ export default function MobileLoginPage() {
     // Cookie-free mobile SSO: App Proxy Host rewrite / missing Secure cookies
     // break the web SSO → /m/sso/bridge → from-web chain. Mint the mobile JWT
     // in the OAuth callback and hand it back via /m/sso/complete fragment.
-    window.location.assign(
-      `/api/mobile/auth/sso/start?redirect=${encodeURIComponent('/m/assignments')}`,
-    );
+    window.location.assign(mobileSsoStartUrl());
   }
 
   return (
     <div className="flex flex-1 flex-col justify-center px-6 py-12">
-      <div className="mb-8 text-center">
-        <div
-          className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl text-2xl font-bold text-[var(--color-charcoal)] csp-static-556e1ec7240e"
-
-        >
-          G
-        </div>
-        <h1 className="crm-page-title">FleetOps Mobile</h1>
-        <p className="mt-1 text-sm text-neutral-500">Sign in to your field account</p>
-      </div>
+      <header className="mb-8 flex flex-col items-center text-center">
+        <Image
+          src={TENANT.logo.svg}
+          alt={`${TENANT.name} logo`}
+          width={72}
+          height={72}
+          priority
+          unoptimized
+          className="mb-4 size-18"
+        />
+        <p className="text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+          {TENANT.name}
+        </p>
+        <h1 className="crm-page-title mt-1">FleetOps Mobile</h1>
+        <p className="mt-1 text-mobile-support text-neutral-600">Sign in to your field account</p>
+      </header>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Input
@@ -113,14 +119,19 @@ export default function MobileLoginPage() {
           <button
             type="button"
             onClick={() => setShowPassword((s) => !s)}
-            className="absolute right-0 top-[26px] flex min-h-[44px] items-center px-3 text-xs font-medium text-neutral-500 hover:text-neutral-700"
+            aria-pressed={showPassword}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="interactive absolute right-0 top-[26px] flex min-h-11 items-center rounded-sm px-3 text-mobile-label font-semibold text-neutral-600 hover:text-charcoal"
           >
             {showPassword ? 'Hide' : 'Show'}
           </button>
         </div>
 
         {error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p
+            role="alert"
+            className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]"
+          >
             {error}
           </p>
         )}
@@ -130,10 +141,10 @@ export default function MobileLoginPage() {
         </Button>
       </form>
 
-      <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-section text-neutral-400">
-        <span className="h-px flex-1 bg-[var(--color-warm-border)]" />
+      <div className="my-6 flex items-center gap-3 text-mobile-label uppercase tracking-label text-neutral-500">
+        <span aria-hidden className="h-px flex-1 bg-[var(--color-warm-border)]" />
         or
-        <span className="h-px flex-1 bg-[var(--color-warm-border)]" />
+        <span aria-hidden className="h-px flex-1 bg-[var(--color-warm-border)]" />
       </div>
 
       <Button

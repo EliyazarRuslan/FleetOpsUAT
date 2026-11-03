@@ -18,6 +18,7 @@ import { categoryOf } from '@/lib/managementDashboard/identity';
 import type { CrewPayload, Window } from '@/lib/managementDashboard/types';
 import { loadAssignedJobsByDay } from '@/server/timesheet/assignments';
 import { getTimesheet, listTimesheetEmployees, type TimesheetEmployeeListRow } from '@/server/timesheet/timesheet';
+import { withoutServiceAccounts } from '@/server/people/serviceAccounts';
 import { isWholeMonth } from './filters';
 import { pLimit } from './cache';
 
@@ -146,10 +147,12 @@ async function loadOne(
 /** Crew Performance payload for a resolved window. */
 export async function loadCrew(window: Window): Promise<CrewPayload> {
   const wholeMonth = isWholeMonth(window);
-  const [employees, failedJobIds] = await Promise.all([
+  const [allEmployees, failedJobIds] = await Promise.all([
     listTimesheetEmployees(window.month),
     loadFailedJobIds(window.from, window.to),
   ]);
+  // Test / VAPT / admin logins never rank on the leaderboard.
+  const employees = withoutServiceAccounts(allEmployees, (e) => ({ email: e.email, name: e.name }));
   const limit = pLimit(CONCURRENCY);
   const sources = await Promise.all(
     employees.map((e) => limit(() => loadOne(e, window, failedJobIds, wholeMonth))),

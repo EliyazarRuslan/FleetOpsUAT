@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import { toast } from '@/components/ui/Toast';
 import { DayReceiptAmendmentRows } from './DayReceiptAmendmentRows';
@@ -18,6 +19,7 @@ import {
   TD,
   TH,
 } from './DayReceiptRows';
+import { fmtCount } from '@/lib/format/number';
 import { fmtMoney, groupedLines } from './ledger.helpers';
 import { putAdjustment, putDeltaDecision, type ApiResponse, type DayReceipt, type LedgerDeduction, type LedgerLine } from './types';
 
@@ -38,7 +40,7 @@ export function ReceiptStatus({ query, receipt }: { query: UseQueryResult<ApiRes
         </p>
       )}
       {receipt && receipt.lines.length === 0 && (
-        <p className="py-2 text-xs text-neutral-500">Nothing earned this day — no jobs assigned or submitted, not rostered.</p>
+        <EmptyState compact bare title="Nothing earned this day" description="No jobs assigned or submitted, not rostered." />
       )}
     </>
   );
@@ -91,7 +93,7 @@ export function DayReceiptTable({
 
   return (
     <div className="overflow-x-auto rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
-      <table className="w-full min-w-[820px] border-collapse">
+      <table className="w-full border-collapse xl:min-w-[820px]">
         <ReceiptHead />
         <tbody>
           {groupedLines(receipt.lines).map((item) =>
@@ -160,7 +162,7 @@ function useDeltaDecision(onDone: () => void) {
 function JobGroupRow({ jobRef, visits }: { jobRef: string; visits: number }) {
   return (
     <tr className="bg-neutral-50">
-      <td className={`${TD} font-mono text-2xs font-semibold text-neutral-500`} colSpan={RECEIPT_COLUMNS}>
+      <td className={`${TD} tabular-nums text-xs font-semibold text-neutral-600`} colSpan={RECEIPT_COLUMNS}>
         {jobRef} · {visits} visits
       </td>
     </tr>
@@ -172,14 +174,14 @@ function ReceiptHead() {
     <thead>
       <tr className="bg-[var(--color-cream)]/80 text-left">
         <th className={TH}>Line</th>
-        <th className={TH}>Type</th>
+        <th className={TH}><span className="sr-only xl:not-sr-only">Type</span></th>
         <th className={TH}>Vehicle</th>
         <th className={`${TH} text-center`}>Start</th>
         <th className={`${TH} text-center`}>OT</th>
         <th className={`${TH} text-center`}>No. of Detail</th>
-        <th className={`${TH} text-right`}>Major Claim $</th>
+        <th className={`${TH} text-right`}>Major claim $</th>
         <th className={`${TH} text-right`}>Detail × $2</th>
-        <th className={`${TH} text-right`}>Trip Allow. $</th>
+        <th className={`${TH} text-right`}>Trip allow. $</th>
         <th className={`${TH} text-right`}>Amount $</th>
         <th className={`${TH} w-16`} aria-label="Actions" />
       </tr>
@@ -228,7 +230,7 @@ const FOOT = `${TD} font-semibold text-ink`;
 
 function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
   const { totals } = receipt;
-  const jobsNote = `${totals.jobs} job${totals.jobs === 1 ? '' : 's'} · ${totals.detailingJobs} detailing · ${totals.recoveryJobs} recovery`;
+  const jobsNote = `${fmtCount(totals.jobs, 'job')} · ${totals.detailingJobs} detailing · ${totals.recoveryJobs} recovery`;
   return (
     <>
       <tr className="bg-[var(--color-cream)]/60">
@@ -247,9 +249,9 @@ function ReceiptFooter({ receipt }: { receipt: DayReceipt }) {
         </tr>
       )}
       <tr className="bg-[var(--color-cream)] text-ink">
-        <td className="border-t-2 border-ink px-2 py-1.5 text-sm font-extrabold" colSpan={RECEIPT_COLUMNS - 2}>Net for the day</td>
-        <td className="border-t-2 border-ink px-2 py-1.5 text-right text-sm font-extrabold tabular-nums">{fmtMoney(totals.net)}</td>
-        <td className="border-t-2 border-ink" />
+        <td className="border-t border-neutral-300 px-2 py-1.5 text-sm font-extrabold" colSpan={RECEIPT_COLUMNS - 2}>Net for the day</td>
+        <td className="border-t border-neutral-300 px-2 py-1.5 text-right text-sm font-extrabold tabular-nums">{fmtMoney(totals.net)}</td>
+        <td className="border-t border-neutral-300" />
       </tr>
     </>
   );

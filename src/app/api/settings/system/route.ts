@@ -1,21 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole, AuthError } from '@/lib/auth';
+import { poolInfo } from './poolInfo';
 
 /**
  * Non-sensitive runtime/database facts for Settings → System Info.
  *
- * super_admin only. Returns server/user/database/encrypt for each pool.
- * Passwords are NEVER returned.
+ * super_admin only. Returns only database name + encrypt flag per pool —
+ * never the DB host/IP, the DB username, or any password.
  */
-function poolInfo(prefix: 'DB' | 'PLATFORM') {
-  return {
-    server: process.env[`${prefix}_SERVER`] || null,
-    database: process.env[`${prefix}_DATABASE`] || process.env[`${prefix}_NAME`] || null,
-    user: process.env[`${prefix}_USER`] || null,
-    encrypt: !/^(0|false|no|off)$/i.test(process.env[`${prefix}_ENCRYPT`] ?? 'true'),
-  };
-}
-
 export async function GET(request: NextRequest) {
   try {
     await requireRole(request, ['super_admin']);

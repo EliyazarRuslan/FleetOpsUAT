@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNNER_STATUS_LABEL, type RunnerStatus } from '@/lib/runnerHelpers';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { fmtDateTime } from '@/lib/format/date';
 
 interface TimelineEvent {
   // API contract from /api/runner/tokens returns snake→camel mapped rows.
@@ -91,7 +93,7 @@ export default function RunnerTimeline({ jobId }: Props) {
         <TokenRow key={t.token} token={t} active />
       ))}
       {active.length === 0 && inactive.length > 0 && (
-        <p className="px-3 py-2 text-2xs italic text-neutral-400">No live CCR/SRT link — all previous links expired or were revoked.</p>
+        <p className="px-3 py-2 text-xs italic text-neutral-400">No live CCR/SRT link — all previous links expired or were revoked.</p>
       )}
       {inactive.length > 0 && <InactiveGroup tokens={inactive} />}
     </div>
@@ -107,7 +109,7 @@ function InactiveGroup({ tokens }: { tokens: RunnerToken[] }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex w-full items-center gap-2 px-3 py-1.5 text-left text-2xs font-semibold text-neutral-400 hover:bg-neutral-50 hover:text-neutral-600"
+        className="interactive flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs font-semibold text-neutral-400 hover:bg-neutral-50 hover:text-neutral-600"
       >
         <svg aria-hidden className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -122,8 +124,8 @@ function InactiveGroup({ tokens }: { tokens: RunnerToken[] }) {
 function EmptyState() {
   return (
     <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-center">
-      <p className="font-display text-sm font-semibold text-neutral-500">No CCR/SRT links sent yet</p>
-      <p className="mt-1 text-2xs text-neutral-400">
+      <p className="text-sm font-semibold text-neutral-500">No CCR/SRT links sent yet</p>
+      <p className="mt-1 text-xs text-neutral-400">
         Press Assign to CCR beside a workshop entry to hand this job to a runner.
       </p>
     </div>
@@ -168,16 +170,16 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
       >
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotTone(status, active)}`} />
         <span className="min-w-0 flex-1 truncate">
-          <span className="text-sm font-semibold tracking-tight text-ink">
+          <span className="text-sm font-semibold text-ink">
             {token.runnerName || 'Unnamed runner'}
           </span>
           {token.runnerPhone && (
-            <span className="ml-1.5 font-mono text-2xs text-neutral-400">{token.runnerPhone}</span>
+            <span className="ml-1.5 tabular-nums text-xs text-neutral-400">{token.runnerPhone}</span>
           )}
-          <span className="ml-2 hidden text-2xs text-neutral-500 sm:inline">{summary}</span>
+          <span className="ml-2 hidden text-xs text-neutral-500 sm:inline">{summary}</span>
         </span>
         {token.revokedAt && (
-          <span className="shrink-0 rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-label text-[var(--status-danger-fg)]">
+          <span className="shrink-0 rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)]">
             Revoked
           </span>
         )}
@@ -196,7 +198,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
 
       {open && (
         <section id={bodyId} className="border-t border-neutral-100 bg-neutral-50/40">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-2xs text-neutral-500">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs text-neutral-500">
             <MetaPill label="Created">{formatRelative(token.createdAt)}</MetaPill>
             {token.expiresAt && (
               <MetaPill label={isExpired(token.expiresAt) ? 'Expired' : 'Expires'}>
@@ -213,7 +215,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
               ))}
             </ol>
           ) : (
-            <div className="border-t border-neutral-100 p-3 text-2xs italic text-neutral-400">
+            <div className="border-t border-neutral-100 p-3 text-xs italic text-neutral-400">
               Awaiting runner check-in…
             </div>
           )}
@@ -241,47 +243,21 @@ function dotTone(status: RunnerStatus | null, active: boolean): string {
 function MetaPill({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <span className="inline-flex items-baseline gap-1">
-      <span className="font-semibold uppercase tracking-label text-neutral-400">{label}</span>
-      <span className="font-mono text-neutral-600">{children}</span>
+      <span className="font-semibold text-neutral-400">{label}</span>
+      <span className="tabular-nums text-neutral-600">{children}</span>
     </span>
   );
 }
 
 function StatusPill({ status, active }: { status: RunnerStatus | null; active: boolean }) {
   if (!active) {
-    return (
-      <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-neutral-600">
-        Inactive
-      </span>
-    );
+    return <StatusBadge tone="neutral" size="sm">Inactive</StatusBadge>;
   }
   if (!status) {
-    return (
-      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-neutral-500">
-        Pending
-      </span>
-    );
+    return <StatusBadge status="PENDING" size="sm" />;
   }
-  const tone = RUNNER_STATUS_TONE[status];
-  return (
-    <span
-      className={`rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${tone}`}
-    >
-      {RUNNER_STATUS_LABEL[status]}
-    </span>
-  );
+  return <StatusBadge status={status} size="sm" />;
 }
-
-// Named RUNNER_STATUS_TONE (not STATUS_TONE) so it cannot shadow the central
-// command-center STATUS_TONE map with conflicting values.
-const RUNNER_STATUS_TONE: Record<RunnerStatus, string> = {
-  TO_START: 'bg-neutral-100 text-neutral-700',
-  EN_ROUTE: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-  IN_PROGRESS: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-  PICKED_UP: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-  DELIVERED: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
-  ISSUE: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
-};
 
 function TimelineRow({ event }: { event: TimelineEvent }) {
   const label = eventLabel(event);
@@ -295,7 +271,7 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
         <span className="font-semibold text-ink">{label}</span>
         {event.remarks && <span className="text-neutral-500">· {event.remarks}</span>}
       </div>
-      <p className="font-mono text-3xs uppercase tracking-label text-neutral-400">
+      <p className="tabular-nums text-xs text-neutral-400">
         {formatRelative(event.createdAt)} · {formatAbsolute(event.createdAt)}
       </p>
     </li>
@@ -343,16 +319,7 @@ function isExpired(iso: string | null | undefined): boolean {
 }
 
 function formatAbsolute(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('en-SG', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Singapore',
-  });
+  return fmtDateTime(iso);
 }
 
 // Hoisted at module scope so the formatter is constructed once.

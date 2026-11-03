@@ -1,6 +1,7 @@
 // Constants extracted from the command-center page.
 
 import { SEMANTIC_TONE_CLASSES } from '@/components/ui/statusTones';
+import { statusTone } from '@/lib/status/statusTone';
 
 /** Every lane a job can sit in. Lanes without `maxSlots` are untimed and
  *  uncapped — they never appear in SLOT_LIMITS, so the board guard, the
@@ -51,43 +52,9 @@ export const STATUS_OPTIONS = [
   { value: 'FAILED', label: 'Failed' },
 ];
 
-export const STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Pending',
-  IN_PROGRESS: 'In Progress',
-  WORKSHOP: 'Workshop',
-  SAFEKEEPING: 'Safekeeping',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
-  FAILED: 'Failed',
-};
-
-type StatusTone = 'neutral' | 'warning' | 'success' | 'danger' | 'info';
-
-/** Map legacy command-center status keys to semantic StatusBadge tones. */
-export const STATUS_TONE: Record<string, StatusTone> = {
-  PENDING: 'neutral',
-  IN_PROGRESS: 'warning',
-  WORKSHOP: 'info',
-  // Vehicle held at GBCR between legs — still an open job, like Workshop.
-  SAFEKEEPING: 'info',
-  COMPLETED: 'success',
-  CANCELLED: 'danger',
-  FAILED: 'danger',
-};
-
-
-/**
- * Status as a header badge: the same tone the status select is tinted with
- * (STATUS_TONE), and a readable label — "READY_RETURN" → "Ready return".
- */
-export function jobStatusDisplay(status: string): { label: string; tone: StatusTone } {
-  const label = STATUS_LABEL[status] ?? status.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
-  return { label, tone: STATUS_TONE[status] ?? 'neutral' };
-}
-
-/** Tint classes for a status control, resolved through STATUS_TONE. */
+/** Tint classes for a status control, from the shared status → tone map. */
 export function statusTintClass(status: string): string {
-  return SEMANTIC_TONE_CLASSES[STATUS_TONE[status] ?? 'neutral'];
+  return SEMANTIC_TONE_CLASSES[statusTone(status)];
 }
 
 export const TASK_ROW: Record<string, string> = {

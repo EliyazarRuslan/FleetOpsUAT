@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getReadPool } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
 import { logActionAudit } from '@/server/audit';
+import { withoutServiceAccounts } from '@/server/people/serviceAccounts';
 import { getWeekLead, setWeekLead, weekStartSg, SQL_HAS_SRT_ROLE } from '@/server/recoveries/srtWeekLead';
 
 /**
@@ -44,7 +45,8 @@ async function loadRoster(): Promise<RosterRow[]> {
       AND ${SQL_HAS_SRT_ROLE}
     ORDER BY name ASC
   `);
-  return result.recordset;
+  // Service / test logins never appear in a people picker.
+  return withoutServiceAccounts(result.recordset, (r) => ({ email: r.email, name: r.name }));
 }
 
 export async function GET(request: NextRequest) {

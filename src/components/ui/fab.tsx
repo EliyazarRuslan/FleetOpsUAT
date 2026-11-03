@@ -13,7 +13,7 @@ export default function FAB({ onClick, label, icon }: FABProps) {
     <button
       type="button"
       onClick={onClick}
-      className="md:hidden fixed z-30 right-4 bg-inverse text-on-inverse rounded-xl shadow-lg shadow-black/20 px-5 py-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider active:scale-95 transition-transform csp-static-ddcdfd8b6171"
+      className="md:hidden fixed z-30 right-4 bg-inverse text-on-inverse rounded-xl shadow-lg shadow-black/20 px-5 py-3 flex items-center gap-2 text-sm font-semibold active:scale-95 transition-transform csp-static-ddcdfd8b6171"
 
     >
       {icon || (

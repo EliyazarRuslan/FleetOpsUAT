@@ -84,6 +84,13 @@ describe('PUT /api/breakdown-roster/days', () => {
     expect(m.upsertDays).not.toHaveBeenCalled();
   });
 
+  it('400 when one person holds two slots on the same day', async () => {
+    const res = await PUT(putReq({ days: [{ ...DAY, standby3: 'mu-yong' }] }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Yong is in two slots on 2026-09-02. One person can hold only one slot a day.');
+    expect(m.upsertDays).not.toHaveBeenCalled();
+  });
+
   it('200 upserts as the caller and audits the edit', async () => {
     const res = await PUT(putReq({ days: [DAY] }));
     expect(res.status).toBe(200);

@@ -10,6 +10,8 @@ interface WideTableScrollerProps {
   /** What the bar pans, for screen readers (e.g. the slot label). */
   label: string;
   children: ReactNode;
+  /** Keep bounded boards in normal flow so the bar cannot cover lane cards. */
+  sticky?: boolean;
 }
 
 /**
@@ -25,6 +27,7 @@ export default function WideTableScroller({
   className,
   label,
   children,
+  sticky = true,
 }: WideTableScrollerProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const proxyRef = useRef<HTMLDivElement>(null);
@@ -87,7 +90,7 @@ export default function WideTableScroller({
         role="group"
         tabIndex={0}
         aria-label={`Scroll ${label} sideways`}
-        className="sticky bottom-0 z-10 overflow-x-auto overflow-y-hidden rounded-b-[inherit] border-t border-[var(--color-warm-border)] bg-[var(--color-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40"
+        className={`${sticky ? 'sticky bottom-0' : 'relative'} z-10 overflow-x-auto overflow-y-hidden rounded-b-[inherit] border-t border-[var(--color-warm-border)] bg-[var(--color-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/40`}
       >
         <div ref={spacerRef} className="h-2.5" />
       </div>

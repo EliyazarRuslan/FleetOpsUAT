@@ -17,6 +17,7 @@
 import sql from 'mssql';
 import { getMaxPool } from '@/lib/maxdb';
 import { getPool } from '@/lib/db';
+import { cleanCellText } from '@/lib/spreadsheetErrors';
 
 import { TENANT } from '@/lib/tenant';
 const SOURCE_KEY = 'fleet-listing-maximo';
@@ -127,12 +128,8 @@ export interface FleetListingImportResult {
   skipReason?: string;
 }
 
-function s(v: unknown): string | null {
-  if (v === null || v === undefined) return null;
-  const str = String(v).trim();
-  if (str === '' || str.toUpperCase() === 'NULL') return null;
-  return str;
-}
+/** Trimmed text; blank, "NULL" and spreadsheet error literals ("#N/A") → null. */
+const s = cleanCellText;
 
 function toIsoDate(v: unknown): string | null {
   if (v === null || v === undefined) return null;

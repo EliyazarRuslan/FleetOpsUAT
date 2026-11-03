@@ -4,8 +4,11 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
+import StatStrip from '@/components/ui/stat/StatStrip';
+import Tabs from '@/components/ui/tabs';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { toast } from '@/components/ui/Toast';
 import AssignSalesModal from './_components/AssignSalesModal';
@@ -35,6 +38,8 @@ interface MeResponse {
     branch_id: number | null;
   };
 }
+
+const TAB_ORDER: OpenRentalTab[] = ['unassigned', 'awaiting', 'accepted'];
 
 const ELEVATED_ROLES = new Set(['super_admin', 'branch_manager']);
 
@@ -157,14 +162,13 @@ export default function OpenRentalsPage() {
       : buckets.accepted;
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <Page>
       <PageHeader
-        eyebrow="Sales"
         title="Open Rentals"
         description="Vehicles assigned for open rental customer pickup"
         actions={<>
           {<ExportButton
-              items={[{ type: 'open-rentals', label: 'Open Rentals' }]}
+              items={[{ type: 'open-rentals', label: 'Open rentals' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />}
@@ -172,40 +176,21 @@ export default function OpenRentalsPage() {
         </>}
       />
 
-      <div className="signature-stats grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <SummaryTile label="Unassigned" value={totals.unassigned} tone="warning" />
-        <SummaryTile label="Awaiting Acceptance" value={totals.awaiting} tone="info" />
-        <SummaryTile label="Accepted" value={totals.accepted} tone="success" />
-      </div>
+      <StatStrip
+        hideWhenAllZero={false}
+        items={[
+          { label: 'Unassigned', value: totals.unassigned, tone: 'warning' },
+          { label: 'Awaiting acceptance', value: totals.awaiting, tone: 'info' },
+          { label: 'Accepted', value: totals.accepted, tone: 'success' },
+        ]}
+      />
 
-      <div className="flex flex-wrap gap-1 border-b border-neutral-200">
-        {(['unassigned', 'awaiting', 'accepted'] as OpenRentalTab[]).map((tab) => {
-          const active = activeTab === tab;
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveTab(tab)}
-              className={
-                'px-4 py-2 text-sm font-medium border-b-2 transition-colors ' +
-                (active
-                  ? 'border-ink text-ink'
-                  : 'border-transparent text-neutral-500 hover:text-ink')
-              }
-            >
-              {TAB_LABELS[tab]}
-              <span
-                className={
-                  'ml-2 inline-flex items-center justify-center min-w-[1.5rem] rounded-full px-1.5 text-xs ' +
-                  (active ? 'bg-inverse text-on-inverse' : 'bg-neutral-100 text-neutral-600')
-                }
-              >
-                {totals[tab]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        items={TAB_ORDER.map((tab) => ({ id: tab, label: TAB_LABELS[tab], count: totals[tab] }))}
+        value={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Open rental queues"
+      />
 
       {jobsIsError && (
         <ErrorInlineAlert
@@ -271,20 +256,6 @@ export default function OpenRentalsPage() {
         canEdit={canEdit}
         canConfirm={canDo('check-out')}
       />
-    </div>
-  );
-}
-
-function SummaryTile({ label, value, tone }: { label: string; value: number; tone: 'success' | 'info' | 'warning' }) {
-  const colorClass = tone === 'success'
-    ? 'text-[var(--status-success-fg)]'
-    : tone === 'warning'
-      ? 'text-[var(--status-warning-fg)]'
-      : 'text-[var(--status-info-fg)]';
-  return (
-    <div className="card signature-stat p-4 text-center" data-tone={tone}>
-      <p className={`signature-value text-2xl font-semibold ${value > 0 ? colorClass : 'text-neutral-400'}`}>{value}</p>
-      <p className="signature-label text-xs font-semibold uppercase text-neutral-400">{label}</p>
-    </div>
+    </Page>
   );
 }

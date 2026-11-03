@@ -21,10 +21,10 @@ export interface DashTabDef {
 }
 
 export const DASH_TABS: readonly DashTabDef[] = [
-  { key: 'jobs', label: 'Daily Jobs', module: TAB_MODULES.jobs, description: 'Jobs created, completed and cancelled per day' },
-  { key: 'cce', label: 'CCE Productivity', module: TAB_MODULES.cce, description: 'Jobs raised per customer care executive' },
+  { key: 'jobs', label: 'Daily jobs', module: TAB_MODULES.jobs, description: 'Jobs created, completed and cancelled per day' },
+  { key: 'cce', label: 'CCE productivity', module: TAB_MODULES.cce, description: 'Jobs raised per customer care executive' },
   { key: 'incentives', label: 'Incentives', module: TAB_MODULES.incentives, description: 'Monthly incentive payout per CCR / SRT' },
-  { key: 'crew', label: 'Crew Performance', module: TAB_MODULES.crew, description: 'Assigned versus completed jobs per crew member' },
+  { key: 'crew', label: 'Crew performance', module: TAB_MODULES.crew, description: 'Assigned versus completed jobs per crew member' },
 ];
 
 export const GRAIN_OPTIONS: readonly { key: Grain; label: string }[] = [
@@ -106,4 +106,9 @@ export function readDashState(get: (key: string) => string | null, fallbackMonth
     to: monthToDate ? today : to,
     tv: get('tv') === '1',
   };
+}
+
+/** Where TV mode's cycle opens: the tab being viewed, else the first granted one. */
+export function tvStartIndex(tabs: readonly { key: DashTab }[], current: DashTab): number {
+  return Math.max(0, tabs.findIndex((tab) => tab.key === current));
 }

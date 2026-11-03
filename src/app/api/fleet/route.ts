@@ -11,6 +11,7 @@ import { requireModuleCreate } from '@/server/accessControl';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { loadCceNormalizer, loadSalesmanNormalizer } from '@/server/imports/nameNormalization';
 import { FLEET_LISTING_SORTABLE } from '@/lib/fleetListingSort';
+import { buildListingFilter } from './listingFilters';
 
 const WS_ACTIVE_STATUSES = ['COMPLETED', 'CANCELLED'];
 
@@ -77,12 +78,6 @@ export async function GET(request: NextRequest) {
     }
 
     const url = new URL(request.url);
-    const search = url.searchParams.get('q')?.trim() ?? '';
-    const vehicleType = url.searchParams.get('type') ?? '';
-    const cce = url.searchParams.get('cce') ?? '';
-    const customer = url.searchParams.get('customer')?.trim() ?? '';
-    const excludeCustomer = url.searchParams.get('excludeCustomer')?.trim() ?? '';
-    const overdueFilter = url.searchParams.get('overdue') ?? '';
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1'));
     const limit = Math.min(200, Math.max(10, parseInt(url.searchParams.get('limit') ?? '100')));
     const offset = (page - 1) * limit;
@@ -98,40 +93,13 @@ export async function GET(request: NextRequest) {
 
     const pool = await getReadPool();
 
-    // Build filter conditions with fixed parameter names
-    // Both data and count queries share the same names
-    const conditions: string[] = [];
-    interface FilterParam {
-      name: string;
-      type: typeof sql.VarChar;
-      size: number;
-      value: string;
-    }
-    const filterParams: FilterParam[] = [];
-
-    if (search) {
-      filterParams.push({ name: 'pSearch', type: sql.VarChar, size: 100, value: `%${search}%` });
-      conditions.push(`(vehicle_no LIKE @pSearch OR model LIKE @pSearch OR customer_name LIKE @pSearch OR cce_customer LIKE @pSearch)`);
-    }
-    if (vehicleType) {
-      filterParams.push({ name: 'pVtype', type: sql.VarChar, size: 50, value: vehicleType });
-      conditions.push(`vehicle_type = @pVtype`);
-    }
-    if (cce) {
-      filterParams.push({ name: 'pCce', type: sql.VarChar, size: 100, value: `%${cce}%` });
-      conditions.push(`cce_customer LIKE @pCce`);
-    }
-    if (customer) {
-      filterParams.push({ name: 'pCustomer', type: sql.VarChar, size: 200, value: customer });
-      conditions.push(`customer_name = @pCustomer`);
-    }
-    if (excludeCustomer) {
-      filterParams.push({ name: 'pExclCustomer', type: sql.VarChar, size: 200, value: excludeCustomer });
-      conditions.push(`(customer_name IS NULL OR customer_name <> @pExclCustomer)`);
-    }
-    if (overdueFilter === 'servicing') {
-      conditions.push(`servicing_overdue IN ('3.Servicing Due', '4.Overdue')`);
-    }
+    // Filters (see ./listingFilters): every user value is a bound parameter.
+    // A `type` label matches all its raw spellings, so the distinct list is
+    // read first only when that filter is on.
+    const distinctTypes = url.searchParams.get('type')
+      ? (await pool.request().query('SELECT DISTINCT vehicle_type FROM fc_fleet_listing')).recordset.map((r: { vehicle_type: string | null }) => r.vehicle_type)
+      : [];
+    const { conditions, params: filterParams } = buildListingFilter(url.searchParams, distinctTypes);
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
@@ -139,8 +107,8 @@ export async function GET(request: NextRequest) {
     const req = pool.request();
     const countReq = pool.request();
     for (const fp of filterParams) {
-      req.input(fp.name, fp.type(fp.size), fp.value);
-      countReq.input(fp.name, fp.type(fp.size), fp.value);
+      req.input(fp.name, sql.VarChar(fp.size), fp.value);
+      countReq.input(fp.name, sql.VarChar(fp.size), fp.value);
     }
 
     const [dataResult, countResult] = await Promise.all([

@@ -182,6 +182,13 @@ describe('describeQueuedItem', () => {
     expect(d.target).toBe('job J9');
   });
 
+  it('labels a queued Depart by its job', () => {
+    const d = describeQueuedItem({
+      ...base, id: 'J9:depart:1', kind: 'job-depart', url: '/api/mobile/assignments/J9/depart', body: { tappedAt: 'x' },
+    } as QueuedItem);
+    expect(d).toEqual({ label: 'Depart', target: 'job J9' });
+  });
+
   it('labels a queued start by its job', () => {
     const d = describeQueuedItem({
       ...base,

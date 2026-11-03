@@ -2,6 +2,8 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
+import { PlateCell, RowActions } from '@/components/ui/table';
+import { fmtDateTime } from '@/lib/format/date';
 import type { Intake } from './types';
 
 interface IntakeRowProps {
@@ -10,18 +12,6 @@ interface IntakeRowProps {
   onClassify: () => void;
   onRoute: () => void;
   onCloseIntake: () => void;
-}
-
-function formatReceived(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-SG', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Singapore',
-  });
 }
 
 function outcomeLabel(intake: Intake): string | null {
@@ -49,13 +39,28 @@ function Actions({ intake, busy, onClassify, onRoute, onCloseIntake }: IntakeRow
   );
 }
 
+/** Table row: classify (or route, once classified) stays visible; the rest sit behind "⋮". */
+function IntakeRowActions({ intake, busy, onClassify, onRoute, onCloseIntake }: IntakeRowProps) {
+  if (intake.status !== 'OPEN') return null;
+  const classify = { label: intake.classification ? 'Reclassify' : 'Classify', onClick: onClassify, disabled: busy };
+  const close = { label: 'Close intake', onClick: onCloseIntake, disabled: busy, separated: true };
+  const route = { label: 'Route', onClick: onRoute, disabled: busy };
+  return (
+    <RowActions
+      ariaLabel={`Actions for intake from ${intake.customer_name ?? 'unknown customer'}`}
+      primary={intake.classification ? route : classify}
+      items={intake.classification ? [classify, close] : [close]}
+    />
+  );
+}
+
 export function IntakeRow(props: IntakeRowProps) {
   const { intake } = props;
   const outcome = outcomeLabel(intake);
   return (
     <tr className="border-b border-neutral-50 last:border-0 hover:bg-neutral-50/60">
-      <td className="px-4 py-3 whitespace-nowrap text-neutral-600">
-        {formatReceived(intake.received_at)}
+      <td className="px-4 py-3 whitespace-nowrap tabular-nums text-neutral-600">
+        {fmtDateTime(intake.received_at, '—')}
       </td>
       <td className="px-4 py-3">{intake.channel ? <StatusBadge status={intake.channel} /> : '—'}</td>
       <td className="px-4 py-3">
@@ -64,7 +69,7 @@ export function IntakeRow(props: IntakeRowProps) {
           {[intake.customer_code, intake.customer_phone].filter(Boolean).join(' · ') || ''}
         </div>
       </td>
-      <td className="px-4 py-3 whitespace-nowrap">{intake.vehicle_number ?? '—'}</td>
+      <td className="px-4 py-3"><PlateCell plate={intake.vehicle_number} /></td>
       <td className="px-4 py-3">
         {intake.classification ? (
           <div className="space-y-1">
@@ -87,7 +92,7 @@ export function IntakeRow(props: IntakeRowProps) {
         <p className="text-xs text-neutral-500 line-clamp-2">{intake.summary ?? ''}</p>
       </td>
       <td className="px-4 py-3">
-        <Actions {...props} />
+        <IntakeRowActions {...props} />
       </td>
     </tr>
   );
@@ -102,7 +107,7 @@ export function IntakeCard(props: IntakeRowProps) {
         <div>
           <p className="font-medium text-ink">{intake.customer_name ?? 'Unknown customer'}</p>
           <p className="text-xs text-neutral-400">
-            {formatReceived(intake.received_at)}
+            {fmtDateTime(intake.received_at, '—')}
             {intake.vehicle_number ? ` · ${intake.vehicle_number}` : ''}
           </p>
         </div>

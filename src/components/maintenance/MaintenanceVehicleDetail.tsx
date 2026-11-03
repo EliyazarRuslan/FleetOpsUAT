@@ -135,7 +135,7 @@ export default function MaintenanceVehicleDetail({
             ))}
           </div>
           <section className="card p-5">
-            <h2 className="mb-4 text-lg font-semibold">Maintenance history</h2>
+            <h2 className="section-title mb-4">Maintenance history</h2>
             {vehicle.history.length === 0 ? (
               <p className="text-sm text-neutral-500">
                 No completions recorded in this maintenance module yet. Existing

@@ -3,6 +3,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { todaySg, addDaysIso } from '@/lib/sgTime';
 import type { DetailingResponse, WaitlistJob } from './types';
+import { liveBreakdownCases } from './boardCounts';
+
+/** The fields the planner reads off GET /api/breakdowns rows. */
+export interface OpenBreakdownCase {
+  id: string;
+  status?: string | null;
+  summary?: string | null;
+  urgency?: string | null;
+  severity?: string;
+  assignedCce?: string | null;
+  sourceDetailingJobId?: string | null;
+  vehicle?: { vehicleNumber?: string | null; cceOwner?: string | null } | null;
+}
 
 /**
  * Date-independent companions of the board: the Wait List, the open breakdown
@@ -22,7 +35,7 @@ export function useBoardSideData() {
   });
 
   // Open breakdown count — surfaced in KPI strip.
-  const { data: breakdownsData } = useQuery<{ success: boolean; data: unknown[] }>({
+  const { data: breakdownsData } = useQuery<{ success: boolean; data: OpenBreakdownCase[] }>({
     queryKey: ['breakdowns-open'],
     queryFn: async () => {
       const res = await fetch('/api/breakdowns?status=OPEN');
@@ -47,7 +60,8 @@ export function useBoardSideData() {
 
   return {
     waitlist: waitlistData?.data ?? [],
-    breakdowns: breakdownsData?.data ?? [],
+    // Every case not closed itself — its planner job's status never hides it.
+    breakdowns: liveBreakdownCases(breakdownsData?.data ?? []),
     tomorrowIso,
     tomorrowBoard: tomorrowDetail?.data,
   };

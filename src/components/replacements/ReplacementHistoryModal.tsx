@@ -1,13 +1,16 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
 import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
-import { formatDate } from '@/lib/utils';
+import { fmtDateTime } from '@/lib/format/date';
+import { statusDisplay } from '@/components/vehicle-availability/statusVocabulary';
 import { parseReplacementReason } from '@/lib/replacementReasons';
+import { useDebounced } from '@/hooks/useDebounced';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
 
 interface ReplacementEvent {
   poolId: string;
@@ -47,21 +50,6 @@ interface Props {
   initialQuery?: string;
 }
 
-function useDebounced(value: string, delay = 350): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const h = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(h);
-  }, [value, delay]);
-  return debounced;
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return `${formatDate(iso)} · ${d.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}`;
-}
 
 function durationDays(startIso: string | null, endIso: string | null): string {
   if (!startIso) return '';
@@ -73,13 +61,15 @@ function durationDays(startIso: string | null, endIso: string | null): string {
 }
 
 function ChainCard({ chain }: { chain: ReplacementChain }) {
+  // assigned_by is stored as an email / CCE code — show the person's name.
+  const people = usePeopleDirectory();
   const total = chain.replacements.length;
   return (
     <div className="rounded-xl border border-neutral-200 bg-surface-raised overflow-hidden">
       {/* Source header */}
       <div className="bg-neutral-50 border-b border-neutral-200 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="label-section text-neutral-400">Original Vehicle</span>
+          <span className="label-section text-neutral-400">Original vehicle</span>
           <span className="font-bold text-sm text-ink">{chain.sourceVehicle}</span>
           {chain.sourceMakeModel && (
             <span className="text-xs text-neutral-500 truncate">· {chain.sourceMakeModel}</span>
@@ -101,7 +91,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
           // Rows predating the reason vocabulary render '—' rather than blank.
           const reason = parseReplacementReason(ev.reason);
           return (
-          <li key={`${ev.poolId}-${ev.assignedAt ?? idx}`} className="px-4 py-3 relative">
+          <li key={ev.poolId} className="px-4 py-3 relative">
             <div className="flex items-start gap-3">
               {/* Step dot */}
               <div className="flex flex-col items-center shrink-0 pt-1">
@@ -125,13 +115,13 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <span className="text-xs text-neutral-500 truncate">· {ev.makeModel}</span>
                   )}
                   {ev.isActive && (
-                    <span className="inline-block rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] px-2 py-0.5 text-2xs font-semibold">
+                    <span className="inline-block rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] px-2 py-0.5 text-xs font-semibold">
                       Active
                     </span>
                   )}
                   {ev.isLegacy && (
                     <span
-                      className="inline-block rounded-full bg-neutral-100 text-neutral-600 px-2 py-0.5 text-2xs font-semibold"
+                      className="inline-block rounded-full bg-neutral-100 text-neutral-600 px-2 py-0.5 text-xs font-semibold"
                       title="Pre-audit record — timestamp derived from Date Out"
                     >
                       Legacy
@@ -149,7 +139,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                 <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div className="flex gap-1.5 min-w-0">
                     <dt className="text-neutral-400 shrink-0">Assigned:</dt>
-                    <dd className="text-neutral-700 truncate">{formatDateTime(ev.assignedAt)}</dd>
+                    <dd className="text-neutral-700 truncate">{fmtDateTime(ev.assignedAt, '—')}</dd>
                   </div>
                   <div className="flex gap-1.5 min-w-0">
                     <dt className="text-neutral-400 shrink-0">
@@ -158,21 +148,21 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <dd className="text-neutral-700 truncate">
                       {ev.isActive
                         ? durationDays(ev.assignedAt, null)
-                        : formatDateTime(ev.releasedAt)}
+                        : fmtDateTime(ev.releasedAt, '—')}
                       {!ev.isActive && ev.assignedAt && ev.releasedAt && (
                         <span className="text-neutral-400 ml-1">
                           ({durationDays(ev.assignedAt, ev.releasedAt)})
                         </span>
                       )}
                       {!ev.isActive && ev.releasedStatus && (
-                        <span className="text-neutral-400 ml-1">→ {ev.releasedStatus}</span>
+                        <span className="text-neutral-400 ml-1">→ {statusDisplay(ev.releasedStatus)}</span>
                       )}
                     </dd>
                   </div>
                   <div className="flex gap-1.5 min-w-0">
                     <dt className="text-neutral-400 shrink-0">By:</dt>
                     <dd className="text-neutral-700 truncate">
-                      {ev.assignedBy ?? (
+                      {ev.assignedBy ? people.name(ev.assignedBy) : (
                         <span
                           className="text-neutral-400 italic"
                           title="Recorded before the audit trail — no user captured"
@@ -197,7 +187,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                   {ev.poolStatus && (
                     <div className="flex gap-1.5 min-w-0">
                       <dt className="text-neutral-400 shrink-0">Status:</dt>
-                      <dd className="text-neutral-700 truncate">{ev.poolStatus}</dd>
+                      <dd className="text-neutral-700 truncate">{statusDisplay(ev.poolStatus)}</dd>
                     </div>
                   )}
                 </dl>
@@ -220,7 +210,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
     enabled: isOpen && debouncedQuery.trim().length >= 2,
     queryFn: async () => {
       const res = await fetch(
-        `/api/fleet/replacements/history?q=${encodeURIComponent(debouncedQuery.trim())}`,
+        `/api/fleet/replacements/history?q=${encodeURIComponent(debouncedQuery.trim())}&match=both`,
       );
       if (!res.ok) throw new Error('Failed to load history');
       return res.json();
@@ -232,26 +222,17 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
   const hasQuery = debouncedQuery.trim().length >= 2;
 
   return (
-    <Dialog
-      isOpen={isOpen}
+    <Modal
+      open={isOpen}
       onClose={onClose}
-      variant="modal"
       size="xl"
-      ariaLabel="Replacement History"
-      header={
-        <div>
-          <p className="label-section text-neutral-400">Replacement Pool</p>
-          <h2 className="text-lg font-semibold text-ink">Replacement History</h2>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            Track the full chain of replacement vehicles assigned to a customer
-          </p>
-        </div>
-      }
+      title="View replacement history"
+      description="The full chain of replacement vehicles assigned to a customer."
     >
-      <div className="px-6 py-4 space-y-4">
+      <div className="space-y-4">
         {/* Search */}
         <div>
-          <label htmlFor="replacement-history-search" className="label-section text-neutral-400">Search by customer or vehicle</label>
+          <label htmlFor="replacement-history-search" className="label-section text-neutral-400">Search by customer, original or replacement vehicle</label>
           <Input
             id="replacement-history-search"
             type="text"
@@ -261,7 +242,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
             className="mt-1"
           />
           <p className="text-xs text-neutral-400 mt-1.5">
-            Minimum 2 characters. Partial match on customer name or vehicle number.
+            Minimum 2 characters. Partial match on the customer name, the original vehicle or any replacement vehicle.
           </p>
         </div>
 
@@ -284,7 +265,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
         {!hasQuery ? (
           <EmptyState
             title="Search to view history"
-            description="Type a customer name or vehicle number to see the replacement chain."
+            description="Type a customer name, or an original or replacement vehicle number, to see the replacement chain."
           />
         ) : isLoading ? (
           <div className="flex items-center justify-center py-12">
@@ -299,7 +280,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
         ) : chains.length === 0 ? (
           <EmptyState
             title="No replacement history found"
-            description="This customer or vehicle has no recorded replacement assignments."
+            description="No original or replacement vehicle, or customer, matching this search has a recorded replacement."
           />
         ) : (
           <div className="space-y-4">
@@ -309,6 +290,6 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
           </div>
         )}
       </div>
-    </Dialog>
+    </Modal>
   );
 }

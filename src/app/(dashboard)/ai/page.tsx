@@ -1,113 +1,66 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
+import Tabs, { type TabItem } from '@/components/ui/tabs';
+import { useUrlEnum } from '@/hooks/useUrlState';
+import Loading from './loading';
 
-const AIChat = dynamic(() => import('@/components/ai/AIChat'), { ssr: false });
 const AIForecast = dynamic(() => import('@/components/ai/AIForecast'), { ssr: false });
 const AIMaintenance = dynamic(() => import('@/components/ai/AIMaintenance'), { ssr: false });
 const AIAnomalies = dynamic(() => import('@/components/ai/AIAnomalies'), { ssr: false });
 
-type TabId = 'anomalies' | 'forecast' | 'maintenance' | 'chat';
+// Chat lives in the docked assistant (components/assistant/AssistantPanel), not here.
+const TAB_IDS = ['anomalies', 'forecast', 'maintenance'] as const;
+type TabId = (typeof TAB_IDS)[number];
 
-interface TabDef {
-  id: TabId;
-  label: string;
-  subtitle: string;
-}
-
-const TABS: readonly TabDef[] = [
-  {
-    id: 'anomalies',
-    label: 'Anomalies',
-    subtitle: 'Unusual patterns in fleet operations flagged for review.',
-  },
-  {
-    id: 'forecast',
-    label: 'Demand Forecast',
-    subtitle: 'Projected booking demand for the weeks ahead.',
-  },
-  {
-    id: 'maintenance',
-    label: 'Maintenance',
-    subtitle: 'AI-prioritized service work and part needs.',
-  },
-  {
-    id: 'chat',
-    label: 'Chat',
-    subtitle: 'Ask the assistant about utilization, costs, and bookings.',
-  },
+const TABS: TabItem<TabId>[] = [
+  { id: 'anomalies', label: 'Anomalies' },
+  { id: 'forecast', label: 'Demand forecast' },
+  { id: 'maintenance', label: 'Maintenance' },
 ];
 
+const SUBTITLE: Record<TabId, string> = {
+  anomalies: 'Unusual patterns in fleet operations flagged for review.',
+  forecast: 'Projected work order and hire demand for the months ahead.',
+  maintenance: 'Vehicles ranked by service urgency.',
+};
+
+const PANEL: Record<TabId, React.ComponentType> = {
+  anomalies: AIAnomalies,
+  forecast: AIForecast,
+  maintenance: AIMaintenance,
+};
+
+/** AI Insights. The open tab lives in `?tab=` so a view can be shared. */
 export default function AIPage() {
-  const tabIdPrefix = useId();
-  const [activeTab, setActiveTab] = useState<TabId>('anomalies');
+  // useSearchParams (via useUrlEnum) needs a Suspense boundary when prerendered.
+  return (
+    <Suspense fallback={<Loading />}>
+      <AIInsights />
+    </Suspense>
+  );
+}
 
-  const active = TABS.find((t) => t.id === activeTab) ?? TABS[0];
-
-  const tabDomId = (id: TabId) => `${tabIdPrefix}-tab-${id}`;
-  const panelDomId = (id: TabId) => `${tabIdPrefix}-panel-${id}`;
+function AIInsights() {
+  const [activeTab, setActiveTab] = useUrlEnum<TabId>('tab', TAB_IDS, 'anomalies');
+  const Panel = PANEL[activeTab];
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 animate-fade-in gap-y-4 page-container-fluid">
-      <PageHeader
-        eyebrow="AI Insights"
-        title="Fleet Intelligence"
-        description="Anomaly detection, demand forecasting, and maintenance prioritization powered by your fleet data."
-      />
+    <Page>
+      <PageHeader title="AI Insights" description="Anomalies, demand forecast and maintenance priorities from your fleet data." />
 
-      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-neutral-200 bg-surface-raised p-3 sm:border-0 sm:bg-transparent sm:rounded-none sm:p-0">
-        <div className="relative min-w-0 shrink-0 -mx-3 sm:-mx-4 md:mx-0">
-          <div
-            role="tablist"
-            aria-label="AI Insights sections"
-            className="flex gap-1 border-b border-neutral-200 overflow-x-auto snap-x scrollbar-none px-3 pr-8 sm:px-4 md:px-0 md:pr-4"
-          >
-            {TABS.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  id={tabDomId(tab.id)}
-                  aria-selected={isActive}
-                  aria-controls={panelDomId(tab.id)}
-                  tabIndex={isActive ? 0 : -1}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`snap-start shrink-0 px-4 py-2.5 text-sm font-bold border-b-2 transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:ring-offset-1 ${
-                    isActive
-                      ? 'border-primary text-primary-accessible'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-700'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-surface-raised to-transparent md:hidden"
-          />
-        </div>
-
-        <p className="mt-2 text-xs text-neutral-500 sm:text-sm">{active.subtitle}</p>
-
-        <div
-          role="tabpanel"
-          id={panelDomId(active.id)}
-          aria-labelledby={tabDomId(active.id)}
-          tabIndex={0}
-          className="flex-1 min-h-0 mt-4 sm:mt-6 flex flex-col focus-visible:outline-none"
-        >
-          {active.id === 'anomalies' && <AIAnomalies />}
-          {active.id === 'forecast' && <AIForecast />}
-          {active.id === 'maintenance' && <AIMaintenance />}
-          {active.id === 'chat' && <AIChat />}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Tabs items={TABS} value={activeTab} onChange={setActiveTab} ariaLabel="AI Insights sections" />
+        <p className="text-sm text-neutral-500">Chat moved to the assistant button (bottom right).</p>
       </div>
-    </div>
+
+      <section aria-label={TABS.find((t) => t.id === activeTab)?.label} className="space-y-4">
+        <p className="text-sm text-neutral-500">{SUBTITLE[activeTab]}</p>
+        <Panel />
+      </section>
+    </Page>
   );
 }

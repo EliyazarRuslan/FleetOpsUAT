@@ -7,8 +7,6 @@ interface DashPanelProps {
   hint?: string;
   /** Id stamped on the caption so the section is labelled by it. */
   titleId?: string;
-  /** Charcoal band variant — the hero row and the TV header use it. */
-  tone?: 'light' | 'dark';
   /** Trailing control on the caption row (sort toggle, legend, …). */
   actions?: React.ReactNode;
   className?: string;
@@ -16,24 +14,15 @@ interface DashPanelProps {
 }
 
 /**
- * The warm card shell every Management Dashboard cluster lives in — a local
- * copy of the retired `dashboards/_components/Panel.tsx` so this page owns its
- * own shell.
- *
- * `.card` is unlayered CSS and therefore beats Tailwind background utilities,
- * so the inverted variant is `tone="dark"` rather than a `bg-*` override. Both
- * tones survive the `[data-kiosk]` wrapper because they resolve through tokens.
+ * The card shell every Management Dashboard cluster lives in. `.card` resolves
+ * through tokens, so the `[data-kiosk]` TV wrapper inverts it without a variant.
  */
-export default function DashPanel({ title, hint, titleId, tone = 'light', actions, className = '', children }: DashPanelProps) {
-  const shell = tone === 'dark'
-    ? 'rounded-lg border border-[var(--color-charcoal)] bg-charcoal p-5 text-white'
-    : 'card p-5';
-
+export default function DashPanel({ title, hint, titleId, actions, className = '', children }: DashPanelProps) {
   return (
-    <section className={`${shell} ${className}`} aria-labelledby={title ? titleId : undefined}>
+    <section className={`card p-5 ${className}`} aria-labelledby={title ? titleId : undefined}>
       {(title || actions) && (
         <div className="mb-3 flex items-start justify-between gap-3">
-          {title ? <PanelCaption id={titleId} title={title} note={hint} tone={tone} /> : <span />}
+          {title ? <PanelCaption id={titleId} title={title} note={hint} /> : <span />}
           {actions}
         </div>
       )}
@@ -43,16 +32,11 @@ export default function DashPanel({ title, hint, titleId, tone = 'light', action
 }
 
 /** Quiet title above a chart, with an optional trailing note. */
-export function PanelCaption({ id, title, note, tone = 'light' }: {
-  id?: string;
-  title: string;
-  note?: string;
-  tone?: 'light' | 'dark';
-}) {
+export function PanelCaption({ id, title, note }: { id?: string; title: string; note?: string }) {
   return (
-    <p id={id} className={`text-xs font-semibold ${tone === 'dark' ? 'text-white' : 'text-ink'}`}>
+    <p id={id} className="text-sm font-semibold text-ink">
       {title}
-      {note && <span className={`ml-1 font-normal ${tone === 'dark' ? 'text-white/50' : 'text-neutral-400'}`}> · {note}</span>}
+      {note && <span className="ml-1 font-normal text-neutral-500"> · {note}</span>}
     </p>
   );
 }

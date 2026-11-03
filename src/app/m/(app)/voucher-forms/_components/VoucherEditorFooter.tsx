@@ -1,6 +1,7 @@
 'use client';
 
-import Button from '@/components/ui/Button';
+import StickyActionBar from '@/components/mobile/kit/StickyActionBar';
+import { WORK_STATUS } from '@/lib/mobile/statusLanguage';
 
 interface VoucherEditorFooterProps {
   /** Signed voucher — offer the PDF instead of Generate. */
@@ -8,14 +9,13 @@ interface VoucherEditorFooterProps {
   /** Absent PDF disables View PDF. */
   hasPdf: boolean;
   canGenerate: boolean;
-  /** Template marks at least one slot required (drives the hint copy). */
-  hasRequiredSlots: boolean;
+  /** Required signatures still missing (drives the inline reason). */
+  missing: readonly string[];
   generating: boolean;
   saving: boolean;
   /**
    * The last autosave was parked in the offline queue rather than confirmed
-   * by the server (`useVoucherDraft`'s `savedOffline`). Optional so callers
-   * that haven't wired it through yet keep compiling.
+   * by the server (`useVoucherDraft`'s `savedOffline`).
    */
   savedOffline?: boolean;
   /** The voucher left DRAFT elsewhere (signed/voided) while this device still had it open. */
@@ -25,12 +25,38 @@ interface VoucherEditorFooterProps {
   onGenerate: () => void;
 }
 
-/** Sticky action bar: View PDF for signed vouchers, Generate for drafts. */
+const ISSUE_EFFECT = 'Creates the signed PDF and issues the voucher. It can no longer be edited.';
+
+function generateReason(canGenerate: boolean, missing: readonly string[], saving: boolean): string | null {
+  if (canGenerate) return saving ? 'Saving your changes first…' : null;
+  if (missing.length === 0) return 'Capture a signature to generate the voucher.';
+  return `Still needed: ${missing.join(', ')}.`;
+}
+
+function FooterStatus({ error, savedOffline, readOnly }: { error: string; savedOffline: boolean; readOnly: boolean }) {
+  if (error) {
+    return (
+      <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--color-danger)]">
+        {error}
+      </p>
+    );
+  }
+  if (!readOnly && savedOffline) {
+    return (
+      <p role="status" className="font-medium text-[var(--color-warning)]">
+        {WORK_STATUS['saved-on-phone'].label} — waiting to send
+      </p>
+    );
+  }
+  return null;
+}
+
+/** Sticky action bar: View PDF for signed vouchers, Generate (with its reason) for drafts. */
 export default function VoucherEditorFooter({
   readOnly,
   hasPdf,
   canGenerate,
-  hasRequiredSlots,
+  missing,
   generating,
   saving,
   savedOffline = false,
@@ -39,55 +65,37 @@ export default function VoucherEditorFooter({
   onViewPdf,
   onGenerate,
 }: VoucherEditorFooterProps) {
-  return (
-    <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
-      {generateError && (
-        <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-          {generateError}
-        </p>
-      )}
-      {!readOnly && !generateError && savedOffline && (
-        <p role="status" className="mb-2 text-center text-xs text-[var(--color-warning)]">
-          Saved on phone — will sync
-        </p>
-      )}
-      {readOnly ? (
-        locked ? (
-          <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs text-[var(--color-warning)]">
-            Locked — voucher was signed/changed elsewhere
+  const status = <FooterStatus error={generateError} savedOffline={savedOffline} readOnly={readOnly} />;
+  if (readOnly && locked) {
+    return (
+      <StickyActionBar
+        status={
+          <p role="alert" className="rounded-lg border border-[var(--color-warning)]/40 bg-[var(--color-primary-50)] px-3 py-2 text-charcoal">
+            Locked — this voucher was signed or changed on another device. Your copy can no longer be edited.
           </p>
-        ) : (
-          <Button
-            type="button"
-            size="lg"
-            className="w-full"
-            disabled={!hasPdf}
-            onClick={onViewPdf}
-          >
-            View PDF
-          </Button>
-        )
-      ) : (
-        <>
-          {!canGenerate && (
-            <p className="mb-2 text-center text-xs text-neutral-500">
-              {hasRequiredSlots
-                ? 'Capture the required signatures to generate the voucher.'
-                : 'Capture a signature to generate the voucher.'}
-            </p>
-          )}
-          <Button
-            type="button"
-            size="lg"
-            className="w-full"
-            loading={generating}
-            disabled={!canGenerate || generating || saving}
-            onClick={onGenerate}
-          >
-            Generate voucher
-          </Button>
-        </>
-      )}
-    </div>
+        }
+      />
+    );
+  }
+  if (readOnly) {
+    return (
+      <StickyActionBar
+        status={status}
+        primary={{ label: 'View PDF', onClick: onViewPdf, disabledReason: hasPdf ? null : 'The PDF is not ready yet.' }}
+      />
+    );
+  }
+  return (
+    <StickyActionBar
+      status={status}
+      primary={{
+        label: 'Generate voucher',
+        onClick: onGenerate,
+        loading: generating,
+        disabled: saving,
+        disabledReason: generateReason(canGenerate, missing, saving),
+        effect: ISSUE_EFFECT,
+      }}
+    />
   );
 }

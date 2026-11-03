@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
+import { CUSTOMER_SEARCH_WHERE, customerSearchParams } from '@/server/customers/search';
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,17 +18,17 @@ export async function GET(request: NextRequest) {
     const pool = await getReadPool();
     const req = pool.request();
 
-    let where = '';
-    if (search) {
-      req.input('q', sql.VarChar(100), `%${search}%`);
-      where = 'WHERE customer_name LIKE @q OR customer_code LIKE @q';
-    }
-
-    // Count + data in parallel
+    // Name, code, or a plate / vehicle number on one of the customer's agreements.
+    const searchParams = customerSearchParams(search);
     const countReq = pool.request();
-    if (search) countReq.input('q', sql.VarChar(100), `%${search}%`);
+    if (searchParams) {
+      for (const r of [req, countReq]) {
+        r.input('q', sql.VarChar(100), searchParams.q);
+        r.input('qPlate', sql.VarChar(100), searchParams.qPlate);
+      }
+    }
+    const whereCust = searchParams ? CUSTOMER_SEARCH_WHERE : '';
 
-    const whereCust = where ? where.replace(/customer_name|customer_code/g, (m) => `c.${m}`) : '';
     const [result, countResult] = await Promise.all([
       req.query(`
         SELECT c.id, c.customer_code, c.customer_name, c.address, c.phone, c.company_phone, c.email,
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
         ORDER BY c.customer_name
         OFFSET ${offset} ROWS FETCH NEXT ${limit} ROWS ONLY
       `),
-      countReq.query(`SELECT COUNT(*) AS total FROM fc_customers ${where}`),
+      countReq.query(`SELECT COUNT(*) AS total FROM fc_customers c ${whereCust}`),
     ]);
 
     const total = countResult.recordset[0]?.total || 0;

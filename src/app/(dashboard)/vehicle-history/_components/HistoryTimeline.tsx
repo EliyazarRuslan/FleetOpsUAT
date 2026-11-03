@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Spinner from '@/components/ui/spinner';
@@ -26,6 +27,8 @@ interface HistoryTimelineProps {
   /** Shown when the filters, rather than the vehicle, produced nothing. */
   filtered: boolean;
   incomplete?: boolean;
+  /** The plate on screen — captions the photos. */
+  vehicleNumber?: string;
 }
 
 export default function HistoryTimeline({
@@ -39,6 +42,7 @@ export default function HistoryTimeline({
   actions,
   filtered,
   incomplete = false,
+  vehicleNumber,
 }: HistoryTimelineProps) {
   const [page, setPage] = useState(0);
 
@@ -77,11 +81,8 @@ export default function HistoryTimeline({
     <section className="card overflow-hidden p-5">
       <div className="control-room-band -mx-5 -mt-5 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
-            Timeline
-          </p>
-          <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-ink">Activity history</h2>
-          <p className="band-caption mt-1 text-xs text-neutral-500">Newest first · All times SGT (UTC+8)</p>
+          <h2 className="section-title">Activity history</h2>
+          <p className="band-caption mt-0.5 text-sm text-neutral-500">Newest first</p>
         </div>
         {actions}
       </div>
@@ -99,7 +100,7 @@ export default function HistoryTimeline({
               <h3 className="label-section sticky top-0 z-10 bg-surface-raised/95 py-1 backdrop-blur-sm">{group.label}</h3>
               <ol className="relative ml-1.5 mt-1 border-l border-[var(--color-warm-border)] pl-6">
                 {group.events.map((event) => (
-                  <TimelineRow key={event.id} event={event} />
+                  <TimelineRow key={event.id} event={event} vehicleNumber={vehicleNumber} />
                 ))}
               </ol>
             </div>
@@ -131,13 +132,9 @@ function TimelineError({ error, onRetry }: { error: Error; onRetry: () => void }
       title="Couldn't load this history"
       description={error.message}
       action={
-        <button
-          type="button"
-          onClick={onRetry}
-          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)]"
-        >
+        <Button variant="primary" size="sm" onClick={onRetry}>
           Try again
-        </button>
+        </Button>
       }
     />
   );

@@ -180,9 +180,9 @@ describe('amendDetailingReport', () => {
     const r = await amendDetailingReport({
       reportId: 'r1', actor: WEB, patch: { numberOfDetail: 3 }, changeReason: 'three cars on site',
     });
-    expect(r.current).toEqual({ numberOfDetail: 3, majorJobClaim: '25', totalTripAllowance: 31 });
+    expect(r.current).toEqual({ numberOfDetail: 3, majorJobClaim: '25', totalTripAllowance: 25 });
     expect(calls.find((c) => /INSERT INTO detailing_reports/.test(c.query))!.inputs)
-      .toMatchObject({ major_job_claim: '25', total_trip_allowance: 31 });
+      .toMatchObject({ major_job_claim: '25', total_trip_allowance: 25 });
   });
 
   it('409 when the target was already superseded', async () => {
@@ -319,9 +319,9 @@ describe('amendDetailingReport', () => {
       const r = await amendDetailingReport({
         reportId: 'r1', actor: MOBILE, patch: { numberOfDetail: 1, majorJobClaim: '40' }, changeReason: 'forgot the major job claim',
       });
-      expect(r.current).toEqual({ numberOfDetail: 1, majorJobClaim: '12', totalTripAllowance: 14 });
+      expect(r.current).toEqual({ numberOfDetail: 1, majorJobClaim: '12', totalTripAllowance: 12 });
       expect(calls.find((c) => /INSERT INTO detailing_reports/.test(c.query))!.inputs)
-        .toMatchObject({ major_job_claim: '12', total_trip_allowance: 14 });
+        .toMatchObject({ major_job_claim: '12', total_trip_allowance: 12 });
       expect(m.resolveVisitEligibility).toHaveBeenCalledWith(
         expect.objectContaining({ request: expect.any(Function) }), 'J1', { email: 'yusni@gb.com', name: 'Yusni' },
       );
@@ -345,7 +345,7 @@ describe('amendDetailingReport', () => {
       const r = await amendDetailingReport({
         reportId: 'r1', actor: WEB, patch: { numberOfDetail: 1, majorJobClaim: '40' }, changeReason: 'CCE confirmed the major job',
       });
-      expect(r.current).toEqual({ numberOfDetail: 1, majorJobClaim: '40', totalTripAllowance: 42 });
+      expect(r.current).toEqual({ numberOfDetail: 1, majorJobClaim: '40', totalTripAllowance: 40 });
       expect(m.resolveVisitEligibility).not.toHaveBeenCalled();
     });
   });

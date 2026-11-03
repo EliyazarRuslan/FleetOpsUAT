@@ -2,12 +2,14 @@
 
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import SearchInput from '@/components/ui/SearchInput';
+import { usePageParam, useUrlState } from '@/hooks/useUrlState';
+import { useSearchQuery } from '@/hooks/useSearchQuery';
 import SettingsSection from '@/components/settings/SettingsSection';
 
 import type { UserRow } from '../_lib/types';
 import { ErrorBanner } from './skeletons';
-import AddUserForm from './AddUserForm';
+import UserFormDialog from './UserFormDialog';
 import UsersListBody from './UsersListBody';
 import UsersDialogs from './UsersDialogs';
 import { useUsersMutations } from './useUsersMutations';
@@ -30,8 +32,14 @@ function usersDescription(
 /** Users list with create/edit/deactivate/reset-password flows. */
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/modal/form state; each modal flow is independent
 export default function UsersSection() {
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  // Search text and page live in the URL (?section=users&q=…&page=2).
+  const { params, setParams } = useUrlState();
+  const [page, setPage] = usePageParam();
+  const search = useSearchQuery({
+    initial: params.get('q') ?? '',
+    plate: false,
+    onCommit: (q) => setParams({ q, page: null }),
+  });
   const [showAddUser, setShowAddUser] = useState(false);
   // Modal targets
   const [statusTarget, setStatusTarget] = useState<UserRow | null>(null);
@@ -41,7 +49,7 @@ export default function UsersSection() {
   // Mobile action sheet
   const [mobileTarget, setMobileTarget] = useState<UserRow | null>(null);
 
-  const directory = useUsersDirectory(search, page);
+  const directory = useUsersDirectory(search.query, page);
   const { createUser, updateUser, resetPassword } = useUsersMutations({
     onCreated: () => setShowAddUser(false),
     onPasswordReset: () => setResetDone(true),
@@ -54,15 +62,16 @@ export default function UsersSection() {
     <SettingsSection
       eyebrow="Team"
       title="Users"
-      description={usersDescription(directory, search)}
+      description={usersDescription(directory, search.query)}
       actions={<Button onClick={() => setShowAddUser(true)} variant="primary">+ Add User</Button>}
       toolbar={
         <div className="w-full sm:max-w-xs">
-          <Input
+          <SearchInput
             inputSize="sm"
             placeholder="Search by name, email, or role"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            value={search.input}
+            onChange={(e) => search.onChange(e.target.value)}
+            onClear={search.clear}
             aria-label="Search users"
           />
         </div>
@@ -73,9 +82,12 @@ export default function UsersSection() {
       )}
 
       {showAddUser && (
-        <AddUserForm
-          onSubmit={(payload) => createUser.mutate(payload)}
-          onCancel={() => setShowAddUser(false)}
+        <UserFormDialog
+          open
+          target={null}
+          onClose={() => { setShowAddUser(false); createUser.reset(); }}
+          onSubmit={(payload) =>
+            createUser.mutate({ ...payload, lastName: payload.lastName || undefined, phone: payload.phone || undefined })}
           isPending={createUser.isPending}
           error={createUser.isError ? createUser.error.message : null}
         />
@@ -83,7 +95,8 @@ export default function UsersSection() {
 
       <UsersListBody
         directory={directory}
-        search={search}
+        search={search.query}
+        onClearSearch={search.clear}
         onPage={setPage}
         onAddUser={() => setShowAddUser(true)}
         onEdit={openEdit}

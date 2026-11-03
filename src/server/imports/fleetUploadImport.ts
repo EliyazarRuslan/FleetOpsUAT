@@ -21,6 +21,7 @@
 
 import { readWorkbook, rowsToObjects, writeWorkbook } from '@/lib/spreadsheet';
 import { getPool, sql } from '@/lib/db';
+import { cleanCellText, withoutSpreadsheetError } from '@/lib/spreadsheetErrors';
 import { loadCceNormalizer, loadSalesmanNormalizer, type NameNormalizer } from './nameNormalization';
 
 export type TargetFieldType = 'text' | 'date' | 'yesno' | 'number';
@@ -196,12 +197,8 @@ function manualServicingKeepPredicate(writeCols: readonly string[]): string {
 
 // ── Field coercion helpers (ported from fleetListingImport.ts) ─────────────
 
-function s(v: unknown): string | null {
-  if (v === null || v === undefined) return null;
-  const str = String(v).trim();
-  if (str === '' || str.toUpperCase() === 'NULL') return null;
-  return str;
-}
+/** Trimmed text; blank, "NULL" and spreadsheet error literals ("#N/A") → null. */
+const s = cleanCellText;
 
 function toIsoDate(v: unknown): string | null {
   if (v === null || v === undefined) return null;
@@ -241,7 +238,9 @@ function numeric(v: unknown): string | null {
   return String(Math.trunc(n));
 }
 
-function coerce(type: TargetFieldType, value: unknown): string | null {
+function coerce(type: TargetFieldType, raw: unknown): string | null {
+  // "#N/A" would otherwise read as "No" in a yes/no column.
+  const value = withoutSpreadsheetError(raw);
   switch (type) {
     case 'date':
       return toIsoDate(value);
@@ -294,7 +293,7 @@ const SYNONYMS: Record<string, string[]> = {
   workshop: ['workshop', 'contractworkshop', 'workshopname', 'servicecentre', 'servicecenter'],
   salesman: ['salesman', 'salesperson', 'sales', 'salesrep', 'accountmanager'],
   cce_customer: ['ccecustomer', 'cce', 'cceowner', 'cceofficer', 'customercoordinator', 'coordinator'],
-  backup_cce: ['backupcce', 'backupccecustomer', 'backupcceowner', 'secondarycce', 'backupcoordinator', 'backupowner'],
+  backup_cce: ['backupcce', 'backup', 'backupccecustomer', 'backupcceowner', 'secondarycce', 'backupcoordinator', 'backupowner'],
   reg_date: ['regdate', 'registrationdate', 'dateregistered', 'firstregdate', 'dateofregistration'],
   reg_year: ['regyear', 'registrationyear', 'yearofregistration', 'yearmfg', 'manufactureyear', 'yearmade', 'year'],
   contract_start_date: ['contractstartdate', 'contractstart', 'startdate', 'leasestart', 'leasestartdate', 'rentalstart'],
@@ -335,6 +334,14 @@ for (const f of TARGET_FIELDS) {
   if (!(nl in SYNONYM_TO_KEY)) SYNONYM_TO_KEY[nl] = f.key;
 }
 
+/**
+ * Generic one-word synonyms that only count as an exact header. As substrings
+ * they mis-map unrelated columns ("Claim Type", "Rental Category" → Vehicle
+ * Type, "Mileage" → Age), which is how lookup columns full of "#N/A" landed
+ * in vehicle_type.
+ */
+const EXACT_ONLY_SYNONYMS = new Set(['type', 'category', 'class', 'age']);
+
 /** Resolve a single header to a target key (or null when no confident match). */
 function matchHeader(header: string): string | null {
   const norm = normalizeHeader(header);
@@ -343,15 +350,16 @@ function matchHeader(header: string): string | null {
   // 1. Exact normalized match against synonyms / labels / keys.
   if (SYNONYM_TO_KEY[norm]) return SYNONYM_TO_KEY[norm];
 
-  // 2. Substring containment, longest synonym first to avoid greedy mis-hits
-  //    (e.g. "backup cce" must beat "cce"). Skip very short synonyms (<3 chars).
+  // 2. The header contains a known synonym, longest synonym first to avoid
+  //    greedy mis-hits (e.g. "backup cce" must beat "cce"). Skip very short
+  //    synonyms (<3 chars). The reverse direction (a synonym containing the
+  //    header) is deliberately not used: it only ever turned fragments into
+  //    wrong guesses ("Status" → VEP Install, "No." → No Repl clause).
   const candidates = Object.keys(SYNONYM_TO_KEY)
-    .filter((syn) => syn.length >= 3)
+    .filter((syn) => syn.length >= 3 && !EXACT_ONLY_SYNONYMS.has(syn))
     .sort((a, b) => b.length - a.length);
   for (const syn of candidates) {
-    if (norm === syn || norm.includes(syn) || syn.includes(norm)) {
-      return SYNONYM_TO_KEY[syn];
-    }
+    if (norm.includes(syn)) return SYNONYM_TO_KEY[syn];
   }
   return null;
 }

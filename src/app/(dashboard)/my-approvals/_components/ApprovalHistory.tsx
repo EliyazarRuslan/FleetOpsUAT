@@ -2,6 +2,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import StatusBadge from '@/components/ui/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
+import { fmtDateTime } from '@/lib/format/date';
+import { actionLabel, actionTone, historyActorName } from '../_lib/actionLabels';
 
 /** One row from the workflow action history. Mirrors the API contract. */
 interface WorkflowActionRecord {
@@ -26,23 +29,8 @@ interface ApprovalHistoryProps {
   instanceId: number;
   /** Only fetch once the disclosure is actually open. */
   enabled: boolean;
-}
-
-/** Map a raw action verb onto a StatusBadge tone keyword. */
-function actionLabel(action: string): string {
-  return action.replace(/[_\s]+/g, ' ').trim();
-}
-
-function formatTimestamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-SG', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'Asia/Singapore',
-  });
+  /** Requester name, credited on a system-raised "Requested" line. */
+  requester?: string | null;
 }
 
 /**
@@ -50,7 +38,7 @@ function formatTimestamp(iso: string): string {
  * query stays disabled until the parent disclosure expands, so collapsed
  * cards never hit the network.
  */
-export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistoryProps) {
+export default function ApprovalHistory({ instanceId, enabled, requester = null }: ApprovalHistoryProps) {
   const { data, isPending, isError, error, refetch } = useQuery<HistoryResponse>({
     queryKey: ['workflow-history', instanceId],
     queryFn: async () => {
@@ -95,7 +83,7 @@ export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistory
         <button
           type="button"
           onClick={() => refetch()}
-          className="shrink-0 font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1 rounded"
+          className="shrink-0 font-semibold underline-offset-2 hover:underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Retry
         </button>
@@ -107,7 +95,7 @@ export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistory
 
   if (records.length === 0) {
     return (
-      <p className="pl-1 text-xs italic text-neutral-400">No actions recorded yet.</p>
+      <EmptyState compact bare title="No actions recorded yet" />
     );
   }
 
@@ -121,22 +109,22 @@ export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistory
             <div className="flex flex-col items-center">
               <span
                 aria-hidden
-                className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--color-primary)] ring-2 ring-[var(--color-primary-50,#FDF3E1)]"
+                className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--color-primary)] ring-2 ring-[var(--color-primary-50)]"
               />
               {!isLast && <span aria-hidden className="mt-1 w-px flex-1 bg-neutral-200" />}
             </div>
             <div className="flex-1 pb-0.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <StatusBadge status={actionLabel(rec.action)} size="sm" />
-                <span className="text-xs font-medium text-ink">
-                  {rec.actorName ?? 'System'}
+                <StatusBadge tone={actionTone(rec.action)} size="sm">{actionLabel(rec.action)}</StatusBadge>
+                <span className="text-sm font-medium text-ink">
+                  {historyActorName(rec, requester)}
                 </span>
-                <span className="text-2xs text-neutral-400">
-                  {formatTimestamp(rec.createdAt)}
+                <span className="text-xs tabular-nums text-neutral-500">
+                  {fmtDateTime(rec.createdAt, rec.createdAt)}
                 </span>
               </div>
               {rec.comment && (
-                <p className="mt-1 text-xs leading-relaxed text-neutral-600">
+                <p className="mt-1 text-sm leading-relaxed text-neutral-600">
                   &ldquo;{rec.comment}&rdquo;
                 </p>
               )}

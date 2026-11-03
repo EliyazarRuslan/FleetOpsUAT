@@ -21,9 +21,9 @@ export interface RangePreset {
 }
 
 export const RANGE_PRESETS: readonly RangePreset[] = [
-  { id: '1m', label: '1M', months: 1 },
-  { id: '3m', label: '3M', months: 3 },
-  { id: '1y', label: '1Y', months: 12 },
+  { id: '1m', label: '1 month', months: 1 },
+  { id: '3m', label: '3 months', months: 3 },
+  { id: '1y', label: '1 year', months: 12 },
   { id: 'all', label: 'All', months: null },
 ] as const;
 

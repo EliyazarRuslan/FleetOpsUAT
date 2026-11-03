@@ -1,6 +1,7 @@
 'use client';
 
-import { fmtSgDate } from '@/lib/sgTime';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { fmtDate } from '@/lib/format/date';
 import { fmtMoney, isFailureReviewed, lineLabel, lineRemaining } from './ledger.helpers';
 import type { IncentiveCategory, LedgerDeduction, LedgerLine } from './types';
 
@@ -10,15 +11,19 @@ import type { IncentiveCategory, LedgerDeduction, LedgerLine } from './types';
  * line, and the legacy whole-day deduction. Pure presentational.
  * ------------------------------------------------------------------ */
 
-export const TH = 'px-2 py-1.5 text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
-export const TD = 'border-t border-[var(--color-warm-border)] px-2 py-1.5 text-sm';
+// Headers wrap below xl so the receipt fits inside the day row at 1024px.
+export const TH = 'px-1.5 py-1.5 text-xs font-semibold text-neutral-600 xl:whitespace-nowrap xl:px-2';
+export const TD = 'border-t border-[var(--color-warm-border)] px-1.5 py-1.5 text-sm xl:px-2';
+/** Below xl the category tag stacks under the line label; the Type column keeps its slot (colSpans stay fixed) but goes empty. */
+export const TYPE_IN_COLUMN = 'hidden xl:inline';
+export const TYPE_STACKED = 'mt-1 block xl:hidden';
 /** Job No. · Type · Vehicle · Start · OT · No. of Detail · Major · Detail×$2 · Trip · Amount · action */
 export const RECEIPT_COLUMNS = 11;
 
 export function CategoryTag({ category }: { category: IncentiveCategory }) {
   return (
     <span
-      className={`rounded px-1.5 py-px text-3xs font-bold uppercase ${
+      className={`whitespace-nowrap rounded px-1.5 py-px text-xs font-medium ${
         category === 'RECOVERY'
           ? 'bg-[var(--color-primary)]/15 text-[var(--color-primary-accessible)]'
           : 'bg-neutral-100 text-neutral-600'
@@ -37,18 +42,8 @@ export function FailureChips({ line }: { line: JobLine }) {
   const reviewed = isFailureReviewed(line);
   return (
     <span className="ml-2 inline-flex items-center gap-1 align-middle">
-      <span className="rounded-sm bg-[var(--color-danger)] px-1.5 py-px text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-white">
-        Failed
-      </span>
-      <span
-        className={`rounded-sm px-1.5 py-px text-3xs font-bold uppercase tracking-[var(--tracking-label)] ${
-          reviewed
-            ? 'bg-[var(--color-success)]/10 text-[var(--status-success-fg)]'
-            : 'bg-[var(--color-warning)]/10 text-[var(--status-warning-fg)]'
-        }`}
-      >
-        {reviewed ? 'Reviewed' : 'Review'}
-      </span>
+      <StatusBadge status="Failed" size="sm" />
+      <StatusBadge tone={reviewed ? 'success' : 'warning'} size="sm">{reviewed ? 'Reviewed' : 'Review'}</StatusBadge>
     </span>
   );
 }
@@ -61,7 +56,7 @@ export function DeductButton({ line, canEdit, onDeduct }: { line: LedgerLine; ca
       type="button"
       onClick={() => onDeduct(line)}
       aria-label={`Deduct from ${lineLabel(line)}`}
-      className="interactive rounded-sm px-1.5 py-px text-3xs font-bold tracking-[var(--tracking-label)] text-[var(--status-danger-fg)] uppercase hover:bg-[var(--status-danger-bg)]"
+      className="interactive rounded-sm px-1.5 py-px text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
     >
       Deduct
     </button>
@@ -76,7 +71,7 @@ export function LineAmount({ line }: { line: LedgerLine }) {
   }
   return (
     <span className="inline-flex flex-col items-end leading-tight">
-      <span className="text-3xs text-neutral-400 line-through tabular-nums">{fmtMoney(line.amount)}</span>
+      <span className="text-xs text-neutral-400 line-through tabular-nums">{fmtMoney(line.amount)}</span>
       <span className="font-semibold text-ink tabular-nums">{fmtMoney(remaining)}</span>
     </span>
   );
@@ -97,11 +92,8 @@ export function JobRefLabel({ line }: { line: JobLine }) {
 export function AmendedChip({ line }: { line: JobLine }) {
   if (!line.amendments?.length) return null;
   return (
-    <span
-      title="This claim was amended"
-      className="ml-2 rounded-sm bg-[var(--color-primary)]/15 px-1.5 py-px text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-[var(--color-primary-accessible)]"
-    >
-      Amended
+    <span title="This claim was amended" className="ml-2 inline-flex align-middle">
+      <StatusBadge tone="info" size="sm">Amended</StatusBadge>
     </span>
   );
 }
@@ -109,12 +101,13 @@ export function AmendedChip({ line }: { line: JobLine }) {
 export function JobLineRow({ line, canEdit, onDeduct }: { line: JobLine; canEdit: boolean; onDeduct: (line: LedgerLine) => void }) {
   return (
     <tr className={line.failure ? 'bg-[var(--status-danger-bg)]/30' : undefined}>
-      <td className={`${TD} whitespace-nowrap font-mono text-xs`}>
-        <JobRefLabel line={line} />
+      <td className={`${TD} tabular-nums text-xs`}>
+        <span className="whitespace-nowrap"><JobRefLabel line={line} /></span>
         <AmendedChip line={line} />
         <FailureChips line={line} />
+        <span className={TYPE_STACKED}><CategoryTag category={line.category} /></span>
       </td>
-      <td className={TD}><CategoryTag category={line.category} /></td>
+      <td className={TD}><span className={TYPE_IN_COLUMN}><CategoryTag category={line.category} /></span></td>
       <td className={`${TD} text-xs`}>{line.vehicleNumber ?? ''}</td>
       <td className={`${TD} text-center tabular-nums`}>{line.startTime ?? ''}</td>
       <td className={`${TD} text-center text-xs tabular-nums`}>{line.otStart && line.otEnd ? `${line.otStart}–${line.otEnd}` : ''}</td>
@@ -130,24 +123,25 @@ export function JobLineRow({ line, canEdit, onDeduct }: { line: JobLine; canEdit
 
 const INCENTIVE_ICON: Readonly<Record<'DAILY_WD' | 'SATURDAY' | 'ROSTER_DUTY', string>> = {
   DAILY_WD: 'WD',
-  SATURDAY: 'SAT',
-  ROSTER_DUTY: 'DUTY',
+  SATURDAY: 'Sat',
+  ROSTER_DUTY: 'Duty',
 };
 
 export function IncentiveLineRow({ line, canEdit, onDeduct }: { line: Exclude<LedgerLine, { kind: 'JOB' }>; canEdit: boolean; onDeduct: (line: LedgerLine) => void }) {
   return (
     <tr className="bg-[var(--color-cream)]/40">
       <td className={`${TD} whitespace-nowrap`}>
-        <span className="rounded-sm bg-charcoal px-1.5 py-px font-mono text-3xs font-bold text-[var(--color-primary-on-dark)]">
+        <span className="rounded-sm bg-[var(--color-primary)]/15 px-1.5 py-px text-xs font-semibold text-[var(--color-primary-accessible)]">
           {INCENTIVE_ICON[line.kind]}
         </span>
+        <span className={TYPE_STACKED}><CategoryTag category={line.category} /></span>
       </td>
-      <td className={TD}><CategoryTag category={line.category} /></td>
+      <td className={TD}><span className={TYPE_IN_COLUMN}><CategoryTag category={line.category} /></span></td>
       <td className={TD} colSpan={7}>
         <span className="font-medium text-ink">{lineLabel(line)}</span>
         {line.evidence.note && <span className="ml-2 text-xs text-neutral-500">{line.evidence.note}</span>}
         {line.evidence.jobRefs.map((ref) => (
-          <span key={ref} className="ml-1 rounded-sm bg-neutral-100 px-1.5 py-px font-mono text-3xs text-neutral-500">{ref}</span>
+          <span key={ref} className="ml-1 rounded-sm bg-neutral-100 px-1.5 py-px tabular-nums text-xs text-neutral-500">{ref}</span>
         ))}
       </td>
       <td className={`${TD} text-right`}><LineAmount line={line} /></td>
@@ -162,9 +156,9 @@ export function DeductionRow({ deduction, canEdit, onDelete }: { deduction: Ledg
     <tr className="text-xs">
       <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1 pl-6 text-[var(--status-danger-fg)]" colSpan={RECEIPT_COLUMNS - 2}>
         <span className="mr-2 font-semibold tabular-nums">−${fmtMoney(deduction.amount)}</span>
-        <span className="rounded-full border border-[var(--status-danger-border)] bg-surface-raised px-2 py-px text-3xs font-semibold text-[var(--status-danger-fg)]">{deduction.remarks}</span>
+        <span className="rounded-full border border-[var(--status-danger-border)] bg-surface-raised px-2 py-px text-xs font-semibold text-[var(--status-danger-fg)]">{deduction.remarks}</span>
         <span className="ml-2 text-neutral-500">
-          {deduction.byName ? `by ${deduction.byName}` : ''}{deduction.at ? ` · ${fmtSgDate(deduction.at)}` : ''}
+          {deduction.byName ? `by ${deduction.byName}` : ''}{deduction.at ? ` · ${fmtDate(deduction.at)}` : ''}
         </span>
       </td>
       <td className="border-t border-dashed border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/40 px-2 py-1 text-right font-semibold text-[var(--status-danger-fg)] tabular-nums">
@@ -193,7 +187,7 @@ export function LegacyDayDeductionRow({ deduction }: { deduction: LedgerDeductio
   return (
     <tr className="text-xs">
       <td className={`${TD} text-[var(--status-danger-fg)]`} colSpan={RECEIPT_COLUMNS - 2}>
-        <span className="mr-2 rounded-sm bg-[var(--color-warning)]/10 px-1.5 py-px text-3xs font-bold text-[var(--status-warning-fg)] uppercase">Legacy</span>
+        <StatusBadge tone="warning" size="sm" className="mr-2">Legacy</StatusBadge>
         Whole-day deduction{deduction.remarks ? ` — ${deduction.remarks}` : ''}
         <span className="ml-2 text-neutral-500">Migrate: deduct the specific line above, then clear the legacy field below.</span>
       </td>

@@ -27,7 +27,7 @@ export function jobsSheets(payload: DailyJobsPayload): ExportSheet[] {
     'Cancelled': b.cancelled,
     'Failed': b.failed,
     'Open': b.open,
-    'Completion %': pct(b.completionPct),
+    'Jobs closed %': pct(b.completionPct),
     'Failed %': pct(b.failedPct),
     'Cancelled %': pct(b.cancelledPct),
   }));
@@ -99,7 +99,7 @@ export function crewSheets(payload: CrewPayload): ExportSheet[] {
     'Crew': r.name,
     'Assigned': r.assigned,
     'Completed': r.completed,
-    'Completion %': pct(r.completionPct),
+    'Crew completion %': pct(r.completionPct),
     'Detailing': r.detailing,
     'Recovery': r.recovery,
     'Failed': r.failed,
@@ -113,8 +113,8 @@ export function crewSheets(payload: CrewPayload): ExportSheet[] {
     'Key': t.key,
     'Assigned': t.assigned,
     'Completed': t.completed,
-    'Completion %': pct(t.completionPct),
+    'Crew completion %': pct(t.completionPct),
   }));
 
-  return [{ name: 'Leaderboard', rows: leaderboard }, { name: 'Completion trend', rows: trend }];
+  return [{ name: 'Leaderboard', rows: leaderboard }, { name: 'Crew completion trend', rows: trend }];
 }

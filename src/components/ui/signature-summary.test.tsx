@@ -10,10 +10,11 @@ describe('shared signature summaries', () => {
   it('keeps formatted amounts, detail and trend data in a clickable metric', () => {
     const onClick = vi.fn();
     render(<StatCard title="Pending value" value="$12,345.67" detail="Current page only" tone="warning" trend={{ value: -3, label: 'vs last month' }} onClick={onClick} />);
-    const metric = screen.getByRole('button', { name: 'Pending value' });
+    const metric = screen.getByRole('button', { name: /^Pending value/ });
     fireEvent.click(metric);
     expect(onClick).toHaveBeenCalledOnce();
-    expect(metric.getAttribute('data-tone')).toBe('warning');
+    // Production's StatCard colours the value (not the card) for a non-zero status.
+    expect(screen.getByText('$12,345.67').className).toContain('signature-value');
     expect(screen.getByText('$12,345.67')).toBeTruthy();
     expect(screen.getByText('Current page only')).toBeTruthy();
     expect(screen.getByText('-3% vs last month')).toBeTruthy();

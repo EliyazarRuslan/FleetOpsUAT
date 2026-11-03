@@ -8,6 +8,9 @@ import StepIndicator from './StepIndicator';
 import UploadDropzone from './UploadDropzone';
 import ImportResultPanel from './ImportResultPanel';
 import FixedReviewPanel, { type PreviewData } from './FixedReviewPanel';
+import LoaderGuide, { LoaderTemplateAction } from './LoaderGuide';
+import { LOADER_STEP_LABELS, type LoaderSpec } from './loaders';
+import { fmtInt } from '@/lib/format/number';
 import { type ApiResponse, getErrorMessage } from './uploadShared';
 
 /* ----------------------------------------------------------------------------
@@ -37,16 +40,13 @@ interface CommitData {
 }
 
 interface Props {
-  eyebrow: string;
-  title: string;
-  description: string;
+  /** Name, what it loads, steps, template and sheet names (see loaders.ts). */
+  spec: LoaderSpec;
   /** e.g. "/api/replacements/upload" — /preview and /commit are appended. */
   endpointBase: string;
   /** Short line shown in the review step describing the import semantics. */
   commitNote: string;
 }
-
-const STEP_LABELS = ['Upload', 'Review', 'Result'] as const;
 
 function stepIndex(step: Step): number {
   if (step === 'idle' || step === 'previewing') return 0;
@@ -54,7 +54,7 @@ function stepIndex(step: Step): number {
   return 2;
 }
 
-export default function FixedUploadSection({ eyebrow, title, description, endpointBase, commitNote }: Props) {
+export default function FixedUploadSection({ spec, endpointBase, commitNote }: Props) {
   const [step, setStep] = useState<Step>('idle');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PreviewData | null>(null);
@@ -115,7 +115,7 @@ export default function FixedUploadSection({ eyebrow, title, description, endpoi
       setResult(payload.data);
       setStep('done');
       toast.success(
-        `Imported · ${payload.data.results.map((r) => `${r.value} ${r.label}`).join(' · ')}`,
+        `Imported · ${payload.data.results.map((r) => `${fmtInt(r.value)} ${r.label}`).join(' · ')}`,
       );
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, 'Import failed'));
@@ -132,8 +132,9 @@ export default function FixedUploadSection({ eyebrow, title, description, endpoi
   }, []);
 
   return (
-    <SettingsSection eyebrow={eyebrow} title={title} description={description}>
-      <StepIndicator labels={STEP_LABELS} activeIndex={stepIndex(step)} />
+    <SettingsSection title={spec.name} description={spec.loads} actions={<LoaderTemplateAction spec={spec} />}>
+      <LoaderGuide spec={spec} />
+      <StepIndicator labels={LOADER_STEP_LABELS} activeIndex={stepIndex(step)} />
 
       {/* STEP 1 — Upload */}
       {(step === 'idle' || step === 'previewing') && (
@@ -142,7 +143,7 @@ export default function FixedUploadSection({ eyebrow, title, description, endpoi
           fileName={file?.name}
           idleSubtitle="Accepts .xlsx or .xls · sheet layout must match the ops workbook."
           previewingSubtitle="Parsing the fixed sheet layout."
-          inputAriaLabel={`Choose a ${title} spreadsheet to upload`}
+          inputAriaLabel={`Choose a spreadsheet for the ${spec.name.toLowerCase()} load`}
           inputRef={inputRef}
           onFileChosen={onFileChosen}
         />
@@ -167,7 +168,7 @@ export default function FixedUploadSection({ eyebrow, title, description, endpoi
           errors={result.errors}
           onReset={resetAll}
           badges={result.results.map((r) => (
-            <StatusBadge key={r.label} tone={r.tone}>{r.value.toLocaleString()} {r.label}</StatusBadge>
+            <StatusBadge key={r.label} tone={r.tone}>{fmtInt(r.value)} {r.label}</StatusBadge>
           ))}
         />
       )}

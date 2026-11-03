@@ -22,7 +22,7 @@ export default function StepIndicator({ labels, activeIndex }: StepIndicatorProp
           <li key={label} className="flex items-center gap-2 min-w-0">
             <span
               className={cn(
-                'flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-semibold transition-colors',
+                'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors',
                 state === 'done' && 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
                 state === 'current' && 'bg-[var(--color-primary)] text-[var(--color-on-primary)]',
                 state === 'upcoming' && 'bg-neutral-100 text-neutral-400',

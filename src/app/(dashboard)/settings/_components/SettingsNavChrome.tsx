@@ -1,9 +1,12 @@
 'use client';
 
+import SearchInput from '@/components/ui/SearchInput';
+import Select from '@/components/ui/Select';
+import { tablistKeyDown } from '@/components/ui/tabs';
 import { GROUP_LABEL, GROUP_ORDER, type SettingsNavItem } from './settingsNav';
 
 /* The three responsive faces of the Settings section switcher:
- * desktop sidebar (lg+), tablet tab rail (md–lg), mobile <select> (<md).
+ * desktop sidebar (lg+), tablet tab rail (md–lg), mobile section picker (<md).
  * All three are purely presentational — the page owns the active id. */
 
 interface NavChromeProps {
@@ -27,19 +30,14 @@ export function SettingsSidebarNav({
     >
       {/* Find a setting — filters the section list by name */}
       <div className="px-3 pb-3">
-        <div className="relative">
-          <svg aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-          </svg>
-          <input
-            type="text"
-            aria-label="Find a setting"
-            placeholder="Find a setting…"
-            value={filter}
-            onChange={(e) => onFilterChange(e.target.value)}
-            className="h-8 w-full rounded-lg border border-neutral-200 bg-surface-raised pl-8 pr-2 text-xs text-ink placeholder:text-neutral-400 focus:border-ink focus:outline-none"
-          />
-        </div>
+        <SearchInput
+          aria-label="Find a setting"
+          placeholder="Find a setting…"
+          title="Search by name or by what it configures, e.g. cron, permission, password"
+          value={filter}
+          onChange={(e) => onFilterChange(e.target.value)}
+          onClear={() => onFilterChange('')}
+        />
       </div>
       <div className="space-y-5 px-2">
         {items.length === 0 && (
@@ -101,6 +99,9 @@ export function SettingsTabRail({ items, activeId, onSelect }: NavChromeProps) {
                 type="button"
                 role="tab"
                 aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                data-tab-id={item.id}
+                onKeyDown={tablistKeyDown(items.map((i) => i.id), activeId, onSelect)}
                 onClick={() => onSelect(item.id)}
                 className={`snap-start shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-inverse text-on-inverse' : 'text-neutral-500 hover:bg-neutral-100'}`}
               >
@@ -129,34 +130,17 @@ export function SettingsMobileSelect({
 }: NavChromeProps & { activeLabel: string }) {
   return (
     <div className="md:hidden sticky top-0 z-10 border-b border-neutral-100 bg-surface-raised px-4 py-3">
-      <label htmlFor="settings-section" className="label-th block mb-1">Section</label>
-      <div className="relative">
-        <select
-          id="settings-section"
-          value={activeId}
-          onChange={(e) => onSelect(e.target.value)}
-          className="w-full appearance-none rounded-lg border border-neutral-200 bg-surface-raised px-3 py-2.5 pr-9 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-        >
-          {GROUP_ORDER.map((group) => {
-            const groupItems = items.filter((i) => i.group === group);
-            if (groupItems.length === 0) return null;
-            return (
-              <optgroup key={group} label={GROUP_LABEL[group]}>
-                {groupItems.map((item) => (
-                  <option key={item.id} value={item.id}>{item.label}</option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </select>
-        <svg
-          aria-hidden
-          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"
-          fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-        </svg>
-      </div>
+      <Select
+        id="settings-section"
+        label="Section"
+        value={activeId}
+        options={GROUP_ORDER.flatMap((group) =>
+          items
+            .filter((i) => i.group === group)
+            .map((i) => ({ value: i.id, label: `${i.label} · ${GROUP_LABEL[group]}` })),
+        )}
+        onChange={(e) => onSelect(e.target.value)}
+      />
       <p className="sr-only" aria-live="polite">Showing {activeLabel}</p>
     </div>
   );

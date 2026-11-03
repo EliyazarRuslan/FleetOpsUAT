@@ -1,4 +1,6 @@
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
+import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
+import { CAPTURE_STATUS } from '@/lib/mobile/statusLanguage';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import { isStalePhoto, photoTakenAtFrom } from '@/lib/vehicleReadings';
 
@@ -23,7 +25,13 @@ export default function DashboardPhotoField({ photo, onChange, disabled }: Dashb
         onChange={(photos) => onChange(photos.at(-1) ?? null)}
         allowVideo={false}
         disabled={disabled}
+        pendingHint="Sent when you confirm."
       />
+      {!photo && (
+        <p className="m-0">
+          <EvidenceWord word={CAPTURE_STATUS['required-missing']} />
+        </p>
+      )}
       {stale && (
         <p role="alert" className="rounded-md bg-[var(--color-warning)]/10 px-2.5 py-1.5 text-xs font-medium text-[var(--color-warning)]">
           This photo is more than 12 hours old — the CCE will see it flagged. Take a fresh one if you can.

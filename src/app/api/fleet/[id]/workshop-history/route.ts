@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getDb } from '@/server/db';
+import { groupWorkshopVisits } from '@/server/workshop/workshopVisits';
 
 /**
  * GET /api/fleet/[id]/workshop-history
  *
- * Full workshop history for one vehicle — every workshop_jobs row (a vehicle
- * can visit multiple workshops over its life), newest first. The `[id]` segment
+ * Workshop history for one vehicle, one entry per visit, newest first (a
+ * vehicle can visit multiple workshops over its life). Rows left open by the
+ * old per-edit sync are folded into the visit they belong to — see
+ * groupWorkshopVisits; `rowIds` lists the rows behind each visit. The `[id]` segment
  * carries the vehicle NUMBER (matches the sibling /api/fleet/[id] slug name;
  * Next forbids differing slug names at the same path position).
  */
@@ -33,6 +36,7 @@ export async function GET(
       orderBy: { checkedInAt: 'desc' },
       select: {
         id: true,
+        jobId: true,
         workshopName: true,
         workOrderNumber: true,
         repairType: true,
@@ -49,7 +53,7 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
-      data: jobs.map((j) => ({
+      data: groupWorkshopVisits(jobs).map((j) => ({
         id: j.id,
         workshopName: j.workshopName,
         workOrderNumber: j.workOrderNumber,
@@ -63,6 +67,7 @@ export async function GET(
         completedAt: j.completedAt?.toISOString() ?? null,
         mileageIn: j.mileageIn,
         mileageOut: j.mileageOut,
+        rowIds: j.rowIds,
       })),
     });
   } catch (error) {

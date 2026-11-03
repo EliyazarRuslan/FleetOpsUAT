@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PayoutRow, RosterAdjustment } from '@/lib/breakdownRoster/types';
-import { adjustmentFormError, fmtSigned, groupAdjustments, missingDatesMessage, parseSignedAmount, payoutTotals } from './payout.helpers';
+import { adjustmentFormError, fmtSigned, groupAdjustments, missingDatesMessage, parseSignedAmount, payoutProjection, payoutTotals } from './payout.helpers';
 
 const cell = (days: number, amount: number) => ({ days, amount });
 const row = (userId: string, dutyAmount: number, adjustments: number): PayoutRow => ({
@@ -66,5 +66,17 @@ describe('adjustments', () => {
     expect(fmtSigned(20, fmt)).toBe('+$20.00');
     expect(fmtSigned(-15, fmt)).toBe('−$15.00');
     expect(fmtSigned(0, fmt)).toBe('$0.00');
+  });
+});
+
+describe('payoutProjection', () => {
+  it('is final once the whole month is in the past', () => {
+    expect(payoutProjection('2026-09-01', '2026-09-30', '2026-10-12')).toEqual({ projected: false, futureDays: 0 });
+  });
+  it('is projected while days are still to come, counting today as to come', () => {
+    expect(payoutProjection('2026-10-01', '2026-10-31', '2026-10-12')).toEqual({ projected: true, futureDays: 20 });
+  });
+  it('is fully projected for a future month', () => {
+    expect(payoutProjection('2026-11-01', '2026-11-30', '2026-10-12')).toEqual({ projected: true, futureDays: 30 });
   });
 });

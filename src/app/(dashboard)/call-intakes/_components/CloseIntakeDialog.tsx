@@ -1,43 +1,32 @@
 'use client';
 
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { modalTitle } from '@/components/ui/dialogClose';
 
 interface CloseIntakeDialogProps {
   open: boolean;
   pending: boolean;
+  /** Plate of the intake being closed, shown in the title. */
+  plate?: string | null;
   onClose: () => void;
   onConfirm: () => void;
 }
 
 /** Confirmation for closing an intake without routing it. */
-export default function CloseIntakeDialog({ open, pending, onClose, onConfirm }: CloseIntakeDialogProps) {
+export default function CloseIntakeDialog({ open, pending, plate, onClose, onConfirm }: CloseIntakeDialogProps) {
   return (
-    <Dialog
-      isOpen={open}
+    <ConfirmDialog
+      open={open}
       onClose={() => {
-        if (pending) return;
-        onClose();
+        if (!pending) onClose();
       }}
-      size="sm"
-    >
-      <div className="p-5 space-y-4">
-        <div>
-          <h3 className="text-base font-semibold text-ink">Close intake</h3>
-          <p className="mt-1 text-sm text-neutral-500">
-            Close this intake without routing? This marks it CLOSED and it cannot be edited
-            afterwards.
-          </p>
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={pending}>
-            Keep open
-          </Button>
-          <Button variant="destructive" onClick={onConfirm} loading={pending}>
-            Close Intake
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      onConfirm={onConfirm}
+      title={modalTitle('Close intake', plate)}
+      description="Close this intake without routing? It is marked closed and can't be edited afterwards."
+      confirmLabel="Close intake"
+      cancelLabel="Keep open"
+      variant="danger"
+      loading={pending}
+    />
   );
 }

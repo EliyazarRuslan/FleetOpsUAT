@@ -18,6 +18,8 @@ interface WorkshopHistoryRow {
   completedAt: string | null;
   mileageIn: number | null;
   mileageOut: number | null;
+  /** workshop_jobs rows folded into this visit (older API responses omit it). */
+  rowIds?: string[];
 }
 
 const TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
@@ -29,8 +31,14 @@ const TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
   CANCELLED: 'neutral',
 };
 
+function MergedRows({ count }: { count: number }) {
+  if (count < 1) return null;
+  return <span>Includes {count} earlier {count === 1 ? 'update' : 'updates'}</span>;
+}
+
 /** All workshop visits for a vehicle (newest first). A vehicle may pass through
- *  several workshops over time — this is the per-vehicle history view. */
+ *  several workshops over time — this is the per-vehicle history view. The API
+ *  returns one entry per visit; rows left open by repeated edits are folded in. */
 export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber: string }) {
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: WorkshopHistoryRow[] }>({
     queryKey: ['workshop-history', vehicleNumber],
@@ -47,7 +55,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h4 className="text-xs font-semibold text-ink">Workshop History</h4>
+        <h4 className="text-xs font-semibold text-ink">Workshop history</h4>
         {rows.length > 0 && <span className="text-xs text-neutral-400">{rows.length} visit{rows.length !== 1 ? 's' : ''}</span>}
       </div>
 
@@ -86,6 +94,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
                   ) : j.estimatedReadyAt ? (
                     <span>Est. ready: {formatDate(j.estimatedReadyAt)}</span>
                   ) : null}
+                  <MergedRows count={(j.rowIds?.length ?? 1) - 1} />
                 </div>
               </li>
             );

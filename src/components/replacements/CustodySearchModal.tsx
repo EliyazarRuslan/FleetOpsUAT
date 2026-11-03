@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
-import { formatDate } from '@/lib/utils';
+import { fmtDateTime } from '@/lib/format/date';
 
 /**
  * Driver Custody search — summons tracing for CCEs.
@@ -47,16 +47,6 @@ interface SearchParams {
   at: string;
 }
 
-function fmtTime(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '—';
-  return `${formatDate(iso)} · ${d.toLocaleTimeString('en-SG', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Singapore',
-  })}`;
-}
 
 export default function CustodySearchModal({ isOpen, onClose }: Props) {
   const [vehicle, setVehicle] = useState('');
@@ -86,23 +76,14 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
   };
 
   return (
-    <Dialog
-      isOpen={isOpen}
+    <Modal
+      open={isOpen}
       onClose={onClose}
-      variant="modal"
       size="xl"
-      ariaLabel="Driver Custody"
-      header={
-        <div>
-          <p className="label-section text-neutral-400">Replacement Pool</p>
-          <h2 className="text-lg font-semibold text-ink">Driver Custody</h2>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            Trace who physically drove a vehicle — enter the plate and the time on a summons
-          </p>
-        </div>
-      }
+      title="Trace driver custody"
+      description="Who physically drove a vehicle — enter the plate and the time on a summons."
     >
-      <div className="px-6 py-4 space-y-4">
+      <div className="space-y-4">
         {/* Search form */}
         <form
           className="flex flex-col sm:flex-row sm:items-end gap-3"
@@ -185,13 +166,13 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                   {rows.map((r) => (
                     <tr key={r.id} className="align-top">
                       <td className="px-3 py-2.5 font-semibold text-ink">{r.driverName}</td>
-                      <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap">{r.vehicleNo}</td>
-                      <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{fmtTime(r.outAt)}</td>
+                      <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{r.vehicleNo}</td>
+                      <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{fmtDateTime(r.outAt, '—')}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         {r.inAt ? (
-                          <span className="text-neutral-600 tabular-nums">{fmtTime(r.inAt)}</span>
+                          <span className="text-neutral-600 tabular-nums">{fmtDateTime(r.inAt, '—')}</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--status-warning-fg)]">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
                             Out now
                           </span>
                         )}
@@ -201,7 +182,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                         {r.job ? (
                           <span className="leading-tight">
                             {r.job.detailId && (
-                              <span className="block font-mono text-2xs font-semibold text-neutral-600">{r.job.detailId}</span>
+                              <span className="block text-xs font-semibold tabular-nums text-neutral-600">{r.job.detailId}</span>
                             )}
                             <span className="block">
                               {[r.job.vehicleNumber, r.job.jobDate].filter(Boolean).join(' · ') || (r.job.detailId ? '' : '—')}
@@ -220,6 +201,6 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
           </div>
         )}
       </div>
-    </Dialog>
+    </Modal>
   );
 }

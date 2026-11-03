@@ -7,6 +7,7 @@
 // one lookup per object type, applied when serving the inbox. The engine and
 // its projectors stay generic.
 import { getReadPool, sql } from '@/lib/db';
+import { requesterDisplaySql, requesterJoinSql } from '@/server/userDisplaySql';
 
 export interface ObjectLabel {
   /** Headline for the card, e.g. "SNY9749S · CRSVC00037". */
@@ -30,9 +31,11 @@ async function detailingLabels(ids: string[]): Promise<Map<string, ObjectLabel>>
     return `@id${i}`;
   });
   const result = await req.query(`
-    SELECT id, vehicle_number, detail_id, job_scope, company, reopen_requested_by
-    FROM fc_detailing_jobs
-    WHERE id IN (${params.join(', ')})
+    SELECT j.id, j.vehicle_number, j.detail_id, j.job_scope, j.company,
+           ${requesterDisplaySql('j.reopen_requested_by', 'ru')} AS reopen_requested_by
+    FROM fc_detailing_jobs j
+    ${requesterJoinSql('j.reopen_requested_by', 'ru')}
+    WHERE j.id IN (${params.join(', ')})
   `);
 
   for (const r of result.recordset as Array<Record<string, unknown>>) {

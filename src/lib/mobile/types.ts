@@ -6,6 +6,8 @@
  * the route handlers under `src/app/api/mobile/`.
  */
 
+import type { EarlyJobView } from '@/lib/claims/earlyStart';
+
 export interface ApiEnvelope<T> {
   success: boolean;
   data?: T;
@@ -163,6 +165,8 @@ export interface DetailingCard {
   visitReturned?: boolean | null;
   /** Delivered pressed on the caller's current visit (null = no outstanding pair). */
   visitDelivered?: boolean | null;
+  /** Early Job $25 for this CCR's visit — badge, Depart button, locked $25. */
+  earlyJob?: EarlyJobView | null;
 }
 
 /** One workshop & job scope pair, trimmed for the mobile form display. */
@@ -290,8 +294,9 @@ export interface SrtSlotPerson {
 }
 
 /**
- * Today's "No. 1 SRT" and roster slots. `isMe` gates the lead-only actions
- * (assign / proceed / pend / cancel); `mySlot` is the caller's own roster slot.
+ * Today's roster. `isMe` is the No. 1. `canDispatch` is anyone on today's
+ * roster (No. 1, 2, or 3) — they may assign / proceed / pend / cancel.
+ * `mySlot` is the caller's own roster slot.
  */
 export interface SrtLeadDto {
   weekStart: string;

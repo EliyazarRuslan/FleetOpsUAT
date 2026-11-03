@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo } from 'react';
-import { formatDate } from '@/lib/utils';
+import { fmtDate } from '@/lib/format/date';
 import { BoardCard, BoardColumn, BoardScroller } from './BoardLayout';
-import { POOL_STATUS_OPTIONS } from './poolStatus';
+import { POOL_STATUS_OPTIONS, statusDisplay } from '@/components/vehicle-availability/statusVocabulary';
 
 /** Subset of the pool row the board renders (structurally satisfied by the
  *  page's ReplacementVehicle). */
@@ -13,6 +13,7 @@ export interface PoolBoardVehicle {
   makeModel: string | null;
   colour: string | null;
   allocation: string | null;
+  category: string | null;
   status: string;
   replacementFor: string | null;
   daysOut: number | null;
@@ -32,7 +33,7 @@ function PoolMeta({ v }: { v: PoolBoardVehicle }) {
   return (
     <span className="flex flex-wrap items-center gap-x-2">
       {v.daysOut != null && <span className={daysOutClass(v.daysOut)}>{v.daysOut}d out</span>}
-      {v.dateOut && <span>· since {formatDate(v.dateOut)}</span>}
+      {v.dateOut && <span>· since {fmtDate(v.dateOut)}</span>}
     </span>
   );
 }
@@ -40,9 +41,10 @@ function PoolMeta({ v }: { v: PoolBoardVehicle }) {
 /**
  * Board (kanban) presentation of the Replacement Pool, grouped by status.
  * Columns follow the canonical POOL_STATUS_OPTIONS order; any unmapped status
- * is appended. Empty columns still render as drop-less placeholders.
+ * is appended. Empty columns still render as drop-less placeholders. A card
+ * opens the same detail drawer as a table row.
  */
-export default function PoolBoard({ vehicles }: { vehicles: PoolBoardVehicle[] }) {
+export default function PoolBoard({ vehicles, onOpen }: { vehicles: PoolBoardVehicle[]; onOpen?: (id: string) => void }) {
   const columns = useMemo(() => {
     const map = new Map<string, PoolBoardVehicle[]>();
     for (const status of POOL_STATUS_OPTIONS) map.set(status, []);
@@ -58,16 +60,17 @@ export default function PoolBoard({ vehicles }: { vehicles: PoolBoardVehicle[] }
   return (
     <BoardScroller>
       {columns.map(([status, rows]) => (
-        <BoardColumn key={status} label={status} count={rows.length}>
+        <BoardColumn key={status} label={statusDisplay(status)} count={rows.length}>
           {rows.map((v) => (
             <BoardCard
               key={v.id}
               plate={v.vehicle}
               makeModel={v.makeModel}
               colour={v.colour}
-              tag={v.allocation}
+              tag={v.category}
               covers={v.replacementFor}
               meta={<PoolMeta v={v} />}
+              onOpen={onOpen ? () => onOpen(v.id) : undefined}
             />
           ))}
         </BoardColumn>

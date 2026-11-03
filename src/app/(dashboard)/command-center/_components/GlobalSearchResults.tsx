@@ -2,8 +2,10 @@
 
 import { useQuery } from '@tanstack/react-query';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { fmtIsoDate } from '@/lib/sgTime';
-import { SLOT_META, STATUS_LABEL, STATUS_TONE } from '../_lib/constants';
+import EmptyState from '@/components/ui/EmptyState';
+import { fmtDate } from '@/lib/format/date';
+import { SLOT_META } from '../_lib/constants';
+import { slotRangeLabel } from '../_lib/slotLabel';
 
 interface SearchHit {
   id: string;
@@ -27,10 +29,6 @@ interface Props {
    *  slot table, so the full hit is passed for the caller to route. */
   onGo: (hit: SearchHit) => void;
 }
-
-// jobDate is a plain 'yyyy-MM-dd' date, not an instant — fmtIsoDate renders it
-// UTC-pinned so it can never drift a day off (see src/lib/sgTime.ts).
-const fmtDate = fmtIsoDate;
 
 /**
  * Cross-day search results — the planner GET is date-scoped, so this band
@@ -57,21 +55,21 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
   return (
     <div className="rounded-xl border border-neutral-200 bg-surface-raised">
       <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-2">
-        <p className="text-xs font-semibold uppercase tracking-label text-neutral-500">
+        <p className="text-sm font-medium text-ink">
           All days · “{q}”
         </p>
-        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-bold tabular-nums text-neutral-600">
+        <span className="text-xs tabular-nums text-neutral-500">
           {hits.length}{hits.length === 50 ? '+' : ''}
         </span>
       </div>
       {isLoading ? (
-        <p className="px-4 py-3 text-xs text-neutral-400">Searching…</p>
+        <p className="px-4 py-3 text-sm text-neutral-500" role="status">Searching…</p>
       ) : hits.length === 0 ? (
-        <p className="px-4 py-3 text-xs italic text-neutral-400">No jobs match on any date.</p>
+        <EmptyState compact bare title="No jobs match on any date" />
       ) : (
         <ul className="max-h-72 divide-y divide-neutral-100 overflow-y-auto overscroll-contain">
           {hits.map((h) => {
-            const slotLabel = SLOT_META.find((m) => m.key === h.timeSlot)?.label ?? h.timeSlot ?? '—';
+            const slotLabel = slotRangeLabel(SLOT_META.find((m) => m.key === h.timeSlot)?.label ?? h.timeSlot ?? '—');
             const isCurrent = h.jobDate === currentDate;
             return (
               <li key={h.id}>
@@ -81,20 +79,16 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
                   className={`interactive flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-neutral-50 ${isCurrent ? 'opacity-60' : ''}`}
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >
-                  <span className="w-24 shrink-0 text-xs font-semibold tabular-nums text-ink">{fmtDate(h.jobDate)}</span>
-                  <span className="w-24 shrink-0 truncate font-mono text-2xs text-neutral-500">{slotLabel}</span>
-                  <span className="w-28 shrink-0 truncate text-sm font-semibold text-ink">{h.vehicleNumber || '—'}</span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
+                  <span className="w-24 shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-ink">{fmtDate(h.jobDate)}</span>
+                  <span className="w-24 shrink-0 truncate tabular-nums text-xs text-neutral-500" title={slotLabel}>{slotLabel}</span>
+                  <span className="min-w-[7.5rem] shrink-0 whitespace-nowrap text-sm font-medium tabular-nums text-ink">{h.vehicleNumber || '—'}</span>
+                  <span className="min-w-0 flex-1 truncate text-xs text-neutral-600" title={[h.company, h.jobScope].filter(Boolean).join(' · ') || undefined}>
                     {[h.company, h.jobScope].filter(Boolean).join(' · ') || '—'}
                   </span>
                   {isCurrent && (
-                    <span className="shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-neutral-500">
-                      This board
-                    </span>
+                    <span className="shrink-0 whitespace-nowrap text-xs text-neutral-500">This board</span>
                   )}
-                  <StatusBadge tone={STATUS_TONE[h.status ?? ''] ?? 'neutral'} size="sm">
-                    {STATUS_LABEL[h.status ?? ''] ?? (h.status ?? 'Pending').replace(/_/g, ' ')}
-                  </StatusBadge>
+                  <StatusBadge status={h.status ?? 'PENDING'} size="sm" />
                 </button>
               </li>
             );
@@ -102,7 +96,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
         </ul>
       )}
       {otherDays.length > 0 && (
-        <p className="border-t border-neutral-100 px-4 py-1.5 text-2xs text-neutral-400">
+        <p className="border-t border-neutral-100 px-4 py-1.5 text-xs text-neutral-400">
           Click a row to jump to that day’s board.
         </p>
       )}

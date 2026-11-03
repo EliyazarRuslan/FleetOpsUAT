@@ -7,6 +7,7 @@ import { readingInputSchema, type ReadingInput } from '@/lib/vehicleReadings';
 import { saveReading } from '@/server/vehicleReadings/store';
 import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { pairIsMine } from '@/server/recoveries/recoveryStartGate';
+import { bindJobAccessCaller, isCallerAssignedToJob, JOB_ACCESS_COLUMNS, type JobAccessRow } from '@/server/mobile/jobAccessRule';
 
 /**
  * POST /api/mobile/assignments/[id]/vehicle-reading
@@ -21,6 +22,7 @@ import { pairIsMine } from '@/server/recoveries/recoveryStartGate';
  * Incomplete checks are rejected. Odometer floors: the vehicle's own last
  * servicing mileage, and for RETURN the replacement's HANDOVER reading.
  * A customer COLLECTED reading also becomes the job's current mileage.
+ * Only a caller on the job (jobAccessRule) may write; anyone else gets 404.
  * Specs: docs/superpowers/specs/2026-09-30-dashboard-readings-design.md,
  *        docs/superpowers/specs/2026-10-01-collected-delivered-readings-design.md
  */
@@ -35,10 +37,9 @@ const bodySchema = z.discriminatedUnion('role', [
   }),
 ]);
 
-interface JobRow {
+interface JobRow extends JobAccessRow {
   vehicle_number: string | null;
   replacement_vehicle: string | null;
-  workshop_scopes: string | null;
   veh_last_servicing_mileage: string | null;
   rpl_last_servicing_mileage: string | null;
   handover_km: number | null;
@@ -125,11 +126,10 @@ export async function POST(
     }
 
     const pool = await getPool();
-    const jobRes = await pool
-      .request()
+    const jobRes = await bindJobAccessCaller(pool.request(), mobileUser)
       .input('id', sql.NVarChar(100), id)
       .query<JobRow>(`
-        SELECT j.vehicle_number, j.replacement_vehicle, j.workshop_scopes,
+        SELECT j.vehicle_number, j.replacement_vehicle, ${JOB_ACCESS_COLUMNS},
                flv.last_servicing_mileage AS veh_last_servicing_mileage,
                flr.last_servicing_mileage AS rpl_last_servicing_mileage,
                (SELECT TOP 1 r.odometer_km FROM fc_vehicle_readings r
@@ -141,7 +141,9 @@ export async function POST(
         WHERE j.id = @id
       `);
     const job = jobRes.recordset[0];
-    if (!job) return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
+    if (!job || !isCallerAssignedToJob(job, mobileUser)) {
+      return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
+    }
 
     const body = parsed.data;
     return body.role === 'USER'

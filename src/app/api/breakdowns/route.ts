@@ -27,6 +27,65 @@ const createSchema = z.object({
   claimType: z.enum(['OWN_DAMAGE', 'THIRD_PARTY']).optional(),
 });
 
+/** Open cases are few and all must show; this only guards a runaway table. */
+const OPEN_CAP = 500;
+/** Closed history (resolved + cancelled) returned with includeResolved. */
+const CLOSED_CAP = 200;
+/** Legacy cap for an explicit ?status= filter. */
+const STATUS_CAP = 100;
+
+function findCases(where: Record<string, unknown>, take: number) {
+  return db.breakdownCase.findMany({
+    where,
+    orderBy: { reportedAt: 'desc' },
+    take,
+    include: {
+      vehicle: { select: { vehicleNumber: true, model: true, cceOwner: true } },
+      reportedByUser: { select: { fullName: true } },
+      assignedToUser: { select: { fullName: true } },
+      // Mobile-submitted breakdown/accident reports (info keyed on the device)
+      // plus their evidence photos, so the recoveries card can surface them.
+      // Only the latest report is shown, and only the fields the UI reads —
+      // avoids over-fetching every report + all photos.
+      breakdownReports: {
+        orderBy: { submittedAt: 'desc' },
+        take: 1,
+        select: {
+          callerName: true,
+          callerPhone: true,
+          breakdownDetails: true,
+          actionTaken: true,
+          remarks: true,
+          workshop: true,
+          towingVendor: true,
+          towPhone: true,
+          jobType: true,
+          submittedAt: true,
+          photos: { select: { id: true, url: true }, take: 20 },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Cases for the Recoveries page. With includeResolved the open cases and the
+ * closed history load separately — one shared `take: 100` used to let closed
+ * rows crowd open cases out — and `meta.closedTotal` tells the page how many
+ * closed cases exist beyond the ones returned, so nothing is capped silently.
+ */
+async function loadCases(status: string | null, includeResolved: boolean) {
+  if (status) return { cases: await findCases({ status }, STATUS_CAP), meta: null };
+  if (!includeResolved) return { cases: await findCases({ status: 'OPEN' }, OPEN_CAP), meta: null };
+  const closedWhere = { status: { not: 'OPEN' } };
+  const [open, closed, closedTotal] = await Promise.all([
+    findCases({ status: 'OPEN' }, OPEN_CAP),
+    findCases(closedWhere, CLOSED_CAP),
+    db.breakdownCase.count({ where: closedWhere }),
+  ]);
+  return { cases: [...open, ...closed], meta: { closedTotal, closedReturned: closed.length } };
+}
+
 export async function GET(request: NextRequest) {
   try {
     await requireModuleView(request, 'recoveries', { legacyRoles: RECOVERY_WRITE_ROLES });
@@ -35,44 +94,7 @@ export async function GET(request: NextRequest) {
     const status = url.searchParams.get('status');
     const includeResolved = url.searchParams.get('includeResolved') === 'true';
 
-    const where: Record<string, unknown> = {};
-    if (status) {
-      where.status = status;
-    } else if (!includeResolved) {
-      where.status = 'OPEN';
-    }
-
-    const cases = await db.breakdownCase.findMany({
-      where,
-      orderBy: { reportedAt: 'desc' },
-      take: 100,
-      include: {
-        vehicle: { select: { vehicleNumber: true, model: true, cceOwner: true } },
-        reportedByUser: { select: { fullName: true } },
-        assignedToUser: { select: { fullName: true } },
-        // Mobile-submitted breakdown/accident reports (info keyed on the device)
-        // plus their evidence photos, so the recoveries card can surface them.
-        // Only the latest report is shown, and only the fields the UI reads —
-        // avoids over-fetching every report + all photos.
-        breakdownReports: {
-          orderBy: { submittedAt: 'desc' },
-          take: 1,
-          select: {
-            callerName: true,
-            callerPhone: true,
-            breakdownDetails: true,
-            actionTaken: true,
-            remarks: true,
-            workshop: true,
-            towingVendor: true,
-            towPhone: true,
-            jobType: true,
-            submittedAt: true,
-            photos: { select: { id: true, url: true }, take: 20 },
-          },
-        },
-      },
-    });
+    const { cases, meta } = await loadCases(status, includeResolved);
 
     // Source detailing jobs for accident cases replicated from a FAILED
     // workshop visit — Recoveries renders them read-only with an editable
@@ -178,11 +200,12 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json({ success: true, data, ...(meta ? { meta } : {}) });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
+    console.error('[breakdowns GET]', error);
     return NextResponse.json({ success: false, error: 'Failed to load breakdowns' }, { status: 500 });
   }
 }

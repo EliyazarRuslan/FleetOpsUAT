@@ -29,17 +29,37 @@ export function totalsOf(buckets: readonly JobsBucket[]): JobsTotals {
   return totals;
 }
 
-/** Spoken summary of the overview chart for assistive tech. */
-/** Chart rows: a bucket with nothing created has no rate, so its % keys become null and the lines skip it. */
+/**
+ * Chart rows: a rate with a zero denominator is null, so the line shows a gap
+ * instead of a false 0 %. Completion divides by created − cancelled; the
+ * failed and cancelled rates divide by created.
+ */
 export function overviewRows(buckets: readonly JobsBucket[]): Array<Omit<JobsBucket, 'completionPct' | 'failedPct' | 'cancelledPct'> & { completionPct: number | null; failedPct: number | null; cancelledPct: number | null }> {
-  return buckets.map((b) => (b.created > 0 ? b : { ...b, completionPct: null, failedPct: null, cancelledPct: null }));
+  return buckets.map((b) => ({
+    ...b,
+    completionPct: b.created - b.cancelled > 0 ? b.completionPct : null,
+    failedPct: b.created > 0 ? b.failedPct : null,
+    cancelledPct: b.created > 0 ? b.cancelledPct : null,
+  }));
 }
 
-export function overviewAria(buckets: readonly JobsBucket[]): string {
-  if (buckets.length === 0) return 'Performance overview: no jobs in this window';
+/** True when at least one period created a job — otherwise there is no rate to plot. */
+export function hasRates(buckets: readonly JobsBucket[]): boolean {
+  return buckets.some((b) => b.created > 0);
+}
+
+/** Spoken summary of the jobs-created chart for assistive tech. */
+export function createdAria(buckets: readonly JobsBucket[]): string {
+  if (buckets.length === 0) return 'Jobs created: no jobs in this window';
   const totals = totalsOf(buckets);
   const peak = buckets.reduce((best, bucket) => (bucket.created > best.created ? bucket : best), buckets[0]);
-  return `Performance overview across ${buckets.length} periods: ${totals.created} jobs created (${totals.detailing} detailing, ${totals.recovery} recovery), ${totals.completed} completed, ${totals.completionPct.toFixed(1)} percent completion. Busiest period ${peak.label} with ${peak.created} created.`;
+  return `Jobs created across ${buckets.length} periods: ${totals.created} in total (${totals.detailing} detailing, ${totals.recovery} recovery). Busiest period ${peak.label} with ${peak.created} created.`;
+}
+
+/** Spoken summary of the outcome-rates chart. */
+export function ratesAria(buckets: readonly JobsBucket[]): string {
+  const totals = totalsOf(buckets);
+  return `Outcome rates across ${buckets.length} periods: ${totals.completionPct.toFixed(1)} percent of jobs closed overall, ${totals.cancelled} cancelled and ${totals.failed} failed.`;
 }
 
 /** Spoken summary of the day table. */

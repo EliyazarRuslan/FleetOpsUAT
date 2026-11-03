@@ -25,7 +25,7 @@ export default function MobileNav({ userRoles, isOpen, onClose }: MobileNavProps
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- small static brand SVG; Next Image is overkill and needs SVG config */}
             <img src={TENANT.logo.svg} alt={TENANT.name} className="size-8 shrink-0" />
-            <span className="text-sm font-bold tracking-tight">FleetOps</span>
+            <span className="text-sm font-bold">FleetOps</span>
           </div>
           <button
             type="button"

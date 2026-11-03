@@ -15,6 +15,7 @@ import {
   type RentalState,
 } from '@/lib/rentalState';
 import { recordJobAction, resolveActorName } from './jobActions';
+import { laneRankMoveSet } from './laneOrder';
 
 /**
  * Open / Close Rental jobs (and legacy RETURNS) currently showing `plate` as
@@ -80,9 +81,11 @@ export async function recordRentalStateFlip(params: {
       req.input(`id${i}`, sql.NVarChar(100), id);
       return `@id${i}`;
     });
+    // A flipped job lands at the bottom of its new lane's unranked block.
+    const rankSet = await laneRankMoveSet({ slot: '@to' });
     const moved = await req.query<{ id: string }>(`
       UPDATE fc_detailing_jobs
-      SET time_slot = @to, updated_at = GETDATE()
+      SET time_slot = @to${rankSet}, updated_at = GETDATE()
       OUTPUT INSERTED.id
       WHERE id IN (${idParams.join(', ')})
         AND time_slot IN (@from, @legacy)

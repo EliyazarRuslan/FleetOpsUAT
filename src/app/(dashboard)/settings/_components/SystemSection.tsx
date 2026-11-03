@@ -4,9 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
 
 interface PoolInfo {
-  server: string | null;
   database: string | null;
-  user: string | null;
   encrypt: boolean;
 }
 interface SystemResponse {
@@ -61,8 +59,6 @@ export default function SystemSection() {
             </div>
           </div>
           <div className="space-y-1.5 text-xs text-neutral-600">
-            <div className="flex justify-between"><span className="text-neutral-400">Server</span><span className="font-mono text-xs">{db?.server ?? 'GBITR01V'}</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">User</span><span>{db?.user ?? 'ReadUser'}</span></div>
             <div className="flex justify-between"><span className="text-neutral-400">Encrypt</span><span className={db?.encrypt ? 'text-[var(--status-success-fg)] font-medium' : ''}>{db ? (db.encrypt ? 'On' : 'Off') : 'On'}</span></div>
           </div>
         </div>

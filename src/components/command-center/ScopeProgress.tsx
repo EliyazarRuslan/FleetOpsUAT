@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { fmtSgTime } from '@/lib/sgTime';
+import { fmtDateTime, fmtTime } from '@/lib/format/date';
 import RunnerTimeline from './RunnerTimeline';
+import StatusBadge from '@/components/ui/StatusBadge';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -68,19 +69,6 @@ function scopeStatus(p: WorkshopScopePair): ScopeStatus {
   return 'PENDING';
 }
 
-// Named SCOPE_STATUS_TONE (not STATUS_TONE) so it cannot shadow the central
-// command-center STATUS_TONE map with conflicting values.
-const SCOPE_STATUS_TONE: Record<ScopeStatus, string> = {
-  PENDING: 'bg-neutral-100 text-neutral-500',
-  DISPATCHED: 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)]',
-  STARTED: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-  DELIVERED: 'bg-[var(--status-teal-bg)] text-[var(--status-teal-fg)]',
-  COLLECTED: 'bg-[var(--status-indigo-bg)] text-[var(--status-indigo-fg)]',
-  RETURNED: 'bg-[var(--status-violet-bg)] text-[var(--status-violet-fg)]',
-  COMPLETED: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
-  FAILED: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-};
-
 const DOT_TONE: Record<ScopeStatus, string> = {
   PENDING: 'bg-neutral-300',
   DISPATCHED: 'bg-[var(--color-primary)] animate-pulse',
@@ -115,8 +103,8 @@ function ReplacementKeptChip({ pair }: { pair: WorkshopScopePair }) {
   if (!pair.replacementKeptAt) return null;
   return (
     <span
-      title={`${pair.replacementKeptBy ?? '—'} · ${fmtSgTime(pair.replacementKeptAt)}`}
-      className="rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--status-warning-fg)]"
+      title={`${pair.replacementKeptBy ?? '—'} · ${fmtTime(pair.replacementKeptAt)}`}
+      className="rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-bold text-[var(--status-warning-fg)]"
     >
       Repl. kept by customer
     </span>
@@ -133,19 +121,19 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
           {pair.workshop.trim() && (
-            <span className="rounded-sm bg-neutral-100 px-1.5 py-0.5 text-3xs font-extrabold uppercase tracking-label text-neutral-600">
+            <span className="rounded-sm bg-neutral-100 px-1.5 py-0.5 text-xs font-semibold text-neutral-600">
               {pair.workshop.trim()}
             </span>
           )}
-          <span className="text-sm font-semibold tracking-tight text-ink">
+          <span className="text-sm font-semibold text-ink">
             {pair.scope.trim() || '—'}
           </span>
           {pair.ccr?.trim() && (
-            <span className="text-2xs text-neutral-500">— {pair.ccr.trim()}</span>
+            <span className="text-xs text-neutral-500">— {pair.ccr.trim()}</span>
           )}
         </div>
         {milestones.length > 0 ? (
-          <p className="mt-0.5 font-mono text-3xs uppercase tracking-label text-neutral-400">
+          <p className="mt-0.5 tabular-nums text-xs text-neutral-400">
             {milestones.map((m, i) => (
               <span key={m.label}>
                 {i > 0 && <span className="mx-1 text-neutral-300">→</span>}
@@ -154,17 +142,13 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
             ))}
           </p>
         ) : (
-          <p className="mt-0.5 text-3xs italic text-neutral-400">
+          <p className="mt-0.5 text-xs italic text-neutral-400">
             {status === 'PENDING' ? 'Not dispatched yet' : 'Awaiting activity'}
           </p>
         )}
       </div>
       <span className="flex shrink-0 flex-col items-end gap-1">
-        <span
-          className={`rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${SCOPE_STATUS_TONE[status]}`}
-        >
-          {status.charAt(0) + status.slice(1).toLowerCase()}
-        </span>
+        <StatusBadge status={status} size="sm" />
         <ReplacementKeptChip pair={pair} />
       </span>
     </div>
@@ -180,7 +164,7 @@ function HistoryToggle({ jobId }: { jobId: string }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex items-center gap-1.5 rounded px-1 py-0.5 text-2xs font-semibold text-neutral-400 hover:text-neutral-600"
+        className="interactive flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-semibold text-neutral-400 hover:text-neutral-600"
       >
         <svg
           aria-hidden
@@ -204,14 +188,5 @@ function HistoryToggle({ jobId }: { jobId: string }) {
 }
 
 function formatStamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('en-SG', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Singapore',
-  });
+  return fmtDateTime(iso);
 }

@@ -2,7 +2,6 @@
 
 import { useCallback, useRef, useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
-import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { toast } from '@/components/ui/Toast';
 import StepIndicator from './StepIndicator';
@@ -10,6 +9,9 @@ import UploadDropzone from './UploadDropzone';
 import ImportResultPanel from './ImportResultPanel';
 import FleetMappingPanel, { IGNORE, type PreviewData } from './FleetMappingPanel';
 import { type ApiResponse, getErrorMessage } from './uploadShared';
+import LoaderGuide, { LoaderTemplateAction } from './LoaderGuide';
+import { LOADER_STEP_LABELS, loaderSpec } from './loaders';
+import { fmtCount, fmtInt } from '@/lib/format/number';
 
 /* ----------------------------------------------------------------------------
  * FleetUploadSection — guided 3-step dynamic Excel upload for the Fleet table.
@@ -39,9 +41,7 @@ interface CommitData {
   keptManualServicing?: string[];
 }
 
-const STEP_LABELS = ['Upload', 'Map & Preview', 'Result'] as const;
-
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+const SPEC = loaderSpec('fleet');
 
 /** One-line footnote under the result badges: cascade count plus the side effects worth knowing about. */
 function ResultNote({ result }: { result: CommitData }) {
@@ -49,10 +49,10 @@ function ResultNote({ result }: { result: CommitData }) {
   const kept = result.keptManualServicing ?? [];
   return (
     <p className="text-xs text-neutral-600">
-      {plural(result.syncedVehicles, 'vehicle')} synced to the fleet listing.
-      {names > 0 && <> {plural(names, 'CCE/salesman name')} standardized to roster spelling.</>}
+      {fmtCount(result.syncedVehicles, 'vehicle')} synced to the fleet listing.
+      {names > 0 && <> {fmtCount(names, 'CCE/salesman name')} standardized to roster spelling.</>}
       {kept.length > 0 && (
-        <span title={kept.join(', ')}> {plural(kept.length, 'manual servicing correction')} kept (sheet date not newer).</span>
+        <span title={kept.join(', ')}> {fmtCount(kept.length, 'manual servicing correction')} kept (sheet date not newer).</span>
       )}
     </p>
   );
@@ -74,12 +74,6 @@ export default function FleetUploadSection() {
   const [result, setResult] = useState<CommitData | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const downloadTemplate = useCallback(() => {
-    // API route serves the .xlsx as a file download — open in a new context so
-    // the current page state (mid-flow mapping/preview) is never discarded.
-    window.open('/api/fleet/upload/template', '_blank', 'noopener,noreferrer');
-  }, []);
 
   /* ---- step 1: pick + preview ------------------------------------------ */
 
@@ -163,8 +157,8 @@ export default function FleetUploadSection() {
       setResult(data);
       setStep('done');
       toast.success(
-        `Imported · ${data.created} created · ${data.updated} updated${
-          data.skipped ? ` · ${data.skipped} skipped` : ''
+        `Imported · ${fmtInt(data.created)} created · ${fmtInt(data.updated)} updated${
+          data.skipped ? ` · ${fmtInt(data.skipped)} skipped` : ''
         }`,
       );
     } catch (error: unknown) {
@@ -196,27 +190,9 @@ export default function FleetUploadSection() {
   /* ---- render ----------------------------------------------------------- */
 
   return (
-    <SettingsSection
-      eyebrow="Integrations"
-      title="Fleet Excel Upload"
-      description="Upload a vehicle spreadsheet, map its columns to fleet fields, then import. New vehicles are created and existing ones updated by vehicle number."
-      actions={
-        <Button
-          type="button"
-          variant="command"
-          size="sm"
-          onClick={downloadTemplate}
-          icon={
-            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-            </svg>
-          }
-        >
-          Download template
-        </Button>
-      }
-    >
-      <StepIndicator labels={STEP_LABELS} activeIndex={stepIndex(step)} />
+    <SettingsSection title={SPEC.name} description={SPEC.loads} actions={<LoaderTemplateAction spec={SPEC} />}>
+      <LoaderGuide spec={SPEC} />
+      <StepIndicator labels={LOADER_STEP_LABELS} activeIndex={stepIndex(step)} />
 
       {/* STEP 1 — Upload -------------------------------------------------- */}
       {(step === 'idle' || step === 'previewing') && (
@@ -252,9 +228,9 @@ export default function FleetUploadSection() {
           onReset={resetAll}
           badges={
             <>
-              <StatusBadge tone="success">{result.created} created</StatusBadge>
-              <StatusBadge tone="info">{result.updated} updated</StatusBadge>
-              <StatusBadge tone={result.skipped > 0 ? 'warning' : 'neutral'}>{result.skipped} skipped</StatusBadge>
+              <StatusBadge tone="success">{fmtInt(result.created)} created</StatusBadge>
+              <StatusBadge tone="info">{fmtInt(result.updated)} updated</StatusBadge>
+              <StatusBadge tone={result.skipped > 0 ? 'warning' : 'neutral'}>{fmtInt(result.skipped)} skipped</StatusBadge>
             </>
           }
           note={<ResultNote result={result} />}

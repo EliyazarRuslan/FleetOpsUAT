@@ -2,6 +2,7 @@ import Link from 'next/link';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { type UserRow } from '../_lib/types';
 import UserActionsMenu from './UserActionsMenu';
+import ServiceAccountBadge from './ServiceAccountBadge';
 import { RoleBadges, UserAvatar } from './userDisplay';
 import { displayName, userRoles, formatLastLogin } from './userDisplay.helpers';
 
@@ -12,6 +13,21 @@ interface UsersListProps {
   onResetPassword: (u: UserRow) => void;
   onChangeStatus: (u: UserRow) => void;
   onMobileSelect: (u: UserRow) => void;
+}
+
+/** Status (below xl) and last login (below 2xl), stacked under the email where their columns are hidden. */
+function UserSecondaryLine({ user }: { user: UserRow }) {
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 2xl:hidden">
+      <StatusBadge tone={user.status === 'active' ? 'success' : 'neutral'} size="sm" className="capitalize xl:hidden">
+        {user.status}
+      </StatusBadge>
+      {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element suppresses hydration warning */}
+      <span className="truncate text-xs text-neutral-500" suppressHydrationWarning>
+        {user.last_login_at ? `Last login ${formatLastLogin(user.last_login_at)}` : 'Never logged in'}
+      </span>
+    </span>
+  );
 }
 
 /** Populated user list: desktop/tablet table plus a mobile card stack. */
@@ -26,15 +42,18 @@ export default function UsersList({
   return (
     <div className="card overflow-hidden p-0">
       {/* Desktop / Tablet table — crm-list-table paints the gold thead band */}
-      <div className="crm-list-table hidden md:block overflow-x-auto">
-        <table className="w-full text-xs">
+      <div className="crm-list-table hidden md:block">
+        {/* Fixed layout so the table never outgrows the pane: the name truncates,
+            Status folds into the name cell below xl and Last login below 2xl
+            (both stay on the user's page). */}
+        <table className="w-full table-fixed text-xs">
           <thead>
             <tr>
-              <th className="px-4 py-3 text-left label-th">Full Name</th>
-              <th className="px-4 py-3 text-left label-th">Roles</th>
-              <th className="px-4 py-3 text-left label-th">Status</th>
-              <th className="px-4 py-3 text-left label-th">Last Login</th>
-              <th className="px-4 py-3 text-right label-th">Actions</th>
+              <th className="px-4 py-3 text-left label-th">Full name</th>
+              <th className="w-[38%] px-4 py-3 text-left label-th xl:w-[30%]">Roles</th>
+              <th className="hidden w-24 px-4 py-3 text-left label-th xl:table-cell">Status</th>
+              <th className="hidden w-40 px-4 py-3 text-left label-th 2xl:table-cell">Last login</th>
+              <th className="w-28 px-3 py-3 text-right label-th"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -43,14 +62,18 @@ export default function UsersList({
                 <td className="px-4 py-2.5">
                   <Link
                     href={`/settings/users/${u.id}`}
-                    className="group flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    className="group flex min-w-0 items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
                     <UserAvatar name={displayName(u)} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-ink group-hover:text-[var(--color-primary-accessible)]">
-                        {displayName(u)}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="block truncate text-sm font-semibold text-ink group-hover:text-[var(--color-primary-accessible)]" title={displayName(u)}>
+                          {displayName(u)}
+                        </span>
+                        {u.is_service_account && <ServiceAccountBadge className="shrink-0" />}
                       </span>
-                      <span className="block truncate text-xs text-neutral-500">{u.email}</span>
+                      <span className="block truncate text-xs text-neutral-500" title={u.email}>{u.email}</span>
+                      <UserSecondaryLine user={u} />
                     </span>
                   </Link>
                 </td>
@@ -59,25 +82,27 @@ export default function UsersList({
                     type="button"
                     onClick={() => onEdit(u)}
                     title="Edit roles"
-                    className="flex flex-wrap gap-1.5 rounded-md p-0.5 text-left hover:bg-neutral-100"
+                    aria-label={`Edit roles for ${displayName(u)}`}
+                    className="interactive flex max-w-full flex-wrap gap-1.5 rounded-md p-0.5 text-left hover:bg-neutral-100"
                   >
                     <RoleBadges roles={userRoles(u)} />
                   </button>
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="hidden px-4 py-2.5 xl:table-cell">
                   <StatusBadge tone={u.status === 'active' ? 'success' : 'neutral'} size="sm" className="capitalize">
                     {u.status}
                   </StatusBadge>
                 </td>
                 {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                <td className="px-4 py-2.5 text-neutral-500 whitespace-nowrap" suppressHydrationWarning>{formatLastLogin(u.last_login_at)}</td>
-                <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                <td className="hidden px-4 py-2.5 text-neutral-500 2xl:table-cell" suppressHydrationWarning>{formatLastLogin(u.last_login_at)}</td>
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
                   <UserActionsMenu
                     onEdit={() => onEdit(u)}
                     onResetPassword={() => onResetPassword(u)}
                     onChangeStatus={() => onChangeStatus(u)}
                     changeStatusDisabled={currentUserId === u.id}
                     changeStatusLabel={u.status === 'active' ? 'Deactivate user' : 'Reactivate user'}
+                    changeStatusDanger={u.status === 'active'}
                     ariaLabel={`More actions for ${displayName(u)}`}
                   />
                 </td>
@@ -101,6 +126,7 @@ export default function UsersList({
                 <UserAvatar name={displayName(u)} size="sm" />
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-ink text-sm">{displayName(u)}</p>
+                  {u.is_service_account && <ServiceAccountBadge />}
                   <p className="truncate text-xs text-neutral-500">{u.email}</p>
                 </div>
               </div>

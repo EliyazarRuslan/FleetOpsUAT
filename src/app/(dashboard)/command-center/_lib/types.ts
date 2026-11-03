@@ -63,7 +63,8 @@ export interface DetailingJob {
   carriedFromDate?: string | null;
   photoUrls?: string[];
   /** Vehicle Checklist shots by category (fc_detailing_jobs.checklist_photos).
-   *  URLs also appear in photoUrls — this only carries the Front/Back/OBU tags. */
+   *  URLs also appear in photoUrls — this carries Front/Back/Dashboard/
+   *  Replacement tags for captions. */
   checklistPhotos?: import('@/lib/detailingChecklist').ChecklistPhotos;
   /** CCR/SRT who pressed Start on the mobile job (fc_detailing_jobs.attended_by). */
   attendedBy?: string | null;
@@ -71,6 +72,9 @@ export interface DetailingJob {
   currentMileage?: number | null;
   currentMileageAt?: string | null;
   currentMileageBy?: string | null;
+  /** CCE-set run order inside a cross-day section (fc_detailing_jobs.lane_rank)
+   *  — Ready to return, rental lanes, Test drive, Breakdown. null = unranked. */
+  laneRank?: number | null;
 }
 
 /** GET /api/detailing?id= — the job in board shape plus the lane it sits in.
@@ -133,6 +137,12 @@ export interface CancelledJob {
   timeSlot: string | null;
   /** From the audit trail's status→CANCELLED entry; null on pre-audit rows. */
   cancelledBy: string | null;
+  /** The canceller's current display name (users.full_name), else `cancelledBy`. */
+  cancelledByName?: string | null;
+  /** Reason from the Cancel dialog (JOB_CANCELLED history row). */
+  cancelledReason?: string | null;
+  /** The job's PIC — lets the board's Job PIC filter apply to this list. */
+  jobPic?: string | null;
   cancelledAt: string | null;
 }
 
@@ -141,7 +151,11 @@ export interface DetailingResponse {
   data: {
     date: string;
     slots: Record<string, DetailingJob[]>;
-    summary: { total: number; picCount: number; completed: number };
+    /** Day total excludes CANCELLED (shared rule: ./boardCounts). */
+    summary: { total: number; picCount: number; completed: number; cancelled?: number };
+    /** Booked jobs per lane for the date — every non-cancelled job, ignoring
+     *  the PIC/search filter. Drives every capacity readout. */
+    slotBooked?: Record<string, number>;
     pics: string[];
     returned?: ReturnedJob[];
     ghosts?: GhostJob[];
@@ -162,6 +176,8 @@ export interface WaitlistJob {
   taskStatus: string;
   /** Customer rejected the assigned replacement — surfaced as a waitlist chip. */
   replRejected?: boolean;
+  /** CCE-set Wait List run order (fc_detailing_jobs.lane_rank); null = unranked. */
+  laneRank?: number | null;
 }
 
 export interface BreakdownRow {

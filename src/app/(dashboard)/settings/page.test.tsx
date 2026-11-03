@@ -67,20 +67,23 @@ describe('Settings ?section= deep link', () => {
     const { rerender } = render(<Page />);
     fireEvent.click(await activeNav('AI Providers'));
     fireEvent.click(screen.getAllByRole('button', { name: 'Users' })[0]);
-    expect(pane()).toBe('users');
-    // The nav click keeps the URL in step, so the link's URL counts as a change.
-    expect(nav.replace).toHaveBeenLastCalledWith('?section=users', { scroll: false });
+    // The section lives in the URL: a nav click writes it and the URL drives the pane.
+    expect(nav.replace).toHaveBeenLastCalledWith('/settings?section=users', { scroll: false });
     nav.qs = 'section=users';
     rerender(<Page />);
+    expect(pane()).toBe('users');
     nav.qs = 'section=ai-providers';
     rerender(<Page />);
     expect(pane()).toBe('ai-providers');
   });
 
-  it('still switches immediately on a nav click', async () => {
-    render(<Page />);
+  it('a nav click writes the section to the URL, which switches the pane', async () => {
+    const { rerender } = render(<Page />);
     await activeNav('Users');
     fireEvent.click((await screen.findAllByRole('button', { name: 'AI Providers' }))[0]);
+    expect(nav.replace).toHaveBeenLastCalledWith('/settings?section=ai-providers', { scroll: false });
+    nav.qs = 'section=ai-providers';
+    rerender(<Page />);
     expect(pane()).toBe('ai-providers');
     expect(await activeNav('AI Providers')).toBeTruthy();
   });

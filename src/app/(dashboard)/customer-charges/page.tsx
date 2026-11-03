@@ -2,8 +2,10 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
+import Tabs, { type TabItem } from '@/components/ui/tabs';
 import { monthSg } from '@/lib/sgTime';
 import FAB from '@/components/ui/fab';
 import { toast } from '@/components/ui/Toast';
@@ -28,6 +30,13 @@ interface ChargesResponse {
   error?: string;
 }
 
+type SectionTab = 'charges' | 'claims';
+
+const SECTION_TABS: TabItem<SectionTab>[] = [
+  { id: 'charges', label: 'Charges' },
+  { id: 'claims', label: 'Field claims' },
+];
+
 export default function CustomerChargesPage() {
   const queryClient = useQueryClient();
   const { canCreate, canDo } = useModulePermissions('customer-charges');
@@ -35,7 +44,7 @@ export default function CustomerChargesPage() {
   const filters = useChargeFilters();
   const { status, category, customerCode, from, to } = filters;
 
-  const [activeTab, setActiveTab] = useState<'charges' | 'claims'>('charges');
+  const [activeTab, setActiveTab] = useState<SectionTab>('charges');
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<CustomerCharge | null>(null);
@@ -152,15 +161,14 @@ export default function CustomerChargesPage() {
   const openNew = () => { setEditing(null); setShowForm(true); };
 
   return (
-    <div className="space-y-5 animate-fade-in page-container-fluid">
+    <Page>
       <PageHeader
-        eyebrow="Finance"
         title="Customer Charges"
         description="Charges and claims billed to customers"
         actions={
           <>
             <ExportButton
-              items={[{ type: 'customer-charges', label: 'Customer Charges' }]}
+              items={[{ type: 'customer-charges', label: 'Customer charges' }]}
               disabled={!canDo('export')}
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />
@@ -173,14 +181,12 @@ export default function CustomerChargesPage() {
         }
       />
 
-      <div role="tablist" aria-label="Customer charges sections" className="flex gap-1 border-b border-neutral-200">
-        <TabButton active={activeTab === 'charges'} onClick={() => setActiveTab('charges')}>
-          Charges
-        </TabButton>
-        <TabButton active={activeTab === 'claims'} onClick={() => setActiveTab('claims')}>
-          Field Claims
-        </TabButton>
-      </div>
+      <Tabs
+        items={SECTION_TABS}
+        value={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Customer charges sections"
+      />
 
       {activeTab === 'claims' ? (
         <ClaimsTab />
@@ -222,24 +228,6 @@ export default function CustomerChargesPage() {
       />
         </>
       )}
-    </div>
-  );
-}
-
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={`interactive -mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
-        active
-          ? 'border-[var(--color-primary)] text-[var(--color-neutral-800)]'
-          : 'border-transparent text-neutral-500 hover:text-neutral-700'
-      }`}
-    >
-      {children}
-    </button>
+    </Page>
   );
 }

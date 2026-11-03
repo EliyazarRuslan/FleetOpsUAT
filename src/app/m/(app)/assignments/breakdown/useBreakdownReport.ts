@@ -6,8 +6,11 @@ import {
   rejectedPhotoMessage,
   uploadBreakdownPhotosDetailed,
   uploadOrQueuePhotosDetailed,
+  type PhotoUploadResult,
   type PickedPhoto,
 } from '@/lib/mobile/photoUpload';
+import { breakdownReceipt } from './_lib/breakdownReceipt';
+import { showReceipt } from '@/lib/mobile/receiptStore';
 import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { setFlash } from '@/lib/mobile/flash';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
@@ -22,6 +25,8 @@ export interface ReportResponse {
   createdAt: string;
   /** Set when a photo for this report was durably parked under Sync — read once by `onSuccess` to flash the destination screen, then discarded. */
   rejectedPhotoFlash?: string;
+  /** Photo outcome of this submit — read once by `onSuccess` for the receipt. */
+  photoTally?: PhotoUploadResult;
 }
 
 /**
@@ -45,12 +50,15 @@ export interface ReportResponse {
 export function useBreakdownReport({
   assignmentId,
   clientReportId,
+  jobRef = null,
   state,
   photos,
   onLocked,
   onSubmitError,
 }: {
   assignmentId: string;
+  /** Card job number, for the receipt only. */
+  jobRef?: string | null;
   clientReportId: string;
   state: BreakdownFormState;
   photos: PickedPhoto[];
@@ -102,11 +110,13 @@ export function useBreakdownReport({
         // shared clientReportId: the photo endpoint stores them unattached and
         // the report-create reconcile links them once the queued POST lands.
         let rejectedFlash: string | undefined;
+        let photoTally: PhotoUploadResult | undefined;
         if (photos.length > 0) {
           const result = await uploadOrQueuePhotosDetailed(photos, token ?? '', {
             clientReportId,
             ...(plate ? { vehicleNumber: plate } : {}),
           });
+          photoTally = result;
           if (result.rejected.length > 0) {
             console.warn(
               `[breakdown report] ${result.rejected.length} photo(s) refused — parked under Sync (needs attention)`,
@@ -121,6 +131,7 @@ export function useBreakdownReport({
           status: 'QUEUED_OFFLINE',
           createdAt: new Date().toISOString(),
           rejectedPhotoFlash: rejectedFlash,
+          photoTally,
         } satisfies ReportResponse;
       }
 
@@ -150,8 +161,9 @@ export function useBreakdownReport({
           console.warn(
             `[breakdown report] ${result.rejected.length} photo(s) refused — parked under Sync (needs attention)`,
           );
-          return { ...report, rejectedPhotoFlash: rejectedPhotoMessage(result.rejected) } satisfies ReportResponse;
+          return { ...report, rejectedPhotoFlash: rejectedPhotoMessage(result.rejected), photoTally: result } satisfies ReportResponse;
         }
+        return { ...report, photoTally: result } satisfies ReportResponse;
       }
       return report;
     },
@@ -165,6 +177,7 @@ export function useBreakdownReport({
       // both ['mobile-assignments'] and ['mobile-assignments', 'completed'].
       void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
       if (data.rejectedPhotoFlash) setFlash(data.rejectedPhotoFlash, 'warning');
+      showReceipt(breakdownReceipt({ data, clientReportId, jobRef, plate: state.vehicleNumber, picked: photos.length, submittedAt: Date.now() }));
       router.replace('/m/assignments');
     },
     onError: (err) => {

@@ -3,7 +3,11 @@ import { MobileApiError } from '@/lib/mobile/client';
 import {
   FLEET_LIST_NOT_DOWNLOADED_MESSAGE,
   VEHICLE_NOT_FOUND_MESSAGE,
+  CREATE_NEEDS_PLATE,
+  CREATE_NEEDS_REPLACEMENT,
+  CREATE_NEEDS_SCOPE,
   canSubmitRecovery,
+  createBlockedReason,
   cleanScopePairs,
   offlinePlateError,
   replacementToYesNo,
@@ -127,5 +131,29 @@ describe('splitRecoveryError', () => {
 
   it('returns no errors when nothing failed', () => {
     expect(splitRecoveryError(null)).toEqual({ vehicleError: '', submitError: '' });
+  });
+});
+
+describe('createBlockedReason', () => {
+  it('names the first missing piece, in form order', () => {
+    expect(createBlockedReason({ ...baseGate, vehicleNumber: ' ' }, '')).toBe(CREATE_NEEDS_PLATE);
+    expect(createBlockedReason({ ...baseGate, plateBlocked: true }, VEHICLE_NOT_FOUND_MESSAGE)).toBe(VEHICLE_NOT_FOUND_MESSAGE);
+    expect(createBlockedReason({ ...baseGate, joinedScope: '' }, '')).toBe(CREATE_NEEDS_SCOPE);
+    expect(createBlockedReason({ ...baseGate, replacement: null }, '')).toBe(CREATE_NEEDS_REPLACEMENT);
+    expect(createBlockedReason({ ...baseGate, otIncomplete: true }, '')).toMatch(/overtime start and end/);
+  });
+
+  it('agrees with canSubmitRecovery: no reason exactly when Create is allowed (pending aside)', () => {
+    const gates: SubmitGate[] = [
+      baseGate,
+      { ...baseGate, vehicleNumber: '' },
+      { ...baseGate, joinedScope: '' },
+      { ...baseGate, replacement: null },
+      { ...baseGate, otIncomplete: true },
+      { ...baseGate, plateBlocked: true },
+    ];
+    for (const g of gates) {
+      expect(createBlockedReason(g, 'x') === null).toBe(canSubmitRecovery(g));
+    }
   });
 });

@@ -249,7 +249,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
               onFocus={(e) => e.currentTarget.select()}
               aria-label={`Digit ${idx + 1} of ${PIN_LENGTH}`}
               disabled={submitting}
-              className={`h-16 w-full rounded-xl border-2 bg-white text-center font-display text-2xl font-bold tracking-wider tabular-nums text-[var(--color-neutral-800)] shadow-sm transition-colors focus:outline-none sm:h-20 sm:text-3xl ${
+              className={`h-16 w-full rounded-xl border-2 bg-white text-center font-display text-2xl font-bold tracking-wider tabular-nums text-[var(--color-neutral-800)] shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 sm:h-20 sm:text-3xl ${
                 error
                   ? 'border-red-400 focus:border-red-500'
                   : value

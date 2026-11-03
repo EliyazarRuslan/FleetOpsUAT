@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
 import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -65,6 +67,14 @@ function makeKey(): string {
 
 function emptyAdhoc(): DraftLine {
   return { _key: makeKey(), sourceKind: 'ADHOC', description: '', quantity: 1, unitPrice: 0 };
+}
+
+/** Anything typed or picked since the form opened (an untouched first line doesn't count). */
+function hasDraftInput(fields: string[], lines: DraftLine[]): boolean {
+  if (fields.some((f) => f.trim() !== '')) return true;
+  if (lines.length !== 1) return true;
+  const [l] = lines;
+  return l.sourceKind !== 'ADHOC' || l.description.trim() !== '' || l.unitPrice !== 0 || l.quantity !== 1;
 }
 
 interface BillFormModalProps {
@@ -233,9 +243,20 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
     },
   });
 
+  const dirty = hasDraftInput([customerCode, customerName, notes], lines) && !mutation.isPending;
+
   return (
-    <Modal open={open} onClose={onClose} title="New Customer Bill" size="xl">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="New customer bill"
+      size="xl"
+      dirty={dirty}
+      footer={<ModalFooter form="bill-form" primaryLabel="Create bill" loading={mutation.isPending} />}
+    >
+      {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form, TanStack mutation, no SSR submit */}
       <form
+        id="bill-form"
         onSubmit={(e) => {
           // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only TanStack mutation, no SSR submission
           e.preventDefault();
@@ -245,19 +266,25 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
         className="space-y-5"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <LookupCombobox
+            kind="customer"
+            id="bill-customer-name"
+            label="Customer name"
+            required
+            value={customerName}
+            onChange={(name, option) => {
+              setCustomerName(name);
+              if (option?.hint) setCustomerCode(option.hint);
+            }}
+            placeholder="Search customers"
+          />
           <Input
-            label="Customer Code"
+            label="Customer code"
             required
             value={customerCode}
             onChange={(e) => setCustomerCode(e.target.value)}
             placeholder="e.g. ACME001"
-          />
-          <Input
-            label="Customer Name"
-            required
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            placeholder="e.g. Acme Pte Ltd"
+            hint="Filled from the customer list; edit if needed."
           />
         </div>
 
@@ -332,16 +359,7 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
           placeholder="Optional — context for the approver or finance"
         />
 
-        {error && <p className="text-xs font-medium text-[var(--status-danger-fg)]">{error}</p>}
-
-        <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
-          <Button type="button" variant="outline" onClick={onClose} disabled={mutation.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={mutation.isPending}>
-            Create Bill
-          </Button>
-        </div>
+        {error && <p role="alert" className="text-xs font-medium text-[var(--status-danger-fg)]">{error}</p>}
       </form>
     </Modal>
   );
@@ -396,7 +414,8 @@ function LineRow({ line, index, canRemove, canEdit = () => true, onChange, onRem
       </div>
       <div className="col-span-5 sm:col-span-2">
         <Input
-          label="Unit Price"
+          label="Unit price"
+          unit="SGD"
           aria-label={`Line ${index + 1} unit price`}
           type="number"
           min="0"
@@ -480,7 +499,7 @@ function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: Cla
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block font-semibold text-ink tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
-                    <span className="text-2xs font-semibold text-[var(--color-primary-dark)]">{picked ? 'Added' : 'Add'}</span>
+                    <span className="text-xs font-semibold text-[var(--color-primary-dark)]">{picked ? 'Added' : 'Add'}</span>
                   </span>
                 </button>
               </li>

@@ -29,6 +29,11 @@ export interface CrewIncentiveSource {
   monthToDate: number;
   /** Earnings Pulse month-end projection. */
   projected: number;
+  /**
+   * Roster duty on days after today — inside `recovery` (the ledger prices the
+   * whole month) but NOT inside `monthToDate`. Optional for older callers.
+   */
+  futureRosterDuty?: number;
 }
 
 export interface IncentivesSource {
@@ -64,6 +69,8 @@ export function foldIncentives(source: IncentivesSource): IncentivesPayload {
     month: source.month,
     tiles: {
       totalMtd: sum(source.crew.map((c) => c.monthToDate)),
+      monthTotal: totals,
+      plannedRosterDuty: sum(source.crew.map((c) => c.futureRosterDuty ?? 0)),
       projectedMonthEnd: sum(source.crew.map((c) => c.projected)),
       prevMonthTotal: round2(source.prevMonthTotal),
       rosterShare: totals > 0 ? rosterDuty / totals : 0,
@@ -77,4 +84,26 @@ export function foldIncentives(source: IncentivesSource): IncentivesPayload {
     },
     trend: source.trend,
   };
+}
+
+/** A Breakdown Roster payout row, as much of it as the reconciliation needs. */
+export interface RosterPayoutRowLike {
+  userId: string;
+  name: string;
+  total: number;
+}
+
+/**
+ * Rostered crew that the ledger employee list does not cover — the list only
+ * holds ACTIVE mobile accounts, while the Roster > Payout report pays every
+ * user on the roster (a deactivated SRT keeps their duty). Without these the
+ * dashboard's roster duty falls short of the payout report.
+ */
+export function rosterOnlyMembers(
+  knownIds: ReadonlySet<string>,
+  payoutRows: readonly RosterPayoutRowLike[],
+): { mobileUserId: string; name: string; total: number }[] {
+  return payoutRows
+    .filter((row) => row.total !== 0 && !knownIds.has(row.userId))
+    .map((row) => ({ mobileUserId: row.userId, name: row.name, total: round2(row.total) }));
 }

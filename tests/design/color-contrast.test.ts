@@ -127,10 +127,16 @@ describe('accent text routes through palette-safe tokens', () => {
   });
 
   it('accent text on charcoal surfaces uses --color-primary-on-dark', () => {
-    const files = [
+    for (const file of [
       'src/components/layout/Sidebar.tsx',
-      'src/components/fleet/DispatchModal.tsx',
       'src/app/(dashboard)/management-dashboard/_components/TvMode.tsx',
+    ]) {
+      expect(readFileSync(file, 'utf8'), file).toContain('text-[var(--color-primary-on-dark)]');
+    }
+    // Production turned these former charcoal bands light; accent text must not
+    // come back as the raw palette colour.
+    for (const file of [
+      'src/components/fleet/DispatchModal.tsx',
       'src/components/incentives/time-record/DayReceiptRows.tsx',
       'src/components/incentives/time-record/EarningsPulse.tsx',
       'src/components/incentives/TimesheetTab.tsx',
@@ -139,9 +145,8 @@ describe('accent text routes through palette-safe tokens', () => {
       'src/components/accidents/GroupedAccidentTable.tsx',
       'src/components/vehicle-availability/GroupedAvailabilityTable.tsx',
       'src/components/vehicle-availability/StandbyVehicleTab.tsx',
-    ];
-    for (const file of files) {
-      expect(readFileSync(file, 'utf8'), file).toContain('text-[var(--color-primary-on-dark)]');
+    ]) {
+      expect(readFileSync(file, 'utf8'), file).not.toContain('text-[var(--color-primary)]');
     }
   });
 
@@ -164,28 +169,27 @@ describe('accent text routes through palette-safe tokens', () => {
   });
 
   it('modal eyebrows on the light --color-band-bg header use --color-primary-accessible', () => {
-    // JobExpandModal's eyebrow is rendered by the shared RecordHeader (dialog density).
-    expect(readFileSync('src/components/command-center/JobExpandModal.tsx', 'utf8')).toMatch(/<RecordHeader[^>]*density="dialog"/);
+    expect(readFileSync('src/components/fleet/tabs/LastServicingField.tsx', 'utf8')).toContain('text-[var(--color-primary-accessible)]');
+    // Production's modal standard dropped most eyebrows; none may return as raw accent text.
     const files = [
-      'src/components/ui/record/RecordHeader.tsx',
+      'src/components/fleet/tabs/LastServicingField.tsx',
+      'src/components/command-center/JobExpandModal.tsx',
       'src/components/command-center/PromoteModal.tsx',
       'src/components/command-center/SendToRunnerModal.tsx',
       'src/app/(dashboard)/command-center/_components/AssignReplacementModal.tsx',
       'src/app/(dashboard)/open-rentals/_components/ExchangeButton.tsx',
       'src/components/recoveries/SrtFormModal.tsx',
       'src/components/recoveries/SendToBreakdownRunnerModal.tsx',
-      'src/components/fleet/tabs/LastServicingField.tsx',
     ];
     for (const file of files) {
-      const src = readFileSync(file, 'utf8');
-      expect(src, file).toContain('text-[var(--color-primary-accessible)]');
-      expect(src, file).not.toMatch(/uppercase[^"]*text-\[var\(--color-primary\)\]/);
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/(?:uppercase|tracking-eyebrow)[^"]*text-\[var\(--color-primary\)\]/);
     }
   });
 
-  it('capacity bar is a semantic indicator pinned to brand gold; button shadows follow the palette', () => {
+  it('capacity bar is a semantic indicator that never follows the palette; button shadows follow the palette', () => {
+    // Production's thin capacity bar is neutral until tight/full, then uses status tokens.
     const capacity = readFileSync('src/components/command-center/CapacityBar.tsx', 'utf8');
-    expect(capacity).toContain('--color-gb-gold');
+    expect(capacity).toContain('--status-danger-fg');
     expect(capacity).not.toContain('--color-primary');
     const button = readFileSync('src/components/ui/Button.tsx', 'utf8');
     expect(button).not.toContain('rgba(245,166,35');

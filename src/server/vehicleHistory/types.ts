@@ -35,6 +35,15 @@ export interface VehicleTimelineEvent {
   photos?: string[];
   /** Extra label:value pairs rendered in the expanded row. */
   meta?: Record<string, string>;
+  /** Edit events: each changed field with its value before and after (null = blank). */
+  changes?: VehicleFieldChange[];
+}
+
+/** One field an edit changed — labels as admins see them in Access Control. */
+export interface VehicleFieldChange {
+  field: string;
+  from: string | null;
+  to: string | null;
 }
 
 /** The vehicle a timeline is being built for, resolved once and shared by

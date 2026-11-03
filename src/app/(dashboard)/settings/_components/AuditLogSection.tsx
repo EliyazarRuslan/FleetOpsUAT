@@ -4,13 +4,14 @@ import { Suspense, useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import SettingsSection from '@/components/settings/SettingsSection';
+import Pagination from '@/components/ui/Pagination';
+import { fmtCount } from '@/lib/format/number';
 import { ErrorBanner } from './skeletons';
 import AuditFilterBar, {
   type AuditFilterState,
   type AuditModuleCount,
 } from './audit/AuditFilterBar';
 import AuditLogList, { ListSkeleton } from './audit/AuditLogList';
-import AuditPager from './audit/AuditPager';
 import { groupAuditEvents, type AuditRow } from './audit/groupEvents';
 
 const PAGE_SIZE = 50;
@@ -140,11 +141,12 @@ function AuditLogBody() {
         hasFilters={hasFilters}
       />
 
-      <AuditPager
+      <Pagination
         page={page}
-        pageSize={PAGE_SIZE}
+        pageCount={meta.totalPages}
         total={meta.total}
-        totalPages={meta.totalPages}
+        pageSize={PAGE_SIZE}
+        label="entries"
         onPage={(next) => commit({ page: next })}
       />
     </AuditLogShell>
@@ -164,10 +166,10 @@ function AuditLogShell({
     <SettingsSection
       eyebrow="Activity"
       title="Audit Log"
-      description="Every data change, grouped by the edit that produced it. Expand an entry to see the field-level diff."
+      description="Every data change, grouped by the edit that produced it. Expand an entry to see each field's before and after."
       actions={
         <span className="text-xs text-neutral-400">
-          {total === undefined ? '— entries' : `${total.toLocaleString()} entries`}
+          {total === undefined ? '— entries' : fmtCount(total, 'entry', 'entries')}
         </span>
       }
     >

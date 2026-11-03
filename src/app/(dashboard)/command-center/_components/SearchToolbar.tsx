@@ -4,7 +4,9 @@ import type { ComponentProps, ReactNode } from 'react';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import Spinner from '@/components/ui/spinner';
 import ExportButton from '@/components/ui/ExportButton';
+import SearchInput from '@/components/ui/SearchInput';
 import GlobalSearchResults from './GlobalSearchResults';
+import { boardExport } from '../_lib/boardExport';
 
 /** Board query status — drives the spinner, thin loading bar and retry alert. */
 interface BoardLoadState {
@@ -24,6 +26,10 @@ interface SearchToolbarProps {
   canExport: boolean;
   searchActive: boolean;
   date: string;
+  /** Board PIC filter — the export carries it like the board does. */
+  picFilter?: string;
+  /** Board day total (non-cancelled jobs dated `date`); undefined while loading. */
+  dayTotal?: number;
   /** A cross-day hit was picked — jump the board there. */
   onGlobalHit: ComponentProps<typeof GlobalSearchResults>['onGo'];
 }
@@ -37,31 +43,33 @@ export default function SearchToolbar({
   canExport,
   searchActive,
   date,
+  picFilter = '',
+  dayTotal,
   onGlobalHit,
 }: SearchToolbarProps) {
   const { isLoading, isError, isFetching, hasDetail, refetch } = load;
+  // Export follows the board: the selected day (+ PIC / search), not every date.
+  const exportScope = boardExport({ date, picFilter, search, dayTotal });
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <input
-            type="text"
+        <div className="flex min-w-[200px] flex-1 items-center gap-2">
+          <SearchInput
+            inputSize="md"
             aria-label="Search jobs by vehicle, company, scope, driver, or detail ID"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
+            onClear={() => onSearchChange('')}
             placeholder="Search vehicle, company, scope, driver, detail ID..."
-            className="h-9 w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 pr-9 text-xs focus:border-ink focus:outline-none"
+            className="w-full"
           />
-          {isLoading && (
-            <span className="absolute inset-y-0 right-2 flex items-center">
-              <Spinner size="sm" />
-            </span>
-          )}
+          {isLoading && <Spinner size="sm" />}
         </div>
 
         {filters}
         <ExportButton
-          items={[{ type: 'command-center', label: 'Command Center Jobs' }]}
+          items={[exportScope.item]}
+          rowCount={exportScope.rowCount}
           disabled={!canExport}
           title={canExport ? undefined : 'Not permitted for your role'}
         />

@@ -5,6 +5,7 @@ import { toast } from '@/components/ui/Toast';
 import PromoteModal from '@/components/command-center/PromoteModal';
 import type { DetailingJob, DetailingResponse, WaitlistJob } from '../_lib/types';
 import { EXTRA_BACKLOG_SLOT_META, SLOT_META } from '../_lib/constants';
+import { slotBooked } from '../_lib/boardCounts';
 
 interface SlotMetaLike {
   key: string;
@@ -12,11 +13,13 @@ interface SlotMetaLike {
   maxSlots?: number;
 }
 
-type LaneSlots = Record<string, DetailingJob[]> | undefined;
+type LaneBoard = { slots: Record<string, DetailingJob[]>; slotBooked?: Record<string, number> } | undefined;
 
-/** Remaining capacity per timed lane, per date — dates without data are skipped. */
+/** Remaining capacity per timed lane, per date — dates without data are skipped.
+ *  Booked uses the shared rule (done jobs still hold their place), the same
+ *  count the server guard checks before diverting to the Wait List. */
 function remainingCapacityByDate(
-  sources: ReadonlyArray<readonly [iso: string, slots: LaneSlots]>,
+  sources: ReadonlyArray<readonly [iso: string, board: LaneBoard]>,
   timedSlots: SlotMetaLike[],
 ): Record<string, Record<string, number>> {
   const capacityByDate: Record<string, Record<string, number>> = {};
@@ -24,7 +27,7 @@ function remainingCapacityByDate(
     if (!source) continue;
     const remaining: Record<string, number> = {};
     for (const m of timedSlots) {
-      const used = source[m.key]?.length ?? 0;
+      const used = slotBooked(source.slotBooked, m.key, source.slots[m.key]?.length ?? 0);
       remaining[m.key] = (m.maxSlots ?? 0) - used;
     }
     capacityByDate[iso] = remaining;
@@ -61,7 +64,7 @@ export default function PromoteJobModal({
 }: PromoteJobModalProps) {
   const queryClient = useQueryClient();
   const capacityByDate = remainingCapacityByDate(
-    [[date, todayBoard?.slots], [tomorrowIso, tomorrowBoard?.slots]],
+    [[date, todayBoard], [tomorrowIso, tomorrowBoard]],
     timedSlots,
   );
   // Capped timed slots first, then the uncapped rail lanes — those carry no

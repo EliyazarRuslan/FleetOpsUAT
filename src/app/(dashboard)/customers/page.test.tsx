@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const m = vi.hoisted(() => ({ params: new URLSearchParams() }));
-vi.mock('next/navigation', () => ({ useSearchParams: () => m.params }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => m.params, usePathname: () => '/customers', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 
 import CustomersPage from './page';
 
@@ -34,12 +34,12 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe('customers page ?code= deep link', () => {
   it('seeds the search with the code and expands the matching row', async () => {
     const fetchMock = renderPage('code=ACME');
-    expect((screen.getByPlaceholderText('Search customer name or code...') as HTMLInputElement).value).toBe('ACME');
-    await waitFor(() => expect(screen.getAllByText('Customer Information').length).toBeGreaterThan(0));
+    expect((screen.getByPlaceholderText('Search customer name, code or plate') as HTMLInputElement).value).toBe('ACME');
+    await waitFor(() => expect(screen.getAllByRole('region', { name: 'Agreements' }).length).toBeGreaterThan(0));
     const listCall = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.startsWith('/api/customers?'))!;
     expect(new URL(listCall, 'http://x').searchParams.get('q')).toBe('ACME');
     // Only the exact code expands, not the ACME1 prefix match.
-    const panels = screen.getAllByText('Customer Information');
+    const panels = screen.getAllByRole('region', { name: 'Agreements' });
     const expandedRow = panels.map((p) => p.closest('td')).find(Boolean)!;
     expect(expandedRow.textContent).toContain('Acme Pte Ltd');
     expect(expandedRow.textContent).not.toContain('Acme One');
@@ -48,7 +48,7 @@ describe('customers page ?code= deep link', () => {
   it('without a code, behaves as before: empty search, nothing expanded', async () => {
     renderPage('');
     await waitFor(() => expect(screen.getAllByText('Acme One').length).toBeGreaterThan(0));
-    expect((screen.getByPlaceholderText('Search customer name or code...') as HTMLInputElement).value).toBe('');
-    expect(screen.queryByText('Customer Information')).toBeNull();
+    expect((screen.getByPlaceholderText('Search customer name, code or plate') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('region', { name: 'Agreements' })).toBeNull();
   });
 });

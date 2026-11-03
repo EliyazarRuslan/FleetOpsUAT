@@ -120,13 +120,13 @@ describe('GET /api/detailing/calendar — aggregation', () => {
         date: '2026-07-02',
         total: 6,
         bySlot: { '0930': 5, '1330': 1 },
-        statuses: { completed: 3, outstanding: 3, cancelled: 0 },
+        statuses: { completed: 3, outstanding: 3, cancelled: 0, open: 3 },
       },
       {
         date: '2026-07-05',
         total: 4,
         bySlot: { RETURNS: 4 },
-        statuses: { completed: 0, outstanding: 4, cancelled: 0 },
+        statuses: { completed: 0, outstanding: 4, cancelled: 0, open: 4 },
       },
     ]);
   });
@@ -144,8 +144,23 @@ describe('GET /api/detailing/calendar — aggregation', () => {
       date: '2026-07-02',
       total: 1,
       bySlot: { '0930': 1 },
-      statuses: { completed: 0, outstanding: 1, cancelled: 5 },
+      statuses: { completed: 0, outstanding: 1, cancelled: 5, open: 1 },
     });
+  });
+
+  it('counts only jobs still to do as open', async () => {
+    m.query.mockResolvedValue({
+      recordset: [
+        row('2026-07-02', '0930', 'PENDING', 2),
+        row('2026-07-02', '0930', 'FAILED', 1),
+        row('2026-07-02', '1130', 'READY_RETURN', 1),
+        row('2026-07-02', 'WAITLIST', 'PENDING', 3),
+        row('2026-07-02', 'BREAKDOWN', 'IN_PROGRESS', 1),
+      ],
+    });
+    const { data } = await (await GET(req('?month=2026-07'))).json();
+    expect(data.days[0].statuses.open).toBe(3);
+    expect(data.days[0].statuses.outstanding).toBe(8);
   });
 
   it('files a blank lane under 0930, the planner default', async () => {

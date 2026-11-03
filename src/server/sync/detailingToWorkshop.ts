@@ -1,16 +1,16 @@
 import { db } from '@/server/db';
 import { getPool, sql } from '@/lib/db';
-
-const TERMINAL_STATUSES = ['COMPLETED', 'CANCELLED'];
+import { findActiveWorkshopJob } from '@/server/workshop/findActiveWorkshopJob';
 
 /**
  * Sync a single detailing job's `send_to_workshop` value into Workshop module.
  *
- * Dedupe rule: one active Workshop job per (vehicle, workshop name).
- * - If an active (non-terminal) workshop job exists for the same vehicle+workshop,
- *   update its jobId link and notes — do NOT create a duplicate.
- * - If status is terminal (COMPLETED/CANCELLED), skip — preserves history.
- * - If vehicle changes workshop, create a new workshop job for the new workshop.
+ * Dedupe rule: one active Workshop job per vehicle (see findActiveWorkshopJob).
+ * - If the vehicle has an active (non-terminal) workshop job — at any workshop —
+ *   point its jobId link at this detailing row; do NOT create a duplicate. A
+ *   different workshop name on the detailing row does not rename the live job
+ *   (it may be mid-repair/quoted); the workshop team moves it explicitly.
+ * - COMPLETED/CANCELLED jobs are history and never reused.
  * - When workshop name is cleared, no-op (existing workshop jobs stay as-is).
  */
 export async function syncDetailingToWorkshop(detailingId: string): Promise<
@@ -43,15 +43,7 @@ export async function syncDetailingToWorkshop(detailingId: string): Promise<
     return { action: 'skip', reason: `vehicle ${vehicleNumber} not found in fleet` };
   }
 
-  // Dedupe: look for any active workshop job for this vehicle+workshop
-  const existingActive = await db.workshopJob.findFirst({
-    where: {
-      vehicleId: vehicle.id,
-      workshopName,
-      status: { notIn: TERMINAL_STATUSES },
-    },
-    select: { id: true, jobId: true },
-  });
+  const existingActive = await findActiveWorkshopJob(vehicle.id);
 
   if (existingActive) {
     // Already tracked — update the link to point to this detailing row if needed
@@ -65,7 +57,7 @@ export async function syncDetailingToWorkshop(detailingId: string): Promise<
     return { action: 'skip', reason: 'already tracked', workshopJobId: existingActive.id };
   }
 
-  // No active job for this vehicle+workshop — create one
+  // No active job for this vehicle — create one
   const notes = row.remarks ? `From detailing ${detailingId}. Notes: ${row.remarks}` : `From detailing ${detailingId}`;
   const created = await db.workshopJob.create({
     data: {

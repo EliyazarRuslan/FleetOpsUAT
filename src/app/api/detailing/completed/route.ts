@@ -3,28 +3,11 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 import { RENTAL_SECTION_SQL_LIST } from '@/lib/rentalState';
-
-type Row = {
-  id: string;
-  job_date: string | null;
-  time_slot: string | null;
-  vehicle_number: string | null;
-  vehicle_model: string | null;
-  company: string | null;
-  job_pic: string | null;
-  job_scope: string | null;
-  pick_up_by: string | null;
-  detail_id: string | null;
-  task_status: string | null;
-  runner_status: string | null;
-  completed_at: Date | string | null;
-  submission_id: number | null;
-  trip_allowance_total: number | null;
-  approval_status: string | null;
-  source: string | null;
-  reopen_status: string | null;
-  reopen_requested_by: string | null;
-};
+import {
+  buildCompletedJobsSql,
+  mapCompletedJobRow,
+  type CompletedJobRow,
+} from '@/server/detailing/completedJobsQuery';
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
@@ -75,67 +58,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       dCond.push('j.job_pic LIKE @pic');
     }
 
-    const unionSql = `
-      SELECT
-        j.id AS id,
-        CONVERT(varchar(10), j.job_date, 23) AS job_date,
-        j.time_slot AS time_slot,
-        j.vehicle_number AS vehicle_number,
-        j.vehicle_model AS vehicle_model,
-        j.company AS company,
-        j.job_pic AS job_pic,
-        j.job_scope AS job_scope,
-        j.pick_up_by AS pick_up_by,
-        j.detail_id AS detail_id,
-        j.task_status AS task_status,
-        j.runner_status AS runner_status,
-        CAST(j.updated_at AS datetime2) AS completed_at,
-        s.id AS submission_id,
-        s.trip_allowance_total AS trip_allowance_total,
-        s.approval_status AS approval_status,
-        CAST('DETAILING' AS varchar(16)) AS source,
-        j.reopen_status AS reopen_status,
-        j.reopen_requested_by AS reopen_requested_by
-      FROM fc_detailing_jobs j
-      LEFT JOIN fc_runner_submissions s ON s.job_id = j.id
-      WHERE ${dCond.join(' AND ')}
-    `;
+    // One row per job: CCR claims are aggregated per job (see completedJobsQuery).
+    const { listSql, countSql } = buildCompletedJobsSql(dCond.join(' AND '));
 
     reqList.input('offset', sql.Int, offset);
     reqList.input('pageSize', sql.Int, pageSize);
 
     const [listResult, countResult] = await Promise.all([
-      reqList.query<Row>(`
-        SELECT * FROM (${unionSql}) t
-        ORDER BY t.completed_at DESC
-        OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY
-      `),
-      reqCount.query<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM (${unionSql}) t`),
+      reqList.query<CompletedJobRow>(listSql),
+      reqCount.query<{ cnt: number }>(countSql),
     ]);
 
     const total = countResult.recordset[0]?.cnt ?? 0;
 
-    const rows = listResult.recordset.map((r) => ({
-      id: r.id,
-      jobDate: r.job_date,
-      timeSlot: r.time_slot,
-      vehicleNumber: r.vehicle_number,
-      vehicleModel: r.vehicle_model,
-      company: r.company,
-      jobPic: r.job_pic,
-      jobScope: r.job_scope,
-      pickUpBy: r.pick_up_by,
-      detailId: r.detail_id,
-      taskStatus: r.task_status,
-      runnerStatus: r.runner_status,
-      completedAt: r.completed_at instanceof Date ? r.completed_at.toISOString() : r.completed_at,
-      submissionId: r.submission_id,
-      tripAllowanceTotal: r.trip_allowance_total != null ? Number(r.trip_allowance_total) : null,
-      claimApprovalStatus: r.approval_status,
-      source: r.source,
-      reopenStatus: r.reopen_status,
-      reopenRequestedBy: r.reopen_requested_by,
-    }));
+    const rows = listResult.recordset.map(mapCompletedJobRow);
 
     return NextResponse.json({
       success: true,

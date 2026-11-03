@@ -14,7 +14,7 @@ describe('Control Room presentation contract', () => {
       expect(source(path)).not.toContain('dashboard-theme');
     }
   });
-  it('uses quiet light bands with readable foregrounds beneath the charcoal shell', () => {
+  it('uses light bands inside page content; only the shell stays dark', () => {
     expect(theme()).toContain('--color-band-bg: var(--color-surface-raised)');
     expect(theme()).toContain('--color-band-fg: var(--color-ink)');
     expect(theme()).toContain('--color-band-fg-muted: var(--color-neutral-500)');
@@ -27,20 +27,23 @@ describe('Control Room presentation contract', () => {
   it('explicitly themes the shell and the portaled mobile drawer', () => {
     expect(source('src/components/layout/Sidebar.tsx')).toContain('dashboard-shell');
     expect(source('src/components/layout/topbar/TopBar.tsx')).toContain('dashboard-header');
+    expect(css).toContain('.dashboard-header { background: var(--color-surface-raised)');
     expect(source('src/components/layout/MobileNav.tsx')).toContain('dashboard-theme dashboard-shell');
     expect(css).toContain('.dashboard-shell :focus-visible');
   });
-  it('keeps operational table grouping and timeline headings on opt-in bands', () => {
-    expect(source('src/app/(dashboard)/workshop/_components/WorkshopJobsTable.tsx')).toContain('control-room-band');
+  it('keeps operational table grouping on light group bands and timeline headings on opt-in bands', () => {
+    expect(source('src/app/(dashboard)/workshop/_components/WorkshopJobsTable.tsx')).toContain('group-band');
     expect(source('src/app/(dashboard)/vehicle-history/_components/HistoryTimeline.tsx')).toContain('control-room-band');
   });
   it('uses contrast-safe gold quotation references on both light layouts', () => {
-    const quotations = source('src/app/(dashboard)/quotations/_components/QuotationsListSection.tsx');
+    // Mobile cards (list section) and the desktop table each keep one gold ref.
+    const quotations = source('src/app/(dashboard)/quotations/_components/QuotationsListSection.tsx')
+      + source('src/app/(dashboard)/quotations/_components/QuotationsTable.tsx');
     expect(quotations.match(/text-\[var\(--color-primary-accessible\)\]/g) ?? []).toHaveLength(2);
   });
   it('pairs band foregrounds with their surface tokens without leaking onto light cards', () => {
     expect(source('src/app/(dashboard)/breakdown-roster/_components/RosterGrid.tsx')).toContain('text-base font-semibold text-[var(--color-band-fg)]');
     expect(source('src/app/(dashboard)/reports/_components/ReportGroup.tsx')).not.toContain('label-eyebrow');
-    expect(source('src/components/command-center/BacklogRail.tsx').match(/bg-neutral-200 text-ink/g) ?? []).toHaveLength(3);
+    expect(source('src/components/command-center/BacklogRail.tsx')).not.toContain('bg-charcoal');
   });
 });

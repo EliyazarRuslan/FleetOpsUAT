@@ -2,7 +2,6 @@
 
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
-import { statusLabel, statusTone } from '../../_lib/badges';
 import { PHOTO_SLOTS, type InspectionData } from './types';
 
 // --- Section: Submit ---
@@ -47,13 +46,11 @@ export default function SubmitSection({
   if (!isEditable) {
     return (
       <section className="card p-5">
-        <h2 className="mb-4 text-sm font-semibold text-ink">Inspection Submitted</h2>
+        <h2 className="mb-4 text-sm font-semibold text-ink">Inspection submitted</h2>
         <p className="text-sm font-medium text-neutral-500">
           This inspection has been submitted and is no longer editable.
           Current status:{' '}
-          <StatusBadge tone={statusTone(data.status)} size="sm">
-            {statusLabel(data.status)}
-          </StatusBadge>
+          <StatusBadge status={data.status} size="sm" />
         </p>
       </section>
     );
@@ -62,7 +59,7 @@ export default function SubmitSection({
   return (
     <section className="card p-5">
       <div className="mb-4">
-        <h2 className="text-sm font-semibold text-ink">Submit Inspection</h2>
+        <h2 className="text-sm font-semibold text-ink">Submit inspection</h2>
         <p className="mt-0.5 text-xs text-neutral-500">Review completion status before submitting</p>
       </div>
       <div className="space-y-4">

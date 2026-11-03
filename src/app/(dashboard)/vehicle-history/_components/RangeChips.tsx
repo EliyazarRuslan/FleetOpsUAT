@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { fmtDate } from '@/lib/format/date';
 import { RANGE_PRESETS, isCustomRangeInvalid, type RangePresetId, type RangeSelection } from '../_lib/range';
 
 interface RangeChipsProps {
@@ -10,7 +11,7 @@ interface RangeChipsProps {
 }
 
 const CHIP_BASE =
-  'interactive shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase tracking-[var(--tracking-label)]';
+  'interactive shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium';
 
 /** Preset windows plus a custom from/to popover, both feeding the `since` bound. */
 export default function RangeChips({ value, onChange }: RangeChipsProps) {
@@ -93,7 +94,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
               : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]',
           )}
         >
-          {custom ? `${value.from || '…'} → ${value.to || 'now'}` : 'Custom'}
+          {custom ? `${fmtDate(value.from, '…')} – ${fmtDate(value.to, 'now')}` : 'Custom'}
         </button>
 
         {/* An inline popover, not a modal — it doesn't trap focus or block the

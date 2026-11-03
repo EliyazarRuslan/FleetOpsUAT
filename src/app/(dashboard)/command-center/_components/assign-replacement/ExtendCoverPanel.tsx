@@ -1,6 +1,8 @@
 'use client';
 
-import type { Candidate, CoverMode } from './types';
+import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
+import { RELEASED_STATUS_OPTIONS, type Candidate, type CoverMode } from './types';
 
 /**
  * Second step for a candidate that is already out on cover: VEH12 covers
@@ -46,37 +48,21 @@ export default function ExtendCoverPanel({
         </label>
       </fieldset>
       {coverMode === 'swap' && (
-        <label className="flex items-center gap-1.5 text-xs text-[var(--status-warning-fg)]">
-          {roots} goes to
-          <select
+        <div className="flex items-center gap-1.5 text-xs text-[var(--status-warning-fg)]">
+          <span>{roots} goes to</span>
+          <Select
+            aria-label={`${roots} goes to`}
+            selectSize="compact"
             value={releasedStatus}
             onChange={(e) => onReleasedStatus(e.target.value)}
-            className="h-7 rounded-md border border-[var(--status-warning-border)] bg-surface-raised px-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
-          >
-            <option value="Workshop">Workshop</option>
-            <option value="Available">Available</option>
-            <option value="Pending QC">Pending QC</option>
-          </select>
-        </label>
+            options={RELEASED_STATUS_OPTIONS}
+          />
+        </div>
       )}
       <div className="flex justify-end gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="interactive rounded-md border border-neutral-200 bg-surface-raised px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={busy}
-          className="interactive rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-        >
-          {busy ? 'Assigning…' : 'Confirm'}
-        </button>
+        <Button type="button" variant="command" size="sm" onClick={onCancel} disabled={busy}>Back</Button>
+        <Button type="button" size="sm" onClick={onConfirm} loading={busy} disabled={busy}>Confirm</Button>
       </div>
     </div>
   );
 }
-

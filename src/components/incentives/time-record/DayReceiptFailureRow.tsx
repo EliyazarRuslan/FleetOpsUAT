@@ -40,7 +40,7 @@ export function DayReceiptFailureRow({
         {f.by && <span className="text-neutral-600"> by {f.by}</span>}
         <span className="mx-1.5 text-neutral-300">·</span>
         <span className="italic text-neutral-700">{f.reason ? `“${f.reason}”` : 'No reason given'}</span>
-        <span className={`ml-3 text-3xs ${reviewed ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-warning-fg)]'}`}>
+        <span className={`ml-3 text-xs ${reviewed ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-warning-fg)]'}`}>
           {reviewedNote}
         </span>
       </td>
@@ -51,7 +51,7 @@ export function DayReceiptFailureRow({
             onClick={() => onReview(line)}
             disabled={reviewing}
             aria-label={`Keep the failed visit pay for ${line.jobRef ?? 'this job'}`}
-            className="interactive rounded-sm px-1.5 py-px text-3xs font-bold uppercase tracking-[var(--tracking-label)] text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10 disabled:opacity-50"
+            className="interactive rounded-sm px-1.5 py-px text-xs font-bold text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10 disabled:opacity-50"
           >
             OK ✓
           </button>

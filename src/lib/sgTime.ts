@@ -14,6 +14,8 @@
  * timestamps stay ISO. These helpers cover derivation and display only.
  */
 
+import { fmtDate } from './format/date';
+
 export const SG_TIME_ZONE = 'Asia/Singapore';
 
 /**
@@ -26,13 +28,6 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Formatters are hoisted — Intl construction is the expensive part, and these
 // run per row in the planner and timeline lists.
-const DATE_ONLY = new Intl.DateTimeFormat('en-SG', {
-  timeZone: SG_TIME_ZONE,
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-});
-
 const DATE_TIME = new Intl.DateTimeFormat('en-SG', {
   timeZone: SG_TIME_ZONE,
   day: '2-digit',
@@ -122,8 +117,7 @@ export function resolveSgDateParam(value: string | null | undefined, now: Date =
 
 /** "30 Jul 2026" — an instant rendered as its Singapore date. */
 export function fmtSgDate(value: Date | string | null | undefined): string {
-  const date = toDate(value);
-  return date ? DATE_ONLY.format(date) : '';
+  return toDate(value) ? fmtDate(value) : '';
 }
 
 /** "30 Jul, 06:18" — an instant rendered as its Singapore date and time. */
@@ -150,23 +144,9 @@ export function sgTimestampMinute(value: Date | string | null | undefined): stri
   return date ? `${sgDateString(date)}T${fmtSgTime(date)}` : '';
 }
 
-/**
- * "30 Jul 2026" for a date-only 'yyyy-MM-dd' string.
- *
- * Date-only strings parse as UTC midnight, so rendering them in SGT would be
- * harmless but rendering them in a western zone would shift them a day back.
- * Formatting in UTC pins the output to the date as written.
- */
+/** "30 Jul 2026" for a date-only 'yyyy-MM-dd' string, rendered exactly as written. */
 export function fmtIsoDate(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const date = new Date(`${iso}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString('en-SG', {
-    timeZone: 'UTC',
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return fmtDate(iso);
 }
 
 /**

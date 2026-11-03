@@ -1,68 +1,90 @@
 'use client';
 
 import type { Dispatch, SetStateAction } from 'react';
+import Select from '@/components/ui/Select';
+import Combobox from '@/components/ui/form/Combobox';
+import FieldLabel from '@/components/ui/form/FieldLabel';
+import { namesToOptions } from '@/components/ui/form/lookups';
 import { JOB_TIME_OPTIONS } from '../../_lib/constants';
 import type { ScopePairDraft } from '../../_lib/createJobForm';
-import { CARD_CLS, INPUT_CLS, LABEL_CLS, REQ_MARK, TEXTAREA_CLS, type FormSectionProps } from './formStyles';
+import JobTextField from './JobTextField';
+import { CARD_CLS, type FormSectionProps } from './formStyles';
 
 interface JobDetailsSectionProps extends FormSectionProps {
-  /** Suggestion lists: workshops from Settings → Workshops, job scopes from Settings → Job Types. */
+  /** Master lists: workshops from Settings → Workshops, job scopes from Settings → Job Types. Add job only. */
+  workshops?: string[];
+  jobTypes?: string[];
+  scopePairs?: ScopePairDraft[];
+  setScopePairs?: Dispatch<SetStateAction<ScopePairDraft[]>>;
+}
+
+/** Job time options; a legacy free-text value stays listed so an untouched save keeps it. */
+function jobTimeOptions(current: string | undefined) {
+  const legacy = current && !JOB_TIME_OPTIONS.includes(current) ? [current] : [];
+  return [{ value: '', label: 'No job time' }, ...[...legacy, ...JOB_TIME_OPTIONS].map((t) => ({ value: t, label: t }))];
+}
+
+/** Job details card: job time, detail ID, workshop and job scope rows (Add job), remarks. */
+export default function JobDetailsSection({ form, set, workshops = [], jobTypes = [], scopePairs, setScopePairs, mode = 'create', idPrefix = 'cj' }: JobDetailsSectionProps) {
+  const id = (k: string) => `${idPrefix}-${k}`;
+  return (
+    <section className={CARD_CLS} aria-labelledby={id('sec-job-details')}>
+      <h3 id={id('sec-job-details')} className="crm-heading">Job details</h3>
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <Select id={id('jobTime')} label="Job time" value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} options={jobTimeOptions(form.jobTime)} />
+        <JobTextField id={id('detailId')} label="Detail ID" value={form.detailId} onChange={(v) => set('detailId', v)} />
+        {mode === 'create' && scopePairs && setScopePairs ? (
+          <ScopePairRows idPrefix={idPrefix} workshops={workshops} jobTypes={jobTypes} scopePairs={scopePairs} setScopePairs={setScopePairs} />
+        ) : (
+          <p className="self-end text-xs text-neutral-500 sm:col-span-2 lg:col-span-1">Workshop and job scope are edited inline on the job card.</p>
+        )}
+        <JobTextField id={id('remarks')} label="Remarks" multiline value={form.remarks} onChange={(v) => set('remarks', v)} className="sm:col-span-2 lg:col-span-3" />
+      </div>
+    </section>
+  );
+}
+
+interface ScopePairRowsProps {
+  idPrefix: string;
   workshops: string[];
   jobTypes: string[];
   scopePairs: ScopePairDraft[];
   setScopePairs: Dispatch<SetStateAction<ScopePairDraft[]>>;
 }
 
-/** Job Details card: job time, detail ID, Workshop & Job Scope rows, remarks. */
-export default function JobDetailsSection({ form, set, workshops, jobTypes, scopePairs, setScopePairs }: JobDetailsSectionProps) {
+/** Workshop + job scope rows: pick from the master lists or type a new value (same as the job card editor). */
+function ScopePairRows({ idPrefix, workshops, jobTypes, scopePairs, setScopePairs }: ScopePairRowsProps) {
+  const workshopOptions = namesToOptions(workshops);
+  const scopeOptions = namesToOptions(jobTypes);
+  const patch = (i: number, next: Partial<ScopePairDraft>) =>
+    setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, ...next } : p)));
   return (
-    <section className={CARD_CLS} aria-labelledby="sec-job-details">
-      <p className="crm-caption">Section</p>
-      <h3 id="sec-job-details" className="crm-heading mt-1">Job Details</h3>
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-jobTime">Job Time</label>
-          <select id="cj-jobTime" value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} className={INPUT_CLS}>
-            <option value="">—</option>
-            {JOB_TIME_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-detailId">Detail ID</label>
-          <input id="cj-detailId" value={form.detailId || ''} onChange={(e) => set('detailId', e.target.value)} className={INPUT_CLS} />
-        </div>
-        {/* Status field removed — new jobs always start PENDING (form
-            state default); Job Type select removed — job types now live
-            in the Job Scope dropdown suggestions below. */}
         <div className="sm:col-span-2 lg:col-span-3">
-          <span className={LABEL_CLS}>Workshop &amp; Job Scope {REQ_MARK}</span>
-          {/* Shared suggestion lists: workshops from Settings → Workshops,
-              job scopes from Settings → Job Types. */}
-          <datalist id="cj-workshop-options">
-            {workshops.map((w) => <option key={w} value={w} />)}
-          </datalist>
-          <datalist id="cj-scope-options">
-            {jobTypes.map((t) => <option key={t} value={t} />)}
-          </datalist>
+          <FieldLabel label="Workshop and job scope" required className="mb-1" />
           <div className="space-y-1.5">
             {scopePairs.map((r, i) => (
               <div key={i} className="flex items-start gap-1.5"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; submit reads live state, not keys */}
-                <input
+                <Combobox
+                  id={`${idPrefix}-workshop-${i}`}
                   aria-label={`Workshop ${i + 1}`}
+                  noun="workshops"
                   placeholder="Workshop"
-                  list="cj-workshop-options"
+                  options={workshopOptions}
+                  allowFreeText
                   value={r.workshop}
-                  onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, workshop: e.target.value } : p)))}
-                  title={r.workshop || undefined}
-                  className="h-9 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-surface-raised px-3 text-xs focus:border-ink focus:outline-none"
+                  onChange={(v) => patch(i, { workshop: v })}
+                  className="min-w-36 flex-1"
                 />
-                <input
+                <Combobox
+                  id={`${idPrefix}-scope-${i}`}
                   aria-label={`Job scope ${i + 1}`}
+                  noun="job scopes"
                   placeholder="Job scope"
-                  list="cj-scope-options"
+                  options={scopeOptions}
+                  allowFreeText
                   value={r.scope}
-                  onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, scope: e.target.value } : p)))}
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-surface-raised px-3 text-xs focus:border-ink focus:outline-none"
+                  onChange={(v) => patch(i, { scope: v })}
+                  className="min-w-0 flex-1"
                 />
                 {scopePairs.length > 1 && (
                   <button
@@ -92,11 +114,5 @@ export default function JobDetailsSection({ form, set, workshops, jobTypes, scop
             </button>
           </div>
         </div>
-        <div className="sm:col-span-2 lg:col-span-3">
-          <label className={LABEL_CLS} htmlFor="cj-remarks">Remarks</label>
-          <textarea id="cj-remarks" value={form.remarks || ''} onChange={(e) => set('remarks', e.target.value)} rows={2} className={TEXTAREA_CLS} />
-        </div>
-      </div>
-    </section>
   );
 }

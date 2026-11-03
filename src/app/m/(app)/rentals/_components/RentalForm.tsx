@@ -5,51 +5,23 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobilePhotoPicker, { type PickedPhoto } from '@/components/mobile/MobilePhotoPicker';
-import SectionHeader from '@/components/mobile/SectionHeader';
-import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
+import FormSection from '@/components/mobile/kit/FormSection';
+import ModeBanner from '@/components/mobile/kit/ModeBanner';
+import SectionJumpList from '@/components/mobile/kit/SectionJumpList';
+import StickyActionBar from '@/components/mobile/kit/StickyActionBar';
 import Textarea from '@/components/ui/textarea';
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
-import { cn } from '@/lib/utils';
-
-// ── Constants ────────────────────────────────────────────────────────────────
-
-const FUEL_LEVEL_OPTIONS = [
-  { label: 'Full', value: 'FULL' },
-  { label: '3/4', value: '3/4' },
-  { label: '1/2', value: '1/2' },
-  { label: '1/4', value: '1/4' },
-  { label: 'Empty', value: 'EMPTY' },
-];
-
-const CHECKLIST_ITEMS = [
-  { key: 'tyres' as const, label: 'Tyres' },
-  { key: 'body' as const, label: 'Body / paint' },
-  { key: 'interior' as const, label: 'Interior' },
-  { key: 'fuelCap' as const, label: 'Fuel cap' },
-  { key: 'spare' as const, label: 'Spare tyre' },
-  { key: 'docs' as const, label: 'Documents' },
-];
-
-type ChecklistKey = (typeof CHECKLIST_ITEMS)[number]['key'];
-
-interface ChecklistState {
-  tyres: boolean;
-  body: boolean;
-  interior: boolean;
-  fuelCap: boolean;
-  spare: boolean;
-  docs: boolean;
-}
-
-const EMPTY_CHECKLIST: ChecklistState = {
-  tyres: false,
-  body: false,
-  interior: false,
-  fuelCap: false,
-  spare: false,
-  docs: false,
-};
+import { showReceipt } from '@/lib/mobile/receiptStore';
+import type { CompletionReceipt } from '@/lib/mobile/receipt';
+import {
+  EMPTY_CHECKLIST,
+  RENTAL_MODE,
+  rentalSections,
+  type ChecklistKey,
+  type ChecklistState,
+  type RentalMode,
+} from '../_lib/rentalModes';
+import { ConditionChecklist, CustomerConfirmation, FormError, ReadingsFields, VehicleStep } from './RentalSections';
 
 // ── Photo upload (no report id — generic /uploads/ endpoint) ───────────────────
 
@@ -77,35 +49,40 @@ async function uploadRentalPhotos(
   return results.filter((u): u is string => u !== null);
 }
 
+// ── Receipt ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Online-only flow: a photo that failed to upload was not kept — the receipt
+ * says so rather than implying every picked photo arrived.
+ */
+function rentalReceipt(title: string, plate: string, detailNo: string, picked: number, uploaded: number): CompletionReceipt {
+  return {
+    title,
+    plate: plate.trim().toUpperCase() || null,
+    jobRef: detailNo || null,
+    visit: null,
+    submittedAt: Date.now(),
+    work: 'submitted',
+    evidence: { received: uploaded, onPhone: 0, needsRetry: 0, lost: Math.max(0, picked - uploaded) },
+    evidenceMatch: [],
+    job: null,
+    claim: null,
+    showOn: '/m/rentals',
+  };
+}
+
 // ── Props ──────────────────────────────────────────────────────────────────────
 
 interface RentalFormProps {
-  mode: 'check-out' | 'check-in';
+  mode: RentalMode;
 }
-
-const MODE_COPY = {
-  'check-out': {
-    title: 'Check Out',
-    subtitle: 'Vehicle handed to customer',
-    endpoint: '/api/mobile/rentals/check-out',
-    submitLabel: 'Confirm Check Out',
-    submittingLabel: 'Recording…',
-  },
-  'check-in': {
-    title: 'Check In',
-    subtitle: 'Vehicle returned by customer',
-    endpoint: '/api/mobile/rentals/check-in',
-    submitLabel: 'Confirm Check In',
-    submittingLabel: 'Recording…',
-  },
-} as const;
 
 // ── Component ───────────────────────────────────────────────────────────────────
 
 export default function RentalForm({ mode }: RentalFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const copy = MODE_COPY[mode];
+  const copy = RENTAL_MODE[mode];
 
   const presetVehicle = searchParams.get('vehicle')?.trim().toUpperCase() ?? '';
   const presetDetailNo = searchParams.get('detailNo')?.trim() ?? '';
@@ -164,6 +141,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
           : {}),
       });
 
+      showReceipt(rentalReceipt(copy.title, vehicleNumber, presetDetailNo, photos.length, photoUrls.length));
       router.replace(presetJobId ? `/m/rentals?jobId=${encodeURIComponent(presetJobId)}` : '/m/rentals');
     } catch (err) {
       setError(
@@ -174,164 +152,89 @@ export default function RentalForm({ mode }: RentalFormProps) {
     }
   }
 
-  const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
+  const sections = rentalSections({
+    vehicleNumber,
+    mileage,
+    fuelLevel,
+    checklist,
+    photos: photos.length,
+    customerName,
+    customerConfirmed,
+  });
+  const section = (id: string) => sections.find((x) => x.id === id) ?? sections[0];
 
   return (
     <div className="flex flex-1 flex-col">
-      <MobileHeader title={copy.title} subtitle={copy.subtitle} leading={backButton} />
+      <MobileHeader
+        title={copy.title}
+        subtitle={copy.direction}
+        leading={<MobileBackButton onClick={() => router.back()} label="Go back" />}
+      />
 
-      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto pb-32" noValidate>
-        <div className="mx-auto max-w-lg px-4 py-5">
-          {/* ── Vehicle ─────────────────────────────────────────── */}
-          <SectionHeader title="Vehicle" />
-          {presetDetailNo && (
-            <p className="mb-3 text-xs font-semibold text-neutral-600">
-              Detail No. <span className="font-mono">{presetDetailNo}</span>
-            </p>
-          )}
-          <div className="flex flex-col gap-4">
-            <Input
-              label="Vehicle No."
-              inputSize="lg"
-              value={vehicleNumber}
-              onChange={(e) => {
-                setVehicleNumber(e.target.value.toUpperCase());
+      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto" noValidate>
+        <div className="mx-auto flex max-w-lg flex-col gap-3 px-4 py-4">
+          <ModeBanner title={copy.banner} tone={mode === 'check-out' ? 'info' : 'success'}>
+            {copy.bannerDetail}
+          </ModeBanner>
+          <SectionJumpList sections={sections} />
+
+          <FormSection {...section('rental-vehicle')} defaultOpen summary={vehicleNumber || null}>
+            <VehicleStep
+              presetVehicle={presetVehicle}
+              presetDetailNo={presetDetailNo}
+              vehicleNumber={vehicleNumber}
+              vehicleError={vehicleError}
+              onChange={(v) => {
+                setVehicleNumber(v);
                 if (vehicleError) setVehicleError('');
               }}
-              placeholder="e.g. SGP1234A"
-              autoCapitalize="characters"
-              autoComplete="off"
-              error={vehicleError}
-              required
-              readOnly={Boolean(presetVehicle)}
             />
+          </FormSection>
 
-            <Input
-              label="Mileage (km)"
-              inputSize="lg"
-              type="number"
-              inputMode="numeric"
-              min="0"
-              value={mileage}
-              onChange={(e) => setMileage(e.target.value.replace(/[^0-9]/g, ''))}
-              placeholder="e.g. 45230"
+          <FormSection {...section('rental-readings')} defaultOpen>
+            <ReadingsFields mileage={mileage} fuelLevel={fuelLevel} onMileage={setMileage} onFuel={setFuelLevel} />
+          </FormSection>
+
+          <FormSection {...section('rental-condition')} defaultOpen>
+            <ConditionChecklist checklist={checklist} onToggle={toggleChecklist} />
+          </FormSection>
+
+          <FormSection id="rental-notes" title="Notes" status={notes.trim() ? 'complete' : 'optional'} defaultOpen>
+            <Textarea
+              label="Remarks"
+              rows={4}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Damage, missing items or handover notes…"
             />
+          </FormSection>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="fuelLevel" className="label-th">Fuel Level</label>
-              <select
-                id="fuelLevel"
-                value={fuelLevel}
-                onChange={(e) => setFuelLevel(e.target.value)}
-                className={cn(
-                  'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
-                  'appearance-none transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-                )}
-              >
-                <option value="">Select fuel level…</option>
-                {FUEL_LEVEL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <FormSection {...section('rental-photos')} defaultOpen>
+            <MobilePhotoPicker label="Vehicle photos" value={photos} onChange={setPhotos} disabled={submitting} />
+          </FormSection>
 
-          {/* ── Condition Checklist ──────────────────────────────── */}
-          <SectionHeader title="Condition Checklist" />
-          <div className="grid grid-cols-2 gap-2">
-            {CHECKLIST_ITEMS.map(({ key, label }) => (
-              <label
-                key={key}
-                className={cn(
-                  'flex cursor-pointer select-none items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors',
-                  checklist[key]
-                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)]'
-                    : 'border-neutral-200 bg-white hover:bg-neutral-50',
-                )}
-              >
-                <input
-                  type="checkbox"
-                  checked={checklist[key]}
-                  onChange={() => toggleChecklist(key)}
-                  className={cn(
-                    'size-5 rounded border-neutral-300 text-[var(--color-primary)]',
-                    'focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-1',
-                  )}
-                />
-                <span className="text-sm font-medium text-neutral-700">{label}</span>
-              </label>
-            ))}
-          </div>
-
-          {/* ── Notes ────────────────────────────────────────────── */}
-          <SectionHeader title="Notes" />
-          <Textarea
-            label="Remarks"
-            rows={4}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Damage, condition, or handover notes…"
-          />
-
-          {/* ── Photos ───────────────────────────────────────────── */}
-          <SectionHeader title="Photos" />
-          <MobilePhotoPicker
-            label="Vehicle Photos"
-            value={photos}
-            onChange={setPhotos}
-            disabled={submitting}
-          />
-
-          {/* ── Customer Confirmation ────────────────────────────── */}
-          <SectionHeader title="Customer Confirmation" />
-          <div className="flex flex-col gap-4">
-            <Input
-              label="Customer Name"
-              inputSize="lg"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Name of person confirming"
-              autoComplete="off"
+          <FormSection {...section('rental-customer')} defaultOpen>
+            <CustomerConfirmation
+              prompt={copy.confirmPrompt}
+              customerName={customerName}
+              customerConfirmed={customerConfirmed}
+              onName={setCustomerName}
+              onConfirmed={setCustomerConfirmed}
             />
-            <label className="flex cursor-pointer select-none items-center gap-3 rounded-lg border border-neutral-200 bg-white px-3 py-3">
-              <input
-                type="checkbox"
-                checked={customerConfirmed}
-                onChange={(e) => setCustomerConfirmed(e.target.checked)}
-                className={cn(
-                  'size-5 rounded border-neutral-300 text-[var(--color-primary)]',
-                  'focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-1',
-                )}
-              />
-              <span className="text-sm font-medium text-neutral-700">
-                Customer confirmed vehicle condition
-              </span>
-            </label>
-          </div>
-
-          <div className="h-4" />
+          </FormSection>
         </div>
-      </form>
 
-      {/* ── Sticky submit footer ──────────────────────────────────── */}
-      <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
-        {error && (
-          <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {error}
-          </p>
-        )}
-        <Button
-          type="submit"
-          size="lg"
-          loading={submitting}
-          disabled={submitting}
-          className="w-full font-semibold uppercase tracking-[0.06em]"
-          onClick={handleSubmit}
-        >
-          {submitting ? copy.submittingLabel : copy.submitLabel}
-        </Button>
-      </div>
+        <StickyActionBar
+          status={error ? <FormError message={error} /> : null}
+          primary={{
+            label: submitting ? 'Recording…' : copy.submitLabel,
+            onClick: handleSubmit,
+            loading: submitting,
+            disabled: submitting,
+            effect: `${copy.direction}. Needs a connection — photos upload when you confirm.`,
+          }}
+        />
+      </form>
     </div>
   );
 }

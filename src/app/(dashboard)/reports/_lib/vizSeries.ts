@@ -249,19 +249,12 @@ export function buildChartModel(chart: VizChart, sheets: readonly ReportSheet[],
 }
 
 /**
- * How much grid a chart earns. Time series and multi-series comparisons carry
- * the most information, so they take the wide slot; a lone stat takes the least.
- * This is what keeps the grid from reading as uniform template cards.
+ * How much grid a chart earns: the full row, always. Report charts carry long
+ * category names and date axes, and a half-width card squeezed them into
+ * thinned labels — one chart per row reads cleanly on every screen.
  */
-export function chartSpan(chart: VizChart, model: ChartModel): 'full' | 'wide' | 'normal' | 'narrow' {
-  // A stat group is a row of tiles across the grid, not a single card.
-  if (model.kind === 'stat') return 'full';
-  // A stacked band or a long time series needs the horizontal room; a short
-  // series or a share-of-total reads fine at half width and pairs up.
-  if (model.kind === 'area') return 'full';
-  if (model.kind === 'line') return model.points.length > 12 ? 'full' : 'normal';
-  if (model.kind === 'column') return model.series.length > 1 || model.data.length > 10 ? 'full' : 'normal';
-  return 'normal';
+export function chartSpan(): 'full' | 'wide' | 'normal' | 'narrow' {
+  return 'full';
 }
 
 /** The KPI/chart format, defaulting to a plain count. */

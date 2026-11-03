@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Dialog from '@/components/ui/Dialog';
-import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import { modalTitle } from '@/components/ui/dialogClose';
 import { toast } from '@/components/ui/Toast';
 import RentalEventForm from './RentalEventForm';
 import { useRentalEventForm } from './rentalEventForm.shared';
-import { buildRentalPayload } from './rentalEventForm.shared';
+import { buildRentalPayload, isRentalFormDirty } from './rentalEventForm.shared';
 
 interface CheckOutResponse {
   success: boolean;
@@ -46,12 +46,11 @@ export default function CheckOutModal({
   const queryClient = useQueryClient();
   const { value, setValue, reset } = useRentalEventForm();
 
-  // Reset the form whenever the modal closes.
-  useEffect(() => {
-    if (!open) reset();
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- intentionally keyed on `open`: reset is recreated each render (not memoized in useRentalEventForm), so adding it would re-run on every render; the effect only needs to fire when the modal transitions to closed
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset is stable enough; we intentionally key on open
-  }, [open]);
+  // Reset on every close path (Cancel, X, Escape, success) — no effect needed.
+  const close = () => {
+    reset();
+    onClose();
+  };
 
   const mutation = useMutation({
     mutationFn: async (): Promise<CheckOutResponse> => {
@@ -74,7 +73,7 @@ export default function CheckOutModal({
       const voucherRef = json.data?.voucherRef;
       toast.success(voucherRef ? `Checked out — voucher ${voucherRef} issued` : 'Vehicle checked out');
       for (const key of invalidateKeys) queryClient.invalidateQueries({ queryKey: key });
-      onClose();
+      close();
     },
     onError: (err: unknown) => {
       toast.error(err instanceof Error ? err.message : 'Check-out failed');
@@ -82,38 +81,24 @@ export default function CheckOutModal({
   });
 
   return (
-    <Dialog
-      isOpen={open}
-      onClose={onClose}
+    <Modal
+      open={open}
+      onClose={close}
       size="lg"
-      blockBackdropClose
-      ariaLabel="Check out vehicle"
-      header={
-        <div>
-          <p className="text-base font-semibold text-ink">Check Out Vehicle</p>
-          <p className="mt-0.5 text-xs text-neutral-500">
-            {vehicleNumber ?? '—'}
-            {jobTitle ? ` · ${jobTitle}` : ''}
-          </p>
-        </div>
-      }
+      dirty={isRentalFormDirty(value) && !mutation.isPending}
+      title={modalTitle('Check out vehicle', vehicleNumber)}
+      description={jobTitle}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
-          <Button
-            onClick={() => mutation.mutate()}
-            loading={mutation.isPending}
-            disabled={!vehicleNumber || !canConfirm}
-            title={canConfirm ? undefined : 'Not permitted for your role'}
-          >
-            Confirm Check Out
-          </Button>
-        </div>
+        <ModalFooter
+          primaryLabel="Confirm check out"
+          onPrimary={() => mutation.mutate()}
+          loading={mutation.isPending}
+          disabled={!vehicleNumber || !canConfirm}
+          primaryTitle={canConfirm ? undefined : 'Not permitted for your role'}
+        />
       }
     >
-      <div className="px-6 py-5">
-        <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} canEdit={canEdit} />
-      </div>
-    </Dialog>
+      <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} canEdit={canEdit} />
+    </Modal>
   );
 }

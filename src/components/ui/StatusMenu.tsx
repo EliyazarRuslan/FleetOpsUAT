@@ -24,6 +24,8 @@ interface StatusMenuProps {
   isLoading?: boolean;
   ariaLabel?: string;
   className?: string;
+  /** Menu width in px (default 200); widen so long labels never clip. */
+  menuWidth?: number;
 }
 
 /**
@@ -34,12 +36,12 @@ interface StatusMenuProps {
  * Keyboard: Arrow keys navigate options, Enter selects, Escape closes.
  */
 export default function StatusMenu({
-  value, trigger, options, onSelect, disabled, isLoading, ariaLabel, className,
+  value, trigger, options, onSelect, disabled, isLoading, ariaLabel, className, menuWidth = 200,
 }: StatusMenuProps) {
   const [open, setOpen] = useState(false);
   const initialIdx = options.findIndex((o) => o.value === value);
   const [activeIdx, setActiveIdx] = useState(initialIdx >= 0 ? initialIdx : 0);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight?: number; up?: boolean } | null>(null);
   const [mounted, setMounted] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -52,7 +54,6 @@ export default function StatusMenu({
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const menuWidth = 200;
     const margin = 8;
     // Right-align under trigger by default, then clamp to viewport.
     let left = rect.right - menuWidth;
@@ -60,8 +61,15 @@ export default function StatusMenu({
     if (left + menuWidth > window.innerWidth - margin) {
       left = window.innerWidth - menuWidth - margin;
     }
-    setPos({ top: rect.bottom + 4, left, width: menuWidth });
-  }, [open]);
+    // Long lists stay inside the viewport: cap the height and open upwards
+    // when there is more room above the trigger than below it.
+    const below = window.innerHeight - rect.bottom - margin - 4;
+    const above = rect.top - margin - 4;
+    const up = below < 240 && above > below;
+    setPos(up
+      ? { top: rect.top - 4, left, width: menuWidth, maxHeight: above, up }
+      : { top: rect.bottom + 4, left, width: menuWidth, maxHeight: below });
+  }, [open, menuWidth]);
 
   useEffect(() => {
     if (!open) return;
@@ -161,7 +169,14 @@ export default function StatusMenu({
           aria-label={ariaLabel ?? 'Status options'}
           tabIndex={-1}
           onKeyDown={handleKey}
-          style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
+          style={{
+            position: 'fixed',
+            left: pos.left,
+            width: pos.width,
+            maxHeight: pos.maxHeight,
+            overflowY: 'auto',
+            ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
+          }}
           className="z-[80] rounded-lg bg-surface-overlay p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-[var(--color-overlay-ring)]"
         >
           {options.map((opt, i) => {

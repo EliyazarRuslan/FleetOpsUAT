@@ -34,7 +34,7 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
           <button
             type="button"
             onClick={onClear}
-            className="interactive rounded-md text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-500 hover:text-[var(--color-primary-accessible)]"
+            className="interactive rounded-md text-xs font-medium text-neutral-500 hover:text-[var(--color-primary-accessible)]"
           >
             Show all types
           </button>
@@ -71,10 +71,10 @@ export default function TypeFilterBand({ counts, failedSources = [], selected, o
               )}
             >
               <span aria-hidden className={cn('size-2 shrink-0 rounded-full', empty ? 'bg-neutral-300' : TYPE_DOT[type])} />
-              <span className="text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-600">
+              <span className="text-sm font-medium text-neutral-600">
                 {TYPE_LABEL[type]}
               </span>
-              <span className="text-tabular text-sm font-semibold text-ink">{known ? count : '—'}</span>
+              <span className="text-sm font-semibold tabular-nums text-ink">{known ? count : '—'}</span>
             </button>
           );
         })}

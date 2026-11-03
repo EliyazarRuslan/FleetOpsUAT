@@ -81,6 +81,30 @@ describe('reports registry', () => {
     expect(REPORTS).toHaveLength(EXPECTED_MANAGEMENT.length + EXPECTED_MANAGER.length);
   });
 
+  /**
+   * Two reports must never read as the same name: "Total Jobs Failed" beside
+   * "Total Failed Jobs" left managers guessing which one to open. Labels are
+   * compared as a bag of words with "total" dropped, so a reordering is caught.
+   */
+  it('keeps report names distinct once word order and "Total" are ignored', () => {
+    const signature = (label: string) =>
+      label.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && w !== 'total').sort().join(' ');
+    const seen = new Map<string, string>();
+    const clashes: string[] = [];
+    for (const report of REPORTS) {
+      const sig = signature(report.label);
+      const other = seen.get(sig);
+      if (other) clashes.push(`${other} ~ ${report.key}`);
+      seen.set(sig, report.key);
+    }
+    expect(clashes).toEqual([]);
+  });
+
+  it('names each report after the figure its headline KPI shows', () => {
+    expect(getReport('total-jobs-created')?.label).toBe('Total Jobs Scheduled');
+    expect(getReport('total-jobs-created')?.viz?.kpis?.[0].label).toBe('Jobs Scheduled (planner date)');
+  });
+
   it('resolves known keys and rejects unknown ones', () => {
     expect(getReport('monthly-trends')?.group).toBe('management');
     expect(getReport('failure-reasons')?.group).toBe('manager');

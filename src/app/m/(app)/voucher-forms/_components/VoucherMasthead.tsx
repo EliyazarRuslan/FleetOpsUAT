@@ -69,7 +69,7 @@ export default function VoucherMasthead({ template, form, formData }: VoucherMas
 
         <div className="mt-4 flex items-end justify-between gap-3">
           <div>
-            <p className="text-3xs font-semibold uppercase tracking-label text-neutral-300">Voucher No.</p>
+            <p className="text-mobile-label font-semibold uppercase tracking-label text-neutral-300">Voucher No.</p>
             <p className="font-mono text-2xl font-semibold tracking-tight text-[var(--color-primary)]">{form.voucherNo}</p>
           </div>
           {plate && (
@@ -86,8 +86,8 @@ export default function VoucherMasthead({ template, form, formData }: VoucherMas
           <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/10 pt-4">
             {facts.map((fact) => (
               <div key={fact.label} className="min-w-0">
-                <dt className="text-3xs font-semibold uppercase tracking-label text-neutral-300">{fact.label}</dt>
-                <dd className={`truncate text-sm ${fact.value ? 'text-white' : 'italic text-neutral-300'}`}>
+                <dt className="text-mobile-label font-semibold uppercase tracking-label text-neutral-300">{fact.label}</dt>
+                <dd className={`break-words text-sm ${fact.value ? 'text-white' : 'italic text-neutral-300'}`}>
                   {fact.value || 'to fill in'}
                 </dd>
               </div>
@@ -96,7 +96,7 @@ export default function VoucherMasthead({ template, form, formData }: VoucherMas
         )}
 
         <div className="mt-5">
-          <div className="flex items-baseline justify-between text-3xs font-semibold uppercase tracking-label text-neutral-300">
+          <div className="flex items-baseline justify-between text-mobile-label font-semibold uppercase tracking-label text-neutral-300">
             <span>Checklist</span>
             <span className="font-mono text-xs normal-case tracking-normal text-white">
               {progress.filled}

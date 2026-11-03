@@ -4,7 +4,7 @@ import Link from 'next/link';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import { formatDate } from '@/lib/utils';
-import { statusLabel, statusTone, typeLabel, typeTone } from '../../_lib/badges';
+import { typeLabel, typeTone } from '../../_lib/badges';
 import type { InspectionData } from './types';
 
 interface InspectionHeaderProps {
@@ -20,12 +20,12 @@ export default function InspectionHeader({ data, isEditable, submitting, onSubmi
       <div className="min-w-0 space-y-1">
         <Link
           href="/inspections"
-          className="inline-flex items-center gap-1 text-sm font-medium text-neutral-500 hover:text-primary-accessible transition-colors"
+          className="inline-flex items-center gap-1 rounded-sm text-sm font-medium text-neutral-500 hover:text-primary-accessible transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
-          <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-4" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
           </svg>
-          Back to Inspections
+          Back to inspections
         </Link>
         <div className="flex items-center gap-2 flex-wrap">
           <h1 className="text-xl sm:text-2xl font-semibold text-ink">
@@ -34,14 +34,12 @@ export default function InspectionHeader({ data, isEditable, submitting, onSubmi
           <StatusBadge tone={typeTone(data.inspection_type)} size="sm">
             {typeLabel(data.inspection_type)}
           </StatusBadge>
-          <StatusBadge tone={statusTone(data.status)} size="sm">
-            {statusLabel(data.status)}
-          </StatusBadge>
+          <StatusBadge status={data.status} size="sm" />
         </div>
         <p className="text-sm font-medium text-neutral-500 break-words">
-          Vehicle: <span className="font-semibold text-neutral-700">{data.vehicle_assetnum}</span>
+          Vehicle: <span className="whitespace-nowrap font-semibold tabular-nums text-neutral-700">{data.vehicle_assetnum}</span>
           {data.vehicle_regno && (
-            <> &middot; <span className="font-semibold text-neutral-700">{data.vehicle_regno}</span></>
+            <> &middot; <span className="whitespace-nowrap font-semibold tabular-nums text-neutral-700">{data.vehicle_regno}</span></>
           )}
           {data.inspection_date && (
             <> &middot; {formatDate(data.inspection_date)}</>
@@ -54,7 +52,7 @@ export default function InspectionHeader({ data, isEditable, submitting, onSubmi
           loading={submitting}
           className="w-full sm:w-auto shrink-0"
         >
-          Submit Inspection
+          Submit inspection
         </Button>
       )}
     </div>

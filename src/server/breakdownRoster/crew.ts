@@ -1,5 +1,6 @@
 import { getReadPool } from '@/lib/db';
 import type { RosterCrewMember } from '@/lib/breakdownRoster/types';
+import { withoutServiceAccounts } from '@/server/people/serviceAccounts';
 
 /**
  * SRT crew eligible for the breakdown roster: every active mobile account
@@ -34,7 +35,8 @@ export async function loadCrew(): Promise<RosterCrewMember[]> {
       AND (${SQL_HAS_SRT_ROLE} OR LOWER(mu.role) = 'srt')
     ORDER BY name ASC
   `);
-  return result.recordset.map((r) => ({
+  // Service / test logins are never rostered.
+  return withoutServiceAccounts(result.recordset, (r) => ({ email: r.email, name: r.name })).map((r) => ({
     userId: r.userId,
     name: r.name,
     email: r.email ?? null,

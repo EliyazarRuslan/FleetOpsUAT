@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
+import Page from '@/components/ui/Page';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import BackToReports from '../_components/BackToReports';
 import DateRangeBar from '../_components/DateRangeBar';
@@ -32,19 +33,19 @@ export default function ReportDashboardPage() {
 
   if (permissions.loaded && !permissions.canView) {
     return (
-      <div className="page-container animate-fade-in">
+      <Page>
         <EmptyState
           tone="error"
           title="You can't view reports"
           description="Ask an admin for the Reports module permission."
           action={<BackToReports />}
         />
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="page-container animate-fade-in space-y-5">
+    <Page>
       <ReportDashboardHeader payload={dashboard.payload} />
 
       <DateRangeBar
@@ -70,6 +71,6 @@ export default function ReportDashboardPage() {
       )}
 
       <ReportDashboardBody {...dashboard} />
-    </div>
+    </Page>
   );
 }

@@ -12,12 +12,16 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
-import Modal from '@/components/ui/modal';
+import Pagination from '@/components/ui/Pagination';
+import { usePageParam } from '@/hooks/useUrlState';
+import CreateInspectionModal from './_components/CreateInspectionModal';
 import EmptyState from '@/components/ui/EmptyState';
 import ExportButton from '@/components/ui/ExportButton';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
+import { PlateCell } from '@/components/ui/table';
 import { formatDate } from '@/lib/utils';
-import { statusLabel, statusTone, typeLabel, typeTone } from './_lib/badges';
+import { typeLabel, typeTone } from './_lib/badges';
 
 interface Inspection {
   [key: string]: unknown;
@@ -43,16 +47,16 @@ interface PaginationData {
 }
 
 const typeOptions = [
-  { label: 'All Types', value: '' },
-  { label: 'Pre-Rental', value: 'pre_rental' },
-  { label: 'Post-Return', value: 'post_return' },
-  { label: 'Ad-Hoc', value: 'ad_hoc' },
+  { label: 'All types', value: '' },
+  { label: 'Pre-rental', value: 'pre_rental' },
+  { label: 'Post-return', value: 'post_return' },
+  { label: 'Ad hoc', value: 'ad_hoc' },
 ];
 
 const statusOptions = [
-  { label: 'All Statuses', value: '' },
+  { label: 'All statuses', value: '' },
   { label: 'Draft', value: 'draft' },
-  { label: 'In Progress', value: 'in_progress' },
+  { label: 'In progress', value: 'in_progress' },
   { label: 'Submitted', value: 'submitted' },
   { label: 'Reviewed', value: 'reviewed' },
   { label: 'Approved', value: 'approved' },
@@ -68,6 +72,11 @@ interface InspectionsResponse {
 }
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter draft/applied pairs are independent (draft updates per keystroke, applied on submit); reducer would couple unrelated update timing
+/** Rows the (unfiltered) export would hold — known only for an unfiltered, loaded list. */
+function unfilteredTotal(data: InspectionsResponse | undefined, filtered: boolean): number | undefined {
+  return data && !filtered ? data.data.pagination.total : undefined;
+}
+
 export default function InspectionsPage() {
   const router = useRouter();
   // TODO: refactor to useReducer (9 useState — filter draft/applied pairs are related)
@@ -80,7 +89,7 @@ export default function InspectionsPage() {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [appliedType, setAppliedType] = useState('');
   const [appliedStatus, setAppliedStatus] = useState('');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
   // Column sort applies to the fetched page only — the API returns its own order.
   const [sort, setSort] = useState<SortState | null>(null);
 
@@ -162,12 +171,12 @@ export default function InspectionsPage() {
       key: 'vehicle_assetnum',
       header: 'Vehicle',
       sortable: true,
-      cell: (row) => <span className="font-bold text-sm">{row.vehicle_assetnum}</span>,
+      cell: (row) => <PlateCell plate={row.vehicle_assetnum} className="text-sm font-bold" />,
     },
     {
       key: 'vehicle_regno',
-      header: 'Reg No',
-      cell: (row) => <span className="text-sm font-medium">{row.vehicle_regno || '-'}</span>,
+      header: 'Reg no',
+      cell: (row) => <PlateCell plate={row.vehicle_regno} className="text-sm" />,
     },
     {
       key: 'inspection_type',
@@ -182,9 +191,7 @@ export default function InspectionsPage() {
       key: 'status',
       header: 'Status',
       cell: (row) => (
-        <StatusBadge tone={statusTone(row.status)} size="sm">
-          {statusLabel(row.status)}
-        </StatusBadge>
+        <StatusBadge status={row.status} size="sm" />
       ),
     },
     {
@@ -196,7 +203,7 @@ export default function InspectionsPage() {
       key: 'inspection_date',
       header: 'Date',
       sortable: true,
-      cell: (row) => <span className="text-sm font-medium">{formatDate(row.inspection_date)}</span>,
+      cell: (row) => <span className="whitespace-nowrap text-sm font-medium tabular-nums">{formatDate(row.inspection_date)}</span>,
     },
     {
       key: 'mileage_reading',
@@ -220,13 +227,13 @@ export default function InspectionsPage() {
   ];
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <Page>
       <PageHeader
         title="Inspections"
         actions={
           <>
-            <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} />
-            <Button onClick={() => setShowCreate(true)}>New Inspection</Button>
+            <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} rowCount={unfilteredTotal(data, hasActiveFilters)} />
+            <Button onClick={() => setShowCreate(true)}>New inspection</Button>
           </>
         }
       />
@@ -234,7 +241,8 @@ export default function InspectionsPage() {
       {/* Filters */}
       <div className="space-y-2">
         <Input
-          placeholder="Search vehicle assetnum or reg no..."
+          aria-label="Search vehicle"
+          placeholder="Search vehicle assetnum or reg no…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -244,12 +252,14 @@ export default function InspectionsPage() {
             options={typeOptions}
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
+            aria-label="Inspection type"
             className="shrink-0 w-44 text-sm font-medium"
           />
           <Select
             options={statusOptions}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Status"
             className="shrink-0 w-44 text-sm font-medium"
           />
           <Button variant="secondary" onClick={handleSearch} className="shrink-0 text-sm font-bold">
@@ -298,9 +308,7 @@ export default function InspectionsPage() {
                     <p className="font-bold text-primary-accessible text-sm">#{row.id}</p>
                     <p className="text-xs font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
                   </div>
-                  <StatusBadge tone={statusTone(row.status)} size="sm">
-                    {statusLabel(row.status)}
-                  </StatusBadge>
+                  <StatusBadge status={row.status} size="sm" />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge tone={typeTone(row.inspection_type)} size="sm">
@@ -315,41 +323,19 @@ export default function InspectionsPage() {
             )}
           />
 
-          {pagination.total > 0 && (
-            <div className="flex items-center justify-between px-1">
-              <p className="text-xs text-neutral-500">
-                {(pagination.page - 1) * pagination.pageSize + 1}–
-                {Math.min(pagination.page * pagination.pageSize, pagination.total)} of{' '}
-                {pagination.total.toLocaleString()}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="compact"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={pagination.page <= 1}
-                >
-                  Prev
-                </Button>
-                <span className="text-xs text-neutral-500">
-                  {pagination.page}/{Math.max(1, pagination.totalPages)}
-                </span>
-                <Button
-                  variant="outline"
-                  size="compact"
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={pagination.page >= pagination.totalPages}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            page={pagination.page}
+            pageCount={pagination.totalPages}
+            onPage={setPage}
+            total={pagination.total}
+            pageSize={pagination.pageSize}
+            noun="inspection"
+          />
         </>
       )}
 
       {/* FAB for mobile */}
-      <FAB label="New Inspection" onClick={() => setShowCreate(true)} />
+      <FAB label="New inspection" onClick={() => setShowCreate(true)} />
 
       {/* Create Modal */}
       {showCreate && (
@@ -361,116 +347,6 @@ export default function InspectionsPage() {
           }}
         />
       )}
-    </div>
-  );
-}
-
-function CreateInspectionModal({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (id: number) => void;
-}) {
-  const [form, setForm] = useState({
-    vehicle_regno: '',
-    inspection_type: 'pre_rental',
-    booking_id: '',
-  });
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.vehicle_regno.trim()) {
-      setError('Vehicle Reg No is required');
-      return;
-    }
-
-    setSubmitting(true);
-    setError('');
-
-    try {
-      const body: Record<string, string> = {
-        vehicle_assetnum: form.vehicle_regno.trim(),
-        vehicle_regno: form.vehicle_regno.trim(),
-        inspection_type: form.inspection_type,
-      };
-      if (form.booking_id.trim()) body.booking_id = form.booking_id.trim();
-
-      const res = await fetch('/api/inspections', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        setError((j as { error?: string }).error || 'Failed to create inspection');
-        return;
-      }
-      const json = await res.json();
-      if (json.success) {
-        onCreated(json.data.id);
-      } else {
-        setError(json.error || 'Failed to create inspection');
-      }
-    } catch {
-      setError('Network error. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <Modal open={true} onClose={onClose} title="New Inspection" size="md">
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {error && (
-          <div className="p-3 bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-2xl text-sm font-medium text-[var(--status-danger-fg)]">
-            {error}
-          </div>
-        )}
-
-        <Input
-          label="Vehicle Reg No"
-          required
-          value={form.vehicle_regno}
-          onChange={(e) => setForm(prev => ({ ...prev, vehicle_regno: e.target.value.toUpperCase() }))}
-          placeholder="e.g. SBA1234A"
-          className="text-sm font-medium"
-        />
-
-        <Select
-          label="Inspection Type"
-          required
-          value={form.inspection_type}
-          onChange={(e) => setForm(prev => ({ ...prev, inspection_type: e.target.value }))}
-          options={[
-            { label: 'Pre-Rental', value: 'pre_rental' },
-            { label: 'Post-Return', value: 'post_return' },
-            { label: 'Ad-Hoc', value: 'ad_hoc' },
-          ]}
-          className="text-sm font-medium"
-        />
-
-        <Input
-          label="Booking ID"
-          value={form.booking_id}
-          onChange={(e) => setForm(prev => ({ ...prev, booking_id: e.target.value }))}
-          placeholder="Optional"
-          hint="Leave empty for standalone inspection"
-          className="text-sm font-medium"
-        />
-
-        <div className="flex gap-3 justify-end pt-2">
-          <Button variant="outline" onClick={onClose} type="button" className="text-sm font-bold">
-            Cancel
-          </Button>
-          <Button type="submit" loading={submitting} className="text-sm font-bold">
-            Create
-          </Button>
-        </div>
-      </form>
-    </Modal>
+    </Page>
   );
 }

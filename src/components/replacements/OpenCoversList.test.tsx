@@ -25,7 +25,8 @@ describe('OpenCoversList', () => {
     const onRelease = vi.fn();
     render(<OpenCoversList load={{ ...load, roots: [load.roots[0]] }} onRelease={onRelease} />);
     expect(screen.getByText(/frees SGZ9Z/i)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/goes to/i), { target: { value: 'Workshop' } });
+    fireEvent.click(screen.getByRole('combobox', { name: /goes to/i }));
+    fireEvent.click(screen.getByRole('option', { name: 'Workshop' }));
     fireEvent.click(screen.getByRole('button', { name: /release/i }));
     expect(onRelease).toHaveBeenCalledWith('SGA1A', 'Workshop');
   });

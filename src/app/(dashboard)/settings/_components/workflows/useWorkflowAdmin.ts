@@ -86,6 +86,9 @@ export interface CreateProcessInput {
   name: string;
   description?: string;
   objectType: string;
+  /** Omit for the server default (both on). The UI creates drafts: active false. */
+  enabled?: boolean;
+  active?: boolean;
 }
 
 export function useCreateProcess() {

@@ -4,7 +4,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import SkeletonRow from '@/components/ui/SkeletonRow';
 import SkeletonCard from '@/components/ui/SkeletonCard';
-import WorkshopJobsTable, { JobsTableHead, type JobRowActions } from './WorkshopJobsTable';
+import WorkshopJobsTable, { JobsTableHead } from './WorkshopJobsTable';
+import type { JobRowActions } from './jobRowActions';
 import WorkshopJobCards from './WorkshopJobCards';
 import { notPermitted, type DisplayGroup, type WorkshopListPhase } from './workshopJobs';
 
@@ -23,8 +24,8 @@ interface WorkshopJobsListProps {
 function LoadingSkeleton() {
   return (
     <div className="card overflow-hidden p-0">
-      {/* Desktop skeleton table — gold list-page header band */}
-      <div className="crm-list-table hidden md:block rt-scroll rt-sticky-last-auto">
+      {/* Desktop skeleton table */}
+      <div className="crm-list-table hidden md:block rt-scroll">
         <table className="w-full text-sm" aria-hidden role="presentation">
           <JobsTableHead />
           <tbody className="divide-y divide-neutral-100">
@@ -71,7 +72,7 @@ function EmptyJobs({ isFiltering, canCheckIn, onClearFilters, onCheckIn }: Pick<
           disabled={!canCheckIn}
           title={notPermitted(canCheckIn)}
         >
-          + Check In Vehicle
+          + Check in vehicle
         </Button>
       }
     />

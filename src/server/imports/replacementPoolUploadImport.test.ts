@@ -60,3 +60,12 @@ describe('parseWorkbook — Replacement Pool "Parking" → car_park_location', (
     expect(rows[0].values.car_park_location).toBeUndefined();
   });
 });
+
+describe('buildReplacementPoolTemplate', () => {
+  it('round-trips: every template header maps to a pool column', async () => {
+    const { buildReplacementPoolTemplate, REPLACEMENT_POOL_COLUMNS } = await import('./replacementPoolUploadImport');
+    const parsed = await parseWorkbook(await buildReplacementPoolTemplate());
+    expect(parsed.rows).toEqual([]);
+    expect([...parsed.mappedCols].sort()).toEqual([...REPLACEMENT_POOL_COLUMNS].sort());
+  });
+});

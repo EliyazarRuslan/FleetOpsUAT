@@ -116,6 +116,8 @@ export interface SubmitOrQueueInput {
    * accepted effect on its own pair).
    */
   forceQueue?: boolean;
+  /** Queue id of a predecessor this item must replay after — see `QueuedItem.waitsFor`. */
+  waitsFor?: string;
 }
 
 /**
@@ -140,7 +142,7 @@ function isBrowserOffline(): boolean {
 export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
   const token = getMobileToken();
   const ownerId = ownerFromToken(token);
-  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue } = input;
+  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue, waitsFor } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
     try {
@@ -154,6 +156,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
         createdAt: Date.now(),
         ...(scope ? { scope } : {}),
         ...(conflictOn409 ? { conflictOn409: true } : {}),
+        ...(waitsFor ? { waitsFor } : {}),
       });
     } catch (err) {
       console.error(`[submitOrQueue] failed to queue ${kind} ${id}:`, err);

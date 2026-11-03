@@ -2,14 +2,17 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
+import Tabs from '@/components/ui/tabs';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { monthSg } from '@/lib/sgTime';
 import PayoutTab from './_components/PayoutTab';
 import RatesTab from './_components/RatesTab';
+import RosterHeaderActions from './_components/RosterHeaderActions';
 import RosterTab from './_components/RosterTab';
-import RosterTabStrip from './_components/RosterTabStrip';
-import { ROSTER_TABS, buildRosterUrl, resolveMonth, resolveTab, type RosterTab as TabKey } from './_lib/rosterUrl';
+import { ROSTER_TABS, ROSTER_TAB_ITEMS, buildRosterUrl, resolveMonth, resolveTab, type RosterTab as TabKey } from './_lib/rosterUrl';
+import { useRosterEditor } from './_lib/useRosterEditor';
 
 const MODULE = 'breakdown-roster';
 
@@ -25,6 +28,7 @@ function BreakdownRosterInner() {
   const [tab, setTab] = useState<TabKey>(urlTab);
   const [month, setMonth] = useState(urlMonth);
   const { canDo } = useModulePermissions(MODULE);
+  const editor = useRosterEditor(month);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- back/forward + deep-link sync; no-op when already on the URL tab
@@ -38,24 +42,29 @@ function BreakdownRosterInner() {
   const go = (next: { tab?: TabKey; month?: string }) => {
     const nextTab = next.tab ?? tab;
     const nextMonth = next.month ?? month;
+    // Switching tab or month ends a roster edit session (confirming first when there are unsaved edits).
+    if ((nextTab !== tab || nextMonth !== month) && !editor.leave()) return;
     setTab(nextTab);
     setMonth(nextMonth);
     router.replace(buildRosterUrl({ tab: nextTab, month: nextMonth }), { scroll: false });
   };
   const description = ROSTER_TABS.find((t) => t.key === tab)?.description;
+  const canEdit = canDo('edit');
+  const canGenerate = canDo('generate');
+  const actions = tab === 'roster' && (canEdit || canGenerate)
+    ? <RosterHeaderActions month={month} editor={editor} canEdit={canEdit} canGenerate={canGenerate} />
+    : undefined;
 
   return (
-    <div className="space-y-4 animate-fade-in">
-      <PageHeader eyebrow="Operations" title="Breakdown Roster" description={description} />
-      <RosterTabStrip tab={tab} onChange={(next) => go({ tab: next })} />
-      {tab === 'roster' && (
-        <RosterTab month={month} onMonthChange={(m) => go({ month: m })} canEdit={canDo('edit')} canGenerate={canDo('generate')} />
-      )}
+    <Page>
+      <PageHeader title="Breakdown Roster" description={description} actions={actions} />
+      <Tabs items={ROSTER_TAB_ITEMS} value={tab} onChange={(next) => go({ tab: next })} ariaLabel="Breakdown roster sections" />
+      {tab === 'roster' && <RosterTab month={month} onMonthChange={(m) => go({ month: m })} canEdit={canEdit} editor={editor} />}
       {tab === 'rates' && <RatesTab canManage={canDo('manage-rates')} />}
       {tab === 'payout' && (
         <PayoutTab month={month} onMonthChange={(m) => go({ month: m })} canAdjust={canDo('adjust')} canExport={canDo('export')} />
       )}
-    </div>
+    </Page>
   );
 }
 

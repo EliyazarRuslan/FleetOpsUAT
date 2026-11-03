@@ -1,4 +1,3 @@
-import SectionHeader from '@/components/mobile/SectionHeader';
 import Input from '@/components/ui/Input';
 import ErrorBox from './ErrorBox';
 import type { FormState, SetField } from './types';
@@ -22,7 +21,6 @@ export default function VehicleSection({
 }: VehicleSectionProps) {
   return (
     <>
-      <SectionHeader title="Vehicle" />
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
           <Input

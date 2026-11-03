@@ -52,7 +52,7 @@ vi.mock('./nameNormalization', () => ({
   loadSalesmanNormalizer: vi.fn(async () => (v: string) => v),
 }));
 
-import { commitUpload } from './fleetUploadImport';
+import { commitUpload, suggestMapping } from './fleetUploadImport';
 
 const HEADER = ['Vehicle No', 'Last Servicing Date', 'Last Servicing Mileage', 'Model'];
 const MAPPING = { 'Vehicle No': 'vehicle_no', 'Last Servicing Date': 'last_servicing_date', 'Last Servicing Mileage': 'last_servicing_mileage', Model: 'model' };
@@ -103,5 +103,93 @@ describe('commitUpload — manual last-servicing corrections', () => {
     expect(result.keptManualServicing).toEqual([]);
     expect(merge()).not.toMatch(/CASE WHEN/);
     expect(m.queries.some((q) => /^\s*SELECT t\.id/.test(q))).toBe(false);
+  });
+});
+
+describe('commitUpload — spreadsheet error literals', () => {
+  type BulkTable = {
+    columns: { add: { mock: { calls: unknown[][] } } };
+    rows: { add: { mock: { calls: unknown[][] } } };
+  };
+
+  function bulkRecords(): Record<string, unknown>[] {
+    const table = m.bulkTables[0] as BulkTable;
+    const cols = table.columns.add.mock.calls.map((c) => c[0] as string);
+    return table.rows.add.mock.calls.map((values) => Object.fromEntries(cols.map((c, i) => [c, values[i]])));
+  }
+
+  it('stores #N/A-style cells as NULL in text, people, yes/no and number columns', async () => {
+    const header = ['Vehicle No', 'Vehicle Type', 'CCE Customer', 'Backup CCE', 'With Car Track', 'Age Of Vehicle', 'Model'];
+    const buf = await writeWorkbook([{ name: 'Fleet', rows: [header, ['SGB1234A', '#N/A', ' #n/a ', '#REF!', '#VALUE!', '#NUM!', 'N/A']] }]);
+    const mapping = {
+      'Vehicle No': 'vehicle_no', 'Vehicle Type': 'vehicle_type', 'CCE Customer': 'cce_customer',
+      'Backup CCE': 'backup_cce', 'With Car Track': 'with_car_track', 'Age Of Vehicle': 'age_of_vehicle', Model: 'model',
+    };
+    const result = await commitUpload(buf, mapping, 1);
+    expect(result.errors).toEqual([]);
+    expect(bulkRecords()).toEqual([{
+      vehicle_no: 'SGB1234A', vehicle_type: null, cce_customer: null, backup_cce: null,
+      with_car_track: null, age_of_vehicle: null, model: 'N/A',
+    }]);
+  });
+
+  it('skips a row whose Vehicle No is an error literal', async () => {
+    const buf = await writeWorkbook([{ name: 'Fleet', rows: [['Vehicle No', 'Model'], ['#N/A', 'Hiace']] }]);
+    const result = await commitUpload(buf, { 'Vehicle No': 'vehicle_no', Model: 'model' }, 1);
+    expect(result.skipped).toBe(1);
+    expect(result.errors[0]).toMatch(/missing Vehicle No/);
+  });
+});
+
+describe('suggestMapping — vehicle type header', () => {
+  const mapOne = (header: string) => suggestMapping(['Vehicle No', header])[header];
+
+  it.each(['Vehicle Type', 'Type', 'Category', 'Class', 'Vehicle Category'])('maps %j to vehicle_type', (header) => {
+    expect(mapOne(header)).toBe('vehicle_type');
+  });
+
+  it.each(['Claim Type', 'Contract Type', 'Rental Category', 'Insurance Class'])(
+    'does not guess vehicle_type from a generic word inside %j',
+    (header) => {
+      expect(mapOne(header)).not.toBe('vehicle_type');
+    },
+  );
+
+  it('keeps Type of Vehicle on its own column', () => {
+    expect(mapOne('Type of Vehicle')).toBe('type_of_vehicle');
+  });
+});
+
+describe('suggestMapping — short or fragmentary headers', () => {
+  const mapOne = (header: string) => suggestMapping([header])[header];
+
+  it.each(['Status', 'No.', 'No', 'ID', 'Date', 'Due', 'Key', 'Contract', 'Inspection'])(
+    'leaves %j unmapped instead of guessing a longer column',
+    (header) => {
+      expect(mapOne(header)).toBeNull();
+    },
+  );
+
+  it('does not read "age" inside "Mileage" as Age Of Vehicle', () => {
+    expect(mapOne('Mileage')).not.toBe('age_of_vehicle');
+    expect(mapOne('Age')).toBe('age_of_vehicle');
+  });
+
+  it.each([
+    ['Vehicle No', 'vehicle_no'],
+    ['Car Plate', 'vehicle_no'],
+    ['Back Up CCE', 'backup_cce'],
+    ['Backup', 'backup_cce'],
+    ['CCE', 'cce_customer'],
+    ['No Repl/C&D/Termination clause', 'no_repl_clause'],
+    ['VEP Install', 'vep_install'],
+    ['With Car Track GPS', 'with_car_track'],
+    ['Next Servicing  Date', 'next_servicing_date'],
+    ['Servicing\nCannot Miss', 'servicing_cannot_miss'],
+    ['PIC Contract\n(Ops Remarks)', 'pic_contract'],
+    ['COE Expiry', 'coe_end'],
+    ['Remarks', 'remarks_1'],
+  ])('still maps %j to %s', (header, key) => {
+    expect(mapOne(header)).toBe(key);
   });
 });

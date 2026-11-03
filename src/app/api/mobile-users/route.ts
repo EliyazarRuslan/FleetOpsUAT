@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { db } from '@/server/db';
+import { withoutServiceAccounts } from '@/server/people/serviceAccounts';
 
 export async function GET(request: NextRequest) {
   try {
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const mobileUsers = await db.mobileUser.findMany({
+    const allMobileUsers = await db.mobileUser.findMany({
       where: { active: true },
       orderBy: { fullName: 'asc' },
       select: {
@@ -36,6 +37,8 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // Service / test logins never appear in a people picker.
+    const mobileUsers = withoutServiceAccounts(allMobileUsers, (u) => ({ email: u.email, name: u.fullName }));
     if (mobileUsers.length === 0) {
       return NextResponse.json({ success: true, data: [] });
     }

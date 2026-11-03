@@ -148,7 +148,7 @@ export default function PhotoUpload({
                   type="button"
                   onClick={() => removePending(idx)}
                   aria-label="Remove"
-                  className="absolute top-1 right-1 flex size-8 lg:size-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80"
+                  className="absolute top-1 right-1 flex size-8 lg:size-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   &times;
                 </button>
@@ -158,7 +158,7 @@ export default function PhotoUpload({
                   value={pf.caption}
                   onChange={(e) => updateCaption(idx, e.target.value)}
                   placeholder="Caption..."
-                  className="w-full border-t border-neutral-200 px-2 py-1.5 text-xs focus:outline-none"
+                  className="w-full border-t border-neutral-200 px-2 py-1.5 text-xs focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                 />
               </div>
             ))}

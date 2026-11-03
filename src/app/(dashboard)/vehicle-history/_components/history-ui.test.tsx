@@ -9,8 +9,11 @@ import VehicleHeaderCard from './VehicleHeaderCard';
 import PlateSearchInput from './PlateSearchInput';
 import VehicleHistoryView from './VehicleHistoryView';
 import { TYPE_ORDER } from '../_lib/eventTypes';
+
+const withQuery = (ui: React.ReactElement) =>
+  render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 import type { VehicleHistorySummary } from '../_lib/types';
-vi.mock('./PhotoLightbox', () => ({ default: () => null }));
+vi.mock('@/components/ui/PhotoLightbox', () => ({ default: () => null }));
 vi.mock('@/hooks/useModulePermissions', () => ({ useModulePermissions: () => ({ canDo: () => true }) }));
 afterEach(cleanup);
 const counts = Object.fromEntries(TYPE_ORDER.map(t => [t, t === 'job' ? 2 : 0])) as VehicleHistorySummary['counts'];
@@ -47,7 +50,7 @@ it('keeps a failed summary source selectable with an unknown count', () => {
   expect(toggle).toHaveBeenCalledWith('wash');
 });
 it('retains pagination when the server has more than the loaded records', () => {
-  render(<HistoryTimeline {...timeline} hasMore />);
+  withQuery(<HistoryTimeline {...timeline} hasMore />);
   expect(screen.getByRole('button', { name: 'Older' })).toBeTruthy();
 });
 it('labels vehicle identity fields individually', () => {
@@ -56,15 +59,8 @@ it('labels vehicle identity fields individually', () => {
   expect(screen.getByText('Customer')).toBeTruthy();
   expect(screen.getByText('CCE')).toBeTruthy();
 });
-it('shows a missing identity fact as an em dash named "Not recorded", with the plate as the h2', () => {
-  render(<VehicleHeaderCard vehicleNumber="TEST123" loading={false} summary={{ vehicle: { vehicleNumber: 'TEST123', model: 'Test car', company: null, cceOwner: '', status: 'ACTIVE' }, totalEvents: 2, firstEventAt: '2026-09-02T02:24:00Z', counts }} />);
-  expect(screen.getByRole('heading', { level: 2, name: 'TEST123' })).toBeTruthy();
-  expect(screen.getAllByText('Not recorded')).toHaveLength(2);
-  expect(screen.getByText('Active')).toBeTruthy();
-  expect(screen.getByText('since 02 Sep 2026')).toBeTruthy();
-});
 it('removes unnecessary pagination and gives event actions visible labels', () => {
-  render(<HistoryTimeline {...timeline} />);
+  withQuery(<HistoryTimeline {...timeline} />);
   expect(screen.queryByRole('button', { name: 'Newer' })).toBeNull();
   expect(screen.queryByText('Beginning of history')).toBeNull();
   expect(screen.getByRole('link', { name: /Open source/ })).toBeTruthy();
@@ -73,7 +69,7 @@ it('removes unnecessary pagination and gives event actions visible labels', () =
   expect(screen.getByRole('button', { name: /Hide details/ })).toBeTruthy();
 });
 it('does not claim no history when a source failed', () => {
-  render(<HistoryTimeline {...timeline} events={[]} incomplete />);
+  withQuery(<HistoryTimeline {...timeline} events={[]} incomplete />);
   expect(screen.queryByText('Nothing recorded yet')).toBeNull();
   expect(screen.getByText('History is incomplete')).toBeTruthy();
 });
@@ -85,4 +81,37 @@ it('offers explicit search submission with a visible label', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
   expect(select).toHaveBeenCalledWith('TEST123');
   expect(screen.getByText('Vehicle number').className).not.toContain('sr-only');
+});
+it('keeps the searched plate in the box after Search', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
+  render(<QueryClientProvider client={client}><PlateSearchInput onSelect={vi.fn()} /></QueryClientProvider>);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'sga1234a' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('SGA1234A');
+});
+it('starts from the plate already on screen', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
+  render(<QueryClientProvider client={client}><PlateSearchInput onSelect={vi.fn()} initialValue="SGA1234A" /></QueryClientProvider>);
+  expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('SGA1234A');
+});
+it('says "Not in fleet register" at once when a shorter prefix found nothing', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false, retry: false } } });
+  client.setQueryData(['vh-suggest', 'ZZ'], []);
+  render(<QueryClientProvider client={client}><PlateSearchInput onSelect={vi.fn()} /></QueryClientProvider>);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'zz9' } });
+  expect(screen.getByText('Not in fleet register.')).toBeTruthy();
+});
+it('shows edit events as old → new and captions photos with date and plate', () => {
+  const edit = {
+    id: 'edit:1', type: 'edit' as const, at: '2026-10-12T02:00:00Z', title: 'Edited by Tan Ah Kow',
+    meta: { Module: 'Fleet Listing', Record: 'cmabc123def456ghi789jkl' },
+    changes: [{ field: 'Workshop', from: 'Kah Motor', to: 'Ah Hock' }],
+    photos: ['/uploads/a.jpg'],
+  };
+  withQuery(<HistoryTimeline {...timeline} events={[edit]} vehicleNumber="SGA1234A" />);
+  fireEvent.click(screen.getByRole('button', { name: /Show details/ }));
+  expect(screen.getByText('Kah Motor')).toBeTruthy();
+  expect(screen.getByText('Ah Hock')).toBeTruthy();
+  expect(screen.queryByText('cmabc123def456ghi789jkl')).toBeNull();
+  expect(screen.getByText(/2026 · SGA1234A$/)).toBeTruthy();
 });

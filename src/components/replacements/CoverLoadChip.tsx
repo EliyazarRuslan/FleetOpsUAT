@@ -16,7 +16,7 @@ export default function CoverLoadChip({ load }: { load: CoverLoad | undefined })
   return (
     <span
       title={`${load.coveringVehicle} covers ${detail}`}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-ink)]/30 bg-[var(--color-ink)]/8 px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-ink"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--color-ink)]/30 bg-[var(--color-ink)]/8 px-1.5 py-0.5 text-xs font-semibold text-ink"
     >
       <svg className="size-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />

@@ -34,7 +34,7 @@ describe('buckets', () => {
 
   it('labels', () => {
     expect(bucketLabel('2026-09-04', 'day')).toBe('4 Sep');
-    expect(bucketLabel('2026-W36', 'week')).toBe('31 Aug–4 Sep'); // Mon–Fri of that week
+    expect(bucketLabel('2026-W36', 'week')).toBe('31 Aug–6 Sep'); // Mon–Sun: the week includes the weekend
     expect(bucketLabel('2026-09', 'month')).toBe('Sep 26');
   });
 });

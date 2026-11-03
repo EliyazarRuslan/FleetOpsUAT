@@ -1,5 +1,7 @@
 'use client';
 
+import RowActions from '@/components/ui/table/RowActions';
+
 /** Statuses a job can be reopened from (back to Pending). */
 const REOPENABLE_STATUSES = new Set(['COMPLETED', 'CANCELLED', 'READY_RETURN']);
 
@@ -7,6 +9,10 @@ function reopenTitle(status: string): string {
   return REOPENABLE_STATUSES.has(status)
     ? 'Reopen this job — status back to Pending'
     : 'Only completed, cancelled or ready-to-return jobs can be reopened';
+}
+
+function canCancel(status: string): boolean {
+  return status !== 'CANCELLED' && status !== 'COMPLETED';
 }
 
 function cancelTitle(status: string): string {
@@ -37,22 +43,26 @@ export default function JobLifecycleButtons({ status, vehicleNumber, slotLabel, 
         type="button"
         onClick={onReopen}
         disabled={!REOPENABLE_STATUSES.has(status)}
-        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-surface-raised px-2 text-3xs font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-surface-raised px-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
         title={reopenTitle(status)}
         aria-label={`Reopen job ${vehicleNumber || ''} (${slotLabel})`}
       >
         Reopen Job
       </button>
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={status === 'CANCELLED' || status === 'COMPLETED'}
-        className="interactive inline-flex h-6 items-center rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2 text-3xs font-extrabold uppercase tracking-label text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)] disabled:cursor-not-allowed disabled:opacity-40"
-        title={cancelTitle(status)}
-        aria-label={`Cancel job ${vehicleNumber || ''} (${slotLabel})`}
-      >
-        Cancel
-      </button>
+      {/* Cancel is destructive and rare — it lives behind "⋮" as a danger
+          item; the parent confirms with a reason before anything changes. */}
+      <RowActions
+        ariaLabel={`More actions for ${vehicleNumber || 'job'} (${slotLabel})`}
+        items={[
+          {
+            label: 'Cancel job',
+            danger: true,
+            disabled: !canCancel(status),
+            ariaLabel: canCancel(status) ? `Cancel job ${vehicleNumber || ''} (${slotLabel})` : cancelTitle(status),
+            onClick: onCancel,
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { CspDiv } from '@/components/security/Csp';
 /** Default bar: ink at 80% so it reads on light and dark cards. */
 const CHART_BAR_DEFAULT = 'color-mix(in srgb, var(--color-ink) 80%, transparent)';
 
+import ChartEmpty from './ChartEmpty';
+
 export interface LeaderboardRow {
   name: string;
   value: number;
@@ -25,7 +27,7 @@ export interface LeaderboardProps {
 // the fill, defaulting to the charcoal brand bar.
 export default function Leaderboard({ rows, valueLabel, valueFormat }: LeaderboardProps) {
   if (rows.length === 0) {
-    return <div className="px-4 py-8 text-center text-xs text-neutral-400">No data</div>;
+    return <ChartEmpty className="px-4 py-8" />;
   }
   const maxValue = Math.max(1, ...rows.map((r) => Number(r.value)));
   const listLabel = valueLabel ? `Ranked by ${valueLabel}` : 'Leaderboard';
@@ -39,10 +41,10 @@ export default function Leaderboard({ rows, valueLabel, valueFormat }: Leaderboa
             <span className="w-28 shrink-0 truncate text-xs font-semibold text-ink" title={r.name}>{r.name}</span>
             <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-neutral-100">
               <CspDiv className="h-full rounded-md" style={{ width: `${(value / maxValue) * 100}%`, background: r.tone ?? CHART_BAR_DEFAULT }} />
-              <span className="absolute inset-y-0 left-2 flex items-center text-3xs font-bold text-white mix-blend-difference tabular-nums">{valueFormat ? valueFormat(value) : value}</span>
+              <span className="absolute inset-y-0 left-2 flex items-center text-xs font-bold text-white mix-blend-difference tabular-nums">{valueFormat ? valueFormat(value) : value}</span>
             </div>
             {r.sub && (
-              <span className="w-24 shrink-0 truncate text-right text-3xs font-medium text-neutral-500" title={r.sub}>{r.sub}</span>
+              <span className="w-24 shrink-0 truncate text-right text-xs font-medium text-neutral-500" title={r.sub}>{r.sub}</span>
             )}
           </li>
         );

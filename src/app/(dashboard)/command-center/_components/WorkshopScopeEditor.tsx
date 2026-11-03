@@ -11,6 +11,8 @@ import {
 import { useJobTypes } from '../_lib/useJobTypes';
 import { useWorkshops } from '../_lib/useWorkshops';
 import ReasonDialog from './ReasonDialog';
+import Combobox from '@/components/ui/form/Combobox';
+import { namesToOptions } from '@/components/ui/form/lookups';
 
 export type { WorkshopScopePair };
 
@@ -71,8 +73,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   });
 
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const workshopOptions = useWorkshops();
-  const jobTypeOptions = useJobTypes(scopeCategory);
+  const workshopOptions = namesToOptions(useWorkshops());
+  const jobTypeOptions = namesToOptions(useJobTypes(scopeCategory));
   // "Accident?" replicates the failure into Recoveries — a detailing action
   // regardless of which page hosts this editor.
   const canFailToAccident = useModulePermissions('detailing').canDo('failed-accident');
@@ -151,6 +153,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       if (r.failures?.length) out.failures = r.failures;
       if (r.startedAt) out.startedAt = r.startedAt;
       if (r.startedBy) out.startedBy = r.startedBy;
+      if (r.departedAt) out.departedAt = r.departedAt;
+      if (r.departedBy) out.departedBy = r.departedBy;
+      if (r.departReportedAt) out.departReportedAt = r.departReportedAt;
       if (r.dispatchedAt) out.dispatchedAt = r.dispatchedAt;
       if (r.collectedAt) out.collectedAt = r.collectedAt;
       if (r.collectedBy) out.collectedBy = r.collectedBy;
@@ -182,6 +187,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         ...(r.seq ? { seq: r.seq } : {}),
         ...(r.startedAt ? { startedAt: r.startedAt } : {}),
         ...(r.startedBy ? { startedBy: r.startedBy } : {}),
+        ...(r.departedAt ? { departedAt: r.departedAt } : {}),
+        ...(r.departedBy ? { departedBy: r.departedBy } : {}),
+        ...(r.departReportedAt ? { departReportedAt: r.departReportedAt } : {}),
         ...(r.dispatchedAt ? { dispatchedAt: r.dispatchedAt } : {}),
         ...(r.collectedAt ? { collectedAt: r.collectedAt } : {}),
         ...(r.collectedBy ? { collectedBy: r.collectedBy } : {}),
@@ -246,8 +254,11 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
     commit(next);
   };
 
-  const update = (i: number, key: keyof WorkshopScopePair, value: string) => {
-    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, [key]: value } : r)));
+  /** A workshop / scope pick saves straight away (the lookup has no blur commit). */
+  const pick = (i: number, key: 'workshop' | 'scope', value: string) => {
+    const next = rows.map((r, idx) => (idx === i ? { ...r, [key]: value } : r));
+    setRows(next);
+    commit(next);
   };
 
   const addRow = () => {
@@ -284,37 +295,31 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
 
   return (
     <div className="space-y-1.5">
-      {/* Suggestion lists — ids scoped by jobId so several editors can mount
-          on one board without duplicate datalist ids. */}
-      <datalist id={`ws-options-${jobId}`}>
-        {workshopOptions.map((w) => <option key={w} value={w} />)}
-      </datalist>
-      <datalist id={`scope-options-${jobId}`}>
-        {jobTypeOptions.map((t) => <option key={t} value={t} />)}
-      </datalist>
       {rows.map((r, i) => (
         <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-warning-bg)_70%,var(--color-surface-raised))] px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-success-bg)_70%,var(--color-surface-raised))] px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
-          <input
+          <Combobox
+            id={`ws-${jobId}-${i}`}
             aria-label={`Workshop ${i + 1}`}
+            noun="workshops"
             placeholder="Workshop"
-            list={`ws-options-${jobId}`}
+            options={workshopOptions}
+            allowFreeText
             value={r.workshop}
-            onChange={(e) => update(i, 'workshop', e.target.value)}
-            onBlur={() => commit(rows)}
+            onChange={(v) => pick(i, 'workshop', v)}
             disabled={!canEditScopes}
-            title={canEditScopes ? r.workshop || undefined : 'Not permitted for your role'}
-            className="h-8 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-surface-raised px-2 text-xs focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="min-w-36 flex-1"
           />
-          <input
+          <Combobox
+            id={`scope-${jobId}-${i}`}
             aria-label={`Job scope ${i + 1}`}
+            noun="job types"
             placeholder="Job scope"
-            list={`scope-options-${jobId}`}
+            options={jobTypeOptions}
+            allowFreeText
             value={r.scope}
-            onChange={(e) => update(i, 'scope', e.target.value)}
-            onBlur={() => commit(rows)}
+            onChange={(v) => pick(i, 'scope', v)}
             disabled={!canEditScopes}
-            title={canEditScopes ? undefined : 'Not permitted for your role'}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-surface-raised px-2 text-xs focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            className="min-w-0 flex-1"
           />
           <button
             type="button"
@@ -356,7 +361,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => setPending({ type: 'reassign', index: i })}
                   title={`Assigned to ${r.ccr.trim()} — click to reassign`}
                   aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
-                  className="interactive min-w-0 flex-1 truncate px-1 text-3xs font-extrabold uppercase tracking-label text-ink hover:bg-[var(--color-primary)]/35"
+                  className="interactive min-w-0 flex-1 truncate px-1 text-xs font-semibold text-ink hover:bg-[var(--color-primary)]/35"
                 >
                   {r.ccr.trim()}
                 </button>
@@ -367,7 +372,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 disabled
                 title={assignBlockedReason}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
-                className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-3xs font-extrabold uppercase tracking-label text-neutral-400"
+                className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-xs font-semibold text-neutral-400"
               >
                 {assignLabel}
               </button>
@@ -377,7 +382,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 onClick={() => onSendJob(r, i)}
                 title={`Assign this workshop job to a ${assignLabel}`}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel}`}
-                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-3xs font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
+                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-xs font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)]"
               >
                 {assignLabel}
               </button>
@@ -389,7 +394,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               onClick={() => handleReadyToReturn(r)}
               title="Ready to Return — vehicle ready, send the collect-back job to a CCR"
               aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
-              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--status-success-bg)] px-2.5 text-3xs font-extrabold uppercase tracking-label text-[var(--status-success-fg)] hover:bg-[color-mix(in_srgb,var(--status-success-bg)_80%,var(--status-success-fg))]"
+              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--status-success-bg)] px-2.5 text-xs font-semibold text-[var(--status-success-fg)] hover:bg-[color-mix(in_srgb,var(--status-success-bg)_80%,var(--status-success-fg))]"
             >
               RTR
             </button>
@@ -401,7 +406,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             const canToggle = Boolean(r.unsuccessful || r.ccr?.trim());
             return (
               <label
-                className={`flex h-8 shrink-0 select-none items-center gap-1 text-[9px] font-extrabold uppercase tracking-label ${canToggle ? 'cursor-pointer text-neutral-500' : 'cursor-not-allowed text-neutral-300'}`}
+                className={`flex h-8 shrink-0 select-none items-center gap-1 text-xs font-semibold ${canToggle ? 'cursor-pointer text-neutral-500' : 'cursor-not-allowed text-neutral-300'}`}
                 title={canToggle ? "CCR won't proceed with this job — vehicle needs to be returned" : 'Assign a CCR first — a job without an assignee cannot fail'}
               >
                 <input

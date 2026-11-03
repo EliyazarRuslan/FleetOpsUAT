@@ -1,7 +1,10 @@
 'use client';
 
+import StatusBadge from '@/components/ui/StatusBadge';
+import { RowActions } from '@/components/ui/table';
 import { fmtSgTime } from '@/lib/sgTime';
 import { RECEIPT_COLUMNS } from './DayReceiptRows';
+import { plural } from '@/lib/format/number';
 import { fmtMoney } from './ledger.helpers';
 import type { LedgerLine, LineAmendment, LinePendingDelta } from './types';
 
@@ -9,8 +12,6 @@ type JobLine = Extract<LedgerLine, { kind: 'JOB' }>;
 type DeltaDecision = 'approve' | 'reject';
 
 const SUB = 'border-t border-dashed border-[var(--color-warm-border)] bg-[var(--color-cream)]/40 px-2 py-1 pl-6 text-xs';
-const CHIP = 'rounded-sm px-1.5 py-px text-3xs font-bold uppercase tracking-[var(--tracking-label)]';
-const DECIDE = `interactive ${CHIP} disabled:opacity-50`;
 
 /** One hop of the revision chain: who, when, old → new, why. */
 function AmendmentRow({ amendment: a }: { amendment: LineAmendment }) {
@@ -21,7 +22,7 @@ function AmendmentRow({ amendment: a }: { amendment: LineAmendment }) {
         <span className="font-semibold text-ink">amended {a.fromDetails} → {a.toDetails}</span>
         {a.by && <span className="text-neutral-600"> · {a.by}</span>}
         <span className="text-neutral-500"> · {fmtSgTime(a.at)}</span>
-        {a.via && <span className="ml-1 rounded-sm bg-neutral-100 px-1 py-px text-3xs uppercase text-neutral-500">{a.via}</span>}
+        {a.via && <span className="ml-1 rounded-sm bg-neutral-100 px-1 py-px text-xs text-neutral-500">{a.via}</span>}
         <span className="mx-1.5 text-neutral-300">·</span>
         <span className="italic text-neutral-700">“{a.reason}”</span>
       </td>
@@ -65,32 +66,17 @@ function DeltaRow({ delta, canDecide, deciding, onDecide }: {
     <tr className="text-xs">
       <td className={`${SUB} font-semibold text-ink`} colSpan={RECEIPT_COLUMNS - 2}>
         <span aria-hidden className="mr-1 text-[var(--status-warning-fg)]">↳</span>
-        <span className="tabular-nums">{`${sign}${delta.detailsDelta} detail · $${fmtMoney(Math.abs(delta.amountDelta))}`}</span>
-        <span className={`ml-2 ${CHIP} bg-[var(--color-warning)]/10 text-[var(--status-warning-fg)]`}>{delta.approvalStatus}</span>
+        <span className="tabular-nums">{`${sign}${delta.detailsDelta} ${plural(Math.abs(delta.detailsDelta), 'detail')} · $${fmtMoney(Math.abs(delta.amountDelta))}`}</span>
+        <StatusBadge status={delta.approvalStatus} size="sm" className="ml-2" />
         <span className="ml-2 font-normal italic text-neutral-600">“{delta.reason}”</span>
       </td>
       <td className={`${SUB} text-right`} colSpan={2}>
         {canDecide && delta.approvalStatus === 'PENDING' && (
-          <span className="inline-flex gap-2">
-            <button
-              type="button"
-              disabled={deciding}
-              onClick={() => onDecide(delta.id, 'approve')}
-              aria-label="Approve delta"
-              className={`${DECIDE} text-[var(--status-success-fg)] hover:bg-[var(--color-success)]/10`}
-            >
-              Approve
-            </button>
-            <button
-              type="button"
-              disabled={deciding}
-              onClick={() => onDecide(delta.id, 'reject')}
-              aria-label="Reject delta"
-              className={`${DECIDE} text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]`}
-            >
-              Reject
-            </button>
-          </span>
+          <RowActions
+            ariaLabel={`Actions for the ${sign}${delta.detailsDelta} detail top-up`}
+            primary={{ label: 'Approve', ariaLabel: 'Approve delta', disabled: deciding, onClick: () => onDecide(delta.id, 'approve') }}
+            items={[{ label: 'Reject', ariaLabel: 'Reject delta', danger: true, disabled: deciding, onClick: () => onDecide(delta.id, 'reject') }]}
+          />
         )}
       </td>
     </tr>

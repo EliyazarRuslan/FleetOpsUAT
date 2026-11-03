@@ -3,7 +3,9 @@
 import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
-import StatusBadge, { type SemanticTone } from '@/components/ui/StatusBadge';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { SYNC_SOURCE_JOB, syncFreshness } from '../_lib/syncFreshness';
+import SyncJobLink from './SyncJobLink';
 
 interface SyncRow {
   source: string;
@@ -46,16 +48,24 @@ function formatAbsolute(iso: string | null): string {
   });
 }
 
-/** Sync outcome → StatusBadge tone. Unknown/absent outcomes read neutral. */
-function statusTone(status: string | null): SemanticTone {
-  switch (status) {
-    case 'OK':
-      return 'success';
-    case 'ERROR':
-      return 'danger';
-    default:
-      return 'neutral';
-  }
+interface CronJobState {
+  key: string;
+  label: string;
+  enabled: boolean;
+}
+
+/** Scheduled-job states (shares the Scheduled Jobs section's cache). */
+function useCronJobs(): Map<string, CronJobState> {
+  const { data } = useQuery<{ success: boolean; data?: { jobs: CronJobState[] } }>({
+    queryKey: ['settings', 'cron'],
+    queryFn: async () => {
+      const res = await fetch('/api/settings/cron');
+      if (!res.ok) throw new Error('Failed to load cron settings');
+      return res.json();
+    },
+    staleTime: 30 * 1000,
+  });
+  return new Map((data?.data?.jobs ?? []).map((j) => [j.key, j]));
 }
 
 export default function SyncStatusSection() {
@@ -64,7 +74,8 @@ export default function SyncStatusSection() {
   // Per-source sync health, polled every 30s. On a failed refetch react-query
   // keeps the last good `data` while surfacing `error`, mirroring the previous
   // load() which only replaced rows on success.
-  const { data: rows = [], error, isFetching, refetch } = useQuery<SyncRow[]>({
+  const cronJobs = useCronJobs();
+  const { data: rows = [], error, isFetching, refetch, dataUpdatedAt } = useQuery<SyncRow[]>({
     queryKey: ['imports', 'sync-state'],
     queryFn: async () => {
       const res = await fetch('/api/imports/sync-state', { cache: 'no-store' });
@@ -88,7 +99,7 @@ export default function SyncStatusSection() {
     <SettingsSection
       eyebrow="Integrations"
       title="Sync Status"
-      description="Per-source health of automated imports. Refreshes every 30 seconds."
+      description="Per-source health of automated imports. A source turns amber when its last sync is 24 hours old or its scheduled job is disabled. Refreshes every 30 seconds."
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-neutral-500">
@@ -130,6 +141,13 @@ export default function SyncStatusSection() {
                 const isOpen = expanded === r.source;
                 const label = SOURCE_LABELS[r.source] ?? r.source;
                 const isError = r.lastStatus === 'ERROR';
+                const job = cronJobs.get(SYNC_SOURCE_JOB[r.source] ?? '');
+                const fresh = syncFreshness({
+                  lastStatus: r.lastStatus,
+                  lastSyncedAt: r.lastSyncedAt,
+                  jobEnabled: job?.enabled,
+                  now: dataUpdatedAt,
+                });
                 return (
                   <Fragment key={r.source}>
                     <tr
@@ -138,11 +156,13 @@ export default function SyncStatusSection() {
                       <td className="px-3 py-2">
                         <p className="font-semibold text-ink">{label}</p>
                         <p className="text-2xs text-neutral-400 font-mono">{r.source}</p>
+                        {job && <SyncJobLink label={job.label} enabled={job.enabled} />}
                       </td>
                       <td className="px-3 py-2">
-                        <StatusBadge tone={statusTone(r.lastStatus)} size="sm">
-                          {r.lastStatus ?? '—'}
+                        <StatusBadge tone={fresh.tone} size="sm">
+                          {fresh.label}
                         </StatusBadge>
+                        {fresh.reason && <p className="mt-1 max-w-56 text-xs text-neutral-500">{fresh.reason}</p>}
                       </td>
                       <td className="px-3 py-2">
                         <p className="text-ink">{formatRelative(r.lastSyncedAt)}</p>

@@ -7,26 +7,29 @@ import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
-import TableViewManager from '@/components/table-views/TableViewManager';
 import NeedsYouStrip from '@/components/command-center/NeedsYouStrip';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import SlaBreachBanner from '@/components/dashboard/SlaBreachBanner';
 import JobExpandModal, { type JobExpandData } from '@/components/command-center/JobExpandModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Page from '@/components/ui/Page';
 
-import type { CancelledJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
+import type { CancelledJob, DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
+import { slotBooked, withCapacities } from './_lib/boardCounts';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
 import { useDateDeepLink } from './_lib/useDateDeepLink';
-import { useJobDeepLink } from './_lib/useJobDeepLink';
 import { useDetailingBoard } from './_lib/useDetailingBoard';
 import { useBoardSideData } from './_lib/useBoardSideData';
 import { useSearchAutoExpand } from './_lib/useSearchAutoExpand';
-import { useSlotTableViews } from './_lib/useSlotTableViews';
-import SlotColumnsToggle from './_components/slotTable/SlotColumnsToggle';
-import PlannerHeader, { PlannerFilters } from './_components/PlannerHeader';
+import { useKpiFocus } from './_lib/useKpiFocus';
+import { useJobDeepLink } from './_lib/useJobDeepLink';
+import { findBoardJob } from './_lib/findBoardJob';
+import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
+import EarlyJobsSection from './_components/early-jobs/EarlyJobsSection';
+import { isBoardResponse } from './_lib/laneReorderCache';
 import SlotTablePanel from './_components/SlotTablePanel';
 import RosterTodayButton from '@/components/command-center/RosterTodayButton';
 import KanbanView from './_components/KanbanView';
@@ -37,7 +40,9 @@ import BacklogRailSection from './_components/BacklogRailSection';
 import PromoteJobModal from './_components/PromoteJobModal';
 import BoardSendToRunnerModal from './_components/BoardSendToRunnerModal';
 import CreateJobModal from './_components/CreateJobModal';
-import JobDetailPanel from './_components/JobDetailPanel';
+import EditJobModal from './_components/EditJobModal';
+import ShowWhen from './_components/ShowWhen';
+import OffBoardJobPanel from './_components/OffBoardJobPanel';
 
 // localStorage-backed view preference as an external store: the server
 // snapshot is always 'table', so server HTML and the hydration render match;
@@ -81,16 +86,18 @@ function reopenTitle(target: CancelledJob | null): string {
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 function CommandCenterPageInner() {
   const queryClient = useQueryClient();
-  const detailingPermissions = useModulePermissions('detailing');
-  const { canCreate, canDo } = detailingPermissions;
+  const { canCreate, canDo } = useModulePermissions('detailing');
   // Capacities as Traffic has them set; the SLOT_META numbers are the fallback
   // until the first fetch lands.
   const slotCapacities = useSlotCapacities();
-  const timedSlots = TIMED_SLOT_META.map((m) => ({ ...m, maxSlots: slotCapacities?.[m.key] ?? m.maxSlots }));
+  // One capacity source for every view (Board, Table, KPI, Promote).
+  const timedSlots = withCapacities(TIMED_SLOT_META, slotCapacities);
   // TODO: refactor to useReducer (large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
+  // Board card "Edit job" → the same Edit job modal the table rows open.
+  const [boardEditJob, setBoardEditJob] = useState<DetailingJob | null>(null);
   // Saved view lives in localStorage, read via useSyncExternalStore so the
   // server (and first client render) always shows 'table' — no hydration
   // mismatch — then flips to the stored view once hydrated.
@@ -114,15 +121,6 @@ function CommandCenterPageInner() {
     useDetailingBoard(date, picFilter, search);
   const { waitlist, breakdowns, tomorrowIso, tomorrowBoard } = useBoardSideData();
 
-  // Saved views for the Table view: columns/order/widths and the PIC filter
-  // are page-level; each slot panel keeps its own session sort.
-  const slotViews = useSlotTableViews({
-    permissions: detailingPermissions,
-    enabled: view === 'table',
-    picFilter,
-    setPicFilter,
-  });
-
   // ── Staged inline edits ──────────────────────────────────
   // Buffer field edits locally (shown optimistically) and persist on Save.
   const { stage: handleSave, save, discard, isDirty, count, saving, error } = useStagedEdits({
@@ -137,8 +135,9 @@ function CommandCenterPageInner() {
       if (!res.ok) throw new Error('Save failed');
     },
     applyOptimistic: (old, id, field, value) => {
-      const data = old as DetailingResponse | undefined;
-      if (!data) return old;
+      // Every ['detailing', …] entry reaches this updater; only boards change.
+      if (!isBoardResponse(old)) return old;
+      const data = old;
       const newSlots = { ...data.data.slots };
       for (const slotKey of Object.keys(newSlots)) {
         newSlots[slotKey] = newSlots[slotKey].map((j) =>
@@ -197,6 +196,21 @@ function CommandCenterPageInner() {
   const jumpToTotal = () =>
     jumpToSection(`slot-section-${TIMED_SLOT_META[0].key}`, () => setCollapsed({}));
 
+  // KPI tiles filter the table view to their section (pressed while
+  // selected); a second click or "Total jobs" shows everything again.
+  const kpi = useKpiFocus(timedSlots.map((sm) => sm.key));
+  const KPI_JUMPS: Record<string, () => void> = {
+    'ready-return': jumpToReadyReturn,
+    waitlist: jumpToWaitlist,
+    'open-rental': jumpToOpenRental,
+    breakdown: jumpToBreakdowns,
+  };
+  const onKpiTile = (key: string) => {
+    const next = kpi.toggle(key);
+    if (!next) return jumpToTotal();
+    (KPI_JUMPS[next] ?? (() => jumpToSlot(next)))();
+  };
+
   // Reopen a cancelled job → status back to PENDING on the Wait List, dated
   // today so its aging badge restarts. Confirmed first: it puts a job the CCE
   // team had written off back into the live queue.
@@ -243,10 +257,21 @@ function CommandCenterPageInner() {
     if (view !== 'table') setViewPersist('table');
   };
 
-  // ?job=<id> from the top-bar search: open it on this board, or — when it
-  // isn't on a board lane — in the "Opened from search" panel below.
+  // ?job=<id> (SLA banner, top-bar search): open the row and the sections
+  // that may hold it (Wait List, Ready to Return) on the table view; once the
+  // board settles, jump to its lane, or show a job that is not on the board in
+  // the "Opened from search" panel below.
   const { offBoardJobId, dismiss: dismissOffBoardJob } = useJobDeepLink({
-    detail, isFetching, date, onBoardHit: goToGlobalHit,
+    openJob: (id) => {
+      setExpandedId(id);
+      setBacklogOpenSignal((n) => n + 1);
+      setReadyReturnOpenSignal((n) => n + 1);
+    },
+    showTable: () => setViewPersist('table'),
+    detail,
+    isFetching,
+    date,
+    onBoardHit: goToGlobalHit,
   });
 
   const openCreateModal = (slot: string | undefined) => {
@@ -259,32 +284,35 @@ function CommandCenterPageInner() {
   };
 
   return (
-    <div className="page-container-fluid space-y-4 animate-fade-in">
-      <div className="space-y-4">
-        <PlannerHeader
-          date={date}
-          setDate={setDate}
-          onAddJob={() => openCreateModal(undefined)}
-          canCreate={canCreate}
-        />
+    <Page>
+      <PlannerHeader
+        date={date}
+        setDate={setDate}
+        pics={pics}
+        picFilter={picFilter}
+        setPicFilter={setPicFilter}
+        view={view}
+        setView={setViewPersist}
+        onAddJob={() => openCreateModal(undefined)}
+        canCreate={canCreate}
+        isSaving={saving}
+      />
 
-        {summary && (
-          <SummaryStrip
-            summary={summary}
-            detail={detail}
-            waitlistCount={waitlist.length}
-            breakdownCount={breakdowns.length}
-            readyReturnCount={returned.length}
-            isSaving={saving}
-            onTotalClick={jumpToTotal}
-            onSlotClick={jumpToSlot}
-            onWaitlistClick={jumpToWaitlist}
-            onOpenRentalClick={jumpToOpenRental}
-            onBreakdownClick={jumpToBreakdowns}
-            onReadyReturnClick={jumpToReadyReturn}
-          />
-        )}
-      </div>
+      {summary && (
+        <SummaryStrip
+          summary={summary}
+          detail={detail}
+          timedSlots={timedSlots}
+          waitlistCount={waitlist.length}
+          breakdownCount={breakdowns.length}
+          readyReturnCount={returned.length}
+          selected={kpi.focus}
+          onTileClick={onKpiTile}
+        />
+      )}
+
+      {/* Traffic: today's Early Jobs (Job Time up to 09:15) — Depart verdicts, restore / untag / re-tag the $25. */}
+      <EarlyJobsSection date={date} canDecide={canDo('authorize-early-start')} />
 
       <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
@@ -298,46 +326,19 @@ function CommandCenterPageInner() {
         canExport={canDo('export')}
         searchActive={searchActive}
         date={date}
+        picFilter={picFilter}
+        dayTotal={summary?.total}
         onGlobalHit={goToGlobalHit}
-        filters={(
-          <PlannerFilters
-            pics={pics}
-            picFilter={picFilter}
-            setPicFilter={setPicFilter}
-            view={view}
-            setView={setViewPersist}
-            tableControls={view === 'table' && (
-              <>
-                <SlotColumnsToggle views={slotViews.views} />
-                <TableViewManager views={slotViews.views} label="Command Center table" defaultSort={slotViews.defaultSort} />
-              </>
-            )}
-          />
-        )}
       />
       {detail && <NeedsYouStrip slots={detail.slots} activeFilter={needsYouFilter} onFilter={setNeedsYouFilter} />}
 
-      {offBoardJobId && (
-        <section aria-labelledby="opened-from-search-heading" className="overflow-hidden rounded-lg border border-warm-border bg-surface-raised">
-          <div className="flex items-center justify-between gap-3 border-b border-warm-border px-4 py-2">
-            <h2 id="opened-from-search-heading" className="label-eyebrow text-3xs text-neutral-500">Opened from search</h2>
-            <button
-              type="button"
-              onClick={dismissOffBoardJob}
-              className="interactive rounded-sm px-2 py-1 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)]"
-            >
-              Close
-            </button>
-          </div>
-          <JobDetailPanel key={offBoardJobId} jobId={offBoardJobId} handleSave={handleSave} setSendTarget={setSendTarget} />
-        </section>
-      )}
+      <OffBoardJobPanel jobId={offBoardJobId} onClose={dismissOffBoardJob} handleSave={handleSave} setSendTarget={setSendTarget} />
 
       {/* ── CALENDAR VIEW — month at a glance; picking a day opens its board ── */}
       {view === 'calendar' && (
         <CalendarView
           selectedDate={date}
-          onPickDate={(iso) => { setDate(iso); setViewPersist('table'); }}
+          onPickDate={(iso, v) => { setDate(iso); setViewPersist(v); }}
         />
       )}
 
@@ -345,9 +346,10 @@ function CommandCenterPageInner() {
       {view === 'kanban' && detail && (
         <KanbanView
           detail={detail}
+          timedSlots={timedSlots}
           date={date}
           waitlist={waitlist}
-          breakdowns={breakdowns as Parameters<typeof KanbanView>[0]['breakdowns']}
+          breakdowns={breakdowns}
           setExpandedKanbanJob={setExpandedKanbanJob}
           setExpandedId={setExpandedId}
           switchToTableView={() => setViewPersist('table')}
@@ -360,6 +362,10 @@ function CommandCenterPageInner() {
           onClose={() => setExpandedKanbanJob(null)}
           onEdit={(id) => {
             setExpandedKanbanJob(null);
+            const job = findBoardJob(detail, id);
+            if (job) { setBoardEditJob(job); return; }
+            // Not on today's board payload (e.g. a backlog card) — fall back
+            // to the table row's detail panel.
             setExpandedId(id);
             setViewPersist('table');
           }}
@@ -369,13 +375,17 @@ function CommandCenterPageInner() {
       {/* ── TABLE / LIST VIEW ── */}
       {view === 'table' && (
         <>
-          {timedSlots.map((sm, idx) => (
+          <p className="hidden text-sm text-neutral-500 md:block">
+            Essential columns · Select a vehicle row for full job details, or use All columns on a slot to see every field.
+          </p>
+          {timedSlots.filter((sm) => kpi.visible(sm.key)).map((sm, idx) => (
             <SlotTablePanel
               key={sm.key}
               slot={sm}
               slotIndex={idx}
               date={date}
               jobs={laneJobs(detail, sm.key)}
+              booked={slotBooked(detail?.slotBooked, sm.key, laneJobs(detail, sm.key).length)}
               ghosts={(detail?.ghosts ?? []).filter((g) => g.slot === sm.key)}
               detail={detail}
               isLoading={isLoading}
@@ -394,14 +404,11 @@ function CommandCenterPageInner() {
               handleSave={handleSave}
               setSendTarget={setSendTarget}
               invalidateDetailing={invalidateDetailing}
-              sort={slotViews.panelSort(sm.key)}
-              onSort={slotViews.sortPanel(sm.key)}
-              tableViews={slotViews.views}
             />
           ))}
 
           {/* ── RETURN VEHICLES — today's completed returns ── */}
-          {detail && (
+          <ShowWhen when={Boolean(detail) && kpi.visible('ready-return') && !needsYouFilter}>
             <div id="ready-return-vehicles" className="scroll-mt-20">
               <ReturnVehiclesSection
                 jobs={returned}
@@ -413,10 +420,13 @@ function CommandCenterPageInner() {
                 openSignal={readyReturnOpenSignal}
               />
             </div>
-          )}
+          </ShowWhen>
 
           {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
+          <ShowWhen when={kpi.visible('backlog')}>
           <BacklogRailSection
+            picFilter={picFilter}
+            search={search}
             detail={detail}
             date={date}
             waitlist={waitlist}
@@ -430,14 +440,16 @@ function CommandCenterPageInner() {
             openSignal={backlogOpenSignal}
             onPromote={setPromoteJob}
           />
+          </ShowWhen>
 
           {/* ── BREAKDOWN JOBS — same slot-table UI as the timed lanes. Open
               breakdown jobs are cross-day (they stay on every board from their
               job_date until completed/cancelled), and their expanded panel's
               assign flow reads SRT + dispatches the Recovery mobile app. ── */}
+          <ShowWhen when={kpi.visible('breakdown')}>
           <div id="breakdown-jobs" className="scroll-mt-20">
             <SlotTablePanel
-              slot={{ key: 'BREAKDOWN', label: 'Breakdown Jobs' }}
+              slot={{ key: 'BREAKDOWN', label: 'Breakdown jobs' }}
               slotIndex={timedSlots.length}
               date={date}
               jobs={laneJobs(detail, 'BREAKDOWN')}
@@ -460,11 +472,10 @@ function CommandCenterPageInner() {
               setSendTarget={setSendTarget}
               invalidateDetailing={invalidateDetailing}
               headerAction={<RosterTodayButton />}
-              sort={slotViews.panelSort('BREAKDOWN')}
-              onSort={slotViews.sortPanel('BREAKDOWN')}
-              tableViews={slotViews.views}
+              listFiltered={Boolean(picFilter || search)}
             />
           </div>
+          </ShowWhen>
         </>
       )}
 
@@ -505,6 +516,10 @@ function CommandCenterPageInner() {
         />
       )}
 
+      {boardEditJob && (
+        <EditJobModal job={boardEditJob} onClose={() => setBoardEditJob(null)} onSaved={invalidateDetailing} />
+      )}
+
       {/* ── CREATE JOB MODAL ── */}
       {showCreateModal && (
         <CreateJobModal
@@ -515,7 +530,7 @@ function CommandCenterPageInner() {
           onCreated={() => { closeCreateModal(); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
         />
       )}
-    </div>
+    </Page>
   );
 }
 

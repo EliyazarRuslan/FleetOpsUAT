@@ -1,13 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 
 /**
  * Reason prompt before rejecting a PENDING claim delta (the top-up raised when
  * a claim was amended after approval). The reason is shown to the runner, so
- * it is required — same idiom as RunnerClaimsTab's reject dialog. The parent
+ * it is required. The parent
  * keys this on the delta id so the draft resets on every open.
  */
 export default function DeltaRejectDialog({
@@ -24,37 +24,35 @@ export default function DeltaRejectDialog({
   const [reason, setReason] = useState('');
   const trimmed = reason.trim();
   return (
-    <Dialog
-      isOpen={deltaId != null}
+    <Modal
+      open={deltaId != null}
       onClose={onClose}
-      variant="modal"
       size="sm"
-      header={<h2 className="text-base font-semibold text-ink">Reject claim delta</h2>}
+      title="Reject claim delta"
+      description="The original claim stays as approved; only the top-up is refused."
+      dirty={trimmed !== ''}
+      footer={
+        <ModalFooter
+          primaryLabel="Reject delta"
+          primaryVariant="danger"
+          loading={loading}
+          disabled={!trimmed}
+          primaryTitle={trimmed ? undefined : 'Give a reason first'}
+          onPrimary={() => deltaId != null && onConfirm(deltaId, trimmed)}
+        />
+      }
     >
-      <div className="space-y-4 px-6 py-5">
-        <p className="text-sm text-neutral-600">The original claim stays as approved; only the top-up is refused. Reason is shown to the runner.</p>
+      <label className="block">
+        <span className="mb-1 block text-xs font-medium text-neutral-600">Reason (shown to the runner)</span>
         <textarea
-          aria-label="Rejection reason"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={4}
           maxLength={500}
           placeholder="e.g. Second car is not on the job sheet — please raise a new job."
-          className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm"
+          className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         />
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4">
-          <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
-          <Button
-            variant="danger"
-            loading={loading}
-            disabled={loading || !trimmed}
-            onClick={() => deltaId != null && onConfirm(deltaId, trimmed)}
-            aria-label={`Confirm rejection of delta #${deltaId ?? ''}`}
-          >
-            Reject delta
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      </label>
+    </Modal>
   );
 }

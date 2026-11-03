@@ -1,7 +1,5 @@
 import type { ColumnDatum, ColumnSeries } from './ColumnChart';
-
-// Static grid fractions — hoisted so they aren't reallocated every render.
-export const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
+import { integerAxis } from './theme';
 
 // Geometry. Own layout rather than CHART_LAYOUT: columns need a deeper bottom
 // pad for category labels and a wider left pad for formatted tick values.
@@ -37,7 +35,7 @@ export interface ColumnLayout {
   padL: number;
   innerH: number;
   slotW: number;
-  tickLabels: string[];
+  ticks: { value: number; y: number; label: string }[];
   y: (value: number) => number;
   marks: ColumnMark[];
   totals: number[];
@@ -68,17 +66,6 @@ export function barPath(x: number, y: number, w: number, h: number): string {
   if (h <= 0) return '';
   const r = Math.min(END_RADIUS, h, w / 2);
   return `M${x},${y + h} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h} Z`;
-}
-
-/** A "nice" axis ceiling — a round number at or above the peak. */
-function niceCeiling(max: number): number {
-  if (max <= 0) return 5;
-  const magnitude = 10 ** Math.floor(Math.log10(max));
-  for (const step of [1, 2, 2.5, 5, 10]) {
-    const candidate = step * magnitude;
-    if (candidate >= max) return candidate;
-  }
-  return 10 * magnitude;
 }
 
 function positive(datum: ColumnDatum, key: string): number {
@@ -154,11 +141,13 @@ export function computeColumnLayout({
   const peakValue = stacked
     ? Math.max(...totals)
     : Math.max(...data.flatMap((d) => series.map((s) => positive(d, s.key))));
-  const niceMax = niceCeiling(peakValue);
+  // Whole-number ticks (counts never read "2.5 jobs"), ceiling at or above the peak.
+  const axis = integerAxis(peakValue);
+  const niceMax = axis.max;
 
   // Left pad grows with the widest tick label, so a formatted money value like
   // "S$172.3k" can't be clipped by a fixed gutter.
-  const tickLabels = GRID_LINES.map((g) => tick(niceMax * (1 - g)));
+  const tickLabels = axis.ticks.map(tick);
   const padL = Math.max(MIN_PAD_L, Math.max(...tickLabels.map((l) => l.length)) * CHAR_W + 10);
 
   const innerW = W - padL - PAD_R;
@@ -192,5 +181,7 @@ export function computeColumnLayout({
     `peak ${valueFormat(totals[peakIdx])} at ${shownLabels[peakIdx]}`,
   ].join(', ');
 
-  return { W, H, padL, innerH, slotW, tickLabels, y, marks, totals, peakIdx, shownLabels, labelEvery, truncate, ariaLabel };
+  const ticks = axis.ticks.map((value, i) => ({ value, y: y(value), label: tickLabels[i] }));
+
+  return { W, H, padL, innerH, slotW, ticks, y, marks, totals, peakIdx, shownLabels, labelEvery, truncate, ariaLabel };
 }

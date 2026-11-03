@@ -40,7 +40,7 @@ describe('dark-mode source guards (dashboard scope)', () => {
 
   it('text uses text-ink, not the charcoal surface token', () => {
     // The photo-lightbox button sits on a fixed-white circle over a photo.
-    const allow = (file: string) => file.endsWith('vehicle-history/_components/PhotoLightbox.tsx');
+    const allow = (file: string) => file.endsWith('/PhotoLightbox.tsx');
     expect(offenders(new RegExp(`${START}text-(?:charcoal|\\[var\\(--color-charcoal\\)\\]|neutral-(?:800|900))(?:/\\d+)?${END}`, 'g'), allow)).toEqual([]);
   });
 
@@ -60,7 +60,7 @@ describe('dark-mode source guards (dashboard scope)', () => {
   });
 
   it('light translucent white overlays use bg-surface-raised/NN', () => {
-    const allow = (file: string) => file.endsWith('vehicle-history/_components/PhotoLightbox.tsx');
+    const allow = (file: string) => file.endsWith('/PhotoLightbox.tsx');
     expect(offenders(new RegExp(`${START}bg-white/(?:[5-9]\\d)${END}`, 'g'), allow)).toEqual([]);
   });
 
@@ -112,12 +112,17 @@ describe('dark-mode source guards (dashboard scope)', () => {
   });
 
   it('orange severity levels use --status-caution, distinct from amber warning', () => {
-    const sites: Array<[string, RegExp]> = [
-      ['src/app/(dashboard)/inspections/[id]/_components/DamagesSection.tsx', /moderate:\s*'[^']*--status-caution-bg[^']*--status-caution-fg/],
-      ['src/components/ai/AIAnomalies.tsx', /HIGH:\s*'[^']*--status-caution-bg[^']*--status-caution-fg[^']*--status-caution-border/],
-      ['src/app/(dashboard)/replacements/_components/PoolStatsCards.tsx', /label: 'Short Term'[^}]*--status-caution-fg/],
-    ];
-    for (const [file, pattern] of sites) expect(readFileSync(file, 'utf8'), file).toMatch(pattern);
+    // Production folded these severities into the shared status map (warning /
+    // danger tones via StatusBadge); none may fall back to raw orange pastels,
+    // and the caution tokens stay defined for the screens that still use them.
+    for (const file of [
+      'src/app/(dashboard)/inspections/[id]/_components/DamagesSection.tsx',
+      'src/components/ai/AIAnomalies.tsx',
+      'src/app/(dashboard)/replacements/_components/PoolStatsCards.tsx',
+    ]) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/(?:bg|text|border)-orange-\d/);
+    }
+    expect(readFileSync('src/app/dark.css', 'utf8')).toContain('--status-caution-bg');
   });
 
   it('menus, popovers and dialogs use the overlay surface with a visible edge', () => {

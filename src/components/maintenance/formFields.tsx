@@ -1,5 +1,7 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import { useId, type InputHTMLAttributes } from "react";
 import type { MaintenancePlan } from "@/lib/maintenance/types";
+import { nextDueDefaults } from "./configureDefaults";
+import { displayDate, displayKm } from "./presentation";
 
 export const inputClass =
   "interactive w-full rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-sm text-ink";
@@ -10,34 +12,22 @@ export const primaryClass = `${buttonClass} bg-primary text-[var(--color-on-prim
 export function Field({
   label,
   name,
+  hint,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; name: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; name: string; hint?: string }) {
+  const hintId = useId();
   return (
-    <label className="grid gap-1 text-sm font-medium">
-      <span>{label}</span>
-      <input name={name} className={inputClass} {...props} />
-    </label>
-  );
-}
-
-export function SelectField({
-  label,
-  name,
-  children,
-  defaultValue,
-}: {
-  label: string;
-  name: string;
-  children: ReactNode;
-  defaultValue?: string;
-}) {
-  return (
-    <label className="grid gap-1 text-sm font-medium">
-      <span>{label}</span>
-      <select name={name} className={inputClass} defaultValue={defaultValue}>
-        {children}
-      </select>
-    </label>
+    <div className="grid gap-1">
+      <label className="grid gap-1 text-sm font-medium">
+        <span>{label}</span>
+        <input name={name} className={inputClass} aria-describedby={hint ? hintId : undefined} {...props} />
+      </label>
+      {hint && (
+        <p id={hintId} className="text-xs text-neutral-500">
+          {hint}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -48,6 +38,7 @@ export function ConfigureFields({
   plan: MaintenancePlan;
   today: string;
 }) {
+  const next = nextDueDefaults(plan);
   return (
     <>
       <p className="text-sm text-neutral-600">
@@ -91,7 +82,12 @@ export function ConfigureFields({
           label="Next due date"
           name="nextDate"
           type="date"
-          defaultValue={plan.nextDate ?? ""}
+          defaultValue={next.nextDate.value}
+          hint={
+            next.nextDate.calculated
+              ? `Calculated: ${displayDate(next.nextDate.calculated)}. Leave blank to use it.`
+              : "Leave blank to calculate from the last date and interval."
+          }
         />
         <Field
           label="Next due mileage (km)"
@@ -99,7 +95,17 @@ export function ConfigureFields({
           type="number"
           min="0"
           max="9999999"
-          defaultValue={plan.nextKm ?? ""}
+          defaultValue={next.nextKm.value}
+          placeholder={
+            next.nextKm.calculated !== null
+              ? `Calculated: ${displayKm(next.nextKm.calculated)}`
+              : undefined
+          }
+          hint={
+            next.nextKm.calculated !== null
+              ? "Leave blank to use the calculated mileage."
+              : "Leave blank to calculate from the last mileage and interval."
+          }
         />
         <Field
           label="Due soon warning (days)"

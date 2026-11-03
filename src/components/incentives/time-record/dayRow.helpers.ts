@@ -30,9 +30,12 @@ export function dayRowFlags(d: TimesheetDay): DayRowFlags {
     isSunday,
     worked: d.detailingJobs + d.breakdownJobs > 0,
     hasOt: d.otTimeIn !== '' || d.otTimeOut !== '',
-    remarks: d.remarks ?? (isSunday ? 'OFF' : ''),
+    remarks: d.remarks ?? (isSunday ? 'Off' : ''),
     detailingCount: Math.max(d.detailCount - d.recoveryFormDetails, 0),
     recoveryCount: d.breakdownJobs + d.recoveryFormJobs,
     rowBg: rowBackground(d, isSunday, isSaturday),
   };
 }
+
+/** DOM id of a day row — the "Why this amount" evidence list scrolls to it. */
+export const dayRowId = (date: string): string => `ts-day-${date}`;

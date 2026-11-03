@@ -1,11 +1,15 @@
 'use client';
 
-import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
-import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import Textarea from '@/components/ui/textarea';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
+import { modalTitle } from '@/components/ui/dialogClose';
+import LookupCombobox from '@/components/ui/form/LookupCombobox';
 import { toast } from '@/components/ui/Toast';
 
 /**
@@ -14,9 +18,6 @@ import { toast } from '@/components/ui/Toast';
  * A trigger button that opens a dialog to swap a customer's vehicle for
  * another (outgoing → incoming), capturing mileage, fuel, reason, and an
  * optional exchange voucher, then POSTs /api/rentals/exchange.
- *
- * Self-contained on purpose: agent-rental-web owns page.tsx, so this mounts via
- * a single import line (see the agent report) without touching that file.
  */
 
 interface ExchangeButtonProps {
@@ -39,7 +40,22 @@ interface ExchangeResponse {
   error?: string;
 }
 
-const FUEL_LEVELS = ['Full', '3/4', '1/2', '1/4', 'Empty'] as const;
+const FUEL_OPTIONS = [
+  { label: 'Not recorded', value: '' },
+  ...['Full', '3/4', '1/2', '1/4', 'Empty'].map((f) => ({ label: f, value: f })),
+];
+
+interface ExchangeForm {
+  outgoing: string;
+  incoming: string;
+  customerCode: string;
+  customerName: string;
+  mileage: string;
+  fuelLevel: string;
+  reason: string;
+  notes: string;
+  issueVoucher: boolean;
+}
 
 export default function ExchangeButton({
   defaultOutgoingVehicle,
@@ -50,8 +66,6 @@ export default function ExchangeButton({
   disabled = false,
 }: ExchangeButtonProps) {
   const [open, setOpen] = useState(false);
-  useLockBodyScroll(open);
-
   return (
     <>
       <Button
@@ -62,13 +76,21 @@ export default function ExchangeButton({
         disabled={disabled}
         title={disabled ? 'Not permitted for your role' : undefined}
       >
-        Exchange Vehicle
+        Exchange vehicle
       </Button>
       {open && (
         <ExchangeDialog
-          defaultOutgoingVehicle={defaultOutgoingVehicle ?? ''}
-          defaultCustomerCode={defaultCustomerCode ?? ''}
-          defaultCustomerName={defaultCustomerName ?? ''}
+          initial={{
+            outgoing: defaultOutgoingVehicle ?? '',
+            incoming: '',
+            customerCode: defaultCustomerCode ?? '',
+            customerName: defaultCustomerName ?? '',
+            mileage: '',
+            fuelLevel: '',
+            reason: '',
+            notes: '',
+            issueVoucher: false,
+          }}
           onClose={() => setOpen(false)}
         />
       )}
@@ -76,93 +98,59 @@ export default function ExchangeButton({
   );
 }
 
-interface ExchangeDialogProps {
-  defaultOutgoingVehicle: string;
-  defaultCustomerCode: string;
-  defaultCustomerName: string;
-  onClose: () => void;
+function exchangeBody(f: ExchangeForm) {
+  const mileageNum = f.mileage.trim() ? Number(f.mileage.trim()) : undefined;
+  if (mileageNum != null && (!Number.isFinite(mileageNum) || mileageNum < 0)) {
+    throw new Error('Mileage must be a non-negative number');
+  }
+  return {
+    outgoingVehicle: f.outgoing.trim(),
+    incomingVehicle: f.incoming.trim(),
+    customerCode: f.customerCode.trim() || undefined,
+    customerName: f.customerName.trim() || undefined,
+    mileage: mileageNum,
+    fuelLevel: f.fuelLevel || undefined,
+    reason: f.reason.trim() || undefined,
+    notes: f.notes.trim() || undefined,
+    issueVoucher: f.issueVoucher,
+  };
 }
 
-function ExchangeDialog({
-  defaultOutgoingVehicle,
-  defaultCustomerCode,
-  defaultCustomerName,
-  onClose,
-}: ExchangeDialogProps) {
+async function postExchange(f: ExchangeForm): Promise<NonNullable<ExchangeResponse['data']>> {
+  const res = await fetch('/api/rentals/exchange', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(exchangeBody(f)),
+  });
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}));
+    throw new Error((j as { error?: string }).error || 'Could not record exchange');
+  }
+  const json: ExchangeResponse = await res.json().catch(() => ({ success: false }));
+  if (!json.success || !json.data) throw new Error(json.error || 'Could not record exchange');
+  return json.data;
+}
+
+function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [mounted, setMounted] = useState(false);
+  const [form, setForm] = useState<ExchangeForm>(initial);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const set = <K extends keyof ExchangeForm>(key: K, value: ExchangeForm[K]) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
 
-  const [outgoing, setOutgoing] = useState(defaultOutgoingVehicle);
-  const [incoming, setIncoming] = useState('');
-  const [customerCode, setCustomerCode] = useState(defaultCustomerCode);
-  const [customerName, setCustomerName] = useState(defaultCustomerName);
-  const [mileage, setMileage] = useState('');
-  const [fuelLevel, setFuelLevel] = useState('');
-  const [reason, setReason] = useState('');
-  const [notes, setNotes] = useState('');
-  const [issueVoucher, setIssueVoucher] = useState(false);
-  const overlayRef = useRef<HTMLDivElement>(null);
-  // Trap activates on `mounted` — the portal renders null until then. Escape
-  // is ignored while a submit is in flight.
-  useFocusTrap(mounted, overlayRef, {
-    onEscape: () => {
-      if (!submitting) onClose();
-    },
-  });
-
-  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- SSR portal gate: first client render must match the server's null before the portal mounts
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount gate (SSR-safe), pattern shared with SendToRunnerModal
-    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
-  }, []);
-
-  const outgoingValid = outgoing.trim().length > 0;
-  const incomingValid = incoming.trim().length > 0;
-  const differ = outgoing.trim() !== incoming.trim();
-  const canSubmit = outgoingValid && incomingValid && differ && !submitting;
+  const bothPlates = form.outgoing.trim() !== '' && form.incoming.trim() !== '';
+  const differ = form.outgoing.trim() !== form.incoming.trim();
+  const canSubmit = bothPlates && differ && !submitting;
+  const dirty = (Object.keys(initial) as (keyof ExchangeForm)[]).some((k) => form[k] !== initial[k]);
 
   async function handleSubmit() {
     if (!canSubmit) return;
     setSubmitting(true);
     setError('');
     try {
-      const mileageNum = mileage.trim() ? Number(mileage.trim()) : undefined;
-      if (mileageNum != null && (!Number.isFinite(mileageNum) || mileageNum < 0)) {
-        throw new Error('Mileage must be a non-negative number');
-      }
-
-      const res = await fetch('/api/rentals/exchange', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          outgoingVehicle: outgoing.trim(),
-          incomingVehicle: incoming.trim(),
-          customerCode: customerCode.trim() || undefined,
-          customerName: customerName.trim() || undefined,
-          mileage: mileageNum,
-          fuelLevel: fuelLevel || undefined,
-          reason: reason.trim() || undefined,
-          notes: notes.trim() || undefined,
-          issueVoucher,
-        }),
-      });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error((j as { error?: string }).error || 'Could not record exchange');
-      }
-      const json: ExchangeResponse = await res.json().catch(() => ({ success: false }));
-      if (!json.success || !json.data) {
-        throw new Error(json.error || 'Could not record exchange');
-      }
-
-      const { exchangeRef, voucherRef } = json.data;
-      toast.success(
-        voucherRef
-          ? `Exchange ${exchangeRef} recorded · Voucher ${voucherRef}`
-          : `Exchange ${exchangeRef} recorded`,
-      );
+      const { exchangeRef, voucherRef } = await postExchange(form);
+      toast.success(voucherRef ? `Exchange ${exchangeRef} recorded · Voucher ${voucherRef}` : `Exchange ${exchangeRef} recorded`);
       queryClient.invalidateQueries({ queryKey: ['open-rentals'] });
       queryClient.invalidateQueries({ queryKey: ['rental-events'] });
       onClose();
@@ -175,208 +163,79 @@ function ExchangeDialog({
     }
   }
 
-  if (!mounted) return null;
-
-  const fieldClass =
-    'interactive h-10 w-full rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm text-ink outline-none focus:border-[var(--color-primary)] disabled:opacity-50';
-
-  const modal = (
-    // react-doctor-disable-next-line react-doctor/click-events-have-key-events -- backdrop click-to-close is a pointer convenience; the keyboard equivalent is Escape, handled by the focus trap's onEscape above, and focus stays trapped inside the dialog panel
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
-      onClick={() => (submitting ? undefined : onClose())}
-      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-rolled modal matching the app's Dialog.tsx primitive (see Dialog.tsx): already provides Escape, backdrop-click close, body scroll lock, and portal + z-50 layering; native <dialog> showModal() elevates to the top layer and conflicts with the app's z-index overlay stack
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="exchange-title"
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="md"
+      dirty={dirty && !submitting}
+      title={modalTitle('Exchange vehicle', initial.outgoing)}
+      description="Swap the customer's vehicle for another one."
+      footer={
+        <ModalFooter
+          primaryLabel="Record exchange"
+          onPrimary={() => void handleSubmit()}
+          disabled={!canSubmit}
+          loading={submitting}
+        />
+      }
     >
-      <div
-        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-surface-raised shadow-2xl animate-scale-in"
-        onClick={(e) => e.stopPropagation()}
-        role="document"
-      >
-        <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
-            Vehicle Exchange
-          </p>
-          <h2 id="exchange-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
-            Swap customer vehicle
-          </h2>
-        </div>
+      <ExchangeFields form={form} set={set} disabled={submitting} showMismatch={bothPlates && !differ} />
+      {error && (
+        <p role="alert" className="mt-4 rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
+          {error}
+        </p>
+      )}
+    </Modal>
+  );
+}
 
-        <div className="space-y-4 p-5">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="exc-outgoing">
-                Outgoing (returned)
-              </label>
-              <input
-                id="exc-outgoing"
-                value={outgoing}
-                onChange={(e) => setOutgoing(e.target.value.toUpperCase())}
-                placeholder="SLK1234A"
-                className={`${fieldClass} font-mono uppercase`}
-                autoComplete="off"
-                disabled={submitting}
-              />
-            </div>
-            <div>
-              <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="exc-incoming">
-                Incoming (handed over)
-              </label>
-              <input
-                id="exc-incoming"
-                value={incoming}
-                onChange={(e) => setIncoming(e.target.value.toUpperCase())}
-                placeholder="SLK5678B"
-                className={`${fieldClass} font-mono uppercase`}
-                autoComplete="off"
-                disabled={submitting}
-              />
-            </div>
-          </div>
+interface FieldsProps {
+  form: ExchangeForm;
+  set: <K extends keyof ExchangeForm>(key: K, value: ExchangeForm[K]) => void;
+  disabled: boolean;
+  showMismatch: boolean;
+}
 
-          {outgoingValid && incomingValid && !differ && (
-            <p className="text-2xs text-[var(--status-danger-fg)]">
-              Outgoing and incoming vehicles must differ.
-            </p>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="exc-customer-code">
-                Customer code
-              </label>
-              <input
-                id="exc-customer-code"
-                value={customerCode}
-                onChange={(e) => setCustomerCode(e.target.value)}
-                placeholder="Optional"
-                className={fieldClass}
-                autoComplete="off"
-                disabled={submitting}
-              />
-            </div>
-            <div>
-              <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="exc-customer-name">
-                Customer name
-              </label>
-              <input
-                id="exc-customer-name"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Optional"
-                className={fieldClass}
-                autoComplete="off"
-                disabled={submitting}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="exc-mileage">
-                Mileage (km)
-              </label>
-              <input
-                id="exc-mileage"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                value={mileage}
-                onChange={(e) => setMileage(e.target.value)}
-                placeholder="Optional"
-                className={fieldClass}
-                disabled={submitting}
-              />
-            </div>
-            <div>
-              <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="exc-fuel">
-                Fuel level
-              </label>
-              <select
-                id="exc-fuel"
-                value={fuelLevel}
-                onChange={(e) => setFuelLevel(e.target.value)}
-                className={fieldClass}
-                disabled={submitting}
-              >
-                <option value="">(not recorded)</option>
-                {FUEL_LEVELS.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="exc-reason">
-              Reason
-            </label>
-            <input
-              id="exc-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. accident repair, customer request"
-              className={fieldClass}
-              autoComplete="off"
-              disabled={submitting}
-            />
-          </div>
-
-          <div>
-            <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="exc-notes">
-              Notes
-            </label>
-            <textarea
-              id="exc-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional"
-              rows={2}
-              className="interactive w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink outline-none focus:border-[var(--color-primary)] disabled:opacity-50"
-              disabled={submitting}
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={issueVoucher}
-              onChange={(e) => setIssueVoucher(e.target.checked)}
-              className="h-4 w-4 rounded border-neutral-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
-              disabled={submitting}
-            />
-            Issue exchange voucher
-          </label>
-
-          {error && (
-            <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
-              {error}
-            </div>
-          )}
-
-          <div className="flex justify-end gap-2 pt-1">
-            <Button variant="ghost" size="sm" onClick={onClose} disabled={submitting}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-              loading={submitting}
-            >
-              Record Exchange
-            </Button>
-          </div>
-        </div>
+function ExchangeFields({ form, set, disabled, showMismatch }: FieldsProps) {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <LookupCombobox kind="plate" id="exc-outgoing" label="Outgoing (returned)" required value={form.outgoing} onChange={(v) => set('outgoing', v.toUpperCase())} disabled={disabled} />
+        <LookupCombobox kind="plate" id="exc-incoming" label="Incoming (handed over)" required value={form.incoming} onChange={(v) => set('incoming', v.toUpperCase())} disabled={disabled} />
       </div>
+      {showMismatch && <p className="text-xs text-[var(--status-danger-fg)]">Outgoing and incoming vehicles must differ.</p>}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <LookupCombobox
+          kind="customer"
+          id="exc-customer-name"
+          label="Customer name"
+          value={form.customerName}
+          onChange={(name, option) => {
+            set('customerName', name);
+            if (option?.hint) set('customerCode', option.hint);
+          }}
+          placeholder="Optional"
+          disabled={disabled}
+        />
+        <Input id="exc-customer-code" label="Customer code" value={form.customerCode} onChange={(e) => set('customerCode', e.target.value)} placeholder="Optional" autoComplete="off" disabled={disabled} />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Input id="exc-mileage" label="Mileage" unit="km" type="number" inputMode="numeric" min={0} value={form.mileage} onChange={(e) => set('mileage', e.target.value)} placeholder="Optional" disabled={disabled} />
+        <Select id="exc-fuel" label="Fuel level" value={form.fuelLevel} onChange={(e) => set('fuelLevel', e.target.value)} options={FUEL_OPTIONS} disabled={disabled} />
+      </div>
+      <Input id="exc-reason" label="Reason" value={form.reason} onChange={(e) => set('reason', e.target.value)} placeholder="e.g. accident repair, customer request" autoComplete="off" disabled={disabled} />
+      <Textarea id="exc-notes" label="Notes" rows={2} value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Optional" disabled={disabled} />
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input
+          type="checkbox"
+          checked={form.issueVoucher}
+          onChange={(e) => set('issueVoucher', e.target.checked)}
+          className="size-4 rounded border-neutral-300 text-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          disabled={disabled}
+        />
+        Issue exchange voucher
+      </label>
     </div>
   );
-
-  return createPortal(modal, document.body);
 }

@@ -72,7 +72,7 @@ export default function IntakeListSection({
       <EmptyState
         title="No intakes"
         description="No customer intakes match the current filters."
-        action={<Button onClick={onCreate}>+ New Intake</Button>}
+        action={<Button onClick={onCreate}>+ New intake</Button>}
       />
     );
   }

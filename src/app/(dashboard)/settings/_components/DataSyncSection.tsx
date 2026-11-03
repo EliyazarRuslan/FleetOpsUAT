@@ -1,9 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { toast } from '@/components/ui/Toast';
+import DataSyncDangerZone from './DataSyncDangerZone';
 
 const IMPORT_ITEMS: { id: string; label: string; desc: string; icon: string; endpoint?: string }[] = [
   {
@@ -21,8 +21,7 @@ const IMPORT_ITEMS: { id: string; label: string; desc: string; icon: string; end
 /** Bulk import / sync controls (workshop backfill, fleet imports). */
 export default function DataSyncSection() {
   const [syncing, setSyncing] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
-  const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
+  const [result, setResult] = useState<{ msg: string; ok: boolean } | null>(null);
   // Synchronous re-entry lock — `syncing` state lags a rapid double-click.
   const syncingRef = useRef(false);
 
@@ -41,11 +40,11 @@ export default function DataSyncSection() {
       if (!payload.success) throw new Error(payload.error ?? 'Failed');
       const { scanned, created, updated, skipped, errors } = payload.data;
       const msg = `Scanned ${scanned} • Created ${created} • Updated ${updated} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`;
-      setResult(msg);
+      setResult({ msg, ok: true });
       toast.success(msg);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Backfill failed';
-      setResult(msg);
+      setResult({ msg, ok: false });
       toast.error(msg);
     } finally {
       setSyncing(null);
@@ -54,7 +53,8 @@ export default function DataSyncSection() {
   };
 
   const runWorkshopWipeResync = async () => {
-    setConfirmWipeOpen(false);
+    if (syncingRef.current) return;
+    syncingRef.current = true;
     setSyncing('workshop-wipe');
     setResult(null);
     try {
@@ -76,14 +76,15 @@ export default function DataSyncSection() {
 
       const { scanned, created, skipped, errors } = syncPayload.data;
       const msg = `Deleted ${resetPayload.data.deleted} • Scanned ${scanned} • Created ${created} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`;
-      setResult(msg);
+      setResult({ msg, ok: true });
       toast.success(msg);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Wipe & resync failed';
-      setResult(msg);
+      setResult({ msg, ok: false });
       toast.error(msg);
     } finally {
       setSyncing(null);
+      syncingRef.current = false;
     }
   };
 
@@ -113,14 +114,6 @@ export default function DataSyncSection() {
             >
               {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
             </button>
-            <button
-              type="button"
-              disabled={syncing !== null}
-              onClick={() => setConfirmWipeOpen(true)}
-              className="h-8 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 text-xs font-medium text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-border)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
-            >
-              {syncing === 'workshop-wipe' ? 'Wiping…' : 'Wipe & Resync'}
-            </button>
           </div>
         </div>
       </div>
@@ -136,7 +129,7 @@ export default function DataSyncSection() {
               setTimeout(() => {
                 setSyncing(null);
                 syncingRef.current = false;
-                setResult(`${item.label} sync not yet wired`);
+                setResult({ msg: `${item.label} sync not yet wired`, ok: false });
                 toast.error(`${item.label}: importer not yet implemented`);
               }, 600);
               return;
@@ -155,11 +148,11 @@ export default function DataSyncSection() {
               const idlePart = typeof idle === 'number' ? ` • idle ${idle}` : '';
               const stalePart = typeof deletedStale === 'number' && deletedStale > 0 ? ` • removed ${deletedStale}` : '';
               const msg = `${item.label}: scanned ${scanned} • created ${created} • updated ${updated} • skipped ${skipped}${idlePart}${stalePart}${errors.length ? ` • errors ${errors.length}` : ''}`;
-              setResult(msg);
+              setResult({ msg, ok: true });
               toast.success(msg);
             } catch (err) {
               const msg = err instanceof Error ? err.message : `${item.label} import failed`;
-              setResult(msg);
+              setResult({ msg, ok: false });
               toast.error(msg);
             } finally {
               setSyncing(null);
@@ -188,16 +181,19 @@ export default function DataSyncSection() {
           );
         })}
       </div>
-      {result && <p className="text-xs text-[var(--status-success-fg)] bg-[var(--status-success-bg)] rounded-lg px-3 py-2">{result}</p>}
+      {result && (
+        <p
+          role={result.ok ? 'status' : 'alert'}
+          className={`rounded-lg px-3 py-2 text-xs ${result.ok ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]' : 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]'}`}
+        >
+          {result.msg}
+        </p>
+      )}
 
-      <ConfirmDialog
-        open={confirmWipeOpen}
-        onClose={() => setConfirmWipeOpen(false)}
-        onConfirm={runWorkshopWipeResync}
-        title="Wipe & Resync Workshop?"
-        description="This will DELETE all existing workshop jobs and rebuild them from the detailing table. This cannot be undone."
-        confirmLabel="Wipe & Resync"
-        variant="danger"
+      <DataSyncDangerZone
+        disabled={syncing !== null}
+        running={syncing === 'workshop-wipe'}
+        onWipeResync={() => void runWorkshopWipeResync()}
       />
     </SettingsSection>
   );

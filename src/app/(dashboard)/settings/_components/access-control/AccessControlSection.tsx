@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
 import StatusBadge from '@/components/ui/StatusBadge';
+import SaveBar from '@/components/ui/SaveBar';
+import SearchInput from '@/components/ui/SearchInput';
 import {
   ACCESS_MODULES,
   MODULE_CREATE_FIELD,
@@ -12,10 +14,11 @@ import {
   type AccessModule,
 } from '@/lib/accessCatalog';
 import { roleLabel, useRoles, type RoleEntry } from '../../_lib/useRoles';
+import { useSettingsUnsavedGuard } from '../../_lib/settingsNavigation';
 import RoleRail from './RoleRail';
 import ModuleAccessCard from './ModuleAccessCard';
 import CopyFromRoleDialog from './CopyFromRoleDialog';
-import { filterModules, moduleFlagState } from './grants';
+import { filterModules, moduleFlagState, type PolicyMode } from './grants';
 import { useAccessGrants, usePolicyMode } from './useAccessGrants';
 
 const GROUP_ORDER: AccessGroup[] = ['core', 'operations', 'finance', 'admin'];
@@ -35,7 +38,11 @@ const GROUP_LABEL: Record<AccessGroup, string> = {
 export default function AccessControlSection() {
   const { roles } = useRoles();
   const { mode } = usePolicyMode();
-  const { matrix, isLoading, isSaving, error, setGrants, setNavAccess, copyFromRole } = useAccessGrants();
+  const {
+    matrix, isLoading, isSaving, error, setGrants, setNavAccess, copyFromRole, stagedCount, save, discard,
+  } = useAccessGrants();
+  const isDirty = stagedCount > 0;
+  useSettingsUnsavedGuard(isDirty);
 
   const [selectedRole, setSelectedRole] = useState('cce');
   const [search, setSearch] = useState('');
@@ -83,53 +90,26 @@ export default function AccessControlSection() {
     <SettingsSection
       eyebrow="Access control"
       title="Access Control"
-      description="Pick a role, then grant what it can open, create, edit and click. Field edits are always deny-by-default; module visibility and actions follow the policy mode below."
+      description="Pick a role, then grant what it can open, create, edit and click. Changes are held until you press Save. Field edits are always deny-by-default; module visibility and actions follow the policy mode below."
       toolbar={
-        <div className="flex w-full flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1 sm:max-w-xs">
-            <svg aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-            </svg>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search modules, fields and actions"
-              placeholder="Search modules, fields, actions…"
-              className="h-9 w-full rounded-lg border border-[var(--color-warm-border)] bg-surface-raised pl-8 pr-2 text-xs text-ink placeholder:text-neutral-400 focus:border-ink focus:outline-none"
-            />
-          </div>
-          {!isSystemAdmin && (
-            <button
-              type="button"
-              onClick={() => setCopyOpen(true)}
-              className="interactive inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)]"
-            >
-              <svg className="size-3.5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 7.5V6.108c0-1.135.845-2.098 1.976-2.192.373-.03.748-.057 1.123-.08M15.75 18H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5A3.375 3.375 0 006.375 7.5H5.25m11.9-3.664A2.251 2.251 0 0015 2.25h-1.5a2.251 2.251 0 00-2.15 1.586m5.8 0c.065.21.1.433.1.664v.75h-6V4.5c0-.231.035-.454.1-.664M6.75 7.5H4.875c-.621 0-1.125.504-1.125 1.125v12c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V16.5a9 9 0 00-9-9z" />
-              </svg>
-              Copy from role…
-            </button>
-          )}
-          <span className="ml-auto flex items-center gap-2">
-            {isSaving && <span className="text-2xs font-medium text-neutral-400">Saving…</span>}
-            <StatusBadge tone={mode === 'v2' ? 'success' : 'warning'} size="sm">
-              {mode === 'v2'
-                ? 'Enforced (deny-by-default)'
-                : 'Legacy defaults (allow) — run seed to enforce deny-by-default'}
-            </StatusBadge>
-          </span>
-        </div>
+        <AccessToolbar
+          search={search}
+          onSearch={setSearch}
+          canCopy={!isSystemAdmin}
+          copyBlocked={isDirty}
+          onCopy={() => setCopyOpen(true)}
+          mode={mode}
+        />
       }
     >
-      {error && (
+      {error && !isDirty && (
         <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
           {error}
         </p>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <RoleRail roles={roles} selected={roleKey} onSelect={setSelectedRole} />
+        <RoleRail roles={roles} selected={roleKey} onSelect={setSelectedRole} lifecycleBlocked={isDirty} />
 
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -190,6 +170,8 @@ export default function AccessControlSection() {
         </div>
       </div>
 
+      <SaveBar mode="staged" count={stagedCount} saving={isSaving} error={error || null} onSave={() => void save()} onDiscard={discard} />
+
       <CopyFromRoleDialog
         isOpen={copyOpen && !isSystemAdmin}
         target={activeRole}
@@ -198,5 +180,54 @@ export default function AccessControlSection() {
         onConfirm={(sourceKey) => copyFromRole(sourceKey, roleKey)}
       />
     </SettingsSection>
+  );
+}
+
+interface AccessToolbarProps {
+  search: string;
+  onSearch: (next: string) => void;
+  canCopy: boolean;
+  /** Copy writes straight to the server — blocked while edits are staged. */
+  copyBlocked: boolean;
+  onCopy: () => void;
+  mode: PolicyMode;
+}
+
+/** Search, "Copy from role…" and the policy-mode badge above the grants. */
+function AccessToolbar({ search, onSearch, canCopy, copyBlocked, onCopy, mode }: AccessToolbarProps) {
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2">
+      <SearchInput
+        className="min-w-0 flex-1 sm:max-w-xs"
+        inputSize="md"
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+        onClear={() => onSearch('')}
+        aria-label="Search modules, fields and actions"
+        placeholder="Search modules, fields, actions…"
+      />
+      {canCopy && (
+        <button
+          type="button"
+          onClick={onCopy}
+          // Copy writes straight to the server — settle staged edits first.
+          disabled={copyBlocked}
+          title={copyBlocked ? 'Save or discard your changes first' : undefined}
+          className="interactive disabled:cursor-not-allowed disabled:opacity-50 inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-[var(--color-muted-bg)]"
+        >
+          <svg className="size-3.5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 7.5V6.108c0-1.135.845-2.098 1.976-2.192.373-.03.748-.057 1.123-.08M15.75 18H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5A3.375 3.375 0 006.375 7.5H5.25m11.9-3.664A2.251 2.251 0 0015 2.25h-1.5a2.251 2.251 0 00-2.15 1.586m5.8 0c.065.21.1.433.1.664v.75h-6V4.5c0-.231.035-.454.1-.664M6.75 7.5H4.875c-.621 0-1.125.504-1.125 1.125v12c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V16.5a9 9 0 00-9-9z" />
+          </svg>
+          Copy from role…
+        </button>
+      )}
+      <span className="ml-auto flex items-center gap-2">
+        <StatusBadge tone={mode === 'v2' ? 'success' : 'warning'} size="sm">
+          {mode === 'v2'
+            ? 'Enforced (deny-by-default)'
+            : 'Legacy defaults (allow) — run seed to enforce deny-by-default'}
+        </StatusBadge>
+      </span>
+    </div>
   );
 }

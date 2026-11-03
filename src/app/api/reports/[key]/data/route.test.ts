@@ -69,7 +69,7 @@ describe('GET /api/reports/[key]/data', () => {
     const body = await response.json();
     expect(body).toMatchObject({
       key: 'total-jobs-created',
-      label: 'Total Jobs Created',
+      label: 'Total Jobs Scheduled',
       group: 'management',
       from: '2026-07-01',
       to: '2026-07-31',

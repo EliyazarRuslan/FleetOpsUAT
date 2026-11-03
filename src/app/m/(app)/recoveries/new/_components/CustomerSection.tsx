@@ -1,7 +1,5 @@
-import SectionHeader from '@/components/mobile/SectionHeader';
 import ContactListInput from '@/components/ui/ContactListInput';
 import Input from '@/components/ui/Input';
-import Textarea from '@/components/ui/textarea';
 import type { FormState, SetField } from './types';
 
 interface CustomerSectionProps {
@@ -9,12 +7,12 @@ interface CustomerSectionProps {
   set: SetField;
 }
 
-/** CUSTOMER — who the vehicle belongs to and where it is. Company and the PIC
- *  contract holder prefill from the plate lookup and stay editable. */
+/** CUSTOMER — who the vehicle belongs to and who to call, plus the job PIC.
+ *  Company and the PIC contract holder prefill from the plate lookup and stay
+ *  editable. (Where the vehicle is now lives in Situation.) */
 export default function CustomerSection({ form, set }: CustomerSectionProps) {
   return (
     <>
-      <SectionHeader title="Customer" />
       <div className="flex flex-col gap-4">
         <Input
           label="Company"
@@ -40,12 +38,12 @@ export default function CustomerSection({ form, set }: CustomerSectionProps) {
           labelClassName="label-th mb-1.5 block"
         />
 
-        <Textarea
-          label="Location / Address"
-          rows={3}
-          value={form.location}
-          onChange={(e) => set('location', e.target.value)}
-          placeholder="Where is the vehicle?"
+        <Input
+          label="Job PIC"
+          inputSize="lg"
+          value={form.jobPic}
+          onChange={(e) => set('jobPic', e.target.value)}
+          placeholder="Person in charge"
         />
       </div>
     </>

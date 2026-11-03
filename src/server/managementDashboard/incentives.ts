@@ -10,8 +10,9 @@
  * per-crew fan-out is bounded. `cat` and `grain` are ignored: incentives always
  * show both categories for the whole month.
  */
-import { foldIncentives, type CrewIncentiveSource } from '@/lib/managementDashboard/incentivesFold';
+import { foldIncentives, rosterOnlyMembers, type CrewIncentiveSource } from '@/lib/managementDashboard/incentivesFold';
 import type { IncentiveTrendPoint, IncentivesPayload, Window } from '@/lib/managementDashboard/types';
+import { buildPayout } from '@/server/breakdownRoster/payout';
 import { autoNet } from '@/server/timesheet/autoIncentives';
 import { loadLedgerMonth } from '@/server/timesheet/ledgerMonth';
 import { buildPulse, futureRosterDuty, previousMonthOf } from '@/server/timesheet/pulse';
@@ -32,7 +33,8 @@ async function loadMember(
   const ledger = await loadLedgerMonth(employee.mobileUserId, month);
   if (!ledger) return null;
   const { auto, timesheet } = ledger;
-  const pulse = buildPulse(timesheet.days, auto, month, futureRosterDuty(timesheet.days), null);
+  const rosterFuture = futureRosterDuty(timesheet.days);
+  const pulse = buildPulse(timesheet.days, auto, month, rosterFuture, null);
   return {
     mobileUserId: employee.mobileUserId,
     name: employee.name,
@@ -42,7 +44,48 @@ async function loadMember(
     deductions: round2(auto.detailing.deductionsAmount + auto.recovery.deductionsAmount),
     monthToDate: pulse.monthToDate,
     projected: pulse.projectedMonthEnd,
+    futureRosterDuty: rosterFuture,
   };
+}
+
+/**
+ * A rostered user with no ledger at all (no mobile account row): carry their
+ * Roster > Payout total as recovery roster duty so the two pages agree.
+ */
+function rosterOnlySource(row: { mobileUserId: string; name: string; total: number }): CrewIncentiveSource {
+  return {
+    mobileUserId: row.mobileUserId,
+    name: row.name,
+    detailing: 0,
+    recovery: row.total,
+    rosterDuty: row.total,
+    deductions: 0,
+    monthToDate: row.total,
+    projected: row.total,
+    futureRosterDuty: 0,
+  };
+}
+
+/** Roster payout rows for the month; an unavailable roster schema is logged and treated as empty. */
+async function loadPayoutRows(month: string) {
+  try {
+    return (await buildPayout(month)).rows;
+  } catch (error) {
+    console.error('[managementDashboard/incentives] roster payout unavailable:', error);
+    return [];
+  }
+}
+
+/**
+ * Rostered crew missing from the active-employee list (e.g. a deactivated
+ * SRT still on the roster). The Roster > Payout report pays them, so the
+ * dashboard must too — otherwise its roster duty falls short of that report.
+ */
+async function loadRosterOnlyCrew(month: string, known: readonly CrewIncentiveSource[]): Promise<CrewIncentiveSource[]> {
+  const extras = rosterOnlyMembers(new Set(known.map((c) => c.mobileUserId)), await loadPayoutRows(month));
+  return Promise.all(
+    extras.map(async (row) => (await loadMember(row, month)) ?? rosterOnlySource(row)),
+  );
 }
 
 /** Every active crew member's ledger month. Memoised — the trend re-reads months. */
@@ -53,7 +96,8 @@ function loadCrewMonth(month: string): Promise<CrewIncentiveSource[]> {
       const employees = await listTimesheetEmployees(month);
       const limit = pLimit(CONCURRENCY);
       const rows = await Promise.all(employees.map((e) => limit(() => loadMember(e, month))));
-      return rows.filter((r): r is CrewIncentiveSource => r !== null);
+      const crew = rows.filter((r): r is CrewIncentiveSource => r !== null);
+      return [...crew, ...(await loadRosterOnlyCrew(month, crew))];
     },
     MONTH_TTL_MS,
   );

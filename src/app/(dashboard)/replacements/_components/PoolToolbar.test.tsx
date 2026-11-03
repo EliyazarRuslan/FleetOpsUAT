@@ -2,31 +2,29 @@
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import PoolToolbar from './PoolToolbar';
+import { PoolFilters, PoolTools } from './PoolToolbar';
 
 afterEach(cleanup);
-it('exposes the ready-date filter and reset beside pool actions', () => {
+it('exposes the status filter, the ready-date filter and reset', () => {
   const onReadyFilter = vi.fn(); const onReset = vi.fn();
-  render(<PoolToolbar statsLoading={false} isError={false} vehicleCount={5} canExport={false}
-    onOpenHistory={vi.fn()} onOpenCustody={vi.fn()} statusFilter="Available" onStatusFilter={vi.fn()}
-    readyOnly={true} onReadyFilter={onReadyFilter} onReset={onReset} canCreate={false} onCreate={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ready to Return' }));
+  render(<PoolFilters statusFilter="Available" onStatusFilter={vi.fn()} readyOnly={true} onReadyFilter={onReadyFilter} onReset={onReset} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ready to return' }));
   expect(onReadyFilter).toHaveBeenCalledWith(false);
   fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
   expect(onReset).toHaveBeenCalledOnce();
-  expect(screen.queryByRole('button', { name: /New Vehicle/ })).toBeNull();
   expect(screen.getByRole('combobox', { name: 'Filter replacement status' })).toBeTruthy();
-  expect(screen.getByText('5 matching vehicles')).toBeTruthy();
 });
-it('retains secondary actions and permission-gated creation and export', () => {
-  const onOpenHistory = vi.fn(); const onCreate = vi.fn();
-  render(<PoolToolbar statsLoading={false} isError={false} vehicleCount={4} canExport={false}
-    onOpenHistory={onOpenHistory} onOpenCustody={vi.fn()} statusFilter="" onStatusFilter={vi.fn()}
-    readyOnly={false} onReadyFilter={vi.fn()} onReset={vi.fn()} canCreate={true} onCreate={onCreate} />);
-  fireEvent.click(screen.getByRole('button', { name: '+ New Vehicle' }));
-  expect(onCreate).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByText('History, driver custody & export'));
-  fireEvent.click(screen.getByRole('button', { name: 'Replacement History' }));
+it('lists statuses in sentence case', () => {
+  const onStatusFilter = vi.fn();
+  render(<PoolFilters statusFilter="" onStatusFilter={onStatusFilter} readyOnly={false} onReadyFilter={vi.fn()} onReset={vi.fn()} />);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Filter replacement status' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Reserved for replacement' }));
+  expect(onStatusFilter).toHaveBeenCalledWith('Reserved For Replacement');
+});
+it('keeps replacement history and driver custody reachable', () => {
+  const onOpenHistory = vi.fn();
+  render(<PoolTools readyOnly={false} onOpenHistory={onOpenHistory} onOpenCustody={vi.fn()} />);
+  fireEvent.click(screen.getByText('History & driver custody'));
+  fireEvent.click(screen.getByRole('button', { name: 'Replacement history' }));
   expect(onOpenHistory).toHaveBeenCalledOnce();
-  expect((screen.getByRole('button', { name: 'Export all' }) as HTMLButtonElement).disabled).toBe(true);
 });

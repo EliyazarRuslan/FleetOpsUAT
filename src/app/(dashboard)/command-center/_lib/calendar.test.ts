@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  CALENDAR_PICK_VIEW,
+  countsAsOpen,
+  pastOpenCount,
+  pastOpenTotal,
   addMonths,
   buildMonthGrid,
   dayAriaLabel,
@@ -172,5 +176,47 @@ describe('summarizeMonth', () => {
       busiestTotal: 0,
       daysAtCapacity: 0,
     });
+  });
+});
+
+describe('past open jobs', () => {
+  const day = (date: string, open: number): CalendarDay => ({
+    date, total: open, bySlot: {}, statuses: { completed: 0, outstanding: open, cancelled: 0, open },
+  });
+
+  it('counts a job as still open unless finished, cancelled, failed, ready to return or wait-listed', () => {
+    expect(countsAsOpen('PENDING', '0930')).toBe(true);
+    expect(countsAsOpen(null, '1130')).toBe(true);
+    expect(countsAsOpen('IN_PROGRESS', 'BREAKDOWN')).toBe(true);
+    expect(countsAsOpen('completed', '0930')).toBe(false);
+    expect(countsAsOpen('CANCELLED', '0930')).toBe(false);
+    expect(countsAsOpen('FAILED', '0930')).toBe(false);
+    expect(countsAsOpen('READY_RETURN', '0930')).toBe(false);
+    expect(countsAsOpen('PENDING', 'WAITLIST')).toBe(false);
+  });
+
+  it('flags only days before today', () => {
+    expect(pastOpenCount(day('2026-10-01', 3), '2026-10-12')).toBe(3);
+    expect(pastOpenCount(day('2026-10-12', 3), '2026-10-12')).toBe(0);
+    expect(pastOpenCount(day('2026-10-13', 3), '2026-10-12')).toBe(0);
+    expect(pastOpenCount(undefined, '2026-10-12')).toBe(0);
+  });
+
+  it('treats a payload without the open count as none', () => {
+    const legacy: CalendarDay = { date: '2026-10-01', total: 2, bySlot: {}, statuses: { completed: 0, outstanding: 2, cancelled: 0 } };
+    expect(pastOpenCount(legacy, '2026-10-12')).toBe(0);
+  });
+
+  it('sums past open jobs across the month', () => {
+    expect(pastOpenTotal([day('2026-10-01', 2), day('2026-10-05', 1), day('2026-10-20', 4)], '2026-10-12')).toBe(3);
+  });
+
+  it('mentions past open jobs in the day label', () => {
+    expect(dayAriaLabel('2026-10-01', 4, 2)).toBe('1 October 2026, 4 jobs, 2 still open');
+    expect(dayAriaLabel('2026-10-01', 4)).toBe('1 October 2026, 4 jobs');
+  });
+
+  it('opens a picked day on the Board, as the legend says', () => {
+    expect(CALENDAR_PICK_VIEW).toBe('kanban');
   });
 });

@@ -83,7 +83,7 @@ export default function DetailReasonSheet({ open, count, initial, onCancel, onSa
           )}
         />
         <p
-          className={cn('text-right text-2xs', reasonOk ? 'text-neutral-500' : 'text-[var(--color-warning)]')}
+          className={cn('text-right text-mobile-label', reasonOk ? 'text-neutral-500' : 'text-[var(--color-warning)]')}
           aria-live="polite"
         >
           {reasonCounter(trimmed.length)}

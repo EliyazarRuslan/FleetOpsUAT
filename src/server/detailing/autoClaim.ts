@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
 import { getPool, sql } from '@/lib/db';
+import { sumTiers } from '@/lib/majorJobClaim';
+import { tripAllowanceTotal } from '@/lib/claims/tripAllowance';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { effectiveReportPredicate } from '@/server/detailing/effectiveReports';
 
@@ -204,4 +206,175 @@ export async function autoClaimScopeVisit(args: {
     role: 'ccr',
     sourceRef: jobRow.recordset[0]?.detail_id ?? jobId,
   }).catch(() => {});
+}
+
+/**
+ * Write the form's Additional Major Job Claim (and/or No. of Detail) onto the
+ * visit that was just completed. Completed Job / Return auto-claim 1 × $2;
+ * the selected tier and a No. of Detail greater than 1 used to stay on the
+ * form after the visit locked. Idempotent — a second call does not add the
+ * tier again. Skips claims finance has already actioned.
+ */
+export async function stampMajorJobClaim(args: {
+  jobId: string;
+  mobileUserId: string;
+  email: string;
+  majorJobClaim?: string;
+  numberOfDetail?: number;
+}): Promise<void> {
+  const pool = await getPool();
+  const rates: Record<string, number> = {};
+  const ratesResult = await pool.request().query<{ key_name: string; amount_sgd: number }>(
+    'SELECT key_name, amount_sgd FROM fc_runner_rates WHERE active = 1',
+  );
+  for (const r of ratesResult.recordset) rates[r.key_name] = Number(r.amount_sgd);
+  const tier = sumTiers(args.majorJobClaim, rates);
+  const details = args.numberOfDetail && args.numberOfDetail > 0 ? args.numberOfDetail : null;
+  if (tier.amount <= 0 && details == null) return;
+
+  const perDetail = rates['per_detail'] ?? 2;
+
+  const claim = await pool
+    .request()
+    .input('job', sql.NVarChar(100), args.jobId)
+    .input('user', sql.NVarChar(100), args.mobileUserId)
+    .query<{
+      id: number;
+      approval_status: string | null;
+      major_claim_amount: number | null;
+      trip_allowance_total: number | null;
+      num_details: number | null;
+    }>(`
+      SELECT TOP 1 id, approval_status, major_claim_amount, trip_allowance_total, num_details
+      FROM fc_runner_submissions
+      WHERE job_id = @job AND mobile_user_id = @user
+    `);
+  const existing = claim.recordset[0];
+  if (existing && existing.approval_status !== 'PENDING') return;
+  if (existing && Number(existing.major_claim_amount ?? 0) > 0) return;
+
+  const report = await pool
+    .request()
+    .input('job', sql.NVarChar(100), args.jobId)
+    .input('user', sql.NVarChar(100), args.mobileUserId)
+    .query<{
+      id: string;
+      major_job_claim: string | null;
+      total_trip_allowance: number | null;
+      number_of_detail: number | null;
+    }>(`
+      SELECT TOP 1 id, major_job_claim, total_trip_allowance, number_of_detail
+      FROM detailing_reports
+      WHERE detailing_job_id = @job AND mobile_user_id = @user
+      ORDER BY CASE WHEN auto_claimed = 1 THEN 0 ELSE 1 END, submitted_at DESC
+    `);
+  const row = report.recordset[0];
+  if (!row) return;
+
+  // No. of Detail only (no major-job tier) — Completed Job otherwise leaves
+  // the auto row at 1 × $2 even when the form showed 3 / $6.
+  if (tier.amount <= 0) {
+    if (details == null) return;
+    await pool
+      .request()
+      .input('id', sql.NVarChar(100), row.id)
+      .input('details', sql.Int, details)
+      .input('trip', sql.Decimal(12, 2), details * perDetail)
+      .query(`
+        UPDATE detailing_reports
+        SET number_of_detail = @details,
+            total_trip_allowance = @trip
+        WHERE id = @id
+          AND @details > COALESCE(number_of_detail, 0)
+          AND (major_job_claim IS NULL OR LTRIM(RTRIM(major_job_claim)) = '')
+      `);
+    if (existing) {
+      await pool
+        .request()
+        .input('id', sql.Int, existing.id)
+        .input('details', sql.Int, details)
+        .input('trip', sql.Decimal(12, 2), details * perDetail)
+        .query(`
+          UPDATE fc_runner_submissions
+          SET num_details = @details,
+              trip_allowance_total = @trip
+          WHERE id = @id AND approval_status = 'PENDING'
+            AND @details > COALESCE(num_details, 0)
+            AND (major_claim_amount IS NULL OR major_claim_amount = 0)
+        `);
+    }
+    return;
+  }
+
+  if (row.major_job_claim && row.major_job_claim.trim() !== '') return;
+
+  // The tier pays flat and replaces the per-detail base (tripAllowanceTotal);
+  // the claim row moves by the same delta as this visit's report.
+  const reportTrip = tripAllowanceTotal(details ?? Number(row.number_of_detail ?? 1), tier.amount, perDetail);
+  const tripDelta = reportTrip - Number(row.total_trip_allowance ?? 0);
+  await pool
+    .request()
+    .input('id', sql.NVarChar(100), row.id)
+    .input('major', sql.NVarChar(50), args.majorJobClaim)
+    .input('trip', sql.Decimal(12, 2), reportTrip)
+    .input('details', sql.Int, details)
+    .query(`
+      UPDATE detailing_reports
+      SET major_job_claim = @major,
+          total_trip_allowance = @trip,
+          number_of_detail = CASE
+            WHEN @details IS NOT NULL AND @details > COALESCE(number_of_detail, 0) THEN @details
+            ELSE number_of_detail
+          END
+      WHERE id = @id
+        AND (major_job_claim IS NULL OR LTRIM(RTRIM(major_job_claim)) = '')
+    `);
+
+  const tierLabel = tier.label ? tier.label.slice(0, 20) : null;
+  if (!existing) {
+    await pool
+      .request()
+      .input('job', sql.NVarChar(100), args.jobId)
+      .input('user', sql.NVarChar(100), args.mobileUserId)
+      .input('email', sql.VarChar(255), args.email)
+      .input('num', sql.Int, details ?? Number(row.number_of_detail ?? 1))
+      .input('total', sql.Decimal(12, 2), reportTrip)
+      .input('tier', sql.VarChar(20), tierLabel)
+      .input('amount', sql.Decimal(12, 2), tier.amount)
+      .query(`
+        INSERT INTO fc_runner_submissions (
+          token, job_id, num_details, major_claim_tier, major_claim_amount, trip_allowance_total,
+          ccr_email, mobile_user_id, source,
+          veh_expense_declared, rpl_expense_declared, approval_status
+        ) VALUES (
+          NULL, @job, @num, @tier, @amount, @total,
+          @email, @user, 'AUTO',
+          0, 0, 'PENDING'
+        )
+      `);
+    return;
+  }
+
+  await pool
+    .request()
+    .input('id', sql.Int, existing.id)
+    .input('tier', sql.VarChar(20), tierLabel)
+    .input('amount', sql.Decimal(12, 2), tier.amount)
+    .input('delta', sql.Decimal(12, 2), tripDelta)
+    .input('details', sql.Int, details)
+    .query(`
+      UPDATE fc_runner_submissions
+      SET major_claim_tier = @tier,
+          major_claim_amount = @amount,
+          trip_allowance_total = CASE
+            WHEN COALESCE(trip_allowance_total, 0) + @delta < 0 THEN 0
+            ELSE COALESCE(trip_allowance_total, 0) + @delta
+          END,
+          num_details = CASE
+            WHEN @details IS NOT NULL AND @details > COALESCE(num_details, 0) THEN @details
+            ELSE num_details
+          END
+      WHERE id = @id AND approval_status = 'PENDING'
+        AND (major_claim_amount IS NULL OR major_claim_amount = 0)
+    `);
 }

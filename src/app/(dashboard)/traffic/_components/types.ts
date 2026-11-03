@@ -1,5 +1,3 @@
-import type { StatusTone } from '@/components/ui/StatusBadge';
-
 export interface DriverJob {
   id: string;
   title: string;
@@ -45,11 +43,3 @@ export interface TrafficData {
   unassigned: UnassignedJob[];
   summary: TrafficSummaryCounts;
 }
-
-export const STATUS_TONES: Record<string, StatusTone> = {
-  PENDING: 'neutral',
-  IN_PROGRESS: 'info',
-  COMPLETED: 'success',
-  PENDING_QC: 'warning',
-  CANCELLED: 'danger',
-};

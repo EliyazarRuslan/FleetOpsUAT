@@ -1,46 +1,93 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import ClaimRow from '@/components/mobile/ClaimRow';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
-import Spinner from '@/components/ui/spinner';
-import EmptyState from '@/components/ui/EmptyState';
+import SegmentedTabs from '@/components/mobile/kit/SegmentedTabs';
+import SyncIndicator from '@/components/mobile/kit/SyncIndicator';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
+import { WORK_STATUS } from '@/lib/mobile/statusLanguage';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import type { CustomerClaimDto } from '@/lib/mobile/types';
+import { bucketClaims, claimTabOptions, type ClaimTab } from './_lib/claimsList';
+import ClaimsListBody from './_components/ClaimsListBody';
 
 // ── Query key factory ─────────────────────────────────────────────────────────
 
 const CLAIMS_QUERY_KEY = ['mobile-claims'] as const;
 
+/** Claims still on this phone (queued offline) — not in the server list yet. */
+function QueuedClaimsNotice({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <p role="status" className="chip-warning rounded-md px-3 py-2 text-mobile-support">
+      {count} {count === 1 ? 'claim is' : 'claims are'} {WORK_STATUS['saved-on-phone'].label.toLowerCase()} — waiting to
+      send.{' '}
+      <Link href="/m/sync" className="interactive font-semibold underline underline-offset-2">
+        Open Sync
+      </Link>
+    </p>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+    </svg>
+  );
+}
+
+interface ClaimsToolbarProps {
+  total: number | undefined;
+  queuedClaims: number;
+  buckets: ReturnType<typeof bucketClaims> | null;
+  tab: ClaimTab;
+  onTab: (tab: ClaimTab) => void;
+  onNewClaim: () => void;
+}
+
+/** Count + sync state, New claim, claims still on the phone, and the status tabs. */
+function ClaimsToolbar({ total, queuedClaims, buckets, tab, onTab, onNewClaim }: ClaimsToolbarProps) {
+  return (
+    <div className="flex flex-col gap-3 px-4 pb-3 pt-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="m-0 text-mobile-support text-neutral-600">
+          {total == null ? 'Checking claims…' : `${total} ${total === 1 ? 'claim' : 'claims'} on record`}
+        </p>
+        <SyncIndicator />
+      </div>
+      <Button size="lg" className="w-full text-mobile-body font-semibold" onClick={onNewClaim} icon={<PlusIcon />}>
+        New claim
+      </Button>
+      <QueuedClaimsNotice count={queuedClaims} />
+      <SegmentedTabs options={claimTabOptions(buckets)} value={tab} onChange={onTab} label="Claim status" />
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 /**
- * "My Claims" — mobile-web console.
- *
- * Lists the customer claims raised by this mobile user, mirroring the
- * Customer Charges screen styling (MobileHeader, revalidation stripe, card
- * list, loading / error / empty states). A prominent "+ New Claim" CTA opens
- * the capture form at /m/claims/new.
+ * "My Claims" — the customer claims this mobile user raised, split by the
+ * office's decision: Pending (submitted, not yet decided) / Approved /
+ * Rejected. Claims still queued on this phone are called out separately —
+ * they are not submitted until they send. "+ New claim" opens /m/claims/new.
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function MyClaimsPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
+  const { online, items } = useOfflineQueue();
+  const [tab, setTab] = useState<ClaimTab>('pending');
 
-  const {
-    data: claims,
-    isLoading,
-    isFetching,
-    isError,
-    error,
-    refetch,
-  } = useQuery<CustomerClaimDto[], Error>({
+  const query = useQuery<CustomerClaimDto[], Error>({
     queryKey: CLAIMS_QUERY_KEY,
     queryFn: ({ signal }) =>
       mobileApi.get<CustomerClaimDto[]>('/api/mobile/customer-claims', signal),
@@ -50,10 +97,10 @@ export default function MyClaimsPage() {
       return count < 2;
     },
   });
+  const { data: claims, isLoading, isFetching, isError, error, refetch } = query;
 
-  const handleRefresh = useCallback(() => {
-    void refetch();
-  }, [refetch]);
+  const buckets = useMemo(() => (claims ? bucketClaims(claims) : null), [claims]);
+  const queuedClaims = items.filter((i) => i.kind === 'customer-claim').length;
 
   const handleLogout = useCallback(() => {
     logout();
@@ -70,25 +117,13 @@ export default function MyClaimsPage() {
     return null;
   }
 
-  const visibleClaims = claims ?? [];
-
   return (
     <div className="flex flex-1 flex-col">
-      {/* ── Header ───────────────────────────────────────────────────────── */}
       <MobileHeader
         title="My Claims"
-        subtitle={
-          visibleClaims.length > 0
-            ? `${visibleClaims.length} ${visibleClaims.length === 1 ? 'claim' : 'claims'}`
-            : undefined
-        }
         actions={
           <>
-            <MobileHeaderAction
-              onClick={handleRefresh}
-              disabled={isFetching}
-              label="Refresh claims"
-            >
+            <MobileHeaderAction onClick={() => void refetch()} disabled={isFetching} label="Refresh claims">
               <RefreshIcon spinning={isFetching && !isLoading} />
             </MobileHeaderAction>
             <MobileHeaderAction onClick={handleLogout} label="Sign out">
@@ -98,80 +133,22 @@ export default function MyClaimsPage() {
         }
       />
 
-      {/* ── Revalidation stripe ──────────────────────────────────────────── */}
-      {isFetching && !isLoading && (
-        <div
-          aria-hidden
-          className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]"
-        >
-          <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
-        </div>
-      )}
+      <ClaimsToolbar
+        total={claims?.length}
+        queuedClaims={queuedClaims}
+        buckets={buckets}
+        tab={tab}
+        onTab={setTab}
+        onNewClaim={handleNewClaim}
+      />
 
-      {/* ── New Claim CTA ────────────────────────────────────────────────── */}
-      <div className="px-4 pt-3 pb-1">
-        <Button
-          size="lg"
-          className="w-full font-semibold"
-          onClick={handleNewClaim}
-          icon={
-            <svg
-              className="size-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-          }
-        >
-          New Claim
-        </Button>
-      </div>
-
-      {/* ── Body ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-1 flex-col overflow-y-auto">
-        {isLoading ? (
-          <div className="flex flex-1 items-center justify-center py-20">
-            <Spinner size="lg" />
-          </div>
-        ) : isError ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-            <EmptyState
-              tone="error"
-              title="Could not load claims"
-              description={error.message}
-              action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
-                  Try again
-                </Button>
-              }
-            />
-          </div>
-        ) : visibleClaims.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-            <EmptyState
-              title="No claims yet"
-              description="Tap New Claim to capture an ERP, parking, petrol, or damages claim."
-              action={
-                <Button variant="command" size="sm" onClick={handleNewClaim}>
-                  New Claim
-                </Button>
-              }
-            />
-          </div>
-        ) : (
-          <ul className="flex flex-col gap-3 px-4 pb-4 pt-2">
-            {visibleClaims.map((claim) => (
-              <li key={claim.id}>
-                <ClaimRow claim={claim} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <ClaimsListBody
+        query={query}
+        visible={buckets ? buckets[tab] : []}
+        tab={tab}
+        online={online}
+        onNewClaim={handleNewClaim}
+      />
     </div>
   );
 }
@@ -180,14 +157,7 @@ export default function MyClaimsPage() {
 
 function LogoutIcon() {
   return (
-    <svg
-      className="size-5"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      aria-hidden
-    >
+    <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
       <path
         strokeLinecap="round"
         strokeLinejoin="round"

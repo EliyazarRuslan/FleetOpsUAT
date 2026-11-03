@@ -14,6 +14,8 @@ const m = vi.hoisted(() => ({
   requirePrincipalAction: vi.fn(),
   sgMinutesOfDay: vi.fn(),
   recordFailedVisit: vi.fn(),
+  ensureLaneRankColumn: vi.fn(async () => true),
+  autoTagAfterSave: vi.fn(async () => {}),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -44,6 +46,11 @@ vi.mock('@/server/fieldPermissions', () => ({
   canViewModule: vi.fn(async () => true),
   canCreateInModule: vi.fn(async () => true),
 }));
+vi.mock('@/server/detailing/laneRankColumn', () => ({
+  ensureLaneRankColumn: m.ensureLaneRankColumn,
+  laneRankColumnKnown: () => true,
+}));
+vi.mock('@/server/claims/earlyJobTagging', () => ({ autoTagAfterSave: m.autoTagAfterSave }));
 vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: m.syncDetailingToWorkshop }));
 vi.mock('@/server/events', () => ({
   pushDetailingAdded: m.pushDetailingAdded,
@@ -569,7 +576,7 @@ describe('PATCH /api/detailing — vehReplRemarks bounds', () => {
   });
 });
 
-describe('PATCH/DELETE /api/detailing — replicated breakdown case cascade', () => {
+describe('PATCH/DELETE /api/detailing — replicated breakdown case stays independent', () => {
   interface CapturedCall {
     inputs: Record<string, unknown>;
     query: string;
@@ -609,7 +616,13 @@ describe('PATCH/DELETE /api/detailing — replicated breakdown case cascade', ()
     m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
   });
 
-  it('completing a job resolves its replicated case and completes open dispatches', async () => {
+  // Business rule (2026-10-12): cancelling or deleting a planner job never
+  // touches its breakdown case — the CCR may still be driving the car to the
+  // location. Web completion keeps its pre-existing cascade (resolve the case).
+  const touchesCase = (calls: CapturedCall[]) =>
+    calls.some((c) => c.query.includes('breakdown_cases'));
+
+  it('completing a job from the web resolves its replicated case and completes open dispatches', async () => {
     const calls: CapturedCall[] = [];
     m.getPool.mockResolvedValue(capturingPool(calls));
     const res = await PATCH(patchReq({ id: 'job-1', status: 'COMPLETED' }));
@@ -632,18 +645,26 @@ describe('PATCH/DELETE /api/detailing — replicated breakdown case cascade', ()
     expect(caseCascade(calls)).toBeUndefined();
   });
 
-  it('cancelling a job (DELETE) cancels its replicated case and open dispatches', async () => {
+  it('cancelling from the row detail (PATCH status CANCELLED) leaves the case and its dispatches open', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(calls));
+    const res = await PATCH(patchReq({ id: 'job-1', status: 'CANCELLED' }));
+    expect(res.status).toBe(200);
+    expect(caseCascade(calls)).toBeUndefined();
+    expect(dispatchCascade(calls)).toBeUndefined();
+    expect(touchesCase(calls)).toBe(false);
+  });
+
+  it('cancelling a job (DELETE / Wait List cancel) cancels only the job, never the case', async () => {
     const calls: CapturedCall[] = [];
     m.getPool.mockResolvedValue(capturingPool(calls, [[{ rows: 1 }]]));
     const res = await DELETE(patchReq({ id: 'job-1' }));
     expect(res.status).toBe(200);
-    const bc = caseCascade(calls);
-    expect(bc).toBeDefined();
-    expect(bc!.query).toContain("'CANCELLED'");
-    expect(bc!.query).toContain('source_detailing_job_id');
-    const md = dispatchCascade(calls);
-    expect(md).toBeDefined();
-    expect(md!.query).toContain("'CANCELLED'");
+    const jobUpdate = calls.find((c) => c.query.includes('UPDATE fc_detailing_jobs'));
+    expect(jobUpdate?.query).toContain("'CANCELLED'");
+    expect(caseCascade(calls)).toBeUndefined();
+    expect(dispatchCascade(calls)).toBeUndefined();
+    expect(touchesCase(calls)).toBe(false);
   });
 });
 
@@ -824,6 +845,287 @@ describe('POST /api/detailing — Duplicate into another rental lane', () => {
     });
     const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: 'SAFEKEEPING', duplicateOf: 'nope' }));
     expect(res.status).toBe(404);
+  });
+});
+
+describe('GET /api/detailing — board counting rules', () => {
+  /** Pool that answers by query text, so the test doesn't depend on query order. */
+  function routingPool(calls: string[], answer: (q: string) => unknown[]) {
+    return {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn(() => c),
+          query: vi.fn(async (text: string) => {
+            calls.push(text);
+            return { recordset: answer(text) };
+          }),
+        };
+        return c;
+      }),
+    };
+  }
+
+  beforeEach(() => {
+    m.getUserFromRequest.mockResolvedValue({ userId: 'u1', email: 'cce@x', roles: ['cce'] });
+  });
+
+  it('day total excludes cancelled jobs and slotBooked counts every non-cancelled job per lane', async () => {
+    const calls: string[] = [];
+    const pool = routingPool(calls, (q) => {
+      if (q.includes('COUNT(DISTINCT job_pic)')) return [{ total: 6, picCount: 2, completed: 1, cancelled: 3 }];
+      if (q.includes('GROUP BY time_slot, status')) {
+        return [
+          { time_slot: '0930', status: 'PENDING', cnt: 2 },
+          { time_slot: '0930', status: 'COMPLETED', cnt: 1 },
+          { time_slot: '0930', status: 'CANCELLED', cnt: 3 },
+          { time_slot: '1330', status: 'READY_RETURN', cnt: 1 },
+        ];
+      }
+      return [];
+    });
+    m.getReadPool.mockResolvedValue(pool);
+    m.getPool.mockResolvedValue(pool);
+    const res = await GET(new NextRequest('http://localhost/api/detailing?date=2026-08-12'));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const summarySql = calls.find((q) => q.includes('COUNT(DISTINCT job_pic)'))!;
+    // total must not count CANCELLED rows (calendar + capacity rule)
+    expect(summarySql).toMatch(/SUM\(CASE WHEN status IS NULL OR status <> 'CANCELLED' THEN 1 ELSE 0 END\) AS total/);
+    expect(body.data.summary.total).toBe(6);
+    expect(body.data.summary.cancelled).toBe(3);
+    expect(body.data.slotBooked).toEqual({ '0930': 3, '1330': 1 });
+  });
+
+  it('cancelled rows carry the canceller\'s display name and the job PIC, keeping cancelledBy', async () => {
+    const calls: string[] = [];
+    const pool = routingPool(calls, (q) => {
+      if (q.includes("j.status = 'CANCELLED'")) {
+        return [
+          { id: 'C1', vehicle_number: 'SNC1A', job_pic: 'Ann', cancelled_by: 'bob@x.com', cancelled_by_name: 'Bob Tan', cancelled_at: '2026-08-12T02:00:00Z' },
+          { id: 'C2', vehicle_number: 'SNC2B', job_pic: null, cancelled_by: 'Old Name', cancelled_by_name: null, cancelled_at: null, updated_at: '2026-08-11T02:00:00Z' },
+        ];
+      }
+      return [];
+    });
+    m.getReadPool.mockResolvedValue(pool);
+    m.getPool.mockResolvedValue(pool);
+    const body = await (await GET(new NextRequest('http://localhost/api/detailing?date=2026-08-12'))).json();
+    const cancelledSql = calls.find((q) => q.includes("j.status = 'CANCELLED'"))!;
+    expect(cancelledSql).toMatch(/FROM users u/);
+    expect(body.data.cancelled[0]).toMatchObject({ id: 'C1', cancelledBy: 'bob@x.com', cancelledByName: 'Bob Tan', jobPic: 'Ann' });
+    expect(body.data.cancelled[1]).toMatchObject({ cancelledBy: 'Old Name', cancelledByName: 'Old Name', jobPic: null });
+  });
+});
+
+describe('PATCH /api/detailing — slot run order on move', () => {
+  /** Pool recording every query; every query answers with an empty recordset. */
+  function recordingPool() {
+    const sent: { q: string; inputs: Record<string, unknown> }[] = [];
+    return {
+      sent,
+      request: () => {
+        const inputs: Record<string, unknown> = {};
+        const c: Record<string, unknown> = {};
+        c.input = (k: string, _t: unknown, v: unknown) => { inputs[k] = v; return c; };
+        c.query = async (q: string) => { sent.push({ q, inputs }); return { recordset: [] }; };
+        return c;
+      },
+    };
+  }
+  const jobUpdate = (sent: { q: string; inputs: Record<string, unknown> }[]) =>
+    sent.find((c) => c.q.startsWith('UPDATE fc_detailing_jobs SET'));
+
+  beforeEach(() => {
+    m.sgMinutesOfDay.mockReturnValue(6 * 60); // before every cutoff
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('appends a job moved into another slot at the end of that slot', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    const res = await PATCH(patchReq({ id: 'job-1', timeSlot: '1130', jobDate: FUTURE_DATE }));
+    expect(res.status).toBe(200);
+    const update = jobUpdate(pool.sent)!;
+    const slotParam = Object.entries(update.inputs).find(([, v]) => v === '1130')![0];
+    const dateParam = Object.entries(update.inputs).find(([, v]) => v === FUTURE_DATE)![0];
+    expect(update.q).toContain('slot_order = CASE WHEN');
+    expect(update.q).toContain(`o.job_date = CONVERT(date, @${dateParam}) AND o.time_slot = @${slotParam}`);
+  });
+
+  it('a date-only reschedule keeps the slot and appends on the new day', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', jobDate: FUTURE_DATE }));
+    expect(jobUpdate(pool.sent)!.q).toContain('o.time_slot = fc_detailing_jobs.time_slot');
+  });
+
+  it('leaves slot_order alone on edits that do not move the job', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', remarks: 'call first' }));
+    expect(jobUpdate(pool.sent)!.q).not.toContain('slot_order');
+  });
+
+  it('a job moved into another lane (e.g. the Wait List) drops its section run order', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', timeSlot: 'WAITLIST' }));
+    const update = jobUpdate(pool.sent)!;
+    const slotParam = Object.entries(update.inputs).find(([, v]) => v === 'WAITLIST')![0];
+    expect(update.q).toContain('lane_rank = CASE WHEN');
+    expect(update.q).toContain(`ISNULL(@${slotParam}, '')`);
+    expect(update.q).toContain('THEN fc_detailing_jobs.lane_rank ELSE NULL END');
+  });
+
+  it('entering Ready to return compares the section by status', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', status: 'READY_RETURN' }));
+    const update = jobUpdate(pool.sent)!;
+    const statusParam = Object.entries(update.inputs).find(([, v]) => v === 'READY_RETURN')![0];
+    expect(update.q).toContain(`UPPER(ISNULL(@${statusParam}, '')) IN ('READY_RETURN', 'COMPLETED') THEN 'RTR'`);
+  });
+
+  it('leaves lane_rank alone on edits that cannot change the section, and when the column is missing', async () => {
+    const pool = recordingPool();
+    m.getPool.mockResolvedValue(pool);
+    await PATCH(patchReq({ id: 'job-1', remarks: 'call first' }));
+    expect(jobUpdate(pool.sent)!.q).not.toContain('lane_rank');
+
+    m.ensureLaneRankColumn.mockResolvedValueOnce(false);
+    const pool2 = recordingPool();
+    m.getPool.mockResolvedValue(pool2);
+    const res = await PATCH(patchReq({ id: 'job-1', timeSlot: 'TEST_DRIVE' }));
+    expect(res.status).toBe(200);
+    expect(jobUpdate(pool2.sent)!.q).not.toContain('lane_rank');
+  });
+
+  it('GET orders each slot by slot_order with a stable tiebreak', async () => {
+    const pool = recordingPool();
+    m.getReadPool.mockResolvedValue(pool);
+    await GET(new NextRequest(`http://localhost/api/detailing?date=${FUTURE_DATE}`));
+    expect(pool.sent[0].q).toMatch(/j\.slot_order, j\.created_at, j\.id\s*$/);
+  });
+});
+
+describe('PATCH /api/detailing — Depart stamp survives a planner edit', () => {
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('keeps the stored departedAt / departedBy / departReportedAt back with the pairs', async () => {
+    const written: unknown[] = [];
+    const pairs = [{
+      seq: 1, workshop: 'GBS', scope: 'Servicing', ccr: 'Ahmad', ccrEmail: 'ahmad@x.com',
+      departedAt: '2026-10-14T00:12:00.000Z', departedBy: 'Ahmad',
+      departReportedAt: '2026-10-14T00:05:00.000Z',
+    }];
+    const gateRow = { workshop_scopes: JSON.stringify(pairs), replacement_decision: 'NONE', replacement_vehicle: null, status: 'IN_PROGRESS' };
+    m.getPool.mockResolvedValue({
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((_n: string, _t: unknown, v: unknown) => { written.push(v); return c; }),
+          query: vi.fn(async () => ({ recordset: [gateRow] })),
+        };
+        return c;
+      }),
+    });
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify(pairs) }));
+    expect(res.status).toBe(200);
+    const json = String(written.find((v) => typeof v === 'string' && v.includes('"departedAt"')));
+    expect(json).toContain('"departedAt":"2026-10-14T00:12:00.000Z"');
+    expect(json).toContain('"departedBy":"Ahmad"');
+    expect(json).toContain('"departReportedAt":"2026-10-14T00:05:00.000Z"');
+  });
+});
+
+describe('Early Job auto-tag hooks', () => {
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('runs after a job is created', async () => {
+    m.getPool.mockResolvedValue(makePool([[], [{ cnt: 0 }], [{ next_order: 1 }], []]));
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: '0930', vehicleNumber: 'SBA1234X', jobTime: '08:45' }));
+    expect(res.status).toBe(201);
+    const { data } = await res.json();
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith(data.id, { userId: 1, email: 'u@x.com' });
+  });
+
+  it('runs when Job Time, date, slot or status changes', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    expect((await PATCH(patchReq({ id: 'job-1', jobTime: '08:45' }))).status).toBe(200);
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith('job-1', { userId: 1, email: 'u@x.com' });
+  });
+
+  it('skips unrelated edits', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    await PATCH(patchReq({ id: 'job-1', remarks: 'call first' }));
+    expect(m.autoTagAfterSave).not.toHaveBeenCalled();
+  });
+
+  it('runs after a cancel so the job loses its tag (R6)', async () => {
+    m.getPool.mockResolvedValue(makePool([[{ rows: 1 }]]));
+    const res = await DELETE(new NextRequest('http://localhost/api/detailing', {
+      method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'job-1' }),
+    }));
+    expect(res.status).toBe(200);
+    expect(m.autoTagAfterSave).toHaveBeenCalledWith('job-1', { userId: 1, email: 'u@x.com' });
+  });
+});
+
+describe('PATCH /api/detailing — the Depart stamp is server-owned', () => {
+  const STAMP = { departedAt: '2026-10-14T00:10:00.000Z', departedBy: 'Ravi Kumar', departReportedAt: '2026-10-14T00:05:00.000Z' };
+  const PAIR = { seq: 1, workshop: 'Ubi', scope: 'Polish', ccr: 'Ravi Kumar', ccrEmail: 'ravi@x.com' };
+
+  /** Pool: first query answers the gate SELECT; every bound value is recorded. */
+  function recordingPool(storedScopes: string) {
+    const values: unknown[] = [];
+    let first = true;
+    const pool = {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((_n: string, _t: unknown, v: unknown) => { values.push(v); return c; }),
+          query: vi.fn(async () => {
+            if (first) { first = false; return { recordset: [{ workshop_scopes: storedScopes, replacement_decision: 'NONE', replacement_vehicle: null, status: 'IN_PROGRESS' }] }; }
+            return { recordset: [] };
+          }),
+        };
+        return c;
+      }),
+    };
+    return { pool, values };
+  }
+  const savedScopes = (values: unknown[]) =>
+    JSON.parse(String(values.find((v) => typeof v === 'string' && v.startsWith('[{')))) as Record<string, unknown>[];
+
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('keeps the stored stamp and ignores a client-forged one', async () => {
+    const { pool, values } = recordingPool(JSON.stringify([{ ...PAIR, ...STAMP }]));
+    m.getPool.mockResolvedValue(pool);
+    const forged = { ...PAIR, scope: 'Polish+Wax', departedAt: '2026-10-14T00:01:00.000Z', departedBy: 'me', departReportedAt: '2026-10-14T00:00:00.000Z' };
+    expect((await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify([forged]) }))).status).toBe(200);
+    expect(savedScopes(values)[0]).toMatchObject({ scope: 'Polish+Wax', ...STAMP });
+  });
+
+  it('restores a stamp the client dropped, and adds none to a new pair', async () => {
+    const { pool, values } = recordingPool(JSON.stringify([{ ...PAIR, ...STAMP }]));
+    m.getPool.mockResolvedValue(pool);
+    const edit = [{ ...PAIR }, { seq: 2, workshop: 'Ubi', scope: 'New', departedAt: '2026-10-14T00:01:00.000Z' }];
+    await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify(edit) }));
+    const saved = savedScopes(values);
+    expect(saved[0]).toMatchObject(STAMP);
+    expect(saved[1]).not.toHaveProperty('departedAt');
   });
 });
 

@@ -3,48 +3,37 @@
 import { useMemo, useState } from 'react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
+import MonthPicker from '@/components/ui/MonthPicker';
 import { SkeletonBlock } from '@/components/ui/PageSkeleton';
-import SaveBar from '@/components/ui/SaveBar';
 import { todaySg } from '@/lib/sgTime';
-import { buildRows, type GenerateForm } from '../_lib/rosterGrid.helpers';
-import { useGenerateSeed } from '../_lib/useGenerateSeed';
+import { overlayDraft } from '../_lib/rosterDraft';
+import { buildRows } from '../_lib/rosterGrid.helpers';
+import type { RosterEditor } from '../_lib/useRosterEditor';
 import { useRosterMonth } from '../_lib/useRosterMonth';
-import { useRosterStaging } from '../_lib/useRosterStaging';
-import GenerateMonthDialog from './GenerateMonthDialog';
 import RosterGrid from './RosterGrid';
-import RosterToolbar from './RosterToolbar';
 
 interface Props {
   month: string;
   onMonthChange: (month: string) => void;
   canEdit: boolean;
-  canGenerate: boolean;
+  editor: RosterEditor;
 }
 
-export default function RosterTab({ month, onMonthChange, canEdit, canGenerate }: Props) {
+export default function RosterTab({ month, onMonthChange, canEdit, editor }: Props) {
   const { data, isLoading, isError, refetch } = useRosterMonth(month);
-  const staging = useRosterStaging();
   const [today] = useState(() => todaySg());
-  const [seed, setSeed] = useState<GenerateForm | null>(null);
-  const { openBlank, copyFromPrevious, copying } = useGenerateSeed(month, setSeed);
 
   const days = data?.days;
   const holidayList = data?.holidays;
+  const { draft } = editor;
   const rows = useMemo(
-    () => buildRows({ month, days: days ?? [], holidays: new Set(holidayList ?? []), today }),
-    [month, days, holidayList, today],
+    () => buildRows({ month, days: overlayDraft(days ?? [], draft), holidays: new Set(holidayList ?? []), today }),
+    [month, days, draft, holidayList, today],
   );
 
   return (
     <div className="space-y-4">
-      <RosterToolbar
-        month={month}
-        onMonthChange={onMonthChange}
-        canGenerate={canGenerate}
-        onGenerate={openBlank}
-        onCopyPrevious={() => { void copyFromPrevious(); }}
-        copying={copying}
-      />
+      <MonthPicker month={month} onChange={onMonthChange} />
       {isError && (
         <EmptyState
           tone="error"
@@ -61,11 +50,12 @@ export default function RosterTab({ month, onMonthChange, canEdit, canGenerate }
           crew={data?.crew ?? []}
           holidayCount={holidayList?.length ?? 0}
           canEdit={canEdit}
-          onStage={staging.stageCell}
+          editing={editor.editing}
+          editCount={editor.count}
+          saving={editor.saving}
+          onStage={editor.setCell}
         />
       )}
-      <SaveBar count={staging.count} saving={staging.saving} error={staging.error} onSave={staging.save} />
-      {seed && <GenerateMonthDialog month={month} seed={seed} crew={data?.crew ?? []} onClose={() => setSeed(null)} />}
     </div>
   );
 }

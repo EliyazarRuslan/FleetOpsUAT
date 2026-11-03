@@ -10,6 +10,7 @@ import { getReadPool } from '@/lib/db';
 import { foldCce } from '@/lib/managementDashboard/cceFold';
 import type { CcePayload, Window } from '@/lib/managementDashboard/types';
 import { todaySg } from '@/lib/sgTime';
+import { isServiceAccount } from '@/server/people/serviceAccounts';
 import { loadJobBasics } from './jobs';
 
 const SPARK_DAYS = 30;
@@ -59,9 +60,11 @@ async function loadDispatchCounts(from: string, to: string): Promise<Record<stri
 export async function loadCce(window: Window): Promise<CcePayload> {
   const sparkFrom = addDays(window.to, -(SPARK_DAYS - 1));
   const from = sparkFrom < window.from ? sparkFrom : window.from;
-  const [rows, dispatched] = await Promise.all([
+  const [allRows, dispatched] = await Promise.all([
     loadJobBasics(from, window.to),
     loadDispatchCounts(window.from, window.to),
   ]);
+  // Jobs raised from test / VAPT / admin logins are not CCE productivity.
+  const rows = allRows.filter((row) => !isServiceAccount({ email: row.cceEmail, name: row.cce }));
   return foldCce(rows, window, todaySg(), dispatched);
 }

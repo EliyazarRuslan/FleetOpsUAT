@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
-import Button from '@/components/ui/Button';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 
@@ -103,53 +103,76 @@ export default function AssignSalesModal({ open, jobId, jobTitle, onClose, canSu
     assignMutation.mutate(id);
   };
 
-  const selectOptions = [
-    { label: 'Select customer service user…', value: '' },
-    ...assignees.map((u) => ({
-      label: `${u.full_name} (${u.email})`,
-      value: String(u.id),
-    })),
-  ];
+  const selectOptions = assignees.map((u) => ({
+    label: u.full_name ? `${u.full_name} (${u.email})` : u.email,
+    value: String(u.id),
+  }));
 
   return (
-    <Modal open={open} onClose={onClose} title="Assign Sales Exec" size="sm">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Assign sales exec"
+      description={jobTitle}
+      size="sm"
+      dirty={selectedUserId !== '' && !assignMutation.isPending}
+      footer={
+        <ModalFooter
+          primaryLabel="Assign"
+          onPrimary={submit}
+          loading={assignMutation.isPending}
+          disabled={!selectedUserId || assigneesIsPending || assigneesIsError || assignees.length === 0 || !canSubmit}
+          primaryTitle={canSubmit ? undefined : 'Not permitted for your role'}
+        />
+      }
+    >
       <div className="space-y-4">
-        <p className="text-sm text-neutral-600">
-          Job <span className="font-semibold text-ink">{jobTitle}</span>
-        </p>
-
-        {assigneesIsPending ? (
-          <p className="text-sm text-neutral-500">Loading customer service users…</p>
-        ) : assigneesIsError ? (
-          <p className="text-sm text-[var(--status-danger-fg)]">
-            Could not load customer service users. Please try again.
-          </p>
-        ) : assigneesIsSuccess && assignees.length === 0 ? (
-          <p className="text-sm text-[var(--status-warning-fg)]">
-            No active Customer Service users found. Add users with the Customer Service role in Settings.
-          </p>
-        ) : (
-          <Select
-            label="Customer Service"
-            required
-            value={selectedUserId}
-            onChange={(e) => setSelectedUserId(e.target.value)}
-            options={selectOptions}
-          />
-        )}
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-neutral-100">
-          <Button variant="outline" onClick={onClose} disabled={assignMutation.isPending}>Cancel</Button>
-          <Button
-            onClick={submit}
-            loading={assignMutation.isPending}
-            disabled={!selectedUserId || assigneesIsPending || assigneesIsError || assignees.length === 0 || !canSubmit}
-            title={canSubmit ? undefined : 'Not permitted for your role'}
-          >
-            Assign
-          </Button>
-        </div>
+        <AssigneeField
+          pending={assigneesIsPending}
+          error={assigneesIsError}
+          empty={assigneesIsSuccess && assignees.length === 0}
+          value={selectedUserId}
+          onChange={setSelectedUserId}
+          options={selectOptions}
+        />
       </div>
     </Modal>
+  );
+}
+
+interface AssigneeFieldProps {
+  pending: boolean;
+  error: boolean;
+  empty: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  options: { label: string; value: string }[];
+}
+
+function AssigneeField({ pending, error, empty, value, onChange, options }: AssigneeFieldProps) {
+  if (pending) return <p className="text-sm text-neutral-500">Loading customer service users…</p>;
+  if (error) {
+    return (
+      <p role="alert" className="text-sm text-[var(--status-danger-fg)]">
+        Could not load customer service users. Please try again.
+      </p>
+    );
+  }
+  if (empty) {
+    return (
+      <p className="text-sm text-[var(--status-warning-fg)]">
+        No active customer service users found. Add users with the Customer Service role in Settings.
+      </p>
+    );
+  }
+  return (
+    <Select
+      label="Customer service user"
+      placeholder="Select a user"
+      required
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      options={options}
+    />
   );
 }

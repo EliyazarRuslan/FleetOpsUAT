@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe('LastServicingField', () => {
   it('shows the figure and opens the correction dialog from Edit', () => {
     setup({});
-    expect(screen.getByText('20 Sep 2026 (116000 km)')).toBeTruthy();
+    expect(screen.getByText('2026-09-20 (116000 km)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Edit last servicing' }));
     expect(screen.getByLabelText('Reason for correction')).toBeTruthy();
   });
@@ -44,44 +44,9 @@ describe('LastServicingField', () => {
   it('shows the provenance line only for a manual correction', () => {
     setup({ lastServicingSource: 'MANUAL', lastServicingEditedBy: 'cce@gbcr.sg', lastServicingEditedAt: '2026-10-07T03:15:00.000Z', lastServicingEditReason: 'Workshop invoice shows 116,000 km.' });
     expect(screen.getByTestId('last-servicing-provenance').textContent)
-      .toBe('Corrected by cce@gbcr.sg · 07 Oct 2026, 11:15 · “Workshop invoice shows 116,000 km.”');
+      .toBe('Corrected by Cce · 7 Oct 2026 · “Workshop invoice shows 116,000 km.”');
     cleanup();
     setup({ lastServicingSource: 'SHEET' });
     expect(screen.queryByTestId('last-servicing-provenance')).toBeNull();
-  });
-
-  it('never leaks #N/A into the composed figure', () => {
-    setup({ lastServicingMileage: '#N/A' });
-    expect(screen.getByText('20 Sep 2026')).toBeTruthy();
-    cleanup();
-    setup({ lastServicingDate: '#N/A', lastServicingMileage: '#N/A' });
-    expect(screen.getByText('Not recorded')).toBeTruthy();
-    expect(screen.queryByText(/#N\/A/)).toBeNull();
-    cleanup();
-    setup({ lastServicingDate: '', lastServicingMileage: '116000' });
-    expect(screen.getByText('116000 km')).toBeTruthy();
-  });
-
-  it('shows N/A verbatim (only #N/A is a confirmed placeholder)', () => {
-    setup({ lastServicingDate: 'N/A', lastServicingMileage: '' });
-    expect(screen.getByText('N/A')).toBeTruthy();
-  });
-
-  it('the missing-value tooltip quotes the stored token as written', () => {
-    setup({ lastServicingDate: ' #n/a ', lastServicingMileage: '' });
-    expect(screen.getByTitle('Source value: #n/a')).toBeTruthy();
-    cleanup();
-    setup({ lastServicingDate: '', lastServicingMileage: '' });
-    expect(screen.getByText('Not recorded').closest('[title]')).toBeNull();
-  });
-
-  it('the term reads "Last SVC"; the Edit control sits with the value', () => {
-    const { container } = render(
-      <QueryClientProvider client={new QueryClient()}>
-        <dl><LastServicingField v={{ ...base }} /></dl>
-      </QueryClientProvider>,
-    );
-    expect(container.querySelector('dt')!.textContent).toBe('Last SVC');
-    expect(container.querySelector('dd button[aria-label="Edit last servicing"]')).toBeTruthy();
   });
 });

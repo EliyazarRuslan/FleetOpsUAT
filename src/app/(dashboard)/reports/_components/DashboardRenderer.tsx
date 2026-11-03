@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 // and this dashboard draws entirely with the hand-rolled SVG charts.
 import AreaTrend from '@/components/charts/AreaTrend';
 import BarList from '@/components/charts/BarList';
+import ChartEmpty from '@/components/charts/ChartEmpty';
 import ColumnChart from '@/components/charts/ColumnChart';
 import Donut from '@/components/charts/Donut';
 import LineChart from '@/components/charts/LineChart';
@@ -23,7 +24,7 @@ import {
 } from '../_lib/vizSeries';
 import type { ReportSheet, ReportViz, VizChart, VizFormat } from '../_lib/vizTypes';
 import ChartCard from './ChartCard';
-import { SPAN_CLASS, modelEyebrow, type ChartSpan } from '../_lib/chartLayout';
+import { SPAN_CLASS, modelCaption, type ChartSpan } from '../_lib/chartLayout';
 
 /** x values are only dates when the shaping says so — otherwise show them raw. */
 const identity = (raw: string) => raw;
@@ -43,7 +44,7 @@ interface StatGroupProps {
 function StatGroup({ title, tiles, format }: StatGroupProps) {
   return (
     <section className={`min-w-0 ${SPAN_CLASS.full}`} aria-label={title}>
-      <p className="label-eyebrow text-[var(--color-primary-accessible)]">{title}</p>
+      <h3 className="section-title">{title}</h3>
       <div className="signature-stats mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map((tile) => (
           <StatTile
@@ -96,7 +97,7 @@ function Plot({ model, format, title, viewWidth }: PlotProps) {
 
   switch (model.kind) {
     case 'empty':
-      return <p className="py-8 text-center text-sm text-neutral-400">{model.reason}</p>;
+      return <ChartEmpty height={160} description={model.reason} />;
 
     case 'column':
       return (
@@ -119,6 +120,7 @@ function Plot({ model, format, title, viewWidth }: PlotProps) {
           viewWidth={viewWidth}
           points={model.points}
           label={title}
+          seriesLabel={model.measureLabel}
           color={model.color}
           valueFormat={readValue}
           axisFormat={readTick}
@@ -141,14 +143,18 @@ function Plot({ model, format, title, viewWidth }: PlotProps) {
       );
 
     case 'donut':
+      // Full-row card, but the legend stays beside the ring rather than
+      // stretching its values to the far edge.
       return (
-        <Donut
-          items={model.items}
-          colorFn={model.colorFor}
-          centerLabel={model.centerLabel}
-          label={title}
-          valueFormat={readTick}
-        />
+        <div className="max-w-2xl">
+          <Donut
+            items={model.items}
+            colorFn={model.colorFor}
+            centerLabel={model.centerLabel}
+            label={title}
+            valueFormat={readTick}
+          />
+        </div>
       );
 
     case 'hbar':
@@ -177,21 +183,21 @@ export default function DashboardRenderer({ viz, sheets }: DashboardRendererProp
     const colors = buildEntityColors(collectEntities(viz, sheets));
     return viz.charts.map((chart: VizChart) => {
       const model = buildChartModel(chart, sheets, colors);
-      return { chart, model, span: chartSpan(chart, model), format: chartFormat(chart) };
+      return { chart, model, span: chartSpan(), format: chartFormat(chart) };
     });
   }, [viz, sheets]);
 
   if (models.length === 0) return null;
 
   return (
-    <section aria-label="Charts" className="stagger-in grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6 lg:grid-flow-row-dense">
+    <section aria-label="Charts" className="stagger-in grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
       {models.map(({ chart, model, span, format }) =>
         // Chart titles are unique within one report's viz config (the server
         // builders test resolves them), so the title is a stable identity.
         model.kind === 'stat' ? (
           <StatGroup key={chart.title} title={chart.title} tiles={model.tiles} format={chart.format} />
         ) : (
-          <ChartCard key={chart.title} title={chart.title} eyebrow={modelEyebrow(model)} span={span}>
+          <ChartCard key={chart.title} title={chart.title} caption={modelCaption(model)} span={span}>
             <ChartBody model={model} format={format} title={chart.title} span={span} />
           </ChartCard>
         ),

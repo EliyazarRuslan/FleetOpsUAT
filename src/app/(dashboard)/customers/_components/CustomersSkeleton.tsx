@@ -1,5 +1,6 @@
 import { Skeleton } from '@/components/ui/Skeleton';
-import CustomersTableHead from './CustomersTableHead';
+import { TD } from '@/components/ui/table';
+import CustomersTableHead, { CODE_COL } from './CustomersTableHead';
 
 /**
  * Table-shaped skeleton for the customers directory.
@@ -32,12 +33,12 @@ export default function CustomersSkeleton() {
           <tbody className="divide-y divide-neutral-100">
             {Array.from({ length: 8 }).map((_, i) => (
               <tr key={i}>
-                <td className="px-4 py-2.5"><Skeleton className="h-4 w-44 rounded" /></td>
-                <td className="px-4 py-2.5"><Skeleton className="h-4 w-28 rounded" /></td>
-                <td className="px-4 py-2.5"><Skeleton className="h-4 w-20 rounded" /></td>
-                <td className="px-4 py-2.5"><Skeleton className="h-5 w-8 rounded-md" /></td>
-                <td className="px-4 py-2.5"><Skeleton className="h-4 w-24 rounded" /></td>
-                <td className="px-4 py-2.5"><Skeleton className="h-4 w-20 rounded" /></td>
+                <td className={TD}><Skeleton className="h-4 w-44 rounded" /></td>
+                <td className={TD}><Skeleton className="h-4 w-24 rounded" /></td>
+                <td className={`${TD} ${CODE_COL}`}><Skeleton className="h-4 w-16 rounded" /></td>
+                <td className={TD}><Skeleton className="ml-auto h-4 w-6 rounded" /></td>
+                <td className={TD}><Skeleton className="h-4 w-24 rounded" /></td>
+                <td className={TD}><Skeleton className="h-4 w-20 rounded" /></td>
               </tr>
             ))}
           </tbody>

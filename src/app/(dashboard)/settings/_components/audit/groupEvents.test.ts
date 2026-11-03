@@ -158,4 +158,29 @@ describe('groupAuditEvents', () => {
     const events = groupAuditEvents(rows);
     expect(events.flatMap((e) => e.changes.map((c) => c.rowId))).toEqual([5, 4, 3, 2, 1]);
   });
+
+  it('carries the server-resolved actor name, record label and link', () => {
+    const [event] = groupAuditEvents([
+      row({ id: 1, created_at: T0, user_name: 'ops@gbcr.sg', user_display_name: 'Ops Lead', record_label: 'SGX1A', record_href: '/vehicle-history?vehicle=SGX1A' }),
+    ]);
+    expect(event.userDisplayName).toBe('Ops Lead');
+    expect(event.recordLabel).toBe('SGX1A');
+    expect(event.recordHref).toBe('/vehicle-history?vehicle=SGX1A');
+  });
+
+  it('uses the inferred before value when the writer stored no old value', () => {
+    const [event] = groupAuditEvents([
+      row({ id: 1, created_at: T0, old_value: null, before_value: 'OPEN', before_inferred: 1 }),
+    ]);
+    expect(event.changes[0].oldValue).toBe('OPEN');
+    expect(event.changes[0].beforeInferred).toBe(true);
+  });
+
+  it('prefers the stored old value over any inferred one', () => {
+    const [event] = groupAuditEvents([
+      row({ id: 1, created_at: T0, old_value: 'A', before_value: 'A', before_inferred: 0 }),
+    ]);
+    expect(event.changes[0].oldValue).toBe('A');
+    expect(event.changes[0].beforeInferred).toBe(false);
+  });
 });

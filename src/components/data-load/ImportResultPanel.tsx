@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { cn } from '@/lib/utils';
+import { fmtCount } from '@/lib/format/number';
 
 /* ----------------------------------------------------------------------------
  * ImportResultPanel — step 3 of the data-load upload wizards: the "Import
@@ -43,7 +44,7 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
         <div className="flex flex-wrap items-center gap-2">
           {badges}
           {errors.length > 0 && (
-            <StatusBadge tone="danger">{errors.length} error{errors.length > 1 ? 's' : ''}</StatusBadge>
+            <StatusBadge tone="danger">{fmtCount(errors.length, 'error')}</StatusBadge>
           )}
         </div>
 
@@ -57,7 +58,7 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
               aria-expanded={errorsOpen}
               className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-lg"
             >
-              <span>{errors.length} row{errors.length > 1 ? 's' : ''} could not be imported</span>
+              <span>{fmtCount(errors.length, 'row')} could not be imported</span>
               <svg
                 className={cn('size-4 transition-transform', errorsOpen && 'rotate-180')}
                 fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden

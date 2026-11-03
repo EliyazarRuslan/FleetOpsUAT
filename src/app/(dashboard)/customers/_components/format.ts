@@ -1,6 +1,8 @@
-export function fmtDate(v: string | null) {
-  if (!v) return '—';
-  return new Date(v).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+import { fmtDate } from '@/lib/format/date';
+
+/** Date cell text: shared "9 Oct 2026" format, '—' when blank. */
+export function dateOrDash(v: string | null | undefined): string {
+  return fmtDate(v, '—');
 }
 
 export function fmtMoney(v: number | null) {

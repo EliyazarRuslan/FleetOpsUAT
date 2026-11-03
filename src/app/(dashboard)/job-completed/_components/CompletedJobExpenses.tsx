@@ -15,7 +15,7 @@ export default function CompletedJobExpenses({ rows }: { rows: ReportExpenseRow[
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="text-left text-2xs uppercase tracking-label text-neutral-400">
+        <tr className="label-th text-left">
           <th className="pb-1.5 font-semibold">Type</th>
           <th className="pb-1.5 font-semibold">Amount</th>
           <th className="pb-1.5 font-semibold">Vehicle</th>
@@ -35,8 +35,8 @@ export default function CompletedJobExpenses({ rows }: { rows: ReportExpenseRow[
             <td className="py-1.5 pr-2">
               {r.vehicleNumber ? (
                 <span className="inline-flex items-baseline gap-1">
-                  <span className="font-mono font-semibold">{r.vehicleNumber}</span>
-                  {r.forVehicle && <span className="text-2xs text-neutral-400">{ROLE_LABEL[r.forVehicle]}</span>}
+                  <span className="whitespace-nowrap font-medium tabular-nums">{r.vehicleNumber}</span>
+                  {r.forVehicle && <span className="text-xs text-neutral-500">{ROLE_LABEL[r.forVehicle]}</span>}
                 </span>
               ) : (
                 DASH

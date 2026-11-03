@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import FieldLabel from './form/FieldLabel';
 
 interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
@@ -22,15 +23,7 @@ export default function Textarea({
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      {label && (
-        <label
-          htmlFor={textareaId}
-          className="label-th"
-        >
-          {label}
-          {required && <span className="ml-1 text-[var(--status-danger-fg)]">*</span>}
-        </label>
-      )}
+      {label && <FieldLabel label={label} required={required} htmlFor={textareaId ?? ''} />}
       <textarea
         id={textareaId}
         rows={rows}
@@ -41,7 +34,7 @@ export default function Textarea({
           'w-full rounded-lg border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink',
           'placeholder:text-neutral-400 transition-colors resize-y',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
-          error ? 'border-[var(--status-danger-border)]' : '',
+          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]' : '',
         )}
         {...rest}
       />

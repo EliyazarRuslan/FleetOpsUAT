@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { resolveSgDateParam, sgDayRange, fmtIsoDayLabel, sgMinutesOfDay } from '@/lib/sgTime';
+import { resolveSgDateParam, sgDayRange, fmtIsoDayLabel, sgMinutesOfDay, fmtSgTime } from '@/lib/sgTime';
 import { getUserFromRequest } from '@/lib/auth';
 import { db } from '@/server/db';
 
@@ -49,7 +49,7 @@ function formatJob(j: PlannerJobRow) {
     priority: j.priority,
     driverType: j.driverType,
     time: j.scheduledStartAt
-      ? j.scheduledStartAt.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false })
+      ? fmtSgTime(j.scheduledStartAt)
       : null,
     externalReference: j.externalReference,
   };

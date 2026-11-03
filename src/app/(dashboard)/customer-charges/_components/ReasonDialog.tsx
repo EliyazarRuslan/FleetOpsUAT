@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Dialog from '@/components/ui/Dialog';
-import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/modal';
+import ModalFooter from '@/components/ui/ModalFooter';
 import Textarea from '@/components/ui/textarea';
 
 interface ReasonDialogProps {
@@ -54,35 +54,32 @@ export default function ReasonDialog({
   };
 
   return (
-    <Dialog isOpen={open} onClose={onClose} size="sm">
-      <div className="p-5 space-y-4">
-        <div>
-          <h3 className="text-base font-semibold text-ink">{title}</h3>
-          <p className="mt-1 text-sm text-neutral-500">{description}</p>
-        </div>
-        <Textarea
-          id="reason-dialog-input"
-          label={label}
-          required
-          rows={3}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder={placeholder}
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="sm"
+      title={title}
+      description={description}
+      dirty={reason.trim().length > 0 && !pending}
+      footer={
+        <ModalFooter
+          primaryLabel={submitLabel}
+          primaryVariant={destructive ? 'danger' : 'primary'}
+          onPrimary={submit}
+          disabled={!reason.trim()}
+          loading={pending}
         />
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={pending}>
-            Cancel
-          </Button>
-          <Button
-            variant={destructive ? 'destructive' : 'primary'}
-            onClick={submit}
-            disabled={!reason.trim()}
-            loading={pending}
-          >
-            {submitLabel}
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      }
+    >
+      <Textarea
+        id="reason-dialog-input"
+        label={label}
+        required
+        rows={3}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder={placeholder}
+      />
+    </Modal>
   );
 }

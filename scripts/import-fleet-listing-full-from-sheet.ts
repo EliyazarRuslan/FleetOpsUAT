@@ -15,6 +15,7 @@
  */
 import fs from 'node:fs';
 import { readWorkbook, type WorkbookData } from '../src/lib/spreadsheet';
+import { cleanCellText } from '../src/lib/spreadsheetErrors';
 import sql from 'mssql';
 
 const APPLY = process.argv.includes('--apply');
@@ -31,7 +32,9 @@ function parseUrl(url: string): sql.config {
 }
 
 // ---- coercion -------------------------------------------------------------
-const isNA = (v: unknown) => { if (v == null) return true; const s = String(v).trim().toLowerCase(); return s === '' || s === '#n/a' || s === 'n/a' || s === '#ref!' || s === '#value!' || s === '#div/0!'; };
+// Blank, any spreadsheet error literal (#N/A, #REF!, #NAME?, …) or a plain
+// "N/A" (this workbook's own placeholder) all land as NULL.
+const isNA = (v: unknown) => cleanCellText(v) === null || String(v).trim().toLowerCase() === 'n/a';
 
 // Excel owner token (lowercased, suffix stripped) → canonical CCE code in
 // fc_cce_users. Mirrors scripts/update-cce-from-sheet.ts so full re-imports

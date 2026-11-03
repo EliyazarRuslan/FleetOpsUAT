@@ -43,7 +43,7 @@ function QuotationItemsTable({ items }: { items: QuotationItem[] }) {
         <tr className="border-b border-neutral-100">
           <th className="py-1.5 pr-2 text-left label-th">Description</th>
           <th className="py-1.5 px-2 text-right label-th">Qty</th>
-          <th className="py-1.5 px-2 text-right label-th">Unit Price</th>
+          <th className="py-1.5 px-2 text-right label-th">Unit price</th>
           <th className="py-1.5 pl-2 text-right label-th">Total</th>
         </tr>
       </thead>
@@ -90,7 +90,7 @@ function QuotationDecision({
             loading={decisionPending}
             onClick={() => onReject(reason.trim())}
           >
-            Confirm Reject
+            Confirm reject
           </Button>
           <Button variant="outline" size="sm" disabled={decisionPending} onClick={() => { setRejecting(false); setReason(''); }}>
             Cancel

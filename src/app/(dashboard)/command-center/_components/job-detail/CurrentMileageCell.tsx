@@ -1,5 +1,5 @@
 import { formatKm } from '@/lib/mileage';
-import { fmtSgDateTime } from '@/lib/sgTime';
+import { fmtDateTime } from '@/lib/format/date';
 import type { DetailingJob } from '../../_lib/types';
 
 /**
@@ -11,15 +11,15 @@ export default function CurrentMileageCell({ job }: { job: Pick<DetailingJob, 'c
   if (job.currentMileage == null) {
     return <span className="text-xs text-neutral-300">-</span>;
   }
-  const meta = [job.currentMileageBy, job.currentMileageAt ? fmtSgDateTime(job.currentMileageAt) : null]
+  const meta = [job.currentMileageBy, job.currentMileageAt ? fmtDateTime(job.currentMileageAt) : null]
     .filter(Boolean)
     .join(' · ');
   return (
     <span className="flex flex-col">
-      <span className="font-mono text-xs font-semibold tabular-nums text-ink">
+      <span className="tabular-nums text-xs font-semibold text-ink">
         {formatKm(job.currentMileage)} <span className="text-neutral-500">km</span>
       </span>
-      {meta && <span className="text-3xs text-neutral-500">{meta}</span>}
+      {meta && <span className="text-xs text-neutral-500">{meta}</span>}
     </span>
   );
 }

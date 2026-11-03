@@ -14,13 +14,20 @@ import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos } from '@/lib/detailingChecklist';
+import { unionDetailingAttachmentUrls } from '@/lib/detailingAttachments';
 import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
+import { SLOT_ORDER_BY, slotOrderOnMoveClause } from '@/server/detailing/slotOrder';
+import { READY_RETURN_SECTION_WHERE, laneRankOnMoveClause } from '@/server/detailing/laneOrder';
+import { ensureLaneRankColumn } from '@/server/detailing/laneRankColumn';
+import { keepServerDepartStamps } from '@/server/claims/earlyJobStamps';
+import { autoTagAfterSave } from '@/server/claims/earlyJobTagging';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT, RENTAL_SECTION_SLOTS } from '@/lib/rentalState';
 import { DUPLICATE_COPY_COLUMNS, duplicateDate, isDuplicateTarget, loadDuplicateSource } from '@/server/detailing/duplicateJob';
 import { ensureJobActionsTable, recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
+import { bookedBySlot } from '@/app/(dashboard)/command-center/_lib/boardCounts';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
 import { nextJobRef } from '@/server/detailing/jobRef';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
@@ -109,7 +116,7 @@ export async function GET(request: NextRequest) {
           WHEN 'OPEN_RENTAL' THEN 4 WHEN 'CLOSE_RENTAL' THEN 4 WHEN 'SAFEKEEPING' THEN 4 WHEN 'RETURNS' THEN 4
           WHEN 'TEST_DRIVE' THEN 5 WHEN 'WAITLIST' THEN 6 ELSE 7
         END,
-        j.slot_order
+        ${SLOT_ORDER_BY}
     `);
 
     // Current display names, so a rename in Settings shows on the board
@@ -175,26 +182,7 @@ export async function GET(request: NextRequest) {
             ORDER BY t.created_at DESC
           ) AS latest_job_ref
         FROM fc_detailing_jobs j
-        WHERE (
-            -- Still awaiting return: stays in the section for 60 days from the
-            -- RTR stamp, then drops off.
-            j.ready_return_at IS NOT NULL
-            AND j.status = 'READY_RETURN'
-            AND CAST(j.ready_return_at AS date) <= @date
-            AND j.ready_return_at >= DATEADD(day, -60, CAST(@date AS datetime2))
-          )
-           -- Returned today: a COMPLETED job shows on the board for the day it
-           -- was completed and clears the next day, so the section reads as
-           -- today's returns rather than an ever-growing archive. There is no
-           -- completed_at column, so updated_at is the completion time — the
-           -- same value the section's TIME column already displays.
-           -- /job-completed keeps every completed job, searchable by date.
-           -- Recovery-lane (BREAKDOWN slot) completions live on the dedicated
-           -- Recovery Completed page instead of the RTR section.
-           OR (j.status = 'COMPLETED' AND CAST(j.updated_at AS date) = @date
-               AND (j.time_slot IS NULL OR j.time_slot <> 'BREAKDOWN'))
-           -- Legacy rows from before the ready_return_at column: old behavior.
-           OR (j.ready_return_at IS NULL AND j.status = 'READY_RETURN' AND j.job_date <= @date)
+        WHERE ${READY_RETURN_SECTION_WHERE}
         ORDER BY j.updated_at DESC
       `);
     const returned = returnedResult.recordset.map((r: Record<string, unknown>) => ({
@@ -219,18 +207,29 @@ export async function GET(request: NextRequest) {
     const cancelledResult = await pool.request()
       .input('date', sql.VarChar(10), date)
       .query(`
-        SELECT TOP 100 j.id, j.vehicle_number, j.company, j.job_scope, j.remarks,
+        SELECT TOP 100 j.id, j.vehicle_number, j.company, j.job_scope, j.remarks, j.job_pic,
                CONVERT(varchar(10), j.job_date, 23) AS job_date, j.time_slot, j.updated_at,
                ca.user_name AS cancelled_by, ca.created_at AS cancelled_at,
+               cu.full_name AS cancelled_by_name,
                cr.reason AS cancelled_reason
         FROM fc_detailing_jobs j
         OUTER APPLY (
-          SELECT TOP 1 a.user_name, a.created_at
+          SELECT TOP 1 a.user_name, a.user_email, a.user_id, a.created_at
           FROM fc_audit_log a
           WHERE a.record_table = 'fc_detailing_jobs' AND a.record_id = j.id
             AND a.field_name = 'status' AND a.new_value = 'CANCELLED'
           ORDER BY a.created_at DESC
         ) ca
+        -- Read-time name: the audit row stores the actor's id / email (and a
+        -- name snapshot); show the user's current display name.
+        OUTER APPLY (
+          SELECT TOP 1 u.full_name
+          FROM users u
+          WHERE u.id = TRY_CONVERT(int, CONVERT(nvarchar(64), ca.user_id))
+             OR u.email = ca.user_email
+             OR u.email = ca.user_name
+          ORDER BY CASE WHEN u.id = TRY_CONVERT(int, CONVERT(nvarchar(64), ca.user_id)) THEN 0 ELSE 1 END
+        ) cu
         OUTER APPLY (
           SELECT TOP 1 x.reason
           FROM fc_detailing_job_actions x
@@ -251,6 +250,10 @@ export async function GET(request: NextRequest) {
       jobDate: r.job_date,
       timeSlot: r.time_slot ?? null,
       cancelledBy: r.cancelled_by ?? null,
+      // Additive: current display name of the canceller (falls back to the
+      // stored snapshot when no user row matches).
+      cancelledByName: r.cancelled_by_name ?? r.cancelled_by ?? null,
+      jobPic: r.job_pic ?? null,
       cancelledAt: r.cancelled_at ?? r.updated_at ?? null,
       cancelledReason: r.cancelled_reason ?? null,
     }));
@@ -260,12 +263,40 @@ export async function GET(request: NextRequest) {
       .input('date', sql.VarChar(10), date)
       .query(`
         SELECT
-          COUNT(*) AS total,
+          SUM(CASE WHEN status IS NULL OR status <> 'CANCELLED' THEN 1 ELSE 0 END) AS total,
           COUNT(DISTINCT job_pic) AS picCount,
-          SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
+          SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed,
+          SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled
         FROM fc_detailing_jobs WHERE job_date = @date
       `);
-    const summary = summaryResult.recordset[0] || { total: 0, picCount: 0, completed: 0 };
+    // Day total follows the shared counting rule (boardCounts): a cancelled
+    // job left the board, so it is not a job of the day — same number the
+    // calendar shows for this date. `cancelled` rides alongside.
+    const summaryRow = summaryResult.recordset[0] ?? {};
+    const summary = {
+      total: Number(summaryRow.total ?? 0),
+      picCount: Number(summaryRow.picCount ?? 0),
+      completed: Number(summaryRow.completed ?? 0),
+      cancelled: Number(summaryRow.cancelled ?? 0),
+    };
+
+    // Booked per lane — unfiltered by PIC/search, every non-cancelled job
+    // dated today. The same rule the create guard uses before it diverts a
+    // job to the Wait List, so the capacity readouts match it.
+    const bookedResult = await pool.request()
+      .input('date', sql.VarChar(10), date)
+      .query(`
+        SELECT time_slot, status, COUNT(*) AS cnt
+        FROM fc_detailing_jobs WHERE job_date = @date
+        GROUP BY time_slot, status
+      `);
+    const slotBooked = bookedBySlot(
+      (bookedResult.recordset ?? []).map((r: Record<string, unknown>) => ({
+        timeSlot: r.time_slot as string | null,
+        status: r.status as string | null,
+        count: Number(r.cnt ?? 0),
+      })),
+    );
 
     // Get PIC list for filter
     const picResult = await pool.request()
@@ -275,7 +306,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: { date, slots, summary, pics, returned, ghosts, cancelled },
+      data: { date, slots, summary, slotBooked, pics, returned, ghosts, cancelled },
     });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
@@ -283,6 +314,9 @@ export async function GET(request: NextRequest) {
 }
 
 // PATCH — update any field on a detailing job
+/** Edits that can change whether a job is an Early Job (Job Time <= 09:15, R1, R6). */
+const EARLY_JOB_FIELDS = ['jobTime', 'jobDate', 'timeSlot', 'status'] as const;
+
 const EDITABLE_FIELDS: Record<string, string> = {
   jobType: 'job_type', pitstopOrderId: 'pitstop_order_id', jobPic: 'job_pic',
   username: 'username', contactNumber: 'contact_number', vehicleNumber: 'vehicle_number',
@@ -367,6 +401,8 @@ function mapJobRow(
     vehicleNumber: r.vehicle_number, vehicleModel: r.vehicle_model,
     replacementVehicle: r.replacement_vehicle, replacementVehicleModel: r.replacement_vehicle_model,
     replacementDecision: r.replacement_decision ?? null,
+    // CCE-set section run order; absent until the lane_rank column exists.
+    laneRank: typeof r.lane_rank === 'number' ? r.lane_rank : null,
     backToBack: r.back_to_back, company: r.company, address: r.address,
     jobTime: r.job_time, jobScope: r.job_scope, sendToWorkshop: r.send_to_workshop,
     // The pair's `ccr` is a name snapshot taken at dispatch; `ccrEmail` is the
@@ -378,7 +414,13 @@ function mapJobRow(
     pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
     vehReplRemarks: r.veh_repl_remarks ?? null,
     actionTaken: r.action_taken ?? null,
-    photoUrls: parsePhotoUrls(r.photo_urls),
+    // Union photo_urls + visit + checklist (incl. replacement) so older rows
+    // that only tagged replacement in checklist_photos still show on the grid.
+    photoUrls: unionDetailingAttachmentUrls({
+      photoUrls: parsePhotoUrls(r.photo_urls),
+      checklistPhotos: parseChecklistPhotos(r.checklist_photos),
+      visitPhotoLists: pairs.map((p) => p.photos),
+    }),
     checklistPhotos: parseChecklistPhotos(r.checklist_photos),
     attendedBy: r.attended_by ?? null,
     // Latest odometer reading keyed in on the mobile Start sheet.
@@ -423,6 +465,11 @@ interface WorkshopScopePairJson {
    *  edits; written by /api/mobile/assignments/[id]/start. */
   startedAt?: string;
   startedBy?: string;
+  /** Mobile Depart stamp (Early Job) — preserved through planner edits;
+   *  written by /api/mobile/assignments/[id]/depart. */
+  departedAt?: string;
+  departedBy?: string;
+  departReportedAt?: string;
   /** Dispatch + collection + completion stamps for the visit (ISO) —
    *  preserved through planner edits. */
   dispatchedAt?: string;
@@ -510,6 +557,9 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     };
     const startedAt = isoOrEmpty(rec.startedAt);
     const startedBy = String(rec.startedBy ?? '').trim().slice(0, 100);
+    const departedAt = isoOrEmpty(rec.departedAt);
+    const departedBy = String(rec.departedBy ?? '').trim().slice(0, 100);
+    const departReportedAt = isoOrEmpty(rec.departReportedAt);
     const dispatchedAt = isoOrEmpty(rec.dispatchedAt);
     const collectedAt = isoOrEmpty(rec.collectedAt);
     const collectedBy = String(rec.collectedBy ?? '').trim().slice(0, 100);
@@ -555,6 +605,9 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         ...(failures.length ? { failures } : {}),
         ...(startedAt ? { startedAt } : {}),
         ...(startedBy ? { startedBy } : {}),
+        ...(departedAt ? { departedAt } : {}),
+        ...(departedBy ? { departedBy } : {}),
+        ...(departReportedAt ? { departReportedAt } : {}),
         ...(dispatchedAt ? { dispatchedAt } : {}),
         ...(collectedAt ? { collectedAt } : {}),
         ...(collectedBy ? { collectedBy } : {}),
@@ -699,8 +752,8 @@ export async function PATCH(request: NextRequest) {
     // major job claim once the write lands (spec 2026-09-29).
     let addedFailures: ReturnType<typeof newFailureEntries> = [];
     if ('workshopScopes' in fields) {
-      const pairs = parseWorkshopScopes(fields.workshopScopes);
-      if (pairs === null) {
+      const parsedPairs = parseWorkshopScopes(fields.workshopScopes);
+      if (parsedPairs === null) {
         return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
       }
       // A job whose replacement decision is YES holds every CCR handoff until
@@ -713,6 +766,11 @@ export async function PATCH(request: NextRequest) {
           FROM fc_detailing_jobs WHERE id = @gid
         `);
       const gateRow = gateRes.recordset[0];
+      // The Depart stamp is server-owned: keep what is stored, ignore the client's.
+      const pairs = keepServerDepartStamps(
+        parsedPairs,
+        parseWorkshopScopes(gateRow?.workshop_scopes ?? null) ?? [],
+      );
       addedFailures = newFailureEntries(
         normalizeWorkshopScopes(gateRow?.workshop_scopes ?? null),
         normalizeWorkshopScopes(JSON.stringify(pairs)),
@@ -782,13 +840,26 @@ export async function PATCH(request: NextRequest) {
     req.input('id', sql.VarChar(100), id);
 
     const setClauses: string[] = [];
+    const paramOf: Record<string, string> = {};
     let pi = 0;
     for (const [key, value] of Object.entries(fields)) {
       const col = EDITABLE_FIELDS[key];
       if (!col) continue;
       const p = `p${pi++}`;
+      paramOf[key] = p;
       setClauses.push(`${col} = @${p}`);
       req.input(p, sql.NVarChar, value == null ? null : String(value));
+    }
+    // A job moved to another date/slot lands at the END of its new slot's run
+    // order instead of colliding with whoever already holds its old number.
+    if (paramOf.jobDate || paramOf.timeSlot) {
+      setClauses.push(slotOrderOnMoveClause(paramOf.jobDate, paramOf.timeSlot));
+    }
+    // A job entering or leaving a section (Wait List, a rental lane, Ready to
+    // return, …) drops its section run order — it lands at the bottom of the
+    // new section's unranked block. Skipped while the column can't exist.
+    if ((paramOf.timeSlot || paramOf.status) && (await ensureLaneRankColumn())) {
+      setClauses.push(laneRankOnMoveClause(paramOf.timeSlot, paramOf.status));
     }
 
     // Replacement decision: 'NONE' = no replacement needed; 'NEEDED' = replacement
@@ -870,6 +941,11 @@ export async function PATCH(request: NextRequest) {
         console.error('[detailing PATCH] breakdown-case completion cascade failed:', caseErr);
       }
     }
+
+    // Cancelling the planner job never touches the breakdown case or its
+    // dispatches (business rule 2026-10-12): the CCR may still be driving the
+    // car to the location. The case closes on its own (field recovery report,
+    // or "Resolve case" on the Recoveries page).
 
     // Reassignment reconciliation: CCRs whose pairs left this job lose their
     // open dispatch, unless pick-up-by / attended-by still names them (they
@@ -1005,6 +1081,10 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    if (EARLY_JOB_FIELDS.some((k) => k in fields)) {
+      await autoTagAfterSave(id, { userId: user.userId, email: user.email });
+    }
+
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
@@ -1037,29 +1117,8 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Job not found or already cancelled' }, { status: 404 });
     }
 
-    // Cancel the replicated breakdown case + its open dispatches too, or the
-    // job lingers in the mobile Recoveries "Active" pool (same cascade the
-    // mobile lead-action CANCEL performs in the other direction).
-    try {
-      await pool.request()
-        .input('jid', sql.VarChar(100), id)
-        .query(`
-          UPDATE breakdown_cases
-          SET status = 'CANCELLED', recovery_status = 'CANCELLED'
-          WHERE source_detailing_job_id = @jid
-            AND status NOT IN ('RESOLVED', 'CANCELLED');
-
-          UPDATE md
-          SET md.status = 'CANCELLED', md.cancelled_at = GETDATE(), md.updated_at = GETDATE()
-          FROM fc_mobile_dispatches md
-          JOIN breakdown_cases bc ON bc.id = md.case_id
-          WHERE md.case_type = 'BREAKDOWN'
-            AND bc.source_detailing_job_id = @jid
-            AND md.status IN ('DISPATCHED', 'ACK');
-        `);
-    } catch (caseErr) {
-      console.error('[detailing DELETE] breakdown-case cancel cascade failed:', caseErr);
-    }
+    // Only the planner job is cancelled — a linked breakdown case and its
+    // open recovery dispatches stay as they are (independent, see PATCH).
 
     logPatchAudit(
       user,
@@ -1069,6 +1128,9 @@ export async function DELETE(request: NextRequest) {
       { status: 'CANCELLED' },
       EDITABLE_FIELDS,
     ).catch((e) => console.error('[detailing DELETE] audit failed:', e));
+
+    // A cancelled job earns no $25 (R6) — drop the tag.
+    await autoTagAfterSave(id, { userId: user.userId, email: user.email });
 
     return NextResponse.json({ success: true });
   } catch (err) {
@@ -1130,10 +1192,12 @@ export async function POST(request: NextRequest) {
     // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
     // single-value columns — same contract as PATCH.
     if ('workshopScopes' in fields) {
-      const pairs = parseWorkshopScopes(fields.workshopScopes);
-      if (pairs === null) {
+      const parsedPairs = parseWorkshopScopes(fields.workshopScopes);
+      if (parsedPairs === null) {
         return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
       }
+      // A new job has no Depart yet — only the Depart endpoint writes the stamp.
+      const pairs = keepServerDepartStamps(parsedPairs, []);
       fields.workshopScopes = pairs.length ? JSON.stringify(pairs) : '';
       if (!('sendToWorkshop' in fields) || !fields.sendToWorkshop) {
         fields.sendToWorkshop = pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ');
@@ -1288,6 +1352,9 @@ export async function POST(request: NextRequest) {
     } catch (histErr) {
       console.error('[detailing POST] job-created history row failed:', histErr);
     }
+
+    // Early Job $25: Job Time up to 09:15 tags the job (best-effort).
+    await autoTagAfterSave(id, { userId: user.userId, email: user.email });
 
     // Breakdown lane: the board renders breakdowns from breakdown_cases (the
     // red panel + Recoveries page), not from the detailing lane — replicate

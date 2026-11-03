@@ -66,3 +66,15 @@ export function resolveName(
   const snapshot = stored == null ? undefined : String(stored);
   return fresh ?? snapshot;
 }
+
+/**
+ * Current display name for an actor stamped as an email and/or a name
+ * (audit rows, job actions, moves). The email wins as the lookup key; a
+ * stored value that is itself an email is looked up too. Falls back to the
+ * stored value, then null.
+ */
+export function actorDisplayName(names: NameByEmail, email: unknown, stored: unknown): string | null {
+  const key = String(email ?? '').trim() || String(stored ?? '').trim();
+  const fallback = stored == null || String(stored).trim() === '' ? (email || null) : stored;
+  return resolveName(names, key, fallback) ?? null;
+}

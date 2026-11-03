@@ -72,7 +72,7 @@ export const MANAGER_EXCEPTION_REPORTS: ReportDef[] = [
   {
     key: 'total-failed-jobs',
     group: 'manager',
-    label: 'Total Failed Jobs',
+    label: 'Failed Jobs with Reasons',
     description: 'Every failed job with each recorded failure and its reason.',
     viz: {
       kpis: [
@@ -229,7 +229,7 @@ export const MANAGER_EXCEPTION_REPORTS: ReportDef[] = [
   {
     key: 'total-outstanding-jobs',
     group: 'manager',
-    label: 'Total Outstanding Jobs',
+    label: 'Outstanding Jobs with Days Open',
     description: 'Every job still open, with how long it has been waiting.',
     viz: {
       kpis: [{ label: 'Outstanding Jobs', sheet: 'Outstanding', agg: 'count', format: 'int' }],

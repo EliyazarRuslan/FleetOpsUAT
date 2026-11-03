@@ -13,11 +13,12 @@ import { useBreakdownCard } from './useBreakdownCard';
 import { useBreakdownReport } from './useBreakdownReport';
 import { useFormRules } from '@/lib/mobile/useFormRules';
 import { isFormLocked } from './formLock';
-import { FormTopNotices, SubmitErrorNotice, SubmitFooter } from './_components/FormChrome';
-import BreakdownSection from '@/components/mobile/breakdown/BreakdownSection';
+import { BreakdownActionBar, BreakdownHeader, BreakdownSection, FormTopNotices } from './_components/FormChrome';
+import { breakdownRequiredHint, deriveBreakdownSections } from './_lib/breakdownSections';
+import BreakdownFields from '@/components/mobile/breakdown/BreakdownSection';
 import WorkshopSection from '@/components/mobile/breakdown/WorkshopSection';
 import ServiceInfoSection from '@/components/mobile/breakdown/ServiceInfoSection';
-import OvertimeSection from '@/components/mobile/breakdown/OvertimeSection';
+import OvertimeFields, { type OvertimeField } from '@/components/mobile/OvertimeFields';
 import {
   INITIAL_BREAKDOWN_STATE,
   sanitizePrefill,
@@ -46,6 +47,13 @@ import {
  * here — we prefill from the assignment card and leave fields editable, except
  * the customer identity (Caller Name / Caller Phone) which is read-only.
  */
+
+/** Overtime field key → the BreakdownFormState key it writes. */
+const OVERTIME_KEYS: Record<OvertimeField, keyof BreakdownFormState> = {
+  start: 'overtimeStart',
+  end: 'overtimeEnd',
+  reason: 'overtimeReason',
+};
 
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function BreakdownFormPage() {
@@ -130,6 +138,7 @@ export default function BreakdownFormPage() {
   const mutation = useBreakdownReport({
     assignmentId: id,
     clientReportId,
+    jobRef: breakdownCard?.jobRef ?? null,
     state,
     photos,
     onLocked: () => setServerLocked(true),
@@ -165,11 +174,12 @@ export default function BreakdownFormPage() {
   if (!loadingAssignment && !checkedIn && !locked) {
     return (
       <div className="flex flex-1 flex-col bg-[var(--color-cream)]">
-        <MobileHeader
-          title="Report Breakdown"
-          subtitle={vehicleNumber}
-          leading={backButton}
-        />
+        <MobileHeader title="Report Breakdown" leading={backButton} />
+        {breakdownCard && (
+          <div className="px-4 pt-4">
+            <BreakdownHeader state={state} card={breakdownCard} checkedIn={false} locked={false} />
+          </div>
+        )}
         <MobileCheckInGate
           jobId={id}
           jobLabel={vehicleNumber}
@@ -180,57 +190,69 @@ export default function BreakdownFormPage() {
   }
 
   const showSpinner = loadingAssignment && !prefilled;
+  const sectionInput = { state, errors, rules: formRules, locked, photosPicked: photos.length };
+  const sections = deriveBreakdownSections(sectionInput);
 
   return (
     <div className="flex flex-1 flex-col bg-[var(--color-cream)]">
       <MobileHeader
         title="Report Breakdown"
-        subtitle={vehicleNumber}
         leading={backButton}
       />
 
-      {/* Body */}
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 pb-28">
+      {/* Body — the immediate task first; workshop / service / overtime on demand. */}
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 pb-28">
+        <BreakdownHeader state={state} card={breakdownCard} checkedIn={checkedIn} locked={locked} />
         <FormTopNotices showSpinner={showSpinner} locked={locked} />
 
-        <section className="card flex flex-col gap-3 p-4">
-          <h2 className="label-section text-neutral-600">Breakdown / Accident</h2>
-          <BreakdownSection state={state} errors={errors} rules={formRules} onChange={handleChange} disabled={inputsDisabled} />
-        </section>
+        <BreakdownSection id="incident" view={sections.incident}>
+          <div className="flex flex-col gap-3">
+            <BreakdownFields state={state} errors={errors} rules={formRules} onChange={handleChange} disabled={inputsDisabled} />
+          </div>
+        </BreakdownSection>
 
-        <section className="card flex flex-col gap-3 p-4">
-          <h2 className="label-section text-neutral-600">Workshop Information</h2>
-          <WorkshopSection state={state} errors={errors} rules={formRules} onChange={handleChange} disabled={inputsDisabled} />
-        </section>
+        <BreakdownSection id="workshop" view={sections.workshop}>
+          <div className="flex flex-col gap-3">
+            <WorkshopSection state={state} errors={errors} rules={formRules} onChange={handleChange} disabled={inputsDisabled} />
+          </div>
+        </BreakdownSection>
 
-        <section className="card flex flex-col gap-3 p-4">
-          <h2 className="label-section text-neutral-600">Service Info</h2>
-          <ServiceInfoSection state={state} onChange={handleChange} disabled={inputsDisabled} />
-        </section>
+        <BreakdownSection id="service" view={sections.service}>
+          <div className="flex flex-col gap-3">
+            <ServiceInfoSection state={state} onChange={handleChange} disabled={inputsDisabled} />
+          </div>
+        </BreakdownSection>
 
-        <OvertimeSection
-          state={state}
-          errors={errors}
-          onChange={handleChange}
-          disabled={inputsDisabled}
-        />
+        <BreakdownSection id="overtime" view={sections.overtime}>
+          <OvertimeFields
+            start={state.overtimeStart}
+            end={state.overtimeEnd}
+            reason={state.overtimeReason}
+            onChange={(field, value) => handleChange(OVERTIME_KEYS[field], value)}
+            disabled={inputsDisabled}
+            error={errors.overtimeStart}
+          />
+        </BreakdownSection>
 
         {!locked && (
-          <section className="card flex flex-col gap-3 p-4">
+          <BreakdownSection id="photos" view={sections.photos}>
             <MobilePhotoPicker
               label="Photos"
               value={photos}
               onChange={setPhotos}
               disabled={submitting}
             />
-          </section>
+          </BreakdownSection>
         )}
-
-        <SubmitErrorNotice message={submitError} />
       </div>
 
-      {/* Sticky submit footer */}
-      <SubmitFooter locked={locked} submitting={submitting} onSubmit={handleSubmit} />
+      <BreakdownActionBar
+        locked={locked}
+        submitting={submitting}
+        submitError={submitError}
+        requiredHint={breakdownRequiredHint(sectionInput)}
+        onSubmit={handleSubmit}
+      />
     </div>
   );
 }

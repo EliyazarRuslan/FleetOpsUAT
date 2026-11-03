@@ -1,26 +1,33 @@
+import ModeBanner from '@/components/mobile/kit/ModeBanner';
+import { VISIT_STATUS } from '@/lib/mobile/statusLanguage';
+
 interface FormNoticesProps {
   /** Prefill could not load the assignment — the form is still fillable. */
   prefillError: string;
   /** Scope-only submit — this CCR is done, job stays open for others. */
   scopeSubmitted: boolean;
+  /** `?review=1` — read-only, nothing starts. */
+  reviewMode: boolean;
 }
 
 /** Banners above the form sections. */
-export default function FormNotices({ prefillError, scopeSubmitted }: FormNoticesProps) {
+export default function FormNotices({ prefillError, scopeSubmitted, reviewMode }: FormNoticesProps) {
   return (
     <>
+      {reviewMode && (
+        <ModeBanner title="Review only">
+          Nothing starts and nothing can be changed here. Tap the contact number to call the customer.
+        </ModeBanner>
+      )}
       {prefillError && (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-mobile-support text-amber-800">
           {prefillError}
         </div>
       )}
       {scopeSubmitted && (
-        <div
-          role="status"
-          className="chip-success mb-4 rounded-lg px-4 py-3 text-sm font-medium"
-        >
-          Your job scope is completed. The job stays open for the other assigned CCRs.
-        </div>
+        <ModeBanner tone="success" title={VISIT_STATUS['visit-done'].label}>
+          Your report was submitted. The job stays open for the other assigned CCRs.
+        </ModeBanner>
       )}
     </>
   );

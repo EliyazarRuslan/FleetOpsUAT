@@ -6,22 +6,26 @@ import { useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
-import SectionHeader from '@/components/mobile/SectionHeader';
+import StickyActionBar from '@/components/mobile/kit/StickyActionBar';
 import {
   rejectedPhotoMessage,
   uploadOrQueuePhotosDetailed,
+  type PhotoUploadResult,
   type PickedPhoto,
   type RejectedPhoto,
 } from '@/lib/mobile/photoUpload';
+import { showReceipt } from '@/lib/mobile/receiptStore';
+import { claimReceipt } from './_lib/claimReceipt';
+import { CategoryGrid, ClaimReview, ClaimStep } from './_components/ClaimFormParts';
+import { reviewAmount } from './_lib/reviewAmount';
 import { setFlash } from '@/lib/mobile/flash';
-import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { clearStableClientId, CLAIM_CLIENT_ID_TTL_MS } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
-import { cn } from '@/lib/utils';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import type { CustomerClaimDto } from '@/lib/mobile/types';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -51,6 +55,7 @@ const CATEGORY_OPTIONS: { value: ClaimCategory; label: string }[] = [
 export default function NewClaimPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { online } = useOfflineQueue();
 
   // Stable client claim id for idempotent retry — persisted under the
   // `claim:new` scope so a remount (e.g. Android killing the tab after a
@@ -108,10 +113,11 @@ export default function NewClaimPage() {
       // only read here for a diagnostic log, never re-held in this form.
       let photoUrls: string[] = [];
       let rejectedPhotos: RejectedPhoto[] = [];
+      let tally: PhotoUploadResult | null = null;
       if (photos.length > 0 && token) {
-        const result = await uploadOrQueuePhotosDetailed(photos, token, { clientClaimId });
-        photoUrls = result.urls;
-        rejectedPhotos = result.rejected;
+        tally = await uploadOrQueuePhotosDetailed(photos, token, { clientClaimId });
+        photoUrls = tally.urls;
+        rejectedPhotos = tally.rejected;
       }
 
       const claimPayload = {
@@ -147,6 +153,18 @@ export default function NewClaimPage() {
         setFlash(rejectedPhotoMessage(rejectedPhotos), 'warning');
       }
 
+      showReceipt(
+        claimReceipt({
+          clientClaimId,
+          categoryLabel: CATEGORY_OPTIONS.find((o) => o.value === category)?.label ?? 'Customer',
+          amountSgd: result.amountValue,
+          queued: outcome.status === 'queued',
+          tally,
+          picked: photos.length,
+          submittedAt: Date.now(),
+        }),
+      );
+
       if (outcome.status === 'queued') {
         setOfflineFlash(true);
         setTimeout(() => {
@@ -167,122 +185,101 @@ export default function NewClaimPage() {
     }
   }
 
-  // ── Back button ───────────────────────────────────────────────────────────
-
-  const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
-
   // ── Render ──────────────────────────────────────────────────────────────
+
+  const categoryLabel = CATEGORY_OPTIONS.find((o) => o.value === category)?.label ?? null;
+  const pickCategory = (value: ClaimCategory) => {
+    setCategory(value);
+    if (fieldErrors.category) setFieldErrors((prev) => ({ ...prev, category: undefined }));
+  };
 
   return (
     <div className="flex flex-1 flex-col">
-      <MobileHeader title="New Claim" leading={backButton} />
+      <MobileHeader title="New claim" leading={<MobileBackButton onClick={() => router.back()} label="Go back" />} />
 
-      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto pb-32" noValidate>
-        <div className="mx-auto max-w-lg px-4 py-5">
-          {/* ── Category ─────────────────────────────────────────────── */}
-          <SectionHeader title="Category" />
-          <fieldset>
-            <legend className="sr-only">Claim category</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {CATEGORY_OPTIONS.map((opt) => {
-                const active = category === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      setCategory(opt.value);
-                      if (fieldErrors.category) {
-                        setFieldErrors((prev) => ({ ...prev, category: undefined }));
-                      }
-                    }}
-                    className={cn(
-                      'flex min-h-[56px] items-center justify-center rounded-lg border px-4 text-sm font-semibold transition-colors',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
-                      active
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
-                        : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]',
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-            {fieldErrors.category && (
-              <p className="mt-2 text-xs text-red-600">{fieldErrors.category}</p>
-            )}
-          </fieldset>
+      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto" noValidate>
+        <div className="mx-auto flex max-w-lg flex-col gap-3 px-4 py-4">
+          <ClaimStep id="claim-category" step={1} title="What is it for?">
+            <CategoryGrid options={CATEGORY_OPTIONS} value={category} error={fieldErrors.category} onPick={pickCategory} />
+          </ClaimStep>
 
-          {/* ── Amount ───────────────────────────────────────────────── */}
-          <SectionHeader title="Amount" />
-          <Input
-            label="Amount (SGD)"
-            inputSize="lg"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={amount}
-            onChange={(e) => {
-              setAmount(e.target.value);
-              if (fieldErrors.amount) {
-                setFieldErrors((prev) => ({ ...prev, amount: undefined }));
-              }
-            }}
-            placeholder="e.g. 12.50"
-            error={fieldErrors.amount}
-            required
-          />
+          <ClaimStep id="claim-amount" step={2} title="Amount" hint="Exactly as shown on the receipt.">
+            <Input
+              label="Amount (SGD)"
+              inputSize="lg"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                if (fieldErrors.amount) {
+                  setFieldErrors((prev) => ({ ...prev, amount: undefined }));
+                }
+              }}
+              placeholder="e.g. 12.50"
+              error={fieldErrors.amount}
+              required
+            />
+          </ClaimStep>
 
-          {/* ── Details ──────────────────────────────────────────────── */}
-          <SectionHeader title="Details" />
-          <Textarea
-            label="Description"
-            rows={4}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Optional — what is this claim for?"
-          />
+          <ClaimStep
+            id="claim-receipt"
+            step={3}
+            title="Receipt photo"
+            hint="Photograph the whole receipt so the amount and date can be read."
+          >
+            <MobilePhotoPicker label="Receipt photos" value={photos} onChange={setPhotos} disabled={submitting} />
+          </ClaimStep>
 
-          {/* ── Photos ───────────────────────────────────────────────── */}
-          <SectionHeader title="Photos" />
-          <MobilePhotoPicker
-            label="Claim Photos"
-            value={photos}
-            onChange={setPhotos}
-            disabled={submitting}
-          />
+          <ClaimStep id="claim-details" step={4} title="Details (optional)">
+            <Textarea
+              label="Description"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What is this claim for?"
+            />
+          </ClaimStep>
 
-          {/* Spacer so content isn't hidden under sticky footer */}
-          <div className="h-4" />
+          <ClaimReview category={categoryLabel} amount={reviewAmount(amount)} photos={photos.length} />
         </div>
-      </form>
 
-      {/* ── Sticky submit footer ──────────────────────────────────────── */}
-      <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
-        {submitError && (
-          <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {submitError}
-          </p>
-        )}
-        {offlineFlash && (
-          <p role="status" className="mb-2 text-center text-sm font-medium text-amber-700">
-            Saved offline — will sync when back online.
-          </p>
-        )}
-        <Button
-          type="submit"
-          size="lg"
-          loading={submitting}
-          disabled={submitting}
-          className="w-full font-semibold"
-          onClick={handleSubmit}
-        >
-          {submitting ? 'Submitting…' : 'Submit Claim'}
-        </Button>
-      </div>
+        <StickyActionBar
+          status={<ClaimFooterStatus error={submitError} offlineFlash={offlineFlash} />}
+          primary={{
+            label: submitting ? 'Submitting…' : 'Submit claim',
+            onClick: handleSubmit,
+            loading: submitting,
+            disabled: submitting,
+            effect: online ? CLAIM_EFFECT.online : CLAIM_EFFECT.offline,
+          }}
+        />
+      </form>
     </div>
   );
+}
+
+const CLAIM_EFFECT = {
+  online: 'Sends the claim to the office. It is not approved until the office approves it.',
+  offline: 'You are offline — the claim is saved on this phone and sends when you reconnect.',
+} as const;
+
+function ClaimFooterStatus({ error, offlineFlash }: { error: string; offlineFlash: boolean }) {
+  if (error) {
+    return (
+      <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--color-danger)]">
+        {error}
+      </p>
+    );
+  }
+  if (offlineFlash) {
+    return (
+      <p role="status" className="font-medium text-[var(--color-warning)]">
+        Saved on this phone — waiting to send.
+      </p>
+    );
+  }
+  return null;
 }

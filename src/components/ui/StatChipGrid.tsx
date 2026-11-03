@@ -1,5 +1,8 @@
 'use client';
 
+import StatStrip from './stat/StatStrip';
+import type { StatTone } from './stat/statValue';
+
 export type ChipTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'violet' | 'muted';
 
 export interface StatChip {
@@ -11,64 +14,31 @@ export interface StatChip {
   active?: boolean;
 }
 
-// Value color routed through the §9 status tokens — never raw palette classes.
-const TONE_VALUE_CLASS: Record<ChipTone, string> = {
-  neutral: 'text-ink',
-  success: 'text-[var(--status-success-fg)]',
-  warning: 'text-[var(--status-warning-fg)]',
-  danger: 'text-[var(--status-danger-fg)]',
-  info: 'text-[var(--status-info-fg)]',
-  violet: 'text-[var(--status-violet-fg)]',
-  muted: 'text-neutral-500',
+const CHIP_TONE: Record<ChipTone, StatTone> = {
+  neutral: 'neutral',
+  success: 'success',
+  warning: 'warning',
+  danger: 'danger',
+  info: 'neutral',
+  violet: 'neutral',
+  muted: 'neutral',
 };
 
-/** StatCard visual language: eyebrow caption + tabular value, left-aligned. */
-function StatChipCard({ chip, loading }: { chip: StatChip; loading: boolean }) {
-  const body = (
-    <dl className="contents">
-      <dt className="signature-label crm-caption truncate" title={chip.label}>
-        {chip.label}
-      </dt>
-      <dd
-        className={`signature-value mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums ${
-          loading ? 'text-neutral-300' : TONE_VALUE_CLASS[chip.tone]
-        }`}
-      >
-        {loading ? '—' : chip.value.toLocaleString()}
-      </dd>
-    </dl>
-  );
-  if (!chip.onClick || loading) {
-    return (
-      <div data-tone={chip.tone} className="card signature-stat min-w-0 p-4 text-left">
-        {body}
-      </div>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={chip.onClick}
-      data-tone={chip.tone}
-      aria-pressed={chip.active ?? false}
-      title={chip.active ? 'Click to clear this filter' : `Filter by ${chip.label}`}
-      className={`card signature-stat interactive min-w-0 p-4 text-left ${chip.active ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
-    >
-      {body}
-    </button>
-  );
-}
-
 /**
- * KPI chip strip shared by the register-style modules (accidents, availability).
- * Chips with an `onClick` act as section filters; the active one is ringed.
+ * KPI chip strip for the register-style modules (accidents, availability).
+ * Thin adapter over StatStrip: chips with `onClick` act as filters.
  */
 export default function StatChipGrid({ chips, loading }: { chips: StatChip[]; loading: boolean }) {
   return (
-    <div className="signature-stats grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-      {chips.map((chip) => (
-        <StatChipCard key={chip.label} chip={chip} loading={loading} />
-      ))}
-    </div>
+    <StatStrip
+      loading={loading}
+      items={chips.map((chip) => ({
+        label: chip.label,
+        value: chip.value,
+        tone: CHIP_TONE[chip.tone],
+        onClick: loading ? undefined : chip.onClick,
+        selected: chip.active,
+      }))}
+    />
   );
 }

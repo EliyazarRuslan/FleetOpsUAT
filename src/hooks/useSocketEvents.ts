@@ -140,6 +140,8 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['detailing'] });
       queryClient.invalidateQueries({ queryKey: ['detailing-job'] });
       queryClient.invalidateQueries({ queryKey: ['job-journey'] });
+      // Command Center → Early jobs (tag, Depart, Traffic's changes).
+      queryClient.invalidateQueries({ queryKey: ['early-jobs'] });
     });
 
     s.on('workshop:updated', () => {

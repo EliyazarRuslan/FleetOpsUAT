@@ -1,4 +1,5 @@
 import { getPool, sql } from '@/lib/db';
+import { laneRankMoveSet } from '@/server/detailing/laneOrder';
 import { db } from '@/server/db';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
 
@@ -95,7 +96,7 @@ async function completeOpenRentalDetailingJobById(detailingJobId: string): Promi
     .input('id', sql.NVarChar(100), detailingJobId)
     .query(`
       UPDATE fc_detailing_jobs
-      SET status = 'COMPLETED', updated_at = GETDATE()
+      SET status = 'COMPLETED'${await laneRankMoveSet({ status: "'COMPLETED'" })}, updated_at = GETDATE()
       WHERE id = @id AND (status IS NULL OR status <> 'COMPLETED')
     `);
 

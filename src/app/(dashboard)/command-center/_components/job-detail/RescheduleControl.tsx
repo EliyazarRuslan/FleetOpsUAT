@@ -1,7 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import Select from '@/components/ui/Select';
 import { SLOT_META } from '../../_lib/constants';
+
+/** Lanes a job can move to. The merged "Open / Close Rental" lane duplicates
+ *  Open Rental + Close Rental, so it is offered only to a job already in it;
+ *  a legacy or blank lane keeps its own option so the control never misreports. */
+function rescheduleSlotOptions(current: string) {
+  const lanes = SLOT_META.filter((m) => m.key !== 'RETURNS' || current === 'RETURNS')
+    .map((m) => ({ value: m.key, label: m.label }));
+  return SLOT_META.some((m) => m.key === current) ? lanes : [{ value: current, label: current || 'Unassigned' }, ...lanes];
+}
 
 interface RescheduleControlProps {
   jobId: string;
@@ -38,25 +48,19 @@ export default function RescheduleControl({ jobId, vehicleNumber, date, slotKey,
         className="h-6 border-none bg-transparent text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 rounded w-28"
         title="Pick a date, then press Reschedule"
       />
-      <select
+      <Select
         aria-label="Move to another time slot"
+        selectSize="compact"
         value={draftSlot}
         onChange={(e) => setDraftSlot(e.target.value)}
-        className="h-6 border-none bg-transparent text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 rounded"
-        title="Pick a slot, then press Reschedule"
-      >
-        {/* A lane outside SLOT_META (legacy or blank time_slot) still
-            needs an option, else the select misreports where the job is. */}
-        {!SLOT_META.some((m) => m.key === draftSlot) && (
-          <option value={draftSlot}>{draftSlot || 'Unassigned'}</option>
-        )}
-        {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-      </select>
+        options={rescheduleSlotOptions(slotKey)}
+        className="min-w-36"
+      />
       <button
         type="button"
         onClick={applyReschedule}
         disabled={!rescheduleDirty}
-        className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-inverse px-2 text-3xs font-extrabold uppercase tracking-label text-on-inverse hover:bg-inverse-hover disabled:cursor-not-allowed disabled:opacity-40"
+        className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-inverse px-2 text-xs font-semibold text-on-inverse hover:bg-inverse-hover disabled:cursor-not-allowed disabled:opacity-40"
         title={rescheduleDirty ? 'Move this job to the picked date and slot' : 'Pick a different date or slot first'}
         aria-label={`Reschedule job ${vehicleNumber || ''} to the picked date and slot`}
       >

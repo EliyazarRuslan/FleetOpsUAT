@@ -1,376 +1,47 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import EmptyState from '@/components/ui/EmptyState';
-import Spinner from '@/components/ui/spinner';
-import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
-import Dialog from '@/components/ui/Dialog';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import SaveBar from '@/components/ui/SaveBar';
-import SearchInput from '@/components/ui/SearchInput';
-import TablePager from '@/components/ui/TablePager';
-import { toISODate } from '@/lib/dateField';
-import { useDebounced } from '@/hooks/useDebounced';
+import Pagination from '@/components/ui/Pagination';
+import QueryState from '@/components/ui/QueryState';
+import SearchNoMatches from '@/components/ui/SearchNoMatches';
+import { DEFAULT_PAGE_SIZE, PLATE_COL, paginate } from '@/components/ui/table';
+import { fmtCount } from '@/lib/format/number';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
-import { CspTd } from '@/components/security/Csp';
+import { usePeopleDirectory } from '@/hooks/usePeopleDirectory';
+import CreateVehicleModal from '../CreateVehicleModal';
+import { cleanCce } from '../cceDisplay';
+import FleetDataTable, { type DataColumn } from '../table/FleetDataTable';
+import DataTableToolbar from '../table/DataTableToolbar';
+import { hideableColumns, shownColumns as withoutHidden } from '../table/dataTableModel';
+import { useHiddenColumns } from '../table/useHiddenColumns';
+import { useTableUrl } from '../table/useTableUrl';
+import GenericCellDisplay from './GenericCellDisplay';
+import GenericEditableCell from './GenericEditableCell';
+import GenericMobileCard from './GenericMobileCard';
+import { filterRows, shownColumns, sortRows, type CellText } from './genericFleetRows';
+import type { ColumnDef, GenericFleetTabConfig } from './genericFleetTypes';
 
+type Row = Record<string, unknown>;
+type SaveFn = (id: string, key: string, val: string) => void;
 
-export interface CreateFieldDef {
-  key: string;
-  label: string;
-  type?: 'text' | 'number' | 'date';
-  required?: boolean;
-  placeholder?: string;
-}
-
-interface ColumnDef {
-  key: string;
-  label: string;
-  maxWidth?: string;
-  editable?: boolean;
-  type?: 'text' | 'number' | 'select' | 'date';
-  options?: string[];
-  format?: (val: unknown) => string;
-  badge?: (val: unknown) => { text: string; tone: StatusTone } | null;
-}
-
-interface GenericFleetTabProps {
-  apiUrl: string;
-  queryKey: string;
-  /** Permission module for field-level edit grants (RBAC deny-by-default). */
-  module: string;
-  columns: ColumnDef[];
-  emptyTitle?: string;
-  emptyDescription?: string;
-  /** When set, renders a "Create New" button + modal that POSTs to apiUrl. */
-  createFields?: CreateFieldDef[];
-  createTitle?: string;
-}
-
-// ── Create New modal ─────────────────────────────────────────────────
-function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
-  apiUrl: string; queryKey: string; fields: CreateFieldDef[]; title: string; onClose: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const [form, setForm] = useState<Record<string, string>>({});
-
-  const create = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error((err as { error?: string }).error ?? 'Failed');
-      }
-      const payload = await res.json();
-      if (!payload.success) throw new Error(payload.error ?? 'Failed');
-      return payload;
-    },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: [queryKey] }); onClose(); },
-  });
-
-  const missingRequired = fields.some((f) => f.required && !(form[f.key] ?? '').trim());
-
-  return (
-    <form
-      // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
-      onSubmit={(e) => { e.preventDefault(); if (!missingRequired) create.mutate(); }}
-      className="p-6 space-y-4 w-[min(92vw,34rem)]"
-    >
-      <h3 className="text-base font-semibold text-ink">{title}</h3>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {fields.map((f) => (
-          <div key={f.key} className={f.required ? 'sm:col-span-2' : ''}>
-            <label htmlFor={`create-${f.key}`} className="label-th block mb-1">
-              {f.label}{f.required && <span className="ml-0.5 text-[var(--status-danger-fg)]">*</span>}
-            </label>
-            <input
-              id={`create-${f.key}`}
-              aria-label={f.label}
-              type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}
-              value={form[f.key] ?? ''}
-              onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
-              placeholder={f.placeholder}
-              className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
-            />
-          </div>
-        ))}
-      </div>
-      {create.isError && <p className="text-xs text-[var(--status-danger-fg)]">{create.error.message}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose} disabled={create.isPending}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={create.isPending || missingRequired} loading={create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create'}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-// ── Inline Edit Cell ─────────────────────────────────────────────────
-function EditableCell({
-  value,
-  column,
-  rowId,
-  onSave,
-  disabled = false,
-}: {
-  value: unknown;
-  column: ColumnDef;
-  rowId: string;
-  onSave: (id: string, key: string, val: string) => void;
-  disabled?: boolean;
-}) {
-  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
-  const [editing, setEditing] = useState(false);
-  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop when entering edit mode
-  const [draft, setDraft] = useState(String(value ?? ''));
-
-  const commit = useCallback(() => {
-    const trimmed = draft.trim();
-    if (trimmed !== String(value ?? '').trim()) {
-      onSave(rowId, column.key, trimmed);
-    }
-    setEditing(false);
-  }, [draft, value, rowId, column.key, onSave]);
-
-  const cancel = useCallback(() => {
-    setDraft(String(value ?? ''));
-    setEditing(false);
-  }, [value]);
-
-  if (disabled) {
-    const display = column.format ? column.format(value) : String(value ?? '');
-    return (
-      <span
-        aria-label={`${column.label} (read-only)`}
-        title="Your role has no edit permission for this field"
-        className="cursor-not-allowed rounded px-1 -mx-1 min-w-[2rem] inline-block text-left text-neutral-500"
-      >
-        {display || <span className="text-neutral-300 italic">-</span>}
-      </span>
-    );
-  }
-
-  if (!editing) {
-    const display = column.format ? column.format(value) : String(value ?? '');
-    return (
-      <button
-        type="button"
-        className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)] transition-colors min-w-[2rem] inline-block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-        onClick={() => {
-          setDraft(String(value ?? ''));
-          setEditing(true);
-        }}
-        aria-label={`Edit ${column.label}`}
-        title="Click to edit"
-      >
-        {display || <span className="text-neutral-300 italic">-</span>}
-      </button>
-    );
-  }
-
-  if (column.type === 'date') {
-    return (
-      <input
-        ref={(el) => {
-          if (!el) return;
-          el.focus();
-          try { el.showPicker?.(); } catch { /* showPicker needs a user gesture; focus suffices */ }
-        }}
-        type="date"
-        aria-label={`Edit ${column.label}`}
-        defaultValue={toISODate(value)}
-        onChange={(e) => {
-          const iso = e.target.value;
-          if (iso !== toISODate(value)) onSave(rowId, column.key, iso);
-          setEditing(false);
-        }}
-        onBlur={() => setEditing(false)}
-        className="w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
-      />
-    );
-  }
-
-  if (column.type === 'select' && column.options) {
-    return (
-      <select
-        ref={(el) => { el?.focus(); }}
-        aria-label={`Edit ${column.label}`}
-        value={draft}
-        onChange={(e) => { setDraft(e.target.value); }}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') cancel();
-          if (e.key === 'Enter') commit();
-        }}
-        className="w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
-      >
-        <option value="">-</option>
-        {column.options.map((opt) => (
-          <option key={opt} value={opt}>{opt}</option>
-        ))}
-      </select>
-    );
-  }
-
-  return (
-    <input
-      ref={(el) => { el?.focus(); }}
-      type={column.type === 'number' ? 'number' : 'text'}
-      aria-label={`Edit ${column.label}`}
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') cancel();
-        if (e.key === 'Enter') commit();
-      }}
-      className="w-full rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
-    />
-  );
-}
-
-// ── Mobile Card with Expandable Detail ─────────────────────────────
-function MobileCard({
-  item,
-  columns,
-  onSave,
-  canEdit,
-}: {
-  item: Record<string, unknown>;
-  columns: ColumnDef[];
-  onSave?: (id: string, key: string, val: string) => void;
-  canEdit: (field: string) => boolean;
-}) {
-  const [expanded, setExpanded] = useState(false);
-
-  // First column is always the vehicle identifier
-  const titleCol = columns[0];
-  const titleValue = String(item[titleCol?.key] ?? '');
-
-  // Find the first column that produces a badge for this item's value (status indicator)
-  const statusCol = columns.find((col, idx) => idx > 0 && col.badge?.(item[col.key]));
-  const statusBadge = statusCol ? statusCol.badge?.(item[statusCol.key]) : null;
-
-  // All columns after the first (shown in expanded view)
-  const detailCols = columns.slice(1);
-
-  return (
-    <div className="px-4 py-3">
-      {/* Summary row — always visible */}
-      <button
-        type="button"
-        onClick={() => setExpanded((prev) => !prev)}
-        className="interactive flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded"
-      >
-        <svg
-          className={`h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
-          viewBox="0 0 20 20"
-          fill="currentColor"
-        >
-          <path
-            fillRule="evenodd"
-            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-            clipRule="evenodd"
-          />
-        </svg>
-        <span className="font-bold text-ink text-sm truncate">{titleValue}</span>
-        {statusBadge && (
-          <StatusBadge tone={statusBadge.tone} size="sm" className="ml-auto shrink-0 rounded-md">
-            {statusBadge.text}
-          </StatusBadge>
-        )}
-      </button>
-
-      {/* Expanded detail — all columns with inline editing */}
-      {expanded && (
-        <div className="mt-2 space-y-2 border-t border-neutral-100 pt-2">
-          {detailCols.map((col) => {
-            const val = item[col.key];
-            const badge = col.badge?.(val);
-
-            // Editable field
-            if (col.editable && item.id && onSave) {
-              return (
-                <div key={col.key} className="flex items-start gap-2">
-                  <span className="text-xs text-neutral-400 w-24 shrink-0 pt-0.5">
-                    {col.label}
-                    <span className="ml-0.5 text-[var(--status-warning-fg)]" title="Editable">*</span>
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <EditableCell value={val} column={col} rowId={String(item.id)} onSave={onSave} disabled={!canEdit(col.key)} />
-                  </div>
-                </div>
-              );
-            }
-
-            // Read-only field
-            const text = col.format ? col.format(val) : String(val ?? '—');
-            return (
-              <div key={col.key} className="flex items-start gap-2 text-xs">
-                <span className="text-neutral-400 w-24 shrink-0">{col.label}</span>
-                <span className="text-neutral-700 flex-1 min-w-0">
-                  {badge ? (
-                    <StatusBadge tone={badge.tone} size="sm" className="rounded-md">
-                      {badge.text}
-                    </StatusBadge>
-                  ) : (
-                    text
-                  )}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Main Component ───────────────────────────────────────────────────
-export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emptyTitle, emptyDescription, createFields, createTitle }: GenericFleetTabProps) {
-  const editableFields = useEditableFields(module);
-  const canEdit = (f: string) => editableFields === null || editableFields.has(f);
-  const [search, setSearch] = useState('');
-  // Client-side filter, but over up-to-thousands of rows with a follow-on
-  // sort — debounced so fast typing doesn't recompute per keystroke.
-  const debouncedSearch = useDebounced(search, 350);
-  const [sortKey, setSortKey] = useState('');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [page, setPage] = useState(1);
-  const [showCreate, setShowCreate] = useState(false);
-  const PAGE_SIZE = 50;
-
-  const handleSort = useCallback((key: string) => {
-    if (sortKey === key) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortKey(key);
-      setSortDir('asc');
-    }
-    setPage(1);
-  }, [sortKey]);
-
+function useGenericRows(apiUrl: string, queryKey: string) {
   // Stable key reference so useStagedEdits' memoised callbacks don't churn each render.
   const stagedQueryKey = useMemo(() => [queryKey], [queryKey]);
-
-  const { data, isLoading, isError } = useQuery({
+  const query = useQuery({
     queryKey: stagedQueryKey,
     queryFn: async () => {
       const res = await fetch(apiUrl);
-      if (!res.ok) throw new Error('Failed');
+      if (!res.ok) throw new Error(`Request failed (HTTP ${res.status})`);
       return res.json();
     },
   });
-
-  const { stage: handleSave, save, discard, isDirty, count, saving, error } = useStagedEdits({
+  const staged = useStagedEdits({
     queryKey: stagedQueryKey,
     patchRow: async (id, fields) => {
       const res = await fetch(apiUrl, {
@@ -381,205 +52,117 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
       if (!res.ok) throw new Error('Save failed');
     },
     applyOptimistic: (old, id, field, value) => {
-      const data = old as { data: Record<string, unknown>[] } | undefined;
+      const data = old as { data: Row[] } | undefined;
       if (!data) return old;
-      return {
-        ...data,
-        data: data.data.map((row) =>
-          row.id === id ? { ...row, [field]: value } : row
-        ),
-      };
+      return { ...data, data: data.data.map((row) => (row.id === id ? { ...row, [field]: value } : row)) };
     },
   });
+  useUnsavedGuard(staged.isDirty);
+  const allItems: Row[] = useMemo(() => query.data?.data ?? [], [query.data]);
+  return { query, allItems, staged };
+}
 
-  useUnsavedGuard(isDirty);
+/** Stable React key: the record id (legacy rows without one fall back to their content). */
+function rowKey(row: Row): string {
+  return row.id != null ? String(row.id) : JSON.stringify(row);
+}
 
-  const allItems: Record<string, unknown>[] = useMemo(() => data?.data ?? [], [data]);
+/** Config columns → DataTable columns: inline editor when editable, display otherwise. */
+function toDataColumns(columns: ColumnDef[], onSave: SaveFn, canEdit: (f: string) => boolean): DataColumn<Row>[] {
+  return columns.map((col) => ({
+    key: col.key,
+    label: col.label,
+    sortKey: col.key,
+    stack: col.stack,
+    className: col.kind === 'plate' ? PLATE_COL : undefined,
+    cell: (row: Row) => (col.editable && row.id
+      ? <GenericEditableCell value={row[col.key]} column={col} rowId={String(row.id)} onSave={onSave} disabled={!canEdit(col.key)} />
+      : <GenericCellDisplay column={col} value={row[col.key]} />),
+  }));
+}
 
-  // Filter by search
-  const filtered = useMemo(
-    () =>
-      debouncedSearch.trim()
-        ? allItems.filter((item) =>
-            columns.some((col) => {
-              const v = item[col.key];
-              return v && String(v).toLowerCase().includes(debouncedSearch.toLowerCase());
-            }),
-          )
-        : allItems,
-    [allItems, debouncedSearch, columns],
-  );
-
-  // Client-side sort (numeric when both values parse as numbers, else locale string)
+/** Search → sort → page, plus the columns worth showing for this data. */
+function useGenericView(items: Row[], columns: ColumnDef[], url: ReturnType<typeof useTableUrl>, cellText: CellText) {
   const sorted = useMemo(
-    () =>
-      sortKey
-        ? filtered.toSorted((a, b) => {
-            const av = a[sortKey];
-            const bv = b[sortKey];
-            const ae = av == null || av === '';
-            const be = bv == null || bv === '';
-            if (ae && be) return 0;
-            if (ae) return 1; // empties last
-            if (be) return -1;
-            const an = Number(av);
-            const bn = Number(bv);
-            const cmp = !isNaN(an) && !isNaN(bn)
-              ? an - bn
-              : String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' });
-            return sortDir === 'asc' ? cmp : -cmp;
-          })
-        : filtered,
-    [filtered, sortKey, sortDir],
+    () => sortRows(filterRows(items, columns, url.search.query, cellText), url.sort.key, url.sort.dir),
+    [items, columns, url.search.query, url.sort.key, url.sort.dir, cellText],
   );
+  const visible = useMemo(() => shownColumns(columns, items), [columns, items]);
+  return { sorted, visible, slice: paginate(sorted, url.page, DEFAULT_PAGE_SIZE) };
+}
 
-  // Paginate
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const items = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+function EmptyAction({ config, onCreate }: { config: GenericFleetTabConfig; onCreate?: () => void }) {
+  if (onCreate) return <Button variant="primary" size="sm" onClick={onCreate}>{config.createTitle ?? 'Create new'}</Button>;
+  if (!config.emptyLink) return null;
+  return <Link href={config.emptyLink.href} className="text-sm font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline">{config.emptyLink.label}</Link>;
+}
 
-  if (isLoading)
-    return (
-      <>
-        <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
-        <div className="flex items-center justify-center py-16">
-          <Spinner size="sm" />
-        </div>
-      </>
-    );
-  if (isError)
-    return (
-      <>
-        <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
-        <div className="p-4">
-          <EmptyState tone="error" title="Failed to load" />
-        </div>
-      </>
-    );
-  if (allItems.length === 0)
-    return (
-      <>
-        <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
-        <div className="p-4">
-          <EmptyState title={emptyTitle ?? 'No data'} description={emptyDescription} />
-        </div>
-      </>
-    );
+interface GenericFleetTabProps extends GenericFleetTabConfig {
+  /** Fleet tab id — names the export (`/api/fleet/export/{tabId}`). */
+  tabId: string;
+}
+
+/** A spreadsheet-style Fleet register (LTA, VEP, OBU, …) on the shared fleet DataTable. */
+export default function GenericFleetTab(props: GenericFleetTabProps) {
+  const { tabId, apiUrl, queryKey, module, columns, noun, createFields, createTitle } = props;
+  const editableFields = useEditableFields(module);
+  const canEdit = (f: string) => editableFields === null || editableFields.has(f);
+  const { name } = usePeopleDirectory();
+  const cellText = useMemo<CellText>(() => (col, v) => (col.kind === 'cce' ? name(cleanCce(v)) : String(v)), [name]);
+  const url = useTableUrl(columns.map((c) => c.key));
+  const [showCreate, setShowCreate] = useState(false);
+  const { query, allItems, staged } = useGenericRows(apiUrl, queryKey);
+  const cols = useHiddenColumns();
+  const { sorted, visible, slice } = useGenericView(allItems, columns, url, cellText);
+  const onCreate = createFields?.length ? () => setShowCreate(true) : undefined;
+  const dataColumns = withoutHidden(toDataColumns(visible, staged.stage, canEdit), cols.hidden);
+  const [one, many] = noun;
 
   return (
     <>
-      <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
-      {/* Search bar — shared toolbar anatomy (matches FleetListingTab) */}
-      <div className="border-b border-neutral-100 px-4 py-2">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <SearchInput
-            aria-label="Search records"
-            placeholder="Search..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="sm:max-w-xs sm:flex-1"
-          />
-          <span className="text-xs text-neutral-500 whitespace-nowrap sm:ml-auto">
-            {sorted.length}{debouncedSearch.trim() ? ` / ${allItems.length}` : ''} records
-            {saving && <span className="ml-2 text-[var(--status-warning-fg)]">Saving…</span>}
-          </span>
-          {createFields && createFields.length > 0 && (
-            <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ Create New</Button>
-          )}
-        </div>
-      </div>
-
-      {/* Desktop table — gold list-page header band */}
-      <div className="crm-list-table hidden md:block overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead>
-            <tr>
-              {columns.map((col) => {
-                const active = sortKey === col.key;
-                return (
-                  <th key={col.key} className="p-0 text-left label-th">
-                    <button
-                      type="button"
-                      onClick={() => handleSort(col.key)}
-                      className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                      aria-label={`Sort by ${col.label}`}
-                    >
-                      {col.label}
-                      {col.editable && <span className="text-[var(--status-warning-fg)]" title="Editable">*</span>}
-                      <span className={`text-3xs leading-none ${active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-300'}`}>
-                        {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
-                      </span>
-                    </button>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-100">
-            {items.map((item, i) => (
-              <tr key={String(item.id ?? i)} className="hover:bg-[var(--status-warning-bg)]/30">
-                {columns.map((col, j) => {
-                  const raw = item[col.key];
-                  const badge = col.badge?.(raw);
-
-                  if (col.editable && item.id) {
-                    return (
-                      <td key={j} className="px-3 py-2 text-neutral-600">
-                        <EditableCell
-                          value={raw}
-                          column={col}
-                          rowId={String(item.id)}
-                          onSave={handleSave}
-                          disabled={!canEdit(col.key)}
-                        />
-                      </td>
-                    );
-                  }
-
-                  const text = col.format ? col.format(raw) : String(raw ?? '—');
-                  return (
-                    <CspTd
-                      key={j}
-                      className={`px-3 py-2.5 ${j === 0 ? 'font-bold text-ink' : 'text-neutral-600'} ${col.maxWidth ? 'truncate' : ''}`}
-                      style={col.maxWidth ? { maxWidth: col.maxWidth } : undefined}
-                    >
-                      {badge ? (
-                        <StatusBadge tone={badge.tone} size="sm" className="rounded-md">
-                          {badge.text}
-                        </StatusBadge>
-                      ) : (
-                        text
-                      )}
-                    </CspTd>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Mobile cards */}
-      <div className="md:hidden divide-y divide-neutral-100">
-        {items.map((item, i) => (
-          <MobileCard key={String(item.id ?? i)} item={item} columns={columns} onSave={item.id ? handleSave : undefined} canEdit={canEdit} />
-        ))}
-      </div>
-
-      <TablePager
-        page={safePage}
-        pageCount={totalPages}
-        pageSize={PAGE_SIZE}
-        total={sorted.length}
-        onPage={setPage}
-      />
-
-      {createFields && createFields.length > 0 && (
-        <Dialog isOpen={showCreate} onClose={() => setShowCreate(false)} variant="modal" ariaLabel={createTitle ?? 'Create new'}>
-          {showCreate && (
-            <CreateForm apiUrl={apiUrl} queryKey={queryKey} fields={createFields} title={createTitle ?? 'Create New'} onClose={() => setShowCreate(false)} />
-          )}
-        </Dialog>
+      <SaveBar count={staged.count} saving={staged.saving} error={staged.error} onSave={staged.save} onDiscard={staged.discard} />
+      {allItems.length > 0 && (
+        <DataTableToolbar
+          search={{ value: url.search.input, onChange: url.search.onChange, onClear: url.search.clear, placeholder: 'Search…', label: `Search ${many}` }}
+          count={url.search.query ? `${fmtCount(sorted.length, one, many)} of ${allItems.length.toLocaleString('en-SG')}` : fmtCount(allItems.length, one, many)}
+          saving={staged.saving}
+          exportItem={{ type: `fleet-${tabId}`, label: many.charAt(0).toUpperCase() + many.slice(1), path: `/api/fleet/export/${tabId}`, params: { q: url.search.query, sort: url.sort.key, dir: url.sort.key ? url.sort.dir : '' } }}
+          exportRows={sorted.length}
+          columns={{ columns: hideableColumns(visible), hidden: cols.hidden, onToggle: cols.toggle, onReset: cols.reset }}
+          actions={onCreate && <Button variant="primary" size="sm" onClick={onCreate}>+ {createTitle ?? 'Create new'}</Button>}
+        />
+      )}
+      <QueryState
+        query={query}
+        what={many}
+        bare
+        isEmpty={allItems.length === 0}
+        empty={{ title: props.emptyTitle, description: props.emptyDescription, action: <EmptyAction config={props} onCreate={onCreate} /> }}
+      >
+        {sorted.length === 0 ? (
+          <div className="p-4"><SearchNoMatches noun={many} query={url.search.input} onClear={url.search.clear} /></div>
+        ) : (
+          <>
+            <FleetDataTable columns={dataColumns} rows={slice.rows} rowKey={rowKey} ariaLabel={many} sort={url.sort} onSort={url.onSort} />
+            <div className="divide-y divide-neutral-100 md:hidden">
+              {slice.rows.map((item) => (
+                <GenericMobileCard key={rowKey(item)} item={item} columns={visible} onSave={item.id ? staged.stage : undefined} canEdit={canEdit} />
+              ))}
+            </div>
+            <Pagination page={slice.page} pageCount={slice.pageCount} total={sorted.length} pageSize={DEFAULT_PAGE_SIZE} noun={one} onPage={url.setPage} />
+          </>
+        )}
+      </QueryState>
+      {createFields && (
+        <CreateVehicleModal
+          title={createTitle ?? 'Create new'}
+          endpoint={apiUrl}
+          fields={createFields}
+          open={showCreate}
+          onClose={() => setShowCreate(false)}
+          onCreated={() => { void query.refetch(); }}
+          size="lg"
+        />
       )}
     </>
   );

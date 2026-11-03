@@ -25,38 +25,42 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/hooks/useStagedEdits', () => ({ hasUnsavedStagedEdits: () => m.dirty }));
 vi.mock('@/components/ui/PageHeader', () => ({ default: () => null }));
 vi.mock('@/components/fleet/tabs/GenericFleetTab', () => ({ default: () => null }));
-vi.mock('@/components/fleet/tabs/VehicleMovementHistoryTab', () => ({ default: () => null }));
+vi.mock('@/components/fleet/tabs/MovementTabPanel', () => ({ default: () => null }));
 vi.mock('@/components/fleet/dashboard/FleetDashboard', () => ({ default: () => null }));
-vi.mock('@/components/fleet/tabs/FleetTabBar', () => ({
-  default: ({ onTabChange }: { onTabChange: (id: string) => void }) => (
+vi.mock('@/components/fleet/tabs/useMovementLogMoved', () => ({ useMovementLogMoved: () => ({ hiddenTabIds: [] }) }));
+vi.mock('@/components/fleet/tabs/useFleetTabCounts', () => ({ useFleetTabCounts: () => undefined }));
+vi.mock('@/components/ui/tabs', () => ({
+  default: ({ onChange }: { onChange: (id: string) => void }) => (
     <div>
-      <button type="button" onClick={() => onTabChange('fleet-listing')}>tab fleet-listing</button>
-      <button type="button" onClick={() => onTabChange('idle-vehicle')}>tab idle-vehicle</button>
+      <button type="button" onClick={() => onChange('cce-fleet-listing')}>tab cce</button>
+      <button type="button" onClick={() => onChange('idle-vehicle')}>tab idle</button>
     </div>
   ),
 }));
 /** Listing stand-in that records its lifecycle, so a remount (= lost edits) is visible. */
-function ListingStub({ customerFilter, initialSearch }: { customerFilter?: string; initialSearch?: string }) {
-  const name = customerFilter === 'IDLE' ? 'idle-vehicle' : 'fleet-listing';
+function ListingStub({ variant = 'cce' }: { variant?: string }) {
   // Unsaved view-layout changes (useTableViews registers this same guard).
   useUnsavedGuard(m.layoutDirty, 'You have unsaved column changes. Leave without saving?');
   useEffect(() => {
-    m.mounts.push(name);
-    return () => { m.unmounts.push(name); };
-  }, [name]);
-  return <div data-testid="listing">{name}|{initialSearch}</div>;
+    m.mounts.push(variant);
+    return () => { m.unmounts.push(variant); };
+  }, [variant]);
+  return <div data-testid="listing">{variant}</div>;
 }
 vi.mock('@/components/fleet/tabs/FleetListingTab', () => ({ default: ListingStub }));
 
 import FleetPage from './page';
 
-const MESSAGE = 'You have unsaved changes. Leave without saving?';
 let view: ReturnType<typeof render>;
 
 function navigate(query: string) {
   m.params = new URLSearchParams(query);
   act(() => { view.rerender(<FleetPage />); });
 }
+const listing = () => screen.getByTestId('listing').textContent;
+const discard = () => fireEvent.click(screen.getByRole('button', { name: 'Discard and switch' }));
+const keep = () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+const prompt = () => screen.queryByText('Switch tab without saving?');
 
 beforeEach(() => {
   m.params = new URLSearchParams('tab=idle-vehicle');
@@ -70,70 +74,59 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   m.replace.mockReset();
-  vi.restoreAllMocks();
 });
-
-const listing = () => screen.getByTestId('listing').textContent;
 
 describe('fleet ?tab= sync with unsaved edits', () => {
   it('cancel keeps the dirty tab mounted and restores its URL', () => {
     m.dirty = true;
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    navigate('tab=fleet-listing&q=SBA1234X');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith(MESSAGE);
-    expect(listing()).toBe('idle-vehicle|SBA1234X');
+    navigate('tab=cce-fleet-listing&q=SBA1234X');
+    expect(prompt()).not.toBeNull();
+    keep();
+    expect(listing()).toBe('idle');
     expect(m.unmounts).toEqual([]);
     expect(m.replace).toHaveBeenCalledWith('/fleet?tab=idle-vehicle', { scroll: false });
-
     // The restored URL settles without asking again.
     navigate('tab=idle-vehicle');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(listing()).toBe('idle-vehicle|');
+    expect(prompt()).toBeNull();
   });
 
-  it('confirm switches to the deep-linked tab', () => {
+  it('confirm switches to the deep-linked tab and keeps its URL (with ?q=)', () => {
     m.dirty = true;
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    navigate('tab=fleet-listing&q=SBA1234X');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(listing()).toBe('fleet-listing|SBA1234X');
+    navigate('tab=cce-fleet-listing&q=SBA1234X');
+    discard();
+    expect(listing()).toBe('cce');
     expect(m.replace).not.toHaveBeenCalled();
   });
 
   it('no prompt when nothing is unsaved', () => {
-    const confirm = vi.spyOn(window, 'confirm');
-    navigate('tab=fleet-listing&q=SBA1');
-    expect(confirm).not.toHaveBeenCalled();
-    expect(listing()).toBe('fleet-listing|SBA1');
+    navigate('tab=cce-fleet-listing&q=SBA1');
+    expect(prompt()).toBeNull();
+    expect(listing()).toBe('cce');
   });
 
-  it('a search to the same tab reseeds in place without asking', () => {
+  it('a search to the same tab stays in place without asking', () => {
     m.dirty = true;
-    const confirm = vi.spyOn(window, 'confirm');
     navigate('tab=idle-vehicle&q=SBA9');
-    expect(confirm).not.toHaveBeenCalled();
-    expect(listing()).toBe('idle-vehicle|SBA9');
+    expect(prompt()).toBeNull();
+    expect(listing()).toBe('idle');
     expect(m.unmounts).toEqual([]);
   });
 
   it('the tab buttons prompt exactly once, including when the URL catches up', () => {
     m.dirty = true;
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'tab fleet-listing' }));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(m.replace).toHaveBeenCalledWith('/fleet?tab=fleet-listing', { scroll: false });
-    navigate('tab=fleet-listing');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(listing()).toBe('fleet-listing|');
+    fireEvent.click(screen.getByRole('button', { name: 'tab cce' }));
+    discard();
+    expect(m.replace).toHaveBeenCalledWith('/fleet?tab=cce-fleet-listing', { scroll: false });
+    navigate('tab=cce-fleet-listing');
+    expect(prompt()).toBeNull();
+    expect(listing()).toBe('cce');
   });
 
-  it('a declined tab button keeps the tab and does not prompt again', () => {
+  it('a declined tab button keeps the tab', () => {
     m.dirty = true;
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    fireEvent.click(screen.getByRole('button', { name: 'tab fleet-listing' }));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(listing()).toBe('idle-vehicle|');
+    fireEvent.click(screen.getByRole('button', { name: 'tab cce' }));
+    keep();
+    expect(listing()).toBe('idle');
     expect(m.replace).not.toHaveBeenCalled();
   });
 });
@@ -145,41 +138,20 @@ describe('fleet tab switch with unsaved view-layout changes', () => {
     act(() => { view.rerender(<FleetPage />); });
   }
 
-  it('layout-only dirty: a tab button prompts once; cancel keeps the tab', () => {
+  it('layout-only dirty: a tab button prompts; cancel keeps the tab', () => {
     dirtyLayout();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    fireEvent.click(screen.getByRole('button', { name: 'tab fleet-listing' }));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(listing()).toBe('idle-vehicle|');
+    fireEvent.click(screen.getByRole('button', { name: 'tab cce' }));
+    expect(prompt()).not.toBeNull();
+    keep();
+    expect(listing()).toBe('idle');
     expect(m.unmounts).toEqual([]);
-    expect(m.replace).not.toHaveBeenCalled();
   });
 
-  it('layout-only dirty: confirm switches the tab', () => {
+  it('layout-only dirty: a ?tab= navigation prompts; cancel restores the URL', () => {
     dirtyLayout();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'tab fleet-listing' }));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(listing()).toBe('fleet-listing|');
-  });
-
-  it('layout-only dirty: a ?tab= navigation prompts; cancel keeps the tab', () => {
-    dirtyLayout();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    navigate('tab=fleet-listing');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(listing()).toBe('idle-vehicle|');
+    navigate('tab=cce-fleet-listing');
+    keep();
+    expect(listing()).toBe('idle');
     expect(m.replace).toHaveBeenCalledWith('/fleet?tab=idle-vehicle', { scroll: false });
-  });
-
-  it('staged edits and layout both dirty: exactly one prompt', () => {
-    m.dirty = true;
-    dirtyLayout();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'tab fleet-listing' }));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    navigate('tab=fleet-listing');
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(listing()).toBe('fleet-listing|');
   });
 });

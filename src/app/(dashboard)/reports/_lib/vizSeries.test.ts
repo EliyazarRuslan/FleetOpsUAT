@@ -9,7 +9,7 @@ import {
   computeKpi,
   seriesKeys,
 } from './vizSeries';
-import type { ReportSheet, ReportViz, VizChart } from './vizTypes';
+import type { ReportSheet, ReportViz } from './vizTypes';
 import { SPAN_CLASS } from './chartLayout';
 
 const sheet = (name: string, columns: [string, string][], rows: Record<string, unknown>[]): ReportSheet => ({
@@ -304,31 +304,8 @@ describe('buildChartModel', () => {
 });
 
 describe('chartSpan', () => {
-  const chart: VizChart = { type: 'bar', title: 't', sheet: 's', x: 'x', y: 'y' };
-
-  const point = (i: number) => ({ date: `2026-07-${String(i + 1).padStart(2, '0')}`, count: i });
-
-  it('varies the grid slot by how much the chart carries', () => {
-    expect(chartSpan(chart, { kind: 'stat', tiles: [{ label: 'a', value: 1 }] })).toBe('full');
-    expect(chartSpan(chart, { kind: 'area', series: [], keys: [], isDateAxis: true })).toBe('full');
-    expect(chartSpan(chart, { kind: 'donut', items: [], colorFor: () => '#000', centerLabel: 'TOTAL' })).toBe('normal');
-    expect(chartSpan(chart, { kind: 'hbar', items: [], colorFor: () => '#000' })).toBe('normal');
-  });
-
-  it('gives a long time series the full row and a short one a half', () => {
-    const long = { kind: 'line' as const, points: Array.from({ length: 30 }, (_, i) => point(i)), measureLabel: 'x', isDateAxis: true, color: '#000' };
-    const short = { ...long, points: long.points.slice(0, 4) };
-    expect(chartSpan(chart, long)).toBe('full');
-    expect(chartSpan(chart, short)).toBe('normal');
-  });
-
-  it('widens a column chart once it holds several series or many categories', () => {
-    const single = { kind: 'column' as const, data: [], series: [{ key: 'a', label: 'A', color: '#000' }], stacked: false, measureLabel: 'A', isDateAxis: false };
-    const multi = { ...single, series: [...single.series, { key: 'b', label: 'B', color: '#111' }] };
-    const many = { ...single, data: Array.from({ length: 21 }, (_, i) => ({ label: `d${i}`, values: { a: i } })) };
-    expect(chartSpan(chart, single)).toBe('normal');
-    expect(chartSpan(chart, multi)).toBe('full');
-    expect(chartSpan(chart, many)).toBe('full');
+  it('gives every chart the full row, so no chart is squeezed into a half card', () => {
+    expect(chartSpan()).toBe('full');
   });
 
   it('only uses spans that tile the six-column grid', () => {

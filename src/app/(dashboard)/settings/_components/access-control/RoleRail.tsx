@@ -6,6 +6,7 @@ import { roleTone } from '../../_lib/types';
 import { useSettingsUsers } from '../../_lib/useSettingsUsers';
 import { roleLabel, type RoleEntry } from '../../_lib/useRoles';
 import type { SemanticTone } from '@/components/ui/StatusBadge';
+import RoleActionConfirm, { type PendingRoleAction } from './RoleActionConfirm';
 
 const TONE_DOT: Record<SemanticTone, string> = {
   success: 'bg-[var(--status-success-fg)]',
@@ -21,18 +22,23 @@ interface RoleRailProps {
   roles: RoleEntry[];
   selected: string;
   onSelect: (key: string) => void;
+  /** True while the grants pane has unsaved edits: delete/hide would race them. */
+  lifecycleBlocked?: boolean;
 }
+
+const UNSAVED_ROLE_ACTION = 'Save or discard your access changes before deleting or hiding a role.';
 
 /**
  * Role rail — picks the role whose grants the main pane edits, and owns role
  * lifecycle (create custom, delete custom, hide/restore built-in). System Admin
  * is pinned first because it bypasses every check.
  */
-export default function RoleRail({ roles, selected, onSelect }: RoleRailProps) {
+export default function RoleRail({ roles, selected, onSelect, lifecycleBlocked = false }: RoleRailProps) {
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [newLabel, setNewLabel] = useState('');
   const [actionError, setActionError] = useState('');
+  const [pendingAction, setPendingAction] = useState<PendingRoleAction | null>(null);
 
   const { data: usersData } = useSettingsUsers();
   const userCounts = useMemo(() => {
@@ -78,16 +84,19 @@ export default function RoleRail({ roles, selected, onSelect }: RoleRailProps) {
     onError: (err) => setActionError(errText(err, 'Failed to update role')),
   });
 
-  function handleDelete(r: RoleEntry) {
-    if (!window.confirm(`Delete role "${roleLabel(r)}"? Its module access and field permissions are removed too.`)) return;
-    if (selected === r.key) onSelect('super_admin');
-    deleteRole.mutate(r.key);
-  }
+  const requestAction = (action: PendingRoleAction) => {
+    if (lifecycleBlocked) { setActionError(UNSAVED_ROLE_ACTION); return; }
+    setActionError('');
+    setPendingAction(action);
+  };
+  const handleDelete = (r: RoleEntry) => requestAction({ kind: 'delete', role: r });
+  const handleHide = (r: RoleEntry) => requestAction({ kind: 'hide', role: r });
 
-  function handleHide(r: RoleEntry) {
-    if (!window.confirm(`Hide "${roleLabel(r)}" from Access Control and all role pickers? Users holding it keep their access; you can restore it anytime.`)) return;
-    if (selected === r.key) onSelect('super_admin');
-    setHidden.mutate({ key: r.key, hidden: true });
+  function runAction({ kind, role }: PendingRoleAction) {
+    setPendingAction(null);
+    if (selected === role.key) onSelect('super_admin');
+    if (kind === 'delete') deleteRole.mutate(role.key);
+    else setHidden.mutate({ key: role.key, hidden: true });
   }
 
   const visible = roles.filter((r) => !r.hidden);
@@ -123,7 +132,7 @@ export default function RoleRail({ roles, selected, onSelect }: RoleRailProps) {
                   }`}
                 >
                   <span className={`size-1.5 shrink-0 rounded-full ${dotClass(r.key)}`} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{roleLabel(r)}</span>
+                  <span className="min-w-0 flex-1 break-words">{roleLabel(r)}</span>
                   {count > 0 && (
                     <span className="shrink-0 rounded-full bg-surface-raised px-1.5 py-0.5 text-3xs font-semibold text-neutral-400 tabular-nums ring-1 ring-[var(--color-warm-border)]">
                       {count}
@@ -223,6 +232,8 @@ export default function RoleRail({ roles, selected, onSelect }: RoleRailProps) {
           <p className="mt-2 text-2xs text-neutral-400">Hidden roles disappear from this rail and every role picker. Users holding them keep their access.</p>
         </div>
       )}
+
+      <RoleActionConfirm pending={pendingAction} onClose={() => setPendingAction(null)} onConfirm={runAction} />
     </div>
   );
 }

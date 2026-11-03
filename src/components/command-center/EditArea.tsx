@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { MissingValue } from '@/components/ui/record/RecordField';
+import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 export interface EditAreaProps {
   value: string;
@@ -37,7 +38,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
   if (disabled) {
     return (
       <span
-        aria-label={`${field} (read-only)`}
+        aria-label={readOnlyFieldLabel(field)}
         title="Your role has no edit permission for this field"
         className={variant === 'box'
           ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-500'
@@ -53,7 +54,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
       return (
         <button
           type="button"
-          aria-label={`Edit ${field}`}
+          aria-label={editFieldLabel(field)}
           className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-surface-raised px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-ink"
           onClick={() => {
             setDraft(value);
@@ -68,7 +69,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
     return (
       <button
         type="button"
-        aria-label={`Edit ${field}`}
+        aria-label={editFieldLabel(field)}
         // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is the default-state color; on hover text shifts to the --status-warning fg/bg pair
         className="interactive w-full min-h-[1.2rem] cursor-pointer rounded px-1 py-0.5 text-left text-xs text-neutral-700 hover:text-[var(--status-warning-fg)] whitespace-pre-wrap break-words transition-colors hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]"
         onClick={() => {
@@ -85,7 +86,7 @@ export default function EditArea({ value, jobId, field, onSave, variant = 'inlin
   return (
     <textarea
       ref={(el) => { el?.focus(); }}
-      aria-label={`Edit ${field}`}
+      aria-label={editFieldLabel(field)}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
