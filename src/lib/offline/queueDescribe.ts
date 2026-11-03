@@ -16,11 +16,20 @@ const KIND_LABELS: Record<string, string> = {
   'customer-claim': 'Customer claim',
   'mobile-photo': 'Photo',
   'voucher-draft': 'Voucher draft',
+  'voucher-sign': 'Voucher signature',
+  'voucher-generate': 'Issue voucher',
+  'vehicle-condition': 'Vehicle condition',
   'recovery-create': 'New recovery job',
   'job-check-in': 'Check-in',
   'job-start': 'Start job',
   'job-depart': 'Depart',
   'vehicle-reading': 'Dashboard check',
+  'accident-create': 'Accident statement',
+  'accident-draft': 'Accident statement draft',
+  'accident-file': 'Accident photo',
+  'accident-sketch': 'Accident sketch',
+  'accident-sign': 'Accident statement signature',
+  'accident-pdf': 'Accident statement PDF',
 };
 
 function str(v: unknown): string | null {
@@ -85,9 +94,16 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
       const target = join([str(body.fileName), str(fields.vehicleNumber), job && `job ${job}`, time]);
       return { label, target };
     }
-    case 'voucher-draft': {
+    case 'voucher-draft':
+    case 'voucher-sign':
+    case 'voucher-generate': {
       const id = voucherIdFromUrl(item.url);
       return { label, target: id ? `voucher ${id}` : '' };
+    }
+    case 'vehicle-condition': {
+      const id = voucherIdFromUrl(item.url);
+      const section = /\/conditions\/([^/?]+)/.exec(item.url)?.[1] ?? null;
+      return { label, target: join([id ? `voucher ${id}` : null, section]) };
     }
     case 'recovery-create': {
       return { label, target: join([str(body.vehicleNumber), str(body.scope)]) };

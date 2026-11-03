@@ -71,7 +71,7 @@ export default function FleetKeysSection({ v, onSave, canEdit }: KeysProps) {
         </RecordField>
         <RecordField label="On Hand">
           {/* Computed (total − handed) — read-only grey box. */}
-          <span className="flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 tabular-nums text-sm font-semibold text-ink">{onHand}</span>
+          <span className="flex min-h-8 w-full items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 tabular-nums text-sm font-semibold text-ink">{onHand}</span>
         </RecordField>
         <RecordField label="Date Pass Key" className="sm:col-start-1">
           <BlurInput {...p} field="datePassKey" label="Date pass key" type="date" initial={toDateInput(v.datePassKey)} />

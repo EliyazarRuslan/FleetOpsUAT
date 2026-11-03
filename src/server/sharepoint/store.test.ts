@@ -5,8 +5,11 @@ const m = vi.hoisted(() => ({
   isSharePointEnabled: vi.fn(() => false),
   uploadFile: vi.fn(),
   insertSharePointMapping: vi.fn(),
+  findSharePointByAppUrl: vi.fn(),
+  downloadFile: vi.fn(),
   mkdir: vi.fn(),
   writeFile: vi.fn(),
+  readFile: vi.fn(),
 }));
 
 vi.mock('./client', () => ({
@@ -14,20 +17,20 @@ vi.mock('./client', () => ({
   sharePointRootFolder: () => 'FleetOps',
   uploadFile: m.uploadFile,
   moveItem: vi.fn(),
-  downloadFile: vi.fn(),
+  downloadFile: m.downloadFile,
 }));
 vi.mock('./mapping', () => ({
   insertSharePointMapping: m.insertSharePointMapping,
-  findSharePointByAppUrl: vi.fn(),
+  findSharePointByAppUrl: m.findSharePointByAppUrl,
   updateSharePointMappingVehicle: vi.fn(),
   normalizeAppUrl: (u: string) => u,
 }));
 vi.mock('node:fs/promises', () => ({
-  default: { mkdir: m.mkdir, writeFile: m.writeFile, readFile: vi.fn() },
+  default: { mkdir: m.mkdir, writeFile: m.writeFile, readFile: m.readFile },
 }));
-vi.mock('@/lib/runtimeRoots', () => ({ uploadsRoot: () => '/srv/uploads' }));
+vi.mock('@/lib/runtimeRoots', () => ({ uploadsRoot: () => '/srv/uploads', privateUploadsRoot: () => '/srv/private-uploads' }));
 
-import { putUpload, sanitizeVehicleFolder, sharePointFolderSegments } from './store';
+import { putUpload, readUploadByAppUrl, sanitizeVehicleFolder, sharePointFolderSegments } from './store';
 
 describe('sharePointFolderSegments', () => {
   it('creates a plate folder from the vehicle number', () => {
@@ -88,6 +91,18 @@ describe('putUpload', () => {
     expect(res.storedInSharePoint).toBe(false);
   });
 
+  it('writes an accident statement file under the private root, never public/uploads', async () => {
+    const res = await putUpload({ ...args, category: 'accident-reports', relativeKey: 'accident-reports/r1/mu-1/f.jpg' });
+
+    expect(m.writeFile).toHaveBeenCalledWith(path.join(path.resolve('/srv/private-uploads'), 'accident-reports', 'r1', 'mu-1', 'f.jpg'), args.buffer);
+    expect(res.appUrl).toBe('/uploads/accident-reports/r1/mu-1/f.jpg');
+  });
+
+  it('refuses a key that climbs out of its root', async () => {
+    await expect(putUpload({ ...args, relativeKey: 'breakdown-photos/../../x.jpg' })).rejects.toThrow(/outside its root/);
+    expect(m.writeFile).not.toHaveBeenCalled();
+  });
+
   it('defaults the SharePoint filename to the relativeKey basename', async () => {
     m.isSharePointEnabled.mockReturnValue(true);
 
@@ -121,5 +136,79 @@ describe('putUpload', () => {
     expect(m.insertSharePointMapping).toHaveBeenCalledWith(
       expect.objectContaining({ appUrl: '/uploads/breakdown-photos/unlinked/mu-1/photo-abc.jpg' }),
     );
+  });
+});
+
+/**
+ * Accident statement files (signed PDFs with the full NRIC, IC / licence
+ * scans, signatures) stay on the server even with SharePoint on: a SharePoint
+ * copy would be readable by anyone on the site, outside reveal-nric and its
+ * audit trail.
+ */
+describe('private accident files with SharePoint on', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.isSharePointEnabled.mockReturnValue(true);
+    m.mkdir.mockResolvedValue(undefined);
+    m.writeFile.mockResolvedValue(undefined);
+  });
+
+  it('writes to the private root and never uploads or maps the file', async () => {
+    const res = await putUpload({
+      buffer: Buffer.from('pdf'),
+      mimeType: 'application/pdf',
+      category: 'accident-reports',
+      vehicleNumber: 'SBA1234A',
+      extension: 'pdf',
+      relativeKey: 'accident-reports/c1/r1/statement.pdf',
+    });
+
+    expect(m.uploadFile).not.toHaveBeenCalled();
+    expect(m.insertSharePointMapping).not.toHaveBeenCalled();
+    expect(m.writeFile).toHaveBeenCalledWith(
+      path.join(path.resolve('/srv/private-uploads'), 'accident-reports', 'c1', 'r1', 'statement.pdf'),
+      Buffer.from('pdf'),
+    );
+    expect(res).toEqual({
+      appUrl: '/uploads/accident-reports/c1/r1/statement.pdf',
+      driveItemId: null,
+      webUrl: null,
+      storedInSharePoint: false,
+    });
+  });
+
+  it('still sends other uploads to SharePoint', async () => {
+    m.uploadFile.mockResolvedValue({ id: 'drive-1', webUrl: 'https://sp/x' });
+
+    const res = await putUpload({
+      buffer: Buffer.from('jpg'),
+      mimeType: 'image/jpeg',
+      category: 'breakdown-photos',
+      vehicleNumber: 'SBA1234A',
+      extension: 'jpg',
+      relativeKey: 'breakdown-photos/SBA1234A/p.jpg',
+    });
+
+    expect(m.uploadFile).toHaveBeenCalledOnce();
+    expect(res.storedInSharePoint).toBe(true);
+  });
+
+  it('reads the local copy before any SharePoint mapping', async () => {
+    m.readFile.mockResolvedValue(Buffer.from('local'));
+
+    const res = await readUploadByAppUrl('/uploads/accident-reports/c1/r1/masked.pdf');
+
+    expect(res).toEqual({ buffer: Buffer.from('local'), contentType: 'application/pdf' });
+    expect(m.findSharePointByAppUrl).not.toHaveBeenCalled();
+  });
+
+  it('falls back to a SharePoint copy stored before the change', async () => {
+    m.readFile.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
+    m.findSharePointByAppUrl.mockResolvedValue({ driveItemId: 'drive-9', contentType: 'application/pdf' });
+    m.downloadFile.mockResolvedValue({ buffer: Buffer.from('sp'), contentType: 'application/octet-stream' });
+
+    const res = await readUploadByAppUrl('/uploads/accident-reports/c1/r1/old.pdf');
+
+    expect(res).toEqual({ buffer: Buffer.from('sp'), contentType: 'application/pdf' });
   });
 });

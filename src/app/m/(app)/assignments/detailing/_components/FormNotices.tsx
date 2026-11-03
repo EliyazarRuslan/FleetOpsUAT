@@ -20,7 +20,7 @@ export default function FormNotices({ prefillError, scopeSubmitted, reviewMode }
         </ModeBanner>
       )}
       {prefillError && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-mobile-support text-amber-800">
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-mobile-support text-amber-800">
           {prefillError}
         </div>
       )}

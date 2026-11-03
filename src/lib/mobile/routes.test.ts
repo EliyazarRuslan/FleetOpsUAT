@@ -6,6 +6,7 @@ import {
   recoveryDetailRoute,
   recoveryJobFormRoute,
   voucherFormRoute,
+  accidentReportRoute,
 } from './routes';
 
 describe('mobile detail routes', () => {
@@ -33,6 +34,11 @@ describe('mobile detail routes', () => {
       '/m/recoveries/detail',
       '/m/recoveries/job',
       '/m/voucher-forms/detail',
+      '/m/accidents/report',
     ]);
+  });
+
+  it('accident statements open by id or client ref', () => {
+    expect(accidentReportRoute('cr-0f8fad5b-d9cb-469f-a165-70867728950e')).toBe('/m/accidents/report?id=cr-0f8fad5b-d9cb-469f-a165-70867728950e');
   });
 });

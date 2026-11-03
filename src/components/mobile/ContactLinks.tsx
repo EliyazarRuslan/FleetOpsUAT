@@ -1,7 +1,7 @@
 import { splitContacts, telHref } from '@/lib/contacts';
 
 const CALL_BTN =
-  'flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-charcoal)] px-3.5 text-sm font-semibold text-white transition-transform duration-200 active:scale-[0.98]';
+  'flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[var(--color-charcoal)] px-3.5 text-sm font-semibold text-white transition-transform duration-200 active:scale-[0.98]';
 
 function PhoneIcon() {
   return (
@@ -16,7 +16,7 @@ export default function ContactLinks({ value, emptyText = 'No contact number' }:
   const numbers = splitContacts(value);
   if (numbers.length === 0) {
     return (
-      <div className="flex h-11 w-full items-center rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 text-sm text-neutral-400">
+      <div className="flex h-11 w-full items-center rounded-md border border-neutral-200 bg-neutral-50 px-3.5 text-sm text-neutral-400">
         {emptyText}
       </div>
     );

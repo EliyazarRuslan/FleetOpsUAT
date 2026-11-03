@@ -76,7 +76,7 @@ export default function MemberActionsSheet({
     >
       <div className="flex flex-col gap-4 px-6 py-4 pb-6">
         {serverError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {serverError}
           </div>
         )}
@@ -140,7 +140,7 @@ export default function MemberActionsSheet({
                 maxLength={500}
                 autoFocus
                 placeholder="e.g. currently on another recovery at Jurong"
-                className="mt-1.5 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-neutral-800 focus:border-[var(--color-primary)] focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-neutral-800 focus:border-[var(--color-primary)] focus:outline-none"
               />
             </label>
             <div className="flex gap-3">
@@ -210,7 +210,7 @@ function ActionRow({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'interactive flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-left disabled:opacity-60',
+        'interactive flex min-h-12 w-full items-center justify-between gap-3 rounded-md border px-3.5 py-2 text-left disabled:opacity-60',
         tone === 'danger'
           ? 'border-red-200 bg-red-50/60 text-red-700 hover:bg-red-50'
           : 'border-neutral-200 bg-white text-neutral-800 hover:border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]',

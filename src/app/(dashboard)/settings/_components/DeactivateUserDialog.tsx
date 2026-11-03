@@ -43,7 +43,7 @@ export default function DeactivateUserDialog({
         </div>
       )}
       {error && (
-        <p role="alert" className="rounded-lg bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
+        <p role="alert" className="rounded-md bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
           {error}
         </p>
       )}

@@ -23,6 +23,7 @@ import {
   replacementReasonNoteSchema,
 } from '@/lib/replacementReasons';
 import { findRentalLaneJobsByCover, recordRentalStateFlip } from '@/server/detailing/rentalState';
+import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
 
 /**
  * POST /api/vehicle-availability/assign-replacement
@@ -72,7 +73,8 @@ export async function POST(request: NextRequest) {
       legacyRoles: ['super_admin', 'branch_manager', 'rental_officer', 'customer_service', 'cce', 'traffic_controller'],
     });
 
-    const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+    const rawBody: unknown = await request.json().catch(() => null);
+    const parsed = bodySchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
@@ -103,6 +105,10 @@ export async function POST(request: NextRequest) {
     }
     const vehicleNo = String(row.vehicle_no).trim().toUpperCase();
 
+    // Accident booking guard (flag-gated): the availability vehicle is going out on cover.
+    const holdGuard = await guardBooking(user, [vehicleNo], (rawBody as { accidentHoldOverride?: unknown }).accidentHoldOverride);
+    if (!holdGuard.ok) return holdGuard.response;
+
     // Resolve the ROOT contract vehicle (the target may itself be a covering
     // vehicle). A cover already out for other roots EXTENDS by default (VEH12
     // covers Veh 1 and now Veh 2 too) or SWAPS (drops them); either way the
@@ -124,6 +130,8 @@ export async function POST(request: NextRequest) {
     }
     const otherRoots = selfOpen.map((o) => o.rootVehicle);
     const mode: 'swap' | 'extend' | 'none' = otherRoots.length > 0 ? (coverMode ?? 'extend') : 'none';
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Replacement assign (availability)', ref: `cover for ${replacementFor}` });
+    if (overrideAuditFailed) return overrideAuditFailed;
     if (mode === 'swap') {
       await closeCoverEvents(pool, vehicleNo, otherRoots, user.email, releasedStatus ?? null);
     }
@@ -288,7 +296,7 @@ export async function POST(request: NextRequest) {
       console.error('[availability assign] canonical status sync failed:', statusSyncErr);
     }
 
-    return NextResponse.json({ success: true, data: { coverMode: mode, root: replacementFor } });
+    return NextResponse.json({ success: true, data: { coverMode: mode, root: replacementFor }, ...holdResponseExtra(holdGuard) });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ success: false, error: err.message }, { status: err.status });

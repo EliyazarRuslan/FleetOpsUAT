@@ -103,9 +103,9 @@ export default function VoucherMasthead({ template, form, formData }: VoucherMas
               <span className="text-neutral-300"> / {progress.total}</span>
             </span>
           </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={progress.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Checklist completion">
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-xs bg-white/10" role="progressbar" aria-valuenow={progress.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Checklist completion">
             <CspDiv
-              className="h-full rounded-full bg-[var(--color-primary)] transition-[width] duration-500 ease-out"
+              className="h-full rounded-xs bg-[var(--color-primary)] transition-[width] duration-500 ease-out"
               style={{ width: `${progress.pct}%` }}
             />
           </div>

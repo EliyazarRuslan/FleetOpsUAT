@@ -100,7 +100,7 @@ function CronJobCard({ job }: { job: CronJob }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-ink">{job.label}</h3>
-            <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-500" title="Where the active schedule comes from">
+            <span className="rounded-sm border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-500" title="Where the active schedule comes from">
               {SOURCE_LABEL[job.source]}
             </span>
           </div>

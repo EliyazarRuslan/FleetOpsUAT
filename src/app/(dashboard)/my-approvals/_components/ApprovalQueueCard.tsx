@@ -7,6 +7,7 @@ import { RowActions } from '@/components/ui/table';
 import ApprovalCardSummary from './ApprovalCardSummary';
 import ApprovalHistory from './ApprovalHistory';
 import RejectReasonDialog from './RejectReasonDialog';
+import ReviewDrawer from '@/app/(dashboard)/workshop/_components/quotation-review/ReviewDrawer';
 import { itemTitle, requesterName } from './approvalCard.helpers';
 import { useApprovalDecision } from './useApprovalDecision';
 import { useRejectFlow } from './useRejectFlow';
@@ -89,7 +90,10 @@ function DecisionBar({
 export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
   const [comment, setComment] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const idPrefix = useId();
+  const quotationId = item.objectType === 'QUOTATION' ? Number(item.objectId) : NaN;
+  const canReview = Number.isInteger(quotationId) && quotationId > 0;
   const reasonFieldId = `${idPrefix}-reason`;
   const rejectFlow = useRejectFlow(reasonFieldId);
   const { approve, reject, busy } = useApprovalDecision(item.instanceId, rejectFlow.reset);
@@ -106,6 +110,11 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
     <article className="card p-4" aria-label={title}>
       <div className="flex items-start gap-4">
         <ApprovalCardSummary item={item} />
+        {canReview && (
+          <Button variant="command" size="sm" onClick={() => setReviewing(true)}>
+            Review quote
+          </Button>
+        )}
         <RowActions
           ariaLabel={`More actions for ${title}`}
           items={[{ label: historyOpen ? 'Hide history' : 'View history', onClick: () => setHistoryOpen((v) => !v) }]}
@@ -128,6 +137,8 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
           <ApprovalHistory instanceId={item.instanceId} enabled={historyOpen} requester={requesterName(item)} />
         </div>
       )}
+
+      {reviewing && <ReviewDrawer quotationId={quotationId} knownAssignee onClose={() => setReviewing(false)} />}
 
       <RejectReasonDialog
         item={item}

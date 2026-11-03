@@ -28,6 +28,11 @@ import CustomerSection from './create-job/CustomerSection';
 import ScheduleSection from './create-job/ScheduleSection';
 import JobDetailsSection from './create-job/JobDetailsSection';
 import AssignmentSection from './create-job/AssignmentSection';
+import AccidentHoldDialog from '@/components/accidents/hold/AccidentHoldDialog';
+import { useAccidentHold } from '@/components/accidents/hold/useAccidentHold';
+import { useHoldOverride } from '@/components/accidents/hold/useHoldOverride';
+import { dispatchedJobPlates } from '@/lib/accidents/dispatchPlates';
+import { holdOverrideFields, throwIfHoldConflict } from '@/lib/accidents/holdClient';
 
 interface CreateJobModalProps {
   date: string;
@@ -65,6 +70,7 @@ async function postJob(payload: Record<string, unknown>): Promise<void> {
   });
   if (!res.ok) {
     const d = await res.json().catch(() => ({}));
+    throwIfHoldConflict(res, d);
     throw new Error((d as { error?: string }).error || 'Failed to add the job');
   }
 }
@@ -86,63 +92,75 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   // Workshop + Job Scope pairs — serialized to workshop_scopes on create.
   const [scopePairs, setScopePairs] = useState<ScopePairDraft[]>([{ workshop: '', scope: '' }]);
   const { lookupState, fleetInfo, lookupVehicle } = useFleetAutofill(setForm, breakdownFlow);
+  // Booking guard hint — only when this job hands the plate out (Open Rental).
+  const accidentHold = useAccidentHold(dispatchedJobPlates(form.timeSlot, form)[0]);
+  const holdFlow = useHoldOverride();
 
   // Job PIC: the vehicle's Fleet CCE wins, else the logged-in user.
   const jobPic = resolveJobPic(form.jobPic, currentUserName);
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
   const missing = missingFields(createJobChecks(form, hasAnyScope(scopePairs)));
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (missing.length > 0) return;
+  async function submit(overrideReason?: string) {
     setSubmitting(true);
     setError('');
     try {
-      await postJob(buildPayload(form, scopePairs, jobPic, date));
+      await postJob({ ...buildPayload(form, scopePairs, jobPic, date), ...holdOverrideFields(overrideReason) });
       onCreated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add the job');
+      if (!holdFlow.catchHold(err, (reason) => void submit(reason))) {
+        setError(err instanceof Error ? err.message : 'Failed to add the job');
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (missing.length > 0) return;
+    void submit();
+  }
+
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title={modalTitle(breakdownFlow ? 'Add recovery/breakdown job' : 'Add job', form.vehicleNumber)}
-      description={`For ${fmtDate(form.date || date)}`}
-      size={fleetInfo ? 'xl' : 'lg'}
-      padded={false}
-      dirty={isCreateDirty(form, scopePairs) && !submitting}
-      footer={
-        <ModalFooter
-          primaryLabel={submitting ? 'Adding…' : 'Add job'}
-          form="create-job-form"
-          loading={submitting}
-          disabled={missing.length > 0}
-          hint={<SubmitHint id="create-job-missing" missing={missing} />}
-          primaryDescribedBy={missing.length ? 'create-job-missing' : undefined}
-        />
-      }
-    >
-      <form id="create-job-form" onSubmit={handleSubmit}>
-        <JobFormBody fleetInfo={fleetInfo} plate={form.vehicleNumber || ''} error={error}>
-          <VehicleSection form={form} set={set} lookupState={lookupState} onLookup={lookupVehicle} />
-          <ScheduleSection form={form} set={set} breakdownFlow={breakdownFlow} />
-          <CustomerSection form={form} set={set} />
-          <JobDetailsSection
-            form={form}
-            set={set}
-            workshops={workshops}
-            jobTypes={jobTypes}
-            scopePairs={scopePairs}
-            setScopePairs={setScopePairs}
+    <>
+      <Modal
+        open
+        onClose={onClose}
+        title={modalTitle(breakdownFlow ? 'Add recovery/breakdown job' : 'Add job', form.vehicleNumber)}
+        description={`For ${fmtDate(form.date || date)}`}
+        size={fleetInfo ? 'xl' : 'lg'}
+        padded={false}
+        dirty={isCreateDirty(form, scopePairs) && !submitting}
+        footer={
+          <ModalFooter
+            primaryLabel={submitting ? 'Adding…' : 'Add job'}
+            form="create-job-form"
+            loading={submitting}
+            disabled={missing.length > 0}
+            hint={<SubmitHint id="create-job-missing" missing={missing} />}
+            primaryDescribedBy={missing.length ? 'create-job-missing' : undefined}
           />
-          <AssignmentSection form={form} set={set} breakdownFlow={breakdownFlow} ccrRoster={ccrRoster} jobPic={jobPic} />
-        </JobFormBody>
-      </form>
-    </Modal>
+        }
+      >
+        <form id="create-job-form" onSubmit={handleSubmit}>
+          <JobFormBody fleetInfo={fleetInfo} plate={form.vehicleNumber || ''} error={error}>
+            <VehicleSection form={form} set={set} lookupState={lookupState} onLookup={lookupVehicle} accidentHold={accidentHold} />
+            <ScheduleSection form={form} set={set} breakdownFlow={breakdownFlow} />
+            <CustomerSection form={form} set={set} />
+            <JobDetailsSection
+              form={form}
+              set={set}
+              workshops={workshops}
+              jobTypes={jobTypes}
+              scopePairs={scopePairs}
+              setScopePairs={setScopePairs}
+            />
+            <AssignmentSection form={form} set={set} breakdownFlow={breakdownFlow} ccrRoster={ccrRoster} jobPic={jobPic} />
+          </JobFormBody>
+        </form>
+      </Modal>
+      <AccidentHoldDialog state={holdFlow.dialog} loading={submitting} />
+    </>
   );
 }

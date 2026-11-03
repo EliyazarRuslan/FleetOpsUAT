@@ -175,7 +175,7 @@ export default function IncentiveTable({
 
 /** Number column, type column and the two amounts share one grid so every row lines up and fits the panel. */
 const ROW_GRID = 'grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2';
-const INPUT = 'h-9 w-full min-w-0 rounded-lg border border-neutral-200 bg-surface-raised px-3 text-sm tabular-nums placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
+const INPUT = 'h-9 w-full min-w-0 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm tabular-nums placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
 
 function DraftRowFields({
   row,
@@ -287,7 +287,7 @@ function IncentiveDraftEditor({
           onClick={addRow}
           disabled={!canAdd}
           title={canAdd ? undefined : 'Every incentive type already has a row'}
-          className="interactive rounded-full border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+          className="interactive rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
           + Add incentive
         </button>

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { todaySg } from '@/lib/sgTime';
-import { randomBytes } from 'crypto';
+import { generateQuotationRef } from '@/lib/vendorPortal/ref';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView, requireModuleAction } from '@/server/accessControl';
 import { WORKSHOP_WRITE_ROLES } from '../../access';
@@ -34,13 +33,6 @@ const createSchema = z.object({
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
-}
-
-/** Q-yyMMdd-XXXX (4 random hex chars) */
-function generateQuotationRef(): string {
-  // yyMMdd of the Singapore day — the ref must match the date ops files it under.
-  const yymmdd = todaySg().slice(2).replace(/-/g, '');
-  return `Q-${yymmdd}-${randomBytes(2).toString('hex').toUpperCase()}`;
 }
 
 /** GET /api/workshop/[id]/quotations — list quotations (with items), newest first. */

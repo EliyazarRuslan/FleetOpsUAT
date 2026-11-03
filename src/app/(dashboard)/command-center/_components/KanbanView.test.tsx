@@ -46,6 +46,8 @@ describe('Board capacity = Table capacity', () => {
     const scrollbar = document.querySelector('[aria-label="Scroll the board sideways"]')!;
     expect(scrollbar.classList.contains("sticky")).toBe(false);
     expect(scrollbar.classList.contains("relative")).toBe(true);
+    // Only one bar: the scroller's own native scrollbar is hidden behind the proxy.
+    expect(scrollbar.previousElementSibling?.classList.contains('scrollbar-none')).toBe(true);
   });
 
   it('breakdown cards drop the planner boilerplate prefix', () => {

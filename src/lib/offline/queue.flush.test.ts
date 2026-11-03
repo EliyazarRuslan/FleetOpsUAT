@@ -70,6 +70,18 @@ describe('flushQueue', () => {
     expect(await listQueued()).toEqual([]);
   });
 
+  it('a SECTION_LOCKED 409 sets the item aside with a voucher-specific message', async () => {
+    await enqueue(makeItem('a', { conflictOn409: true }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(409, { success: false, error: 'locked', code: 'SECTION_LOCKED', sections: ['open'] }),
+    );
+
+    expect(await flushQueue(getToken)).toEqual({ sent: 0, failed: 1 });
+    const [item] = await listQueued();
+    expect(item.failed).toBe(true);
+    expect(item.lastError).toBe('Not saved — that part of the voucher was signed and is locked');
+  });
+
   it('sets a conflictOn409 item aside as failed on a 409, instead of the usual dedupe-remove', async () => {
     await enqueue(makeItem('a', { conflictOn409: true }));
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(409, { success: false, error: 'dup' }));

@@ -80,7 +80,7 @@ export default function MileageFields({
             <button
               type="button"
               onClick={onEnterMileage}
-              className="interactive group flex h-11 items-center justify-between rounded-lg border-2 border-dashed border-[var(--color-primary)] bg-[var(--color-primary-50)] px-3.5 text-left text-sm font-semibold text-[var(--color-primary-dark)] active:scale-[0.98] motion-reduce:active:scale-100"
+              className="interactive group flex h-11 items-center justify-between rounded-md border-2 border-dashed border-[var(--color-primary)] bg-[var(--color-primary-50)] px-3.5 text-left text-sm font-semibold text-[var(--color-primary-dark)] active:scale-[0.98] motion-reduce:active:scale-100"
             >
               <span>Enter to start</span>
               <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">›</span>

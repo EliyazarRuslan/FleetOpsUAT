@@ -55,7 +55,7 @@ export default function CompletionReceipt({ title, view, reducedMotion, onDismis
             key={a.href}
             href={a.href}
             onClick={onDismiss}
-            className="interactive inline-flex min-h-12 items-center rounded-full border border-[var(--color-warm-border)] px-4 text-mobile-support font-semibold text-charcoal"
+            className="interactive inline-flex min-h-12 items-center rounded-md border border-[var(--color-warm-border)] px-4 text-mobile-support font-semibold text-charcoal"
           >
             {a.label}
           </Link>
@@ -63,7 +63,7 @@ export default function CompletionReceipt({ title, view, reducedMotion, onDismis
         <button
           type="button"
           onClick={onDismiss}
-          className="interactive ml-auto inline-flex min-h-12 items-center rounded-full bg-charcoal px-5 text-mobile-support font-semibold text-white"
+          className="interactive ml-auto inline-flex min-h-12 items-center rounded-md bg-charcoal px-5 text-mobile-support font-semibold text-white"
         >
           Done
         </button>

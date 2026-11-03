@@ -57,7 +57,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
             type="button"
             onClick={() => onViewChange(view)}
             aria-pressed={activeView === view}
-            className={`px-3 py-2 text-sm rounded-lg whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+            className={`px-3 py-2 text-sm rounded-md whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
               activeView === view
                 ? 'bg-primary text-[var(--color-on-primary)]'
                 : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'

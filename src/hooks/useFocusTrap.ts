@@ -123,8 +123,11 @@ export function useFocusTrap(
     const previousActive = document.activeElement as HTMLElement | null;
     const container = containerRef.current;
     return () => {
-      if (previousActive && container?.contains(previousActive)) return;
-      previousActive?.focus?.();
+      if (!previousActive || container?.contains(previousActive)) return;
+      previousActive.focus?.();
+      // The opener can still sit inside the inert background here (a sibling
+      // effect lifts `inert` after this cleanup) — retry once it is focusable.
+      if (document.activeElement !== previousActive) queueMicrotask(() => previousActive.focus?.());
     };
   }, [active, containerRef]);
 

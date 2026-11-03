@@ -180,3 +180,46 @@ export function applyAccidentAction(action: AccidentAction, currentSection: stri
       return { section: 'Active Backlog', stamp: null, remarks: 'Repair not done' };
   }
 }
+
+/**
+ * Lifecycle action → access-catalog action key on the `accidents` module.
+ * Shared by the drawer buttons (client hint) and the PATCH routes (the
+ * actual enforcement) so both always agree.
+ */
+export const ACCIDENT_ACTION_PERMISSION: Record<AccidentAction, string> = {
+  REPAIR_DONE: 'mark-repair-done',
+  MARK_BILLED: 'mark-billed',
+  CLOSE_MX: 'close-mx',
+  REOPEN: 'reopen',
+};
+
+const MX_CLOSED = 'Case done and MX Closed';
+
+/**
+ * Editing the repair-status remark IS a lifecycle trigger: "Repair done" on
+ * a Backlog case completes it and "Repair not done" on a Repair Done case
+ * reopens it. Anything else is a plain text edit (null).
+ */
+export function remarkImpliedAction(remarks: string | null | undefined, currentSection: string): AccidentAction | null {
+  const register = registerOfSection(currentSection);
+  if (isRepairDoneRemark(remarks) && register === 'BACKLOG') return 'REPAIR_DONE';
+  if (isRepairNotDoneRemark(remarks) && register === 'REPAIR_DONE') return 'REOPEN';
+  return null;
+}
+
+/**
+ * Lifecycle actions a raw section write amounts to — a group move must not
+ * be a back door around the lifecycle permissions.
+ */
+export function sectionMoveActions(currentSection: string | null, targetSection: string): AccidentAction[] {
+  const from = currentSection ?? 'Active Backlog';
+  if (from === targetSection) return [];
+  const fromRegister = registerOfSection(from);
+  const toRegister = registerOfSection(targetSection);
+  if (fromRegister === 'BACKLOG') {
+    if (toRegister === 'BACKLOG') return [];
+    return targetSection === MX_CLOSED ? ['REPAIR_DONE', 'CLOSE_MX'] : ['REPAIR_DONE'];
+  }
+  if (toRegister === 'BACKLOG' || from === MX_CLOSED) return ['REOPEN'];
+  return targetSection === MX_CLOSED ? ['CLOSE_MX'] : [];
+}

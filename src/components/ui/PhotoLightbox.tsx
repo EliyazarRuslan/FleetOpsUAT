@@ -50,7 +50,7 @@ export default function PhotoLightbox({ photos, index, onIndexChange, onClose, l
         <div className="relative flex items-center justify-center bg-neutral-900 p-2">
           <MediaFull url={photos[index]} alt={[`${label} — attachment ${index + 1} of ${count}`, captions?.[index]].filter(Boolean).join(', ')} />
           {captions?.[index] && (
-            <p className="absolute left-4 top-4 max-w-[70%] rounded-lg bg-neutral-900/80 px-3 py-1 text-xs font-semibold text-white">{captions[index]}</p>
+            <p className="absolute left-4 top-4 max-w-[70%] rounded-md bg-neutral-900/80 px-3 py-1 text-xs font-semibold text-white">{captions[index]}</p>
           )}
           <CloseButton onClick={onClose} />
 
@@ -62,7 +62,7 @@ export default function PhotoLightbox({ photos, index, onIndexChange, onClose, l
                 onClick={() => onIndexChange((index - 1 + count) % count)}
               />
               <StepButton side="right" label="Next photo" onClick={() => onIndexChange((index + 1) % count)} />
-              <p className="text-tabular absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-neutral-900/80 px-3 py-1 text-xs font-semibold text-white">
+              <p className="text-tabular absolute bottom-4 left-1/2 -translate-x-1/2 rounded-sm bg-neutral-900/80 px-3 py-1 text-xs font-semibold text-white">
                 {index + 1} / {count}
               </p>
             </>

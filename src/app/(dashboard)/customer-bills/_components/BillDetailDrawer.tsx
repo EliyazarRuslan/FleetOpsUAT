@@ -315,7 +315,7 @@ function SubmittedBillActions({ bill, working, canSubmit, onSubmit }: {
     );
   }
   return (
-    <div className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
+    <div className="rounded-md border border-[var(--color-warm-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
       Submitted — awaiting approver. Approval happens in <span className="font-semibold">My Approvals</span>.
     </div>
   );
@@ -363,7 +363,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
 
   if (bill.status === 'REJECTED') {
     return (
-      <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-fg)]">
+      <div className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--status-danger-fg)]">
         <span className="font-semibold">Rejected.</span>{' '}
         {bill.rejectionReason ? bill.rejectionReason : 'No reason provided.'}
       </div>
@@ -372,7 +372,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
 
   if (bill.status === 'PAID') {
     return (
-      <div className="chip-success rounded-xl px-4 py-3 text-sm">
+      <div className="chip-success rounded-md px-4 py-3 text-sm">
         Paid in full. This bill is closed.
       </div>
     );
@@ -576,12 +576,12 @@ function DrawerSkeleton() {
       <div className="border-b lg:border-b-0 lg:border-r border-neutral-100 bg-[var(--color-muted-bg)] px-6 py-5 space-y-4">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-5 w-48" />
-        <Skeleton className="h-6 w-24 rounded-full" />
+        <Skeleton className="h-6 w-24 rounded-sm" />
         <Skeleton className="h-48 w-full rounded-xl" />
       </div>
       <div className="px-6 py-5 space-y-4">
         <Skeleton className="h-60 w-full rounded-2xl" />
-        <Skeleton className="h-10 w-40 ml-auto rounded-lg" />
+        <Skeleton className="h-10 w-40 ml-auto rounded-md" />
       </div>
     </div>
   );

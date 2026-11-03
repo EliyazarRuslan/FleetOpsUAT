@@ -56,7 +56,7 @@ export default function TimelineRow({ event, vehicleNumber }: { event: VehicleTi
               href={event.link}
               aria-label={`Open source: ${event.title}`}
               title={`Open ${event.title}`}
-              className="interactive inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-neutral-500 hover:text-[var(--color-primary-accessible)]"
+              className="interactive inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-2 text-xs font-semibold text-neutral-500 hover:text-[var(--color-primary-accessible)]"
             >
               Open source
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden>

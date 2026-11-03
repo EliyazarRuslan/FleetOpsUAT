@@ -25,7 +25,7 @@ export default function NeedsYouStrip({ slots, activeFilter, onFilter }: {
           type="button"
           aria-pressed={activeFilter === item.key}
           onClick={() => onFilter?.(activeFilter === item.key ? null : item.key)}
-          className={`interactive inline-flex min-h-11 items-center gap-2 rounded-sm border border-warm-border px-3 py-2 text-left text-xs ${activeFilter === item.key ? 'bg-primary-100 text-ink' : 'bg-surface-raised text-neutral-600 hover:bg-primary-50'}`}
+          className={`interactive inline-flex min-h-11 items-center gap-2 rounded-md border border-warm-border px-3 py-2 text-left text-xs ${activeFilter === item.key ? 'bg-primary-100 text-ink' : 'bg-surface-raised text-neutral-600 hover:bg-primary-50'}`}
         >
           <span className="font-semibold tabular-nums text-ink">{item.count}</span>
           <span className="flex-1">{item.label}</span>
@@ -44,7 +44,7 @@ export default function NeedsYouStrip({ slots, activeFilter, onFilter }: {
         <h2 className="inline-flex items-center gap-2 text-xs font-semibold text-ink"><span aria-hidden="true" className="size-2 rounded-full bg-primary" />Review</h2>
         {actions}
       </section>
-      <details className="planner-review-mobile rounded-sm border border-warm-border bg-muted-bg p-3">
+      <details className="planner-review-mobile rounded-lg border border-warm-border bg-muted-bg p-3">
         <summary className="interactive cursor-pointer py-1 text-sm font-semibold text-ink">Needs attention · {total}</summary>
         {actions}
       </details>

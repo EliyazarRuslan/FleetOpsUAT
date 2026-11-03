@@ -35,7 +35,7 @@ export default function JobEvidenceStatus({ matches }: { matches: readonly Evide
   };
 
   return (
-    <div role="status" className="mb-3 flex flex-col gap-2 rounded-lg bg-[var(--color-surface)] px-3 py-2.5">
+    <div role="status" className="mb-3 flex flex-col gap-2 rounded-md bg-[var(--color-surface)] px-3 py-2.5">
       <p className="m-0 text-mobile-support font-semibold text-charcoal">
         {photoCount(evidenceTotal(counts))} for this job not received yet
       </p>
@@ -50,14 +50,14 @@ export default function JobEvidenceStatus({ matches }: { matches: readonly Evide
             type="button"
             onClick={() => void retryFailed()}
             disabled={retrying}
-            className="interactive inline-flex min-h-11 items-center rounded-full bg-charcoal px-4 text-mobile-support font-semibold text-white disabled:opacity-60"
+            className="interactive inline-flex min-h-11 items-center rounded-md bg-charcoal px-4 text-mobile-support font-semibold text-white disabled:opacity-60"
           >
             {retrying ? 'Retrying…' : 'Retry now'}
           </button>
         )}
         <Link
           href="/m/sync"
-          className="interactive inline-flex min-h-11 items-center rounded-full border border-[var(--color-warm-border)] px-4 text-mobile-support font-semibold text-charcoal"
+          className="interactive inline-flex min-h-11 items-center rounded-md border border-[var(--color-warm-border)] px-4 text-mobile-support font-semibold text-charcoal"
         >
           Open Sync
         </Link>

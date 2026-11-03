@@ -168,7 +168,7 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
                   type="file"
                   accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
                   onChange={(e) => { fileRef.current = e.target.files?.[0] ?? null; }}
-                  className="block w-full text-sm text-neutral-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--color-primary)] file:px-3 file:py-2 file:text-sm file:font-bold file:text-black"
+                  className="block w-full text-sm text-neutral-600 file:mr-3 file:rounded-md file:border-0 file:bg-[var(--color-primary)] file:px-3 file:py-2 file:text-sm file:font-bold file:text-black"
                 />
               </div>
               <div>
@@ -176,7 +176,7 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
                 <textarea
                   id="quote-notes"
                   value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
-                  className="w-full rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
+                  className="w-full rounded-md border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
                 />
               </div>
             </div>
@@ -259,25 +259,25 @@ function LineItemsCard({
               placeholder="Description (e.g. brake pads)"
               value={it.description}
               onChange={(e) => onUpdate(i, 'description', e.target.value)}
-              className="col-span-6 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
+              className="col-span-6 rounded-md border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
             />
             <input
               aria-label="Quantity" type="number" min="0" step="1" placeholder="Qty"
               value={it.quantity}
               onChange={(e) => onUpdate(i, 'quantity', e.target.value)}
-              className="col-span-2 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
+              className="col-span-2 rounded-md border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
             />
             <input
               aria-label="Unit price" type="number" min="0" step="0.01" placeholder="Unit $"
               value={it.unitPrice}
               onChange={(e) => onUpdate(i, 'unitPrice', e.target.value)}
-              className="col-span-3 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
+              className="col-span-3 rounded-md border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
             />
             <button
               type="button"
               onClick={() => onRemove(i)}
               aria-label="Remove line"
-              className="col-span-1 rounded-lg text-neutral-400 hover:text-red-600"
+              className="col-span-1 rounded-md text-neutral-400 hover:text-red-600"
             >×</button>
           </div>
         ))}

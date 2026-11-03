@@ -40,7 +40,7 @@ export default function AccountInfoCard({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="min-w-0">
           <span className="label-th">User Name</span>
-          <p className="mt-1.5 flex h-9 items-center gap-1.5 truncate rounded-lg border border-neutral-200 bg-[var(--color-muted-bg)] px-3 text-sm text-neutral-500">
+          <p className="mt-1.5 flex h-9 items-center gap-1.5 truncate rounded-md border border-neutral-200 bg-[var(--color-muted-bg)] px-3 text-sm text-neutral-500">
             {target.email}
             <svg className="size-3.5 shrink-0 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />

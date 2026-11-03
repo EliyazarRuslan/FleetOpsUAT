@@ -74,7 +74,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
           {chain.sourceMakeModel && (
             <span className="text-xs text-neutral-500 truncate">· {chain.sourceMakeModel}</span>
           )}
-          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] px-2.5 py-0.5 text-xs font-semibold">
+          <span className="ml-auto inline-flex items-center gap-1 rounded-sm bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] px-2.5 py-0.5 text-xs font-semibold">
             {total} replacement{total === 1 ? '' : 's'}
           </span>
         </div>
@@ -115,13 +115,13 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <span className="text-xs text-neutral-500 truncate">· {ev.makeModel}</span>
                   )}
                   {ev.isActive && (
-                    <span className="inline-block rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] px-2 py-0.5 text-xs font-semibold">
+                    <span className="inline-block rounded-sm bg-[var(--status-success-bg)] text-[var(--status-success-fg)] px-2 py-0.5 text-xs font-semibold">
                       Active
                     </span>
                   )}
                   {ev.isLegacy && (
                     <span
-                      className="inline-block rounded-full bg-neutral-100 text-neutral-600 px-2 py-0.5 text-xs font-semibold"
+                      className="inline-block rounded-sm bg-neutral-100 text-neutral-600 px-2 py-0.5 text-xs font-semibold"
                       title="Pre-audit record — timestamp derived from Date Out"
                     >
                       Legacy
@@ -248,7 +248,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery 
 
         {/* Summary */}
         {hasQuery && !isLoading && !isError && chains.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] px-4 py-3">
             <div>
               <p className="label-section text-[var(--status-warning-fg)]">Vehicles tracked</p>
               <p className="text-lg font-bold text-[var(--status-warning-fg)]">{chains.length}</p>

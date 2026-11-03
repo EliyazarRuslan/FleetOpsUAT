@@ -23,7 +23,7 @@ interface CaseSectionProps {
 }
 
 const INPUT_CLS =
-  'w-full rounded-lg border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-neutral-100';
+  'w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm text-ink focus-visible:border-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-neutral-100';
 
 function FieldEditor({ field, edit }: { field: CaseField; edit: CaseEditApi }) {
   const id = useId();

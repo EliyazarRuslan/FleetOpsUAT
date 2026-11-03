@@ -45,7 +45,7 @@ function WorkshopRow({ workshop: w, onRename, onToggle, toggling }: {
         disabled={toggling}
         title={inactive ? `Reactivate ${w.label}` : `Deactivate ${w.label} — hides it from suggestions`}
         aria-label={inactive ? `Reactivate ${w.label}` : `Deactivate ${w.label}`}
-        className={`interactive shrink-0 rounded-lg border px-2.5 py-1 text-3xs font-extrabold uppercase tracking-label disabled:opacity-50 ${
+        className={`interactive shrink-0 rounded-md border px-2.5 py-1 text-3xs font-extrabold uppercase tracking-label disabled:opacity-50 ${
           inactive
             ? 'border-[var(--status-success-border)] text-[var(--status-success-fg)] hover:bg-[var(--status-success-bg)]'
             : 'border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-ink'
@@ -166,7 +166,7 @@ export default function WorkshopsSection() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search…"
             aria-label="Search workshops"
-            className="h-9 sm:h-8 w-40 rounded-lg border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
+            className="h-9 sm:h-8 w-40 rounded-md border border-neutral-200 px-3 text-xs focus:border-ink focus:outline-none"
           />
           {error && <span role="alert" className="text-xs text-[var(--status-danger-fg)] basis-full sm:basis-auto">{error}</span>}
         </div>

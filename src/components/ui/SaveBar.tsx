@@ -20,7 +20,7 @@ interface SaveBarProps {
 }
 
 const FLOATING_CLS =
-  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-surface-raised/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-surface-raised/85 group-data-[assistant=docked]/shell:right-[calc(var(--assistant-panel-width)+1rem)] csp-static-da00adfdee1b'; // steps clear of the docked assistant; static class holds the bottom offset (strict CSP)
+  'animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-md border border-[var(--color-warm-border)] bg-surface-raised/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-surface-raised/85 group-data-[assistant=docked]/shell:right-[calc(var(--assistant-panel-width)+1rem)] csp-static-da00adfdee1b'; // steps clear of the docked assistant; static class holds the bottom offset (strict CSP)
 const INLINE_CLS = 'flex flex-wrap items-center gap-2';
 
 function stagedLabel(count: number, saving: boolean, error: string | null | undefined): string {
@@ -91,7 +91,7 @@ function AutoSaveBar({ count, saving, error, onSave }: SaveBarProps) {
         {saving ? 'Saving…' : error || 'Auto-saving…'}
       </span>
       {error && !saving && onSave && (
-        <button type="button" onClick={onSave} className="interactive min-h-11 shrink-0 rounded-lg border border-[var(--color-warm-border)] px-3 text-xs font-semibold text-ink">
+        <button type="button" onClick={onSave} className="interactive min-h-11 shrink-0 rounded-md border border-[var(--color-warm-border)] px-3 text-xs font-semibold text-ink">
           Retry
         </button>
       )}

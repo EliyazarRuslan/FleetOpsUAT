@@ -9,6 +9,7 @@ import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { logActionAudit } from '@/server/audit';
+import { guardBooking, holdResponseExtra, recordBookingOverride } from '@/server/accidents/bookingHold';
 
 /**
  * POST /api/rentals/exchange  (web cookie auth)
@@ -88,7 +89,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    // Accident booking guard (flag-gated): only the incoming vehicle goes out.
+    const holdGuard = await guardBooking(user, [data.incomingVehicle], body.accidentHoldOverride);
+    if (!holdGuard.ok) return holdGuard.response;
+
     const exchangeRef = newExchangeRef();
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Rental exchange', ref: exchangeRef });
+    if (overrideAuditFailed) return overrideAuditFailed;
     const linkNote = (label: string): string => {
       const reason = data.reason ? ` — ${data.reason}` : '';
       const extra = data.notes ? ` (${data.notes})` : '';
@@ -166,7 +173,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    return NextResponse.json({ success: true, data: { exchangeRef, voucherRef } }, { status: 201 });
+    return NextResponse.json({ success: true, data: { exchangeRef, voucherRef }, ...holdResponseExtra(holdGuard) }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

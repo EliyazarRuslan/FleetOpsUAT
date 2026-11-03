@@ -74,6 +74,11 @@ export interface DetailingCard {
   fuelType: string | null;
   /** Replacement vehicle's fleet-master fuel type (normalised code). */
   replacementFuelType: string | null;
+  /** Raw fleet-master vehicle_type (flv / flr) — picks the condition diagram. */
+  vehicleType?: string | null;
+  replacementVehicleType?: string | null;
+  /** Customer contact email on the job (fc_detailing_jobs.user_email). */
+  userEmail?: string | null;
   /** Primary vehicle's fleet-master service record — the Current Mileage
    *  floor on the mobile Start gate. Null when missing or unparseable. */
   lastServicingMileage: number | null;
@@ -179,6 +184,11 @@ const FUEL_TYPE_CODES = new Set([
   'PETROL', 'DIESEL', 'PETROL_HYBRID', 'DIESEL_HYBRID', 'ELECTRIC', 'OTHER',
 ]);
 
+/** Trimmed string or null for blank / non-string DB values. */
+function trimOrNull(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+}
+
 /** Normalize a fleet-master fuel_type value ("Petrol Hybrid", "diesel") to
  *  the mobile form's option code; unknown values → null (left unselected). */
 function normalizeFuelType(raw: unknown): string | null {
@@ -216,12 +226,12 @@ export const DETAILING_COLUMNS = `
   j.username, j.contact_number, j.company, j.job_scope, j.remarks, j.action_taken,
   j.workshop_scopes, j.replacement_decision,
   j.photo_urls, j.checklist_photos, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
-  j.completed_by, j.updated_at, j.reopen_status, j.current_mileage,
+  j.completed_by, j.updated_at, j.reopen_status, j.current_mileage, j.user_email,
   fl.model AS live_replacement_model,
   flv.obu_number AS veh_obu_number, flv.fuel_type AS veh_fuel_type,
   flv.last_servicing_mileage AS veh_last_svc_km, flv.last_servicing_date AS veh_last_svc_date,
-  flv.next_servicing_mileage AS veh_next_svc_km,
-  flr.fuel_type AS rpl_fuel_type,
+  flv.next_servicing_mileage AS veh_next_svc_km, flv.vehicle_type AS veh_vehicle_type,
+  flr.fuel_type AS rpl_fuel_type, flr.vehicle_type AS rpl_vehicle_type,
   flr.last_servicing_mileage AS rpl_last_svc_km, flr.last_servicing_date AS rpl_last_svc_date,
   flr.next_servicing_mileage AS rpl_next_svc_km,
   (SELECT TOP 1 vr.odometer_km FROM fc_vehicle_readings vr
@@ -367,6 +377,9 @@ export function mapDetailingRow(
     obuNumber: ((j.veh_obu_number as string | null) ?? '').trim() || null,
     fuelType: normalizeFuelType(j.veh_fuel_type),
     replacementFuelType: normalizeFuelType(j.rpl_fuel_type),
+    vehicleType: trimOrNull(j.veh_vehicle_type),
+    replacementVehicleType: trimOrNull(j.rpl_vehicle_type),
+    userEmail: trimOrNull(j.user_email),
     lastServicingMileage: parseMileage(j.veh_last_svc_km),
     lastServicingDate: ((j.veh_last_svc_date as string | null) ?? '').trim() || null,
     nextServicingMileage: parseMileage(j.veh_next_svc_km),

@@ -20,6 +20,7 @@ const TYPE_LABELS: Record<VehicleEventType, string> = {
   inspection: 'Inspections',
   lta: 'LTA',
   edit: 'Edits',
+  condition: 'Vehicle Checks',
 };
 
 const BASE_COLUMNS = [

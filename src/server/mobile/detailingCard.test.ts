@@ -144,3 +144,29 @@ describe('attachEffectiveReports', () => {
     expect(input[0].effectiveReport).toBeNull();
   });
 });
+
+describe('vehicle condition prefill fields', () => {
+  it('maps fleet vehicle types and the job email, trimmed', () => {
+    const card = mapDetailingRow(
+      { ...baseRow, veh_vehicle_type: ' VAN ', rpl_vehicle_type: 'SEDAN', user_email: ' a@b.co ' },
+      null,
+      null,
+    );
+    expect(card.vehicleType).toBe('VAN');
+    expect(card.replacementVehicleType).toBe('SEDAN');
+    expect(card.userEmail).toBe('a@b.co');
+  });
+
+  it('is null when the fleet rows or email are missing/blank', () => {
+    const card = mapDetailingRow({ ...baseRow, veh_vehicle_type: null, rpl_vehicle_type: '', user_email: '  ' }, null, null);
+    expect(card.vehicleType).toBeNull();
+    expect(card.replacementVehicleType).toBeNull();
+    expect(card.userEmail).toBeNull();
+  });
+
+  it('selects vehicle_type from both fleet joins and the job email', () => {
+    expect(DETAILING_COLUMNS).toContain('flv.vehicle_type AS veh_vehicle_type');
+    expect(DETAILING_COLUMNS).toContain('flr.vehicle_type AS rpl_vehicle_type');
+    expect(DETAILING_COLUMNS).toContain('j.user_email');
+  });
+});

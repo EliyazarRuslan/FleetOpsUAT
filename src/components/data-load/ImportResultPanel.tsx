@@ -51,12 +51,12 @@ export default function ImportResultPanel({ fileName, badges, note, errors, onRe
         {note}
 
         {errors.length > 0 && (
-          <div className="rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
+          <div className="rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
             <button
               type="button"
               onClick={() => setErrorsOpen((o) => !o)}
               aria-expanded={errorsOpen}
-              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-lg"
+              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 rounded-md"
             >
               <span>{fmtCount(errors.length, 'row')} could not be imported</span>
               <svg

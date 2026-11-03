@@ -242,7 +242,7 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
                   key={tier}
                   type="button"
                   onClick={() => setMajorTier(active ? null : tier)}
-                  className={`interactive rounded-lg border px-2 py-2 text-sm font-semibold ${
+                  className={`interactive rounded-md border px-2 py-2 text-sm font-semibold ${
                     active
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-neutral-800)] ring-2 ring-[var(--color-primary)]'
                       : 'border-neutral-200 bg-white text-neutral-600'
@@ -342,7 +342,7 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
                     key={opt.value}
                     type="button"
                     onClick={() => setRplLocation(opt.value)}
-                    className={`interactive rounded-lg border px-2 py-2 text-[13px] font-semibold ${
+                    className={`interactive rounded-md border px-2 py-2 text-[13px] font-semibold ${
                       active
                         ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-neutral-800)] ring-2 ring-[var(--color-primary)]'
                         : 'border-neutral-200 bg-white text-neutral-600'
@@ -364,7 +364,7 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
                     key={v}
                     type="button"
                     onClick={() => setRplClean(v)}
-                    className={`interactive rounded-lg border px-2 py-2 text-[13px] font-semibold ${
+                    className={`interactive rounded-md border px-2 py-2 text-[13px] font-semibold ${
                       active
                         ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-neutral-800)] ring-2 ring-[var(--color-primary)]'
                         : 'border-neutral-200 bg-white text-neutral-600'
@@ -402,7 +402,7 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
       </Section>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
           {error}
         </div>
       )}

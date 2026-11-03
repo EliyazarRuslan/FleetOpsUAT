@@ -48,7 +48,7 @@ export default function VisitProgress({ workflow, compact = false, className }: 
               aria-current={state === 'current' ? 'step' : undefined}
               className="flex min-w-0 flex-1 flex-col gap-1"
             >
-              <span aria-hidden className={cn('h-1.5 rounded-full', BAR_CLASS[state])} />
+              <span aria-hidden className={cn('h-1.5 rounded-xs', BAR_CLASS[state])} />
               <span
                 className={cn(
                   compact

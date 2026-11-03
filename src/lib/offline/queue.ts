@@ -79,6 +79,9 @@ import { currentOwnerId, ownerFromToken } from '@/lib/mobile/sessionOwner';
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
 import { requestBackgroundSync } from './backgroundSync';
 import { clearStableClientId } from './clientId';
+import { classify409, read409Body, stalledPendingMessage } from './conflict409';
+
+export { SECTION_LOCKED_QUEUE_MESSAGE } from './conflict409';
 
 const DB_NAME = 'fleetops-offline';
 const DB_VERSION = 1;
@@ -187,6 +190,20 @@ export interface QueuedItem {
    * {@link predecessorBlocks}).
    */
   transientTries?: number;
+  /**
+   * A 409 `ID_CONFLICT` carrying `existingId` (the server already holds this
+   * record under another client id — e.g. a vehicle condition created on a
+   * second device) rewrites `body.id` to that id ONCE and retries; the flag
+   * is cleared, so a second conflict is set aside like any conflictOn409.
+   * Mirrored in `public/sw-replay.js`.
+   */
+  adoptExistingIdOnce?: boolean;
+  /**
+   * Epoch millis of the first 409 SIGNATURE_PENDING this item got. The item
+   * is set aside once its predecessor is set aside or this is 24 h old —
+   * see `stalledPendingMessage` (conflict409.ts). Cleared by a retry.
+   */
+  pendingSince?: number;
 }
 
 /** A predecessor that failed this many times no longer holds its successor back. */
@@ -729,6 +746,72 @@ const BODY_REFUSAL_STATUSES = new Set([400, 413, 415, 422]);
  */
 export type RetryQueuedResult = 'reset' | 'in-flight' | 'missing';
 
+/** The record with its set-aside state cleared — see {@link retryQueued}'s doc. */
+function resetForRetry(existing: QueuedItem): QueuedItem {
+  const rest: QueuedItem = { ...existing };
+  delete rest.failed;
+  const bodyRefusal = existing.lastStatus != null && BODY_REFUSAL_STATUSES.has(existing.lastStatus);
+  if (bodyRefusal) {
+    rest.retries = MAX_RETRIES - 1;
+  } else {
+    delete rest.retries;
+  }
+  // shouldWaitBeforeRetry reads none of these off the record (backoff
+  // lives in the in-memory map) — cleared here purely so the record
+  // itself, and the sync screen, stop showing the old failure.
+  delete rest.lastStatus;
+  delete rest.lastError;
+  delete rest.lastAttemptAt;
+  delete rest.pendingSince;
+  // An EXPIRED claim never blocks an explicit user-initiated retry.
+  delete rest.claimedUntil;
+  return rest;
+}
+
+/** Every item linked to `id` through `waitsFor`, either direction (a PNG → sign → generate chain). */
+function waitsForChain(items: readonly QueuedItem[], id: string): Set<string> {
+  const chain = new Set<string>([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const item of items) {
+      if (!item.waitsFor) continue;
+      const pred = item.waitsFor;
+      if (chain.has(item.id) && !chain.has(pred)) {
+        chain.add(pred);
+        grew = true;
+      } else if (chain.has(pred) && !chain.has(item.id)) {
+        chain.add(item.id);
+        grew = true;
+      }
+    }
+  }
+  return chain;
+}
+
+/**
+ * A retry of one link of a `waitsFor` chain re-queues the whole chain: every
+ * other set-aside item of it (e.g. the sign and generate that were set aside
+ * because their signature PNG was) is reset too. Live-claimed items are left
+ * alone. Never throws.
+ */
+async function retryLinked(id: string, ownerId: string): Promise<void> {
+  try {
+    const items = await listQueued(ownerId);
+    const chain = waitsForChain(items, id);
+    const now = Date.now();
+    const linked = items.filter(
+      (item) => item.id !== id && chain.has(item.id) && item.failed && !(item.claimedUntil != null && item.claimedUntil > now),
+    );
+    await Promise.all(linked.map(async (item) => {
+      await updateQueued(item.id, (current) => (current.failed ? resetForRetry(current) : current), ownerId);
+      backoff.delete(item.id);
+    }));
+  } catch (err) {
+    console.error('[offline queue] failed to re-queue the linked items of', id, err);
+  }
+}
+
 export async function retryQueued(id: string, ownerId = currentOwnerId()): Promise<RetryQueuedResult> {
   const db = await openDb();
   return new Promise<RetryQueuedResult>((resolve, reject) => {
@@ -743,29 +826,18 @@ export async function retryQueued(id: string, ownerId = currentOwnerId()): Promi
         result = 'in-flight';
         return; // Live claim — leave the item untouched, see the doc above.
       }
-      const rest: QueuedItem = { ...existing };
-      delete rest.failed;
-      const bodyRefusal = existing.lastStatus != null && BODY_REFUSAL_STATUSES.has(existing.lastStatus);
-      if (bodyRefusal) {
-        rest.retries = MAX_RETRIES - 1;
-      } else {
-        delete rest.retries;
-      }
-      // shouldWaitBeforeRetry reads none of these off the record (backoff
-      // lives in the in-memory map) — cleared here purely so the record
-      // itself, and the sync screen, stop showing the old failure.
-      delete rest.lastStatus;
-      delete rest.lastError;
-      delete rest.lastAttemptAt;
-      // An EXPIRED claim never blocks an explicit user-initiated retry.
-      delete rest.claimedUntil;
+      const rest = resetForRetry(existing);
       store.put(rest);
       result = 'reset';
     };
     getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to retry'));
     tx.oncomplete = () => {
       backoff.delete(id);
-      resolve(result);
+      if (result === 'reset' && ownerId) {
+        void retryLinked(id, ownerId).then(() => resolve(result));
+      } else {
+        resolve(result);
+      }
     };
     tx.onerror = () => reject(tx.error ?? new Error('Retry transaction failed'));
     tx.onabort = () => reject(tx.error ?? new Error('Retry transaction aborted'));
@@ -962,6 +1034,33 @@ async function predecessorPending(waiter: QueuedItem, ownerId: string): Promise<
   }
 }
 
+/**
+ * Book-keeping for a 409 SIGNATURE_PENDING ("not yet"): transient backoff and
+ * `pendingSince`, or — once the predecessor is set aside or 24 h have passed
+ * — set the item aside (see `stalledPendingMessage`). Returns whether a
+ * write landed.
+ */
+async function recordPending(claimed: QueuedItem, ownerId: string): Promise<boolean> {
+  noteTransientFailure(claimed.id, Date.now());
+  const predecessor = claimed.waitsFor
+    ? (await listQueued(ownerId).catch(() => [] as QueuedItem[])).find((i) => i.id === claimed.waitsFor)
+    : undefined;
+  return updateQueued(
+    claimed.id,
+    guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+      const now = Date.now();
+      const stalled = stalledPendingMessage(current, predecessor, now);
+      const tried = { ...current, transientTries: (current.transientTries ?? 0) + 1, pendingSince: current.pendingSince ?? now };
+      if (stalled) return withoutClaim({ ...withAttempt(tried, 409, stalled), failed: true });
+      return withoutClaim(withAttempt(tried, 409, 'Waiting for the signature to sync'));
+    }),
+    ownerId,
+  ).catch((err: unknown) => {
+    console.error('[offline queue] failed to record attempt', claimed.id, err);
+    return false;
+  });
+}
+
 export async function flushQueue(
   getToken: () => string | null,
 ): Promise<{ sent: number; failed: number }> {
@@ -1042,7 +1141,30 @@ export async function flushQueue(
       break;
     }
 
-    if (response.status === 409 && (claimed.conflictOn409 || claimed.url === '/api/mobile/detailing-reports')) {
+    // A 409 is read once (from a clone) and classified — see conflict409.ts:
+    // SIGNATURE_PENDING is "not yet" (falls through to the transient branch),
+    // a conflictOn409 item is set aside, anything else is server-side dedupe.
+    const verdict = response.status === 409 ? classify409(claimed, await read409Body(response)) : null;
+    if (verdict?.action === 'adopt') {
+      const adopted = await updateQueued(
+        claimed.id,
+        guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+          // A fresh copy: the server's id in the body, the one-shot flag spent.
+          const next: QueuedItem = {
+            ...withAttempt(current, 409, `Adopted the server's id ${verdict.existingId}`),
+            body: { ...(current.body as Record<string, unknown>), id: verdict.existingId },
+          };
+          delete next.adoptExistingIdOnce;
+          return withoutClaim(next);
+        }),
+        ownerId,
+      ).catch((err: unknown) => {
+        console.error('[offline queue] failed to record attempt', claimed.id, err);
+        return false;
+      });
+      if (adopted) failed += 1;
+    } else if (verdict?.action === 'set-aside') {
+      const conflictMessage = verdict.message;
       // This item opted into optimistic-concurrency semantics: a 409 means
       // someone else changed the record first, NOT "already applied, safe
       // to drop". Set aside immediately (no bounded-retry budget — retrying
@@ -1052,7 +1174,7 @@ export async function flushQueue(
       const wrote = await updateQueued(
         claimed.id,
         guardStamp(claimed.id, claimed.claimedUntil, (current) =>
-          withoutClaim({ ...withAttempt(current, 409, 'Conflict — changed elsewhere'), failed: true }),
+          withoutClaim({ ...withAttempt(current, 409, conflictMessage), failed: true }),
         ),
         ownerId,
       ).catch((err: unknown) => {
@@ -1060,7 +1182,7 @@ export async function flushQueue(
         return false;
       });
       if (wrote) failed += 1;
-    } else if (response.ok || response.status === 409) {
+    } else if (response.ok || verdict?.action === 'drop') {
       // 2xx, or server-side dedupe (409) — the record exists; safe to drop.
       try {
         // `expectedClaimedUntil` here is the SAME `guardStamp` identity
@@ -1081,6 +1203,8 @@ export async function flushQueue(
         // just gets resent next time, which the server dedupes harmlessly.
         console.error('[offline queue] failed to remove sent item', claimed.id, err);
       }
+    } else if (verdict?.action === 'retry') {
+      if (await recordPending(claimed, ownerId)) failed += 1;
     } else if (isPermanentRejection(response.status)) {
       // Permanent client-side rejection: retry a bounded number of times,
       // then set aside so a stale token / invalid record isn't hammered forever.
@@ -1107,7 +1231,7 @@ export async function flushQueue(
       ).catch(recordAttempt);
       if (wrote) failed += 1;
     } else {
-      // 5xx / 429 — transient server error, keep for the next pass
+      // 5xx / 429 / a "not yet" 409 — transient, keep for the next pass
       // uncounted. Escalates the in-memory backoff on EVERY transient
       // outcome, independent of whether the record below gets re-put.
       noteTransientFailure(claimed.id, Date.now());

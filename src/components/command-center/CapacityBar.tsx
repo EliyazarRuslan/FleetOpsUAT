@@ -39,9 +39,9 @@ export default function CapacityBar({
         aria-valuemin={0}
         aria-valuemax={max}
         aria-valuenow={count}
-        className="block h-1 w-16 overflow-hidden rounded-full bg-neutral-200"
+        className="block h-1 w-16 overflow-hidden rounded-xs bg-neutral-200"
       >
-        <CspSpan className={`block h-full rounded-full ${FILL[tone]}`} style={{ width: `${pct}%` }} />
+        <CspSpan className={`block h-full rounded-xs ${FILL[tone]}`} style={{ width: `${pct}%` }} />
       </span>
       <span className={`whitespace-nowrap text-sm tabular-nums ${tone === 'danger' ? 'text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}>
         {count}/{max}{note && ` · ${note}`}

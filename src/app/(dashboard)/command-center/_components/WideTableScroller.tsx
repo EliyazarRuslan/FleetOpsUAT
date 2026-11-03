@@ -79,7 +79,9 @@ export default function WideTableScroller({
   // viewport-relative stickiness.
   return (
     <div id={id} className={`clip-to-radius ${className ?? ''}`.trim()}>
-      <div ref={scrollerRef} className="overflow-x-auto">
+      {/* Native bar hidden: the proxy below is the one visible scrollbar, so
+          the two never stack at the bottom of the panel. */}
+      <div ref={scrollerRef} className="scrollbar-none overflow-x-auto">
         {children}
       </div>
       {/* Focusable so the arrow keys pan for keyboard users too — Chrome only

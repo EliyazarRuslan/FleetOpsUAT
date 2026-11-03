@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
@@ -7,6 +8,35 @@ import { canDecideQuotationByPolicy } from '../../access';
 import { rolesOf } from '@/types/auth';
 import * as engine from '@/server/workflow';
 import { logActionAudit } from '@/server/audit';
+import { afterQuotationDecided } from '@/server/vendorPortal/notify';
+import { routeStuckVendorQuote } from '@/server/vendorPortal/reconcile';
+
+const VENDOR_ROUTING_MESSAGE = 'This vendor quote is still being routed for approval — try again in a minute';
+const STALE_REVISION_MESSAGE = 'The vendor changed this quote after you opened it — review the latest version before approving';
+
+// Optional: the revision the approver reviewed. When sent, approval is bound to it.
+const BodySchema = z.strictObject({ expectedRevision: z.number().int().positive().optional() });
+
+/** Parse the optional JSON body; an empty body means "no revision binding". */
+async function readExpectedRevision(request: NextRequest): Promise<number | undefined | 'invalid'> {
+  const text = await request.text();
+  if (!text.trim()) return undefined;
+  try {
+    const parsed = BodySchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data.expectedRevision : 'invalid';
+  } catch {
+    return 'invalid';
+  }
+}
+
+/** Current revision of the quotation (vendor-portal column). */
+async function currentRevision(quotationId: number): Promise<number | null> {
+  const pool = await getPool();
+  const result = await pool.request().input('id', sql.Int, quotationId)
+    .query('SELECT revision FROM quotations WHERE id = @id');
+  const row = result.recordset[0] as { revision?: unknown } | undefined;
+  return row?.revision == null ? null : Number(row.revision);
+}
 
 /** Map a workflow-engine error message to the HTTP status the clients expect. */
 function engineErrorStatus(error: string | undefined): number {
@@ -31,6 +61,11 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Invalid quotation ID' }, { status: 400 });
     }
 
+    const expectedRevision = await readExpectedRevision(request);
+    if (expectedRevision === 'invalid') {
+      return NextResponse.json({ success: false, error: 'Invalid request body' }, { status: 400 });
+    }
+
     const existing = await getQuotationById(quotationId);
     if (!existing) return NextResponse.json({ success: false, error: 'Quotation not found' }, { status: 404 });
 
@@ -39,6 +74,13 @@ export async function POST(
     // transaction, so we must NOT also run the inline UPDATE here on success.
     const instance = await engine.getInstanceForObject('QUOTATION', qid);
     if (instance) {
+      // Bind the approval to the revision the approver reviewed. Read the revision
+      // AFTER resolving the instance: a vendor amend cancels the open instance before
+      // bumping the revision, so either this read sees the bump (409 here) or the
+      // engine finds the instance already cancelled (409 below) — never a newer one.
+      if (expectedRevision !== undefined && (await currentRevision(quotationId)) !== expectedRevision) {
+        return NextResponse.json({ success: false, error: STALE_REVISION_MESSAGE }, { status: 409 });
+      }
       const decided = await engine.approve({
         instanceId: instance.id,
         userId: user.userId,
@@ -55,8 +97,15 @@ export async function POST(
         fieldName: 'status', oldValue: existing.status, newValue: 'APPROVED',
         summary: `Approved quotation ${existing.quotationRef} for ${existing.vehicleRegno ?? 'vehicle'} — $${existing.totalAmount.toFixed(2)}`,
       }).catch((e) => console.error('[workshop quotation approve POST] audit failed:', e));
+      afterQuotationDecided(quotationId, 'APPROVED')
+        .catch((e) => console.error('[workshop quotation approve POST] vendor notify failed:', e));
       const data = await getQuotationById(quotationId);
       return NextResponse.json({ success: true, data });
+    }
+
+    // A vendor-portal quote must go through the engine: never decide it inline.
+    if (existing.status.toUpperCase() === 'PENDING' && (await routeStuckVendorQuote(quotationId))) {
+      return NextResponse.json({ success: false, error: VENDOR_ROUTING_MESSAGE }, { status: 409 });
     }
 
     // Legacy fallback (no engine instance — quotation created before the engine):
@@ -110,6 +159,8 @@ export async function POST(
       fieldName: 'status', oldValue: existing.status, newValue: 'APPROVED',
       summary: `Approved quotation ${existing.quotationRef} for ${existing.vehicleRegno ?? 'vehicle'} — $${existing.totalAmount.toFixed(2)}`,
     }).catch((e) => console.error('[workshop quotation approve POST] audit failed:', e));
+    afterQuotationDecided(quotationId, 'APPROVED')
+      .catch((e) => console.error('[workshop quotation approve POST] vendor notify failed:', e));
 
     const data = await getQuotationById(quotationId);
     return NextResponse.json({ success: true, data });

@@ -11,7 +11,7 @@ export const BANNER_CLS =
 
 /** Inline action inside the banner — sized to stay tappable in the thin bar. */
 export const BANNER_ACTION_CLS =
-  'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-mobile-label font-semibold disabled:opacity-40';
+  'inline-flex min-h-[44px] items-center rounded-md px-2.5 text-mobile-label font-semibold disabled:opacity-40';
 
 interface AmberBarProps {
   label: string;
@@ -78,7 +78,7 @@ export function AttentionBar({ failed }: AttentionBarProps) {
       className={cspCn(cn(BANNER_CLS, 'border-b border-[var(--color-warm-border)] text-neutral-700'), 'csp-static-ff8632418916')}
 
     >
-      <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-400" />
+      <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-xs bg-neutral-400" />
       <Link href="/m/sync" aria-label="Open sync screen" className="underline underline-offset-2">
         {label}
       </Link>

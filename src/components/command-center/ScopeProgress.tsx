@@ -104,7 +104,7 @@ function ReplacementKeptChip({ pair }: { pair: WorkshopScopePair }) {
   return (
     <span
       title={`${pair.replacementKeptBy ?? '—'} · ${fmtTime(pair.replacementKeptAt)}`}
-      className="rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-bold text-[var(--status-warning-fg)]"
+      className="rounded-sm bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-bold text-[var(--status-warning-fg)]"
     >
       Repl. kept by customer
     </span>

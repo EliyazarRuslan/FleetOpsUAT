@@ -11,6 +11,7 @@ import { recordFailedVisit, newFailureEntries } from '@/server/claims/failedVisi
 import { requirePrincipalAction } from '@/server/accessControl';
 import { filterEditableFields, canEditField, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
+import { releaseToVendor } from '@/server/vendorPortal/release';
 import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { parseChecklistPhotos } from '@/lib/detailingChecklist';
@@ -32,6 +33,11 @@ import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplicati
 import { nextJobRef } from '@/server/detailing/jobRef';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
 import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
+import { dispatchedJobPlates } from '@/lib/accidents/dispatchPlates';
+import {
+  BOOKING_CLEAR, guardBooking, holdResponseExtra, recordBookingOverride, type BookingGuard,
+} from '@/server/accidents/bookingHold';
+import { guardReplacementPlateChange } from '@/server/accidents/jobReplacementGuard';
 
 /** Untimed rail lanes that stay visible on every board from their job_date
  *  onward (see the GET condition below). WAITLIST is absent on purpose — it is
@@ -653,6 +659,9 @@ export async function PATCH(request: NextRequest) {
     const overrideReason = typeof rawFields.overrideReason === 'string' ? rawFields.overrideReason.trim() : '';
     delete rawFields.overrideCutoff;
     delete rawFields.overrideReason;
+    // Accident booking guard override — a request flag, never a column.
+    const accidentHoldOverride: unknown = rawFields.accidentHoldOverride;
+    delete rawFields.accidentHoldOverride;
 
     // Only three states are valid: '' / null (undecided), 'NONE' (no replacement
     // needed), 'NEEDED' (replacement needed, awaiting assign). Reject anything else.
@@ -739,6 +748,14 @@ export async function PATCH(request: NextRequest) {
         );
       }
       fields.replacementVehicle = rv;
+    }
+
+    // Accident booking guard (flag-gated): a new or changed replacement plate
+    // hands that vehicle to the customer — same rules + override as Add job.
+    let holdGuard: BookingGuard = BOOKING_CLEAR;
+    if (typeof fields.replacementVehicle === 'string' && fields.replacementVehicle) {
+      holdGuard = await guardReplacementPlateChange(user, id, fields.replacementVehicle, accidentHoldOverride);
+      if (!holdGuard.ok) return holdGuard.response;
     }
 
     const vehReplErr = checkVehReplRemarks(fields);
@@ -912,6 +929,8 @@ export async function PATCH(request: NextRequest) {
       if (row) preMove = { date: row.d, slot: row.time_slot ?? null };
     }
 
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Command Center job (replacement plate)', ref: id });
+    if (overrideAuditFailed) return overrideAuditFailed;
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
 
     // Completing from the web closes the replicated breakdown case too —
@@ -1081,11 +1100,21 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    // Vendor portal (Task 2.8): a job moved to WORKSHOP is released to its
+    // workshop vendor. Fire-and-forget — never fails the save.
+    if (String(fields.status ?? '').toUpperCase() === 'WORKSHOP') {
+      releaseToVendor({
+        detailingJobId: id,
+        workshopName: typeof fields.sendToWorkshop === 'string' && fields.sendToWorkshop.trim() ? fields.sendToWorkshop : null,
+        releasedBy: user.userId,
+      }).catch((err) => console.error('[vendor-portal] release failed:', err));
+    }
+
     if (EARLY_JOB_FIELDS.some((k) => k in fields)) {
       await autoTagAfterSave(id, { userId: user.userId, email: user.email });
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ...holdResponseExtra(holdGuard) });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
@@ -1169,7 +1198,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, ...fields } = body;
+    const { date: bodyDate, timeSlot, duplicateOf: duplicateOfRaw, accidentHoldOverride, ...fields } = body;
     const textError = jobTextError(fields);
     if (textError) return NextResponse.json({ success: false, error: textError }, { status: 400 });
     let date = bodyDate;
@@ -1261,6 +1290,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Accident booking guard (flag-gated): only plates this job hands to a
+    // customer — see dispatchedJobPlates for the rule.
+    const holdGuard = await guardBooking(user, dispatchedJobPlates(timeSlot, fields), accidentHoldOverride);
+    if (!holdGuard.ok) return holdGuard.response;
+
     // Enforce slot limits — auto-redirect to WAITLIST if full OR past cutoff
     let effectiveSlot = timeSlot;
     if (isPastCutoff(timeSlot, date)) {
@@ -1336,6 +1370,8 @@ export async function POST(request: NextRequest) {
       req.input('rdec', sql.NVarChar, replacementDecision);
     }
 
+    const overrideAuditFailed = await recordBookingOverride(holdGuard, user, { where: 'Command Center job', ref: id });
+    if (overrideAuditFailed) return overrideAuditFailed;
     await req.query(`INSERT INTO fc_detailing_jobs (${columns.join(', ')}) VALUES (${values.join(', ')})`);
 
     // First History entry — who created the job, from the system login.
@@ -1443,7 +1479,10 @@ export async function POST(request: NextRequest) {
       console.error('[detailing POST] event emit failed:', emitErr);
     }
 
-    return NextResponse.json({ success: true, data: { id, movedToWaitlist, effectiveSlot } }, { status: 201 });
+    return NextResponse.json(
+      { success: true, data: { id, movedToWaitlist, effectiveSlot }, ...holdResponseExtra(holdGuard) },
+      { status: 201 },
+    );
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

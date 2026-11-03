@@ -186,6 +186,11 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
   const logout = useCallback(() => {
     clearMobileToken();
     // Owner-namespaced IDs and unsent queue data survive logout for the original user.
+    // Intentional for voucher signature PNGs, queued signs and vehicle-condition
+    // drafts too: purging them would destroy a customer's signature before it
+    // synced. They are owner-scoped (queue items carry `ownerId`, mirrors use
+    // `ownerScopedKey`), so another user on this device can neither list,
+    // retry nor send them — see queue.ownerScope.test.ts.
     try {
       window.localStorage.removeItem(USER_KEY);
     } catch {

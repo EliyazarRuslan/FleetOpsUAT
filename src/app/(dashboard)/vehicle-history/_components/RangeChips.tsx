@@ -11,7 +11,7 @@ interface RangeChipsProps {
 }
 
 const CHIP_BASE =
-  'interactive shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium';
+  'interactive shrink-0 rounded-md border px-3 py-1.5 text-sm font-medium';
 
 /** Preset windows plus a custom from/to popover, both feeding the `since` bound. */
 export default function RangeChips({ value, onChange }: RangeChipsProps) {
@@ -115,7 +115,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                   type="date"
                   value={draft.from}
                   onChange={(event) => setDraft((previous) => ({ ...previous, from: event.target.value }))}
-                  className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-2 text-sm text-ink"
+                  className="mt-1 h-9 w-full rounded-md border border-[var(--color-warm-border)] px-2 text-sm text-ink"
                 />
               </div>
               <div>
@@ -127,7 +127,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                   type="date"
                   value={draft.to}
                   onChange={(event) => setDraft((previous) => ({ ...previous, to: event.target.value }))}
-                  className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-2 text-sm text-ink"
+                  className="mt-1 h-9 w-full rounded-md border border-[var(--color-warm-border)] px-2 text-sm text-ink"
                 />
               </div>
 
@@ -141,7 +141,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                 type="button"
                 onClick={applyCustom}
                 disabled={draftInvalid || (!draft.from && !draft.to)}
-                className="interactive h-9 w-full rounded-lg bg-[var(--color-primary)] text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="interactive h-9 w-full rounded-md bg-[var(--color-primary)] text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Apply range
               </button>

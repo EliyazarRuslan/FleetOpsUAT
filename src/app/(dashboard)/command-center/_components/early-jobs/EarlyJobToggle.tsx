@@ -25,7 +25,7 @@ const Placeholder = () => (
   <span
     data-testid="early-job-toggle-placeholder"
     aria-hidden
-    className="inline-block h-[1.625rem] w-[6.5rem] shrink-0 animate-pulse rounded-full bg-neutral-100"
+    className="inline-block h-[1.625rem] w-[6.5rem] shrink-0 animate-pulse rounded-md bg-neutral-100"
   />
 );
 
@@ -75,7 +75,7 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
         aria-describedby={blocked ? reasonId : undefined}
         onClick={() => rows.act(item, tagged ? 'UNTAG' : 'RETAG')}
         className={cn(
-          'interactive inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-2xs font-semibold',
+          'interactive inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-2xs font-semibold',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
           'disabled:cursor-not-allowed disabled:opacity-60',
           tagged

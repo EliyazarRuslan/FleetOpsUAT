@@ -8,6 +8,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import Tabs from '@/components/ui/tabs';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { TAB_MODULES } from '@/lib/managementDashboard/types';
+import { accidentSasEnabledInBrowserBundle } from '@/lib/accidents/flag';
 import { monthSg } from '@/lib/sgTime';
 import { DASH_TABS, buildDashUrl, readDashState, type DashState, type DashTabDef } from './_lib/dashUrl';
 import { useDashQuery } from './_lib/useDashQuery';
@@ -33,12 +34,22 @@ function ManagementDashboardInner() {
   const ccePerms = useModulePermissions(TAB_MODULES.cce);
   const incentivesPerms = useModulePermissions(TAB_MODULES.incentives);
   const crewPerms = useModulePermissions(TAB_MODULES.crew);
-  const canView = { jobs: jobsPerms.canView, cce: ccePerms.canView, incentives: incentivesPerms.canView, crew: crewPerms.canView };
+  const accidentsPerms = useModulePermissions(TAB_MODULES.accidents);
+  const canView = {
+    jobs: jobsPerms.canView,
+    cce: ccePerms.canView,
+    incentives: incentivesPerms.canView,
+    crew: crewPerms.canView,
+    // Accident management only — the tab does not exist while the flag is off.
+    accidents: accidentSasEnabledInBrowserBundle() && accidentsPerms.canView,
+  };
   const canExport = {
     jobs: jobsPerms.canDo('export'),
     cce: ccePerms.canDo('export'),
     incentives: incentivesPerms.canDo('export'),
     crew: crewPerms.canDo('export'),
+    // Its workbooks are the Accident reports on /reports.
+    accidents: false,
   };
 
   const visibleTabs = DASH_TABS.filter((tab) => canView[tab.key]);

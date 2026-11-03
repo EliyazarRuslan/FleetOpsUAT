@@ -16,7 +16,8 @@ export type VehicleEventType =
   | 'wash'
   | 'inspection'
   | 'lta'
-  | 'edit';
+  | 'edit'
+  | 'condition';
 
 export interface VehicleTimelineEvent {
   id: string;
@@ -55,6 +56,18 @@ export interface VehicleHistorySummary {
   counts: Record<VehicleEventType, number>;
   firstEventAt: string | null;
   totalEvents: number;
+  /** Accident management block — absent while that feature is off. */
+  accidents?: VehicleAccidentSummary;
+}
+
+export interface VehicleAccidentSummary {
+  incidents12m: number;
+  incidentsAll: number;
+  legacyCases: number;
+  downtimeDays: number;
+  /** SGD dollars. */
+  repairCost: number;
+  worstSeverity: 'MINOR' | 'MAJOR' | null;
 }
 
 export interface VehicleHistoryPage {

@@ -4,6 +4,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { db } from '@/server/db';
 import { resolveWebUserId } from '@/lib/mobile/resolveWebUserId';
 import { recordRentalEvent } from '@/server/rentalEvents';
+import { guardMobileBooking, holdResponseExtra } from '@/server/accidents/bookingHold';
 
 /**
  * POST /api/mobile/rentals/check-out
@@ -82,6 +83,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    // Accident booking guard (flag-gated). No override on the phone: a block
+    // tells the CCR to ask the office.
+    const holdGuard = await guardMobileBooking([data.vehicleNumber]);
+    if (!holdGuard.ok) return holdGuard.response;
+
     const checklist: Record<string, boolean | string> = { ...(data.checklist ?? {}) };
     if (data.customerConfirmed != null) checklist.customerConfirmed = data.customerConfirmed;
     if (data.customerName) checklist.customerName = data.customerName;
@@ -102,7 +108,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       performedBy,
     });
 
-    return NextResponse.json({ success: true, data: { eventId } });
+    return NextResponse.json({ success: true, data: { eventId }, ...holdResponseExtra(holdGuard) });
   } catch (err) {
     console.error('[mobile rentals/check-out] failed:', err);
     return NextResponse.json(

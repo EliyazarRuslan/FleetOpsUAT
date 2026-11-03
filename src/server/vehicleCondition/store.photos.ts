@@ -1,0 +1,215 @@
+// Photo linking (Task 2.1). Same global lock order as upsertCondition:
+// voucher row → condition row → photos. Idempotent by photo id (= the
+// client's clientPhotoId), so an offline replay of an already-linked photo is
+// a no-op even after the section locked or the voucher was signed.
+import { getPool, getReadPool, sql } from '@/lib/db';
+import { LIMITS } from '@/lib/vehicleCondition/schemas';
+import type { PhotoKind } from '@/lib/vehicleCondition/types';
+import { rows } from '@/server/vendorPortal/sqlRows';
+import { ConditionError, MSG } from './errors';
+import { hasVehicleConditionSchema } from './schema';
+import { LOCK_PREFIX, inConditionTransaction, isUniqueViolation, txExec, type Exec } from './txn';
+
+/** Same stored-XSS guard as the voucher store. */
+const UPLOAD_PATH = /^\/(api\/)?uploads\//;
+
+export interface LinkPhotoInput {
+  photoId: string;
+  conditionId: string;
+  markId: string | null;
+  kind: PhotoKind;
+  angle: string | null;
+  url: string;
+  originalUrl: string | null;
+  takenAt: string | null;
+  gpsLat: number | null;
+  gpsLng: number | null;
+}
+
+/**
+ * Who links: a mobile user (the condition's voucher must be theirs, else 404)
+ * or staff (no ownership check — the staff route's RBAC gate is the guard).
+ */
+export type PhotoAccess = { kind: 'MOBILE'; mobileUserId: string } | { kind: 'STAFF' };
+
+export interface LinkPhotoResult {
+  /** false = the photo id was already linked to this condition (replay). */
+  created: boolean;
+}
+
+/**
+ * Link a stored photo on the caller's transaction. Statements here carry a
+ * statement-scoped LOCK_PREFIX because the caller's tx may not have set one.
+ */
+export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput, access: PhotoAccess): Promise<LinkPhotoResult> {
+  if (access.kind === 'MOBILE' && !access.mobileUserId) throw new ConditionError('INVALID', MSG.owner);
+  if (!UPLOAD_PATH.test(input.url) || (input.originalUrl !== null && !UPLOAD_PATH.test(input.originalUrl))) {
+    throw new ConditionError('INVALID', MSG.badUrl);
+  }
+  const exec = txExec(tx);
+  const voucherId = await conditionVoucherId(exec, input.conditionId, access);
+  const voucherStatus = await lockVoucher(exec, voucherId, access.kind === 'MOBILE' ? access.mobileUserId : null);
+  const locked = await lockCondition(exec, input.conditionId, voucherId);
+
+  const prior = rows(await exec().input('id', sql.NVarChar(100), input.photoId).query(
+    `SELECT condition_id FROM fc_vehicle_condition_photos WHERE id = @id`,
+  ))[0];
+  if (prior) {
+    if (String(prior.condition_id) === input.conditionId) return { created: false };
+    throw new ConditionError('ID_CONFLICT', MSG.idConflict);
+  }
+  if (voucherStatus !== 'DRAFT') throw new ConditionError('NOT_DRAFT', MSG.notDraft);
+  if (locked) throw new ConditionError('SECTION_LOCKED', MSG.locked);
+  if (input.markId) await assertMarkOnCondition(exec, input.markId, input.conditionId);
+  await assertRoomForPhoto(exec, input.conditionId);
+  await insertPhoto(exec, input);
+  return { created: true };
+}
+
+async function linkInOwnTx(input: LinkPhotoInput, access: PhotoAccess): Promise<LinkPhotoResult> {
+  if (!(await hasVehicleConditionSchema(await getPool()))) throw new ConditionError('SCHEMA', MSG.schema);
+  return inConditionTransaction((tx) => linkPhoto(tx, input, access), 'link-photo');
+}
+
+/** Mobile: link in its own write tx; the condition's voucher must belong to `mobileUserId`. */
+export function linkConditionPhoto(mobileUserId: string, input: LinkPhotoInput): Promise<LinkPhotoResult> {
+  return linkInOwnTx(input, { kind: 'MOBILE', mobileUserId });
+}
+
+/** Staff: link WITHOUT an ownership check — call only behind a staff RBAC gate. */
+export function linkConditionPhotoAsStaff(input: LinkPhotoInput): Promise<LinkPhotoResult> {
+  return linkInOwnTx(input, { kind: 'STAFF' });
+}
+
+/** Unlocked PK read to learn which voucher to lock first (re-verified under the condition lock). */
+async function conditionVoucherId(exec: Exec, conditionId: string, access: PhotoAccess): Promise<number> {
+  const r = rows(await exec().input('id', sql.NVarChar(100), conditionId).query(
+    `SELECT voucher_id FROM fc_vehicle_conditions WHERE id = @id`,
+  ))[0];
+  // Mobile: no such row yet — the condition's first autosave is still on its
+  // way (see getConditionPhotoContext). Staff never races an autosave: 404.
+  if (!r) throw access.kind === 'MOBILE' ? new ConditionError('PENDING', MSG.pending) : new ConditionError('NOT_FOUND', MSG.notFound);
+  return Number(r.voucher_id);
+}
+
+async function lockVoucher(exec: Exec, voucherId: number, mobileUserId: string | null): Promise<string> {
+  const v = rows(await exec().input('voucher_id', sql.Int, voucherId).query(
+    `${LOCK_PREFIX}
+     SELECT status, created_by_mobile_user FROM fc_vehicle_voucher_forms WITH (UPDLOCK, HOLDLOCK)
+     WHERE id = @voucher_id`,
+  ))[0];
+  if (!v) throw new ConditionError('NOT_FOUND', MSG.notFound);
+  if (mobileUserId !== null && String(v.created_by_mobile_user ?? '') !== mobileUserId) {
+    throw new ConditionError('NOT_FOUND', MSG.notFound);
+  }
+  return String(v.status);
+}
+
+async function lockCondition(exec: Exec, conditionId: string, voucherId: number): Promise<boolean> {
+  const c = rows(await exec().input('id', sql.NVarChar(100), conditionId).query(
+    `${LOCK_PREFIX}
+     SELECT voucher_id, locked_at FROM fc_vehicle_conditions WITH (UPDLOCK, HOLDLOCK) WHERE id = @id`,
+  ))[0];
+  if (!c || Number(c.voucher_id) !== voucherId) throw new ConditionError('NOT_FOUND', MSG.notFound);
+  return c.locked_at != null;
+}
+
+/**
+ * The mark is on this (already ownership-checked) condition. An unknown mark
+ * id = the mark was just drawn and the condition autosave carrying it has
+ * not landed yet (the photo uploads the moment it is picked) — PENDING (503,
+ * the phone retries). A mark of ANOTHER condition never will be → 404.
+ */
+async function assertMarkOnCondition(exec: Exec, markId: string, conditionId: string): Promise<void> {
+  const r = rows(await exec()
+    .input('id', sql.NVarChar(100), markId)
+    .query(`SELECT condition_id FROM fc_vehicle_condition_marks WHERE id = @id`))[0];
+  if (!r) throw new ConditionError('PENDING', MSG.pending);
+  if (String(r.condition_id) !== conditionId) throw new ConditionError('NOT_FOUND', MSG.notFound);
+}
+
+/** The condition row lock serialises inserts per condition, so a plain count is exact. */
+async function assertRoomForPhoto(exec: Exec, conditionId: string): Promise<void> {
+  const r = rows(await exec().input('condition_id', sql.NVarChar(100), conditionId).query(
+    `SELECT COUNT(*) AS n FROM fc_vehicle_condition_photos WHERE condition_id = @condition_id`,
+  ))[0];
+  if (Number(r?.n ?? 0) + 1 > LIMITS.MAX_PHOTOS) {
+    throw new ConditionError('LIMIT', `Too many photos (max ${LIMITS.MAX_PHOTOS})`);
+  }
+}
+
+async function insertPhoto(exec: Exec, p: LinkPhotoInput): Promise<void> {
+  try {
+    await exec()
+      .input('id', sql.NVarChar(100), p.photoId)
+      .input('condition_id', sql.NVarChar(100), p.conditionId)
+      .input('mark_id', sql.NVarChar(100), p.markId)
+      .input('kind', sql.VarChar(16), p.kind)
+      .input('angle', sql.NVarChar(30), p.angle)
+      .input('url', sql.NVarChar(500), p.url)
+      .input('original_url', sql.NVarChar(500), p.originalUrl)
+      .input('taken_at', sql.DateTime2, p.takenAt ? new Date(p.takenAt) : null)
+      .input('gps_lat', sql.Decimal(9, 6), p.gpsLat)
+      .input('gps_lng', sql.Decimal(9, 6), p.gpsLng)
+      .query(`
+        INSERT INTO fc_vehicle_condition_photos
+          (id, condition_id, mark_id, kind, angle, url, original_url, taken_at, gps_lat, gps_lng)
+        VALUES (@id, @condition_id, @mark_id, @kind, @angle, @url, @original_url, @taken_at, @gps_lat, @gps_lng)`);
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ConditionError('ID_CONFLICT', MSG.idConflict);
+    throw error;
+  }
+}
+
+export interface ConditionPhotoContext {
+  vehicleNumber: string;
+  inspectorName: string | null;
+  locked: boolean;
+  voucherStatus: string;
+  gps: { status: string; lat: number | null; lng: number | null; accuracyM: number | null };
+  /** The photo id's existing link (an offline replay), or null. */
+  existing: { conditionId: string; url: string; originalUrl: string | null } | null;
+}
+
+const numOrNull = (v: unknown): number | null => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/**
+ * Upload pre-check (read pool, no locks — linkConditionPhoto re-verifies under
+ * locks). 404 when the condition belongs to another CCR's voucher; PENDING
+ * (503, retryable) when no condition has this id YET — a photo picked for a
+ * freshly drawn mark races the condition's first autosave. Ids are client
+ * UUID v4s, so "unknown" vs "someone else's" reveals nothing guessable.
+ */
+export async function getConditionPhotoContext(
+  mobileUserId: string, conditionId: string, photoId: string,
+): Promise<ConditionPhotoContext> {
+  if (!mobileUserId) throw new ConditionError('INVALID', MSG.owner);
+  const pool = await getReadPool();
+  if (!(await hasVehicleConditionSchema(pool))) throw new ConditionError('SCHEMA', MSG.schema);
+  const c = rows(await pool.request().input('id', sql.NVarChar(100), conditionId).query(
+    `SELECT c.vehicle_number, c.inspector_name, c.locked_at, c.gps_status, c.gps_lat, c.gps_lng, c.gps_accuracy_m,
+            v.status AS voucher_status, v.created_by_mobile_user
+     FROM fc_vehicle_conditions c JOIN fc_vehicle_voucher_forms v ON v.id = c.voucher_id
+     WHERE c.id = @id`,
+  ))[0];
+  if (!c) throw new ConditionError('PENDING', MSG.pending);
+  if (String(c.created_by_mobile_user ?? '') !== mobileUserId) throw new ConditionError('NOT_FOUND', MSG.notFound);
+  const p = rows(await pool.request().input('id', sql.NVarChar(100), photoId).query(
+    `SELECT condition_id, url, original_url FROM fc_vehicle_condition_photos WHERE id = @id`,
+  ))[0];
+  return {
+    vehicleNumber: String(c.vehicle_number ?? ''),
+    inspectorName: c.inspector_name == null ? null : String(c.inspector_name),
+    locked: c.locked_at != null,
+    voucherStatus: String(c.voucher_status),
+    gps: {
+      status: String(c.gps_status ?? ''),
+      lat: numOrNull(c.gps_lat),
+      lng: numOrNull(c.gps_lng),
+      accuracyM: numOrNull(c.gps_accuracy_m),
+    },
+    existing: p
+      ? { conditionId: String(p.condition_id), url: String(p.url), originalUrl: p.original_url == null ? null : String(p.original_url) }
+      : null,
+  };
+}

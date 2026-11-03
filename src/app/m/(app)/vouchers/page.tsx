@@ -203,7 +203,7 @@ function VouchersToolbar({ today, typeOptions, typeFilter, statusFilter, rowErro
         onChange={(e) => onStatus(e.target.value as StatusFilter)}
       />
       {rowError && (
-        <p role="alert" className="rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">
+        <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] px-3 py-2 text-mobile-support text-[var(--color-danger)]">
           {rowError}
         </p>
       )}

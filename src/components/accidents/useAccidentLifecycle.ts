@@ -3,16 +3,8 @@
 import { useState } from 'react';
 import type { CasePrimaryAction } from '@/components/ui/case/CaseHeader';
 import type { RowAction } from '@/components/ui/table';
-import { registerOfSection, type AccidentAction } from '@/lib/accidentCases';
+import { ACCIDENT_ACTION_PERMISSION, registerOfSection, type AccidentAction } from '@/lib/accidentCases';
 import type { AccidentRow } from './types';
-
-/** Lifecycle action → access-catalog action key on the `accidents` module. */
-const ACTION_PERMISSION: Record<AccidentAction, string> = {
-  REPAIR_DONE: 'mark-repair-done',
-  MARK_BILLED: 'mark-billed',
-  CLOSE_MX: 'close-mx',
-  REOPEN: 'reopen',
-};
 
 const NO_PERMISSION = 'Not permitted for your role';
 
@@ -61,7 +53,7 @@ export function useAccidentLifecycle(row: AccidentRow, onAction: AccidentActionR
 
   const items = onAction
     ? actionsFor(row.section).map(({ action, label }) => {
-        const permitted = canDo(ACTION_PERMISSION[action]);
+        const permitted = canDo(ACCIDENT_ACTION_PERMISSION[action]);
         return {
           action,
           label,

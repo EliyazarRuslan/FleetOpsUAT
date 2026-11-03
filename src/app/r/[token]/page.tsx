@@ -258,7 +258,7 @@ function CenteredStatus({ title, body, tone, cta, action }: CenteredStatusProps)
             {cta && (
               <a
                 href={cta.href}
-                className="interactive inline-flex h-10 w-full items-center justify-center rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-black transition-colors hover:bg-[var(--color-primary-dark)]"
+                className="interactive inline-flex h-10 w-full items-center justify-center rounded-md bg-[var(--color-primary)] px-4 text-sm font-semibold text-black transition-colors hover:bg-[var(--color-primary-dark)]"
               >
                 {cta.label}
               </a>
@@ -267,7 +267,7 @@ function CenteredStatus({ title, body, tone, cta, action }: CenteredStatusProps)
               <button
                 type="button"
                 onClick={action.onClick}
-                className="interactive inline-flex h-10 w-full items-center justify-center rounded-lg border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+                className="interactive inline-flex h-10 w-full items-center justify-center rounded-md border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
               >
                 {action.label}
               </button>

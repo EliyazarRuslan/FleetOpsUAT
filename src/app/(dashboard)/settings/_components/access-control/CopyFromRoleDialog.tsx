@@ -85,7 +85,7 @@ export default function CopyFromRoleDialog({
         />
 
         {sourceEntry && (
-          <p className="rounded-lg bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning-fg)]">
+          <p className="rounded-md bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning-fg)]">
             {roleLabel(target)} will end up with exactly {roleLabel(sourceEntry)}’s access. This cannot be undone.
           </p>
         )}

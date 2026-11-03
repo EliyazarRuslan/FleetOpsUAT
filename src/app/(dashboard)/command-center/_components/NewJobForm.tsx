@@ -75,7 +75,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
         >
           <div className="min-w-0 flex-1 basis-32">
             <label htmlFor="new-job-pic" className="label-th block mb-1">Job PIC</label>
-            <input id="new-job-pic" value={jobPic} readOnly className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink" />
+            <input id="new-job-pic" value={jobPic} readOnly className="h-9 sm:h-7 w-full min-w-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-600 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink" />
           </div>
           {/* Picked from the master lists; a plate or company outside them
               is accepted only via the explicit "Use 'x'" row. */}
@@ -106,7 +106,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
           />
           <div className="shrink-0">
             <span className="label-th block mb-1" id="new-job-repl-label">Repl. vehicle<span className="text-[var(--status-danger-fg)]" aria-hidden="true">*</span></span>
-            <div role="group" aria-labelledby="new-job-repl-label" className="inline-flex h-9 sm:h-7 overflow-hidden rounded-lg border border-neutral-200 bg-surface-raised">
+            <div role="group" aria-labelledby="new-job-repl-label" className="inline-flex h-9 sm:h-7 overflow-hidden rounded-md border border-neutral-200 bg-surface-raised">
               <button
                 type="button"
                 onClick={() => setReplacementDecision((d) => (d === 'NEEDED' ? '' : 'NEEDED'))}

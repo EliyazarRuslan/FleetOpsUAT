@@ -1,5 +1,6 @@
 'use client';
 
+import Avatar from '@/components/ui/Avatar';
 import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { CspDiv } from '@/components/security/Csp';
@@ -69,9 +70,7 @@ export default function DriverCard({ driver, onStatusChange }: DriverCardProps) 
     <article className="card p-4" aria-label={driver.name}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-inverse text-sm font-semibold text-on-inverse" aria-hidden>
-            {driver.name.charAt(0)}
-          </div>
+          <Avatar name={driver.name} />
           <div className="min-w-0">
             <p className="truncate font-semibold text-ink" title={driver.name}>{driver.name}</p>
             <p className="text-xs tabular-nums text-neutral-500">
@@ -85,9 +84,9 @@ export default function DriverCard({ driver, onStatusChange }: DriverCardProps) 
         <DriverCounts driver={driver} />
       </div>
 
-      <div className="mt-3 h-1.5 rounded-full bg-neutral-100" aria-hidden>
+      <div className="mt-3 h-1.5 rounded-xs bg-neutral-100" aria-hidden>
         <CspDiv
-          className="h-1.5 w-full origin-left rounded-full bg-[var(--color-success)] transition-transform"
+          className="h-1.5 w-full origin-left rounded-xs bg-[var(--color-success)] transition-transform"
           style={{ transform: `scaleX(${completionPct / 100})` }}
         />
       </div>

@@ -16,6 +16,7 @@ import IssueVoucherSheet from '@/components/mobile/IssueVoucherSheet';
 import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { toast } from '@/components/ui/Toast';
+import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import RecoveryActions from './_components/RecoveryActions';
 import RecoveryFacts from './_components/RecoveryFacts';
 import RecoveryHeader from './_components/RecoveryHeader';
@@ -228,6 +229,7 @@ function DetailStack({
         onIssueVoucher={onIssueVoucher}
         onAssignSrt={onAssignSrt}
         onOpenForm={sourceJobId ? () => onOpenForm(sourceJobId) : undefined}
+        accident={(detail.incidentType ?? '').toUpperCase() === 'ACCIDENT' ? <StartAccidentButton origin={{ recoveryId: detail.id }} /> : undefined}
       />
       <RecoveryFacts detail={detail} />
     </div>

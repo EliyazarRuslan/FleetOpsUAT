@@ -79,3 +79,14 @@ export function resolvePerson(value: string | null | undefined, directory: Peopl
 export function humanisePeopleInText(text: string, directory: PeopleDirectory = EMPTY_PEOPLE_DIRECTORY): string {
   return text.replace(EMAIL, (email) => resolvePerson(email, directory));
 }
+
+/**
+ * Up-to-two-letter avatar initials: first + last word, or the first two
+ * letters of a lone word. "Tan Ah Kow" → "TK", "Rizal" → "RI", blank → "?".
+ */
+export function initialsOf(name: string | null | undefined): string {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}

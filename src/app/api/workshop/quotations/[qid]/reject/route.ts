@@ -7,6 +7,10 @@ import { canDecideQuotationByPolicy } from '../../access';
 import { rolesOf } from '@/types/auth';
 import * as engine from '@/server/workflow';
 import { logActionAudit } from '@/server/audit';
+import { afterQuotationDecided } from '@/server/vendorPortal/notify';
+import { routeStuckVendorQuote } from '@/server/vendorPortal/reconcile';
+
+const VENDOR_ROUTING_MESSAGE = 'This vendor quote is still being routed for approval — try again in a minute';
 import { z } from 'zod';
 
 /** Map a workflow-engine error message to the HTTP status the clients expect. */
@@ -69,8 +73,15 @@ export async function POST(
         fieldName: 'status', oldValue: existing.status, newValue: 'REJECTED',
         summary: `Rejected quotation ${existing.quotationRef} for ${existing.vehicleRegno ?? 'vehicle'} — ${parsed.data.reason}`,
       }).catch((e) => console.error('[workshop quotation reject POST] audit failed:', e));
+      afterQuotationDecided(quotationId, 'REJECTED', parsed.data.reason)
+        .catch((e) => console.error('[workshop quotation reject POST] vendor notify failed:', e));
       const data = await getQuotationById(quotationId);
       return NextResponse.json({ success: true, data });
+    }
+
+    // A vendor-portal quote must go through the engine: never decide it inline.
+    if (existing.status.toUpperCase() === 'PENDING' && (await routeStuckVendorQuote(quotationId))) {
+      return NextResponse.json({ success: false, error: VENDOR_ROUTING_MESSAGE }, { status: 409 });
     }
 
     // Legacy fallback (no engine instance — quotation created before the engine):
@@ -124,6 +135,8 @@ export async function POST(
       fieldName: 'status', oldValue: existing.status, newValue: 'REJECTED',
       summary: `Rejected quotation ${existing.quotationRef} for ${existing.vehicleRegno ?? 'vehicle'} — ${parsed.data.reason}`,
     }).catch((e) => console.error('[workshop quotation reject POST] audit failed:', e));
+    afterQuotationDecided(quotationId, 'REJECTED', parsed.data.reason)
+      .catch((e) => console.error('[workshop quotation reject POST] vendor notify failed:', e));
 
     const data = await getQuotationById(quotationId);
     return NextResponse.json({ success: true, data });

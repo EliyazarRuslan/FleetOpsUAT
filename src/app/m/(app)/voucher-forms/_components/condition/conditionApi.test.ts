@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { baselineSide, buildPayload, marksFromBaseline, startState, type ConditionsSection, type PrefillSection } from './conditionApi';
+import { computeGate, gpsPayload } from './gateModel';
+import { mark, uuid } from './conditionTestUtils';
+
+const START = { checkpoint: 'START' as const, odometer: 41200, energy: 'FUEL' as const, fuelEighths: 6, batteryPct: null, capturedAt: '2026-10-21T01:12:00.000Z' };
+
+describe('conditionApi', () => {
+  const baseline = { id: uuid(70), role: 'CHECK_OUT' as const, diagramType: 'CAR' as const, odometerKm: 41000, energy: 'FUEL' as const, fuelEighths: 8, batteryPct: null, lockedAt: 'x',
+    marks: [mark(71, { status: 'NEW' }), mark(72, { status: 'RESOLVED' })] };
+  const section = (over: Partial<ConditionsSection> = {}): ConditionsSection => ({ sectionKey: 'close', role: 'CHECK_IN', locked: false, condition: null, baseline, ...over });
+  const prefill: PrefillSection = { sectionKey: 'close', role: 'CHECK_IN', vehicle: 'PRIMARY', vehicleNumber: 'SNB4821K', vehicleModel: 'Altis', diagramType: 'CAR', readings: START };
+  let n = 100;
+  const newId = () => uuid(n++);
+
+  it('a fresh CHECK_IN starts with the baseline marks still on the car, and the prefill readings', () => {
+    const s = startState(section(), prefill, null, newId);
+    expect(s.marks).toHaveLength(1);
+    expect(s.marks[0]).toMatchObject({ status: 'PRE_EXISTING', fromBaseline: true, baselineMarkId: uuid(71) });
+    expect(s.source.kind).toBe('prefill');
+    expect(marksFromBaseline(baseline, newId)[0].id).not.toBe(uuid(71));
+  });
+
+  it('a saved condition wins over prefill; a phone draft wins over the server', () => {
+    const condition = { id: uuid(1), diagramType: 'CAR' as const, vehicleNumber: 'SNB4821K', odometerKm: 50, energy: 'EV' as const, fuelEighths: null, batteryPct: 40, remarks: '', capturedAt: null, lockedAt: null,
+      marks: [mark(2, { baselineMarkId: uuid(71), status: 'PRE_EXISTING' })], photos: [{ id: uuid(3), markId: uuid(2), kind: 'MARK', url: '/uploads/a.jpg' }] };
+    const s = startState(section({ condition }), prefill, null, newId);
+    expect(s).toMatchObject({ readings: { odometerKm: 50, energy: 'EV', batteryPct: 40 }, source: { kind: 'saved' } });
+    expect(s.marks[0].fromBaseline).toBe(true);
+    expect(s.photos[0]).toMatchObject({ state: 'uploaded', markId: uuid(2) });
+    const draft = { payload: buildPayload({ id: uuid(1), readings: { odometerKm: 60, energy: 'FUEL', fuelEighths: 3, batteryPct: null }, marks: [], gps: { status: 'DENIED' }, capturedAt: 'now' }), savedAt: 1 };
+    expect(startState(section({ condition }), prefill, draft, newId).readings.odometerKm).toBe(60);
+  });
+
+  it('404 / empty data opens for manual entry', () => {
+    expect(startState(null, null, null, newId)).toMatchObject({ marks: [], readings: { odometerKm: null }, source: { kind: 'none' } });
+    expect(baselineSide(null)).toBeNull();
+  });
+
+  it('builds a schema-shaped payload without UI flags', () => {
+    const p = buildPayload({ id: uuid(1), readings: { odometerKm: 1, energy: 'FUEL', fuelEighths: 2, batteryPct: 9 }, marks: [mark(5, { fromBaseline: true })], gps: { status: 'OK', lat: 1.3, lng: 103.8 }, capturedAt: 't' });
+    expect(p.batteryPct).toBeNull();
+    expect(p.marks[0]).not.toHaveProperty('fromBaseline');
+    expect(p.marks[0].baselineMarkId).toBeNull();
+  });
+});
+
+describe('gateModel', () => {
+  const readings = { odometerKm: 1, energy: 'FUEL' as const, fuelEighths: 2, batteryPct: null };
+  it('waits for confirmed readings, then for Major photos, then is ready', () => {
+    const numbers = new Map([[uuid(1), 3], [uuid(2), 5]]);
+    expect(computeGate({ readings, confirmed: false, missingPhotoIds: [], numbers })).toMatchObject({ ready: false, reason: 'Confirm the vehicle readings before signing.', progress: { filled: 1, total: 2 } });
+    expect(computeGate({ readings, confirmed: true, missingPhotoIds: [uuid(2), uuid(1)], numbers })).toMatchObject({ ready: false, reason: 'Major damage needs a photo — marks 3, 5.', markId: uuid(2) });
+    expect(computeGate({ readings, confirmed: true, missingPhotoIds: [], numbers })).toMatchObject({ ready: true, progress: { filled: 2, total: 2 } });
+  });
+  it('maps GPS results to the payload', () => {
+    expect(gpsPayload(null)).toEqual({ status: 'UNAVAILABLE' });
+    expect(gpsPayload({ status: 'DENIED' })).toEqual({ status: 'DENIED' });
+    expect(gpsPayload({ status: 'OK', lat: 1, lng: 2, accuracyM: 5 })).toEqual({ status: 'OK', lat: 1, lng: 2, accuracyM: 5 });
+  });
+});

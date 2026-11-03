@@ -175,7 +175,7 @@ function Button({
       style={{ ...primaryStyle, ...style }}
       className={cn(
         // Base — layout, typography, focus, motion
-        'dashboard-button dashboard-control relative inline-flex items-center justify-center rounded-lg font-medium',
+        'dashboard-button dashboard-control relative inline-flex items-center justify-center rounded-md font-medium',
         'transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-white',
         // `link` opts out of sizing padding so inline usage stays flush

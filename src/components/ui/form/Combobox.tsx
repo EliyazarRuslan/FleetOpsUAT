@@ -96,7 +96,7 @@ function ComboboxMenu({ listId, idPrefix, label, pos, rows, active, value, statu
       role="listbox"
       aria-label={label}
       style={{ position: 'fixed', top: pos.top, left: pos.left, minWidth: pos.minWidth, maxWidth: `max(${pos.minWidth}px, min(28rem, calc(100vw - ${pos.left + 8}px)))` }}
-      className="z-[80] max-h-72 overflow-y-auto rounded-lg bg-surface-raised p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-black/[0.04]"
+      className="z-[80] max-h-72 overflow-y-auto rounded-md bg-surface-raised p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-black/[0.04]"
     >
       {rows.length === 0 && <li role="presentation" className="px-3 py-2 text-xs text-neutral-500">{status}</li>}
       {rows.map((row, i) => (

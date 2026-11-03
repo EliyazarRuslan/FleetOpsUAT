@@ -13,6 +13,7 @@ export const DETAILING_FORM_PATH = '/m/assignments/detailing';
 export const RECOVERY_DETAIL_PATH = '/m/recoveries/detail';
 export const RECOVERY_JOB_FORM_PATH = '/m/recoveries/job';
 export const VOUCHER_FORM_PATH = '/m/voucher-forms/detail';
+export const ACCIDENT_REPORT_PATH = '/m/accidents/report';
 
 /** Bare pathnames of every detail screen — mirrored in the SW precache list. */
 export const MOBILE_DETAIL_ROUTES: readonly string[] = [
@@ -21,6 +22,7 @@ export const MOBILE_DETAIL_ROUTES: readonly string[] = [
   RECOVERY_DETAIL_PATH,
   RECOVERY_JOB_FORM_PATH,
   VOUCHER_FORM_PATH,
+  ACCIDENT_REPORT_PATH,
 ];
 
 function withId(path: string, id: string | number, extra: Record<string, string> = {}): string {
@@ -46,4 +48,9 @@ export function recoveryJobFormRoute(id: string, opts?: { review?: boolean }): s
 
 export function voucherFormRoute(id: string | number): string {
   return withId(VOUCHER_FORM_PATH, id);
+}
+
+/** SAS statement screen; `ref` is the statement id or `cr-<clientReportId>`. */
+export function accidentReportRoute(ref: string): string {
+  return withId(ACCIDENT_REPORT_PATH, ref);
 }

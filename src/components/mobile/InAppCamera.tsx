@@ -121,14 +121,14 @@ export default function InAppCamera({ onDone, onCancel, maxShots = 20 }: InAppCa
               <button key={s.url} type="button" onClick={() => removeShot(i)} aria-label={`Remove shot ${i + 1}`} className="relative size-14 shrink-0 overflow-hidden rounded-md border border-white/30">
                 {/* eslint-disable-next-line @next/next/no-img-element -- blob preview */}
                 <img src={s.url} alt="" className="size-full object-cover" />
-                <span className="absolute right-0.5 top-0.5 rounded-full bg-black/70 px-1 text-[10px] leading-4">×</span>
+                <span className="absolute right-0.5 top-0.5 rounded-sm bg-black/70 px-1 text-[10px] leading-4">×</span>
               </button>
             ))}
           </div>
         )}
 
         <div className="grid grid-cols-3 items-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
-          <button type="button" onClick={onCancel} className="interactive justify-self-start rounded-full px-3 py-2 text-sm font-semibold text-white/90">
+          <button type="button" onClick={onCancel} className="interactive justify-self-start rounded-md px-3 py-2 text-sm font-semibold text-white/90">
             Cancel
           </button>
           <button
@@ -154,7 +154,7 @@ export default function InAppCamera({ onDone, onCancel, maxShots = 20 }: InAppCa
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" />
               </svg>
             </button>
-            <button type="button" onClick={() => onDone(shots.map((s) => s.file))} disabled={shots.length === 0} className="interactive rounded-full bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-[var(--color-on-primary)] disabled:opacity-40">
+            <button type="button" onClick={() => onDone(shots.map((s) => s.file))} disabled={shots.length === 0} className="interactive rounded-md bg-[var(--color-primary)] px-4 py-2 text-sm font-bold text-[var(--color-on-primary)] disabled:opacity-40">
               Done{shots.length > 0 ? ` (${shots.length})` : ''}
             </button>
           </div>

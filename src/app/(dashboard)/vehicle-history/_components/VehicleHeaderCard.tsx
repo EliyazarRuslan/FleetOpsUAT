@@ -6,6 +6,7 @@ import { fmtDate } from '@/lib/format/date';
 import { RecordField, RecordFieldGrid } from '@/components/ui/record/RecordField';
 import { FLEET_MISSING_TOKENS } from '@/lib/display';
 import type { VehicleHistorySummary } from '../_lib/types';
+import VehicleAccidentStrip from './VehicleAccidentStrip';
 
 interface VehicleHeaderCardProps {
   vehicleNumber: string;
@@ -51,6 +52,8 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
           {actions && <div className="w-full shrink-0 sm:w-72">{actions}</div>}
         </div>
       </div>
+
+      {!loading && summary?.accidents && <VehicleAccidentStrip summary={summary.accidents} />}
 
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-[var(--color-warm-border)] px-5 py-2 text-xs text-neutral-500">
         {loading ? (

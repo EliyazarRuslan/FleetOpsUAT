@@ -1,0 +1,156 @@
+/**
+ * sw-replay.js — offline voucher signing (Task 2.3): the worker mirrors
+ * queue.ts — photo → sign → generate order via waitsFor, and a 409
+ * SIGNATURE_PENDING is "not yet" (kept, not set aside, not dropped).
+ */
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { idbStorage } from './idbStorage';
+import { clearQueue, enqueue, listQueued } from './queue';
+import { MIRRORED_TOKEN_KEY } from '@/lib/mobile/sessionMirror';
+
+vi.mock('@/lib/mobile/sessionOwner', () => ({ currentOwnerId: () => 'test-owner' }));
+
+const SW_REPLAY_PATH = path.resolve(process.cwd(), 'public/sw-replay.js');
+
+interface SwReplayEvent {
+  tag: string;
+  waitUntil: (p: Promise<unknown>) => void;
+}
+interface SwReplayModule {
+  replay: () => Promise<{ incomplete: boolean }>;
+  SYNC_TAG: string;
+  MAX_ITEMS_PER_SYNC: number;
+}
+
+/** Loads (or re-loads) sw-replay.js into the global scope with a fresh `self`, capturing whatever `sync` listener it registers. */
+async function loadSwReplay(): Promise<{
+  swReplay: SwReplayModule;
+  syncHandlers: Array<(event: SwReplayEvent) => void>;
+  syncRegister: ReturnType<typeof vi.fn>;
+}> {
+  const syncHandlers: Array<(event: SwReplayEvent) => void> = [];
+  const syncRegister = vi.fn().mockResolvedValue(undefined);
+  const fakeSelf = {
+    registration: { sync: { register: syncRegister } },
+    addEventListener: (type: string, handler: (event: SwReplayEvent) => void) => {
+      if (type === 'sync') syncHandlers.push(handler);
+    },
+  };
+  (globalThis as unknown as { self: unknown }).self = fakeSelf;
+  // Cache-bust: a fresh query string forces Node's module loader to
+  // re-evaluate the file (re-running its top-level `self.addEventListener`
+  // call against THIS test's fresh `fakeSelf`) instead of reusing a cached
+  // module from an earlier test.
+  const url = `${pathToFileURL(SW_REPLAY_PATH).href}?t=${Date.now()}-${Math.random()}`;
+  await import(/* @vite-ignore */ url);
+  const swReplay = (fakeSelf as unknown as { __swReplay: SwReplayModule }).__swReplay;
+  return { swReplay, syncHandlers, syncRegister };
+}
+
+const T0 = Date.now();
+const png = { id: 'png-1', url: '/api/mobile/photos', method: 'POST', body: { fields: { clientPhotoId: 'png-1' } }, kind: 'mobile-photo', createdAt: T0 };
+const sign = {
+  id: 'sign-1', url: '/api/mobile/voucher-forms/42/sign', method: 'POST',
+  body: { slotKey: 'open-hirer', name: 'Tan', clientSignatureId: 'cs-1', signatureClientPhotoId: 'png-1' },
+  kind: 'voucher-sign', createdAt: T0 + 1, conflictOn409: true, waitsFor: 'png-1',
+};
+const generate = {
+  id: 'gen-1', url: '/api/mobile/voucher-forms/42/generate', method: 'POST',
+  body: { awaitSignatures: true }, kind: 'voucher-generate', createdAt: T0 + 2, waitsFor: 'sign-1',
+};
+const res = (status: number, body: Record<string, unknown> = {}) => new Response(JSON.stringify({ success: status < 300, ...body }), { status });
+
+beforeEach(async () => {
+  await clearQueue();
+  await idbStorage.setItem(MIRRORED_TOKEN_KEY, 'e30.eyJzdWIiOiJ0ZXN0LW93bmVyIiwidHlwZSI6Im1vYmlsZSJ9.signature');
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('sw-replay: offline voucher signing', () => {
+  it('replays photo → sign → generate in order', async () => {
+    await enqueue(png, { requestSync: false });
+    await enqueue(sign, { requestSync: false });
+    await enqueue(generate, { requestSync: false });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(200, { data: {} }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual([
+      '/api/mobile/photos', '/api/mobile/voucher-forms/42/sign', '/api/mobile/voucher-forms/42/generate',
+    ]);
+    expect(await listQueued()).toEqual([]);
+  });
+
+  it('holds the sign while its PNG failed transiently this pass', async () => {
+    await enqueue(png, { requestSync: false });
+    await enqueue(sign, { requestSync: false });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(503));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await listQueued()).map((i) => i.id)).toEqual(['png-1', 'sign-1']);
+  });
+
+  it('SIGNATURE_PENDING keeps the sign and the generate queued (not failed, not dropped)', async () => {
+    await enqueue({ ...sign, waitsFor: undefined }, { requestSync: false });
+    await enqueue({ ...generate, waitsFor: undefined }, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(409, { code: 'SIGNATURE_PENDING' }));
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const items = await listQueued();
+    expect(items.map((i) => [i.id, i.failed ?? false, i.lastStatus, i.transientTries])).toEqual([
+      ['sign-1', false, 409, 1], ['gen-1', false, 409, 1],
+    ]);
+  });
+
+  it('vehicle-condition: ID_CONFLICT adopts the server id once (worker mirror); SECTION_LOCKED is set aside', async () => {
+    const put = {
+      id: 'cond-1', url: '/api/mobile/voucher-forms/42/conditions/close', method: 'PUT', body: { id: 'c-1', marks: [] },
+      kind: 'vehicle-condition', createdAt: T0, conflictOn409: true, adoptExistingIdOnce: true,
+    };
+    await enqueue(put, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'ID_CONFLICT', existingId: 'srv-1' }));
+    let { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const [adopted] = await listQueued();
+    expect(adopted.body).toEqual({ id: 'srv-1', marks: [] });
+    expect(adopted.adoptExistingIdOnce).toBeUndefined();
+    expect(adopted.failed).toBeUndefined();
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(res(409, { code: 'SECTION_LOCKED' }));
+    ({ swReplay } = await loadSwReplay());
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true, lastError: 'Not saved — that part of the voucher was signed and is locked' });
+  });
+
+  it('caps SIGNATURE_PENDING: PNG set aside → sign + generate set aside; 24 h pending → set aside', async () => {
+    await enqueue({ ...png, failed: true, lastStatus: 413 }, { requestSync: false });
+    await enqueue(sign, { requestSync: false });
+    await enqueue(generate, { requestSync: false });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => res(409, { code: 'SIGNATURE_PENDING' }));
+    let { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    const byId = Object.fromEntries((await listQueued()).map((i) => [i.id, i]));
+    expect(byId['sign-1']).toMatchObject({ failed: true, lastError: "The signature photo didn't upload — open the voucher and sign again" });
+    expect(byId['gen-1']).toMatchObject({ failed: true, lastError: "Waiting for a signature that didn't sync" });
+
+    await clearQueue();
+    await enqueue({ ...sign, waitsFor: undefined, pendingSince: Date.now() - 24 * 60 * 60 * 1000 - 1 }, { requestSync: false });
+    ({ swReplay } = await loadSwReplay());
+    await swReplay.replay();
+    expect((await listQueued())[0]).toMatchObject({ failed: true });
+  });
+
+  it('another user’s unsent signature items are never sent by this session', async () => {
+    await enqueue({ ...sign, waitsFor: undefined, ownerId: 'someone-else' }, { requestSync: false });
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const { swReplay } = await loadSwReplay();
+    await swReplay.replay();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

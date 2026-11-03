@@ -8,16 +8,19 @@ import { filterEditableFields, canEditField, canViewModule, canCreateInModule } 
 import {
   ACCIDENT_ACTIONS,
   applyAccidentAction,
-  isRepairDoneRemark,
-  isRepairNotDoneRemark,
   isValidSection,
   registerOfSection,
+  remarkImpliedAction,
   REGISTER_SECTIONS,
   REGISTER_TABS,
+  sectionMoveActions,
   type AccidentRegister,
 } from '@/lib/accidentCases';
 import { logPatchAudit } from '@/server/audit';
 import { loadCceNormalizer } from '@/server/imports/nameNormalization';
+import { requireAccidentActions } from '@/server/accidents/lifecyclePermissions';
+import { syncIncidentStatus } from '@/server/accidents/statusSync';
+import { staffMay } from '@/server/accidents/web/http';
 import { accidentCreateSchema } from './createSchema';
 import type { ConnectionPool } from 'mssql';
 
@@ -429,15 +432,13 @@ export async function PATCH(request: NextRequest) {
     // Editing the repair-status remark IS the lifecycle trigger: "Repair
     // done" on a Backlog case completes it (→ Repair Completed) and "Repair
     // not done" on a completed case reopens it. Explicit `action` wins.
-    let effectiveAction = action;
-    if (!effectiveAction && typeof rawFields.remarks === 'string') {
-      const register = registerOfSection(currentSection);
-      if (isRepairDoneRemark(rawFields.remarks) && register === 'BACKLOG') {
-        effectiveAction = 'REPAIR_DONE';
-      } else if (isRepairNotDoneRemark(rawFields.remarks) && register === 'REPAIR_DONE') {
-        effectiveAction = 'REOPEN';
-      }
-    }
+    const effectiveAction = action ?? remarkImpliedAction(rawFields.remarks, currentSection) ?? undefined;
+
+    // Lifecycle permissions are enforced HERE — the drawer only disables its
+    // buttons. A remark shortcut or a group move that amounts to a transition
+    // needs the same catalog action as the button.
+    const lifecycle = effectiveAction ? [effectiveAction] : section ? sectionMoveActions(currentSection, section) : [];
+    await requireAccidentActions(user, lifecycle);
 
     // 1. Lifecycle action through the shared state machine.
     if (effectiveAction) {
@@ -497,13 +498,29 @@ export async function PATCH(request: NextRequest) {
     logPatchAudit(user, 'accidents', 'fc_accident_cases', id, audited, AUDIT_FIELD_MAP)
       .catch((e) => console.error('[accidents PATCH] audit failed:', e));
 
+    // Incident cases (status NOT NULL) follow the section move; legacy rows
+    // and a pre-M1 database are left alone. A repaired band takes a case at
+    // most to QC; only CLOSE_MX by an accidents:set-status holder closes it.
+    // The sync runs before the response; a failure is logged and reported
+    // (`statusSync: 'failed'`) — the booking guard then reads the repaired
+    // band as QC, so a stale status never releases or strands the vehicle.
+    let statusSyncFailed = false;
+    if (effectiveAction || section) {
+      const note = effectiveAction ? `Register: ${effectiveAction}` : `Register group: ${section}`;
+      const allowClose = effectiveAction === 'CLOSE_MX' && (await staffMay(user, 'set-status'));
+      await syncIncidentStatus(id, { userId: user.userId }, note, { allowClose }).catch((e) => {
+        statusSyncFailed = true;
+        console.error('[accidents PATCH] incident status sync failed:', e);
+      });
+    }
+
     // Cascade: fleet-listing accident_repair summary — best-effort.
     if (row.vehicle_number) {
       syncFleetListingSummary(pool, String(row.vehicle_number))
         .catch((e) => console.error('[accidents PATCH] fleet-listing sync failed:', e));
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ...(statusSyncFailed ? { statusSync: 'failed' } : {}) });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ success: false, error: err.message }, { status: err.status });

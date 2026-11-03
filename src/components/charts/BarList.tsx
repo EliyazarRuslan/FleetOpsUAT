@@ -44,9 +44,9 @@ export default function BarList({ items, colorFn, valueFormat }: BarListProps) {
                 )}
               </dd>
             </dl>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-100">
+            <div className="mt-1 h-2 overflow-hidden rounded-xs bg-neutral-100">
               <CspDiv
-                className="h-2 w-full origin-left rounded-full transition-[transform,opacity]"
+                className="h-2 w-full origin-left rounded-xs transition-[transform,opacity]"
                 style={{
                   transform: `scaleX(${item.count / max})`,
                   background: colorFn ? colorFn(item.label) : CHART.primary,

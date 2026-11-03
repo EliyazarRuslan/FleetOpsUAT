@@ -27,6 +27,11 @@ export function pushJobUpdated(data: { id: string }) {
   publish('job:updated', data);
 }
 
+/** Vendor portal: a workshop vendor marked the vehicle ready to collect. */
+export function pushWorkshopReadyReturn(data: { detailingJobId: string | null; vehicleNumber: string | null; vendorName: string }) {
+  publish('workshop:ready-return', data);
+}
+
 export function pushDetailingAdded(data: {
   id: string;
   vehicleNumber: string | null;

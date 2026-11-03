@@ -71,7 +71,7 @@ function MapLegend({ bands, heatmap }: { bands: boolean; heatmap: boolean }) {
   if (!bands && !heatmap) return null;
   return (
     <div className="leaflet-bottom leaflet-left">
-      <div className="leaflet-control m-3 space-y-2 rounded-lg bg-surface-raised/95 px-3 py-2 shadow" role="group" aria-label="Map legend">
+      <div className="leaflet-control m-3 space-y-2 rounded-md bg-surface-raised/95 px-3 py-2 shadow" role="group" aria-label="Map legend">
         {bands && <SpeedKey />}
         {heatmap && <HeatKey />}
       </div>

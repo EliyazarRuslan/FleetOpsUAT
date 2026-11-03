@@ -32,7 +32,7 @@ export function BoardColumn({
         <span className="whitespace-nowrap group-band-label">
           {label}
         </span>
-        <span className="ml-auto rounded-full bg-surface-raised px-2 py-0.5 group-band-count">
+        <span className="ml-auto rounded-sm bg-surface-raised px-2 py-0.5 group-band-count">
           {count}
         </span>
       </div>
@@ -76,7 +76,7 @@ function BoardCardBody({ plate, makeModel, colour, tag, covers, meta }: Omit<Boa
             </span>
           )}
           {covers?.trim() && (
-            <span className="inline-flex rounded-full bg-[var(--color-primary-50)] px-2 py-0.5 text-xs font-medium text-[var(--color-primary-dark)]">
+            <span className="inline-flex rounded-sm bg-[var(--color-primary-50)] px-2 py-0.5 text-xs font-medium text-[var(--color-primary-dark)]">
               covers {covers}
             </span>
           )}

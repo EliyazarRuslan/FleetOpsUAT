@@ -57,6 +57,15 @@ export const CRON_JOBS: CronJobMeta[] = [
     tzEnvVar: 'CARRY_FORWARD_CRON_TZ',
     defaultSchedule: '0 20 * * *',
   },
+  {
+    key: 'vendor_approval_reconcile',
+    label: 'Vendor Quote Approval Reconciler',
+    description:
+      'Restarts approval for vendor-portal quotations left PENDING without an open workflow instance (crash, engine error, missing initiator). Skips quotes changed in the last 2 minutes or locked by an in-flight request. No-op until the vendor portal schema exists.',
+    envVar: 'VENDOR_RECONCILE_CRON',
+    tzEnvVar: 'VENDOR_RECONCILE_CRON_TZ',
+    defaultSchedule: '*/10 * * * *',
+  },
 ];
 
 export type CronConfigSource = 'database' | 'env' | 'default';

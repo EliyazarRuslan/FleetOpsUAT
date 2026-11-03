@@ -120,7 +120,7 @@ function AgeChips({ counts, value, onChange }: { counts: Record<AgeFilter, numbe
         const urgent = key === 'critical' && counts[key] > 0 && !active;
         const tone = active ? 'border-inverse bg-inverse text-on-inverse' : urgent ? 'border-[var(--status-danger-fg)]/30 text-[var(--status-danger-fg)] bg-surface-raised' : 'border-neutral-200 text-neutral-600 bg-surface-raised hover:border-neutral-300';
         return (
-          <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={active} className={`interactive inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${tone}`}>
+          <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={active} className={`interactive inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${tone}`}>
             {key === 'all' ? 'All' : AGE_BUCKET_META[key].label}
             <span className="tabular-nums opacity-70">{counts[key]}</span>
           </button>

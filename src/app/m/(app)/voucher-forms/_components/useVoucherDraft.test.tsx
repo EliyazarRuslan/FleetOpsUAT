@@ -121,7 +121,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
 
     expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
     expect(submitOrQueueMock).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { formData: expect.objectContaining({ 'open.wiper': 'OK', 'open.lamp': 'OK', 'open.tyre': 'Yes' }) } }),
+      expect.objectContaining({ body: { formData: expect.objectContaining({ 'open.wiper': 'OK', 'open.lamp': 'OK', 'open.tyre': 'Yes' }), mode: 'autosave' } }),
     );
   });
 
@@ -145,7 +145,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
       id: 'unowned:voucher:7:draft',
       url: '/api/mobile/voucher-forms/7',
       method: 'PATCH',
-      body: { formData: { mileage: '1000' } },
+      body: { formData: { mileage: '1000' }, mode: 'autosave' },
       kind: 'voucher-draft',
       conflictOn409: true,
     });
@@ -172,7 +172,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
 
     expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
     expect(submitOrQueueMock).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { formData: { mileage: '2000' } } }),
+      expect.objectContaining({ body: { formData: { mileage: '2000' }, mode: 'autosave' } }),
     );
   });
 
@@ -398,7 +398,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
       await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
     });
     expect(submitOrQueueMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ body: { formData: { mileage: 'ab' } } }),
+      expect.objectContaining({ body: { formData: { mileage: 'ab' }, mode: 'autosave' } }),
     );
   });
 
@@ -457,7 +457,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     });
     expect(submitOrQueueMock).toHaveBeenCalledTimes(2);
     expect(submitOrQueueMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ body: { formData: { mileage: 'b' } } }),
+      expect.objectContaining({ body: { formData: { mileage: 'b' }, mode: 'autosave' } }),
     );
   });
 
@@ -759,7 +759,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
         id: 'unowned:voucher:7:draft',
         url: '/api/mobile/voucher-forms/7',
         method: 'PATCH',
-        body: { formData: { mileage: 'typed-then-left' } },
+        body: { formData: { mileage: 'typed-then-left' }, mode: 'autosave' },
         kind: 'voucher-draft',
       }),
     );

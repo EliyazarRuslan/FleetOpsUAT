@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { rolesOf } from '@/types/auth';
 import { reject } from '@/server/workflow';
+import { afterWorkflowDecided } from '@/server/vendorPortal/notify';
 
 /** Map an engine error string to the appropriate HTTP status. */
 function statusForEngineError(error: string | undefined): number {
@@ -51,6 +52,8 @@ export async function POST(
     });
 
     if (result.success) {
+      afterWorkflowDecided(result.data, reason)
+        .catch((e) => console.error('[workflow reject] vendor notify failed:', e));
       return NextResponse.json(result, { status: 200 });
     }
     return NextResponse.json(result, { status: statusForEngineError(result.error) });

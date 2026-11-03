@@ -25,7 +25,7 @@ function CallButtons({ name, phone }: { name: string | null | undefined; phone: 
           key={n}
           href={telHref(n)}
           aria-label={`Call ${name ? `${name} on ` : ''}${n}`}
-          className="interactive flex min-h-12 items-center justify-between gap-3 rounded-lg bg-[var(--color-charcoal)] px-4 text-white"
+          className="interactive flex min-h-12 items-center justify-between gap-3 rounded-md bg-[var(--color-charcoal)] px-4 text-white"
         >
           <span className="flex min-w-0 flex-col">
             <span className="text-mobile-label font-semibold uppercase tracking-label text-white/70">

@@ -284,6 +284,7 @@ const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
       fields: [...openHeaderFields(), ...spec.exterior(), ...spec.interior()],
       acknowledgement: OPEN_ACK,
       signatures: rentalSignatures('open'),
+      condition: { role: 'CHECK_OUT', vehicle: 'PRIMARY' },
     },
     {
       key: 'close',
@@ -291,6 +292,7 @@ const rentalTemplate = (spec: RentalTemplateSpec): VoucherTemplate => ({
       fields: [...closeHeaderFields(), ...spec.exterior(), ...spec.interior()],
       acknowledgement: CLOSE_ACK,
       signatures: rentalSignatures('close'),
+      condition: { role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' },
     },
   ],
 });
@@ -314,6 +316,7 @@ const swopHeaderSection = (): VoucherSection => ({
 const customerVehicleSection = (): VoucherSection => ({
   key: 'customer-vehicle',
   title: "Form 1 — Customer's Vehicle",
+  condition: { role: 'CHECK_IN', vehicle: 'PRIMARY' },
   fields: [
     text('model', 'Model', { prefill: 'vehicleModel' }),
     text('regNo', 'Reg No.', { prefill: 'vehicleNumber' }),
@@ -351,6 +354,7 @@ const customerVehicleSection = (): VoucherSection => ({
 const replacementVehicleSection = (): VoucherSection => ({
   key: 'replacement-vehicle',
   title: 'Form 2 — Replacement Vehicle',
+  condition: { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' },
   fields: [
     text('model', 'Model', { prefill: 'vehicleModel' }),
     text('regNo', 'Reg No.', { prefill: 'vehicleNumber' }),
@@ -403,6 +407,7 @@ const swopTemplate = (
 const cceVehicleSection = (vehicleClass: VehicleClass): VoucherSection => ({
   key: 'vehicle',
   title: 'Vehicle / QC',
+  condition: { role: 'CHECKLIST', vehicle: 'PRIMARY' },
   fields: [
     text('companyName', 'Company Name', { prefill: 'company' }),
     text('vehicleNo', 'Vehicle No.', { prefill: 'vehicleNumber', required: true }),

@@ -132,7 +132,7 @@ function SelectMenu({
         ...(pos.up ? { bottom: viewportHeight - pos.top } : { top: pos.top }),
       }}
       className={cn(
-        'z-[80] overflow-y-auto rounded-lg bg-surface-overlay p-1.5',
+        'z-[80] overflow-y-auto rounded-md bg-surface-overlay p-1.5',
         'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
         'ring-1 ring-[var(--color-overlay-ring)]',
       )}
@@ -310,7 +310,7 @@ export default function Select({
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel ?? label}
         className={cn(
-          'dashboard-control w-full rounded-lg border bg-surface-raised text-left transition-colors',
+          'dashboard-control w-full rounded-md border bg-surface-raised text-left transition-colors',
           'inline-flex items-center justify-between gap-2',
           'focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]',
           'disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)] disabled:text-neutral-400',

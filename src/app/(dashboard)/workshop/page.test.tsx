@@ -47,7 +47,8 @@ it('loads every job and lists the longest stay first', async () => {
   await waitFor(() => expect(screen.getByText('3 active jobs')).toBeTruthy());
   const plates = screen.getAllByTitle(/^Open job details for/).map((b) => b.getAttribute('title'));
   expect(plates.slice(0, 3)).toEqual(['Open job details for SNC3C', 'Open job details for SNB2B', 'Open job details for SNA1A']);
-  expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('limit=200');
+  const listCall = vi.mocked(fetch).mock.calls.map(([u]) => String(u)).find((u) => u.startsWith('/api/workshop?'));
+  expect(listCall).toContain('limit=200');
 });
 
 it('opens the job detail drawer from the plate', async () => {

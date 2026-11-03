@@ -53,7 +53,7 @@ export default function CaseReplacementControls({ job, caseId, onSaved }: CaseRe
         </>
       ) : job.replacementDecision === 'NONE' ? (
         <>
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">No</span>
+          <span className="rounded-sm bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">No</span>
           <button
             type="button"
             onClick={() => void saveDecision('')}

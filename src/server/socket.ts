@@ -12,6 +12,7 @@ import crypto from 'crypto';
  *   job:created         — new job created
  *   job:updated         — job status changed
  *   workshop:updated    — workshop job status changed
+ *   workshop:ready-return — vendor marked a workshop job ready to collect
  *   fleet:updated       — vehicle override changed
  *   timesheet:updated   — an employee's monthly time record changed
  *                         ({ email: string | null, month: 'yyyy-mm' }; email

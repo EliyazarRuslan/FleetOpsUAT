@@ -172,7 +172,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                         {r.inAt ? (
                           <span className="text-neutral-600 tabular-nums">{fmtDateTime(r.inAt, '—')}</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
+                          <span className="inline-flex items-center gap-1 rounded-sm bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
                             Out now
                           </span>
                         )}

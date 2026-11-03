@@ -132,7 +132,7 @@ export default function StatusMenu({
 
   if (isLoading) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-500">
+      <span className="inline-flex items-center gap-1.5 rounded-sm bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-500">
         <Spinner size="sm" className="size-3 border" />
         Saving…
       </span>
@@ -153,7 +153,7 @@ export default function StatusMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel ?? 'Change status'}
-        className="inline-flex items-center gap-1 rounded-full hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="inline-flex items-center gap-1 rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         {trigger}
         <svg className="size-3 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -177,7 +177,7 @@ export default function StatusMenu({
             overflowY: 'auto',
             ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
           }}
-          className="z-[80] rounded-lg bg-surface-overlay p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-[var(--color-overlay-ring)]"
+          className="z-[80] rounded-md bg-surface-overlay p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-[var(--color-overlay-ring)]"
         >
           {options.map((opt, i) => {
             const selected = opt.value === value;

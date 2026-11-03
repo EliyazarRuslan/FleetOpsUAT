@@ -155,7 +155,7 @@ function StatusLines({ plan, feedback }: { plan: NextActionPlan; feedback: Actio
   return (
     <div className="flex flex-col gap-2">
       {feedback.submitError && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-mobile-support text-red-700">
+        <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-mobile-support text-red-700">
           {feedback.submitError}
         </p>
       )}
@@ -165,7 +165,7 @@ function StatusLines({ plan, feedback }: { plan: NextActionPlan; feedback: Actio
         </p>
       )}
       {plan.notice && (
-        <output className="chip-success flex min-h-12 w-full items-center justify-center rounded-lg px-3 py-2 text-center font-medium">
+        <output className="chip-success flex min-h-12 w-full items-center justify-center rounded-md px-3 py-2 text-center font-medium">
           {plan.notice}
         </output>
       )}

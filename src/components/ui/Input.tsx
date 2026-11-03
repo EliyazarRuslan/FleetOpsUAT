@@ -48,7 +48,7 @@ export default function Input({
         aria-required={required || undefined}
         readOnly={readOnly}
         className={cn(
-          'dashboard-control w-full rounded-lg border border-neutral-200 bg-surface-raised text-ink',
+          'dashboard-control w-full rounded-md border border-neutral-200 bg-surface-raised text-ink',
           'placeholder:text-neutral-400 transition-all duration-200',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
           sizeClasses[inputSize],

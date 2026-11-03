@@ -40,7 +40,7 @@ function SplitBar({ detailing, recovery }: { detailing: number; recovery: number
   if (total === 0) return <span className="text-xs text-neutral-300">—</span>;
   return (
     <span className="flex items-center justify-end gap-2" title={`${detailing} detailing · ${recovery} recovery`}>
-      <span className="flex h-1.5 w-16 overflow-hidden rounded-sm" aria-hidden>
+      <span className="flex h-1.5 w-16 overflow-hidden rounded-xs" aria-hidden>
         <CspSpan style={{ width: `${(detailing / total) * 100}%`, background: CAT_PALETTE[1] }} />
         <CspSpan style={{ width: `${(recovery / total) * 100}%`, background: CAT_PALETTE[0] }} />
       </span>

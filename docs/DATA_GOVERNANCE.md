@@ -39,15 +39,54 @@ All data stored or processed by FleetOps Command Center is classified into four 
 | `fc_fleet_listing` | `salesman` | Sales rep name | Confidential | Employees |
 | `fc_audit_log` | `user_email`, `user_name` | Audit attribution | Confidential | Employees |
 | `vehicle_events` | `actor_user_id` | Reference to user who performed action | Internal | Employees |
+| `fc_accident_reports` | `driver_nric_enc` (+ `nric_key_id`) | Driver NRIC / FIN, AES-256-GCM encrypted | Restricted | Drivers / customers |
+| `fc_accident_reports` | `form_data` → `enc.nric` per person | Third-party, passenger and injured persons' NRIC / FIN, AES-256-GCM encrypted | Restricted | Third parties |
+| `fc_accident_reports` | `form_data` (names, DOB, gender, phone, email, address, occupation, licence date, injuries) | Singapore Accident Statement (SAS) content | Restricted | Drivers, third parties, passengers, injured persons |
+| `fc_accident_reports` | `signatures` | Signature image URLs + SHA-256 | Restricted | Drivers / policyholders |
+| `fc_accident_cases` | `driver_name` | Driver at the time of the accident | Confidential | Drivers / customers |
+| `fc_accident_events` | `actor_user_id`, `actor_mobile_user_id` | Audit attribution (incl. every NRIC reveal) | Internal | Employees |
 
 ### Data NOT Stored
 
 FleetOps Command Center does **not** store:
-- National Registration Identity Card (NRIC) numbers
+- National Registration Identity Card (NRIC) / FIN numbers — **except** in accident statements (see §2.1)
 - Credit card or payment details
 - Biometric data
 - Health records
 - Government-issued ID numbers (beyond vehicle registration)
+
+### 2.1 NRIC / FIN in accident statements (since 2026-10-23)
+
+FleetOps stores NRIC / FIN numbers **only** for the insurer's Singapore Accident Statement (GIA SAS),
+which the CCR fills with the driver on `/m` (spec `docs/superpowers/specs/2026-10-23-accident-management-design.md` §3.6).
+
+| Aspect | Rule |
+|--------|------|
+| **Purpose** | Completing and submitting the accident statement / insurance claim for the incident. Not used for any other purpose. |
+| **Collection** | The driver acknowledges the PDPA notice and declaration (reproduced verbatim) before signing on the CCR's phone. |
+| **Storage** | AES-256-GCM, random IV per value, ciphertext bound to the report and the person (AAD). Key `ACCIDENT_PII_KEY` (32 bytes, base64) lives in the server environment, never in the database; `nric_key_id` supports rotation (`ACCIDENT_PII_OLD_KEYS` decrypt-only). The feature fails closed when the key is missing. |
+| **Display** | Masked everywhere (`S****567D`). No API response carries a ciphertext. Two statement PDFs exist: the **masked** copy (every NRIC masked — what the phone, the driver's email and staff without reveal rights get) and the **full** insurer copy (clear NRICs). |
+| **Access** | Clear NRIC — the reveal, the full PDF (open or email), and NRIC documents (IC / DL, police report, insurance certificate, company stamp page) — requires catalog action `accidents:reveal-nric` (roles `cce`, `manager`; `super_admin`), office staff only, never a mobile session. They share one rate budget (10 per 15 min per user) and **every** read writes an `NRIC_REVEAL` row to `fc_accident_events` before the data leaves (`driver` / `thirdParty:<id>` for a reveal, `PDF_FULL`, `PDF_EMAIL_FULL`, `FILE:<kind>`; who, when, reason / recipients) — the number itself is never logged. If the audit row cannot be written, nothing is returned. The full PDF may be emailed only to company domains (`ACCIDENT_EMAIL_DOMAINS`), by staff holding both `email-report` and `reveal-nric`; the driver's own address may receive the masked copy only. On the phone, NRIC documents are readable only while the statement is a draft, and the creator's access ends when the case is closed or 30 days after signing. |
+| **Files** | Statement files (the phone signature pads excepted — see §2.1 note) live in a **private** uploads root outside `public/` (`PRIVATE_UPLOADS_ROOT`, default `<app>/private-uploads`, or SharePoint) and are served only by access-checked routes; each read is limited to the statement's (or case's) own folder. |
+| **Retention** | Case closure + 7 years (see §3), then purged with the statement. |
+| **Erasure requests** | Handled by the DPO against the insurer's claim retention obligations; a void statement keeps its ciphertext until the retention purge. |
+
+Note: the driver / policyholder signature PNGs drawn on the phone are uploaded through the shared mobile photo pipeline
+(`breakdown-photos/unlinked/<owner>/…`, same as vouchers) and are not in the private accident bucket; each is bound to one
+statement (a signature already used by another statement is refused) and re-hashed on every PDF render.
+
+### 2.2 Driver names in accident reports (since 2026-10-23)
+
+The **High-Risk Drivers** report (`accident-high-risk-drivers` on `/reports`, and its dashboard) and the
+"Repeat drivers" panel of the management dashboard's Accidents tab list `fc_accident_cases.driver_name`
+(Confidential, §2) with incident counts over 12 months.
+
+| Aspect | Rule |
+|--------|------|
+| **Purpose** | Fleet-safety follow-up with the customer / driver's employer. Not for any other purpose. |
+| **Access** | Reports module gate (`reports` view + `export` for the workbook; legacy fallback `super_admin`, `branch_manager`, `finance`); the dashboard tab needs the `accidents` module view. Only shown while accident management is on. |
+| **Content** | Name as typed on the case, incident counts, plates, last incident date. No NRIC, contact or statement data. |
+| **Downloads** | Exported workbooks are Confidential: keep them on company storage, do not forward outside Goldbell. |
 
 ---
 
@@ -68,6 +107,7 @@ FleetOps Command Center does **not** store:
 | `inspection_*` | Inspection records + photos | 24 months active | Archive photos to cold storage after 12 months | 36 months total |
 | `quotation_*` | Workshop quotations | 24 months active | Archive after 24 months | 36 months total |
 | `storage/` (file uploads) | Photos, documents | 12 months hot storage | Move to cold storage after 12 months | 36 months total |
+| `fc_accident_*` | Accident cases, SAS statements (incl. encrypted NRIC), costs, events, attachments | Until case closure + 7 years | Archive with the closed case | Case closure (`cleared_at`) + 7 years, then purge statements, NRIC ciphertexts and attachments |
 
 ---
 

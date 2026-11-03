@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { todaySg } from '@/lib/sgTime';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { generateQuotationRef } from '@/lib/vendorPortal/ref';
 import { getPool, sql } from '@/lib/db';
 import { getDb } from '@/server/db';
 import { putStorageFile } from '@/server/sharepoint/store';
 import { insertQuotation, getQuotationById } from '@/server/workshopQuotations';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { getClientIp } from '@/lib/client-ip';
+import { declaredMatches, sniffType } from '@/server/vendorPortal/uploads';
+import { hasVendorPortalSchema } from '@/server/vendorPortal/schema';
 import {
   verifyQuotationToken,
   incrementTokenSubmissions,
@@ -15,7 +18,6 @@ import {
 import * as engine from '@/server/workflow';
 
 const MAX_SIZE = 15 * 1024 * 1024;
-const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 const EXT_BY_MIME: Record<string, string> = {
   'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png',
   'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif',
@@ -32,10 +34,18 @@ const itemsSchema = z
   .min(1)
   .max(50);
 
-function generateQuotationRef(): string {
-  // yyMMdd of the Singapore day — the ref must match the date ops files it under.
-  const yymmdd = todaySg().slice(2).replace(/-/g, '');
-  return `Q-${yymmdd}-${randomBytes(2).toString('hex').toUpperCase()}`;
+const VENDOR_PORTAL_JOB = 'This job is handled in the vendor portal';
+
+/** A job released to a portal vendor takes quotes only through the vendor portal. */
+async function handledInVendorPortal(workshopJobId: string): Promise<boolean> {
+  const pool = await getPool();
+  if (!(await hasVendorPortalSchema(pool))) return false;
+  const r = await pool
+    .request()
+    .input('id', sql.NVarChar(100), workshopJobId)
+    .query('SELECT vendor_id FROM workshop_jobs WHERE id = @id');
+  const vendorId = (r.recordset as { vendor_id?: unknown }[] | undefined)?.[0]?.vendor_id;
+  return vendorId != null && String(vendorId).trim() !== '';
 }
 
 /**
@@ -50,10 +60,10 @@ export async function POST(
   try {
     const { token } = await params;
 
-    // Rate-limit by client IP (proxy sets X-Forwarded-For) — this is a public,
-    // unauthenticated endpoint, so throttle both abuse and token-guessing.
-    const ip = (request.headers.get('x-forwarded-for')?.split(',')[0] ?? request.headers.get('x-real-ip') ?? 'unknown').trim();
-    const rl = await checkRateLimit(`qportal-submit:${ip}`);
+    // Rate-limit by client IP — this is a public, unauthenticated endpoint, so
+    // throttle both abuse and token-guessing. getClientIp takes the proxy-set
+    // (rightmost) X-Forwarded-For hop; the leftmost one is client-forged.
+    const rl = await checkRateLimit(`qportal-submit:${getClientIp(request)}`);
     if (!rl.allowed) {
       return NextResponse.json(
         { success: false, error: 'Too many attempts. Please wait a few minutes and try again.' },
@@ -80,6 +90,9 @@ export async function POST(
     if (job.status === 'COMPLETED' || job.status === 'CANCELLED') {
       return NextResponse.json({ success: false, error: 'This job is closed; quotations can no longer be submitted.' }, { status: 400 });
     }
+    if (await handledInVendorPortal(job.id)) {
+      return NextResponse.json({ success: false, error: VENDOR_PORTAL_JOB }, { status: 409 });
+    }
 
     const form = await request.formData();
     const itemsRaw = form.get('items');
@@ -96,17 +109,20 @@ export async function POST(
     // Optional PDF/scan upload.
     let pdfUrl: string | null = null;
     if (file && file.size > 0) {
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        return NextResponse.json({ success: false, error: `File type ${file.type || 'unknown'} not allowed. Use PDF, JPEG, PNG or WebP.` }, { status: 400 });
-      }
       if (file.size > MAX_SIZE) {
         return NextResponse.json({ success: false, error: 'File too large. Maximum 15MB.' }, { status: 400 });
       }
-      const ext = EXT_BY_MIME[file.type] || 'bin';
+      const buffer = Buffer.from(await file.arrayBuffer());
+      // Type by magic bytes, and it must agree with what the browser declared.
+      const sniffed = sniffType(buffer.subarray(0, 16));
+      if (!sniffed || !declaredMatches(file.type, sniffed)) {
+        return NextResponse.json({ success: false, error: 'File type not allowed. Use PDF, JPEG, PNG, WebP or HEIC.' }, { status: 400 });
+      }
+      const ext = EXT_BY_MIME[sniffed];
       const subPath = `quotation-portal/${job.id}/${randomBytes(10).toString('hex')}.${ext}`;
       await putStorageFile({
-        buffer: Buffer.from(await file.arrayBuffer()),
-        mimeType: file.type,
+        buffer,
+        mimeType: sniffed,
         category: 'quotation-portal',
         vehicleNumber: job.vehicle?.vehicleNumber ?? null,
         subPath,

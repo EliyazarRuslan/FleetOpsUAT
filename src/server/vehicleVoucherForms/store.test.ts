@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({
   getPool: vi.fn(),
   getVoucherTemplate: vi.fn(),
   query: vi.fn(),
+  schema: vi.fn(async () => false),
 }));
 
 vi.mock('@/lib/db', () => ({
@@ -13,6 +14,8 @@ vi.mock('@/lib/db', () => ({
     NVarChar: Object.assign((n?: number) => `NVarChar(${n})`, { MAX: 'MAX' }),
   },
 }));
+// Pre-migration: no condition schema → the legacy (untransacted) paths.
+vi.mock('@/server/vehicleCondition/schema', () => ({ hasVehicleConditionSchema: m.schema }));
 vi.mock('@/lib/vehicleVouchers/registry', () => ({
   getVoucherTemplate: m.getVoucherTemplate,
   VOUCHER_TEMPLATES: [],
@@ -26,7 +29,7 @@ import {
   listVoucherForms,
   parseFormData,
   parseSignatures,
-  updateVoucherFormData,
+  updateVoucherFormDataGuarded,
 } from './store';
 
 const TEMPLATE = {
@@ -66,6 +69,7 @@ const ROW = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.getVoucherTemplate.mockReturnValue(TEMPLATE);
+  m.schema.mockResolvedValue(false);
   m.query.mockResolvedValue({ recordset: [ROW] });
   m.getPool.mockResolvedValue({
     request: () => ({ input: vi.fn().mockReturnThis(), query: m.query }),
@@ -151,13 +155,15 @@ describe('createVoucherForm', () => {
     });
     expect(form.voucherNo).toBe('VF-000042');
     expect(m.query.mock.calls[0][0]).toContain('INSERT INTO fc_vehicle_voucher_forms');
+    // Trigger-safe: id INTO a table variable, then the row re-selected in the same batch.
+    expect(m.query.mock.calls[0][0]).toMatch(/OUTPUT INSERTED\.id INTO @out[\s\S]*SELECT v\.\* FROM fc_vehicle_voucher_forms v INNER JOIN @out/);
   });
 });
 
 describe('status-guarded mutations', () => {
-  it('updateVoucherFormData returns null when nothing matched the DRAFT guard', async () => {
+  it('pre-migration form save: not-draft when nothing matched the DRAFT guard', async () => {
     m.query.mockResolvedValueOnce({ recordset: [] });
-    expect(await updateVoucherFormData(42, { a: 'b' })).toBeNull();
+    expect(await updateVoucherFormDataGuarded(42, { a: 'b' })).toEqual({ status: 'not-draft' });
     expect(m.query.mock.calls[0][0]).toContain("status = @status");
   });
 
@@ -168,6 +174,7 @@ describe('status-guarded mutations', () => {
   it('finalizeVoucher guards on DRAFT', async () => {
     await finalizeVoucher(42, '/uploads/voucher-forms/42/a.pdf');
     expect(m.query.mock.calls[0][0]).toContain("status = 'DRAFT'");
+    expect(m.query.mock.calls[0][0]).toContain('OUTPUT INSERTED.id INTO @out');
   });
 });
 

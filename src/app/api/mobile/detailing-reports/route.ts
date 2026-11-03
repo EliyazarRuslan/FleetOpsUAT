@@ -29,6 +29,8 @@ import { enforceReportClaim } from '@/server/claims/enforceReportClaim';
 import { computeClaimTotals } from '@/server/claims/projectRunnerClaim';
 import { recordJobAction } from '@/server/detailing/jobActions';
 import { recordVehicleOutcome } from '@/server/recoveries/vehicleOutcomeHistory';
+import { getLinkedWebAccount } from '@/server/sessionAccount';
+import { releaseToVendor } from '@/server/vendorPortal/release';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -384,8 +386,9 @@ export async function POST(request: NextRequest) {
     const transaction = new sql.Transaction(await getPool());
     await transaction.begin();
     let result: NextResponse;
+    const effects: SubmitEffects = { parkedAtWorkshop: false };
     try {
-      result = await submitReport(data, mobileUser, { request: () => new sql.Request(transaction) });
+      result = await submitReport(data, mobileUser, { request: () => new sql.Request(transaction) }, effects);
       await transaction.commit();
     } catch (error) {
       await transaction.rollback().catch((rollbackError) => console.error('[detailing-reports] rollback failed:', rollbackError));
@@ -393,6 +396,10 @@ export async function POST(request: NextRequest) {
     }
     if (result.ok) {
       await recordOutcomeAfterCommit(data, mobileUser, result);
+      if (effects.parkedAtWorkshop && data.detailingJobId) {
+        releaseAfterCommit(data.detailingJobId, data.workshopName ?? null, mobileUser.email)
+          .catch((err) => console.error('[vendor-portal] release failed:', err));
+      }
       if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null })
         .catch((error) => console.error('[detailing-reports] geocode failed:', error));
       if (data.detailingJobId) await accrueIncentiveForJob({
@@ -410,6 +417,19 @@ export async function POST(request: NextRequest) {
   }
 }
 
+
+/** Side effects of the submit transaction the route acts on after commit. */
+interface SubmitEffects {
+  /** parkJobAtWorkshop moved the job to WORKSHOP (Recovery Form "Sent to workshop"). */
+  parkedAtWorkshop: boolean;
+}
+
+/** Vendor portal: release the parked job to its workshop vendor (Task 2.8).
+ *  Released by the CCR's linked web account when there is one. */
+async function releaseAfterCommit(detailingJobId: string, workshopName: string | null, email: string): Promise<void> {
+  const account = email ? await getLinkedWebAccount(email) : null;
+  await releaseToVendor({ detailingJobId, workshopName, releasedBy: account?.id ?? null });
+}
 
 /** Recovery Form outcome → job History, once per fresh submit (an offline
  *  replay returns `deduped` and already logged it). Best-effort. */
@@ -503,6 +523,7 @@ async function submitReport(
   data: z.infer<typeof reportSchema>,
   mobileUser: NonNullable<Awaited<ReturnType<typeof getMobileUserFromRequest>>>,
   pool: DetailingExecutor,
+  effects: SubmitEffects,
 ): Promise<NextResponse> {
   /** Recovery-lane odometer, set once it passes the floor check below. */
   let recoveryKm: number | undefined;
@@ -843,7 +864,7 @@ async function submitReport(
     const parkJobAtWorkshop = async () => {
       jobCompleted = false;
       scopeCompleted = true;
-      await pool
+      const parked = await pool
         .request()
         .input('id', sql.NVarChar(100), data.detailingJobId)
         .input('ws_name', sql.NVarChar(255), data.workshopName ?? null)
@@ -852,6 +873,7 @@ async function submitReport(
           SET status = 'WORKSHOP', send_to_workshop = @ws_name, updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP'))
         `);
+      effects.parkedAtWorkshop = parked.rowsAffected[0] === 1;
     };
     // Outsourced: GBCR's part ends when the vendor takes over, so the job
     // completes as normal — the vendor lands on the linked breakdown case

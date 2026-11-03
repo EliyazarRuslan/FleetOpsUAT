@@ -40,10 +40,10 @@ export default function FailedHistory({ jobId, workshopScopes }: FailedHistoryPr
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
         Failed History
-        <span className="rounded-full bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-xs font-bold text-[var(--status-danger-fg)]">{failures.length}</span>
+        <span className="rounded-sm bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-xs font-bold text-[var(--status-danger-fg)]">{failures.length}</span>
       </button>
       {open && (
-      <div id={`failed-history-${jobId}`} className="mt-1.5 divide-y divide-[var(--status-danger-border)] rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
+      <div id={`failed-history-${jobId}`} className="mt-1.5 divide-y divide-[var(--status-danger-border)] rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50">
         {failures.map((f) => (
           <div key={`${f.workshop}-${f.scope}-${f.at}`} className="px-3 py-1.5 text-xs">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">

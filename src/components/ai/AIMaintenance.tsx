@@ -36,8 +36,8 @@ function ScoreCell({ score }: { score: number }) {
   return (
     <div className="flex items-center gap-2">
       <StatusBadge tone={tone} size="sm">{score}</StatusBadge>
-      <div className="h-1.5 w-16 rounded-full bg-neutral-200" aria-hidden>
-        <CspDiv className={cn('h-1.5 rounded-full', SCORE_BAR_CLASS[tone])} style={{ width: `${Math.min(100, Math.max(0, score))}%` }} />
+      <div className="h-1.5 w-16 rounded-xs bg-neutral-200" aria-hidden>
+        <CspDiv className={cn('h-1.5 rounded-xs', SCORE_BAR_CLASS[tone])} style={{ width: `${Math.min(100, Math.max(0, score))}%` }} />
       </div>
     </div>
   );

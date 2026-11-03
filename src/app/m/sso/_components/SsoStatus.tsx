@@ -48,7 +48,7 @@ export default function SsoStatus({ phase, error, onRetry, retryLabel = 'Try aga
           </Button>
           <Link
             href="/m/login"
-            className="interactive inline-flex min-h-12 items-center justify-center rounded-lg text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline"
+            className="interactive inline-flex min-h-12 items-center justify-center rounded-md text-mobile-support font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline"
           >
             Sign in with email instead
           </Link>
