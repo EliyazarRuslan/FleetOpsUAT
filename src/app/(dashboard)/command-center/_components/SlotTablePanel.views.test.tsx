@@ -50,7 +50,7 @@ const job = (over: Partial<DetailingJob>) => ({
 }) as unknown as DetailingJob;
 
 const MORNING = [job({ id: 'J1', vehicleNumber: 'SCC300C' }), job({ id: 'J2', vehicleNumber: 'SAA100A' })];
-const MIDDAY = [job({ id: 'K1', vehicleNumber: 'SZZ900Z', timeSlot: '1130' }), job({ id: 'K2', vehicleNumber: 'SBB200B', timeSlot: '1130' })];
+const MIDDAY = [job({ id: 'K1', vehicleNumber: 'SZZ900Z' }), job({ id: 'K2', vehicleNumber: 'SBB200B' })];
 const GHOST: GhostJob = { id: 'old-job', slot: '0930', movedToDate: '2026-09-12', vehicleNumber: 'TEST123', vehicleModel: null, company: 'Example', jobScope: 'Service', jobPic: null } as GhostJob;
 
 /** A saved view with every column, Job time included. */
