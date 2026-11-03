@@ -1,5 +1,6 @@
 import type { TableViewsConfig } from '@/lib/tableViews/types';
 import { FLEET_COLUMNS, type FleetColumn, type FleetColumnKey } from './fleetListingColumns';
+import { DUE_OR_OVERDUE } from './servicingStatus';
 
 /** Saved views are on for the CCE fleet listing only (the Idle tab has none). */
 export const FLEET_LISTING_TABLE_ID = 'fleet-cce-listing';
@@ -46,4 +47,8 @@ export const fleetListingViewsConfig: TableViewsConfig = {
     cce: { default: '', validate: TRIMMED(100) },
     assigned: { default: '', validate: (v) => (v === '1' || v === '0' ? v : null) },
   },
+  // Views saved on the old listing filtered with overdue=servicing, today's
+  // "Due or overdue" servicing filter; an explicit svc wins.
+  migrateFilters: ({ overdue, ...rest }) =>
+    (overdue === 'servicing' && !rest.svc ? { ...rest, svc: DUE_OR_OVERDUE } : rest),
 };

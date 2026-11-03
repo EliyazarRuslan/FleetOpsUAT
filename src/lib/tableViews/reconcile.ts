@@ -136,7 +136,8 @@ export function reconcileView(saved: SavedShape | null, config: TableViewsConfig
   const { kept, unknown } = keptSavedColumns(input.columns, config, ctx.allowedKeys);
   const columns = arrangeAndClamp(insertMissing(kept, config, ctx.allowedKeys), config);
   const sort = reconcileSort(input.sort, config, ctx.allowedKeys);
-  const filters = reconcileFilters(input.filters, config);
+  const savedFilters = saved && config.migrateFilters ? config.migrateFilters(input.filters) : input.filters;
+  const filters = reconcileFilters(savedFilters, config);
 
   const notices: string[] = [];
   if (saved && unknown > 0) {

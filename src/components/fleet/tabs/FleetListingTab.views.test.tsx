@@ -109,14 +109,20 @@ describe('FleetListingTab saved views (CCE listing)', () => {
       views: [{
         id: VIEW_ID, name: 'PV only', createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z',
         columns: [{ key: 'customerName', visible: false }, { key: 'model', visible: true, width: 260 }],
-        sort: { key: 'model', dir: 'desc' }, filters: { type: 'PV' },
+        sort: { key: 'model', dir: 'desc' },
+        // Saved on the old listing: overdue=servicing is today's "Due or overdue" servicing filter.
+        filters: { type: 'PV', overdue: 'servicing' },
       }],
     };
     renderTab();
     await waitFor(() => expect(fleetUrls.at(-1)).toContain('type=PV'));
     expect(nav.qs).toContain('sort=model');
     expect(nav.qs).toContain('dir=desc');
+    expect(nav.qs).toContain('svc=due-or-overdue');
+    expect(fleetUrls.at(-1)).toContain('due-or-overdue');
     expect(await screen.findByRole('button', { name: 'Views: PV only' })).toBeTruthy();
+    // The migrated filter matches the view, so restoring it is not an unsaved change.
+    expect(screen.queryByRole('button', { name: 'Views: PV only, unsaved changes' })).toBeNull();
     await screen.findAllByText('SBA1234A');
     expect(headerLabels()).toEqual(['Vehicle', 'Model', 'CCE', 'Backup CCE', 'Salesperson', 'Servicing', 'Dispatch']);
     // A saved view uses fixed widths: one nonced width class, never style attributes.

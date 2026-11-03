@@ -203,3 +203,16 @@ describe('working-state edits', () => {
     expect(withVisibility(all, CFG, (c) => c.defaultVisible ?? true)).toEqual(std);
   });
 });
+
+describe('reconcileView: migrateFilters', () => {
+  const MIGRATING = { ...CFG, migrateFilters: ({ old, ...rest }: Readonly<Record<string, string>>) => (old ? { ...rest, type: old } : rest) };
+  it('rewrites a saved view\'s legacy filter before validating it', () => {
+    const { state, notices } = reconcileView(namedView({ filters: { old: 'CV' } }), MIGRATING, { allowedKeys: allowedColumnKeys(MIGRATING, LOADED_ALL) });
+    expect(state.filters.type).toBe('CV');
+    expect(notices).toEqual([]);
+  });
+  it('never runs for the Standard layout', () => {
+    const { state } = reconcileView(null, MIGRATING, { allowedKeys: allowedColumnKeys(MIGRATING, LOADED_ALL) });
+    expect(state.filters.type).toBe('');
+  });
+});

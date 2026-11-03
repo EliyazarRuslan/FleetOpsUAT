@@ -41,6 +41,11 @@ export interface TableViewsConfig {
   columns: readonly TableColumnDef[];
   defaultSort: ViewSort;
   filters: Readonly<Record<string, FilterSpec>>;
+  /**
+   * Rewrite a saved view's filters from an older table version before they
+   * are validated (e.g. a renamed filter key). Absent = saved filters as is.
+   */
+  migrateFilters?: (saved: Readonly<Record<string, string>>) => Record<string, string>;
 }
 
 export interface ResolvedColumn extends TableColumnDef {
