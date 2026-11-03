@@ -32,7 +32,7 @@ function EmptyState({ tab, firstName, disabled, onSelect }: {
               type="button"
               disabled={disabled}
               onClick={() => onSelect(prompt)}
-              className="interactive group flex min-h-11 w-full items-center gap-3 rounded-lg border border-warm-border bg-surface-raised px-3 py-2 text-left text-sm text-ink transition-colors hover:border-[var(--color-primary)] hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="interactive group flex min-h-11 w-full items-center gap-3 rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-left text-sm text-ink transition-colors hover:border-[var(--color-primary)] hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="min-w-0 flex-1">{prompt}</span>
               <span className="shrink-0 text-neutral-500 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-accessible motion-reduce:transition-none motion-reduce:group-hover:translate-x-0">
@@ -109,7 +109,7 @@ export default function AssistantConversationView({ tab, conversation, firstName
         {isSending && <Thinking />}
       </div>
       {error && (
-        <div role="alert" className="mx-4 mb-3 shrink-0 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-sm text-[var(--status-danger-fg)]">
+        <div role="alert" className="mx-4 mb-3 shrink-0 rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-sm text-[var(--status-danger-fg)]">
           <p>{error}</p>
           {canConfigure && <AiProvidersSettingsLink className="mt-1" />}
         </div>

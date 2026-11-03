@@ -38,7 +38,7 @@ const VALUE_TEXT = {
   dialog: 'text-sm text-ink',
 } as const;
 
-const BOX = 'min-h-8 w-full rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600';
+const BOX = 'min-h-8 w-full rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600';
 
 /** The em dash for a missing value, with a spoken name so readers don't hear "em dash". */
 export function MissingValue({ source }: { source?: string }) {

@@ -35,6 +35,12 @@ describe('FleetOps enhanced text contrast', () => {
   it('keeps gold legible on charcoal', () => {
     expect(contrast('--color-primary', '--color-charcoal')).toBeGreaterThanOrEqual(7);
   });
+  it('keeps the slate initials avatar legible in light and dark', () => {
+    expect(contrast('--color-avatar-fg', '--color-avatar-bg')).toBeGreaterThanOrEqual(7);
+    // dark.css must not re-tint the avatar (neutral-700 flips light there).
+    expect(readFileSync('src/app/dark.css', 'utf8')).not.toMatch(/--color-avatar-(?:bg|fg)\s*:/);
+    expect(css).not.toMatch(/--color-avatar-bg:\s*var\(--color-neutral-/);
+  });
   it('keeps neutral badge text legible', () => {
     expect(contrast('--status-neutral-fg', '--status-neutral-bg')).toBeGreaterThanOrEqual(7);
   });

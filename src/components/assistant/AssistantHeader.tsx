@@ -30,7 +30,7 @@ function ScopePill({ scope }: { scope: AssistantTabConfig['scope'] }) {
   return (
     <span
       title={PILL_TITLE[scope.tone]}
-      className={cn('inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium', PILL_TONE[scope.tone])}
+      className={cn('inline-flex shrink-0 items-center gap-1 rounded-sm border px-2 py-0.5 text-2xs font-medium', PILL_TONE[scope.tone])}
     >
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {scope.label}

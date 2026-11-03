@@ -9,7 +9,7 @@ interface DefaultSortControlProps {
   onChange: (next: ViewSort) => void;
 }
 
-const SELECT = 'h-11 w-full min-w-0 rounded-lg border border-warm-border bg-surface-raised px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]';
+const SELECT = 'h-11 w-full min-w-0 rounded-md border border-warm-border bg-surface-raised px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]';
 
 /**
  * The view's default sort for tables whose header sort is per panel. Every

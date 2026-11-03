@@ -3,7 +3,7 @@
 The visual + interaction standard for FleetOps. Binding for designers, developers, and AI
 agents. Source of truth for tokens: `src/app/globals.css`. Reject template UI; build with intent.
 
-_Last updated: 2026-11-02_
+_Last updated: 2026-11-03_
 
 ## 1. Design Direction
 
@@ -183,11 +183,34 @@ class for consistent hover/focus/active + `focus-visible` ring. Disabled = `opac
 
 ## 6. Card / Panel Pattern
 
-`.card` shell = 16px radius + `border border-[var(--color-warm-border)] bg-surface-raised`. The 16px
-card radius is `rounded-lg` (canonical) — `rounded-2xl` is a legacy alias of the same 1rem;
-prefer `rounded-lg` in new code. `rounded-xl` maps to 24px and is reserved for hero surfaces,
-never ordinary panels. Bare `rounded` (4px) is off the 8/12/16/24 ladder — banned in new code;
-use `rounded-sm`. Prefer the `.card` class itself over hand-rolling these properties. Section headers
+`.card` shell = container radius (6px) + `border border-[var(--color-warm-border)] bg-surface-raised`.
+Prefer the `.card` class itself over hand-rolling these properties.
+
+### Radius ladder: 2 / 4 / 6 (adopted from UAT, 26 Oct 2026)
+
+Crisp, subtly rounded corners. The semantic tokens in `globals.css` are the source of
+truth; the Tailwind `rounded-*` scale maps onto them.
+
+| Token | Value | Utility | Use |
+|-------|-------|---------|-----|
+| `--radius-control` | 4px | `rounded-md` | buttons, inputs, selects, tabs, menus/popovers, tooltips, toasts, alerts |
+| `--radius-badge` | 4px | `rounded-sm` | status badges, count chips, filter chips, text pills |
+| `--radius-container` | 6px | `rounded-lg` | cards, KPI tiles, panels, table wrappers, dialogs, drawers |
+| `--radius-xs` | 2px | `rounded-xs` | thin progress / meter bars |
+
+`rounded-xl`, `rounded-2xl` and `rounded-3xl` are legacy aliases of the container radius —
+use `rounded-lg` in new code. `rounded-full` is only for genuinely circular things: avatars,
+dots, switches, radios and round icon buttons — never on a text pill. Bare `rounded` is
+banned. `.interactive:focus-visible` keeps an element's own radius, so circular controls stay
+circular when focused. Markup strings (map icons, print CSS) use `var(--radius-sm)` or `4px`.
+
+### Initials avatar
+
+`ui/Avatar` (with `initialsOf` from `lib/format/person.ts`) is the one initials avatar,
+including the top-bar account menu. Every person gets the same slate disc
+(`--color-avatar-bg`, slate-700 `#334155`) with white initials (`--color-avatar-fg`, 10.4:1).
+The token is pinned, not `var(--color-neutral-700)`, because neutral-700 flips light in dark
+mode; `dark.css` never overrides it. No name-hashed colours, no gold ring. Section headers
 use white surfaces, charcoal titles and warm dividers. Reserve charcoal for the sidebar, with a small gold marker for active views. Planner
 controls stay light.
 
@@ -217,8 +240,8 @@ extra section labels or darken every nested card.
 
 Within the dashboard, `--gbcr-table-header-*` resolves to muted background, neutral-600 text
 and warm borders, including sticky columns. `--color-band-*` resolves to white, charcoal and
-neutral-500. Cards remain white, 16px, with neutral hover and the existing elevation tokens.
-Shared Button/Input/Select/TablePager styling uses scoped presentation hooks: 12px controls,
+neutral-500. Cards remain white, 6px (container radius), with neutral hover and the existing elevation tokens.
+Shared Button/Input/Select/TablePager styling uses scoped presentation hooks: 4px (control radius) controls,
 neutral secondary hover, and mobile pager touch targets. Other consumers retain their defaults.
 
 ## 8. Detail / Form Pages

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { clearAssistantStorage } from '@/components/assistant/assistantTabs';
 import { useOverlay } from '@/components/providers/useOverlay';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import Avatar from '@/components/ui/Avatar';
 import type { TopBarUser } from './types';
 
 export function AccountMenu({ user }: { user: TopBarUser }) {
@@ -19,7 +20,6 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
   };
   useFocusTrap(open, menuRef, { onEscape: close });
 
-  const initials = user.full_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase();
   const roleLabel = user.role.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
 
   async function handleLogout() {
@@ -42,9 +42,10 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
         aria-label="Account menu"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex size-10 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white ring-2 ring-[var(--color-primary)] ring-offset-2 ring-offset-[var(--color-surface-raised)]"
+        className="interactive flex size-10 items-center justify-center rounded-full"
       >
-        {initials}
+        {/* The one slate initials avatar (UAT); its token never flips in dark mode. */}
+        <Avatar name={user.full_name} size="md" />
       </button>
 
       {open && (
@@ -55,7 +56,7 @@ export function AccountMenu({ user }: { user: TopBarUser }) {
             role="menu"
             tabIndex={-1}
             aria-label="Account"
-            className="account-menu absolute right-0 top-full z-50 mt-2 w-60 rounded-lg border border-warm-border py-1"
+            className="account-menu absolute right-0 top-full z-50 mt-2 w-60 rounded-md border border-warm-border py-1"
           >
             <div className="border-b border-warm-border px-4 py-3">
               <p className="truncate text-sm font-semibold text-ink">{user.full_name}</p>
