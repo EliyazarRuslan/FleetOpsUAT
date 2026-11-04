@@ -117,17 +117,9 @@ function useDraft(saved: PreopenQcSettings) {
   return { draft, edit };
 }
 
-function PreopenQcForm({ saved }: FormProps) {
+function useSavePreopenSettings() {
   const queryClient = useQueryClient();
-  const { draft, edit } = useDraft(saved);
-  const { enforcement, ageText, treadText } = draft;
-  const setEnforcement = (value: EnforcementMode) => edit({ enforcement: value });
-  const setAgeText = (value: string) => edit({ ageText: value });
-  const setTreadText = (value: string) => edit({ treadText: value });
-  const age = parseThreshold('tyreMaxAgeYears', ageText);
-  const tread = parseThreshold('treadReplaceMm', treadText);
-
-  const save = useMutation({
+  return useMutation({
     mutationFn: (patch: SettingsPatch) =>
       call({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }),
     onSuccess: (data) => {
@@ -136,59 +128,106 @@ function PreopenQcForm({ saved }: FormProps) {
       toast.success('Pre-open settings saved');
     },
   });
+}
 
+interface EnforcementFieldProps {
+  value: EnforcementMode;
+  disabled: boolean;
+  onChange: (value: EnforcementMode) => void;
+}
+
+function EnforcementField({ value, disabled, onChange }: EnforcementFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <Select
+        id="preopen-enforcement"
+        label="Handover enforcement"
+        options={MODE_OPTIONS}
+        value={value}
+        disabled={disabled}
+        className="max-w-xs"
+        onChange={(e) => { if (isMode(e.target.value)) onChange(e.target.value); }}
+      />
+      <p className="text-xs text-neutral-500">
+        Warn lets deliveries go ahead and logs them. Block stops a delivery without a QC-passed pre-open; a manager can override.
+      </p>
+    </div>
+  );
+}
+
+interface ThresholdFieldsProps {
+  ageText: string;
+  treadText: string;
+  ageValid: boolean;
+  treadValid: boolean;
+  disabled: boolean;
+  onAge: (value: string) => void;
+  onTread: (value: string) => void;
+}
+
+const rangeHint = (key: NumberKey) => `Between ${BOUNDS[key].min} and ${BOUNDS[key].max}`;
+
+function ThresholdFields({ ageText, treadText, ageValid, treadValid, disabled, onAge, onTread }: ThresholdFieldsProps) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Input
+        id="preopen-tyre-max-age"
+        type="number"
+        inputMode="decimal"
+        label="Replace tyres older than"
+        unit="years"
+        min={BOUNDS.tyreMaxAgeYears.min}
+        max={BOUNDS.tyreMaxAgeYears.max}
+        step={1}
+        value={ageText}
+        disabled={disabled}
+        onChange={(e) => onAge(e.target.value)}
+        error={ageValid ? undefined : rangeHint('tyreMaxAgeYears')}
+        hint="Counted from the tyre's DOT week and year."
+      />
+      <Input
+        id="preopen-tread-replace"
+        type="number"
+        inputMode="decimal"
+        label="Replace tread below"
+        unit="mm"
+        min={BOUNDS.treadReplaceMm.min}
+        max={BOUNDS.treadReplaceMm.max}
+        step={0.1}
+        value={treadText}
+        disabled={disabled}
+        onChange={(e) => onTread(e.target.value)}
+        error={treadValid ? undefined : rangeHint('treadReplaceMm')}
+        hint="Tread below the legal minimum always fails."
+      />
+    </div>
+  );
+}
+
+function PreopenQcForm({ saved }: FormProps) {
+  const { draft, edit } = useDraft(saved);
+  const save = useSavePreopenSettings();
+  const age = parseThreshold('tyreMaxAgeYears', draft.ageText);
+  const tread = parseThreshold('treadReplaceMm', draft.treadText);
   const patch = buildPatch(saved, draft, age, tread);
   const canSave = age !== null && tread !== null && Object.keys(patch).length > 0 && !save.isPending;
-  const rangeHint = (key: NumberKey) => `Between ${BOUNDS[key].min} and ${BOUNDS[key].max}`;
 
   return (
     <div className="card space-y-5 p-4">
-      <div className="space-y-1.5">
-        <Select
-          id="preopen-enforcement"
-          label="Handover enforcement"
-          options={MODE_OPTIONS}
-          value={enforcement}
-          disabled={save.isPending}
-          className="max-w-xs"
-          onChange={(e) => { if (isMode(e.target.value)) setEnforcement(e.target.value); }}
-        />
-        <p className="text-xs text-neutral-500">
-          Warn lets deliveries go ahead and logs them. Block stops a delivery without a QC-passed pre-open; a manager can override.
-        </p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Input
-          id="preopen-tyre-max-age"
-          type="number"
-          inputMode="decimal"
-          label="Replace tyres older than"
-          unit="years"
-          min={BOUNDS.tyreMaxAgeYears.min}
-          max={BOUNDS.tyreMaxAgeYears.max}
-          step={1}
-          value={ageText}
-          disabled={save.isPending}
-          onChange={(e) => setAgeText(e.target.value)}
-          error={age === null ? rangeHint('tyreMaxAgeYears') : undefined}
-          hint="Counted from the tyre's DOT week and year."
-        />
-        <Input
-          id="preopen-tread-replace"
-          type="number"
-          inputMode="decimal"
-          label="Replace tread below"
-          unit="mm"
-          min={BOUNDS.treadReplaceMm.min}
-          max={BOUNDS.treadReplaceMm.max}
-          step={0.1}
-          value={treadText}
-          disabled={save.isPending}
-          onChange={(e) => setTreadText(e.target.value)}
-          error={tread === null ? rangeHint('treadReplaceMm') : undefined}
-          hint="Tread below the legal minimum always fails."
-        />
-      </div>
+      <EnforcementField
+        value={draft.enforcement}
+        disabled={save.isPending}
+        onChange={(value) => edit({ enforcement: value })}
+      />
+      <ThresholdFields
+        ageText={draft.ageText}
+        treadText={draft.treadText}
+        ageValid={age !== null}
+        treadValid={tread !== null}
+        disabled={save.isPending}
+        onAge={(value) => edit({ ageText: value })}
+        onTread={(value) => edit({ treadText: value })}
+      />
       <p className="text-xs text-neutral-500">
         Legal minimum tread: {saved.legalTreadMm} mm (fixed by law, not a setting).
       </p>
