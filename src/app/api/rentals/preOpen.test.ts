@@ -180,7 +180,7 @@ describe('POST /api/rentals/check-out — pre-open guard', () => {
     m.latest = [row()];
     m.verifyHandoverJob.mockResolvedValue('job-7');
     await checkOut(post('check-out', { vehicleNumber: 'SBB2B', preOpenJobId: 'job-7' }));
-    expect(m.verifyHandoverJob).toHaveBeenCalledWith('job-7', 'SBB2B');
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith('job-7', 'SBB2B', null);
     expect(m.consumePreOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'RENTAL_CHECK_OUT', ref: 'job:job-7' }));
   });
 
@@ -239,7 +239,7 @@ describe('POST /api/rentals/exchange — pre-open guard', () => {
     m.latest = [row()];
     await exchange(post('exchange', { ...body, preOpenJobId: 'job-7' }));
     expect(guardPreOpen).toHaveBeenCalledWith(USER, 'SBB2B', undefined);
-    expect(m.verifyHandoverJob).toHaveBeenCalledWith(undefined, 'SBB2B');
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith(undefined, 'SBB2B', null);
   });
 
   it('BLOCK: 409 before either rental event', async () => {

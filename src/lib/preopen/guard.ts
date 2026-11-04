@@ -6,7 +6,9 @@
  * rental handover or return has been seen since the sign-off (defence in depth,
  * computed server-side as `usedSincePass`). One sign-off covers one handover (E1);
  * a check consumed by the very same Command Center job (`job:<id>`) still reads
- * as clear for that job only (job-keyed handover, open question 12).
+ * as clear for that job only (job-keyed handover, open question 12) — and only
+ * while the plate has not come back since the consumption (owner decision Q1:
+ * any physical return ends the pass, so a stale job key cannot re-open it).
  */
 import { z } from 'zod';
 import { isConsumable } from './lifecycle';
@@ -29,6 +31,8 @@ export interface PreopenLatest {
   consumedRef: string | null;
   /** A CHECK_OUT / EXCHANGE_OUT / CHECK_IN / EXCHANGE_IN / PICKUP rental event for the plate after qc_signed_at (owner decision Q1). */
   usedSincePass: boolean;
+  /** A CHECK_IN / EXCHANGE_IN / PICKUP rental event for the plate after consumed_at. Absent = false. */
+  returnedSinceConsume?: boolean;
 }
 
 export interface PreopenState {
@@ -50,7 +54,7 @@ function kindOf(latest: PreopenLatest, handoverRef: string | null): PreopenKind 
     case 'QC_PASSED':
       return isConsumable(latest) && !latest.usedSincePass ? 'VALID' : 'USED';
     case 'CONSUMED':
-      return handoverRef && latest.consumedRef === handoverRef ? 'SAME_HANDOVER' : 'USED';
+      return handoverRef && latest.consumedRef === handoverRef && !latest.returnedSinceConsume ? 'SAME_HANDOVER' : 'USED';
     case 'LAPSED':
       return 'LAPSED';
     default:

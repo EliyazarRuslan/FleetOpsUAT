@@ -23,7 +23,7 @@ import { getEnumSetting } from '@/server/appSettings';
 import { normalizePlate } from '@/server/vehicleCondition/rows';
 import type { AuthUser } from '@/types/auth';
 import { recordPreopenEvent, type PreopenActor } from './events';
-import { verifyHandoverJob } from './handoverJob';
+import { verifyHandoverJob, type HandoverAssignee } from './handoverJob';
 import { hasPreopenQcSchema } from './schema';
 import { inPreopenTransaction, type Exec } from './txn';
 
@@ -48,27 +48,48 @@ export const PREOPEN_CLEAR: PreOpenGuard = Object.freeze({
 export interface PreOpenGuardOptions {
   /** Command Center job id of this handover; honoured only once verified server-side. */
   jobId?: string | null;
+  /** Phone caller: the job key is honoured only when they hold a pair on the job. */
+  assignee?: HandoverAssignee | null;
 }
 
 /** Handover events that make a QC pass stale (owner decision Q1: any physical return too). */
 const USED_EVENT_TYPES = "'CHECK_OUT','EXCHANGE_OUT','CHECK_IN','EXCHANGE_IN','PICKUP'";
+/** Physical returns (owner decision Q1): one after a consumption ends that handover for good. */
+const RETURN_EVENT_TYPES = "'CHECK_IN','EXCHANGE_IN','PICKUP'";
+/** Hand-out events a verified job may have recorded itself; its returns always count. */
+const HANDOUT_EVENT_TYPES = "'CHECK_OUT','EXCHANGE_OUT'";
 
 // rental_events.asset_id holds the vehicle id on today's writers but the plate
 // on older rows, so the plate is matched on either side of the join.
-// Timestamps: rental_events.created_at and fc_preopen_checks.qc_signed_at are
-// both server GETDATE() (SGT), so they compare directly.
+const PLATE_EVENTS = `
+        FROM rental_events re
+        LEFT JOIN vehicles v ON v.id = re.asset_id
+        WHERE UPPER(REPLACE(REPLACE(COALESCE(v.vehicle_number, re.asset_id),' ',''),'-','')) = @plate`;
+
+// Timestamps: rental_events.created_at and fc_preopen_checks.qc_signed_at /
+// consumed_at are all server GETDATE() (SGT), so they compare directly.
+// With a verified job: the used-since-pass scan skips only that job's own
+// hand-out events (never a return), and returned_since_consume is read so a
+// check consumed by the job before the plate came back is not SAME_HANDOVER.
 function stateSql(withJob: boolean): string {
-  const jobClause = withJob ? '\n          AND (re.booking_id IS NULL OR re.booking_id <> @jobId)' : '';
+  const jobClause = withJob
+    ? `\n          AND (re.booking_id IS NULL OR re.booking_id <> @jobId OR re.event_type NOT IN (${HANDOUT_EVENT_TYPES}))`
+    : '';
+  const returned = withJob
+    ? `,
+      CASE WHEN p.status = 'CONSUMED' AND p.consumed_at IS NOT NULL AND EXISTS (
+        SELECT 1${PLATE_EVENTS}
+          AND re.event_type IN (${RETURN_EVENT_TYPES})
+          AND re.created_at > p.consumed_at
+      ) THEN 1 ELSE 0 END AS returned_since_consume`
+    : '';
   return `
     SELECT TOP 1 p.id, p.ref, p.status, p.consumed_at, p.lapsed_at, p.consumed_ref,
       CASE WHEN p.status = 'QC_PASSED' AND p.qc_signed_at IS NOT NULL AND EXISTS (
-        SELECT 1
-        FROM rental_events re
-        LEFT JOIN vehicles v ON v.id = re.asset_id
-        WHERE UPPER(REPLACE(REPLACE(COALESCE(v.vehicle_number, re.asset_id),' ',''),'-','')) = @plate
+        SELECT 1${PLATE_EVENTS}
           AND re.event_type IN (${USED_EVENT_TYPES})
           AND re.created_at > p.qc_signed_at${jobClause}
-      ) THEN 1 ELSE 0 END AS used_since_pass
+      ) THEN 1 ELSE 0 END AS used_since_pass${returned}
     FROM fc_preopen_checks p
     WHERE p.vehicle_number = @plate
     ORDER BY p.submitted_at DESC, p.created_at DESC`;
@@ -82,6 +103,7 @@ interface StateRow {
   lapsed_at: Date | null;
   consumed_ref: string | null;
   used_since_pass: number | boolean;
+  returned_since_consume?: number | boolean;
 }
 
 async function readLatest(plate: string, jobId: string | null): Promise<PreopenLatest | null> {
@@ -98,6 +120,7 @@ async function readLatest(plate: string, jobId: string | null): Promise<PreopenL
     lapsedAt: row.lapsed_at,
     consumedRef: row.consumed_ref,
     usedSincePass: Boolean(row.used_since_pass),
+    returnedSinceConsume: Boolean(row.returned_since_consume),
   };
 }
 
@@ -112,7 +135,7 @@ async function evaluate(rawPlate: string | null, opts: PreOpenGuardOptions): Pro
   const plate = normalizePlate(normalizeVehiclePlate(rawPlate ?? ''));
   if (!plate) return null;
   if (!(await hasPreopenQcSchema(await getReadPool()))) return null;
-  const jobId = await verifyHandoverJob(opts.jobId, plate);
+  const jobId = await verifyHandoverJob(opts.jobId, plate, opts.assignee ?? null);
   const handoverRef = jobId ? `job:${jobId}` : null;
   const state = classifyPreopen(plate, await readLatest(plate, jobId), handoverRef);
   return { state, handoverRef };

@@ -42,6 +42,11 @@ describe('classifyPreopen — the latest check for the plate', () => {
     expect(classifyPreopen('P', row, 'job:abc').kind).toBe('SAME_HANDOVER');
   });
 
+  it('CONSUMED by the same job, but the plate came back since → USED (owner decision Q1)', () => {
+    const row = latest({ status: 'CONSUMED', consumedAt: new Date(), consumedRef: 'job:abc', returnedSinceConsume: true });
+    expect(classifyPreopen('P', row, 'job:abc').kind).toBe('USED');
+  });
+
   it('CONSUMED by another ref, or with no handover ref → USED', () => {
     const row = latest({ status: 'CONSUMED', consumedAt: new Date(), consumedRef: 'job:abc' });
     expect(classifyPreopen('P', row, 'job:other').kind).toBe('USED');

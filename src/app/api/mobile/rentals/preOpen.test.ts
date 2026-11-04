@@ -66,6 +66,7 @@ import { POST as exchange } from './exchange/route';
 
 const CHECK = '6f1c1d1e-0000-4000-8000-000000000001';
 const ACTOR = { userId: 9, mobileUserId: 'mu1' };
+const CALLER = { fullName: 'Ccr One', email: 'ccr@x' };
 const row = (over: Record<string, unknown> = {}) => ({
   id: CHECK, ref: 'POC-2026-00012', status: 'QC_PASSED', consumed_at: null, lapsed_at: null, consumed_ref: null,
   used_since_pass: 0, ...over,
@@ -80,7 +81,7 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
   m.latest = [];
-  m.mobileUser.mockResolvedValue({ id: 'mu1', email: 'ccr@x' });
+  m.mobileUser.mockResolvedValue({ id: 'mu1', email: 'ccr@x', fullName: 'Ccr One' });
   m.resolveWebUserId.mockResolvedValue(9);
   m.findUnique.mockImplementation(async ({ where }: { where: { vehicleNumber: string } }) => ({ id: `v-${where.vehicleNumber}` }));
   m.recordRentalEvent.mockReset().mockResolvedValueOnce(41).mockResolvedValueOnce(42);
@@ -112,9 +113,9 @@ describe('POST /api/mobile/rentals/check-out — pre-open guard', () => {
   it('guards the vehicle handed out, keyed by the Command Center job sent as bookingId', async () => {
     m.latest = [row()];
     await checkOut(post('check-out', { vehicleNumber: 'SBB2B', bookingId: 'job-7' }));
-    expect(guardMobilePreOpen).toHaveBeenCalledWith('SBB2B', { jobId: 'job-7' });
+    expect(guardMobilePreOpen).toHaveBeenCalledWith('SBB2B', { jobId: 'job-7', assignee: CALLER });
     await checkOut(post('check-out', { vehicleNumber: 'SBB2B' }));
-    expect(guardMobilePreOpen).toHaveBeenLastCalledWith('SBB2B', { jobId: null });
+    expect(guardMobilePreOpen).toHaveBeenLastCalledWith('SBB2B', { jobId: null, assignee: CALLER });
   });
 
   it('BLOCK: 409 "ask the office", no override, no rental event, no consume', async () => {
@@ -125,6 +126,16 @@ describe('POST /api/mobile/rentals/check-out — pre-open guard', () => {
       code: 'PREOPEN_REQUIRED', plate: 'SBB2B', status: 'IN_PREP', canOverride: false,
       error: 'Ask the office to finish the pre-open QC for SBB2B before handing it over.',
     });
+    expect(m.recordRentalEvent).not.toHaveBeenCalled();
+    expect(m.consumePreOpen).not.toHaveBeenCalled();
+  });
+
+  it('BLOCK: a replayed job id whose consumption predates a return is not SAME_HANDOVER — 409, nothing recorded', async () => {
+    m.latest = [row({ status: 'CONSUMED', consumed_at: new Date(), consumed_ref: 'job:job-7', returned_since_consume: 1 })];
+    m.verifyHandoverJob.mockResolvedValue('job-7');
+    const res = await checkOut(post('check-out', { vehicleNumber: 'SBB2B', bookingId: 'job-7' }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'PREOPEN_REQUIRED', kind: 'USED', canOverride: false });
     expect(m.recordRentalEvent).not.toHaveBeenCalled();
     expect(m.consumePreOpen).not.toHaveBeenCalled();
   });
@@ -154,7 +165,7 @@ describe('POST /api/mobile/rentals/check-out — pre-open guard', () => {
     m.latest = [row()];
     m.verifyHandoverJob.mockResolvedValue('job-7');
     await checkOut(post('check-out', { vehicleNumber: 'SBB2B', bookingId: 'job-7' }));
-    expect(m.verifyHandoverJob).toHaveBeenCalledWith('job-7', 'SBB2B');
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith('job-7', 'SBB2B', CALLER);
     expect(m.consumePreOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'RENTAL_CHECK_OUT', ref: 'job:job-7' }));
   });
 
@@ -201,7 +212,7 @@ describe('POST /api/mobile/rentals/exchange — pre-open guard', () => {
     m.latest = [row()];
     await exchange(post('exchange', body));
     expect(guardMobilePreOpen).toHaveBeenCalledWith('SBB2B');
-    expect(m.verifyHandoverJob).toHaveBeenCalledWith(undefined, 'SBB2B');
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith(undefined, 'SBB2B', null);
   });
 
   it('BLOCK: 409 with canOverride false before either rental event', async () => {

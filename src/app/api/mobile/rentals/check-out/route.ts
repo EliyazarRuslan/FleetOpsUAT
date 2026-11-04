@@ -109,8 +109,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const holdGuard = await guardMobileBooking([data.vehicleNumber]);
     if (!holdGuard.ok) return holdGuard.response;
     // Pre-open guard (flag-gated). The phone sends the Command Center job id
-    // as bookingId; the guard honours it only once verified server-side.
-    const preOpenGuard = await guardMobilePreOpen(data.vehicleNumber, { jobId: data.bookingId ?? null });
+    // as bookingId; the guard honours it only once verified server-side (a
+    // live rental job on this plate that this CCR holds a pair on).
+    const preOpenGuard = await guardMobilePreOpen(data.vehicleNumber, {
+      jobId: data.bookingId ?? null,
+      assignee: { fullName: mobileUser.fullName, email: mobileUser.email },
+    });
     if (!preOpenGuard.ok) return preOpenGuard.response;
 
     const checklist: Record<string, boolean | string> = { ...(data.checklist ?? {}) };

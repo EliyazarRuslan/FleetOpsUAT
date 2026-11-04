@@ -195,15 +195,15 @@ describe('POST delivered — pre-open guard', () => {
   it('Open Rental: guards the job\'s vehicle, keyed by the job id', async () => {
     m.latest = [row()];
     await post();
-    expect(guardMobilePreOpen).toHaveBeenCalledWith('SBA 1234X', { jobId: JOB });
-    expect(m.verifyHandoverJob).toHaveBeenCalledWith(JOB, 'SBA1234X');
+    expect(guardMobilePreOpen).toHaveBeenCalledWith('SBA 1234X', { jobId: JOB, assignee: { fullName: ME.fullName, email: ME.email } });
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith(JOB, 'SBA1234X', { fullName: ME.fullName, email: ME.email });
   });
 
   it('Open-Close: guards the job\'s (open-rental) vehicle', async () => {
     m.job = jobRow([pair({ scope: 'OPEN/CLOSE JOB', workshop: '' })]);
     m.latest = [row()];
     await post();
-    expect(guardMobilePreOpen).toHaveBeenCalledWith('SBA 1234X', { jobId: JOB });
+    expect(guardMobilePreOpen).toHaveBeenCalledWith('SBA 1234X', { jobId: JOB, assignee: { fullName: ME.fullName, email: ME.email } });
   });
 
   it('an already-delivered re-tap returns { delivered:true } with no guard call', async () => {

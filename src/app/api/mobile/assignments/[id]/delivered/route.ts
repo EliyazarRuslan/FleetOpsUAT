@@ -10,6 +10,7 @@ import {
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import { consumePreOpen } from '@/server/preopen/consume';
 import type { PreopenActor } from '@/server/preopen/events';
+import type { HandoverAssignee } from '@/server/preopen/handoverJob';
 import {
   PREOPEN_CLEAR,
   guardMobilePreOpen,
@@ -39,11 +40,11 @@ const PREOPEN_WHERE = 'Mobile Delivered';
  * reads SAME_HANDOVER.
  */
 async function guardDelivery(
-  pair: WorkshopScopePair, plate: string | null, jobId: string,
+  pair: WorkshopScopePair, plate: string | null, jobId: string, assignee: HandoverAssignee,
 ): Promise<PreOpenGuard> {
   const rentalLeg = isOpenCloseRentalScopePair(pair) || isOpenRentalScopePair(pair);
   if (!rentalLeg) return PREOPEN_CLEAR;
-  return guardMobilePreOpen(plate, { jobId });
+  return guardMobilePreOpen(plate, { jobId, assignee });
 }
 
 /**
@@ -149,7 +150,9 @@ export async function POST(
 
     // Pre-open guard (flag-gated) after both early returns, before any write.
     // No override on the phone: a block says "ask the office".
-    const preOpenGuard = await guardDelivery(target, job.vehicle_number, id);
+    const preOpenGuard = await guardDelivery(target, job.vehicle_number, id, {
+      fullName: mobileUser.fullName, email: mobileUser.email,
+    });
     if (!preOpenGuard.ok) return preOpenGuard.response;
 
     // Photos attach when present — optional on every leg. The combined

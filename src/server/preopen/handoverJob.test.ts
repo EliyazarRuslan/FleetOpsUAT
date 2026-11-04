@@ -26,8 +26,13 @@ vi.mock('@/lib/db', () => ({
 
 import { verifyHandoverJob } from './handoverJob';
 
+const PAIRS = JSON.stringify([
+  { workshop: 'Customer', scope: 'Open Rental', ccr: 'Ali Bin Abu', ccrEmail: 'ali@x' },
+  { workshop: 'Customer', scope: 'Open Rental', ccr: 'Legacy Lim' },
+]);
 const OPEN_RENTAL_JOB = {
   id: 'job-1', vehicle_number: 'sba 1234a', job_type: 'Open Rental', job_scope: null, time_slot: 'OPEN_RENTAL',
+  status: 'PENDING', workshop_scopes: PAIRS,
 };
 
 beforeEach(() => {
@@ -64,6 +69,7 @@ describe('verifyHandoverJob', () => {
     expect(m.calls[0].sql).toContain('FROM fc_detailing_jobs');
     expect(m.calls[0].sql).toContain('WHERE id = @id');
     expect(m.calls[0].sql).not.toContain('job-1');
+    expect(m.calls[0].sql).toContain('status');
   });
 
   it('a rental lane job (scope mentions rental) also verifies', async () => {
@@ -88,5 +94,51 @@ describe('verifyHandoverJob', () => {
   it('a non-rental job (servicing slot): null', async () => {
     m.rows = [{ ...OPEN_RENTAL_JOB, job_type: 'Servicing', job_scope: 'Full service', time_slot: '0930' }];
     expect(await verifyHandoverJob('job-1', 'SBA1234A')).toBeNull();
+  });
+
+  it.each(['COMPLETED', 'READY_RETURN', 'CANCELLED', 'FAILED', 'completed'])(
+    'a finished job (%s) cannot key a handover: null', async (status) => {
+      m.rows = [{ ...OPEN_RENTAL_JOB, status }];
+      expect(await verifyHandoverJob('job-1', 'SBA1234A')).toBeNull();
+    },
+  );
+
+  it.each([null, 'PENDING', 'IN_PROGRESS', 'WORKSHOP'])('a live job (%s) verifies', async (status) => {
+    m.rows = [{ ...OPEN_RENTAL_JOB, status }];
+    expect(await verifyHandoverJob('job-1', 'SBA1234A')).toBe('job-1');
+  });
+
+  describe('with an assignee (phone)', () => {
+    it('the caller holds a pair by email (case-insensitive): the job id', async () => {
+      m.rows = [OPEN_RENTAL_JOB];
+      expect(await verifyHandoverJob('job-1', 'SBA1234A', { fullName: 'Someone Else', email: ' ALI@x ' })).toBe('job-1');
+    });
+
+    it('a legacy pair with no email matches on the name', async () => {
+      m.rows = [OPEN_RENTAL_JOB];
+      expect(await verifyHandoverJob('job-1', 'SBA1234A', { fullName: 'legacy lim', email: 'lim@x' })).toBe('job-1');
+    });
+
+    it('a pair with an email never matches on the name alone', async () => {
+      m.rows = [OPEN_RENTAL_JOB];
+      expect(await verifyHandoverJob('job-1', 'SBA1234A', { fullName: 'Ali Bin Abu', email: 'other@x' })).toBeNull();
+    });
+
+    it('a caller not assigned to the job: null', async () => {
+      m.rows = [OPEN_RENTAL_JOB];
+      expect(await verifyHandoverJob('job-1', 'SBA1234A', { fullName: 'Stranger', email: 'stranger@x' })).toBeNull();
+    });
+
+    it('the caller\'s only pair was flagged unsuccessful: null', async () => {
+      m.rows = [{ ...OPEN_RENTAL_JOB, workshop_scopes: JSON.stringify([
+        { workshop: 'Customer', scope: 'Open Rental', ccr: 'Ali Bin Abu', ccrEmail: 'ali@x', unsuccessful: true },
+      ]) }];
+      expect(await verifyHandoverJob('job-1', 'SBA1234A', { fullName: 'Ali Bin Abu', email: 'ali@x' })).toBeNull();
+    });
+
+    it('no pairs at all: null', async () => {
+      m.rows = [{ ...OPEN_RENTAL_JOB, workshop_scopes: null }];
+      expect(await verifyHandoverJob('job-1', 'SBA1234A', { fullName: 'Ali Bin Abu', email: 'ali@x' })).toBeNull();
+    });
   });
 });

@@ -147,9 +147,47 @@ describe('guardPreOpen: state query', () => {
     m.rows = [row()];
     await guardPreOpen(USER, 'SBA1234A', undefined, { jobId: 'job-1' });
     const q = stateQueries()[0];
-    expect(m.verifyHandoverJob).toHaveBeenCalledWith('job-1', 'SBA1234A');
-    expect(q.sql).toContain('(re.booking_id IS NULL OR re.booking_id <> @jobId)');
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith('job-1', 'SBA1234A', null);
+    expect(q.sql).toContain(
+      "(re.booking_id IS NULL OR re.booking_id <> @jobId OR re.event_type NOT IN ('CHECK_OUT','EXCHANGE_OUT'))",
+    );
     expect(q.inputs.jobId).toBe('job-1');
+  });
+
+  it('a verified job never hides a return: only its own CHECK_OUT / EXCHANGE_OUT are skipped', async () => {
+    m.verifyHandoverJob.mockResolvedValue('job-1');
+    m.rows = [row()];
+    await guardPreOpen(USER, 'SBA1234A', undefined, { jobId: 'job-1' });
+    const { sql } = stateQueries()[0];
+    expect(sql).not.toContain('(re.booking_id IS NULL OR re.booking_id <> @jobId)');
+    expect(sql).not.toMatch(/NOT IN \([^)]*CHECK_IN/);
+  });
+
+  it('a verified job reads returned_since_consume: a CHECK_IN / EXCHANGE_IN / PICKUP after consumed_at', async () => {
+    m.verifyHandoverJob.mockResolvedValue('job-1');
+    m.rows = [row()];
+    await guardPreOpen(USER, 'SBA1234A', undefined, { jobId: 'job-1' });
+    const { sql } = stateQueries()[0];
+    expect(sql).toContain("p.status = 'CONSUMED' AND p.consumed_at IS NOT NULL");
+    expect(sql).toContain("re.event_type IN ('CHECK_IN','EXCHANGE_IN','PICKUP')");
+    expect(sql).toContain('re.created_at > p.consumed_at');
+    expect(sql).toContain('AS returned_since_consume');
+  });
+
+  it('no job key: the state query is unchanged (no returned_since_consume)', async () => {
+    m.rows = [row()];
+    await guardPreOpen(USER, 'SBA1234A', undefined);
+    expect(stateQueries()[0].sql).not.toContain('returned_since_consume');
+  });
+
+  it('stale job key: consumed by job:<id>, then the plate came back → USED, not SAME_HANDOVER', async () => {
+    m.getEnumSetting.mockResolvedValue('block');
+    m.verifyHandoverJob.mockResolvedValue('job-1');
+    m.rows = [row({ status: 'CONSUMED', consumed_at: new Date(), consumed_ref: 'job:job-1', returned_since_consume: 1 })];
+    const g = await guardPreOpen(USER, 'SBA1234A', undefined, { jobId: 'job-1' });
+    if (g.ok) throw new Error('expected a block');
+    expect(g.response.status).toBe(409);
+    expect(await g.response.json()).toMatchObject({ kind: 'USED', code: 'PREOPEN_REQUIRED' });
   });
 
   it('VALID: clear without reading the settings', async () => {
@@ -313,6 +351,23 @@ describe('guardMobilePreOpen (no override on the phone)', () => {
       ok: true, state: { kind: 'SAME_HANDOVER' }, handoverRef: 'job:job-1',
     });
   });
+
+  it('passes the caller to the job check, so only an assigned CCR keys the handover', async () => {
+    const assignee = { fullName: 'Ali', email: 'ali@x' };
+    m.rows = [row()];
+    await guardMobilePreOpen('SBA1234A', { jobId: 'job-1', assignee });
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith('job-1', 'SBA1234A', assignee);
+  });
+
+  it('BLOCK: a stale job key after a return → 409 ask the office (no SAME_HANDOVER bypass)', async () => {
+    m.getEnumSetting.mockResolvedValue('block');
+    m.verifyHandoverJob.mockResolvedValue('job-1');
+    m.rows = [row({ status: 'CONSUMED', consumed_at: new Date(), consumed_ref: 'job:job-1', returned_since_consume: 1 })];
+    const g = await guardMobilePreOpen('SBA1234A', { jobId: 'job-1' });
+    if (g.ok) throw new Error('expected a block');
+    expect(g.response.status).toBe(409);
+    expect(await g.response.json()).toMatchObject({ kind: 'USED', canOverride: false });
+  });
 });
 
 describe('recordPreOpenOverride', () => {
@@ -428,7 +483,7 @@ describe('preOpenStatus (UI hint)', () => {
       plate: 'SBA1234A', kind: 'VALID', checkId: CHECK, ref: 'POC-2026-00012', status: 'QC_PASSED', mode: null,
     });
     expect(m.getEnumSetting).not.toHaveBeenCalled();
-    expect(m.verifyHandoverJob).toHaveBeenCalledWith(undefined, 'SBA1234A');
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith(undefined, 'SBA1234A', null);
     expect(stateQueries()[0].sql).not.toContain('@jobId');
   });
 
