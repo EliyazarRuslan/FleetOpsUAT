@@ -45,6 +45,16 @@ export function activeWorkshopJobId(error: unknown): string | null {
   return typeof id === 'string' && id ? id : null;
 }
 
+/**
+ * The check's version after a WORKSHOP_ACTIVE raised past the server's claim
+ * (a job opened meanwhile), or null when the drawer's own version still holds.
+ */
+export function activeWorkshopRowVersion(error: unknown): string | null {
+  if (!(error instanceof PreopenApiError) || error.code !== 'WORKSHOP_ACTIVE') return null;
+  const v = error.details.rowVersion;
+  return typeof v === 'string' && v ? v : null;
+}
+
 type Envelope<T> = { success?: boolean; data?: T; error?: string; code?: string } & Record<string, unknown>;
 
 const ENVELOPE_KEYS: ReadonlySet<string> = new Set(['success', 'data', 'error', 'code']);
@@ -156,14 +166,19 @@ export function useQcMutations(view: CheckRef) {
   return { pass, fail };
 }
 
-export type WorkshopSendArgs = Pick<WorkshopSendInput, 'actionIds' | 'workshopName'> & { vendorId?: string; linkJobId?: string };
+export type WorkshopSendArgs = Pick<WorkshopSendInput, 'actionIds' | 'workshopName'> & {
+  vendorId?: string;
+  linkJobId?: string;
+  /** Overrides the drawer's version: the one a raced WORKSHOP_ACTIVE answered with. */
+  rowVersion?: string;
+};
 
 /** Send picked actions to a workshop job (or link them to the vehicle's active job). */
 export function useWorkshopSend(view: CheckRef) {
   const invalidateWithView = useInvalidateWithView();
   return useMutation({
     mutationFn: (a: WorkshopSendArgs) => sendJson<WorkshopSent>(itemUrl(view.id, '/workshop'), {
-      rowVersion: view.rowVersion,
+      rowVersion: a.rowVersion ?? view.rowVersion,
       actionIds: a.actionIds,
       workshopName: a.workshopName.trim(),
       ...(a.vendorId?.trim() ? { vendorId: a.vendorId.trim() } : {}),

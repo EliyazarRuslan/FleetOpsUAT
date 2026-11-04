@@ -5,7 +5,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ACTION_CATEGORIES, ACTION_SOURCES, ACTION_STATUSES, CHECK_STATUSES } from '@/lib/preopen/types';
 import {
-  activeWorkshopJobId, detailKey, errorCode, isConflict, LIST_KEY, listUrl, pdfHref, PreopenApiError,
+  activeWorkshopJobId, activeWorkshopRowVersion, detailKey, errorCode, isConflict, LIST_KEY, listUrl, pdfHref, PreopenApiError,
   useActionMutations, useCheckDetail, useCheckList, useLogVoucher, useQcMutations, useVehicleStatusConfirm, useWorkshopSend,
 } from './api';
 import {
@@ -244,6 +244,9 @@ describe('api', () => {
     expect(isConflict(new PreopenApiError('x', 409, 'SELF_VERIFY'))).toBe(false);
     expect(isConflict(new PreopenApiError('x', 400, 'CONFLICT'))).toBe(false);
     expect(activeWorkshopJobId(new PreopenApiError('x', 409, 'CONFLICT', { workshopJobId: 'WJ-1' }))).toBeNull();
+    expect(activeWorkshopRowVersion(err)).toBeNull();
+    expect(activeWorkshopRowVersion(new PreopenApiError('x', 409, 'WORKSHOP_ACTIVE', { workshopJobId: 'WJ-1', rowVersion: '0x00000000000009A1' }))).toBe('0x00000000000009A1');
+    expect(activeWorkshopRowVersion(new PreopenApiError('x', 409, 'CONFLICT', { rowVersion: '0x00000000000009A1' }))).toBeNull();
     expect(errorCode(new Error('x'))).toBeNull();
   });
 

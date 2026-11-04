@@ -12,7 +12,7 @@ import { WORKSHOP_NAME_MAX } from '@/lib/preopen/actionSchemas';
 import { actionsEditable } from '@/lib/preopen/lifecycle';
 import { PREOPEN_MODULE } from '@/lib/preopen/types';
 import { WORKSHOP_VENDORS_KEY, fetchWorkshopVendors } from '../../workshop/_components/vendor-not-set/vendorNotSet';
-import { activeWorkshopJobId, useWorkshopSend, type PreopenCheckDetail, type WorkshopSendArgs, type WorkshopSent } from '../_lib/api';
+import { activeWorkshopJobId, activeWorkshopRowVersion, useWorkshopSend, type PreopenCheckDetail, type WorkshopSendArgs, type WorkshopSent } from '../_lib/api';
 import PreopenSection from './PreopenSection';
 
 interface WorkshopSendProps {
@@ -64,10 +64,21 @@ interface SendFormProps {
   onSent?: () => void;
 }
 
+/** The job a WORKSHOP_ACTIVE offered, and the version to link with (null: the drawer's own). */
+interface ActiveOffer {
+  jobId: string;
+  rowVersion: string | null;
+}
+
+function offerFrom(error: unknown): ActiveOffer | null {
+  const jobId = activeWorkshopJobId(error);
+  return jobId ? { jobId, rowVersion: activeWorkshopRowVersion(error) } : null;
+}
+
 /** The send call: toasts the outcome, or offers the vehicle's active job on WORKSHOP_ACTIVE. */
 function useSendSubmit(view: PreopenCheckDetail, vendorName: string | undefined, onSent?: () => void) {
   const send = useWorkshopSend(view);
-  const [activeJob, setActiveJob] = useState<string | null>(null);
+  const [activeJob, setActiveJob] = useState<ActiveOffer | null>(null);
   const submit = (args: WorkshopSendArgs) => send.mutate(args, {
     onSuccess: (out) => {
       setActiveJob(null);
@@ -77,9 +88,9 @@ function useSendSubmit(view: PreopenCheckDetail, vendorName: string | undefined,
       onSent?.();
     },
     onError: (error) => {
-      const jobId = args.linkJobId ? null : activeWorkshopJobId(error);
-      setActiveJob(jobId);
-      if (!jobId) toast.error(plainErrorMessage(error));
+      const offer = args.linkJobId ? null : offerFrom(error);
+      setActiveJob(offer);
+      if (!offer) toast.error(plainErrorMessage(error));
     },
   });
   return { submit, pending: send.isPending, activeJob };
@@ -116,7 +127,11 @@ function WorkshopSendForm({ view, actionIds, canPickVendor, onSent }: SendFormPr
         )}
       </div>
       {activeJob && (
-        <ActiveJobOffer jobId={activeJob} pending={pending} onLink={() => submit({ actionIds, workshopName: name, linkJobId: activeJob })} />
+        <ActiveJobOffer
+          jobId={activeJob.jobId}
+          pending={pending}
+          onLink={() => submit({ actionIds, workshopName: name, linkJobId: activeJob.jobId, rowVersion: activeJob.rowVersion ?? undefined })}
+        />
       )}
       <div className="flex justify-end">
         <Button

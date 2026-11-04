@@ -193,12 +193,28 @@ describe('sendToWorkshop — a new job', () => {
     expect(wrote()).toBe(false);
   });
 
-  it('a job opened by someone else meanwhile (checkIn ACTIVE) → WORKSHOP_ACTIVE with its id; nothing stamped', async () => {
-    given();
+  it('a job opened by someone else meanwhile (checkIn ACTIVE) → WORKSHOP_ACTIVE with its id and the post-claim version; nothing stamped', async () => {
+    const BUMPED = '0x00000000000007D2';
+    // The claim's UPDATE moves row_version: header reads after it see the new one.
+    onSql(HEADER, () => [headerRow({ row_version: callsMatching(CLAIM).length > 0 ? BUMPED : RV })]);
+    onSql(ACTIONS, ACTION_ROWS);
     m.checkIn.mockResolvedValue({ kind: 'ACTIVE', active: { id: 'job-race', jobId: null, status: 'CHECK_IN', workshopName: 'X' } });
     const error = await rejects(sendToWorkshop(pool as never, CHECK_ID, input(), CCE), 'WORKSHOP_ACTIVE');
-    expect(error.extra).toEqual({ workshopJobId: 'job-race' });
+    // "Link to job" resends with this version; the drawer's own is stale after the claim.
+    expect(error.extra).toEqual({ workshopJobId: 'job-race', rowVersion: BUMPED });
+    expect(error.status).toBe(409);
     expect(callsMatching(STAMP)).toHaveLength(0);
+  });
+
+  it('a raced WORKSHOP_ACTIVE still answers with the job id when the version read-back fails', async () => {
+    onSql(HEADER, () => (callsMatching(CLAIM).length > 0 ? new Error('read failed') : [headerRow()]));
+    onSql(ACTIONS, ACTION_ROWS);
+    m.checkIn.mockResolvedValue({ kind: 'ACTIVE', active: { id: 'job-race', jobId: null, status: 'CHECK_IN', workshopName: 'X' } });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = await rejects(sendToWorkshop(pool as never, CHECK_ID, input(), CCE), 'WORKSHOP_ACTIVE');
+    expect(error.extra).toEqual({ workshopJobId: 'job-race' });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it('a failed stamp is logged and the job still stands (id returned)', async () => {

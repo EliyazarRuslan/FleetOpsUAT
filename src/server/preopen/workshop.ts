@@ -9,7 +9,10 @@
 //      re-checked, then row_version bumped — a racing second send loses here,
 //      before any job is opened;
 //   3. act with NO pre-open lock held: checkInWorkshopJob (one active job per
-//      vehicle; it moves the vehicle to WORKSHOP through changeVehicleStatus);
+//      vehicle; it moves the vehicle to WORKSHOP through changeVehicleStatus).
+//      A job opened meanwhile (ACTIVE after the claim) → 409 WORKSHOP_ACTIVE
+//      carrying the post-claim rowVersion too: the claim moved the version, so
+//      "Link to job <id>" resends with that one instead of the drawer's;
 //   4. STAMP (best-effort, logged): workshop_job_id on the picked actions, OPEN
 //      ones → IN_PROGRESS, the check bumped with its recomputed status and the
 //      WORKSHOP (+ STATUS) events — one transaction, no version check, so a
@@ -163,6 +166,28 @@ async function openJob(header: PreopenCheckHeader, data: WorkshopSendInput, pick
   return result.job.id;
 }
 
+/** A WORKSHOP_ACTIVE raised after the claim, with the check's fresh rowVersion added (best-effort). */
+async function withFreshVersion(pool: Pool, id: string, error: PreopenError): Promise<PreopenError> {
+  try {
+    const fresh = await readHeader(() => pool.request(), id);
+    if (!fresh) return error;
+    return new PreopenError(error.code, error.message, error.issues, { ...error.extra, rowVersion: fresh.rowVersion });
+  } catch (readError) {
+    console.error(`[preopen] could not re-read check ${id} after a raced workshop job:`, readError);
+    return error;
+  }
+}
+
+/** openJob, but a raced ACTIVE answer carries the post-claim version for "Link to job". */
+async function openJobAfterClaim(pool: Pool, header: PreopenCheckHeader, data: WorkshopSendInput, picked: PreopenActionRow[], user: WorkshopActor): Promise<string> {
+  try {
+    return await openJob(header, data, picked, user);
+  } catch (error) {
+    if (error instanceof PreopenError && error.code === 'WORKSHOP_ACTIVE') throw await withFreshVersion(pool, header.id, error);
+    throw error;
+  }
+}
+
 async function releaseVendor(workshopJobId: string, vendorId: string | undefined, user: WorkshopActor, ref: string): Promise<VendorOutcome> {
   if (!vendorId) return null;
   try {
@@ -201,7 +226,7 @@ export async function sendToWorkshop(pool: Pool, id: string, input: WorkshopSend
   await claim(id, data);
   const labels = picked.map((a) => a.label).join('; ');
   const linking = data.linkJobId !== undefined;
-  const workshopJobId = linking ? (data.linkJobId as string) : await openJob(header, data, picked, user);
+  const workshopJobId = linking ? (data.linkJobId as string) : await openJobAfterClaim(pool, header, data, picked, user);
   const note = linking
     ? `Linked to active job: ${labels}`
     : `${repairTypeFor(picked)} at ${data.workshopName}: ${labels}`;

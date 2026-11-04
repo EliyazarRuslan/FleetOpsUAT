@@ -13,7 +13,8 @@ import { WORKSHOP_WRITE_ROLES } from '../../../workshop/access';
  * bodywork, else GENERAL_REPAIR; same logic as POST /api/workshop, so it needs
  * workshop::check-in) and, with a vendor, release it to the vendor portal for
  * a quote (workshop::status-change, like PATCH /api/workshop/[id]/vendor).
- * An active job for the vehicle → 409 WORKSHOP_ACTIVE with its id; resending
+ * An active job for the vehicle → 409 WORKSHOP_ACTIVE with its id (plus the
+ * check's fresh `rowVersion` when a job was opened after the claim); resending
  * with `linkJobId` = that id only stamps the actions (no new job).
  * 201 { check, workshopJobId, vendor }. preopen:workshop.
  */

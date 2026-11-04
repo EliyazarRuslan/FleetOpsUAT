@@ -192,6 +192,25 @@ describe('WorkshopSend', () => {
     expect(second).toEqual({ rowVersion: VIEW.rowVersion, actionIds: [A1], workshopName: 'Bodyshop A', linkJobId: 'WS-77' });
   });
 
+  it('a raced WORKSHOP_ACTIVE (after the claim) links with the version the server answered with', async () => {
+    const BUMPED = '0x00000000000009A1';
+    let first = true;
+    reply = (url) => {
+      if (url.startsWith('/api/vendors')) return { body: { success: true, data: VENDORS } };
+      if (first) {
+        first = false;
+        return { status: 409, body: { success: false, code: 'WORKSHOP_ACTIVE', error: 'SBZ1234A already has an active workshop job', workshopJobId: 'WS-78', rowVersion: BUMPED } };
+      }
+      return { status: 201, body: { success: true, data: { check: FRESH, workshopJobId: 'WS-78', vendor: null } } };
+    };
+    renderWith(<WorkshopSend view={VIEW} selected={[A1]} />);
+    typeWorkshop('Bodyshop A');
+    fireEvent.click(sendButton());
+    fireEvent.click(await screen.findByRole('button', { name: 'Link to job WS-78' }));
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Linked to workshop job WS-78'));
+    expect(bodyOf(posts()[1])).toEqual({ rowVersion: BUMPED, actionIds: [A1], workshopName: 'Bodyshop A', linkJobId: 'WS-78' });
+  });
+
   it('toasts any other failure', async () => {
     reply = (url) => (url.startsWith('/api/vendors')
       ? { body: { success: true, data: VENDORS } }
