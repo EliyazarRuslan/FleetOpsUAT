@@ -53,7 +53,6 @@ const VIEW: PreopenCheckDetail = {
   conditionId: null,
   vehicleNumber: 'SBZ1234A',
   status: 'IN_PREP',
-  submittedBy: 'mobile-1',
   submittedByName: 'Field Ong',
   submittedAt: '2026-11-04T09:30:00.000Z',
   qcSignedBy: null,

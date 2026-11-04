@@ -4,7 +4,8 @@
 // view gate, not through /api/vehicle-checks (whose module the QC Lead may not
 // hold); it reuses getVehicleCheckDetail, so no new condition query. The QC
 // PDF URL never leaves the server: the view says `pdfReady` and staff fetch
-// the file through GET /api/pre-open/[id]/pdf.
+// the file through GET /api/pre-open/[id]/pdf. The submitter's internal mobile
+// user id (submittedBy) is dropped too, as on the event trail: the name stays.
 import { sql } from '@/lib/db';
 import { qcSignState, type QcSignState } from '@/lib/preopen/lifecycle';
 import { suggestedPreopenStatus, type PreopenStatusChoice } from '@/lib/preopen/vehicleStatus';
@@ -39,7 +40,7 @@ export interface Stage1Section {
 /** The trail as shown to staff: the mobile user's internal id is dropped (the name stays). */
 export type PreopenEventView = Omit<PreopenEvent, 'actorMobileUserId'>;
 
-export interface PreopenCheckDetail extends Omit<PreopenCheckHeader, 'qcPdfUrl'> {
+export interface PreopenCheckDetail extends Omit<PreopenCheckHeader, 'qcPdfUrl' | 'submittedBy'> {
   pdfReady: boolean;
   actions: PreopenActionRow[];
   events: PreopenEventView[];
@@ -104,7 +105,11 @@ export async function getCheckDetail(pool: Pool, id: string): Promise<PreopenChe
     listPreopenEvents(id),
     header.conditionId ? getVehicleCheckDetail(header.conditionId) : Promise.resolve(null),
   ]);
-  const { qcPdfUrl, ...rest } = header;
+  const { qcPdfUrl, ...withoutPdf } = header;
+  // The submitter's mobile user id is internal; the name is shown instead.
+  const rest = Object.fromEntries(
+    Object.entries(withoutPdf).filter(([k]) => k !== 'submittedBy'),
+  ) as Omit<PreopenCheckHeader, 'qcPdfUrl' | 'submittedBy'>;
   return {
     ...rest,
     pdfReady: qcPdfUrl !== null,

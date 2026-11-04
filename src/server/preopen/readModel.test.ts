@@ -241,6 +241,7 @@ describe('getCheckDetail', () => {
       stage1,
     });
     expect(detail).not.toHaveProperty('qcPdfUrl');
+    expect(detail).not.toHaveProperty('submittedBy');
     expect(detail.events).toEqual([expect.objectContaining({ kind: 'CREATED', actorName: 'Field Ong' })]);
     expect(detail.events[0]).not.toHaveProperty('actorMobileUserId');
     expect(m.staffDetail).toHaveBeenCalledWith('cond-1');
