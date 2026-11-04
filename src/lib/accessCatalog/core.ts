@@ -204,6 +204,16 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'damage:send', label: 'Sign & send damage settlement' },
     { key: 'damage:outcome', label: 'Record damage settlement outcome' },
   ]},
+  // Pre-open readiness & QC sign-off (src/app/api/pre-open/*) — prep actions
+  // derived from the phone's pre-open check, then a QC Lead's Ready for
+  // Delivery sign-off. Grants: src/lib/preopen/permissions.ts.
+  { module: 'pre-open', label: 'Pre-Open QC', group: 'core', navHref: '/pre-open', fields: [], actions: [
+    { key: 'preopen:manage-actions', label: 'Manage prep actions' },
+    { key: 'preopen:waive-action', label: 'Waive a prep action' },
+    { key: 'preopen:workshop', label: 'Send prep actions to workshop' },
+    { key: 'preopen:qc-sign', label: 'QC sign-off (Ready for Delivery)', sensitive: true },
+    { key: 'preopen:override', label: 'Override a missing pre-open at delivery', sensitive: true },
+  ]},
   // Breakdown Roster (src/app/api/breakdown-roster/*) — Main / Standby 2 /
   // Standby 3 per day, the duty-allowance rate card and the monthly payout.
   // Cells are edited as whole-day rows, so writes are actions, not fields.
