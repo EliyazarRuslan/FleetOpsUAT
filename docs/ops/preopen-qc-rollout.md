@@ -210,8 +210,14 @@ hand-overs would have been stopped). The switch takes effect immediately; no reb
 With `PREOPEN_QC_ENABLED` off, **or** with the schema absent, every touched surface behaves exactly
 as before:
 
-- every `/api/pre-open/**` and `/api/mobile/pre-open/**` route and the settings API
-  (`/api/settings/preopen-qc`) answer **404**, and open no DB pool with the flag off;
+- the settings API (`/api/settings/preopen-qc`) and the mobile `/api/mobile/pre-open/**` routes
+  answer **404** before any session check, and open no DB pool with the flag off;
+- the staff `/api/pre-open/**` routes check the session **first** (same order as the damage-billing
+  routes: a write's same-origin / JSON guard, then the session, then the flag). Without a session
+  they answer **401**, not 404, and a signed-in request still does the usual session lookup on the
+  read pool (and the throttled last-seen stamp on the write pool). Then they answer **404** without
+  touching any pre-open table or setting. A flag-off smoke check of these routes therefore needs a
+  signed-in session to see the 404;
 - no `/pre-open` nav item, no Settings pane, no Pre-Open Check in the template picker;
 - the guard returns clear before any read or settings lookup — no warn, no block, no new response
   keys; a request body carrying `preOpenOverride` / `preOpenJobId` behaves like one without;
@@ -303,7 +309,8 @@ shows in Settings → Access control with the flag off (permission data, not beh
   `/uploads/PreOpen-QC/…` and `/uploads/%70reopen-qc/…`) → **404**, never the file.
 - `curl -I https://<host>/api/media/preopen-qc/<checkId>/<file>.pdf` → **404**.
 - `curl -I https://<host>/api/pre-open/<checkId>/pdf` without a session → **401**; with a user
-  without `pre-open` module view (e.g. a CSR) → **403**; with the flag off → **404**.
+  without `pre-open` module view (e.g. a CSR) → **403**; signed in, with the flag off → **404**
+  (without a session it stays 401 with the flag off too; §4).
 - The file exists under `$PRIVATE_UPLOADS_ROOT/preopen-qc/<checkId>/` and **not** under
   `public/uploads/` or SharePoint.
 
