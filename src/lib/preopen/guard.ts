@@ -27,7 +27,7 @@ export interface PreopenLatest {
   consumedAt: Timestamp;
   lapsedAt: Timestamp;
   consumedRef: string | null;
-  /** A CHECK_OUT / EXCHANGE_OUT / CHECK_IN rental event for the plate after qc_signed_at. */
+  /** A CHECK_OUT / EXCHANGE_OUT / CHECK_IN / EXCHANGE_IN / PICKUP rental event for the plate after qc_signed_at (owner decision Q1). */
   usedSincePass: boolean;
 }
 
