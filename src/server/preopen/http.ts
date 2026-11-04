@@ -7,15 +7,15 @@
 // 500 logged, never echoed). Every JSON response is no-store.
 import type { NextRequest, NextResponse } from 'next/server';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
-import { getReadPool } from '@/lib/db';
-import { preopenQcEnabled } from '@/lib/preopen/flag';
 import { PREOPEN_VIEW_ROLES, legacyRolesFor, type PreopenAction } from '@/lib/preopen/permissions';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { canViewModuleFor, requirePrincipalAction } from '@/server/accessControl';
 import { assertSameOrigin, requireJson, vendorJson } from '@/server/vendorPortal/guard';
 import type { AuthUser } from '@/types/auth';
 import { PreopenError } from './errors';
-import { hasPreopenQcSchema } from './schema';
+import { preopenSurfaceOn } from './surface';
+
+export { preopenSurfaceOn };
 
 export const PREOPEN_MODULE = 'pre-open';
 
@@ -25,11 +25,6 @@ export const WRITE_LIMIT = { max: 60, windowMs: 60_000 };
 export const ok = (data: unknown, status = 200): NextResponse => vendorJson({ success: true, data }, { status });
 export const fail = (status: number, error: string, extra: Record<string, unknown> = {}): NextResponse =>
   vendorJson({ success: false, error, ...extra }, { status });
-
-/** Flag first: with it off, no pool is opened and the schema is never probed. */
-export async function preopenSurfaceOn(): Promise<boolean> {
-  return preopenQcEnabled() && hasPreopenQcSchema(await getReadPool());
-}
 
 /** No actions: module view. Otherwise passes when the user holds ANY of `actions`; else the last 403. */
 async function requireAccess(user: AuthUser, actions: readonly PreopenAction[]): Promise<void> {

@@ -33,6 +33,8 @@ describe('Pre-Open QC nav item', () => {
     expect(item?.roles).toEqual(['super_admin', ...PREOPEN_VIEW_ROLES]);
     // branch_manager is not a spec view role (open question 15): its API would answer 403.
     expect(item?.roles).not.toContain('branch_manager');
+    // The public flag cannot see the schema: only GET /api/me/nav's list shows it (HARD RULE 4).
+    expect(item?.serverGated).toBe(true);
   });
 
   it('keeps every nav icon distinct with the flag on', async () => {

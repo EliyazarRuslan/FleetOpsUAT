@@ -17,6 +17,12 @@ export interface NavItem {
    */
   roles?: Role[];
   group: NavGroup;
+  /**
+   * Shown only when GET /api/me/nav lists the href, in both modes (and never
+   * on the first paint). For a surface the browser bundle cannot judge alone:
+   * Pre-Open QC needs its flag AND its schema, which only the server sees.
+   */
+  serverGated?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -34,8 +40,9 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/vehicle-checks', label: 'Vehicle Checks', icon: 'M11.35 3.836c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m8.9-4.414c.376.023.75.05 1.124.08 1.131.094 1.976 1.057 1.976 2.192V16.5A2.25 2.25 0 0118 18.75h-2.25m-7.5-10.5H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V18.75m-7.5-10.5h6.375c.621 0 1.125.504 1.125 1.125v9.375m-8.25-3l1.5 1.5 3-3.75', roles: ['super_admin', 'branch_manager', 'cce', 'customer_service', 'rental_officer', 'traffic_controller', 'recovery_team'], group: 'fleet' },
   // Pre-open readiness & QC sign-off (spec 2026-11-02 §9) — listed only while the flag is on.
   // Roles are the spec view roles, so the legacy nav never offers a page whose API answers 403.
+  // Server-gated: with the flag on but the schema not applied yet, /api/me/nav leaves it out (HARD RULE 4).
   ...(preopenQcEnabledInBrowserBundle()
-    ? [{ href: '/pre-open', label: 'Pre-Open QC', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4', roles: ['super_admin' as const, ...PREOPEN_VIEW_ROLES], group: 'fleet' as const }]
+    ? [{ href: '/pre-open', label: 'Pre-Open QC', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4', roles: ['super_admin' as const, ...PREOPEN_VIEW_ROLES], group: 'fleet' as const, serverGated: true }]
     : []),
   { href: '/utilization', label: 'Vehicle Utilization', icon: 'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z', roles: ['super_admin', 'branch_manager', 'finance'], group: 'fleet' },
   // ── records ──
