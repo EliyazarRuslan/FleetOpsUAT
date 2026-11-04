@@ -147,6 +147,15 @@ describe('guardPreOpen: state query', () => {
     expect(sql).not.toContain('TEST_DRIVE');
   });
 
+  it('a hand-out after the inspection (submitted_at) also makes a pass stale, even one signed after it', async () => {
+    m.rows = [row()];
+    await guardPreOpen(USER, 'SBA1234A', undefined);
+    const { sql } = stateQueries()[0];
+    expect(sql).toContain(
+      "(re.created_at > p.qc_signed_at OR (re.event_type IN ('CHECK_OUT','EXCHANGE_OUT') AND re.created_at > p.submitted_at))",
+    );
+  });
+
   it('a verified job: the usedSincePass scan skips that job\'s own rental events', async () => {
     m.verifyHandoverJob.mockResolvedValue('job-1');
     m.rows = [row()];

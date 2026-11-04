@@ -29,7 +29,10 @@ export interface PreopenLatest {
   consumedAt: Timestamp;
   lapsedAt: Timestamp;
   consumedRef: string | null;
-  /** A CHECK_OUT / EXCHANGE_OUT / CHECK_IN / EXCHANGE_IN / PICKUP rental event for the plate after qc_signed_at (owner decision Q1). */
+  /**
+   * A CHECK_OUT / EXCHANGE_OUT / CHECK_IN / EXCHANGE_IN / PICKUP rental event for the plate after qc_signed_at
+   * (owner decision Q1), or a CHECK_OUT / EXCHANGE_OUT after the inspection (submitted_at): handed out mid-prep.
+   */
   usedSincePass: boolean;
   /** A CHECK_IN / EXCHANGE_IN / PICKUP rental event for the plate after consumed_at. Absent = false. */
   returnedSinceConsume?: boolean;

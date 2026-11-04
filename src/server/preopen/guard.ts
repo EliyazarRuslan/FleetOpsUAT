@@ -68,8 +68,13 @@ const PLATE_EVENTS = `
         LEFT JOIN vehicles v ON v.id = re.asset_id
         WHERE UPPER(REPLACE(REPLACE(COALESCE(v.vehicle_number, re.asset_id),' ',''),'-','')) = @plate`;
 
-// Timestamps: rental_events.created_at and fc_preopen_checks.qc_signed_at /
-// consumed_at are all server GETDATE() (SGT), so they compare directly.
+// Timestamps: rental_events.created_at and consumed_at are SQL GETDATE();
+// qc_signed_at is the app clock at sign-off and submitted_at the phone's
+// signature time (the inspection). All are SGT wall time (db.ts useUTC:false),
+// so they compare directly.
+// A pass is stale after any handover or return since the sign-off, and after
+// any hand-out since the inspection: a car handed out while its check was
+// still in prep (warn mode) must not read VALID once that check is signed.
 // With a verified job: the used-since-pass scan skips only that job's own
 // hand-out events (never a return), and returned_since_consume is read so a
 // check consumed by the job before the plate came back is not SAME_HANDOVER.
@@ -90,7 +95,7 @@ function stateSql(withJob: boolean): string {
       CASE WHEN p.status = 'QC_PASSED' AND p.qc_signed_at IS NOT NULL AND EXISTS (
         SELECT 1${PLATE_EVENTS}
           AND re.event_type IN (${USED_EVENT_TYPES})
-          AND re.created_at > p.qc_signed_at${jobClause}
+          AND (re.created_at > p.qc_signed_at OR (re.event_type IN (${HANDOUT_EVENT_TYPES}) AND re.created_at > p.submitted_at))${jobClause}
       ) THEN 1 ELSE 0 END AS used_since_pass${returned}
     FROM fc_preopen_checks p
     WHERE p.vehicle_number = @plate

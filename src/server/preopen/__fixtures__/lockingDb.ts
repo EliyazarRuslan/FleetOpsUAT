@@ -316,7 +316,8 @@ async function guardState(tx: Tx, inputs: Row): Promise<Row[]> {
   const job = inputs.jobId as string | undefined;
   const ownHandout = (e: RentalEvent): boolean => job !== undefined && e.bookingId === job && ['CHECK_OUT', 'EXCHANGE_OUT'].includes(e.type);
   const used = latest.status === 'QC_PASSED' && latest.qc_signed_at != null
-    && plateEvents(latest.vehicle_number, ['CHECK_OUT', 'EXCHANGE_OUT', 'CHECK_IN', 'EXCHANGE_IN', 'PICKUP'], latest.qc_signed_at, ownHandout);
+    && (plateEvents(latest.vehicle_number, ['CHECK_OUT', 'EXCHANGE_OUT', 'CHECK_IN', 'EXCHANGE_IN', 'PICKUP'], latest.qc_signed_at, ownHandout)
+      || plateEvents(latest.vehicle_number, ['CHECK_OUT', 'EXCHANGE_OUT'], latest.submitted_at, ownHandout));
   const returned = latest.status === 'CONSUMED' && latest.consumed_at != null
     && plateEvents(latest.vehicle_number, ['CHECK_IN', 'EXCHANGE_IN', 'PICKUP'], latest.consumed_at);
   return [{ ...latest, used_since_pass: used ? 1 : 0, ...(job ? { returned_since_consume: returned ? 1 : 0 } : {}) }];
