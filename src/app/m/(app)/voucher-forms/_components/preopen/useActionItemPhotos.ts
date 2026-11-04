@@ -30,7 +30,7 @@ export type ItemShots = ReadonlyMap<number, ItemShot>;
 type Uploader = typeof uploadOrQueuePhotosDetailed;
 
 interface Options {
-  conditionId: string | undefined;
+  conditionId: string;
   initial?: readonly ServerWalkaroundPhoto[];
 }
 
@@ -78,7 +78,6 @@ export function useActionItemPhotos({ conditionId, initial = [] }: Options) {
 
   const capture = useCallback(
     async (n: number, file: File) => {
-      if (!conditionId) return;
       const clientPhotoId = actionItemPhotoId(conditionId, n);
       const previewUrl = setPreview(n, file);
       setShots((prev) => withShot(prev, n, { clientPhotoId, previewUrl, state: 'uploading' }));

@@ -4,10 +4,13 @@ import { useId, useRef, useState } from 'react';
 import InAppCamera from '@/components/mobile/InAppCamera';
 import { canUseInAppCamera } from '@/lib/mobile/camera';
 import { normalizeConditionPhoto } from '@/lib/mobile/image';
+import { useStableClientId } from '@/lib/offline/useStableClientId';
+import { PREOPEN_BODYWORK_SECTION } from '@/lib/preopen/types';
 import { PREOPEN_TEMPLATE } from '@/lib/vehicleVouchers/preopenTemplate';
 import { voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
 import type { VoucherFormData } from '@/lib/vehicleVouchers/types';
 import { cn } from '@/lib/utils';
+import { conditionClientIdScope } from '../condition/conditionScope';
 import type { MarkPhotoState } from '../condition/useMarkPhotos';
 import type { ServerWalkaroundPhoto } from '../condition/useWalkaroundPhotos';
 import { canRetake, useActionItemPhotos, type ItemShot } from './useActionItemPhotos';
@@ -16,7 +19,11 @@ const ITEMS_SECTION = 'action-items';
 const ITEM_KEY = /^item(\d+)$/;
 
 interface ActionItemPhotosProps {
-  /** The bodywork CHECKLIST condition (server or phone draft); undefined until it is saved. */
+  voucherId: string;
+  /**
+   * The bodywork CHECKLIST condition (server or phone draft). Undefined before
+   * either exists: the id the bodywork card minted for it is used instead.
+   */
   conditionId: string | undefined;
   data: VoucherFormData;
   /** The bodywork condition's server photos (action-item shots are kind OTHER, angle ITEM-<n>). */
@@ -62,10 +69,8 @@ function accessibleName(n: number, shot: ItemShot | undefined, editable: boolean
 }
 
 /** Why the tiles are disabled, or null when photos can be taken (or the voucher is issued). */
-function holdReason({ conditionId, locked, readOnly }: Pick<ActionItemPhotosProps, 'conditionId' | 'locked' | 'readOnly'>): string | null {
-  if (readOnly) return null;
-  if (locked) return 'Photos are taken before signing';
-  return conditionId ? null : 'Save the bodywork check first';
+function holdReason({ locked, readOnly }: Pick<ActionItemPhotosProps, 'locked' | 'readOnly'>): string | null {
+  return !readOnly && locked ? 'Photos are taken before signing' : null;
 }
 
 /** Live-camera capture for one item: the in-app viewfinder when available, else the phone's camera intent. */
@@ -148,11 +153,13 @@ function ItemTile({ item, shot, editable, enabled, onTake }: ItemTileProps) {
   );
 }
 
-function ItemPhotoList({ items, conditionId, photos, locked, readOnly }: ActionItemPhotosProps & { items: Item[] }) {
+type ItemPhotoListProps = Omit<ActionItemPhotosProps, 'conditionId'> & { conditionId: string; items: Item[] };
+
+function ItemPhotoList({ items, conditionId, photos, locked, readOnly }: ItemPhotoListProps) {
   const titleId = useId();
   const { shots, capture } = useActionItemPhotos({ conditionId, initial: photos });
   const { inputRef, active, viewfinder, error, take, open, close } = useItemCamera(capture);
-  const reason = holdReason({ conditionId, locked, readOnly });
+  const reason = holdReason({ locked, readOnly });
   const editable = !readOnly && !locked;
 
   return (
@@ -167,7 +174,7 @@ function ItemPhotoList({ items, conditionId, photos, locked, readOnly }: ActionI
       <ul className="flex flex-col gap-2">
         {items.map((item) => {
           const shot = shots.get(item.n);
-          const enabled = editable && Boolean(conditionId) && canRetake(shot);
+          const enabled = editable && canRetake(shot);
           return <ItemTile key={item.n} item={item} shot={shot} editable={editable} enabled={enabled} onTake={() => open(item.n)} />;
         })}
       </ul>
@@ -210,7 +217,10 @@ function ItemPhotoList({ items, conditionId, photos, locked, readOnly }: ActionI
  * derived prep action by that angle. Taken before the bodywork is signed.
  */
 export default function ActionItemPhotos(props: ActionItemPhotosProps) {
+  // The same id SectionCondition gives a fresh bodywork card, so the tiles work from the first render.
+  const mintedId = useStableClientId(conditionClientIdScope(props.voucherId, PREOPEN_BODYWORK_SECTION));
   const items = filledItems(props.data);
   if (items.length === 0) return null;
-  return <ItemPhotoList key={props.conditionId ?? 'none'} {...props} items={items} />;
+  const conditionId = props.conditionId ?? mintedId;
+  return <ItemPhotoList key={conditionId} {...props} conditionId={conditionId} items={items} />;
 }

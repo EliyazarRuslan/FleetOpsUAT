@@ -8,6 +8,7 @@ import { walkaroundPhotoId } from '@/lib/damageBilling/walkaround';
 const mocks = vi.hoisted(() => ({
   upload: vi.fn<(...args: unknown[]) => Promise<{ urls: string[]; queued: number; rejected: unknown[] }>>(async () => ({ urls: ['/uploads/item.jpg'], queued: 0, rejected: [] })),
   discard: vi.fn<(id: string) => Promise<undefined>>(async () => undefined),
+  scopes: [] as string[],
 }));
 vi.mock('@/lib/mobile/client', () => ({ getMobileToken: () => 'tok' }));
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: mocks.upload }));
@@ -15,11 +16,19 @@ vi.mock('@/lib/offline/queue', () => ({ discardQueued: mocks.discard }));
 vi.mock('@/lib/mobile/camera', () => ({ canUseInAppCamera: () => false }));
 vi.mock('@/lib/mobile/image', () => ({ normalizeConditionPhoto: vi.fn(async (f: File) => f) }));
 vi.mock('@/components/mobile/InAppCamera', () => ({ default: () => null }));
+vi.mock('@/lib/offline/useStableClientId', () => ({
+  useStableClientId: (scope: string) => {
+    mocks.scopes.push(scope);
+    return MINTED;
+  },
+}));
 
 import ActionItemPhotos from './ActionItemPhotos';
+import { conditionClientIdScope } from '../condition/conditionScope';
 import { actionItemAngle, actionItemNumber, actionItemPhotoId } from './actionItemPhotoId';
 
 const COND = '3f2b8c1e-5d4a-4b7c-9e2f-1a2b3c4d5e6f';
+const MINTED = '9a8b7c6d-1111-4222-8333-444455556666';
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ITEMS: VoucherFormData = { 'action-items.item1': 'Replace wiper blades', 'action-items.item2': '  ', 'action-items.item3': 'Top up washer fluid' };
 
@@ -30,12 +39,13 @@ beforeAll(() => {
 beforeEach(() => {
   mocks.upload.mockClear();
   mocks.discard.mockClear();
+  mocks.scopes.length = 0;
 });
 afterEach(cleanup);
 
 type Props = Parameters<typeof ActionItemPhotos>[0];
 function renderPhotos(over: Partial<Props> = {}) {
-  return render(<ActionItemPhotos conditionId={COND} data={ITEMS} locked={false} readOnly={false} {...over} />);
+  return render(<ActionItemPhotos voucherId="7" conditionId={COND} data={ITEMS} locked={false} readOnly={false} {...over} />);
 }
 
 async function shoot(name: RegExp | string) {
@@ -121,12 +131,23 @@ describe('ActionItemPhotos', () => {
     expect(screen.queryByRole('button', { name: /Item 3/ })).not.toBeInTheDocument();
   });
 
-  it('with no bodywork condition yet, tiles are disabled with the reason', () => {
+  it('fresh pre-open (no server or draft condition yet): tiles work under the id the bodywork card minted', async () => {
     renderPhotos({ conditionId: undefined });
-    expect(screen.getByText('Save the bodywork check first')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Item 1: add photo' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Item 1: add photo' }));
-    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.scopes).toContain(conditionClientIdScope('7', 'bodywork'));
+    expect(screen.queryByText(/bodywork check first/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Item 1: add photo' })).toBeEnabled();
+    await shoot('Item 1: add photo');
+    expect(mocks.upload).toHaveBeenCalledWith(
+      expect.anything(), 'tok',
+      { category: 'vehicle-condition', conditionId: MINTED, kind: 'OTHER', angle: 'ITEM-1' },
+      { clientPhotoIds: [actionItemPhotoId(MINTED, 1)] },
+    );
+  });
+
+  it('the server or draft condition id wins over the minted one', async () => {
+    renderPhotos();
+    await shoot('Item 1: add photo');
+    expect(mocks.upload.mock.calls[0][2]).toMatchObject({ conditionId: COND });
   });
 
   it('once the bodywork is signed, tiles are disabled: photos are taken before signing', () => {

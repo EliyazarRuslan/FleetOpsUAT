@@ -220,7 +220,7 @@ export default function VoucherFormEditorPage() {
             }
             conditionSlot={
               template.id === PREOPEN_VOUCHER_TYPE && section.key === 'action-items' && conditions.enabled ? (
-                <ActionItemPhotos {...bodyworkPhotos(conditions, signedLegs)} data={draft.formData} readOnly={readOnly} />
+                <ActionItemPhotos voucherId={voucherId} {...bodyworkPhotos(conditions, signedLegs)} data={draft.formData} readOnly={readOnly} />
               ) : conditions.enabled && section.condition ? (
                 <SectionCondition
                   voucherId={voucherId}
@@ -295,7 +295,10 @@ function conditionGateFor(args: {
   };
 }
 
-/** The pre-open bodywork condition its action-item photos attach to: the server's, else the phone draft's. */
+/**
+ * The pre-open bodywork condition its action-item photos attach to: the server's, else the
+ * phone draft's (ActionItemPhotos falls back to the id the bodywork card minted).
+ */
 function bodyworkPhotos(conditions: VoucherConditions, signedLegs: ReadonlySet<string>) {
   const section = conditions.conditions.get(PREOPEN_BODYWORK_SECTION);
   return {
