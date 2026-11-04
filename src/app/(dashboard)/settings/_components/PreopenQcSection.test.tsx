@@ -58,6 +58,14 @@ describe('PreopenQcSection', () => {
     expect(screen.queryByRole('spinbutton', { name: /Legal/ })).toBeNull();
   });
 
+  // tyreFlags uses a strict '<' (exactly 1.6 mm is REPLACE_SOON, not LEGAL).
+  it('describes the legal tread rule as strictly below, matching tyreFlags', async () => {
+    mockFetch();
+    renderSection();
+    expect(await screen.findByText('Tread below the legal minimum always fails.')).toBeInTheDocument();
+    expect(screen.queryByText(/at or below/)).toBeNull();
+  });
+
   it('saves only the keys that changed', async () => {
     const fetchMock = mockFetch();
     renderSection();

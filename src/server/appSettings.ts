@@ -23,7 +23,7 @@ export const NUMBER_SETTINGS = {
   'damage_billing.price_needed_manager_threshold': { default: DEFAULT_PRICE_NEEDED_MANAGER_THRESHOLD, min: 0, max: 100_000 },
   /** Pre-open: a tyre older than this (years from its DOT week) is flagged for replacement. */
   'preopen.tyre_max_age_years': { default: DEFAULT_TYRE_MAX_AGE_YEARS, min: 1, max: 20 },
-  /** Pre-open: tread at or below this (mm) is flagged for replacement; never below the legal 1.6 mm. */
+  /** Pre-open: tread below this (mm) is flagged for replacement (strict '<', see tyreFlags); never below the legal 1.6 mm. */
   'preopen.tread_replace_mm': { default: DEFAULT_TREAD_REPLACE_MM, min: 1.6, max: 10 },
 } as const satisfies Record<string, { default: number; min: number; max: number }>;
 

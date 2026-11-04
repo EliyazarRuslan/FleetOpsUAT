@@ -186,7 +186,7 @@ function PreopenQcForm({ saved }: FormProps) {
           disabled={save.isPending}
           onChange={(e) => setTreadText(e.target.value)}
           error={tread === null ? rangeHint('treadReplaceMm') : undefined}
-          hint="Tread at or below the legal minimum always fails."
+          hint="Tread below the legal minimum always fails."
         />
       </div>
       <p className="text-xs text-neutral-500">
