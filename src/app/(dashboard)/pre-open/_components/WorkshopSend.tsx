@@ -57,30 +57,17 @@ function ActiveJobOffer({ jobId, pending, onLink }: ActiveJobProps) {
   );
 }
 
-/**
- * Send the picked prep actions to a workshop job (BODY_WORK when all are
- * bodywork, else GENERAL_REPAIR — the server decides), with an optional vendor
- * released to the vendor portal for a quote. Gated like the server: the
- * pre-open workshop action, workshop check-in, and status-change for a vendor.
- */
-export default function WorkshopSend({ view, selected, onSent }: WorkshopSendProps) {
-  const id = useId();
-  const preopen = useModulePermissions(PREOPEN_MODULE);
-  const workshopPerms = useModulePermissions('workshop');
-  const canStart = workshopPerms.canDo('check-in');
-  const canPickVendor = canStart && workshopPerms.canDo('status-change');
-  const shown = actionsEditable(view.status) && preopen.canDo('preopen:workshop') && view.actions.some(sendable);
-  const vendors = useWorkshopVendors(shown && canPickVendor);
+interface SendFormProps {
+  view: PreopenCheckDetail;
+  actionIds: string[];
+  canPickVendor: boolean;
+  onSent?: () => void;
+}
+
+/** The send call: toasts the outcome, or offers the vehicle's active job on WORKSHOP_ACTIVE. */
+function useSendSubmit(view: PreopenCheckDetail, vendorName: string | undefined, onSent?: () => void) {
   const send = useWorkshopSend(view);
-  const [name, setName] = useState('');
-  const [vendorId, setVendorId] = useState('');
   const [activeJob, setActiveJob] = useState<string | null>(null);
-
-  if (!shown) return null;
-  const picked = new Set(selected);
-  const actionIds = view.actions.filter((a) => sendable(a) && picked.has(a.id)).map((a) => a.id);
-  const vendorName = (vendors.data ?? []).find((v) => v.id === vendorId)?.name;
-
   const submit = (args: WorkshopSendArgs) => send.mutate(args, {
     onSuccess: (out) => {
       setActiveJob(null);
@@ -95,48 +82,81 @@ export default function WorkshopSend({ view, selected, onSent }: WorkshopSendPro
       if (!jobId) toast.error(plainErrorMessage(error));
     },
   });
+  return { submit, pending: send.isPending, activeJob };
+}
+
+/** Workshop name, optional vendor, and the send button (or the active-job link offer). */
+function WorkshopSendForm({ view, actionIds, canPickVendor, onSent }: SendFormProps) {
+  const id = useId();
+  const vendors = useWorkshopVendors(canPickVendor);
+  const [name, setName] = useState('');
+  const [vendorId, setVendorId] = useState('');
+  const vendorList = vendors.data ?? [];
+  const vendorName = vendorList.find((v) => v.id === vendorId)?.name;
+  const { submit, pending, activeJob } = useSendSubmit(view, vendorName, onSent);
+  const count = actionIds.length;
+
+  return (
+    <>
+      <p className="text-sm text-neutral-600">
+        {count === 0 ? 'Tick the actions to send with the checkboxes above.' : `${count} ${count === 1 ? 'action' : 'actions'} picked`}
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Input id={`${id}-name`} label="Workshop" inputSize="sm" value={name} maxLength={WORKSHOP_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="e.g. Bodyshop A" />
+        {canPickVendor && (
+          <Select
+            id={`${id}-vendor`}
+            label="Vendor (optional)"
+            selectSize="sm"
+            placeholder="No vendor quote"
+            value={vendorId}
+            onChange={(e) => setVendorId(e.target.value)}
+            options={vendorList.map((v) => ({ value: v.id, label: v.name }))}
+          />
+        )}
+      </div>
+      {activeJob && (
+        <ActiveJobOffer jobId={activeJob} pending={pending} onLink={() => submit({ actionIds, workshopName: name, linkJobId: activeJob })} />
+      )}
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          variant="command"
+          size="sm"
+          disabled={count === 0 || !name.trim() || pending}
+          loading={pending && !activeJob}
+          onClick={() => submit({ actionIds, workshopName: name, vendorId: canPickVendor ? vendorId : undefined })}
+        >
+          Send to workshop
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Send the picked prep actions to a workshop job (BODY_WORK when all are
+ * bodywork, else GENERAL_REPAIR — the server decides), with an optional vendor
+ * released to the vendor portal for a quote. Gated like the server: the
+ * pre-open workshop action, workshop check-in, and status-change for a vendor.
+ */
+export default function WorkshopSend({ view, selected, onSent }: WorkshopSendProps) {
+  const preopen = useModulePermissions(PREOPEN_MODULE);
+  const workshopPerms = useModulePermissions('workshop');
+  const canStart = workshopPerms.canDo('check-in');
+  const canPickVendor = canStart && workshopPerms.canDo('status-change');
+  const shown = actionsEditable(view.status) && preopen.canDo('preopen:workshop') && view.actions.some(sendable);
+
+  if (!shown) return null;
+  const picked = new Set(selected);
+  const actionIds = view.actions.filter((a) => sendable(a) && picked.has(a.id)).map((a) => a.id);
 
   return (
     <PreopenSection title="Workshop">
-      {!canStart ? (
-        <p className="text-xs text-neutral-500">Sending to a workshop needs Workshop check-in permission.</p>
+      {canStart ? (
+        <WorkshopSendForm view={view} actionIds={actionIds} canPickVendor={canPickVendor} onSent={onSent} />
       ) : (
-        <>
-          <p className="text-sm text-neutral-600">
-            {actionIds.length === 0
-              ? 'Tick the actions to send with the checkboxes above.'
-              : `${actionIds.length} ${actionIds.length === 1 ? 'action' : 'actions'} picked`}
-          </p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input id={`${id}-name`} label="Workshop" inputSize="sm" value={name} maxLength={WORKSHOP_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="e.g. Bodyshop A" />
-            {canPickVendor && (
-              <Select
-                id={`${id}-vendor`}
-                label="Vendor (optional)"
-                selectSize="sm"
-                placeholder="No vendor quote"
-                value={vendorId}
-                onChange={(e) => setVendorId(e.target.value)}
-                options={(vendors.data ?? []).map((v) => ({ value: v.id, label: v.name }))}
-              />
-            )}
-          </div>
-          {activeJob && (
-            <ActiveJobOffer jobId={activeJob} pending={send.isPending} onLink={() => submit({ actionIds, workshopName: name, linkJobId: activeJob })} />
-          )}
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="command"
-              size="sm"
-              disabled={actionIds.length === 0 || !name.trim() || send.isPending}
-              loading={send.isPending && !activeJob}
-              onClick={() => submit({ actionIds, workshopName: name, vendorId: canPickVendor ? vendorId : undefined })}
-            >
-              Send to workshop
-            </Button>
-          </div>
-        </>
+        <p className="text-xs text-neutral-500">Sending to a workshop needs Workshop check-in permission.</p>
       )}
     </PreopenSection>
   );
