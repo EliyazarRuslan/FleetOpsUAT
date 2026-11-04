@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PREOPEN_TEMPLATE } from '@/lib/vehicleVouchers/preopenTemplate';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import { findTemplate, mapRow, parseSentTo, parseSignatures, type VoucherRow } from './voucherRows';
 
@@ -47,5 +48,23 @@ describe('findTemplate — damage billing fields', () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
     expect(closeKeys(findTemplate('ccr-st-rental-passenger')).at(-1)).toBe('warningLights');
     expect(findTemplate('nope')).toBeNull();
+  });
+});
+
+describe('findTemplate — pre-open template (gated accessor)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('resolves the pre-open id regardless of the pre-open flag (existing records keep rendering)', () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    expect(findTemplate('pre-open-check')).toBe(PREOPEN_TEMPLATE);
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    expect(findTemplate('pre-open-check')).toBe(PREOPEN_TEMPLATE);
+  });
+
+  it('damage billing on: the pre-open (CHECKLIST) is untouched; rentals still get warning lights', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    expect(findTemplate('pre-open-check')).toBe(PREOPEN_TEMPLATE);
+    const close = findTemplate('ccr-st-rental-passenger')!.sections.find((s) => s.key === 'close')!;
+    expect(close.fields.map((f) => f.key)).toContain('warningLights');
   });
 });

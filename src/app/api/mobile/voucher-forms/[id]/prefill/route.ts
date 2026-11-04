@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getReadPool } from '@/lib/db';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
-import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { findTemplate } from '@/server/vehicleVoucherForms/voucherRows';
 import { loadVoucherPrefill } from '@/server/vehicleCondition/sectionContext';
 
 /**
@@ -41,7 +41,7 @@ export async function GET(
     }
     if (!conditionEnabled()) return NextResponse.json({ success: true, data: { enabled: false, sections: [] } });
 
-    const template = VOUCHER_TEMPLATES.find((t) => t.id === found.form.voucherType);
+    const template = findTemplate(found.form.voucherType);
     if (!template) return NextResponse.json({ success: false, error: 'Unknown voucher type' }, { status: 422 });
 
     const pool = await getReadPool();

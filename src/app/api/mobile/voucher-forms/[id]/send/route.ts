@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getMailerStatus, MAX_ATTACHMENT_BYTES, MailAttachmentTooLarge } from '@/lib/mailer';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import { resolveServedBytes } from '@/server/sharepoint/serve';
 import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { findTemplate } from '@/server/vehicleVoucherForms/voucherRows';
 import { sendVoucherCopy, VOUCHER_PDF_URL } from '@/server/vehicleVoucherForms/sendCopy';
 
 /**
@@ -49,7 +49,7 @@ export async function POST(
     if (form.status !== 'SIGNED' || !match || Number(match[1]) !== form.id) {
       return fail('Finish and sign the voucher first', 409, 'NOT_SIGNED');
     }
-    const template = VOUCHER_TEMPLATES.find((t) => t.id === form.voucherType);
+    const template = findTemplate(form.voucherType);
     if (!template) return fail('Unknown voucher type', 422);
 
     const limit = await checkRateLimit(`voucher-send:${mobileUser.id}`, SEND_LIMIT);

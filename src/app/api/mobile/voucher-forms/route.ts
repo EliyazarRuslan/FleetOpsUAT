@@ -4,6 +4,9 @@ import { createVoucherForm, findTemplate, listVoucherForms } from '@/server/vehi
 import { createVoucherSchema, MAX_FORM_DATA_JSON } from '@/server/vehicleVoucherForms/schemas';
 import { getReadPool } from '@/lib/db';
 import { callerJobAccess } from '@/server/mobile/jobAssignment';
+import { preopenQcEnabled } from '@/lib/preopen/flag';
+import { conditionEnabled } from '@/lib/vehicleCondition/flag';
+import { isPreopenTemplateId } from '@/lib/vehicleVouchers/catalog';
 
 /**
  * POST /api/mobile/voucher-forms — create a DRAFT voucher.
@@ -15,6 +18,15 @@ import { callerJobAccess } from '@/server/mobile/jobAssignment';
  * offers come from their own Jobs feed); any other jobId is dropped (logged)
  * and the voucher is created as a manual one.
  */
+
+/**
+ * The pre-open template resolves for existing records whatever the flag says,
+ * so creation is gated here: off, it answers exactly like an unknown type.
+ */
+function mayCreateVoucherType(voucherType: string): boolean {
+  if (!isPreopenTemplateId(voucherType)) return true;
+  return preopenQcEnabled() && conditionEnabled();
+}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
@@ -32,7 +44,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    if (!findTemplate(parsed.data.voucherType)) {
+    if (!findTemplate(parsed.data.voucherType) || !mayCreateVoucherType(parsed.data.voucherType)) {
       return NextResponse.json(
         { success: false, error: `Unknown voucher type: ${parsed.data.voucherType}` },
         { status: 400 },

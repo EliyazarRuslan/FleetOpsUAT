@@ -7,6 +7,7 @@
  * not run it yet. Writes return their row trigger-safely (see RETURNING).
  */
 import { damageBillingEnabled } from '@/lib/damageBilling/flag';
+import { isPreopenTemplateId, lookupTemplate } from '@/lib/vehicleVouchers/catalog';
 import { getVoucherTemplate, withDamageBillingFields } from '@/lib/vehicleVouchers/registry';
 import {
   voucherNoFromId,
@@ -14,6 +15,7 @@ import {
   type VoucherFormData,
   type VoucherSignature,
   type VoucherStatus,
+  type VoucherTemplate,
   type VoucherTypeId,
 } from '@/lib/vehicleVouchers/types';
 import { parseSectionLocks } from '@/server/vehicleCondition/store.write';
@@ -146,11 +148,22 @@ export function mapRow(row: VoucherRow): VehicleVoucherForm {
   };
 }
 
-/** Template lookup that answers null instead of throwing for unknown ids (damage billing fields per flag). */
-export function findTemplate(voucherType: string) {
+/**
+ * Template lookup that answers null for unknown ids (damage billing fields per
+ * flag). Resolves the pre-open template whatever its flag says, so existing
+ * records keep rendering; creation is gated at the route.
+ */
+export function findTemplate(voucherType: string): VoucherTemplate | null {
+  const template = baseTemplate(voucherType);
+  if (!template) return null;
+  return damageBillingEnabled() ? withDamageBillingFields(template, true) : template;
+}
+
+/** Pre-open via the gated catalog; every other id via the registry (same map as VOUCHER_TEMPLATES). */
+function baseTemplate(voucherType: string): VoucherTemplate | null {
+  if (isPreopenTemplateId(voucherType)) return lookupTemplate(voucherType);
   try {
-    const template = getVoucherTemplate(voucherType as VoucherTypeId);
-    return damageBillingEnabled() ? withDamageBillingFields(template, true) : template;
+    return getVoucherTemplate(voucherType as VoucherTypeId);
   } catch {
     return null;
   }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => ({
@@ -173,6 +173,49 @@ describe('POST /api/mobile/voucher-forms', () => {
     expect(m.createVoucherForm).toHaveBeenCalledWith(
       expect.objectContaining({ createdBy: { id: 'mu-1', name: 'CCR Tan' } }),
     );
+  });
+});
+
+describe('POST /api/mobile/voucher-forms — pre-open-check gate', () => {
+  // The store's findTemplate resolves the pre-open id (records keep rendering),
+  // so the route is the only refusal while the feature is off.
+  const PREOPEN = { id: 'pre-open-check', sections: [] };
+  const create = () => POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'pre-open-check', formData: {} }));
+  beforeEach(() => m.findTemplate.mockReturnValue(PREOPEN));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('flag off: 400 with today’s exact unknown-type body; nothing created', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    const res = await create();
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ success: false, error: 'Unknown voucher type: pre-open-check' });
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('pre-open on but vehicle condition off: the same 400', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', '');
+    const res = await create();
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ success: false, error: 'Unknown voucher type: pre-open-check' });
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+  });
+
+  it('both on: proceeds to create', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    const res = await create();
+    expect(res.status).toBe(201);
+    expect(m.createVoucherForm).toHaveBeenCalledWith(expect.objectContaining({ voucherType: 'pre-open-check' }));
+  });
+
+  it('other voucher types are not gated by the pre-open flags', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', '');
+    m.findTemplate.mockReturnValue(TEMPLATE);
+    const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking', formData: {} }));
+    expect(res.status).toBe(201);
   });
 });
 
