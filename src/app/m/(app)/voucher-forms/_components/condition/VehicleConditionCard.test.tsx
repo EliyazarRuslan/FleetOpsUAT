@@ -2,7 +2,10 @@
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WALKAROUND_ANGLES } from '@/lib/damageBilling/walkaround';
+import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
 import { saveConditionOrQueue } from '@/lib/offline/vehicleCondition';
+import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
 import SectionCondition from './SectionCondition';
 import VoucherSignatures from '../VoucherSignatures';
@@ -19,6 +22,15 @@ vi.mock('./readingsConfirm', async (orig) => ({ ...(await orig<object>()), saveR
 vi.mock('@/lib/mobile/photoUpload', () => ({ uploadOrQueuePhotosDetailed: vi.fn() }));
 const capture = vi.fn(async () => ({ status: 'OK' as const, lat: 1.3521, lng: 103.8198, accuracyM: 12 }));
 vi.mock('@/lib/mobile/currentPosition', () => ({ useCapturePosition: () => ({ capture, last: null, pending: false }) }));
+vi.mock('@/lib/mobile/camera', () => ({ canUseInAppCamera: () => true }));
+vi.mock('@/lib/mobile/image', () => ({ normalizeConditionPhoto: vi.fn(async (f: File) => f) }));
+vi.mock('@/components/mobile/InAppCamera', () => ({
+  default: ({ onDone }: { onDone: (f: File[]) => void }) => (
+    <div role="dialog" aria-label="Camera">
+      <button type="button" onClick={() => onDone([new File(['x'], 's.jpg', { type: 'image/jpeg' })])}>Shoot</button>
+    </div>
+  ),
+}));
 
 beforeAll(() => {
   installPointerEvent();
@@ -26,7 +38,10 @@ beforeAll(() => {
   stubSvgBox();
 });
 beforeEach(() => resetConditionGates());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 const prefill: PrefillSection = {
   sectionKey: 'close', role: 'CHECK_IN', vehicle: 'PRIMARY', vehicleNumber: 'SNB4821K', vehicleModel: 'Toyota Altis', diagramType: 'CAR',
@@ -136,5 +151,72 @@ describe('VoucherSignatures gate', () => {
       <VoucherSignatures slots={slots} signatureBySlot={new Map()} pendingSlots={new Set()} staffName="" disabled={false} gateFor={() => ready} onConfirm={vi.fn()} />,
     );
     expect(screen.queryByRole('button', { name: 'Show' })).toBeNull();
+  });
+});
+
+describe('pre-open bodywork CHECKLIST: required walk-around', () => {
+  const PREOPEN_SPEC: SectionConditionSpec = { role: 'CHECKLIST', vehicle: 'PRIMARY', walkaround: 'REQUIRED' };
+  const CCE_SPEC: SectionConditionSpec = { role: 'CHECKLIST', vehicle: 'PRIMARY' };
+  const readings = { odometerKm: 41500, energy: 'FUEL' as const, fuelEighths: 4, batteryPct: null };
+  const sevenShots = WALKAROUND_ANGLES.slice(0, 7).map((a, i) => ({ id: uuid(100 + i), markId: null, kind: 'WALKAROUND', angle: a.code, url: `/uploads/${a.code}.jpg` }));
+  const checklist = (photos: NonNullable<ConditionsSection['condition']>['photos'] = []): VoucherConditions => ({
+    enabled: true, loading: false, error: false,
+    conditions: new Map([['bodywork', {
+      sectionKey: 'bodywork', role: 'CHECKLIST', locked: false, baseline: null,
+      condition: {
+        id: uuid(1), diagramType: 'CAR', vehicleNumber: 'SNB4821K', ...readings,
+        remarks: '', capturedAt: null, lockedAt: null, marks: [], photos,
+      },
+    }]]),
+    prefill: new Map([['bodywork', { sectionKey: 'bodywork', role: 'CHECKLIST', vehicle: 'PRIMARY', vehicleNumber: 'SNB4821K', vehicleModel: null, diagramType: 'CAR', readings: null }]]),
+    drafts: new Map(),
+    confirms: new Map([['bodywork', { confirmedAt: 'x', readings }]]),
+  });
+
+  function BodyworkGate() {
+    const g = useConditionGates().get(gateKey('7', 'bodywork'));
+    return <output data-testid="gate">{g ? `${g.ready}|${g.reason ?? ''}` : 'none'}</output>;
+  }
+  function renderBodywork(spec: SectionConditionSpec, d = checklist()) {
+    render(
+      <>
+        <SectionCondition voucherId="7" sectionKey="bodywork" spec={spec} data={d} readOnly={false} />
+        <BodyworkGate />
+      </>,
+    );
+  }
+
+  it('pre-open flag only: the walk-around card is shown as required and signing waits for all eight', () => {
+    vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+    renderBodywork(PREOPEN_SPEC);
+    const card = screen.getByRole('region', { name: 'Walk-around photos' });
+    expect(card).toHaveTextContent('0 of 8');
+    expect(card).toHaveTextContent(/Required before this leg is signed/);
+    expect(screen.getByTestId('gate')).toHaveTextContent(
+      /^false\|Take the walk-around photos before signing — Front, Rear, .*Boot \/ cargo still needed\.$/,
+    );
+  });
+
+  it('still gated while the last shot is uploading', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+    vi.mocked(uploadOrQueuePhotosDetailed).mockImplementationOnce(() => new Promise(() => undefined));
+    renderBodywork(PREOPEN_SPEC, checklist(sevenShots));
+    expect(screen.getByTestId('gate')).toHaveTextContent('false|Take the walk-around photos before signing — Boot / cargo still needed.');
+    fireEvent.click(screen.getByRole('button', { name: 'Boot / cargo: take photo' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Shoot' })));
+    expect(screen.getByTestId('gate')).toHaveTextContent('false|Walk-around photos still uploading — Boot / cargo.');
+  });
+
+  it('the CCE checklist (bare CHECKLIST) shows no walk-around card, even with the pre-open flag on', () => {
+    vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+    renderBodywork(CCE_SPEC);
+    expect(screen.queryByRole('region', { name: 'Walk-around photos' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('gate')).toHaveTextContent(/^true\|$/);
+  });
+
+  it('all flags off: no walk-around card and no walk-around gate, even on the pre-open spec', () => {
+    renderBodywork(PREOPEN_SPEC);
+    expect(screen.queryByRole('region', { name: 'Walk-around photos' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('gate')).toHaveTextContent(/^true\|$/);
   });
 });

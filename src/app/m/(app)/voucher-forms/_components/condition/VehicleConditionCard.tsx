@@ -5,9 +5,9 @@ import EvidenceWord from '@/components/mobile/kit/EvidenceWord';
 import { useCapturePosition } from '@/lib/mobile/currentPosition';
 import { WORK_STATUS, type StatusWord } from '@/lib/mobile/statusLanguage';
 import { compareConditions } from '@/lib/vehicleCondition/compare';
-import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
 import { walkaroundOffered } from '@/lib/damageBilling/walkaround';
-import type { ConditionRole, DiagramType } from '@/lib/vehicleCondition/types';
+import { walkaroundSetEnabledInBrowserBundle } from '@/lib/preopen/walkaroundFlag';
+import type { ConditionRole, DiagramType, SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import ConditionMarksEditor, { useConditionEditor } from './ConditionMarksEditor';
 import ReadingsCard from './ReadingsCard';
 import { baselineSide, buildPayload, type ApiBaseline, type ApiMark, type StartState } from './conditionApi';
@@ -24,7 +24,9 @@ export interface VehicleConditionCardProps {
   voucherId: string;
   sectionKey: string;
   role: ConditionRole;
-  /** The close-rental leg: the walk-around set must be complete before signing. */
+  /** The template's walk-around ask for this leg (the pre-open bodywork CHECKLIST); absent = by role. */
+  walkaround?: SectionConditionSpec['walkaround'];
+  /** The close-rental leg or the pre-open bodywork: the walk-around set must be complete before signing. */
   walkaroundRequired: boolean;
   conditionId: string;
   diagramType: DiagramType;
@@ -81,8 +83,9 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
     if (!readOnly) void capture();
   }, [capture, readOnly]);
 
-  // Damage billing: the walk-around set (required on CHECK_IN, optional on CHECK_OUT).
-  const walkaroundOn = damageBillingEnabledInBrowserBundle() && walkaroundOffered({ role });
+  // The walk-around set (damage billing or pre-open): required on the close-rental
+  // CHECK_IN and the pre-open bodywork, optional on other check-ins and check-outs.
+  const walkaroundOn = walkaroundSetEnabledInBrowserBundle() && walkaroundOffered({ role, walkaround: props.walkaround });
   const walkaround = useWalkaroundPhotos({ conditionId, initial: props.serverPhotos, queued: props.queuedWalkaround });
   const walkaroundGate = walkaroundGateOf(walkaroundOn && props.walkaroundRequired, walkaround);
 

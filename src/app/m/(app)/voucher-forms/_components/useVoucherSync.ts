@@ -61,7 +61,7 @@ export function useVoucherSync(
   }, [waiting, refetch]);
 
   async function confirmSignature(slotKey: string, name: string, blob: Blob) {
-    const result = await signVoucherSlot({ voucherId, slotKey, name, blob });
+    const result = await signVoucherSlot({ voucherId, slotKey, name, blob, voucherType: form?.voucherType });
     if (result.status === 'signed') {
       await refetch();
       return;

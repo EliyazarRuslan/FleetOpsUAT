@@ -36,6 +36,7 @@ function cardProps(p: SectionConditionProps, mintedId: string): VehicleCondition
     voucherId,
     sectionKey,
     role: spec.role,
+    ...(spec.walkaround ? { walkaround: spec.walkaround } : {}),
     walkaroundRequired: walkaroundRequired(spec),
     conditionId,
     diagramType: server?.diagramType ?? prefill?.diagramType ?? 'GENERIC',

@@ -11,7 +11,7 @@ vi.mock('@/lib/offline/submitOrQueue', () => ({ submitOrQueue: m.submit }));
 vi.mock('@/lib/mobile/client', () => ({ genId: () => m.ids.shift() ?? 'x', getMobileToken: () => 'tok' }));
 vi.mock('@/lib/mobile/sessionOwner', () => ({ ownerScopedKey: (k: string) => `me:${k}` }));
 
-import { generateOrQueue, newestQueuedWalkaround, signVoucherSlot, voucherQueueState, WALKAROUND_INCOMPLETE_SIGN_MESSAGE } from './voucherOfflineSign';
+import { conditionPhotoPredecessor, generateOrQueue, newestQueuedConditionPhoto, newestQueuedWalkaround, signVoucherSlot, walkaroundPredecessor, voucherQueueState, WALKAROUND_INCOMPLETE_SIGN_MESSAGE } from './voucherOfflineSign';
 import SignatureSlotCard from './SignatureSlotCard';
 import VoucherEditorHeader from './VoucherEditorHeader';
 import { getVoucherTemplate } from '@/lib/vehicleVouchers/registry';
@@ -96,6 +96,62 @@ describe('signVoucherSlot', () => {
       await signVoucherSlot({ voucherId: '42', slotKey: 'close-hirer', name: 'Tan', blob });
       expect(m.listQueued).not.toHaveBeenCalled();
       expect(m.submit.mock.calls[0][0].waitsFor).toBeUndefined();
+    });
+  });
+
+  describe('pre-open: every queued condition photo goes up before the sign', () => {
+    const photo = (id: string, createdAt: number, kind: string, over: Partial<QueuedItem> = {}): QueuedItem => ({
+      id, url: '/api/mobile/photos', method: 'POST', kind: 'mobile-photo', createdAt,
+      body: { blob, fields: { category: 'vehicle-condition', conditionId: 'c1', kind, ...(kind === 'WALKAROUND' ? { angle: 'FRONT' } : {}) } }, ...over,
+    });
+    const other = (id: string, createdAt: number): QueuedItem => ({
+      id, url: '/api/mobile/photos', method: 'POST', kind: 'mobile-photo', createdAt, body: { blob, fields: { category: 'breakdown' } },
+    });
+    const queue = () => [photo('w1', 1, 'WALKAROUND'), photo('mk', 4, 'MARK'), photo('it', 6, 'OTHER', { failed: true }), other('bd', 9)];
+    const live = () => {
+      m.upload.mockResolvedValue({ urls: ['/uploads/x.png'], queued: 0, rejected: [] });
+      m.submit.mockResolvedValue({ status: 'queued' });
+    };
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('picks the newest condition photo of any kind (not set aside, not another category)', () => {
+      expect(newestQueuedConditionPhoto(queue())).toBe('mk');
+      expect(newestQueuedConditionPhoto([other('bd', 1)])).toBeNull();
+    });
+
+    it('a pre-open sign waits for the newest mark / item photo, not only walk-around shots', async () => {
+      vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+      live();
+      m.listQueued.mockResolvedValueOnce(queue());
+      const r = await signVoucherSlot({ voucherId: '42', slotKey: 'preopen-staff', name: 'Tan', blob, voucherType: 'pre-open-check' });
+      expect(r.status).toBe('queued');
+      expect(m.submit.mock.calls[0][0]).toMatchObject({ forceQueue: true, waitsFor: 'mk' });
+    });
+
+    it('other templates keep the walk-around-only predecessor (pre-open flag on)', async () => {
+      vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', 'true');
+      live();
+      m.listQueued.mockResolvedValueOnce(queue());
+      await signVoucherSlot({ voucherId: '42', slotKey: 'close-hirer', name: 'Tan', blob, voucherType: 'ccr-st-rental-passenger' });
+      expect(m.submit.mock.calls[0][0]).toMatchObject({ forceQueue: true, waitsFor: 'w1' });
+    });
+
+    it('damage billing on, pre-open off: a pre-open voucher keeps the walk-around-only predecessor', async () => {
+      vi.stubEnv('NEXT_PUBLIC_DAMAGE_BILLING_ENABLED', 'true');
+      m.listQueued.mockResolvedValueOnce(queue());
+      expect(await conditionPhotoPredecessor('pre-open-check')).toBe('w1');
+    });
+
+    it('all flags off: the queue is never read, even for a pre-open voucher', async () => {
+      live();
+      m.submit.mockResolvedValue({ status: 'sent', data: { id: 42 } });
+      await signVoucherSlot({ voucherId: '42', slotKey: 'preopen-staff', name: 'Tan', blob, voucherType: 'pre-open-check' });
+      expect(m.listQueued).not.toHaveBeenCalled();
+      expect(m.submit.mock.calls[0][0].waitsFor).toBeUndefined();
+    });
+
+    it('walkaroundPredecessor stays as an alias', () => {
+      expect(walkaroundPredecessor).toBe(conditionPhotoPredecessor);
     });
   });
 

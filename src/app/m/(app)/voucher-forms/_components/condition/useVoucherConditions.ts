@@ -7,8 +7,8 @@
 // blocks still open for manual entry.
 import { useQuery } from '@tanstack/react-query';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
-import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
 import { listQueued } from '@/lib/offline/queue';
+import { walkaroundSetEnabledInBrowserBundle } from '@/lib/preopen/walkaroundFlag';
 import { loadConditionDraft } from '@/lib/offline/vehicleCondition';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
@@ -46,13 +46,13 @@ export interface VoucherConditions {
   drafts: ReadonlyMap<string, LocalDraft>;
   /** "Confirm readings" kept on the phone, per section. */
   confirms: ReadonlyMap<string, StoredConfirm>;
-  /** Damage billing: walk-around shots still in the offline queue, per condition id. */
+  /** Walk-around set (damage billing or pre-open): shots still in the offline queue, per condition id. */
   walkaroundQueued?: ReadonlyMap<string, readonly QueuedWalkaroundShot[]>;
 }
 
-/** Walk-around uploads still on the phone (damage billing only). Never fatal: an unreadable queue = none. */
+/** Walk-around uploads still on the phone (walk-around set on only). Never fatal: an unreadable queue = none. */
 async function loadQueuedWalkaround(): Promise<QueuedWalkaroundShot[]> {
-  if (!damageBillingEnabledInBrowserBundle()) return [];
+  if (!walkaroundSetEnabledInBrowserBundle()) return [];
   try {
     return queuedWalkaroundShots(await listQueued());
   } catch (err) {

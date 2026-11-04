@@ -20,11 +20,18 @@
  * replay sends the rest before it); a queued PNG already sits behind them.
  * If the server still lacks angles when the sign replays it answers 409
  * WALKAROUND_INCOMPLETE and the sign is set aside for /m/sync.
+ *
+ * Pre-open (bodywork CHECKLIST): signing locks the condition and the server
+ * refuses any photo linked after that (SECTION_LOCKED), so the sign waits for
+ * the newest queued vehicle-condition photo of ANY kind (walk-around, mark,
+ * action item), not only walk-around shots. Other templates are unchanged.
  */
 import { genId, getMobileToken } from '@/lib/mobile/client';
 import { ownerScopedKey } from '@/lib/mobile/sessionOwner';
 import { uploadOrQueuePhotosDetailed } from '@/lib/mobile/photoUpload';
-import { damageBillingEnabledInBrowserBundle } from '@/lib/damageBilling/flag';
+import { preopenQcEnabledInBrowserBundle } from '@/lib/preopen/flag';
+import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
+import { walkaroundSetEnabledInBrowserBundle } from '@/lib/preopen/walkaroundFlag';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { listQueued, type QueuedItem } from '@/lib/offline/queue';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
@@ -56,24 +63,40 @@ async function placeSignaturePng(blob: Blob, token: string, clientPhotoId: strin
   }
 }
 
-/** Queue id of the newest walk-around shot still waiting to upload, or null. Pure. */
-export function newestQueuedWalkaround(items: readonly QueuedItem[]): string | null {
+/** Queue id of the newest vehicle-condition photo still waiting to upload (`kind` given → only that kind), or null. Pure. */
+function newestConditionPhoto(items: readonly QueuedItem[], kind?: string): string | null {
   const shots = items.filter((i) => {
     const fields = (i.body as { fields?: Record<string, unknown> } | null)?.fields;
-    return !i.failed && fields?.category === 'vehicle-condition' && fields.kind === 'WALKAROUND';
+    return !i.failed && fields?.category === 'vehicle-condition' && (kind === undefined || fields.kind === kind);
   });
   return shots.toSorted((a, b) => a.createdAt - b.createdAt).at(-1)?.id ?? null;
 }
 
-async function walkaroundPredecessor(): Promise<string | null> {
-  if (!damageBillingEnabledInBrowserBundle()) return null;
+/** Queue id of the newest walk-around shot still waiting to upload, or null. Pure. */
+export const newestQueuedWalkaround = (items: readonly QueuedItem[]): string | null => newestConditionPhoto(items, 'WALKAROUND');
+
+/** Queue id of the newest vehicle-condition photo of any kind still waiting to upload, or null. Pure. */
+export const newestQueuedConditionPhoto = (items: readonly QueuedItem[]): string | null => newestConditionPhoto(items);
+
+/**
+ * The queued photo a sign must wait for: the newest condition photo of any
+ * kind on a pre-open voucher, else the newest walk-around shot. Null when the
+ * walk-around set is off (the queue is not read).
+ */
+export async function conditionPhotoPredecessor(voucherType?: string): Promise<string | null> {
+  if (!walkaroundSetEnabledInBrowserBundle()) return null;
+  const anyKind = voucherType === PREOPEN_VOUCHER_TYPE && preopenQcEnabledInBrowserBundle();
   try {
-    return newestQueuedWalkaround(await listQueued());
+    const items = await listQueued();
+    return anyKind ? newestQueuedConditionPhoto(items) : newestQueuedWalkaround(items);
   } catch (err) {
-    console.error('[voucher sign] could not read the queue for walk-around shots', err);
+    console.error('[voucher sign] could not read the queue for condition photos', err);
     return null;
   }
 }
+
+/** @deprecated Old name, kept as an alias of {@link conditionPhotoPredecessor}. */
+export const walkaroundPredecessor = conditionPhotoPredecessor;
 
 export const WALKAROUND_INCOMPLETE_SIGN_MESSAGE = 'Walk-around photos are missing for this leg — take all eight, then sign.';
 
@@ -82,15 +105,17 @@ export interface SignSlotInput {
   slotKey: string;
   name: string;
   blob: Blob;
+  /** The voucher's template id — a pre-open sign waits for every queued condition photo. */
+  voucherType?: string;
 }
 
-export async function signVoucherSlot({ voucherId, slotKey, name, blob }: SignSlotInput): Promise<SignResult> {
+export async function signVoucherSlot({ voucherId, slotKey, name, blob, voucherType }: SignSlotInput): Promise<SignResult> {
   const token = getMobileToken();
   if (!token) throw new Error('Your session expired — sign in again.');
   const clientSignatureId = genId();
   const signatureClientPhotoId = genId();
   const png = await placeSignaturePng(blob, token, signatureClientPhotoId);
-  const waitsFor = png.url ? await walkaroundPredecessor() : signatureClientPhotoId;
+  const waitsFor = png.url ? await conditionPhotoPredecessor(voucherType) : signatureClientPhotoId;
 
   const queueId = ownerScopedKey(`voucher-sign:${clientSignatureId}`);
   const send = (queueOnly: boolean) =>
@@ -102,7 +127,7 @@ export async function signVoucherSlot({ voucherId, slotKey, name, blob }: SignSl
       kind: VOUCHER_SIGN_KIND,
       conflictOn409: true,
       ...(queueOnly ? { forceQueue: true } : {}),
-      // The PNG's queue item id IS its clientPhotoId (photoUpload.ts); else a queued walk-around shot.
+      // The PNG's queue item id IS its clientPhotoId (photoUpload.ts); else a queued condition photo.
       ...(waitsFor ? { waitsFor } : {}),
     });
 
