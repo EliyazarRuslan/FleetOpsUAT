@@ -30,6 +30,13 @@ describe('pre-open vocabulary', () => {
     for (const value of values) expect(value.length).toBeLessThanOrEqual(width);
   });
 
+  // Owner decision Q4: a new check supersedes older ones with a SUPERSEDED
+  // event. The kind is frozen into CK_fc_preopen_events_kind, so it must exist
+  // before the DDL is first applied.
+  it('event kinds include SUPERSEDED (owner decision Q4)', () => {
+    expect(PREOPEN_EVENT_KINDS).toContain('SUPERSEDED');
+  });
+
   it('enforcement modes are unique', () => {
     expect(new Set(ENFORCEMENT_MODES).size).toBe(ENFORCEMENT_MODES.length);
   });

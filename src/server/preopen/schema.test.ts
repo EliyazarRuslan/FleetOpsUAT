@@ -47,6 +47,10 @@ describe('PREOPEN_QC_DDL', () => {
     for (const v of values) expect(check).toContain(`'${v}'`);
   });
 
+  it('the event kind CHECK accepts SUPERSEDED (owner decision Q4)', () => {
+    expect(checkOf('CK_fc_preopen_events_kind')).toContain("'SUPERSEDED'");
+  });
+
   it('one check per voucher, unique ref, optimistic concurrency', () => {
     const c = find('CREATE TABLE fc_preopen_checks');
     expect(c).toContain('CONSTRAINT UX_fc_preopen_checks_voucher UNIQUE (voucher_id)');

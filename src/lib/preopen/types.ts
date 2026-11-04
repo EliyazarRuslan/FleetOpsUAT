@@ -27,6 +27,8 @@ export type ConsumedKind = (typeof CONSUMED_KINDS)[number];
 export const PREOPEN_EVENT_KINDS = [
   'CREATED', 'ACTION_ADDED', 'ACTION_STATUS', 'ACTION_VERIFIED', 'ACTION_REOPENED', 'STATUS', 'WORKSHOP',
   'VEHICLE_STATUS', 'QC_PASS', 'QC_FAIL', 'WARN', 'OVERRIDE', 'CONSUMED', 'CONSUME_FAILED', 'LAPSED',
+  // Owner decision Q4: an older check lapsed because a newer one was created.
+  'SUPERSEDED',
 ] as const;
 export type PreopenEventKind = (typeof PREOPEN_EVENT_KINDS)[number];
 
