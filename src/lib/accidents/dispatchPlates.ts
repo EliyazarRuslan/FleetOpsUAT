@@ -16,13 +16,24 @@ import { LEGACY_RENTAL_SLOT, OPEN_RENTAL_SLOT } from '@/lib/rentalState';
 
 const plateText = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
+/**
+ * Whether the job's own `vehicleNumber` goes OUT to the customer as a rental:
+ * OPEN_RENTAL, or the merged RETURNS lane while it has no replacement. Shared
+ * with the pre-open delivery guard (src/lib/preopen/deliveryPlate.ts).
+ */
+export function opensRentalLane(
+  timeSlot: string | null | undefined,
+  fields: { replacementVehicle?: unknown },
+): boolean {
+  const lane = (timeSlot ?? '').trim().toUpperCase();
+  return lane === OPEN_RENTAL_SLOT || (lane === LEGACY_RENTAL_SLOT && !plateText(fields.replacementVehicle));
+}
+
 export function dispatchedJobPlates(
   timeSlot: string | null | undefined,
   fields: { vehicleNumber?: unknown; replacementVehicle?: unknown },
 ): string[] {
   const replacement = plateText(fields.replacementVehicle);
-  const lane = (timeSlot ?? '').trim().toUpperCase();
-  const opensRental = lane === OPEN_RENTAL_SLOT || (lane === LEGACY_RENTAL_SLOT && !replacement);
-  const own = opensRental ? plateText(fields.vehicleNumber) : '';
+  const own = opensRentalLane(timeSlot, fields) ? plateText(fields.vehicleNumber) : '';
   return [replacement, own].filter(Boolean);
 }
