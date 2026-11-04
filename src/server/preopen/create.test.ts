@@ -64,6 +64,7 @@ const INSERT_CHECK = /INSERT INTO fc_preopen_checks/;
 const INSERT_ACTION = /INSERT INTO fc_preopen_actions/;
 const INSERT_EVENT = /INSERT INTO fc_preopen_events/;
 const SUPERSEDE = /UPDATE c SET status = 'LAPSED'/;
+const NEWER = /SELECT TOP 1 c\.id, c\.ref FROM fc_preopen_checks/;
 
 const sqlIndex = (re: RegExp): number => db.calls.findIndex((c) => re.test(c.sql));
 const wrote = (): boolean => db.calls.some((c) => /INSERT|UPDATE|MERGE/.test(c.sql));
@@ -141,6 +142,7 @@ describe('ensurePreopenCheck — happy path', () => {
       id: out.checkId, ref: 'POC-2026-00007', voucher_id: 42, condition_id: 'cond-1', vehicle_number: 'SBZ1234A',
       status: 'SUBMITTED', submitted_by: 'mu-7', submitted_by_name: 'Field Ong', submitted_at: new Date(SIGNED_AT),
     });
+    expect(check.sql).toMatch(/CASE WHEN @status = 'LAPSED' THEN GETDATE\(\) END/);
 
     const actions = callsMatching(INSERT_ACTION);
     expect(actions.every((c) => c.tx && c.inputs.check_id === out.checkId && c.inputs.source === 'DERIVED')).toBe(true);
@@ -159,7 +161,7 @@ describe('ensurePreopenCheck — happy path', () => {
 
   it('honours the lock order: counter → check rows → action rows → events', async () => {
     await ensurePreopenCheck(42);
-    const order = [MERGE, INSERT_CHECK, SUPERSEDE, INSERT_ACTION, INSERT_EVENT].map(sqlIndex);
+    const order = [MERGE, NEWER, INSERT_CHECK, SUPERSEDE, INSERT_ACTION, INSERT_EVENT].map(sqlIndex);
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const lastAction = db.calls.map((c) => c.sql).findLastIndex((s) => INSERT_ACTION.test(s));
@@ -233,6 +235,62 @@ describe('ensurePreopenCheck — superseding (owner decision Q4)', () => {
   it('nothing older: no SUPERSEDED event', async () => {
     await ensurePreopenCheck(42);
     expect(callsMatching(INSERT_EVENT).map((c) => c.inputs.kind)).toEqual(['CREATED']);
+  });
+
+  it('probes for a check of the plate signed later, locked, inside the transaction (any status)', async () => {
+    await ensurePreopenCheck(42);
+    const [probe] = callsMatching(NEWER);
+    expect(probe.tx).toBe(true);
+    expect(probe.inputs).toEqual({ plate: 'SBZ1234A', submitted_at: new Date(SIGNED_AT) });
+    expect(probe.sql).toMatch(/WITH \(UPDLOCK, HOLDLOCK\)/);
+    expect(probe.sql).toMatch(/c\.vehicle_number = @plate AND c\.submitted_at > @submitted_at/);
+    expect(probe.sql).not.toMatch(/c\.status/);
+    expect(probe.sql).toMatch(/ORDER BY c\.submitted_at DESC/);
+  });
+
+  it('out of order: a check signed BEFORE an existing live check is created LAPSED, superseded by the newer ref', async () => {
+    // Voucher B (signed later) already has its check; voucher A's create arrives after it.
+    onSql(NEWER, [{ id: 'chk-b', ref: 'POC-2026-00006' }]);
+    const out = await ensurePreopenCheck(42);
+    expect(out).toEqual({ created: true, checkId: expect.any(String), ref: 'POC-2026-00007' });
+    if (!out.created) throw new Error('expected created');
+
+    const [check] = callsMatching(INSERT_CHECK);
+    expect(check.inputs.status).toBe('LAPSED');
+    expect(check.inputs.id).toBe(out.checkId);
+    expect(callsMatching(INSERT_ACTION)).toHaveLength(3);
+
+    const events = callsMatching(INSERT_EVENT).map((c) => c.inputs);
+    expect(events).toEqual([
+      expect.objectContaining({ check_id: out.checkId, kind: 'CREATED', to_value: 'POC-2026-00007' }),
+      expect.objectContaining({
+        check_id: out.checkId, vehicle_number: 'SBZ1234A', kind: 'SUPERSEDED', from_value: 'SUBMITTED', to_value: 'LAPSED',
+        note: 'Superseded by POC-2026-00006', actor_mobile_user_id: 'mu-7',
+      }),
+    ]);
+    // The newer check is never touched: only rows signed at or before this one are lapsed.
+    expect(events.some((e) => e.check_id === 'chk-b')).toBe(false);
+    expect(callsMatching(SUPERSEDE)[0].sql).toMatch(/c\.submitted_at <= @submitted_at/);
+    expect(db.commits).toBe(1);
+  });
+
+  it('out of order with no derived action: the SUPERSEDED event starts from READY_FOR_QC', async () => {
+    m.getVoucher.mockResolvedValue({ form: voucher({ formData: {} }), createdByMobileUser: 'mu-7' });
+    m.getConditions.mockResolvedValue([condition({ marks: [] })]);
+    onSql(NEWER, [{ id: 'chk-b', ref: 'POC-2026-00006' }]);
+    await ensurePreopenCheck(42);
+    expect(callsMatching(INSERT_CHECK)[0].inputs.status).toBe('LAPSED');
+    const superseded = callsMatching(INSERT_EVENT).filter((c) => c.inputs.kind === 'SUPERSEDED');
+    expect(superseded.map((c) => c.inputs.from_value)).toEqual(['READY_FOR_QC']);
+  });
+
+  it('out of order still lapses checks signed before it', async () => {
+    onSql(NEWER, [{ id: 'chk-b', ref: 'POC-2026-00006' }]);
+    onSql(SUPERSEDE, [{ id: 'old-1', from_status: 'IN_PREP' }]);
+    const out = await ensurePreopenCheck(42);
+    if (!out.created) throw new Error('expected created');
+    const superseded = callsMatching(INSERT_EVENT).filter((c) => c.inputs.kind === 'SUPERSEDED').map((c) => c.inputs.check_id);
+    expect(superseded).toEqual([out.checkId, 'old-1']);
   });
 });
 

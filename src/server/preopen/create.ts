@@ -12,8 +12,13 @@
 // QC_FAILED, and QC_PASSED not yet consumed) is LAPSED with a SUPERSEDED event
 // naming the new ref. Their actions are left as they are (the check is
 // terminal). A replay never reaches this step, so it never supersedes again.
+// "Older" is signing order (submitted_at = the voucher's signed_at), not create
+// order: a check created late (a slow or failed-then-replayed generate) for a
+// voucher signed BEFORE one of the plate's existing checks is inserted already
+// LAPSED, with a SUPERSEDED event naming the newest such check, so the plate
+// never ends up with two live checks.
 //
-// Lock order: counter → check rows (new insert, then the superseded ones) →
+// Lock order: counter → check rows (newer probe, new insert, then the superseded ones) →
 // action rows → event inserts. No voucher or condition row is read inside the
 // transaction; both are read beforehand, without locks.
 import { randomUUID } from 'node:crypto';
@@ -58,6 +63,12 @@ interface CreateInputs {
 interface SupersededRow {
   id: string;
   from_status: CheckStatus;
+}
+
+/** A check of the plate signed after the one being created: the new check is born superseded by it. */
+interface NewerCheck {
+  id: string;
+  ref: string;
 }
 
 const NOT_APPLICABLE: EnsurePreopenResult = { created: false, reason: 'NOT_APPLICABLE' };
@@ -111,20 +122,33 @@ async function loadInputs({ form, createdByMobileUser }: Voucher): Promise<Creat
   };
 }
 
-async function insertCheck(exec: Exec, checkId: string, ref: string, input: CreateInputs): Promise<void> {
+/** The plate's newest check signed after `submittedAt` (any status), locked; null when this check is the newest. */
+async function findNewer(exec: Exec, input: CreateInputs): Promise<NewerCheck | null> {
+  const r = await exec()
+    .input('plate', sql.NVarChar(50), input.plate)
+    .input('submitted_at', sql.DateTime2, input.submittedAt)
+    .query<NewerCheck>(`
+      SELECT TOP 1 c.id, c.ref FROM fc_preopen_checks c WITH (UPDLOCK, HOLDLOCK)
+      WHERE c.vehicle_number = @plate AND c.submitted_at > @submitted_at
+      ORDER BY c.submitted_at DESC, c.created_at DESC`);
+  return r.recordset[0] ?? null;
+}
+
+async function insertCheck(exec: Exec, checkId: string, ref: string, status: CheckStatus, input: CreateInputs): Promise<void> {
   await exec()
     .input('id', sql.NVarChar(100), checkId)
     .input('ref', sql.NVarChar(20), ref)
     .input('voucher_id', sql.Int, input.voucherId)
     .input('condition_id', sql.NVarChar(100), input.conditionId)
     .input('vehicle_number', sql.NVarChar(50), input.plate)
-    .input('status', sql.VarChar(16), initialStatus(input.actions.length))
+    .input('status', sql.VarChar(16), status)
     .input('submitted_by', sql.NVarChar(100), input.submittedBy)
     .input('submitted_by_name', sql.NVarChar(200), input.submittedByName?.slice(0, 200) ?? null)
     .input('submitted_at', sql.DateTime2, input.submittedAt)
     .query(`
-      INSERT INTO fc_preopen_checks (id, ref, voucher_id, condition_id, vehicle_number, status, submitted_by, submitted_by_name, submitted_at)
-      VALUES (@id, @ref, @voucher_id, @condition_id, @vehicle_number, @status, @submitted_by, @submitted_by_name, @submitted_at)`);
+      INSERT INTO fc_preopen_checks (id, ref, voucher_id, condition_id, vehicle_number, status, submitted_by, submitted_by_name, submitted_at, lapsed_at)
+      VALUES (@id, @ref, @voucher_id, @condition_id, @vehicle_number, @status, @submitted_by, @submitted_by_name, @submitted_at,
+              CASE WHEN @status = 'LAPSED' THEN GETDATE() END)`);
 }
 
 async function insertAction(exec: Exec, checkId: string, action: DerivedAction): Promise<void> {
@@ -163,8 +187,21 @@ async function supersedeOlder(exec: Exec, checkId: string, input: CreateInputs):
   return r.recordset ?? [];
 }
 
-async function recordEvents(exec: Exec, checkId: string, ref: string, superseded: readonly SupersededRow[], input: CreateInputs): Promise<void> {
+interface Created {
+  checkId: string;
+  ref: string;
+  /** Set when the new check was born superseded by a check signed after it. */
+  newer: NewerCheck | null;
+}
+
+async function recordEvents(exec: Exec, created: Created, superseded: readonly SupersededRow[], input: CreateInputs): Promise<void> {
+  const { checkId, ref, newer } = created;
   await recordPreopenEvent(exec, { checkId, plate: input.plate, kind: 'CREATED', to: ref }, input.actor);
+  if (newer) {
+    await recordPreopenEvent(exec, {
+      checkId, plate: input.plate, kind: 'SUPERSEDED', from: initialStatus(input.actions.length), to: 'LAPSED', note: `Superseded by ${newer.ref}`,
+    }, input.actor);
+  }
   await superseded.reduce<Promise<void>>(
     (prev, old) => prev.then(() => recordPreopenEvent(exec, {
       checkId: old.id, plate: input.plate, kind: 'SUPERSEDED', from: old.from_status, to: 'LAPSED', note: `Superseded by ${ref}`,
@@ -176,10 +213,11 @@ async function recordEvents(exec: Exec, checkId: string, ref: string, superseded
 async function createCheck(exec: Exec, input: CreateInputs): Promise<EnsurePreopenResult> {
   const ref = await allocatePreopenRef(exec);
   const checkId = randomUUID();
-  await insertCheck(exec, checkId, ref, input);
+  const newer = await findNewer(exec, input);
+  await insertCheck(exec, checkId, ref, newer ? 'LAPSED' : initialStatus(input.actions.length), input);
   const superseded = await supersedeOlder(exec, checkId, input);
   await insertActions(exec, checkId, input.actions);
-  await recordEvents(exec, checkId, ref, superseded, input);
+  await recordEvents(exec, { checkId, ref, newer }, superseded, input);
   return { created: true, checkId, ref };
 }
 
