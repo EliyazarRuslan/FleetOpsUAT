@@ -49,7 +49,7 @@ export default function OpenRentalsPage() {
   const { canDo, canEdit } = useModulePermissions('open-rentals');
   const [activeTab, setActiveTab] = useState<OpenRentalTab>('unassigned');
   const [assignTarget, setAssignTarget] = useState<{ jobId: string; title: string } | null>(null);
-  const [checkOutTarget, setCheckOutTarget] = useState<{ vehicleNumber: string; title: string } | null>(null);
+  const [checkOutTarget, setCheckOutTarget] = useState<{ vehicleNumber: string; title: string; jobId: string } | null>(null);
 
   const { data: meData } = useQuery<MeResponse>({
     queryKey: ['auth-me'],
@@ -222,7 +222,7 @@ export default function OpenRentalsPage() {
           onAccept={(job) => acceptMutation.mutate(job.id)}
           onCheckOut={(job) => {
             const vn = job.sourceVehicle?.vehicleNumber;
-            if (vn) setCheckOutTarget({ vehicleNumber: vn, title: job.title });
+            if (vn) setCheckOutTarget({ vehicleNumber: vn, title: job.title, jobId: job.id });
           }}
           onCloseRental={(job) => {
             const vn = job.sourceVehicle?.vehicleNumber;
@@ -250,6 +250,7 @@ export default function OpenRentalsPage() {
       <CheckOutModal
         open={checkOutTarget !== null}
         vehicleNumber={checkOutTarget?.vehicleNumber ?? null}
+        preOpenJobId={checkOutTarget?.jobId ?? null}
         jobTitle={checkOutTarget?.title}
         onClose={() => setCheckOutTarget(null)}
         invalidateKeys={[['open-rentals']]}

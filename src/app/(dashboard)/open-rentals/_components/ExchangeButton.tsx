@@ -16,6 +16,12 @@ import AccidentHoldDialog from '@/components/accidents/hold/AccidentHoldDialog';
 import { useAccidentHold } from '@/components/accidents/hold/useAccidentHold';
 import { useHoldOverride } from '@/components/accidents/hold/useHoldOverride';
 import { holdOverrideFields, throwIfHoldConflict } from '@/lib/accidents/holdClient';
+import PreOpenAlert from '@/components/preopen/PreOpenAlert';
+import PreOpenDialog from '@/components/preopen/PreOpenDialog';
+import { usePreOpenOverride } from '@/components/preopen/usePreOpenOverride';
+import { usePreOpenStatus } from '@/components/preopen/usePreOpenStatus';
+import { preopenHeadline, type PreopenState } from '@/lib/preopen/guard';
+import { preOpenOverrideFields, throwIfPreOpenRequired } from '@/lib/preopen/holdClient';
 
 /**
  * ExchangeButton — Module D self-contained widget for the Open Rentals page.
@@ -43,6 +49,14 @@ interface ExchangeResponse {
   success: boolean;
   data?: { exchangeRef: string; voucherRef?: string };
   error?: string;
+  /** Pre-open warn mode: the incoming vehicle went out without a QC sign-off. */
+  preOpenWarning?: PreopenState;
+}
+
+/** Override reasons gathered from the accident-hold and pre-open dialogs. */
+interface OverrideReasons {
+  accidentReason?: string;
+  preOpenReason?: string;
 }
 
 const FUEL_OPTIONS = [
@@ -121,20 +135,27 @@ function exchangeBody(f: ExchangeForm) {
   };
 }
 
-async function postExchange(f: ExchangeForm, overrideReason?: string): Promise<NonNullable<ExchangeResponse['data']>> {
+type ExchangeResult = NonNullable<ExchangeResponse['data']> & Pick<ExchangeResponse, 'preOpenWarning'>;
+
+async function postExchange(f: ExchangeForm, reasons: OverrideReasons): Promise<ExchangeResult> {
   const res = await fetch('/api/rentals/exchange', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...exchangeBody(f), ...holdOverrideFields(overrideReason) }),
+    body: JSON.stringify({
+      ...exchangeBody(f),
+      ...holdOverrideFields(reasons.accidentReason),
+      ...preOpenOverrideFields(reasons.preOpenReason),
+    }),
   });
   if (!res.ok) {
     const j = await res.json().catch(() => ({}));
     throwIfHoldConflict(res, j);
+    throwIfPreOpenRequired(res, j);
     throw new Error((j as { error?: string }).error || 'Could not record exchange');
   }
   const json: ExchangeResponse = await res.json().catch(() => ({ success: false }));
   if (!json.success || !json.data) throw new Error(json.error || 'Could not record exchange');
-  return json.data;
+  return { ...json.data, preOpenWarning: json.preOpenWarning };
 }
 
 function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: () => void }) {
@@ -152,19 +173,23 @@ function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: 
   // Booking guard: the incoming vehicle is the one handed to the customer.
   const accidentHold = useAccidentHold(form.incoming);
   const holdFlow = useHoldOverride();
+  const preOpen = usePreOpenStatus(form.incoming);
+  const preOpenFlow = usePreOpenOverride();
 
-  async function handleSubmit(overrideReason?: string) {
+  async function handleSubmit(reasons: OverrideReasons = {}) {
     if (!canSubmit) return;
     setSubmitting(true);
     setError('');
     try {
-      const { exchangeRef, voucherRef } = await postExchange(form, overrideReason);
+      const { exchangeRef, voucherRef, preOpenWarning } = await postExchange(form, reasons);
       toast.success(voucherRef ? `Exchange ${exchangeRef} recorded · Voucher ${voucherRef}` : `Exchange ${exchangeRef} recorded`);
+      if (preOpenWarning) toast.warning(`${preopenHeadline(preOpenWarning)}. Handed over without QC sign-off.`);
       queryClient.invalidateQueries({ queryKey: ['open-rentals'] });
       queryClient.invalidateQueries({ queryKey: ['rental-events'] });
       onClose();
     } catch (err) {
-      if (holdFlow.catchHold(err, (reason) => void handleSubmit(reason))) return;
+      if (holdFlow.catchHold(err, (reason) => void handleSubmit({ ...reasons, accidentReason: reason }))) return;
+      if (preOpenFlow.catchPreOpen(err, (reason) => void handleSubmit({ ...reasons, preOpenReason: reason }))) return;
       const msg = err instanceof Error ? err.message : 'Failed to record exchange';
       setError(msg);
       toast.error(msg);
@@ -193,6 +218,7 @@ function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: 
     >
       <ExchangeFields form={form} set={set} disabled={submitting} showMismatch={bothPlates && !differ} />
       <AccidentHoldAlert hold={accidentHold} className="mt-4" />
+      <PreOpenAlert state={preOpen} className="mt-4" />
       {error && (
         <p role="alert" className="mt-4 rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
           {error}
@@ -200,6 +226,7 @@ function ExchangeDialog({ initial, onClose }: { initial: ExchangeForm; onClose: 
       )}
     </Modal>
     <AccidentHoldDialog state={holdFlow.dialog} loading={submitting} />
+    <PreOpenDialog state={preOpenFlow.dialog} loading={submitting} />
     </>
   );
 }
