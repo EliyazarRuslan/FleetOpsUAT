@@ -185,6 +185,21 @@ export async function guardMobilePreOpen(plate: string | null, opts: PreOpenGuar
   return { ok: false, response: blockedResponse(e.state, false, fieldMessage(e.state.plate)) };
 }
 
+/** The status hint: the plate's state, plus the enforcement mode once it is not clear. */
+export type PreOpenStatus = PreopenState & { mode: EnforcementMode | null };
+
+/**
+ * UI hint for GET /api/pre-open/status: same evaluation as the guard, no job key.
+ * null = nothing applies (flag off, schema absent, no plate). The enforcement
+ * setting is read only when the state is not clear (mode null otherwise).
+ */
+export async function preOpenStatus(plate: string): Promise<PreOpenStatus | null> {
+  const e = await evaluate(plate, {});
+  if (!e) return null;
+  const mode = isPreopenClear(e.state.kind) ? null : await getEnumSetting('preopen.enforcement');
+  return { ...e.state, mode };
+}
+
 /** Extra response fields: `preOpenWarning` only when the guard warned. */
 export function preOpenResponseExtra(guard: PreOpenGuard): { preOpenWarning?: PreopenState } {
   return guard.ok && guard.mode === 'warn' && guard.state ? { preOpenWarning: guard.state } : {};

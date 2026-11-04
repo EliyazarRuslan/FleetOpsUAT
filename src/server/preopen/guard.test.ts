@@ -42,7 +42,8 @@ vi.mock('@/lib/auth', () => ({ AuthError: class AuthError extends Error { constr
 
 import { AuthError } from '@/lib/auth';
 import {
-  PREOPEN_CLEAR, guardMobilePreOpen, guardPreOpen, preOpenResponseExtra, recordPreOpenOverride, recordPreOpenWarning,
+  PREOPEN_CLEAR, guardMobilePreOpen, guardPreOpen, preOpenResponseExtra, preOpenStatus, recordPreOpenOverride,
+  recordPreOpenWarning,
 } from './guard';
 
 const USER = { userId: 7, email: 'mgr@x', role: 'manager', roles: ['manager'], branchId: null } as never;
@@ -404,5 +405,43 @@ describe('recordPreOpenWarning', () => {
     await expect(recordPreOpenWarning(g, { userId: 7 }, { where: 'x' })).resolves.toBeUndefined();
     expect(spy).toHaveBeenCalledWith(expect.stringContaining('[preopen]'), expect.any(Error));
     spy.mockRestore();
+  });
+});
+
+describe('preOpenStatus (UI hint)', () => {
+  it('flag off: null with no reads', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    expect(await preOpenStatus('SBA1234A')).toBeNull();
+    expect(m.getReadPool).not.toHaveBeenCalled();
+    expect(m.getEnumSetting).not.toHaveBeenCalled();
+  });
+
+  it('schema missing: null with no state query', async () => {
+    m.hasSchema.mockResolvedValue(false);
+    expect(await preOpenStatus('SBA1234A')).toBeNull();
+    expect(stateQueries()).toHaveLength(0);
+  });
+
+  it('a clear state carries mode null and never reads the setting; no job key is honoured', async () => {
+    m.rows = [row()];
+    expect(await preOpenStatus('sba 1234a')).toEqual({
+      plate: 'SBA1234A', kind: 'VALID', checkId: CHECK, ref: 'POC-2026-00012', status: 'QC_PASSED', mode: null,
+    });
+    expect(m.getEnumSetting).not.toHaveBeenCalled();
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith(undefined, 'SBA1234A');
+    expect(stateQueries()[0].sql).not.toContain('@jobId');
+  });
+
+  it('a state that is not clear carries the enforcement mode', async () => {
+    m.rows = [IN_PREP];
+    m.getEnumSetting.mockResolvedValue('block');
+    expect(await preOpenStatus('SBA1234A')).toMatchObject({ kind: 'NOT_PASSED', status: 'IN_PREP', mode: 'block' });
+    expect(m.getEnumSetting).toHaveBeenCalledWith('preopen.enforcement');
+  });
+
+  it('no check for the plate: MISSING in warn mode', async () => {
+    expect(await preOpenStatus('SBA1234A')).toEqual({
+      plate: 'SBA1234A', kind: 'MISSING', checkId: null, ref: null, status: null, mode: 'warn',
+    });
   });
 });

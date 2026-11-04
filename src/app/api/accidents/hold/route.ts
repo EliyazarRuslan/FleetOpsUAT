@@ -16,20 +16,11 @@ import { parseVehiclePlate } from '@/lib/vehiclePlate';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { vehicleAccidentHold } from '@/server/accidents/bookingHold';
 import { hasAccidentManagementSchema } from '@/server/accidents/schema';
-import { canCreateInModule, canViewModule } from '@/server/fieldPermissions';
+import { mayBookVehicles } from '@/server/bookingAccess';
 import { rolesOf } from '@/types/auth';
 
 const fail = (status: number, error: string) => NextResponse.json({ success: false, error }, { status });
 const LOOKUP_RULE = { max: 120, windowMs: 60_000 };
-
-async function mayBookVehicles(roles: string[]): Promise<boolean> {
-  const checks = await Promise.all([
-    canCreateInModule(roles, 'detailing'),
-    canViewModule(roles, 'vehicle-availability'),
-    canViewModule(roles, 'open-rentals'),
-  ]);
-  return checks.some(Boolean);
-}
 
 export async function GET(request: NextRequest) {
   try {
