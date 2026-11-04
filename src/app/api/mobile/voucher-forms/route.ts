@@ -7,6 +7,7 @@ import { callerJobAccess } from '@/server/mobile/jobAssignment';
 import { preopenQcEnabled } from '@/lib/preopen/flag';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { isPreopenTemplateId } from '@/lib/vehicleVouchers/catalog';
+import { hasPreopenQcSchema } from '@/server/preopen/schema';
 
 /**
  * POST /api/mobile/voucher-forms — create a DRAFT voucher.
@@ -21,11 +22,15 @@ import { isPreopenTemplateId } from '@/lib/vehicleVouchers/catalog';
 
 /**
  * The pre-open template resolves for existing records whatever the flag says,
- * so creation is gated here: off, it answers exactly like an unknown type.
+ * so creation is gated here: off, or with the pre-open schema not yet applied
+ * (HARD RULE 4), it answers exactly like an unknown type. The schema probe
+ * runs only for the pre-open id with both flags on, so every other path stays
+ * free of extra reads.
  */
-function mayCreateVoucherType(voucherType: string): boolean {
+async function mayCreateVoucherType(voucherType: string): Promise<boolean> {
   if (!isPreopenTemplateId(voucherType)) return true;
-  return preopenQcEnabled() && conditionEnabled();
+  if (!(preopenQcEnabled() && conditionEnabled())) return false;
+  return hasPreopenQcSchema(await getReadPool());
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -44,7 +49,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    if (!findTemplate(parsed.data.voucherType) || !mayCreateVoucherType(parsed.data.voucherType)) {
+    if (!findTemplate(parsed.data.voucherType) || !(await mayCreateVoucherType(parsed.data.voucherType))) {
       return NextResponse.json(
         { success: false, error: `Unknown voucher type: ${parsed.data.voucherType}` },
         { status: 400 },

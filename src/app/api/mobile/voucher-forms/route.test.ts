@@ -23,6 +23,11 @@ vi.mock('@/lib/mobile-auth', () => ({
 const access = vi.hoisted(() => ({ callerJobAccess: vi.fn(), getReadPool: vi.fn() }));
 vi.mock('@/lib/db', () => ({ getReadPool: access.getReadPool }));
 vi.mock('@/server/mobile/jobAssignment', () => ({ callerJobAccess: access.callerJobAccess }));
+const preopenSchema = vi.hoisted(() => ({ hasPreopenQcSchema: vi.fn() }));
+vi.mock('@/server/preopen/schema', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/preopen/schema')>()),
+  hasPreopenQcSchema: preopenSchema.hasPreopenQcSchema,
+}));
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   createVoucherForm: m.createVoucherForm,
   listVoucherForms: m.listVoucherForms,
@@ -90,6 +95,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   access.getReadPool.mockResolvedValue({ read: true });
   access.callerJobAccess.mockResolvedValue('OK');
+  preopenSchema.hasPreopenQcSchema.mockResolvedValue(true);
   m.getMobileUserFromRequest.mockResolvedValue({
     id: 'mu-1', email: 'ccr@gbcr.com.sg', fullName: 'CCR Tan',
   });
@@ -191,6 +197,20 @@ describe('POST /api/mobile/voucher-forms — pre-open-check gate', () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ success: false, error: 'Unknown voucher type: pre-open-check' });
     expect(m.createVoucherForm).not.toHaveBeenCalled();
+    // HARD RULE 4: flag off means no extra DB read.
+    expect(preopenSchema.hasPreopenQcSchema).not.toHaveBeenCalled();
+    expect(access.getReadPool).not.toHaveBeenCalled();
+  });
+
+  it('both flags on but the schema is absent: the same 400; nothing created', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    preopenSchema.hasPreopenQcSchema.mockResolvedValue(false);
+    const res = await create();
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ success: false, error: 'Unknown voucher type: pre-open-check' });
+    expect(m.createVoucherForm).not.toHaveBeenCalled();
+    expect(preopenSchema.hasPreopenQcSchema).toHaveBeenCalledWith({ read: true });
   });
 
   it('pre-open on but vehicle condition off: the same 400', async () => {
@@ -216,6 +236,7 @@ describe('POST /api/mobile/voucher-forms — pre-open-check gate', () => {
     m.findTemplate.mockReturnValue(TEMPLATE);
     const res = await POST(jsonReq('http://x/api/mobile/voucher-forms', { voucherType: 'spare-key-undertaking', formData: {} }));
     expect(res.status).toBe(201);
+    expect(preopenSchema.hasPreopenQcSchema).not.toHaveBeenCalled();
   });
 });
 
