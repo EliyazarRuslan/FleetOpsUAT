@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PreOpenRequiredError, mobilePreOpenBlock, preOpenOverrideFields, throwIfPreOpenRequired,
+  PreOpenRequiredError, mobilePreOpenBlock, mobilePreOpenWarning, preOpenOverrideFields, throwIfPreOpenRequired,
 } from './holdClient';
 
 const BODY = {
@@ -62,5 +62,27 @@ describe('mobilePreOpenBlock', () => {
     expect(mobilePreOpenBlock(new Error('plain'))).toBeNull();
     expect(mobilePreOpenBlock('nope')).toBeNull();
     expect(mobilePreOpenBlock(null)).toBeNull();
+  });
+});
+
+describe('mobilePreOpenWarning', () => {
+  const warning = { plate: 'SBA1234A', kind: 'NOT_PASSED', checkId: 'c1', ref: 'POC-2026-00012', status: 'IN_PREP' };
+
+  it('turns data.preOpenWarning into the inline notice', () => {
+    expect(mobilePreOpenWarning({ eventId: 'e1', preOpenWarning: warning })).toBe(
+      'SBA1234A pre-open POC-2026-00012 is In prep — not QC-passed. Handed over without QC sign-off — the office has been told.',
+    );
+    expect(mobilePreOpenWarning({ delivered: true, preOpenWarning: { ...warning, kind: 'MISSING', ref: null, status: null } }))
+      .toBe('SBA1234A has no pre-open check. Handed over without QC sign-off — the office has been told.');
+  });
+
+  it('is null without a well-formed warning (flag off, clear, garbage)', () => {
+    expect(mobilePreOpenWarning({ eventId: 'e1' })).toBeNull();
+    expect(mobilePreOpenWarning({ preOpenWarning: null })).toBeNull();
+    expect(mobilePreOpenWarning({ preOpenWarning: { kind: 'MISSING' } })).toBeNull();
+    expect(mobilePreOpenWarning({ preOpenWarning: { ...warning, kind: 'BOGUS' } })).toBeNull();
+    expect(mobilePreOpenWarning(null)).toBeNull();
+    expect(mobilePreOpenWarning(undefined)).toBeNull();
+    expect(mobilePreOpenWarning('x')).toBeNull();
   });
 });

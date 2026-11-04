@@ -938,7 +938,10 @@ export default function DetailingFormPage() {
         plan={view.plan}
         openRental={openRentalVisit}
         busy={{ saving, submitting, scopeCompleting, starting, departing: early.departing, ...milestones.busy }}
-        feedback={{ submitError, offlineFlash, savedFlash, requiredHint: view.requiredHint }}
+        feedback={{
+          submitError, offlineFlash, savedFlash, requiredHint: view.requiredHint,
+          preOpenBlock: milestones.preOpen.block, preOpenWarning: milestones.preOpen.warning,
+        }}
         handlers={{
           onReopen: milestones.handleReopen,
           onDepart: early.depart,

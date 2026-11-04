@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import StickyActionBar, { type StickyPrimaryAction } from '@/components/mobile/kit/StickyActionBar';
 import { WORK_STATUS } from '@/lib/mobile/statusLanguage';
 import type { NextActionPlan, OtherAction, PrimaryPlan, VisitActionKind } from '../_lib/nextAction';
+import PreOpenBlockedCard, { PreOpenWarningNotice } from '@/components/mobile/PreOpenBlockedCard';
 import FailedJobControl from './FailedJobControl';
 import { CollectedChip, CompletedChip, DeliveredChip, DepartChip, ReturnChip, StartChip, SubmitChip } from './FooterActionButtons';
 
@@ -43,6 +44,10 @@ export interface ActionFeedback {
   savedFlash: boolean;
   /** Required fields still blank — shown, never blocking (Submit validates). */
   requiredHint: string | null;
+  /** Delivered refused by the pre-open guard — no override on the phone. */
+  preOpenBlock?: string | null;
+  /** Delivered went through in warn mode without a QC sign-off. */
+  preOpenWarning?: string | null;
 }
 
 interface DetailingActionBarProps {
@@ -156,6 +161,8 @@ function showRequiredHint(plan: NextActionPlan, feedback: ActionFeedback): boole
 function StatusLines({ plan, feedback }: { plan: NextActionPlan; feedback: ActionFeedback }) {
   return (
     <div className="flex flex-col gap-2">
+      <PreOpenBlockedCard message={feedback.preOpenBlock ?? null} />
+      <PreOpenWarningNotice message={feedback.preOpenWarning ?? null} />
       {feedback.submitError && (
         <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-mobile-support text-red-700">
           {feedback.submitError}
@@ -179,7 +186,7 @@ function StatusLines({ plan, feedback }: { plan: NextActionPlan; feedback: Actio
 }
 
 const hasStatus = (plan: NextActionPlan, f: ActionFeedback) =>
-  Boolean(f.submitError || f.offlineFlash || plan.notice || showRequiredHint(plan, f));
+  Boolean(f.submitError || f.preOpenBlock || f.preOpenWarning || f.offlineFlash || plan.notice || showRequiredHint(plan, f));
 
 /**
  * The visit's sticky action bar: the ONE next action (with what it changes

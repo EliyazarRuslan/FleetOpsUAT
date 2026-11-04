@@ -2,6 +2,7 @@
 
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
+import { mobilePreOpenBlock, mobilePreOpenWarning } from '@/lib/preopen/holdClient';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import type { GuardedActionOptions } from './useReplacementChecks';
@@ -51,6 +52,9 @@ export function useVisitMilestones(d: MilestoneDeps) {
   const [collecting, setCollecting] = useState(false);
   const [returning, setReturning] = useState(false);
   const [reopening, setReopening] = useState(false);
+  // Delivered vs the pre-open guard: a block (no override on the phone) or a warn-mode notice.
+  const [preOpenBlock, setPreOpenBlock] = useState<string | null>(null);
+  const [preOpenWarning, setPreOpenWarning] = useState<string | null>(null);
 
   /** Delivered: the CCR handed the vehicle over — records the milestone
    *  (photos optional; they attach when present). On the Open-Close leg the
@@ -58,13 +62,15 @@ export function useVisitMilestones(d: MilestoneDeps) {
   async function handleDelivered() {
     if (delivering || d.visit.delivered || d.scopeCompleted) return;
     d.setSubmitError('');
+    setPreOpenBlock(null);
+    setPreOpenWarning(null);
     setDelivering(true);
     try {
       const token = getMobileToken();
       const photoUrls = d.photos.length > 0 && token
         ? await uploadDetailingPhotos(d.photos, token, d.form.vehicleNumber, d.assignmentId)
         : [];
-      const res = await mobileApi.post<{ delivered: boolean; visitCompleted?: boolean }>(
+      const res = await mobileApi.post<{ delivered: boolean; visitCompleted?: boolean; preOpenWarning?: unknown }>(
         `/api/mobile/assignments/${d.assignmentId}/delivered`,
         photoUrls.length > 0 ? { photoUrls } : {},
       );
@@ -73,8 +79,11 @@ export function useVisitMilestones(d: MilestoneDeps) {
       d.setVisitDelivered(true);
       if (d.openCloseVisit) d.setVisitCollected(true);
       mirrorDelivery(res?.visitCompleted === true, photoUrls);
+      setPreOpenWarning(mobilePreOpenWarning(res));
     } catch (err) {
-      d.setSubmitError(errorText(err, 'Failed to mark the vehicle delivered. Please try again.'));
+      const blocked = mobilePreOpenBlock(err);
+      if (blocked) setPreOpenBlock(blocked);
+      else d.setSubmitError(errorText(err, 'Failed to mark the vehicle delivered. Please try again.'));
     } finally {
       setDelivering(false);
     }
@@ -197,6 +206,8 @@ export function useVisitMilestones(d: MilestoneDeps) {
 
   return {
     busy: { delivering, failing, collecting, returning, reopening },
+    /** Delivered refused by the pre-open guard (block) or let through with a warning. */
+    preOpen: { block: preOpenBlock, warning: preOpenWarning },
     handleDelivered,
     handleFailedJob,
     handleCollected,

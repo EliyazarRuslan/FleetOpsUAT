@@ -25,15 +25,27 @@ const handlers = (): ActionHandlers => ({
 });
 const feedback = { submitError: '', offlineFlash: false, savedFlash: false, requiredHint: null };
 
-function renderBar(over: Partial<NextActionInput>, extra: { reviewMode?: boolean; requiredHint?: string | null; h?: ActionHandlers } = {}) {
+interface RenderExtra {
+  reviewMode?: boolean;
+  requiredHint?: string | null;
+  h?: ActionHandlers;
+  preOpenBlock?: string | null;
+  preOpenWarning?: string | null;
+}
+
+function renderBar(over: Partial<NextActionInput>, extra: RenderExtra = {}) {
   const h = extra.h ?? handlers();
+  const preOpen = {
+    ...(extra.preOpenBlock !== undefined ? { preOpenBlock: extra.preOpenBlock } : {}),
+    ...(extra.preOpenWarning !== undefined ? { preOpenWarning: extra.preOpenWarning } : {}),
+  };
   render(
     <VisitActionArea
       reviewMode={extra.reviewMode ?? false}
       plan={deriveNextAction({ ...input, ...over })}
       busy={idle}
       handlers={h}
-      feedback={{ ...feedback, requiredHint: extra.requiredHint ?? null }}
+      feedback={{ ...feedback, requiredHint: extra.requiredHint ?? null, ...preOpen }}
       openRental={over.openRental ?? false}
     />,
   );
@@ -101,5 +113,29 @@ describe('VisitActionArea', () => {
     expect(h.onDepart).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Start Job' }));
     expect(h.onStart).toHaveBeenCalledOnce();
+  });
+
+  it('a pre-open block on Delivered shows the blocked card (no override on the phone)', () => {
+    renderBar({ openRental: true, showDelivered: true }, {
+      preOpenBlock: 'SBA1234A pre-open POC-2026-00012 is In prep — not QC-passed. Ask the office.',
+    });
+    const card = screen.getByRole('alert');
+    expect(card).toHaveTextContent('Pre-open QC not signed off');
+    expect(card).toHaveTextContent('POC-2026-00012');
+    expect(card).toHaveTextContent('Do not hand this vehicle out. Call the office before you continue.');
+  });
+
+  it('a warn-mode Delivered shows the inline notice', () => {
+    renderBar({ openRental: true, showDelivered: true, delivered: true }, {
+      preOpenWarning: 'SBA1234A has no pre-open check. Handed over without QC sign-off — the office has been told.',
+    });
+    expect(screen.getByText(/SBA1234A has no pre-open check/)).toBeInTheDocument();
+    expect(screen.queryByText('Pre-open QC not signed off')).toBeNull();
+  });
+
+  it('without pre-open feedback nothing pre-open renders', () => {
+    renderBar({ openRental: true }, { preOpenBlock: null, preOpenWarning: null });
+    expect(screen.queryByText('Pre-open QC not signed off')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

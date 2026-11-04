@@ -12,7 +12,9 @@ import StickyActionBar from '@/components/mobile/kit/StickyActionBar';
 import Textarea from '@/components/ui/textarea';
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import AccidentHoldBlockedCard from '@/components/mobile/AccidentHoldBlockedCard';
+import PreOpenBlockedCard, { PreOpenWarningNotice } from '@/components/mobile/PreOpenBlockedCard';
 import { mobileHoldBlock } from '@/lib/accidents/holdClient';
+import { mobilePreOpenBlock, mobilePreOpenWarning } from '@/lib/preopen/holdClient';
 import { showReceipt } from '@/lib/mobile/receiptStore';
 import type { CompletionReceipt } from '@/lib/mobile/receipt';
 import {
@@ -104,6 +106,10 @@ export default function RentalForm({ mode }: RentalFormProps) {
   const [vehicleError, setVehicleError] = useState('');
   // Accident booking guard refused the hand-out (no override on the phone).
   const [holdBlock, setHoldBlock] = useState<string | null>(null);
+  // Pre-open guard refused the hand-out (block mode; no override on the phone).
+  const [preOpenBlock, setPreOpenBlock] = useState<string | null>(null);
+  // Warn mode: the hand-out is recorded, the CCR reads the notice, then continues.
+  const [preOpenWarned, setPreOpenWarned] = useState<{ message: string; next: () => void } | null>(null);
 
   function toggleChecklist(key: ChecklistKey) {
     setChecklist((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -111,7 +117,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || preOpenWarned) return;
 
     if (!vehicleNumber.trim()) {
       setVehicleError('Vehicle number is required.');
@@ -120,6 +126,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
     setVehicleError('');
     setError('');
     setHoldBlock(null);
+    setPreOpenBlock(null);
     setSubmitting(true);
 
     try {
@@ -131,7 +138,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
 
       const parsedMileage = mileage.trim() ? parseInt(mileage, 10) : undefined;
 
-      await mobileApi.post<{ eventId: string }>(copy.endpoint, {
+      const res = await mobileApi.post<{ eventId: string; preOpenWarning?: unknown }>(copy.endpoint, {
         vehicleNumber: vehicleNumber.trim(),
         bookingId: presetJobId || undefined,
         mileage: Number.isFinite(parsedMileage) ? parsedMileage : undefined,
@@ -146,11 +153,19 @@ export default function RentalForm({ mode }: RentalFormProps) {
           : {}),
       });
 
-      showReceipt(rentalReceipt(copy.title, vehicleNumber, presetDetailNo, photos.length, photoUrls.length));
-      router.replace(presetJobId ? `/m/rentals?jobId=${encodeURIComponent(presetJobId)}` : '/m/rentals');
+      const receipt = rentalReceipt(copy.title, vehicleNumber, presetDetailNo, photos.length, photoUrls.length);
+      const next = () => {
+        showReceipt(receipt);
+        router.replace(presetJobId ? `/m/rentals?jobId=${encodeURIComponent(presetJobId)}` : '/m/rentals');
+      };
+      const warning = mobilePreOpenWarning(res);
+      if (warning) setPreOpenWarned({ message: warning, next });
+      else next();
     } catch (err) {
       const blocked = mobileHoldBlock(err);
+      const preOpenBlocked = mobilePreOpenBlock(err);
       if (blocked) setHoldBlock(blocked);
+      else if (preOpenBlocked) setPreOpenBlock(preOpenBlocked);
       else setError(err instanceof MobileApiError ? err.message : 'Submission failed. Please try again.');
     } finally {
       setSubmitting(false);
@@ -168,7 +183,24 @@ export default function RentalForm({ mode }: RentalFormProps) {
   });
   const section = (id: string) => sections.find((x) => x.id === id) ?? sections[0];
   // Shown beside the confirm button, where the CCR is looking when it is refused.
-  const barStatus = holdBlock ? <AccidentHoldBlockedCard message={holdBlock} /> : error ? <FormError message={error} /> : null;
+  const barStatus = holdBlock ? (
+    <AccidentHoldBlockedCard message={holdBlock} />
+  ) : preOpenBlock ? (
+    <PreOpenBlockedCard message={preOpenBlock} />
+  ) : preOpenWarned ? (
+    <PreOpenWarningNotice message={preOpenWarned.message} />
+  ) : error ? (
+    <FormError message={error} />
+  ) : null;
+  const primary = preOpenWarned
+    ? { label: 'Continue', onClick: preOpenWarned.next, effect: 'The hand-out is recorded.' }
+    : {
+        label: submitting ? 'Recording…' : copy.submitLabel,
+        onClick: handleSubmit,
+        loading: submitting,
+        disabled: submitting,
+        effect: `${copy.direction}. Needs a connection — photos upload when you confirm.`,
+      };
 
   return (
     <div className="flex flex-1 flex-col">
@@ -194,6 +226,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
               onChange={(v) => {
                 setVehicleNumber(v);
                 setHoldBlock(null);
+                setPreOpenBlock(null);
                 if (vehicleError) setVehicleError('');
               }}
             />
@@ -232,16 +265,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
           </FormSection>
         </div>
 
-        <StickyActionBar
-          status={barStatus}
-          primary={{
-            label: submitting ? 'Recording…' : copy.submitLabel,
-            onClick: handleSubmit,
-            loading: submitting,
-            disabled: submitting,
-            effect: `${copy.direction}. Needs a connection — photos upload when you confirm.`,
-          }}
-        />
+        <StickyActionBar status={barStatus} primary={primary} />
       </form>
     </div>
   );
