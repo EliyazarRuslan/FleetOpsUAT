@@ -30,3 +30,20 @@ describe('VoucherSectionCard — locked leg', () => {
     expect(screen.queryByText('Signed — locked.')).toBeNull();
   });
 });
+
+describe('VoucherSectionCard — fieldsSlot', () => {
+  it('renders the slot instead of the generic fields', () => {
+    render(
+      <VoucherSectionCard section={open} index={1} data={data} onChange={vi.fn()} stage="active" fieldsSlot={<p>custom grid</p>} />,
+    );
+    expect(screen.getByText('custom grid')).toBeInTheDocument();
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+  });
+
+  it('a folded section renders neither the slot nor the fields', () => {
+    render(
+      <VoucherSectionCard section={open} index={1} data={data} onChange={vi.fn()} stage="upcoming" fieldsSlot={<p>custom grid</p>} />,
+    );
+    expect(screen.queryByText('custom grid')).toBeNull();
+  });
+});

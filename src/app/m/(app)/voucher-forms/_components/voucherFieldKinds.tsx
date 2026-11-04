@@ -16,13 +16,13 @@ export interface KindRendererProps {
   disabled: boolean;
 }
 
-const CHIP_BASE =
+export const CHIP_BASE =
   'interactive min-h-[44px] rounded-md border px-3.5 font-mono text-xs font-semibold uppercase tracking-label transition-[background-color,color,box-shadow] active:scale-[0.98]';
-const CHIP_ON =
+export const CHIP_ON =
   'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-charcoal)] shadow-[inset_0_-2px_0_var(--color-primary-dark)]';
-const CHIP_OFF = 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-neutral-400';
+export const CHIP_OFF = 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-neutral-400';
 
-const INPUT_CLS =
+export const INPUT_CLS =
   'interactive min-h-[44px] w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-500 focus:border-[var(--color-primary)] focus:shadow-[0_0_0_3px_var(--color-primary-100)] focus:outline-none disabled:bg-neutral-50 disabled:text-neutral-500';
 
 /** "Is this answered?" — for the gold dot beside the label. */

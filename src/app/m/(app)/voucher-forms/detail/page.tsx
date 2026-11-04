@@ -38,6 +38,8 @@ import { useVoucherSync } from '../_components/useVoucherSync';
 import { completedSignatureSections } from '@/lib/vehicleVouchers/sectionLocks';
 import { blankRequiredFields, missingSignatures, voucherWorkflow } from '../_components/voucherWorkflow';
 import { voucherFieldGate } from '../_components/damageBillingGate';
+import TyreGrid from '../_components/preopen/TyreGrid';
+import { PREOPEN_VOUCHER_TYPE } from '@/lib/preopen/types';
 
 /** Why the editor can't render — API failure, unknown template, or nothing. */
 function loadErrorMessage(
@@ -203,6 +205,11 @@ export default function VoucherFormEditorPage() {
             readOnly={readOnly}
             locked={signedLegs.has(section.key)}
             extraProgress={conditions.enabled ? gates.get(gateKey(voucherId, section.key))?.progress : undefined}
+            fieldsSlot={
+              template.id === PREOPEN_VOUCHER_TYPE && section.key === 'tyres' ? (
+                <TyreGrid data={draft.formData} onChange={draft.handleChange} readOnly={readOnly || signedLegs.has(section.key)} />
+              ) : undefined
+            }
             conditionSlot={
               conditions.enabled && section.condition ? (
                 <SectionCondition

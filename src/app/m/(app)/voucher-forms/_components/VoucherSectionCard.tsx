@@ -27,6 +27,8 @@ interface VoucherSectionCardProps {
   locked?: boolean;
   /** Vehicle-condition block rendered under the fields (sections with `condition`). */
   conditionSlot?: ReactNode;
+  /** A bespoke editor rendered instead of the generic field grid (e.g. the pre-open tyre grid). */
+  fieldsSlot?: ReactNode;
   /** Condition items (readings, damage) counted into the progress ring. */
   extraProgress?: { filled: number; total: number };
 }
@@ -103,6 +105,7 @@ interface SectionBodyProps extends SectionFieldsProps {
   okPatch: Record<string, string> | null;
   onChangeMany?: (patch: Record<string, VoucherFieldValue>) => void;
   conditionSlot?: ReactNode;
+  fieldsSlot?: ReactNode;
 }
 
 /** Below the title row: the "later visit" note, or the fields then the vehicle condition. */
@@ -117,7 +120,7 @@ function SectionBody({ conditionSlot, ...rest }: SectionBodyProps) {
 }
 
 /** The "later visit" note, or the All-OK strip and the fields. */
-function SectionFieldsBody({ upcoming, okPatch, onChangeMany, ...fields }: Omit<SectionBodyProps, 'conditionSlot'>) {
+function SectionFieldsBody({ upcoming, okPatch, onChangeMany, fieldsSlot, ...fields }: Omit<SectionBodyProps, 'conditionSlot'>) {
   if (upcoming) {
     return (
       <p className="border-t border-dashed border-[var(--color-warm-border)] px-5 py-3 text-xs text-neutral-500">
@@ -129,7 +132,7 @@ function SectionFieldsBody({ upcoming, okPatch, onChangeMany, ...fields }: Omit<
   return (
     <div className="border-t border-[var(--color-warm-border)]">
       {okPatch && onChangeMany && <AllOkBar patch={okPatch} onApply={onChangeMany} />}
-      <SectionFields {...fields} />
+      {fieldsSlot ?? <SectionFields {...fields} />}
     </div>
   );
 }
@@ -175,6 +178,7 @@ export default function VoucherSectionCard({
   readOnly: readOnlyProp = false,
   locked = false,
   conditionSlot,
+  fieldsSlot,
   extraProgress,
 }: VoucherSectionCardProps) {
   const readOnly = readOnlyProp || locked;
@@ -203,6 +207,7 @@ export default function VoucherSectionCard({
           okPatch={okPatch}
           onChangeMany={onChangeMany}
           conditionSlot={conditionSlot}
+          fieldsSlot={fieldsSlot}
           section={section}
           data={data}
           onChange={onChange}
