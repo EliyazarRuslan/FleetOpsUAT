@@ -41,10 +41,31 @@ export async function findPreopenBaseline(input: PreopenBaselineInput): Promise<
   return withoutRepairedMarks(base, await repairedPreopenMarkIds(exec, base.id));
 }
 
+/**
+ * Owner decision Q11: a pre-open mark is carried onto the open leg (and shown
+ * as its baseline) unless prep repaired it. WAIVED or action-less marks carry.
+ */
+export function carryBaselineMark(mark: { id: string }, repaired: ReadonlySet<string>): boolean {
+  return !repaired.has(mark.id);
+}
+
 /** The baseline minus the repaired marks (input untouched; same object when nothing is dropped). */
 export function withoutRepairedMarks(base: ConditionDto, repaired: ReadonlySet<string>): ConditionDto {
   if (repaired.size === 0) return base;
-  return { ...base, marks: base.marks.filter((mk) => !repaired.has(mk.id)) };
+  return { ...base, marks: base.marks.filter((mk) => carryBaselineMark(mk, repaired)) };
+}
+
+/**
+ * The open-leg carry's repaired set (Task 4.15), read on the READ pool BEFORE
+ * the condition transaction starts, so that transaction never reads a
+ * fc_preopen_* row (HARD RULE 9). The pre-open is QC-passed (or already
+ * consumed), so its actions are final and the read cannot go stale. Empty when
+ * the schema is absent.
+ */
+export async function repairedPreopenMarkIdsForCarry(conditionId: string): Promise<Set<string>> {
+  const pool = await getReadPool();
+  if (!(await hasPreopenQcSchema(pool))) return new Set();
+  return repairedPreopenMarkIds(() => pool.request(), conditionId);
 }
 
 /** Mark ids of `conditionId` that a pre-open BODYWORK action repaired (status DONE). Empty for any other condition. */

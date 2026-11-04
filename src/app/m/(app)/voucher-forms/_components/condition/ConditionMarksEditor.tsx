@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { marksMissingPhotos } from '@/lib/vehicleCondition/schemas';
-import type { DiagramType } from '@/lib/vehicleCondition/types';
+import type { ConditionRole, DiagramType } from '@/lib/vehicleCondition/types';
 import DiagramCanvas from './DiagramCanvas';
 import MarkSheet from './MarkSheet';
 import UndoToast from './UndoToast';
@@ -31,6 +31,8 @@ interface ConditionMarksEditorProps {
   diagramType: DiagramType;
   editor: ConditionEditorState;
   readOnly?: boolean;
+  /** The leg's role, for the carried-mark wording in the sheet. */
+  role?: ConditionRole;
 }
 
 /**
@@ -38,7 +40,7 @@ interface ConditionMarksEditorProps {
  * closed without Save (and without photos) is dropped — a stray tap never
  * leaves a pin behind.
  */
-export default function ConditionMarksEditor({ diagramType, editor, readOnly = false }: ConditionMarksEditorProps) {
+export default function ConditionMarksEditor({ diagramType, editor, readOnly = false, role }: ConditionMarksEditorProps) {
   const { marks, photos, missingPhotoIds } = editor;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The just-tapped mark until its first Save — read only in handlers.
@@ -101,6 +103,7 @@ export default function ConditionMarksEditor({ diagramType, editor, readOnly = f
           mark={selected}
           number={selected ? (marks.numbers.get(selected.id) ?? marks.marks.length + 1) : 0}
           diagramType={diagramType}
+          role={role}
           photos={selected ? photos.forMark(selected.id) : []}
           onAddPhotos={(id, picked) => void photos.add(id, picked)}
           onRemovePhoto={photos.remove}

@@ -138,6 +138,19 @@ describe('priceAssessment — panel identity and worst damage', () => {
   });
 });
 
+describe('priceAssessment — pre-open baseline carry (preopen Task 4.15)', () => {
+  it('pre-open damage carried through the open leg (PRE_EXISTING on the close leg) is never billed; new damage still is', () => {
+    const carried = [
+      mk('Bonnet', 'DENT', { status: 'PRE_EXISTING', severity: 'MAJOR' }),
+      mk('Front door (L)', 'SCRATCH', { status: 'PRE_EXISTING' }),
+    ];
+    const fresh = mk('Rear door (L)', 'SCRATCH', { status: 'NEW' });
+    expect(priceAssessment(base({ marks: carried }))).toMatchObject({ lines: [], total: 0 });
+    const r = priceAssessment(base({ marks: [...carried, fresh] }));
+    expect(r.lines).toEqual([expect.objectContaining({ kind: 'SCRATCH', quantity: 1, panelIds: ['rear-door-l'], markIds: [fresh.id] })]);
+  });
+});
+
 describe('priceAssessment — coarse zones and overrides', () => {
   it('coarse mark is excluded until a panel override is set', () => {
     const coarse = at('TOP', 'Left side', 'DENT');

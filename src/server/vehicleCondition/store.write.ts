@@ -14,9 +14,11 @@
 import { getPool, sql } from '@/lib/db';
 import { conditionCleanlinessFrom } from '@/lib/damageBilling/cleanliness';
 import { damageBillingEnabled } from '@/lib/damageBilling/flag';
+import { preopenQcEnabled } from '@/lib/preopen/flag';
 import type { ConditionInput, MarkInput } from '@/lib/vehicleCondition/schemas';
 import type { DiagramType, SectionConditionSpec } from '@/lib/vehicleCondition/types';
 import type { VoucherFormData } from '@/lib/vehicleVouchers/types';
+import { carryBaselineMark, repairedPreopenMarkIdsForCarry } from '@/server/preopen/baseline';
 import { rows } from '@/server/vendorPortal/sqlRows';
 import { auditCondition } from './audit';
 import { ConditionError, MSG } from './errors';
@@ -67,11 +69,13 @@ export async function upsertCondition(
   const spec = ctx.sectionCondition;
   if (!spec) throw new ConditionError('NO_CONDITION', MSG.noCondition);
   if (!(await hasVehicleConditionSchema(await getPool()))) throw new ConditionError('SCHEMA', MSG.schema);
+  const repaired = await repairedBaselineMarkIds(spec, ctx);
 
   const { dto, created } = await inConditionTransaction(async (tx) => {
     const exec = txExec(tx);
     const formData = await lockOwnedDraftVoucher(exec, voucherId, caller.mobileUserId, sectionKey);
-    const w: RowWrite = { caller, voucherId, sectionKey, payload, ctx, spec, cleanliness: cleanlinessFor(payload, formData, sectionKey) };
+    const cleanliness = cleanlinessFor(payload, formData, sectionKey);
+    const w: RowWrite = { caller, voucherId, sectionKey, payload, ctx, spec, cleanliness, repaired };
     const existing = await lockConditionRow(exec, voucherId, sectionKey);
     if (existing) {
       if (existing.id !== payload.id) {
@@ -124,15 +128,38 @@ async function assertBaselineRefs(exec: Exec, payload: ConditionInput, ctx: Upse
   if (found.length !== cited.length) throw new ConditionError('INVALID', MSG.badBaseline);
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 /**
- * CHECK_IN with a baseline: the payload's marks plus every baseline mark it
- * does not cite, as PRE_EXISTING (store.carry.ts — a stale editor card that
- * started before the baseline existed must not drop the check-out's damage).
+ * Which legs carry their baseline's marks: every CHECK_IN (spec §6.2), and —
+ * pre-open on — a CHECK_OUT, whose only baseline is the rental open leg's
+ * QC-passed pre-open (api.ts baselineFor, Task 4.14). Flag off: CHECK_IN only.
+ */
+const carriesBaseline = (spec: SectionConditionSpec): boolean =>
+  spec.role === 'CHECK_IN' || (spec.role === 'CHECK_OUT' && preopenQcEnabled());
+
+/**
+ * Pre-open baseline marks repaired in prep (owner decision Q11), read before
+ * the condition tx. Empty — and no read — for anything but a CHECK_OUT
+ * carrying a baseline with the pre-open flag on.
+ */
+async function repairedBaselineMarkIds(spec: SectionConditionSpec, ctx: UpsertConditionContext): Promise<ReadonlySet<string>> {
+  const baselineId = ctx.baselineConditionId ?? null;
+  if (spec.role !== 'CHECK_OUT' || !baselineId || !carriesBaseline(spec)) return NONE;
+  return repairedPreopenMarkIdsForCarry(baselineId);
+}
+
+/**
+ * A carrying leg with a baseline: the payload's marks plus every baseline mark
+ * it does not cite, as PRE_EXISTING (store.carry.ts — a stale editor card that
+ * started before the baseline existed must not drop the earlier damage). The
+ * open leg skips pre-open marks repaired in prep (carryBaselineMark).
  */
 async function withCarriedBaseline(exec: Exec, w: RowWrite): Promise<MarkInput[]> {
   const baselineId = w.ctx.baselineConditionId ?? null;
-  if (w.spec.role !== 'CHECK_IN' || !baselineId) return w.payload.marks;
-  return [...w.payload.marks, ...missingBaselineMarks(w.payload.id, w.payload.marks, await baselineMarksOf(exec, baselineId))];
+  if (!carriesBaseline(w.spec) || !baselineId) return w.payload.marks;
+  const baseline = (await baselineMarksOf(exec, baselineId)).filter((mk) => carryBaselineMark(mk, w.repaired));
+  return [...w.payload.marks, ...missingBaselineMarks(w.payload.id, w.payload.marks, baseline)];
 }
 
 /** Step 1 of the lock order. Foreign / missing → 404 (no existence leak). Returns the raw form_data. */
@@ -191,6 +218,8 @@ interface RowWrite {
   ctx: UpsertConditionContext;
   spec: SectionConditionSpec;
   cleanliness: string | null;
+  /** Baseline mark ids not to carry (pre-open marks repaired in prep); empty otherwise. */
+  repaired: ReadonlySet<string>;
 }
 
 function bindCondition(exec: Exec, w: RowWrite): sql.Request {

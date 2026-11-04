@@ -6,7 +6,7 @@ import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import { normalizeConditionPhoto } from '@/lib/mobile/image';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import { LIMITS } from '@/lib/vehicleCondition/schemas';
-import type { DiagramType } from '@/lib/vehicleCondition/types';
+import type { ConditionRole, DiagramType } from '@/lib/vehicleCondition/types';
 import { cn } from '@/lib/utils';
 import { DamageTypeChips, NoteField, SeverityToggle } from './MarkFields';
 import MarkPhotoTiles from './MarkPhotoTiles';
@@ -26,19 +26,29 @@ export interface MarkSheetProps {
   onSave: (id: string, patch: MarkPatch) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
+  /** The leg's role: a CHECK_OUT carries marks from the pre-open check, a CHECK_IN from check-out. */
+  role?: ConditionRole;
 }
+
+/** Where a carried ("already there") mark was recorded, by the leg's role (preopen Task 4.15). */
+const carriedFrom = (role: ConditionRole | undefined) =>
+  (role === 'CHECK_OUT'
+    ? { heading: 'Recorded at pre-open check', since: 'the pre-open check' }
+    : { heading: 'Recorded at check-out', since: 'check-out' });
 
 /**
  * Bottom sheet for one mark: what the damage is, how bad, a note and photos.
  * A Major mark wants at least one photo — Save still works, the pin then
  * carries "needs photo" and signing is gated later. A mark carried over from
- * check-out only asks "Still there" or "Repaired".
+ * check-out (or, on a rental open leg, the pre-open check) only asks "Still
+ * there" or "Repaired".
  */
 export default function MarkSheet(props: MarkSheetProps) {
   const { mark, number, diagramType, onClose } = props;
   const titleId = useId();
   if (!mark) return null;
   const zone = zoneLabel(diagramType, mark);
+  const origin = carriedFrom(props.role);
   return (
     <Dialog isOpen onClose={onClose} variant="sheet-bottom" size="sm" ariaLabelledBy={titleId} className="max-h-[92dvh] overflow-hidden">
       <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-xs bg-[var(--color-neutral-300)] sm:hidden" aria-hidden />
@@ -48,7 +58,7 @@ export default function MarkSheet(props: MarkSheetProps) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-mobile-label font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
-            {mark.fromBaseline ? 'Recorded at check-out' : `Mark ${number} · ${VIEW_LABEL[mark.view]} view`}
+            {mark.fromBaseline ? origin.heading : `Mark ${number} · ${VIEW_LABEL[mark.view]} view`}
           </p>
           <h2 id={titleId} className="truncate text-mobile-body font-semibold text-charcoal">
             {zone}
@@ -61,7 +71,7 @@ export default function MarkSheet(props: MarkSheetProps) {
         </button>
       </header>
       {mark.fromBaseline ? (
-        <PreExistingChoice mark={mark} onChoose={(status) => props.onSave(mark.id, { status })} />
+        <PreExistingChoice mark={mark} since={origin.since} onChoose={(status) => props.onSave(mark.id, { status })} />
       ) : (
         <MarkForm key={mark.id} {...props} mark={mark} />
       )}

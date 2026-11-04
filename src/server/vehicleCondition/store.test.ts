@@ -19,6 +19,8 @@ const m = vi.hoisted(() => ({
   conds: new Map<string, R>(),
   marks: new Map<string, R>(),
   photos: new Map<string, R>(),
+  preopenSchema: vi.fn(async () => true),
+  repaired: [] as string[],
 }));
 
 const dup = () => Object.assign(new Error('Violation of PRIMARY KEY constraint'), { number: 2627 });
@@ -136,6 +138,7 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
     if (c) c.locked_at = '2026-10-21T10:00:00.000Z';
     return out([], c ? 1 : 0);
   }
+  if (q.includes('FROM fc_preopen_actions')) return out(m.repaired.length ? [{ mark_ids: JSON.stringify(m.repaired) }] : []);
   throw new Error(`unexpected SQL: ${q}`);
 }
 
@@ -172,12 +175,14 @@ vi.mock('@/lib/db', () => {
 });
 vi.mock('./schema', () => ({ hasVehicleConditionSchema: m.schema }));
 vi.mock('@/server/audit', () => ({ logAudit: m.audit }));
+vi.mock('@/server/preopen/schema', () => ({ hasPreopenQcSchema: m.preopenSchema }));
 
 import { sql } from '@/lib/db';
 import {
   ConditionError, conditionSpecFor, findBaseline, getConditionsForVoucher, getConditionsForVoucherStaff,
   PLATE_NORM_SQL, linkConditionPhoto, linkConditionPhotoAsStaff, lockSection, parseSectionLocks, upsertCondition, type LinkPhotoInput,
 } from './store';
+import { carriedMarkId } from './store.carry';
 
 const CID = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -211,6 +216,9 @@ beforeEach(() => {
   m.conds.clear();
   m.marks.clear();
   m.photos.clear();
+  m.preopenSchema.mockClear();
+  m.preopenSchema.mockResolvedValue(true);
+  m.repaired = [];
 });
 
 describe('upsertCondition — guards', () => {
@@ -643,5 +651,108 @@ describe('review hardening', () => {
   it('PLATE_NORM_SQL wraps a column identifier and rejects anything else', () => {
     expect(PLATE_NORM_SQL('v.vehicle_number')).toBe(`UPPER(REPLACE(v.vehicle_number, ' ', ''))`);
     expect(() => PLATE_NORM_SQL("x'); DROP TABLE t;--")).toThrow();
+  });
+});
+
+describe('upsertCondition — pre-open baseline carry (rental open leg, Task 4.15)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const PRE = '44444444-4444-4444-8444-444444444444';
+  const OPEN = '55555555-5555-4555-8555-555555555555';
+  const [P1, P2, P3, P4] = ['d1', 'd2', 'd3', 'd4'].map((p) => `${p}d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1`);
+  const bm = (id: string, cond: string, extra: R = {}) => m.marks.set(id, {
+    id, condition_id: cond, view: 'FRONT', x: 0.3, y: 0.4, zone: 'Bonnet', damage_type: 'DENT', severity: 'MAJOR', note: 'pre', status: 'NEW', baseline_mark_id: null, ...extra,
+  });
+  /** A locked pre-open bodywork condition: P1 waived/no action, P2 repaired in prep, P3 resolved, P4 waived. */
+  const seedPreopen = () => {
+    m.conds.set(PRE, { id: PRE, voucher_id: 5, section_key: 'bodywork', role: 'CHECKLIST', vehicle_number: 'SNB4821K', locked_at: '2026-11-01T00:00:00Z' });
+    bm(P1, PRE);
+    bm(P2, PRE);
+    bm(P3, PRE, { status: 'RESOLVED' });
+    bm(P4, PRE, { severity: 'MINOR' });
+    m.repaired = [P2];
+  };
+  const ctxOpen = { ...CTX, baselineConditionId: PRE };
+  const stored = () => marksOf(CID).map((x) => ({ id: x.id, status: x.status, baseline_mark_id: x.baseline_mark_id }));
+
+  it('flag on: adds the uncited pre-open marks as PRE_EXISTING, except those repaired in prep (Q11)', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    seedPreopen();
+    const dto = await upsert(payload(), 'open', ctxOpen);
+    expect(stored()).toEqual([
+      { id: MA, status: 'NEW', baseline_mark_id: null },
+      { id: carriedMarkId(CID, P1), status: 'PRE_EXISTING', baseline_mark_id: P1 },
+      { id: carriedMarkId(CID, P4), status: 'PRE_EXISTING', baseline_mark_id: P4 },
+    ]);
+    expect(dto.marks.map((x) => x.baselineMarkId)).toEqual([null, P1, P4]);
+    const carried = m.marks.get(carriedMarkId(CID, P1))!;
+    expect(carried).toMatchObject({ view: 'FRONT', x: 0.3, y: 0.4, damage_type: 'DENT', severity: 'MAJOR', note: 'pre' });
+  });
+
+  it('reads the repaired set on the read pool BEFORE the condition tx; the tx never reads a fc_preopen_* row', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    seedPreopen();
+    await upsert(payload(), 'open', ctxOpen);
+    const pre = m.calls.findIndex((c) => c.sql.includes('FROM fc_preopen_actions'));
+    expect(m.calls[pre]).toMatchObject({ tag: 'read', inputs: { condition_id: PRE } });
+    expect(m.calls[pre].sql).toContain(`a.category = 'BODYWORK' AND a.status = 'DONE'`);
+    expect(pre).toBeLessThan(callIdx('SET LOCK_TIMEOUT 5000;'));
+    expect(m.calls.filter((c) => c.tag === 'tx' && c.sql.includes('fc_preopen_'))).toEqual([]);
+  });
+
+  it('is idempotent and never duplicates a mark the phone already cites (still there or repaired)', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    seedPreopen();
+    await upsert(payload(), 'open', ctxOpen);
+    await upsert(payload(), 'open', ctxOpen);
+    expect(stored()).toHaveLength(3);
+    const cited = [mark(MA), mark(MB, { status: 'RESOLVED', baselineMarkId: P1 })];
+    await upsert(payload(cited), 'open', ctxOpen);
+    expect(stored()).toEqual([
+      { id: MA, status: 'NEW', baseline_mark_id: null },
+      { id: carriedMarkId(CID, P4), status: 'PRE_EXISTING', baseline_mark_id: P4 },
+      { id: MB, status: 'RESOLVED', baseline_mark_id: P1 },
+    ]);
+  });
+
+  it('schema absent: no repaired lookup and nothing filtered beyond the baseline itself', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    seedPreopen();
+    m.preopenSchema.mockResolvedValue(false);
+    await upsert(payload(), 'open', ctxOpen);
+    expect(count('FROM fc_preopen_actions')).toBe(0);
+    expect(stored().map((x) => x.baseline_mark_id)).toEqual([null, P1, P2, P4]);
+  });
+
+  it('no baseline id: the open leg is unchanged (payload marks only, no pre-open read)', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    seedPreopen();
+    await upsert(payload(), 'open', CTX);
+    expect(stored()).toEqual([{ id: MA, status: 'NEW', baseline_mark_id: null }]);
+    expect(count('fc_preopen_')).toBe(0);
+    expect(m.preopenSchema).not.toHaveBeenCalled();
+  });
+
+  it('flag off: a CHECK_OUT never carries, even with a baseline id (byte-for-byte as before)', async () => {
+    seedPreopen();
+    await upsert(payload(), 'open', ctxOpen);
+    expect(stored()).toEqual([{ id: MA, status: 'NEW', baseline_mark_id: null }]);
+    expect(count('fc_preopen_')).toBe(0);
+    expect(count(`m.status <> 'RESOLVED'`)).toBe(0);
+    expect(m.preopenSchema).not.toHaveBeenCalled();
+  });
+
+  it('the close leg (baselineFrom open) carries the open leg\'s PRE_EXISTING marks as PRE_EXISTING; no pre-open read', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    const [O1, O2] = [carriedMarkId(OPEN, P1), MB];
+    m.conds.set(OPEN, { id: OPEN, voucher_id: 7, section_key: 'open', role: 'CHECK_OUT', vehicle_number: 'SNB4821K', locked_at: '2026-11-02T00:00:00Z', baseline_condition_id: PRE });
+    bm(O1, OPEN, { status: 'PRE_EXISTING', baseline_mark_id: P1 });
+    bm(O2, OPEN, { status: 'NEW', damage_type: 'SCRATCH' });
+    const ctxClose = { ...CTX, sectionCondition: { role: 'CHECK_IN', vehicle: 'PRIMARY', baselineFrom: 'open' } as const, baselineConditionId: OPEN };
+    await upsert(payload([]), 'close', ctxClose);
+    expect(stored()).toEqual([
+      { id: carriedMarkId(CID, O1), status: 'PRE_EXISTING', baseline_mark_id: O1 },
+      { id: carriedMarkId(CID, O2), status: 'PRE_EXISTING', baseline_mark_id: O2 },
+    ]);
+    expect(count('fc_preopen_')).toBe(0);
   });
 });

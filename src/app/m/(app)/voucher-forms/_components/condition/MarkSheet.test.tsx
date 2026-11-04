@@ -77,6 +77,27 @@ describe('MarkSheet', () => {
     expect(props.onSave).toHaveBeenCalledWith(uuid(1), { status: 'RESOLVED' });
   });
 
+  it('a CHECK_IN card keeps the check-out wording', () => {
+    setup({ role: 'CHECK_IN', mark: mark(1, { status: 'PRE_EXISTING', fromBaseline: true }) });
+    expect(screen.getByText('Recorded at check-out')).toBeInTheDocument();
+    expect(screen.getByText('Same as at check-out')).toBeInTheDocument();
+  });
+
+  it('a CHECK_OUT card (rental open leg) says the mark came from the pre-open check', () => {
+    const props = setup({ role: 'CHECK_OUT', mark: mark(1, { status: 'PRE_EXISTING', fromBaseline: true }) });
+    expect(screen.getByText('Recorded at pre-open check')).toBeInTheDocument();
+    expect(screen.queryByText('Recorded at check-out')).toBeNull();
+    expect(screen.getByText('Same as at the pre-open check')).toBeInTheDocument();
+    expect(screen.getByText('Gone since the pre-open check')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Repaired/ }));
+    expect(props.onSave).toHaveBeenCalledWith(uuid(1), { status: 'RESOLVED' });
+  });
+
+  it('a new mark on a CHECK_OUT card keeps the plain mark heading', () => {
+    setup({ role: 'CHECK_OUT' });
+    expect(screen.getByText(/^Mark 3 ·/)).toBeInTheDocument();
+  });
+
   it('renders nothing without a mark', () => {
     setup({ mark: null });
     expect(screen.queryByRole('dialog')).toBeNull();
