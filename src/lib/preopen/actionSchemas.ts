@@ -3,6 +3,7 @@
 // version is the check's (the drawer's single concurrency token).
 import { z } from 'zod';
 import { ROW_VERSION } from '@/lib/damageBilling/assessmentSchemas';
+import type { PreopenAction } from './permissions';
 import {
   ACTION_CATEGORIES, ACTION_STATUSES, ASSIGNEE_NOTE_MAX, LABEL_MAX, NOTE_MAX, WAIVE_REASON_MAX, WAIVE_REASON_MIN,
 } from './types';
@@ -43,3 +44,38 @@ export const reopenActionSchema = z.strictObject({
   note: z.string().trim().min(1, 'Say what needs redoing').max(ASSIGNEE_NOTE_MAX, `At most ${ASSIGNEE_NOTE_MAX} characters`),
 });
 export type ReopenActionInput = z.infer<typeof reopenActionSchema>;
+
+// ---------------------------------------------------------------- PATCH /api/pre-open/[id]/actions/[actionId]
+
+/** One action op per PATCH (plan Task 3.5). `note`: done note, waive reason or QC re-open note. */
+export const ACTION_OPS = ['start', 'done', 'reopen-own', 'waive', 'verify', 'qc-reopen'] as const;
+export type ActionOp = (typeof ACTION_OPS)[number];
+
+/** The catalog action each op needs (the UI's canDo uses the same map). */
+export const ACTION_OP_PERMISSION: Readonly<Record<ActionOp, PreopenAction>> = {
+  start: 'preopen:manage-actions',
+  done: 'preopen:manage-actions',
+  'reopen-own': 'preopen:manage-actions',
+  waive: 'preopen:waive-action',
+  verify: 'preopen:qc-sign',
+  'qc-reopen': 'preopen:qc-sign',
+};
+
+const opNote = (min: number, max: number, empty: string) =>
+  z.string().trim().min(min, empty).max(max, `At most ${max} characters`);
+
+export const actionPatchSchema = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('start'), rowVersion: preopenRowVersionSchema }),
+  z.strictObject({ op: z.literal('done'), rowVersion: preopenRowVersionSchema, note: opNote(1, NOTE_MAX, 'Say what was done') }),
+  z.strictObject({ op: z.literal('reopen-own'), rowVersion: preopenRowVersionSchema }),
+  z.strictObject({
+    op: z.literal('waive'),
+    rowVersion: preopenRowVersionSchema,
+    note: opNote(WAIVE_REASON_MIN, WAIVE_REASON_MAX, `Give a reason (${WAIVE_REASON_MIN}–${WAIVE_REASON_MAX} characters)`),
+  }),
+  z.strictObject({ op: z.literal('verify'), rowVersion: preopenRowVersionSchema }),
+  z.strictObject({
+    op: z.literal('qc-reopen'), rowVersion: preopenRowVersionSchema, note: opNote(1, ASSIGNEE_NOTE_MAX, 'Say what needs redoing'),
+  }),
+]);
+export type ActionPatchInput = z.infer<typeof actionPatchSchema>;
