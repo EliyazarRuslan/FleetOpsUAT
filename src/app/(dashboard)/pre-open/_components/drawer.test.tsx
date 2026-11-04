@@ -117,7 +117,14 @@ const VIEW: PreopenCheckDetail = {
 
 type Reply = { status?: number; body: unknown };
 const fetchMock = vi.fn();
-let reply: (url: string) => Reply = () => ({ body: { success: true, data: VIEW } });
+/** The composed work column also asks for the caller (/api/auth/me) and workshop vendors. */
+const sideReply = (url: string): Reply | null => {
+  if (url.startsWith('/api/auth/me')) return { body: { success: true, data: { id: 7 } } };
+  if (url.startsWith('/api/vendors')) return { body: { success: true, data: [] } };
+  return null;
+};
+const viewReply = (url: string): Reply => sideReply(url) ?? { body: { success: true, data: VIEW } };
+let reply: (url: string) => Reply = viewReply;
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrap = (qc: QueryClient, node: React.ReactNode) => <QueryClientProvider client={qc}>{node}</QueryClientProvider>;
@@ -125,7 +132,7 @@ const wrap = (qc: QueryClient, node: React.ReactNode) => <QueryClientProvider cl
 beforeEach(() => {
   perms.vehicleChecks = true;
   nav.push.mockReset();
-  reply = () => ({ body: { success: true, data: VIEW } });
+  reply = viewReply;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string) => {
     const r = reply(url);
@@ -166,7 +173,7 @@ describe('PreopenDrawer', () => {
   });
 
   it('ignores a cached view for another check (stale guard)', async () => {
-    reply = () => ({ body: { success: true, data: { ...VIEW, id: OTHER_ID } } });
+    reply = (url) => sideReply(url) ?? { body: { success: true, data: { ...VIEW, id: OTHER_ID } } };
     const { dialog } = await openDrawer();
     await within(dialog).findByText('Loading…');
     expect(within(dialog).queryByTestId('preopen-body')).toBeNull();
