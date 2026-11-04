@@ -153,6 +153,14 @@ e2e/preopen.{spec,setup,teardown,state}.ts, e2e/playwright.preopen.config.ts   M
 docs/ops/preopen-qc-rollout.md                           M5
 ```
 
+## Owner decisions (2026-11-04) — these OVERRIDE the defaults in the open questions below
+
+- **Q1 Lapse triggers → any physical return.** `CHECK_IN`, `EXCHANGE_IN` and `PICKUP` of the plate all lapse an unconsumed passed check (Task 4.8 wires all three; the guard's defence-in-depth query adds `EXCHANGE_IN` / `PICKUP` too).
+- **Q4 Superseding → the new check supersedes.** Creating a check for a plate lapses every older non-terminal check (SUBMITTED, IN_PREP, READY_FOR_QC, QC_FAILED) for that plate in the same create transaction, with a `SUPERSEDED` event naming the new ref; their OPEN / IN_PROGRESS actions close with them (status unchanged, check is terminal). An older QC_PASSED unconsumed check is also lapsed (the new pre-open is the truth).
+- **Q5 Separation of duties → block self-verification.** The QC service refuses to verify an action whose `done_by_user_id` is the caller (409 `SELF_VERIFY`, message "Another QC Lead must verify an action you completed"). super_admin does not bypass this. The QC Log PDF and event trail record verifier ≠ doer.
+- **Q11 Baseline → carry only unrepaired marks.** Marks whose BODYWORK action ended **DONE** (repaired in prep) are NOT carried; marks with a WAIVED action, or with no action, ARE carried as PRE_EXISTING (Task 4.15: exclude-repaired is the default, not an option).
+- Q12 job-keyed handover, Q13 override consumption, Q14 phone-side completeness, Q15 nav/catalog: plan defaults accepted. Q16 screenshots: ask again at M5.
+
 ## Open questions / risks (raise with the user; do not decide silently)
 
 1. **Lapse triggers.** E1 says `CHECK_IN`. `EXCHANGE_IN` (the outgoing car comes back) and `PICKUP` are also physical returns. The plan lapses on `CHECK_IN` only (Task 4.8). The guard's validity query adds defence in depth: any later `CHECK_OUT` / `EXCHANGE_OUT` / `CHECK_IN` rental event for the plate makes a passed check invalid (Task 4.2).
