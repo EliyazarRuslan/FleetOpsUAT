@@ -37,6 +37,9 @@ export interface SectionConditionSpec {
   vehicle: ConditionVehicle;
   /** Section key in the same voucher whose condition is this one's baseline. */
   baselineFrom?: string;
+  /** Walk-around photo set on this leg: REQUIRED gates the sign, OFFERED shows it
+   *  as optional. Absent → the role-based default (src/lib/damageBilling/walkaround.ts). */
+  walkaround?: 'REQUIRED' | 'OFFERED';
 }
 
 /** A point on a diagram view, normalised to 0–1 (4 dp). */

@@ -24,7 +24,10 @@ export type VoucherTypeId =
   | 'swop-passenger'
   | 'spare-key-undertaking'
   | 'cce-checklist-van'
-  | 'cce-checklist-passenger';
+  | 'cce-checklist-passenger'
+  /** Pre-open readiness check (Phase 2E). Deliberately NOT in VOUCHER_TYPE_IDS /
+   *  VOUCHER_TEMPLATES — it is offered only through the gated catalog accessor. */
+  | 'pre-open-check';
 
 export const VOUCHER_TYPE_IDS: readonly VoucherTypeId[] = [
   'ccr-st-rental-commercial',

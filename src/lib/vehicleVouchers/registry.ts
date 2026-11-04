@@ -19,91 +19,20 @@ import type {
   VoucherTypeId,
 } from './types';
 
+import {
+  checkbox,
+  dateField,
+  evField,
+  fuelField,
+  num,
+  qtyField,
+  sel,
+  selD,
+  text,
+  textarea,
+  timeField,
+} from './fieldBuilders';
 import { TENANT } from '@/lib/tenant';
-/* ── Field builders ────────────────────────────────────────────────────────
- * Every builder returns a fresh object so that checklists reused across the
- * open/close sections of a voucher never share references.
- */
-
-type FieldExtra = Omit<Partial<VoucherField>, 'key' | 'label' | 'kind'>;
-
-const text = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'text',
-  ...extra,
-});
-
-const textarea = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'textarea',
-  ...extra,
-});
-
-const dateField = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'date',
-  ...extra,
-});
-
-const timeField = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'time',
-  ...extra,
-});
-
-const num = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'number',
-  ...extra,
-});
-
-const sel = (
-  key: string,
-  label: string,
-  options: readonly string[],
-  extra: FieldExtra = {},
-): VoucherField => ({ key, label, kind: 'select', options, ...extra });
-
-const selD = (
-  key: string,
-  label: string,
-  options: readonly string[],
-  detailLabel: string,
-  extra: FieldExtra = {},
-): VoucherField => ({ key, label, kind: 'selectDetail', options, detailLabel, ...extra });
-
-const fuelField = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'fuel',
-  ...extra,
-});
-
-const evField = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'ev',
-  ...extra,
-});
-
-const qtyField = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'qty',
-  ...extra,
-});
-
-const checkbox = (key: string, label: string, extra: FieldExtra = {}): VoucherField => ({
-  key,
-  label,
-  kind: 'checkbox',
-  ...extra,
-});
 
 /* ── Shared option scales ──────────────────────────────────────────────── */
 
