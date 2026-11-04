@@ -62,6 +62,22 @@ export async function findBaseline(input: FindBaselineInput, execArg?: Exec): Pr
   return mapCondition(row, marks);
 }
 
+/**
+ * A LOCKED condition by id, as a baseline (RESOLVED marks dropped) — the
+ * rental open leg's pre-open baseline (src/server/preopen/baseline.ts). An
+ * unlocked or missing condition is no baseline (null).
+ */
+export async function conditionBaselineById(conditionId: string, execArg?: Exec): Promise<ConditionDto | null> {
+  const exec = execArg ?? (await readExec());
+  if (!exec) return null;
+  const row = rows(await exec().input('id', sql.NVarChar(100), conditionId).query(
+    `SELECT ${CONDITION_COLUMNS} FROM fc_vehicle_conditions c
+     WHERE c.id = @id AND c.locked_at IS NOT NULL`,
+  ))[0];
+  if (!row) return null;
+  return mapCondition(row, await readMarks(exec, String(row.id), { excludeResolved: true }));
+}
+
 /** Same plate required: a SWOP section on the replacement vehicle is never this vehicle's baseline. */
 async function sameVoucherRow(exec: Exec, ref: { voucherId: number; sectionKey: string }, plate: string) {
   return rows(await exec()

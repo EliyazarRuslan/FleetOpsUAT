@@ -2,7 +2,10 @@
 // the baseline view a CCR may see, and the compare call.
 import { NextResponse } from 'next/server';
 import { compareConditions, type CompareResult, type CompareSide } from '@/lib/vehicleCondition/compare';
+import { preopenQcEnabled } from '@/lib/preopen/flag';
 import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
+import type { VoucherCategory } from '@/lib/vehicleVouchers/types';
+import { findPreopenBaseline } from '@/server/preopen/baseline';
 import { ConditionError } from './errors';
 import type { ConditionDetailDto, ConditionDto, ConditionPhotoDto } from './rows';
 import { findBaseline } from './store.read';
@@ -80,25 +83,51 @@ export function limitedBaseline(b: ConditionDto): ConditionDto {
   };
 }
 
+/** Which section of which kind of voucher is asking (the rental open leg's pre-open baseline needs it). */
+export interface BaselineSection {
+  sectionKey: string;
+  category: VoucherCategory;
+}
+
 /**
- * CHECK_IN only (spec §6.2): same-voucher leg named by `baselineFrom`, else the
- * plate's latest locked CHECK_OUT. A baseline from ANOTHER voucher is shown in
- * full only when the caller is on this voucher's job (`callerOnJob` —
- * callerJobAccess OK); a manual / foreign-job voucher gets
- * {@link limitedBaseline} — typing a plate must not reveal another vehicle's
- * last readings or notes.
+ * CHECK_IN (spec §6.2): same-voucher leg named by `baselineFrom`, else the
+ * plate's latest locked CHECK_OUT. With pre-open QC on (plan Task 4.14), the
+ * rental open leg (CHECK_OUT, PRIMARY, RENTAL template) gets the plate's
+ * QC-passed pre-open instead ({@link findPreopenBaseline}); every other
+ * CHECK_OUT / CHECKLIST — and the open leg with the flag off — gets none.
+ * A baseline from ANOTHER voucher is shown in full only when the caller is on
+ * this voucher's job (`callerOnJob` — callerJobAccess OK); a manual /
+ * foreign-job voucher gets {@link limitedBaseline} — typing a plate must not
+ * reveal another vehicle's last readings or notes.
  */
 export async function baselineFor(
   spec: SectionConditionSpec,
   voucherId: number,
   vehicleNumber: string | null,
   access: { callerOnJob: boolean },
+  section?: BaselineSection,
 ): Promise<ConditionDto | null> {
-  if (spec.role !== 'CHECK_IN' || !vehicleNumber) return null;
+  if (!vehicleNumber) return null;
+  if (isPreopenOpenLeg(spec, section)) {
+    const preopen = await findPreopenBaseline({ voucherId, sectionKey: section.sectionKey, plate: vehicleNumber });
+    return visibleBaseline(preopen, voucherId, access);
+  }
+  if (spec.role !== 'CHECK_IN') return null;
   const baseline = await findBaseline({
     vehicleNumber,
     ...(spec.baselineFrom ? { sameVoucher: { voucherId, sectionKey: spec.baselineFrom } } : {}),
   });
+  return visibleBaseline(baseline, voucherId, access);
+}
+
+/** Rental open leg with pre-open QC on. Pure (env read only): the flag-off path makes no DB read. SWOP replacement never (E6). */
+function isPreopenOpenLeg(spec: SectionConditionSpec, section: BaselineSection | undefined): section is BaselineSection {
+  return spec.role === 'CHECK_OUT' && spec.vehicle === 'PRIMARY' && section?.category === 'RENTAL' && preopenQcEnabled();
+}
+
+function visibleBaseline(
+  baseline: ConditionDto | null, voucherId: number, access: { callerOnJob: boolean },
+): ConditionDto | null {
   if (!baseline) return null;
   return baseline.voucherId === voucherId || access.callerOnJob ? baseline : limitedBaseline(baseline);
 }

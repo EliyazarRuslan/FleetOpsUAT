@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   ctx: vi.fn(),
   prefill: vi.fn(),
   baseline: vi.fn(),
+  preopenBaseline: vi.fn(),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({ getMobileUserFromRequest: m.user }));
@@ -22,6 +23,7 @@ vi.mock('@/server/vehicleVoucherForms/store', () => ({
   findTemplate: (t: string) => getVoucherTemplate(t as VoucherTypeId) ?? null,
 }));
 vi.mock('@/server/vehicleCondition/store.read', () => ({ findBaseline: m.baseline }));
+vi.mock('@/server/preopen/baseline', () => ({ findPreopenBaseline: m.preopenBaseline }));
 vi.mock('@/server/vehicleCondition/store', async () => {
   const errors = await vi.importActual<typeof import('@/server/vehicleCondition/errors')>('@/server/vehicleCondition/errors');
   return {
@@ -211,5 +213,57 @@ describe('GET /api/mobile/voucher-forms/[id]/conditions', () => {
       expect(out.photos[0]).not.toHaveProperty('originalUrl');
       expect(JSON.stringify(out)).not.toContain('.orig.');
     }
+  });
+});
+
+describe('rental open leg: QC-passed pre-open as the baseline (plan Task 4.14)', () => {
+  const PRE = {
+    ...BASE, id: 'pre-1', role: 'CHECKLIST', voucherId: 900, odometerKm: 1500, fuelEighths: 5,
+    marks: [{ id: 'pm1', view: 'LEFT', x: 0.2, y: 0.2, zone: 'Rear door (L)', damageType: 'SCRATCH', severity: 'MINOR', note: '', status: 'PRE_EXISTING', baselineMarkId: null, createdAt: null }],
+  };
+  const openDto = () => dto({ sectionKey: 'open', role: 'CHECK_OUT', marks: [] });
+
+  it('flag off (regression): PUT open stores no baseline and never looks one up; GET open shows none', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    m.upsert.mockResolvedValueOnce(openDto());
+    await put('open', BODY);
+    expect(m.upsert.mock.calls[0][4].baselineConditionId).toBeNull();
+    m.conds.mockResolvedValueOnce([openDto()]);
+    const [open] = (await (await get()).json()).data.sections;
+    expect(open.baseline).toBeNull();
+    expect(m.preopenBaseline).not.toHaveBeenCalled();
+    expect(m.baseline).toHaveBeenCalledTimes(1); // the close leg only
+  });
+
+  it('flag on: PUT open asks for the pre-open baseline of (voucher, open, plate) and stores its id', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    m.preopenBaseline.mockResolvedValue(PRE);
+    m.upsert.mockResolvedValueOnce(openDto());
+    const res = await put('open', BODY);
+    expect(res.status).toBe(200);
+    expect(m.preopenBaseline).toHaveBeenCalledWith({ voucherId: 42, sectionKey: 'open', plate: 'SNB4821K' });
+    expect(m.upsert.mock.calls[0][4].baselineConditionId).toBe('pre-1');
+    expect((await res.json()).data.compare).toMatchObject({ carriedOver: 1, kmDriven: 0 });
+  });
+
+  it('flag on: GET open returns the pre-open baseline view and a compare; the close leg is unchanged', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    m.preopenBaseline.mockResolvedValue(PRE);
+    m.conds.mockResolvedValueOnce([openDto(), dto()]);
+    const [open, close] = (await (await get()).json()).data.sections;
+    expect(open.baseline).toMatchObject({ id: 'pre-1', role: 'CHECKLIST', marks: [{ id: 'pm1', status: 'PRE_EXISTING' }] });
+    expect(open.compare).toMatchObject({ carriedOver: 1, newMarks: { minor: 0, major: 0 } });
+    expect(close.baseline).toMatchObject({ id: 'base-1' });
+    expect(m.preopenBaseline).toHaveBeenCalledTimes(1);
+    expect(m.preopenBaseline).toHaveBeenCalledWith({ voucherId: 42, sectionKey: 'open', plate: 'SNB4821K' });
+  });
+
+  it('flag on, SWOP replacement-vehicle (E6): no pre-open baseline', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    m.owner.mockResolvedValue({ form: { ...FORM, voucherType: 'swop-commercial' }, createdByMobileUser: 'mu-1' });
+    m.upsert.mockResolvedValueOnce(dto({ sectionKey: 'replacement-vehicle', role: 'CHECK_OUT' }));
+    await put('replacement-vehicle', BODY);
+    expect(m.preopenBaseline).not.toHaveBeenCalled();
+    expect(m.upsert.mock.calls[0][4].baselineConditionId).toBeNull();
   });
 });

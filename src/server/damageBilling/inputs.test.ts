@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/db', async () => (await import('./__fixtures__/fakeDb')).dbModule);
 import { callsMatching, resetDb } from './__fixtures__/fakeDb';
-import { COND_IN, condRow, markRow, scenario } from './__fixtures__/scenario';
+import { baselineRow, COND_IN, COND_OUT, condRow, markRow, scenario } from './__fixtures__/scenario';
 import { DamageBillingError } from './errors';
 import { checklistFrom, closeSectionOf, isMissingAnswer, loadAssessmentInputs, MISSING_ANSWERS, openSectionOf, RENTAL_VOUCHER_TYPES } from './inputs';
 
@@ -101,6 +101,17 @@ describe('loadAssessmentInputs', () => {
     const out = await load();
     expect(out.compare).toMatchObject({ fuelShortfallEighths: null, kmDriven: null });
     expect(out.readings.out).toBeNull();
+  });
+
+  it('regression (pre-open Task 4.14): the close leg’s baseline is the open leg, never the open leg’s own pre-open baseline', async () => {
+    const PREOPEN_COND = '44444444-4444-4444-8444-444444444444';
+    scenario({ baseline: baselineRow({ baseline_condition_id: PREOPEN_COND }) });
+    const out = await load();
+    expect(out.baselineConditionId).toBe(COND_OUT);
+    expect(out.readings.out).toMatchObject({ odometerKm: 10_000, fuelEighths: 8 });
+    const condIds = callsMatching(/FROM fc_vehicle_conditions c WHERE c\.id = @id/).map((c) => c.inputs.id);
+    expect(condIds).not.toContain(PREOPEN_COND);
+    expect(callsMatching(/fc_preopen_/)).toHaveLength(0);
   });
 
   it('NOT_FOUND / NOT_ASSESSABLE', async () => {

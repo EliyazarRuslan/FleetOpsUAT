@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ findBaseline: vi.fn() }));
+const m = vi.hoisted(() => ({ findBaseline: vi.fn(), findPreopenBaseline: vi.fn() }));
 vi.mock('./store.read', () => ({ findBaseline: m.findBaseline }));
+vi.mock('@/server/preopen/baseline', () => ({ findPreopenBaseline: m.findPreopenBaseline }));
 
 import { baselineFor, baselineView, compareWith } from './api';
 import type { ConditionDto } from './rows';
@@ -26,7 +27,10 @@ function dto(over: Partial<ConditionDto> = {}): ConditionDto {
 
 const current = dto({ id: 'c-now', voucherId: 42, role: 'CHECK_IN', odometerKm: 8000, fuelEighths: 4, marks: [] });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe('baselineFor — cross-voucher access (spec §7, review M2)', () => {
   it('same voucher: full baseline regardless of job access', async () => {
@@ -68,5 +72,74 @@ describe('baselineFor — cross-voucher access (spec §7, review M2)', () => {
     expect(await baselineFor({ role: 'CHECK_OUT' } as never, 42, 'SNB1', { callerOnJob: true })).toBeNull();
     expect(await baselineFor(CHECK_IN, 42, null, { callerOnJob: true })).toBeNull();
     expect(m.findBaseline).not.toHaveBeenCalled();
+  });
+});
+
+describe('baselineFor — rental open leg: the QC-passed pre-open (plan Task 4.14)', () => {
+  const OPEN = { role: 'CHECK_OUT', vehicle: 'PRIMARY' } as never;
+  const RENTAL_OPEN = { sectionKey: 'open', category: 'RENTAL' } as const;
+  const preopen = () => dto({ id: 'pre-1', voucherId: 900, sectionKey: 'bodywork', role: 'CHECKLIST', odometerKm: 5000 });
+
+  it('flag off: exactly today — null for CHECK_OUT, no lookup of any kind', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    expect(await baselineFor(OPEN, 42, 'SNB1', { callerOnJob: true }, RENTAL_OPEN)).toBeNull();
+    expect(m.findPreopenBaseline).not.toHaveBeenCalled();
+    expect(m.findBaseline).not.toHaveBeenCalled();
+  });
+
+  it('flag on: the rental open leg asks for the pre-open baseline of its own (voucher, section, plate)', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    m.findPreopenBaseline.mockResolvedValue(preopen());
+    const b = await baselineFor(OPEN, 42, 'SNB1', { callerOnJob: true }, RENTAL_OPEN);
+    expect(m.findPreopenBaseline).toHaveBeenCalledWith({ voucherId: 42, sectionKey: 'open', plate: 'SNB1' });
+    expect(m.findBaseline).not.toHaveBeenCalled();
+    expect(b?.id).toBe('pre-1');
+    expect(b?.odometerKm).toBe(5000);
+  });
+
+  it('flag on, nothing passed: null', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    m.findPreopenBaseline.mockResolvedValue(null);
+    expect(await baselineFor(OPEN, 42, 'SNB1', { callerOnJob: true }, RENTAL_OPEN)).toBeNull();
+  });
+
+  it('visibility unchanged: a caller not on the job sees the limited view of the pre-open', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    m.findPreopenBaseline.mockResolvedValue(preopen());
+    const b = await baselineFor(OPEN, 42, 'SNB1', { callerOnJob: false }, RENTAL_OPEN);
+    expect(b).toMatchObject({ id: 'pre-1', odometerKm: null, fuelEighths: null, inspectorName: null });
+    expect(b?.marks[0].note).toBe('');
+  });
+
+  it.each([
+    ['SWOP replacement-vehicle (E6)', { role: 'CHECK_OUT', vehicle: 'REPLACEMENT' }, { sectionKey: 'replacement-vehicle', category: 'EXCHANGE' }],
+    ['a non-rental template', OPEN, { sectionKey: 'open', category: 'EXCHANGE' }],
+    ['no section context (older caller)', OPEN, undefined],
+    ['a CHECKLIST section', { role: 'CHECKLIST', vehicle: 'PRIMARY' }, { sectionKey: 'vehicle', category: 'CHECKLIST' }],
+  ])('flag on, %s: no pre-open baseline', async (_label, spec, section) => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    expect(await baselineFor(spec as never, 42, 'SNB1', { callerOnJob: true }, section as never)).toBeNull();
+    expect(m.findPreopenBaseline).not.toHaveBeenCalled();
+  });
+
+  it('flag on, no plate: null, no lookup', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    expect(await baselineFor(OPEN, 42, null, { callerOnJob: true }, RENTAL_OPEN)).toBeNull();
+    expect(m.findPreopenBaseline).not.toHaveBeenCalled();
+  });
+
+  it('the close leg (CHECK_IN) still uses findBaseline, with the flag on too', async () => {
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    m.findBaseline.mockResolvedValue(dto({ voucherId: 42 }));
+    await baselineFor(CHECK_IN, 42, 'SNB1', { callerOnJob: true }, { sectionKey: 'close', category: 'RENTAL' });
+    expect(m.findBaseline).toHaveBeenCalledWith({ vehicleNumber: 'SNB1', sameVoucher: { voucherId: 42, sectionKey: 'open' } });
+    expect(m.findPreopenBaseline).not.toHaveBeenCalled();
+  });
+
+  it('compare for an open leg against the pre-open: pins carried over, deltas computed (the phone shows a compare for CHECK_IN only)', () => {
+    const openLeg = dto({ id: 'c-open', voucherId: 42, role: 'CHECK_OUT', odometerKm: 5000, fuelEighths: 8, marks: [] });
+    const cmp = compareWith(preopen(), openLeg);
+    expect(cmp.carriedOver).toBe(1);
+    expect(cmp.kmDriven).toBe(0);
   });
 });
