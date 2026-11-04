@@ -7,7 +7,16 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { isOpenCloseRentalScopePair } from '@/lib/openRental';
+import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
+import { consumePreOpen } from '@/server/preopen/consume';
+import type { PreopenActor } from '@/server/preopen/events';
+import {
+  PREOPEN_CLEAR,
+  guardMobilePreOpen,
+  preOpenResponseExtra,
+  recordPreOpenWarning,
+  type PreOpenGuard,
+} from '@/server/preopen/guard';
 
 const bodySchema = z.object({
   // Photos captured at the customer's place for THIS delivery — attached to
@@ -17,6 +26,43 @@ const bodySchema = z.object({
     .max(20)
     .optional(),
 });
+
+const PREOPEN_WHERE = 'Mobile Delivered';
+
+/**
+ * Pre-open guard for this visit (plan Task 4.7). Only an Open Rental or
+ * Open-Close leg hands a car over — the job's own vehicle (`vehicle_number`,
+ * the Open Rental plate on an Open-Close trip). Open-Close is tested first
+ * (its text also matches the single-leg checks); a pure Close Rental leg or
+ * any other scope is CLEAR with no read. The job id keys the handover, so a
+ * check already consumed by `job:<id>` (e.g. the same job's mobile check-out)
+ * reads SAME_HANDOVER.
+ */
+async function guardDelivery(
+  pair: WorkshopScopePair, plate: string | null, jobId: string,
+): Promise<PreOpenGuard> {
+  const rentalLeg = isOpenCloseRentalScopePair(pair) || isOpenRentalScopePair(pair);
+  if (!rentalLeg) return PREOPEN_CLEAR;
+  return guardMobilePreOpen(plate, { jobId });
+}
+
+/**
+ * Pre-open after the delivery is stamped: a warned handover writes a WARN
+ * event; a clear one consumes the QC pass on `job:<id>`. CLEAR (flag off,
+ * schema absent, not a rental leg) and SAME_HANDOVER do nothing. A concurrent
+ * double-tap consumes on the same ref, so the second is a no-op. Never throws.
+ */
+async function afterPreOpenDelivery(
+  guard: PreOpenGuard, actor: PreopenActor, plate: string | null, jobId: string,
+): Promise<void> {
+  if (!guard.ok || !guard.state || guard.state.kind === 'SAME_HANDOVER') return;
+  const ref = guard.handoverRef ?? `job:${jobId}`;
+  if (guard.mode === 'warn') {
+    await recordPreOpenWarning(guard, actor, { where: PREOPEN_WHERE, ref });
+    return;
+  }
+  await consumePreOpen({ plate, kind: 'DELIVERED', ref, actor, guardKind: guard.state.kind });
+}
 
 /**
  * POST /api/mobile/assignments/[id]/delivered
@@ -60,8 +106,8 @@ export async function POST(
     const jobResult = await pool
       .request()
       .input('id', sql.NVarChar(100), id)
-      .query<{ workshop_scopes: string | null }>(
-        `SELECT workshop_scopes FROM fc_detailing_jobs WHERE id = @id`,
+      .query<{ workshop_scopes: string | null; vehicle_number: string | null }>(
+        `SELECT workshop_scopes, vehicle_number FROM fc_detailing_jobs WHERE id = @id`,
       );
 
     const job = jobResult.recordset[0];
@@ -101,6 +147,11 @@ export async function POST(
       return NextResponse.json({ success: true, data: { delivered: true } });
     }
 
+    // Pre-open guard (flag-gated) after both early returns, before any write.
+    // No override on the phone: a block says "ask the office".
+    const preOpenGuard = await guardDelivery(target, job.vehicle_number, id);
+    if (!preOpenGuard.ok) return preOpenGuard.response;
+
     // Photos attach when present — optional on every leg. The combined
     // Open-Close leg is detected so the same press stamps the collection too.
     const openClose = isOpenCloseRentalScopePair(target);
@@ -138,6 +189,8 @@ export async function POST(
       .query(
         `UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id`,
       );
+
+    await afterPreOpenDelivery(preOpenGuard, { mobileUserId: mobileUser.id }, job.vehicle_number, id);
 
     // Mirror the delivery photos into job-level photo_urls (planner grid).
     if (photoUrls.length > 0) {
@@ -184,7 +237,13 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      data: { delivered: true, visitCompleted: false, visitCollected: openClose },
+      // preOpenWarning sits inside data: mobileApi.post returns json.data only.
+      data: {
+        delivered: true,
+        visitCompleted: false,
+        visitCollected: openClose,
+        ...preOpenResponseExtra(preOpenGuard),
+      },
     });
   } catch (error) {
     console.error('[mobile delivered] failed:', error);
