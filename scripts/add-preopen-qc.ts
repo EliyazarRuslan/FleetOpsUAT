@@ -9,6 +9,8 @@
  *                    already present (read pool) — writes nothing.
  * Apply:             npx tsx scripts/add-preopen-qc.ts --apply
  * PROD:              npx tsx scripts/add-preopen-qc.ts --print-tsql   (T-SQL for SSMS; no DB connection)
+ *                    Run the printed script with SQLCMD mode ON so `:on error exit`
+ *                    stops it at a failed prerequisite guard.
  *
  * Needs explicit sign-off per environment (AGENTS.md → Migrations).
  * PROD: --print-tsql → SSMS.
@@ -16,7 +18,7 @@
 import dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 dotenv.config({ path: '.env' });
-import { PREOPEN_QC_DDL } from '../src/server/preopen/schema';
+import { PREOPEN_QC_DDL, preopenQcTsql } from '../src/server/preopen/schema';
 
 const label = (statement: string) => statement.replace(/\s+/g, ' ').trim().slice(0, 90);
 
@@ -49,7 +51,7 @@ async function apply() {
 
 async function main() {
   if (process.argv.includes('--print-tsql')) {
-    console.log(PREOPEN_QC_DDL.map((s) => `${s}\nGO`).join('\n'));
+    console.log(preopenQcTsql());
     return;
   }
   await (process.argv.includes('--apply') ? apply() : dryRun());

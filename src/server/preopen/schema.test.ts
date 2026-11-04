@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/db', () => ({ sql: {} }));
-import { PREOPEN_QC_DDL, hasPreopenQcSchema, resetPreopenQcSchemaCache } from './schema';
+import { PREOPEN_QC_DDL, hasPreopenQcSchema, preopenQcTsql, resetPreopenQcSchemaCache } from './schema';
 import {
   ACTION_CATEGORIES, ACTION_SOURCES, ACTION_STATUSES, CHECK_STATUSES, CONSUMED_KINDS, PREOPEN_EVENT_KINDS,
 } from '@/lib/preopen/types';
@@ -146,5 +146,23 @@ describe('hasPreopenQcSchema', () => {
       expect(probe).toContain(`OBJECT_ID('${t}')`);
     }
     expect(probe).toContain('IX_fc_preopen_events_plate');
+  });
+});
+
+describe('preopenQcTsql (--print-tsql for SSMS)', () => {
+  const script = preopenQcTsql();
+
+  // A THROW ends only its own GO batch; without SQLCMD ':on error exit' SSMS
+  // runs the CREATEs after a failed prerequisite guard (partial schema).
+  it('stops at the first error: SQLCMD header and :on error exit before any batch', () => {
+    const lines = script.split('\n');
+    expect(lines[0]).toMatch(/SQLCMD mode ON/i);
+    expect(lines[1]).toBe(':on error exit');
+    expect(script.indexOf(':on error exit')).toBeLessThan(script.indexOf('THROW'));
+  });
+
+  it('prints every DDL statement, in order, each as its own GO batch', () => {
+    const body = script.split('\n').slice(2).join('\n');
+    expect(body).toBe(PREOPEN_QC_DDL.map((s) => `${s}\nGO`).join('\n'));
   });
 });

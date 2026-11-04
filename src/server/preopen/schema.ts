@@ -114,6 +114,17 @@ export const PREOPEN_QC_DDL: readonly string[] = [
    CREATE INDEX IX_fc_preopen_events_plate ON fc_preopen_events (vehicle_number, at DESC)`,
 ];
 
+/** T-SQL for SSMS (`--print-tsql`). Each statement is its own GO batch, and a
+ *  THROW ends only its own batch, so the prerequisite guards stop the run only
+ *  under SQLCMD mode with `:on error exit` (same as add-vehicle-condition). */
+export function preopenQcTsql(): string {
+  return [
+    '-- Run in SSMS with SQLCMD mode ON (Query > SQLCMD Mode)',
+    ':on error exit',
+    ...PREOPEN_QC_DDL.map((s) => `${s}\nGO`),
+  ].join('\n');
+}
+
 let schemaReady = false;
 let warned = false;
 
