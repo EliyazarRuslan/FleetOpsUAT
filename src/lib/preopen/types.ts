@@ -40,6 +40,11 @@ export const PREOPEN_OVERRIDE_MIN = 10;
 export const PREOPEN_OVERRIDE_MAX = 500;
 export const LABEL_MAX = 300;
 export const NOTE_MAX = 1000;
+/** Waive reason (fc_preopen_actions.waive_reason NVARCHAR(500)). */
+export const WAIVE_REASON_MIN = 10;
+export const WAIVE_REASON_MAX = 500;
+/** QC re-open note, stored as the action's assignee_note (NVARCHAR(500)). */
+export const ASSIGNEE_NOTE_MAX = 500;
 export const FIELD_REF_MAX = 120;
 export const LEGAL_TREAD_MM = 1.6; // fixed by law, not a setting
 export const DEFAULT_TYRE_MAX_AGE_YEARS = 5;

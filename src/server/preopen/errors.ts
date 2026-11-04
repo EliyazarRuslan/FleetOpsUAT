@@ -8,6 +8,7 @@ export type PreopenErrorCode =
   | 'INVALID'
   | 'CONFLICT'
   | 'BAD_STATUS'
+  | 'SELF_VERIFY'
   | 'WORKSHOP_ACTIVE'
   | 'NOT_ON_REGISTER'
   | 'SEQUENCE_EXHAUSTED'
@@ -23,6 +24,9 @@ const STATUS: Record<PreopenErrorCode, PreopenErrorStatus> = {
   // Optimistic concurrency: someone saved since the client loaded it.
   CONFLICT: 409,
   BAD_STATUS: 409,
+  // Owner decision Q5 (separation of duties): the doer of an action may not
+  // verify it. No role bypasses this, super_admin included.
+  SELF_VERIFY: 409,
   // Preconditions the office can fix: an active workshop job, the vehicle
   // missing from the availability register.
   WORKSHOP_ACTIVE: 409,

@@ -1,0 +1,45 @@
+// Inputs of the pre-open prep action service (spec 2026-11-02 §5–§6, plan
+// Task 3.4). Client-safe, so the drawer validates with the same rules. The row
+// version is the check's (the drawer's single concurrency token).
+import { z } from 'zod';
+import { ROW_VERSION } from '@/lib/damageBilling/assessmentSchemas';
+import {
+  ACTION_CATEGORIES, ACTION_STATUSES, ASSIGNEE_NOTE_MAX, LABEL_MAX, NOTE_MAX, WAIVE_REASON_MAX, WAIVE_REASON_MIN,
+} from './types';
+
+export const preopenRowVersionSchema = z.string().regex(ROW_VERSION, 'Reload the pre-open check and try again');
+
+export const addActionSchema = z.strictObject({
+  rowVersion: preopenRowVersionSchema,
+  category: z.enum(ACTION_CATEGORIES),
+  label: z.string().trim().min(1, 'Describe the action').max(LABEL_MAX, `At most ${LABEL_MAX} characters`),
+});
+export type AddActionInput = z.infer<typeof addActionSchema>;
+
+/** `note` is the done note for DONE and the reason for WAIVED; ignored otherwise. */
+export const moveActionSchema = z.strictObject({
+  rowVersion: preopenRowVersionSchema,
+  to: z.enum(ACTION_STATUSES),
+  note: z.string().trim().max(NOTE_MAX, `At most ${NOTE_MAX} characters`).optional(),
+}).superRefine((v, ctx) => {
+  const note = v.note ?? '';
+  if (v.to === 'DONE' && note.length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['note'], message: 'Say what was done' });
+  }
+  if (v.to === 'WAIVED' && (note.length < WAIVE_REASON_MIN || note.length > WAIVE_REASON_MAX)) {
+    ctx.addIssue({
+      code: 'custom', path: ['note'], message: `Give a reason (${WAIVE_REASON_MIN}–${WAIVE_REASON_MAX} characters)`,
+    });
+  }
+});
+export type MoveActionInput = z.infer<typeof moveActionSchema>;
+
+export const verifyActionSchema = z.strictObject({ rowVersion: preopenRowVersionSchema });
+export type VerifyActionInput = z.infer<typeof verifyActionSchema>;
+
+/** QC re-open: the note goes back to the doer as the action's assignee note. */
+export const reopenActionSchema = z.strictObject({
+  rowVersion: preopenRowVersionSchema,
+  note: z.string().trim().min(1, 'Say what needs redoing').max(ASSIGNEE_NOTE_MAX, `At most ${ASSIGNEE_NOTE_MAX} characters`),
+});
+export type ReopenActionInput = z.infer<typeof reopenActionSchema>;

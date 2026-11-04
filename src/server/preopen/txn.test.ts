@@ -147,6 +147,7 @@ describe('PreopenError', () => {
     ['INVALID', 400],
     ['CONFLICT', 409],
     ['BAD_STATUS', 409],
+    ['SELF_VERIFY', 409],
     ['WORKSHOP_ACTIVE', 409],
     ['NOT_ON_REGISTER', 409],
     ['SEQUENCE_EXHAUSTED', 409],
