@@ -20,8 +20,8 @@ type SaveRate = (row: RateRow, patch: RatePatch) => void;
 export default function DamageRateTable({ group, onSave, pending }: { group: RateGroup; onSave: SaveRate; pending: boolean }) {
   const headingId = `damage-rates-${group.category.toLowerCase()}`;
   return (
-    <section aria-labelledby={headingId} className="overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
-      <h3 id={headingId} className="border-b border-neutral-100 bg-neutral-50/80 px-4 py-2.5 text-xs font-semibold text-charcoal">
+    <section aria-labelledby={headingId} className="overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-surface-raised">
+      <h3 id={headingId} className="border-b border-neutral-100 bg-neutral-50/80 px-4 py-2.5 text-xs font-semibold text-ink">
         {CATEGORY_LABELS[group.category]}
       </h3>
       <div className="overflow-x-auto">
@@ -51,7 +51,7 @@ function DamageRateRow({ row, onSave, pending }: { row: RateRow; onSave: SaveRat
   return (
     <tr className={active ? 'hover:bg-neutral-50/50' : 'bg-neutral-50/60 text-neutral-500'}>
       <td className="px-4 py-2.5">
-        <span className="font-medium text-charcoal">{row.label}</span>
+        <span className="font-medium text-ink">{row.label}</span>
         <span className="block font-mono text-2xs text-neutral-400">{row.code}</span>
       </td>
       <td className="px-4 py-2.5 text-neutral-700">{PRICE_TABLE_LABELS[row.priceTable]}</td>
@@ -91,7 +91,7 @@ function RateCell({ row, pending, onSave }: { row: RateRow; pending: boolean; on
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="—"
-        className="h-8 w-24 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20 aria-[invalid=true]:border-[var(--status-danger-fg)]"
+        className="h-8 w-24 rounded-md border border-neutral-200 px-2 text-right font-mono text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 aria-[invalid=true]:border-[var(--status-danger-fg)]"
       />
       {row.rate === null && <StatusBadge tone="warning" size="sm">Price needed</StatusBadge>}
       <Button type="submit" variant="ghost" size="compact" disabled={!dirty || !parsed.ok || pending} aria-label={`Save rate for ${row.label}`}>
@@ -123,7 +123,7 @@ function ActiveSwitch({ label, active, disabled, onToggle }: { label: string; ac
         active ? 'border-[var(--color-primary-dark)] bg-[var(--color-primary)]' : 'border-[var(--color-warm-border)] bg-neutral-200'
       }`}
     >
-      <span aria-hidden className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${active ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      <span aria-hidden className={`inline-block size-5 rounded-full bg-surface-raised shadow transition-transform ${active ? 'translate-x-5' : 'translate-x-0.5'}`} />
     </button>
   );
 }

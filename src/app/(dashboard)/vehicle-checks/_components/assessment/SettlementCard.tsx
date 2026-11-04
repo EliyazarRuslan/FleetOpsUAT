@@ -6,7 +6,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 text-sm">
       <dt className="text-neutral-500">{label}</dt>
-      <dd className="min-w-0 break-words font-medium text-charcoal">{children}</dd>
+      <dd className="min-w-0 break-words font-medium text-ink">{children}</dd>
     </div>
   );
 }

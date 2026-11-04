@@ -36,8 +36,8 @@ function PriceTableSwitch({ view, draft, dispatch, readOnly }: ControlsProps) {
               disabled={readOnly || (forced && t.id === 'CONTINENTAL')}
               onClick={() => dispatch({ type: 'priceTable', value: t.id })}
               className={cn(CHIP, active
-                ? 'border-[var(--color-charcoal)] bg-[var(--color-charcoal)] text-white'
-                : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]')}
+                ? 'border-inverse bg-inverse text-on-inverse'
+                : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]')}
             >
               {t.label}
             </button>
@@ -80,14 +80,14 @@ function PanelPicker({ view, draft, dispatch, readOnly }: ControlsProps) {
   const options = [{ value: '', label: 'Choose panel…' }, ...panelOptionsOf(view)];
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium text-charcoal">Panels for broad marks</legend>
+      <legend className="text-sm font-medium text-ink">Panels for broad marks</legend>
       <p className={cn('text-xs', unassigned.size > 0 ? 'font-medium text-[var(--status-warning-fg)]' : 'text-neutral-500')}>
         These marks cover a broad area — pick the panel so they can be priced. Mark ready and Sign stay off until every one has a panel.
       </p>
       {marks.map((m) => (
         <div key={m.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
           <span className="text-sm text-neutral-600">
-            <span className="font-semibold tabular-nums text-charcoal">{numbers.get(m.id)}.</span>{' '}
+            <span className="font-semibold tabular-nums text-ink">{numbers.get(m.id)}.</span>{' '}
             {DAMAGE_LABEL[m.damageType] ?? m.damageType} · {VIEW_LABEL[m.view]}{m.zoneLabel ? ` · ${m.zoneLabel}` : ''}
           </span>
           <Select
@@ -112,13 +112,13 @@ function PanelBeating({ view, draft, dispatch, readOnly }: ControlsProps) {
   const on = new Set(draft.panelBeatingPanelIds);
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium text-charcoal">Panel beating</legend>
+      <legend className="text-sm font-medium text-ink">Panel beating</legend>
       <p className="text-xs text-neutral-500">
         {continental ? 'Continental panel beating goes to a workshop quote (+50 %), not the rate card.' : 'Add panel beating per dented panel, only if required.'}
       </p>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {panels.map((p) => (
-          <label key={p.panelId} className="interactive inline-flex cursor-pointer items-center gap-2 text-sm text-charcoal">
+          <label key={p.panelId} className="interactive inline-flex cursor-pointer items-center gap-2 text-sm text-ink">
             <input
               type="checkbox"
               role="switch"

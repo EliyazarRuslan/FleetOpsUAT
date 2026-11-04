@@ -30,7 +30,7 @@ function AssessmentCell({ row, opening }: { row: AssessListRow; opening: boolean
   if (!row.assessment) return <StatusBadge tone="warning" size="sm">Not started</StatusBadge>;
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs font-semibold tabular-nums text-charcoal">{row.assessment.ref}</span>
+      <span className="text-xs font-semibold tabular-nums text-ink">{row.assessment.ref}</span>
       <StatusBadge tone={STATUS_TONE[row.assessment.status]} size="sm">{STATUS_LABEL[row.assessment.status]}</StatusBadge>
     </span>
   );
@@ -39,7 +39,7 @@ function AssessmentCell({ row, opening }: { row: AssessListRow; opening: boolean
 function CustomerCell({ row }: { row: AssessListRow }) {
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="max-w-[12rem] truncate text-sm text-charcoal">{row.assessment?.customerName ?? '—'}</span>
+      <span className="max-w-[12rem] truncate text-sm text-ink">{row.assessment?.customerName ?? '—'}</span>
       {row.agreementNo && <span className="text-xs tabular-nums text-neutral-500">{row.agreementNo}</span>}
     </span>
   );
@@ -65,7 +65,7 @@ function Row({ row, selected, opening, openable, onOpen }: RowProps) {
       <td className={cn(TD, WIDE)}><CustomerCell row={row} /></td>
       <td className={TD}><AssessmentCell row={row} opening={opening} /></td>
       <td className={cn(TD, 'text-xs text-neutral-600')}>{billableSummary(row)}</td>
-      <td className={cn(TD, 'whitespace-nowrap text-right text-sm font-semibold tabular-nums text-charcoal')}>{totalOf(row)}</td>
+      <td className={cn(TD, 'whitespace-nowrap text-right text-sm font-semibold tabular-nums text-ink')}>{totalOf(row)}</td>
     </tr>
   );
 }
@@ -82,7 +82,7 @@ function Card({ row, opening, openable, onOpen }: Omit<RowProps, 'selected'>) {
       >
         <span className="flex items-center justify-between gap-3">
           <PlateCell plate={row.plate} />
-          <span className="text-sm font-semibold tabular-nums text-charcoal">{totalOf(row)}</span>
+          <span className="text-sm font-semibold tabular-nums text-ink">{totalOf(row)}</span>
         </span>
         <span className="text-xs tabular-nums text-neutral-500">
           {fmtSgDateTime(row.lockedAt ?? row.capturedAt) || '—'}{row.assessment?.customerName ? ` · ${row.assessment.customerName}` : ''}
