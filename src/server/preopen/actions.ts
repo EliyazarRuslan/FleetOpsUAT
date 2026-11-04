@@ -17,7 +17,7 @@ import type { z } from 'zod';
 import { AuthError } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import {
-  addActionSchema, moveActionSchema, reopenActionSchema, verifyActionSchema,
+  addActionSchema, moveActionSchema, reopenActionSchema, SELF_VERIFY_MESSAGE, verifyActionSchema,
   type AddActionInput, type MoveActionInput, type ReopenActionInput, type VerifyActionInput,
 } from '@/lib/preopen/actionSchemas';
 import { canMoveAction, isTerminalCheckStatus, statusAfterActions } from '@/lib/preopen/lifecycle';
@@ -38,7 +38,7 @@ interface Locked {
   actions: PreopenActionRow[];
 }
 
-export const SELF_VERIFY_MESSAGE = 'Another QC Lead must verify an action you completed';
+export { SELF_VERIFY_MESSAGE };
 
 export function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const r = schema.safeParse(input);

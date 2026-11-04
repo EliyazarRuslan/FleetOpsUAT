@@ -8,6 +8,9 @@ import {
   ACTION_CATEGORIES, ACTION_STATUSES, ASSIGNEE_NOTE_MAX, LABEL_MAX, NOTE_MAX, WAIVE_REASON_MAX, WAIVE_REASON_MIN,
 } from './types';
 
+/** Owner decision Q5: the doer of an action may not verify it (server 409 SELF_VERIFY; the UI disables Verify). */
+export const SELF_VERIFY_MESSAGE = 'Another QC Lead must verify an action you completed';
+
 export const preopenRowVersionSchema = z.string().regex(ROW_VERSION, 'Reload the pre-open check and try again');
 
 export const addActionSchema = z.strictObject({
