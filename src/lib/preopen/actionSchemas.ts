@@ -79,3 +79,25 @@ export const actionPatchSchema = z.discriminatedUnion('op', [
   }),
 ]);
 export type ActionPatchInput = z.infer<typeof actionPatchSchema>;
+
+// ---------------------------------------------------------------- POST /api/pre-open/[id]/workshop
+
+export const WORKSHOP_SEND_MAX_ACTIONS = 20;
+export const WORKSHOP_NAME_MAX = 255;
+
+/**
+ * Send 1–20 prep actions to a workshop job (plan Task 3.6). `linkJobId`: the
+ * vehicle's active job id offered by a WORKSHOP_ACTIVE answer — linking only
+ * stamps the actions, it never creates a job (and releases no vendor).
+ */
+export const workshopSendSchema = z.strictObject({
+  rowVersion: preopenRowVersionSchema,
+  actionIds: z.array(z.uuid('Pick the actions again'))
+    .min(1, 'Pick at least one action')
+    .max(WORKSHOP_SEND_MAX_ACTIONS, `At most ${WORKSHOP_SEND_MAX_ACTIONS} actions at a time`)
+    .refine((ids) => new Set(ids.map((i) => i.toLowerCase())).size === ids.length, 'An action is picked twice'),
+  workshopName: z.string().trim().min(1, 'Name the workshop').max(WORKSHOP_NAME_MAX, 'Workshop name too long'),
+  vendorId: z.string().trim().min(1).max(100).optional(),
+  linkJobId: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/, 'Not a workshop job id').optional(),
+});
+export type WorkshopSendInput = z.infer<typeof workshopSendSchema>;

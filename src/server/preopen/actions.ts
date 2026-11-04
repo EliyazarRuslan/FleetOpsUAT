@@ -40,7 +40,7 @@ interface Locked {
 
 export const SELF_VERIFY_MESSAGE = 'Another QC Lead must verify an action you completed';
 
-function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
+export function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const r = schema.safeParse(input);
   if (r.success) return r.data;
   const issues = r.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message }));
@@ -49,7 +49,7 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
 
 const badStatus = (message: string): PreopenError => new PreopenError('BAD_STATUS', message);
 
-function assertOpenCheck(header: PreopenCheckHeader | null, rowVersion: string): PreopenCheckHeader {
+export function assertOpenCheck(header: PreopenCheckHeader | null, rowVersion: string): PreopenCheckHeader {
   if (!header) throw new PreopenError('NOT_FOUND', 'Pre-open check not found');
   if (!sameVersion(header.rowVersion, rowVersion)) throw conflict();
   if (isTerminalCheckStatus(header.status)) throw badStatus(`A ${header.status} check can no longer be changed`);
