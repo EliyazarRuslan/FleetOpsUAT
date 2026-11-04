@@ -36,3 +36,18 @@ describe('damage rate card entry', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('pre-open QC entry', () => {
+  it.each([['true', true], ['', false]])('NEXT_PUBLIC_PREOPEN_QC_ENABLED=%j → listed %s (super_admin)', async (flag, listed) => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_PREOPEN_QC_ENABLED', flag);
+    const { SETTINGS_NAV: nav } = await import('./settingsNav');
+    const entry = nav.find((i) => i.id === 'preopen-qc');
+    expect(Boolean(entry)).toBe(listed);
+    if (entry) {
+      expect(entry).toMatchObject({ role: 'super_admin', group: 'operations' });
+      expect(entry.keywords).toEqual(expect.arrayContaining(['pre-open', 'qc', 'tyre', 'enforcement']));
+    }
+    vi.unstubAllEnvs();
+  });
+});

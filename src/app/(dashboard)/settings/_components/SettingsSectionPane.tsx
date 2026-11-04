@@ -16,6 +16,7 @@ import WorkflowsSection from './workflows/WorkflowsSection';
 import IncentiveRulesSection from './IncentiveRulesSection';
 import IncentiveTypesSection from './IncentiveTypesSection';
 import DamageRatesSection from './DamageRatesSection';
+import PreopenQcSection from './PreopenQcSection';
 import AuditLogSection from './AuditLogSection';
 import ActiveSessionsSection from './ActiveSessionsSection';
 import EmailSettingsSection from './EmailSettingsSection';
@@ -55,6 +56,7 @@ const SECTION_PANES: Record<string, ComponentType> = {
   'incentive-rules': IncentiveRulesSection,
   'incentive-types': IncentiveTypesSection,
   'damage-rates': DamageRatesSection,
+  'preopen-qc': PreopenQcSection,
   'active-sessions': ActiveSessionsSection,
   'audit-log': AuditLogSection,
   email: EmailSettingsSection,
