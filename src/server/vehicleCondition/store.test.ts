@@ -37,7 +37,7 @@ function respond(q: string, i: Inputs): { recordset: R[]; rowsAffected: number[]
     const cited = Object.entries(i).filter(([k]) => /^b\d+$/.test(k)).map(([, v]) => String(v));
     return out(cited.filter((id) => m.marks.get(id)?.condition_id === i.condition_id).map((id) => ({ id })));
   }
-  if (q.includes('SELECT id, locked_at FROM fc_vehicle_conditions WITH')) {
+  if (q.includes('SELECT id, locked_at, baseline_condition_id FROM fc_vehicle_conditions WITH')) {
     return out([...m.conds.values()].filter((c) => c.voucher_id === i.voucher_id && c.section_key === i.section_key));
   }
   if (q.includes('SELECT voucher_id, locked_at FROM fc_vehicle_conditions WITH') || q.includes('SELECT voucher_id FROM fc_vehicle_conditions') || q.includes('SELECT id FROM fc_vehicle_conditions WHERE id')) {
@@ -739,6 +739,50 @@ describe('upsertCondition — pre-open baseline carry (rental open leg, Task 4.1
     expect(count('fc_preopen_')).toBe(0);
     expect(count(`m.status <> 'RESOLVED'`)).toBe(0);
     expect(m.preopenSchema).not.toHaveBeenCalled();
+  });
+
+  describe('kill switch: flag turned off mid-draft with carried pre-open marks', () => {
+    const carried = () => [mark(MA), mark(carriedMarkId(CID, P1), { status: 'PRE_EXISTING', baselineMarkId: P1 })];
+    const draftWithCarry = async () => {
+      vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+      seedPreopen();
+      await upsert(payload(), 'open', ctxOpen);
+      expect(condOf(CID)?.baseline_condition_id).toBe(PRE);
+      vi.stubEnv('PREOPEN_QC_ENABLED', '');
+      m.calls.length = 0;
+      m.preopenSchema.mockClear();
+    };
+
+    it('the next autosave (no baseline resolved, carried marks cited) keeps the stored baseline: no 400', async () => {
+      await draftWithCarry();
+      const dto = await upsert(payload(carried()), 'open', CTX);
+      expect(dto.baselineConditionId).toBe(PRE);
+      expect(stored()).toEqual([
+        { id: MA, status: 'NEW', baseline_mark_id: null },
+        { id: carriedMarkId(CID, P1), status: 'PRE_EXISTING', baseline_mark_id: P1 },
+      ]);
+      // Flag off: still no carry and no fc_preopen_* read.
+      expect(count('fc_preopen_')).toBe(0);
+      expect(m.preopenSchema).not.toHaveBeenCalled();
+    });
+
+    it('the stored baseline is still validated: a cited mark not in it is a 400', async () => {
+      await draftWithCarry();
+      const bad = [mark(MA), mark(MB, { status: 'PRE_EXISTING', baselineMarkId: MB })];
+      expect(await err(upsert(payload(bad), 'open', CTX))).toMatchObject({ code: 'INVALID' });
+    });
+
+    it('nothing cited: the row behaves as before (baseline cleared)', async () => {
+      await draftWithCarry();
+      const dto = await upsert(payload(), 'open', CTX);
+      expect(dto.baselineConditionId).toBeNull();
+    });
+
+    it('a CHECK_IN leg never falls back to a stored baseline', async () => {
+      await draftWithCarry();
+      const ctxIn = { ...CTX, sectionCondition: { role: 'CHECK_IN', vehicle: 'PRIMARY' } as const };
+      expect(await err(upsert(payload(carried()), 'open', ctxIn))).toMatchObject({ code: 'INVALID' });
+    });
   });
 
   it('the close leg (baselineFrom open) carries the open leg\'s PRE_EXISTING marks as PRE_EXISTING; no pre-open read', async () => {

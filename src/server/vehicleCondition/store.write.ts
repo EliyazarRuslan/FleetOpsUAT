@@ -75,7 +75,6 @@ export async function upsertCondition(
     const exec = txExec(tx);
     const formData = await lockOwnedDraftVoucher(exec, voucherId, caller.mobileUserId, sectionKey);
     const cleanliness = cleanlinessFor(payload, formData, sectionKey);
-    const w: RowWrite = { caller, voucherId, sectionKey, payload, ctx, spec, cleanliness, repaired };
     const existing = await lockConditionRow(exec, voucherId, sectionKey);
     if (existing) {
       if (existing.id !== payload.id) {
@@ -83,7 +82,9 @@ export async function upsertCondition(
       }
       if (existing.locked) throw new ConditionError('SECTION_LOCKED', MSG.locked);
     }
-    await assertBaselineRefs(exec, payload, ctx);
+    const rowCtx = withStoredOpenLegBaseline(ctx, spec, payload, existing);
+    const w: RowWrite = { caller, voucherId, sectionKey, payload, ctx: rowCtx, spec, cleanliness, repaired };
+    await assertBaselineRefs(exec, payload, rowCtx);
     if (existing) {
       await writeConditionRow(exec, 'UPDATE', w);
     } else {
@@ -97,6 +98,26 @@ export async function upsertCondition(
   }, 'upsert');
   if (created) auditCondition('CONDITION_CREATE', caller, { conditionId: dto.id, voucherId, sectionKey });
   return dto;
+}
+
+/**
+ * Kill-switch safety for the rental open leg (a CHECK_OUT). Its only possible
+ * stored baseline is the pre-open one (Task 4.14); with PREOPEN_QC_ENABLED
+ * turned off mid-draft — or the pre-open schema gone — the route resolves no
+ * baseline, yet the phone keeps sending the carried marks' baselineMarkId on
+ * every autosave, which assertBaselineRefs would reject (400) for good. So
+ * when no baseline was resolved but the payload cites baseline marks, the
+ * row's stored baseline is kept (open question 9 stability) and validated as
+ * usual. This changes only a save that was otherwise a certain 400: a
+ * CHECK_OUT row stores no baseline unless pre-open set one, and CHECK_IN is
+ * untouched. No extra read (the locked row already carries the column).
+ */
+function withStoredOpenLegBaseline(
+  ctx: UpsertConditionContext, spec: SectionConditionSpec, payload: ConditionInput, existing: LockedRow | null,
+): UpsertConditionContext {
+  if (ctx.baselineConditionId || spec.role !== 'CHECK_OUT' || !existing?.baselineConditionId) return ctx;
+  if (!payload.marks.some((m) => m.baselineMarkId)) return ctx;
+  return { ...ctx, baselineConditionId: existing.baselineConditionId };
 }
 
 /**
@@ -193,13 +214,21 @@ function cleanlinessFor(payload: ConditionInput, rawFormData: unknown, sectionKe
 }
 
 /** Step 2: the (voucher, section) row — seeks UX_vc_voucher_section; HOLDLOCK covers the empty key too. */
-async function lockConditionRow(exec: Exec, voucherId: number, sectionKey: string): Promise<{ id: string; locked: boolean } | null> {
+interface LockedRow {
+  id: string;
+  locked: boolean;
+  baselineConditionId: string | null;
+}
+
+async function lockConditionRow(exec: Exec, voucherId: number, sectionKey: string): Promise<LockedRow | null> {
   const r = rows(await exec()
     .input('voucher_id', sql.Int, voucherId)
     .input('section_key', sql.NVarChar(60), sectionKey)
-    .query(`SELECT id, locked_at FROM fc_vehicle_conditions WITH (UPDLOCK, HOLDLOCK)
+    .query(`SELECT id, locked_at, baseline_condition_id FROM fc_vehicle_conditions WITH (UPDLOCK, HOLDLOCK)
       WHERE voucher_id = @voucher_id AND section_key = @section_key`))[0];
-  return r ? { id: String(r.id), locked: r.locked_at != null } : null;
+  if (!r) return null;
+  const baselineConditionId = r.baseline_condition_id == null ? null : String(r.baseline_condition_id);
+  return { id: String(r.id), locked: r.locked_at != null, baselineConditionId };
 }
 
 /** A client id already used by another voucher/section is a conflict (PK insert is the backstop). */
