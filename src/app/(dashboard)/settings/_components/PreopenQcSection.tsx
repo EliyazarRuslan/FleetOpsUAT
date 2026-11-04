@@ -42,8 +42,12 @@ type Body = { success?: boolean; data?: PreopenQcSettings; error?: string };
 
 async function call(init?: RequestInit): Promise<PreopenQcSettings> {
   const res = await fetch(ENDPOINT, init);
+  if (!res.ok) {
+    const failed = (await res.json().catch(() => ({}))) as Body;
+    throw new Error(failed.error ?? 'Pre-open settings are unavailable');
+  }
   const body = (await res.json().catch(() => ({}))) as Body;
-  if (!res.ok || !body.success || !body.data) throw new Error(body.error ?? 'Pre-open settings are unavailable');
+  if (!body.success || !body.data) throw new Error(body.error ?? 'Pre-open settings are unavailable');
   return body.data;
 }
 
@@ -84,12 +88,42 @@ interface FormProps {
   saved: PreopenQcSettings;
 }
 
-/** Remounted (via key) whenever the saved values change, so the draft always starts from them. */
+interface Draft {
+  enforcement: EnforcementMode;
+  ageText: string;
+  treadText: string;
+}
+
+/** Only the keys whose valid draft value differs from the saved one. */
+function buildPatch(saved: PreopenQcSettings, draft: Draft, age: number | null, tread: number | null): SettingsPatch {
+  return {
+    ...(draft.enforcement !== saved.enforcement ? { enforcement: draft.enforcement } : {}),
+    ...(age !== null && age !== saved.tyreMaxAgeYears ? { tyreMaxAgeYears: age } : {}),
+    ...(tread !== null && tread !== saved.treadReplaceMm ? { treadReplaceMm: tread } : {}),
+  };
+}
+
+/** Holds only the user's edits (null = untouched, so the saved value shows). The form is
+ *  remounted (via key) whenever the saved values change, which clears the edits. */
+function useDraft(saved: PreopenQcSettings) {
+  const [edits, setEdits] = useState<Partial<Draft>>({});
+  const draft: Draft = {
+    enforcement: saved.enforcement,
+    ageText: String(saved.tyreMaxAgeYears),
+    treadText: String(saved.treadReplaceMm),
+    ...edits,
+  };
+  const edit = (patch: Partial<Draft>) => setEdits((prev) => ({ ...prev, ...patch }));
+  return { draft, edit };
+}
+
 function PreopenQcForm({ saved }: FormProps) {
   const queryClient = useQueryClient();
-  const [enforcement, setEnforcement] = useState<EnforcementMode>(saved.enforcement);
-  const [ageText, setAgeText] = useState(String(saved.tyreMaxAgeYears));
-  const [treadText, setTreadText] = useState(String(saved.treadReplaceMm));
+  const { draft, edit } = useDraft(saved);
+  const { enforcement, ageText, treadText } = draft;
+  const setEnforcement = (value: EnforcementMode) => edit({ enforcement: value });
+  const setAgeText = (value: string) => edit({ ageText: value });
+  const setTreadText = (value: string) => edit({ treadText: value });
   const age = parseThreshold('tyreMaxAgeYears', ageText);
   const tread = parseThreshold('treadReplaceMm', treadText);
 
@@ -103,11 +137,7 @@ function PreopenQcForm({ saved }: FormProps) {
     },
   });
 
-  const patch: SettingsPatch = {
-    ...(enforcement !== saved.enforcement ? { enforcement } : {}),
-    ...(age !== null && age !== saved.tyreMaxAgeYears ? { tyreMaxAgeYears: age } : {}),
-    ...(tread !== null && tread !== saved.treadReplaceMm ? { treadReplaceMm: tread } : {}),
-  };
+  const patch = buildPatch(saved, draft, age, tread);
   const canSave = age !== null && tread !== null && Object.keys(patch).length > 0 && !save.isPending;
   const rangeHint = (key: NumberKey) => `Between ${BOUNDS[key].min} and ${BOUNDS[key].max}`;
 
