@@ -42,7 +42,7 @@ function InfoRow({ label, value, wrap = false }: { label: string; value: string;
   return (
     <div>
       <p className="text-xs font-semibold text-neutral-400">{label}</p>
-      <p className={`mt-0.5 text-xs font-semibold text-charcoal${wrap ? ' whitespace-pre-wrap break-words' : ''}`}>{value}</p>
+      <p className={`mt-0.5 text-xs font-semibold text-ink${wrap ? ' whitespace-pre-wrap break-words' : ''}`}>{value}</p>
     </div>
   );
 }

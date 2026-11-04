@@ -35,13 +35,13 @@ export default function VehicleAccidentStrip({ summary }: { summary: VehicleAcci
         {stats.map((s) => (
           <div key={s.label} className="min-w-0">
             <dt className="text-xs text-neutral-500">{s.label}</dt>
-            <dd className="mt-0.5 text-sm font-semibold tabular-nums text-charcoal">{s.value}</dd>
+            <dd className="mt-0.5 text-sm font-semibold tabular-nums text-ink">{s.value}</dd>
           </div>
         ))}
         <div className="min-w-0">
           <dt className="text-xs text-neutral-500">Worst severity</dt>
           <dd className="mt-0.5 text-sm">
-            {worst ? <StatusBadge tone={worst.tone}>{worst.label}</StatusBadge> : <span className="font-semibold text-charcoal">None</span>}
+            {worst ? <StatusBadge tone={worst.tone}>{worst.label}</StatusBadge> : <span className="font-semibold text-ink">None</span>}
           </dd>
         </div>
       </dl>

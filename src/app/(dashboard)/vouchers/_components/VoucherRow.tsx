@@ -185,7 +185,7 @@ export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedee
         {vehicle && <span className="whitespace-nowrap">{vehicle}</span>}
       </div>
       <div className="mt-2 flex items-center justify-between">
-        <span className="text-sm font-bold text-neutral-900">
+        <span className="text-sm font-bold text-ink">
           {amountLabel(voucher.amount)}
         </span>
         <span className="text-xs text-neutral-400" suppressHydrationWarning>

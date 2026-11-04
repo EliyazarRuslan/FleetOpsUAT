@@ -90,8 +90,8 @@ function FilterForm({ value, onChange }: ChecksFilterBarProps) {
                 className={cn(
                   CHIP,
                   active
-                    ? 'border-[var(--color-charcoal)] bg-[var(--color-charcoal)] text-white'
-                    : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
+                    ? 'border-[var(--color-charcoal)] bg-inverse text-on-inverse'
+                    : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]',
                 )}
               >
                 {chip.label}
@@ -99,7 +99,7 @@ function FilterForm({ value, onChange }: ChecksFilterBarProps) {
             );
           })}
         </div>
-        <label className="interactive inline-flex cursor-pointer items-center gap-2 text-sm text-charcoal">
+        <label className="interactive inline-flex cursor-pointer items-center gap-2 text-sm text-ink">
           <input
             type="checkbox"
             role="switch"

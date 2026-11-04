@@ -24,12 +24,13 @@ export default function ApprovalCardSummary({ item }: ApprovalCardSummaryProps) 
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         {/* Vehicle + job number when the object could be resolved; the raw
             id is the fallback, and stays available as the tooltip. */}
-        <p className="min-w-0 truncate text-base font-semibold tabular-nums text-charcoal" title={item.objectId}>
+        <p className="min-w-0 truncate text-base font-semibold tabular-nums text-ink" title={item.objectId}>
           {itemTitle(item)}
         </p>
         <StatusBadge status={item.currentStepKey ?? item.status} size="sm" />
         <SlaBadge item={item} />
       </div>
+
       {item.subtitle && (
         <p className="mt-0.5 truncate text-sm text-neutral-600" title={item.subtitle}>
           {item.subtitle}

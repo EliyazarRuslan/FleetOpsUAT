@@ -96,7 +96,7 @@ export default function ChargesTable(props: TableProps) {
             </thead>
             <tbody>
               {charges.map((c) => (
-                <tr key={c.id} className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors">
+                <tr key={c.id} className="border-b border-neutral-50 hover:bg-[var(--status-warning-bg)]/30 transition-colors">
                   <td className="px-4 py-3 font-bold text-primary-accessible">{c.charge_ref}</td>
                   <td className="px-4 py-3 text-neutral-600 text-xs tabular-nums">{sourceLabel(c)}</td>
                   <td className="px-4 py-3">
@@ -120,7 +120,7 @@ export default function ChargesTable(props: TableProps) {
       {/* Mobile cards */}
       <div className="md:hidden space-y-3">
         {charges.map((c) => (
-          <div key={c.id} className="bg-white rounded-2xl border border-neutral-200/80 p-4">
+          <div key={c.id} className="bg-surface-raised rounded-2xl border border-neutral-200/80 p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-bold text-primary-accessible text-sm">{c.charge_ref}</p>
@@ -131,7 +131,7 @@ export default function ChargesTable(props: TableProps) {
             <div className="mt-2 text-sm font-medium text-neutral-700">{c.customer_name || '—'}</div>
             <div className="mt-1 flex items-center justify-between">
               <StatusBadge tone="neutral" size="sm">{humanizeCategory(c.category)}</StatusBadge>
-              <span className="text-sm font-bold text-neutral-900 tabular-nums">{formatCurrency(Number(c.amount))}</span>
+              <span className="text-sm font-bold text-ink tabular-nums">{formatCurrency(Number(c.amount))}</span>
             </div>
             <div className="mt-3 border-t border-neutral-100 pt-3">
               <ChargeRowActions {...props} c={c} />

@@ -30,7 +30,7 @@ function AnomalyCard({ anomaly }: { anomaly: Anomaly }) {
   return (
     <li className="card px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium tabular-nums text-charcoal">{anomaly.entity}</span>
+        <span className="text-sm font-medium tabular-nums text-ink">{anomaly.entity}</span>
         <StatusBadge status={anomaly.severity} size="sm" />
         <span className="text-xs text-neutral-500">{statusLabel(anomaly.type)}</span>
       </div>

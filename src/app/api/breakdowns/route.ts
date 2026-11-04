@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
@@ -14,7 +15,7 @@ const createSchema = z.object({
   vehicleNumber: z.string().min(1).max(50),
   summary: z.string().min(1).max(500),
   severity: z.enum(['NORMAL', 'HIGH', 'CRITICAL']).default('NORMAL'),
-  location: z.string().max(255).optional(),
+  location: plainText(255).optional(),
   towRequired: z.boolean().default(false),
   workshopName: z.string().max(255).optional(),
   // Recovery flow fields

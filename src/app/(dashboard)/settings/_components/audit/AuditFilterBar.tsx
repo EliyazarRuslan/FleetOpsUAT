@@ -31,8 +31,8 @@ const ACTION_OPTIONS = [
 ];
 
 const CONTROL =
-  'h-9 rounded-md border border-[var(--color-warm-border)] bg-white px-2.5 text-xs text-charcoal ' +
-  'placeholder:text-neutral-400 focus:border-charcoal focus:outline-none sm:h-8';
+  'h-9 rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-2.5 text-xs text-ink ' +
+  'placeholder:text-neutral-400 focus:border-ink focus:outline-none sm:h-8';
 
 export default function AuditFilterBar({
   filters,
@@ -155,7 +155,7 @@ export default function AuditFilterBar({
           <button
             type="button"
             onClick={onClear}
-            className="interactive rounded-md px-2 py-1 text-xs font-medium text-neutral-500 hover:text-charcoal"
+            className="interactive rounded-md px-2 py-1 text-xs font-medium text-neutral-500 hover:text-ink"
           >
             Clear all
           </button>
@@ -227,8 +227,8 @@ function ModuleChip({
       aria-pressed={selected}
       className={`interactive inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
         selected
-          ? 'border-charcoal bg-charcoal font-medium text-white'
-          : 'border-[var(--color-warm-border)] bg-white text-neutral-500 hover:border-[var(--color-primary)] hover:text-charcoal'
+          ? 'border-inverse bg-inverse font-medium text-on-inverse'
+          : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-500 hover:border-[var(--color-primary)] hover:text-ink'
       }`}
     >
       {label}

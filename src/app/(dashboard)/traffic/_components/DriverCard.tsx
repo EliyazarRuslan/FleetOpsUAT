@@ -3,6 +3,7 @@
 import Avatar from '@/components/ui/Avatar';
 import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { CspDiv } from '@/components/security/Csp';
 import { PlateCell } from '@/components/ui/table';
 import { statusLabel } from '@/lib/status/statusTone';
 import type { Driver, DriverJob } from './types';
@@ -71,11 +72,11 @@ export default function DriverCard({ driver, onStatusChange }: DriverCardProps) 
         <div className="flex min-w-0 items-center gap-3">
           <Avatar name={driver.name} />
           <div className="min-w-0">
-            <p className="truncate font-semibold text-charcoal" title={driver.name}>{driver.name}</p>
+            <p className="truncate font-semibold text-ink" title={driver.name}>{driver.name}</p>
             <p className="text-xs tabular-nums text-neutral-500">
               {driver.totalJobs} jobs · {completionPct}% done
               {driver.incentiveEarned > 0 && (
-                <span className="ml-1 font-medium text-[var(--color-success)]">${driver.incentiveEarned}</span>
+                <span className="ml-1 font-medium text-[var(--status-success-fg)]">${driver.incentiveEarned}</span>
               )}
             </p>
           </div>
@@ -84,7 +85,7 @@ export default function DriverCard({ driver, onStatusChange }: DriverCardProps) 
       </div>
 
       <div className="mt-3 h-1.5 rounded-xs bg-neutral-100" aria-hidden>
-        <div
+        <CspDiv
           className="h-1.5 w-full origin-left rounded-xs bg-[var(--color-success)] transition-transform"
           style={{ transform: `scaleX(${completionPct / 100})` }}
         />

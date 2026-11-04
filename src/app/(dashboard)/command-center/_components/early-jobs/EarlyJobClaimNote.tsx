@@ -15,7 +15,7 @@ export default function EarlyJobClaimNote({ jobId, canDecide }: { jobId: string;
   const item = data?.items[0];
   if (!data || !item || item.state === 'UNTAGGED') return null;
   return (
-    <div className="mt-3 overflow-hidden rounded-lg border border-[color-mix(in_srgb,var(--status-warning-fg)_25%,transparent)] bg-white">
+    <div className="mt-3 overflow-hidden rounded-lg border border-[color-mix(in_srgb,var(--status-warning-fg)_25%,transparent)] bg-surface-raised">
       <p className="label-th border-b border-[var(--color-warm-border)] px-4 py-1.5">
         Early Job · ${data.amount} when departed before {data.cutoff}
       </p>

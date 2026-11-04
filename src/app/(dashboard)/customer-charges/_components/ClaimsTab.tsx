@@ -131,7 +131,7 @@ export default function ClaimsTab() {
   return (
     <div className="space-y-5">
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="signature-stats grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
           title="Submitted"
           value={stats.submitted}
@@ -230,7 +230,7 @@ export default function ClaimsTab() {
       ) : (
         <>
           {/* Desktop table */}
-          <div className="crm-list-table hidden overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm shadow-neutral-900/[0.03] md:block">
+          <div className="crm-list-table hidden overflow-hidden rounded-2xl border border-neutral-200/80 bg-surface-raised shadow-sm shadow-neutral-900/[0.03] md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -249,7 +249,7 @@ export default function ClaimsTab() {
                     <tr
                       key={c.id}
                       {...rowClickProps(() => setActiveClaimId(c.id))}
-                      className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-amber-50/30"
+                      className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-[var(--status-warning-bg)]/30"
                     >
                       <td className="px-4 py-3 font-bold text-primary-accessible">
                         <RowOpenButton onOpen={() => setActiveClaimId(c.id)} label={`claim ${c.claimRef}`}>
@@ -291,7 +291,7 @@ export default function ClaimsTab() {
                 key={c.id}
                 type="button"
                 onClick={() => setActiveClaimId(c.id)}
-                className="block w-full rounded-2xl border border-neutral-200/80 bg-white p-4 text-left transition-colors active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
+                className="block w-full rounded-2xl border border-neutral-200/80 bg-surface-raised p-4 text-left transition-colors active:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
                 aria-label={`Review claim ${c.claimRef}`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -305,7 +305,7 @@ export default function ClaimsTab() {
                   <StatusBadge tone={CATEGORY_TONE[c.category]} size="sm">
                     {humanizeCategory(c.category)}
                   </StatusBadge>
-                  <span className="text-sm font-bold tabular-nums text-neutral-900">
+                  <span className="text-sm font-bold tabular-nums text-ink">
                     {formatCurrency(Number(c.amount))}
                   </span>
                 </div>

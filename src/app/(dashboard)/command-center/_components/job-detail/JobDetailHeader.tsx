@@ -1,6 +1,8 @@
 'use client';
 
 import RentalStatePill from '@/components/command-center/RentalStatePill';
+import RecordHeader from '@/components/ui/record/RecordHeader';
+import { FLEET_MISSING_TOKENS, isMissing } from '@/lib/display';
 import type { DetailingJob } from '../../_lib/types';
 import { s } from '../../_lib/constants';
 import JobLifecycleButtons from './JobLifecycleButtons';
@@ -16,36 +18,41 @@ interface JobDetailHeaderProps {
   onCancelJob: () => void;
 }
 
-/** Header strip: plate/model/company, rental pill, lifecycle buttons, reschedule + status. */
+/**
+ * Identity header (shared RecordHeader, inline density): plate, model and
+ * company (a fleet #N/A is dropped, not shown), the rental pill and the
+ * essential actions — Reopen/Cancel, reschedule and the status select, which
+ * stays the status display as on production's board.
+ */
 export default function JobDetailHeader({ job: j, date, slotKey, slotLabel, handleSave, onCancelJob }: JobDetailHeaderProps) {
   const vehicleNumber = s(j.vehicleNumber);
   return (
-    <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
-      <span className="text-sm font-bold text-charcoal">{vehicleNumber}</span>
-      <span className="text-xs text-neutral-500">{s(j.vehicleModel)}</span>
-      <span className="text-xs text-neutral-400">|</span>
-      <span className="text-xs text-neutral-500">{s(j.company)}</span>
-      {/* Rental state — only for the merged Open / Close Rental lane. Derived
-          from the replacement vehicle, so it follows assign/unassign with no
-          second field to keep in step (@/lib/rentalState). */}
-      <RentalStatePill timeSlot={slotKey} replacementVehicle={j.replacementVehicle} />
-      <JobLifecycleButtons
-        status={j.status}
-        vehicleNumber={vehicleNumber}
-        slotLabel={slotLabel}
-        onReopen={() => handleSave(j.id, 'status', 'PENDING')}
-        onCancel={onCancelJob}
-      />
-      <div className="ml-auto flex items-center gap-2">
-        <RescheduleControl
-          jobId={j.id}
-          vehicleNumber={vehicleNumber}
-          date={date}
-          slotKey={slotKey}
-          handleSave={handleSave}
-        />
-        <JobStatusSelect jobId={j.id} status={j.status} vehicleNumber={vehicleNumber} onSave={handleSave} className="w-36" />
-      </div>
-    </div>
+    <RecordHeader
+      title={vehicleNumber || '—'}
+      context={[j.vehicleModel, j.company].map((part) => (isMissing(part, FLEET_MISSING_TOKENS) ? null : s(part)))}
+      // Rental state — only for the merged Open / Close Rental lane. Derived
+      // from the replacement vehicle, so it follows assign/unassign with no
+      // second field to keep in step (@/lib/rentalState).
+      badges={<RentalStatePill timeSlot={slotKey} replacementVehicle={j.replacementVehicle} />}
+      actions={
+        <>
+          <JobLifecycleButtons
+            status={j.status}
+            vehicleNumber={vehicleNumber}
+            slotLabel={slotLabel}
+            onReopen={() => handleSave(j.id, 'status', 'PENDING')}
+            onCancel={onCancelJob}
+          />
+          <RescheduleControl
+            jobId={j.id}
+            vehicleNumber={vehicleNumber}
+            date={date}
+            slotKey={slotKey}
+            handleSave={handleSave}
+          />
+          <JobStatusSelect jobId={j.id} status={j.status} vehicleNumber={vehicleNumber} onSave={handleSave} className="w-36" />
+        </>
+      }
+    />
   );
 }

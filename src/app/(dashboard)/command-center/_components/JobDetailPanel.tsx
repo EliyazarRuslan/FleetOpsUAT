@@ -31,7 +31,7 @@ export default function JobDetailPanel({ jobId, handleSave, setSendTarget }: Job
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center border-t border-neutral-200 bg-white px-4 py-4">
+      <div className="flex items-center justify-center border-t border-neutral-200 bg-surface-raised px-4 py-4">
         <Spinner size="sm" className="size-5" />
       </div>
     );
@@ -39,13 +39,13 @@ export default function JobDetailPanel({ jobId, handleSave, setSendTarget }: Job
 
   if (isError || !data?.data) {
     return (
-      <div className="border-t border-neutral-200 bg-white px-4 py-3 text-center text-xs">
-        <span className="text-red-600">Failed to load job details</span>
+      <div className="border-t border-neutral-200 bg-surface-raised px-4 py-3 text-center text-xs">
+        <span className="text-[var(--status-danger-fg)]">Failed to load job details</span>
         <button
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="interactive ml-2 font-semibold text-charcoal underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
+          className="interactive ml-2 font-semibold text-ink underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
         >
           {isFetching ? 'Retrying…' : 'Retry'}
         </button>

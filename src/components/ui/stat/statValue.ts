@@ -14,7 +14,7 @@ export const LEGACY_TONE: Record<LegacyStatTone, StatTone> = {
 };
 
 export const VALUE_TONE_CLASS: Record<StatTone, string> = {
-  neutral: 'text-charcoal',
+  neutral: 'text-ink',
   success: 'text-[var(--status-success-fg)]',
   warning: 'text-[var(--status-warning-fg)]',
   danger: 'text-[var(--status-danger-fg)]',

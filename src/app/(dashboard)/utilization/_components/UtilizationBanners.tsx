@@ -17,7 +17,7 @@ function DisclosureButton({ open, onToggle, controls, children }: { open: boolea
       aria-expanded={open}
       aria-controls={controls}
       onClick={onToggle}
-      className="interactive inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+      className="interactive inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {children}
       <svg className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -33,7 +33,7 @@ export function DegradedSourceBanner({ report }: { report: UtilizationReport }) 
   const detailId = useId();
   if (report.source !== 'fleet-listing-mirror') return null;
   return (
-    <div role="status" className="card border-amber-200 bg-amber-50/70 px-4 py-2.5 text-sm text-amber-800">
+    <div role="status" className="card border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/70 px-4 py-2.5 text-sm text-[var(--status-warning-fg)]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="min-w-0 flex-1">
           <span className="font-semibold">Degraded source:</span> showing the nightly Fleet Listing sync
@@ -41,7 +41,7 @@ export function DegradedSourceBanner({ report }: { report: UtilizationReport }) 
         </p>
         <DisclosureButton open={open} onToggle={() => setOpen((v) => !v)} controls={detailId}>Details</DisclosureButton>
       </div>
-      <p id={detailId} hidden={!open} className="mt-1.5 text-amber-700">
+      <p id={detailId} hidden={!open} className="mt-1.5 text-[var(--status-warning-fg)]">
         Live MX (Fabric) mirror unreachable. Grouping falls back to vehicle type, hired-out uses the customer-name
         proxy, and the product filter is unavailable. Daily snapshots pause while degraded so the trend never
         records proxy numbers.
@@ -55,7 +55,7 @@ function ConflictsTable({ conflicts }: { conflicts: UtilizationVehicle[] }) {
   const paged = usePagedRows(conflicts, String(conflicts.length), PAGE_SIZE);
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border border-amber-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-[var(--status-warning-border)] bg-surface-raised">
         <table className="w-full text-sm">
           <thead className="border-b border-[var(--color-warm-border)]">
             <tr>
@@ -88,7 +88,7 @@ export function ConflictsBanner({ conflicts }: { conflicts: UtilizationVehicle[]
   if (conflicts.length === 0) return null;
   const noun = plural(conflicts.length, 'conflict');
   return (
-    <section className="card border-amber-200 bg-amber-50/70 px-4 py-2.5 text-sm text-amber-800" aria-label="Status conflicts">
+    <section className="card border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/70 px-4 py-2.5 text-sm text-[var(--status-warning-fg)]" aria-label="Status conflicts">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="min-w-0 flex-1">
           <span className="font-semibold tabular-nums">{fmtInt(conflicts.length)} {noun}:</span> MX shows hired and FleetOps
@@ -110,14 +110,14 @@ export function UnknownPlatesBanner({ unknownPlates }: { unknownPlates: Utilizat
   if (unknownPlates.length === 0) return null;
   const noun = plural(unknownPlates.length, 'plate');
   return (
-    <div role="status" className="card border-red-200 bg-red-50/60 px-4 py-2.5 text-sm text-red-700">
+    <div role="status" className="card border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/60 px-4 py-2.5 text-sm text-[var(--status-danger-fg)]">
       <p>
         <span className="font-semibold tabular-nums">{fmtInt(unknownPlates.length)} FleetOps replacement {noun}</span> not in
         the MX eligible fleet. Excluded from every count; fix the plate or the MX asset record.
       </p>
       <ul className="mt-2 flex flex-wrap gap-1.5">
         {unknownPlates.map((u) => (
-          <li key={u.plate} className="whitespace-nowrap rounded-md bg-white/80 px-2 py-0.5 text-sm">
+          <li key={u.plate} className="whitespace-nowrap rounded-md bg-surface-raised/80 px-2 py-0.5 text-sm">
             <PlateCell plate={u.plate} />
             {u.covers && <span className="tabular-nums text-neutral-500"> → {u.covers}</span>}
           </li>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { CspDiv, CspSvg } from '@/components/security/Csp';
 import { CHART, CHART_LAYOUT, CHART_TEXT_MIN, formatChartDate } from './chart-tokens';
 import { computeLineLayout, type LinePoint } from './lineChartLayout';
 import { hasChartData } from './theme';
@@ -72,7 +73,7 @@ export default function LineChart({
 
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className={fill ? 'h-auto w-full' : 'w-full'} style={fill ? undefined : { height }} role="img" aria-label={summary(points, label, formatLabel)}>
+      <CspSvg viewBox={`0 0 ${W} ${H}`} className={fill ? 'h-auto w-full' : 'w-full'} style={fill ? undefined : { height }} role="img" aria-label={summary(points, label, formatLabel)}>
         {ticks.map((t) => (
           <g key={t.value}>
             <line x1={padL} x2={W - CHART_LAYOUT.PAD_R} y1={t.y} y2={t.y} stroke={CHART.grid} strokeWidth={1} />
@@ -82,7 +83,7 @@ export default function LineChart({
         {areas.map((d) => <path key={d} d={d} fill={color} opacity={0.08} />)}
         <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {points.map((p, i) => (p.count === null ? null : (
-          <circle key={p.date} cx={x(i)} cy={y(p.count)} r={hover === i ? 4 : 2.5} fill={color} style={{ pointerEvents: 'none' }} />
+          <circle key={p.date} cx={x(i)} cy={y(p.count)} r={hover === i ? 4 : 2.5} fill={color} className="pointer-events-none" />
         )))}
         {xTicks.map((tickIdx) => (
           <text key={points[tickIdx].date} x={x(tickIdx)} y={H - 6} fontSize={CHART_TEXT_MIN} fill={CHART.text}
@@ -97,13 +98,13 @@ export default function LineChart({
         {hover !== null && (
           <line x1={x(hover)} x2={x(hover)} y1={CHART_LAYOUT.PAD_T} y2={CHART_LAYOUT.PAD_T + innerH} stroke={CHART.charcoal} strokeWidth={1} strokeDasharray="2 2" opacity={0.3} />
         )}
-      </svg>
+      </CspSvg>
       {hovered && hover !== null && (
-        <div aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2" style={{ left: `${Math.min(85, Math.max(15, (x(hover) / W) * 100))}%` }}>
+        <CspDiv aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2" style={{ left: `${Math.min(85, Math.max(15, (x(hover) / W) * 100))}%` }}>
           <ChartTooltip series={series} active label={formatLabel(hovered.date)} format={readValue}
             details={details ? () => details(hover) : undefined}
             payload={[{ dataKey: 'count', value: hovered.count, payload: { count: hovered.count } }]} />
-        </div>
+        </CspDiv>
       )}
     </div>
   );

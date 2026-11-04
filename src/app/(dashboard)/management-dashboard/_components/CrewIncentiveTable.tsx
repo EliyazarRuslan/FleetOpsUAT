@@ -26,14 +26,14 @@ export default function CrewIncentiveTable({ crew, month }: { crew: CrewIncentiv
         <tbody>
           {crew.map((row) => (
             <tr key={row.mobileUserId} className="border-t border-[var(--color-warm-border)]">
-              <th scope="row" className="py-2 pl-3 pr-2 text-left text-sm font-semibold text-charcoal">
+              <th scope="row" className="py-2 pl-3 pr-2 text-left text-sm font-semibold text-ink">
                 <span className="block max-w-[9rem] truncate xl:max-w-[14rem]" title={row.name}>{row.name}</span>
               </th>
               <td className="px-2 py-2 text-right text-sm tabular-nums text-neutral-600">{money(row.detailing)}</td>
               <td className="px-2 py-2 text-right text-sm tabular-nums text-neutral-600">{money(row.recovery)}</td>
               <td className="px-2 py-2 text-right text-sm tabular-nums text-neutral-500">{money(row.rosterDuty)}</td>
               <td className="px-2 py-2 text-right text-sm tabular-nums text-[var(--status-danger-fg)]">{row.deductions ? money(row.deductions) : '—'}</td>
-              <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-charcoal">{money(row.total)}</td>
+              <td className="px-2 py-2 text-right text-sm font-bold tabular-nums text-ink">{money(row.total)}</td>
               <td className="whitespace-nowrap px-2 py-2 text-right align-middle">
                 <Link href={incentivesHref({ month, crew: row.mobileUserId })} aria-label={`Open time record for ${row.name}`} className="interactive rounded-sm text-sm font-medium text-[var(--color-primary-accessible)] hover:underline">
                   Open time record

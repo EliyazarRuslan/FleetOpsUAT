@@ -29,7 +29,7 @@ describe('StatCard', () => {
   it('never colours a zero', () => {
     render(<StatCard label="Overdue" value={0} tone="danger" />);
     expect(screen.getByText('0').className).not.toContain('status-danger-fg');
-    expect(screen.getByText('0').className).toContain('text-charcoal');
+    expect(screen.getByText('0').className).toContain('text-ink');
   });
 
   it('ignores legacy icon/colour props and maps legacy title/subtitle', () => {

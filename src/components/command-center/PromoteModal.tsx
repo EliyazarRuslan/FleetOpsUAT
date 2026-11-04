@@ -69,10 +69,10 @@ function slotState(m: PromoteTarget, remainingBySlot: Record<string, number>, pa
   const full = remaining <= 0;
   const cutoff = SLOT_CUTOFFS_MIN[m.key];
   const title = pastCutoff && cutoff != null ? `Cutoff ${fmtCutoff(cutoff)} passed for today` : undefined;
-  if (pastCutoff && !canOverride) return { blocked: true, label: 'Past cutoff', tone: 'text-[var(--color-gb-alert)]', title };
-  if (full) return { blocked: true, label: 'Full', tone: 'text-[var(--color-gb-alert)]', title };
-  if (pastCutoff) return { blocked: false, label: 'Past cutoff · override', tone: 'text-[var(--color-warning)]', title };
-  return { blocked: false, label: `${remaining} left`, tone: remaining <= 2 ? 'text-[var(--color-warning)]' : 'text-neutral-500' };
+  if (pastCutoff && !canOverride) return { blocked: true, label: 'Past cutoff', tone: 'text-[var(--status-danger-fg)]', title };
+  if (full) return { blocked: true, label: 'Full', tone: 'text-[var(--status-danger-fg)]', title };
+  if (pastCutoff) return { blocked: false, label: 'Past cutoff · override', tone: 'text-[var(--status-warning-fg)]', title };
+  return { blocked: false, label: `${remaining} left`, tone: remaining <= 2 ? 'text-[var(--status-warning-fg)]' : 'text-neutral-500' };
 }
 
 function DatePicker({ date, setDate, todayIso, tomorrowIso }: { date: string; setDate: (d: string) => void; todayIso: string; tomorrowIso: string }) {
@@ -106,7 +106,7 @@ function DatePicker({ date, setDate, todayIso, tomorrowIso }: { date: string; se
 function OverrideReason({ slot, value, onChange }: { slot: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-warning)]/5 p-3">
-      <p className="mb-2 text-xs font-semibold text-[var(--color-warning)]">
+      <p className="mb-2 text-xs font-semibold text-[var(--status-warning-fg)]">
         Cutoff {fmtCutoff(SLOT_CUTOFFS_MIN[slot])} has passed for this slot today.
       </p>
       <Textarea

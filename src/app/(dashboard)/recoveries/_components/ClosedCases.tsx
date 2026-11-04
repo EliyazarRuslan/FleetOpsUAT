@@ -72,12 +72,12 @@ export default function ClosedCases({ cases, meta, forceOpen }: ClosedCasesProps
           type="button"
           aria-expanded={open}
           onClick={() => setExpanded(!open)}
-          className="interactive rounded text-sm font-semibold text-neutral-500 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+          className="interactive rounded text-sm font-semibold text-neutral-500 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           {open ? 'Hide' : 'Show'} {heading.title}
           {heading.note && <span className="font-normal"> · {heading.note}</span>}
         </button>
-        <Link href="/recovery-completed" className="interactive rounded text-sm font-semibold text-charcoal underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">
+        <Link href="/recovery-completed" className="interactive rounded text-sm font-semibold text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
           Completed jobs in Recovery Completed →
         </Link>
       </div>

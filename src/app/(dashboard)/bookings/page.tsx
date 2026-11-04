@@ -87,7 +87,7 @@ export default function BookingsPage() {
       />
 
       {/* Mobile primary CTA */}
-      <div className="sm:hidden sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-4 px-4 py-2 bg-white/90 backdrop-blur border-b border-neutral-100">
+      <div className="sm:hidden sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-4 px-4 py-2 bg-surface-raised/90 backdrop-blur border-b border-neutral-100">
         <Button className="flex w-full justify-center" onClick={() => setShowCreate(true)}>+ New booking</Button>
       </div>
 
@@ -161,7 +161,7 @@ export default function BookingsPage() {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {bookings.map((b) => (
-                    <tr key={b.id} className="hover:bg-amber-50/30 transition-colors">
+                    <tr key={b.id} className="hover:bg-[var(--status-warning-bg)]/30 transition-colors">
                       <td className="px-4 py-3"><PlateCell plate={b.assetnum} className="font-semibold" /></td>
                       <td className="px-4 py-3 text-neutral-600 max-w-[180px] lg:max-w-none">
                         <div className="font-medium truncate">{b.customer_name}</div>
@@ -173,7 +173,7 @@ export default function BookingsPage() {
                         {fmtDate(b.end_date, '—')}
                       </td>
                       <td className="hidden lg:table-cell px-4 py-3 text-neutral-600 whitespace-nowrap">{b.daily_rate ? `${fmtMoney(b.daily_rate)}/day` : '—'}</td>
-                      <td className="px-4 py-3 font-medium text-charcoal whitespace-nowrap">{b.total_amount ? fmtMoney(b.total_amount) : '—'}</td>
+                      <td className="px-4 py-3 font-medium text-ink whitespace-nowrap">{b.total_amount ? fmtMoney(b.total_amount) : '—'}</td>
                       <td className="px-4 py-3">
                         <StatusMenu
                           value={b.status}
@@ -215,7 +215,7 @@ export default function BookingsPage() {
                       {fmtDate(b.end_date, '—')}
                     </span>
                     {b.daily_rate && <span>{fmtMoney(b.daily_rate)}/day</span>}
-                    {b.total_amount && <span className="font-medium text-charcoal">{fmtMoney(b.total_amount)}</span>}
+                    {b.total_amount && <span className="font-medium text-ink">{fmtMoney(b.total_amount)}</span>}
                   </div>
                   {b.notes && <p className="text-xs text-neutral-500 line-clamp-2">{b.notes}</p>}
                 </div>

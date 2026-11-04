@@ -11,7 +11,7 @@ const LIST_GRID = 'grid gap-3 lg:grid-cols-2 xl:grid-cols-1';
 
 /** Navigation styled as a command button — jobs are created on the Command Center. */
 const LINK_BUTTON =
-  'interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] px-3 text-xs font-medium text-[var(--color-command-fg)] hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+  'interactive inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] px-3 text-xs font-medium text-[var(--color-command-fg)] hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 function CreateJobsLink() {
   return (

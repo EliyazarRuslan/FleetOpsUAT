@@ -85,12 +85,25 @@ vi.mock('@/server/db', () => ({ db: m.prisma, getDb: () => m.prisma }));
 vi.mock('@/server/utilization', () => ({ buildUtilizationReport: vi.fn(async () => ({ rows: [] })) }));
 vi.mock('@/lib/fleet-stats', () => ({ fetchGbcrFleetSummary: vi.fn(async () => ({})) }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, resetIn: 0 })) }));
-vi.mock('@/server/chatTools', () => ({ CHAT_TOOLS: [], runChatTool: vi.fn(async () => ({})) }));
+vi.mock('@/server/chatTools', () => ({
+  CHAT_TOOLS: [],
+  availableChatTools: () => [],
+  assistantSqlToolEnabled: () => true,
+  runChatTool: vi.fn(async () => ({})),
+}));
 // Authenticated pass-cases would otherwise call the live LLM (Anthropic or
 // OpenAI fallback) and time out / spend tokens when a key is in local env.
+vi.mock('@/server/ai/providerResolver', () => ({
+  resolveAiTarget: vi.fn(async () => ({ kind: 'ok', target: { source: 'env', providerName: 'stub' } })),
+}));
 vi.mock('@/server/chatLlm', () => ({
+  AiProviderCallError: class AiProviderCallError extends Error {},
   configuredChatProvider: vi.fn(() => 'openai'),
   runAssistantChat: vi.fn(async () => ({
+    reply: 'ok',
+    usage: { input_tokens: 1, output_tokens: 1 },
+  })),
+  runGeneralChat: vi.fn(async () => ({
     reply: 'ok',
     usage: { input_tokens: 1, output_tokens: 1 },
   })),
@@ -122,6 +135,7 @@ import { GET as aiForecast } from '../ai/forecast/route';
 import { GET as aiMaintenance } from '../ai/maintenance/route';
 import { POST as aiChat } from '../ai/chat/route';
 import { POST as chatPost } from '../chat/route';
+import { POST as aiGeneralPost } from '../ai/general/route';
 import { GET as auditGet } from '../audit/route';
 import { GET as customersGet } from '../customers/route';
 import { GET as agreementsGet } from '../customers/[code]/agreements/route';
@@ -154,6 +168,8 @@ const cases: RouteCase[] = [
   { method: 'POST', path: '/api/ai/chat', handler: aiChat, gate: 'role', body: chatBody },
   // Global dashboard assistant — login-only by design (see route comment).
   { method: 'POST', path: '/api/chat', handler: chatPost, gate: 'auth', body: chatBody },
+  // Assistant General tab — login-only like /api/chat; no tools, no FleetOps data.
+  { method: 'POST', path: '/api/ai/general', handler: aiGeneralPost, gate: 'auth', body: chatBody },
 
   { method: 'GET', path: '/api/audit', handler: auditGet, gate: 'role' },
   { method: 'GET', path: '/api/customers', handler: customersGet, gate: 'role' },

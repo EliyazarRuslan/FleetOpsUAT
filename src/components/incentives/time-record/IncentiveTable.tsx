@@ -142,7 +142,7 @@ export default function IncentiveTable({
     <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between">
         <span className="flex items-baseline gap-2">
-          <h3 className="text-base font-semibold text-charcoal">{title}</h3>
+          <h3 className="text-base font-semibold text-ink">{title}</h3>
           <span className="text-xs text-neutral-500">CCR / SRT incentives</span>
         </span>
         {canEdit && !editing && (
@@ -175,7 +175,7 @@ export default function IncentiveTable({
 
 /** Number column, type column and the two amounts share one grid so every row lines up and fits the panel. */
 const ROW_GRID = 'grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2';
-const INPUT = 'h-9 w-full min-w-0 rounded-md border border-neutral-200 bg-white px-3 text-sm tabular-nums placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1';
+const INPUT = 'h-9 w-full min-w-0 rounded-md border border-neutral-200 bg-surface-raised px-3 text-sm tabular-nums placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1';
 
 function DraftRowFields({
   row,
@@ -223,7 +223,7 @@ function DraftRowFields({
         type="button"
         onClick={onRemove}
         aria-label={`Remove row ${index + 1}`}
-        className="interactive flex size-8 items-center justify-center rounded-md text-neutral-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-charcoal"
+        className="interactive flex size-8 items-center justify-center rounded-md text-neutral-500 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-ink"
       >
         <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -259,7 +259,7 @@ function IncentiveDraftEditor({
   const canAdd = typeOptionsFor(catalogue, [...types, ''], types.length).length > 0;
 
   return (
-    <div className="rounded-2xl border border-[var(--color-warm-border)] bg-white p-4">
+    <div className="rounded-2xl border border-[var(--color-warm-border)] bg-surface-raised p-4">
       <div className={`${ROW_GRID} mb-1 text-xs font-medium text-neutral-500`} aria-hidden>
         <span>#</span><span>Incentive type</span><span>Amount $ (CCR)</span><span>Amount $ (Admin)</span><span />
       </div>
@@ -277,7 +277,7 @@ function IncentiveDraftEditor({
         ))}
       </div>
       {dupes.length > 0 && (
-        <p role="alert" className="mt-2 text-xs text-[var(--color-danger)]">
+        <p role="alert" className="mt-2 text-xs text-[var(--status-danger-fg)]">
           {dupes.join(', ')} is listed more than once. Keep one row per incentive type.
         </p>
       )}
@@ -287,7 +287,7 @@ function IncentiveDraftEditor({
           onClick={addRow}
           disabled={!canAdd}
           title={canAdd ? undefined : 'Every incentive type already has a row'}
-          className="interactive rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-charcoal hover:text-charcoal disabled:cursor-not-allowed disabled:opacity-50"
+          className="interactive rounded-md border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
           + Add incentive
         </button>

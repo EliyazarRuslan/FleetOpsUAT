@@ -36,7 +36,7 @@ function LoadFailed({ onRetry }: { onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="interactive rounded font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="interactive rounded font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         Retry
       </button>
@@ -76,11 +76,11 @@ export default function EarlyJobToggle({ jobId }: { jobId: string }) {
         onClick={() => rows.act(item, tagged ? 'UNTAG' : 'RETAG')}
         className={cn(
           'interactive inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-2xs font-semibold',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
           'disabled:cursor-not-allowed disabled:opacity-60',
           tagged
             ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
-            : 'border-neutral-200 bg-white text-neutral-500',
+            : 'border-neutral-200 bg-surface-raised text-neutral-500',
         )}
       >
         <span aria-hidden className={cn('size-2 rounded-full', tagged ? 'bg-[var(--color-primary)]' : 'bg-neutral-300')} />

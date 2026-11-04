@@ -7,6 +7,8 @@ import SectionHead from './VoucherSectionHead';
 import { detailKeyOf, sectionProgress, type SectionProgress } from './formHelpers';
 import { allOkPatch, sectionAnchorId, type SectionStage } from './voucherLegs';
 import type { VoucherFieldValue, VoucherFormData, VoucherSection } from '@/lib/vehicleVouchers/types';
+import { CspSection } from '@/components/security/Csp';
+
 
 interface VoucherSectionCardProps {
   section: VoucherSection;
@@ -186,7 +188,7 @@ export default function VoucherSectionCard({
   const okPatch = !readOnly && !disabled && !upcoming && onChangeMany ? allOkPatch(section, data) : null;
 
   return (
-    <section
+    <CspSection
       id={sectionAnchorId(section.key)}
       aria-labelledby={`${sectionAnchorId(section.key)}-title`}
       style={{ animationDelay: `${delayMs}ms` }}
@@ -209,6 +211,6 @@ export default function VoucherSectionCard({
         />
       )}
       <FoldedCondition show={!open && !upcoming} slot={conditionSlot} />
-    </section>
+    </CspSection>
   );
 }

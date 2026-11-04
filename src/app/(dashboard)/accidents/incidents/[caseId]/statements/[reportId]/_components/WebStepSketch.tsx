@@ -33,7 +33,7 @@ function DrawPanel({ disabled, busy, hasSketch, onSave }: { disabled: boolean; b
 
 function PhotoPanel({ disabled, busy, onPick }: { disabled: boolean; busy: boolean; onPick: (file: File | undefined) => void }) {
   return (
-    <label className="interactive flex min-h-11 w-fit cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-white px-4 text-sm font-semibold text-charcoal focus-within:ring-2 focus-within:ring-charcoal">
+    <label className="interactive flex min-h-11 w-fit cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 text-sm font-semibold text-ink focus-within:ring-2 focus-within:ring-ink">
       {busy ? 'Saving…' : 'Choose a photo of the sketch'}
       <input type="file" accept="image/*" className="sr-only" disabled={disabled || busy} onChange={(ev) => onPick(ev.target.files?.[0])} />
     </label>
@@ -55,14 +55,14 @@ export default function WebStepSketch(props: WebStepSketchProps) {
         <img
           src={`${fileHref.sketch(caseId, reportId)}?v=${upload.version}`}
           alt="Saved sketch plan"
-          className="w-full max-w-xl rounded-lg border border-[var(--color-warm-border)] bg-white"
+          className="w-full max-w-xl rounded-lg border border-[var(--color-warm-border)] bg-surface-raised"
         />
       )}
       {!disabled && (mode === 'DRAWN'
         ? <DrawPanel disabled={disabled} busy={upload.busy} hasSketch={hasSketch} onSave={(b) => void upload.send(b, 'DRAWN')} />
         : <PhotoPanel disabled={disabled} busy={upload.busy} onPick={(f) => f && void upload.send(f, 'PHOTO')} />)}
       <p role="status" className="m-0 min-h-5 text-sm text-neutral-700">{upload.message || (hasSketch ? 'A sketch is saved.' : '')}</p>
-      {errorAt('sketch.url') && <p role="alert" className="m-0 text-sm text-[var(--color-danger)]">Save a sketch or a photo of one.</p>}
+      {errorAt('sketch.url') && <p role="alert" className="m-0 text-sm text-[var(--status-danger-fg)]">Save a sketch or a photo of one.</p>}
       <AreaField
         label="Describe circumstance of the accident"
         rows={6}

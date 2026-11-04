@@ -5,6 +5,7 @@ import type { DashTab } from '@/lib/managementDashboard/types';
 import { tvStartIndex } from '../_lib/dashUrl';
 import { useFullscreen } from '../_lib/useFullscreen';
 import { useTvCycle } from '../_lib/useTvCycle';
+import { CspDiv } from '@/components/security/Csp';
 import { useTvFit } from '../_lib/useTvFit';
 
 const CYCLE_MS = 20_000;
@@ -76,7 +77,7 @@ export default function TvMode({ tabs, initialTab, render, onExit }: TvModeProps
     <div
       ref={wrapperRef}
       data-kiosk
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-charcoal px-8 py-6 text-white"
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-inverse px-8 py-6 text-on-inverse"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -91,16 +92,16 @@ export default function TvMode({ tabs, initialTab, render, onExit }: TvModeProps
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
       >
-        <div
+        <CspDiv
           className="h-full bg-[var(--color-primary)] transition-[width] duration-200 ease-linear"
           style={{ width: `${progress * 100}%` }}
         />
       </div>
 
       <div ref={stageRef} className="mt-6 min-h-0 flex-1 overflow-hidden">
-        <div ref={boxRef} className="origin-top" style={{ transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined }}>
-          <div style={{ zoom: fit.zoom }}>{body}</div>
-        </div>
+        <CspDiv ref={boxRef} className="origin-top" style={{ transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined }}>
+          <CspDiv style={{ zoom: fit.zoom }}>{body}</CspDiv>
+        </CspDiv>
       </div>
 
       <p className="mt-4 shrink-0 text-center text-xs text-white/40">
@@ -117,7 +118,7 @@ export function TvHeader({ title, paused, onExit }: { title: string; paused: boo
   return (
     <header className="flex flex-wrap items-baseline justify-between gap-4">
       <div className="flex items-baseline gap-4">
-        <span className="text-sm font-bold tracking-[var(--tracking-label)] text-[var(--color-primary)]">GOLDBELL</span>
+        <span className="text-sm font-bold tracking-[var(--tracking-label)] text-[var(--color-primary-on-dark)]">GOLDBELL</span>
         <span className="text-sm font-semibold text-white/70">FleetOps</span>
       </div>
       <h1 className="text-2xl font-bold text-white">{title}</h1>

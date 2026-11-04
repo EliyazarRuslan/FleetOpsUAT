@@ -67,15 +67,15 @@ function AmountBreakdown({ cell }: { cell: AutoCell }) {
 }
 
 const STAT_TONE = {
-  default: 'text-charcoal',
-  strong: 'text-charcoal font-extrabold',
-  danger: 'text-[var(--color-danger)]',
+  default: 'text-ink',
+  strong: 'text-ink font-extrabold',
+  danger: 'text-[var(--status-danger-fg)]',
   muted: 'text-neutral-400',
 } as const;
 
 function Stat({ label, value, tone = 'default' }: { label: string; value: string; tone?: keyof typeof STAT_TONE }) {
   return (
-    <div className="bg-white px-2 py-2">
+    <div className="bg-surface-raised px-2 py-2">
       <dt className="text-xs font-medium text-neutral-500">{label}</dt>
       <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${STAT_TONE[tone]}`}>{value}</dd>
     </div>
@@ -91,11 +91,11 @@ function EvidenceItem({ row, onOpen }: { row: EvidenceRow; onOpen: () => void })
         onClick={onOpen}
         className="interactive flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[var(--color-primary)]/5"
       >
-        <span className="w-14 shrink-0 text-xs font-semibold text-charcoal tabular-nums">{fmtDayShort(row.date)}</span>
+        <span className="w-14 shrink-0 text-xs font-semibold text-ink tabular-nums">{fmtDayShort(row.date)}</span>
         <span className="w-8 shrink-0 text-xs font-medium text-neutral-500">{DOW_LABELS[weekday]}</span>
         <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">{row.label}</span>
         {row.amount != null && (
-          <span className="shrink-0 text-xs font-semibold text-charcoal tabular-nums">{fmtMoney(row.amount)}</span>
+          <span className="shrink-0 text-xs font-semibold text-ink tabular-nums">{fmtMoney(row.amount)}</span>
         )}
       </button>
     </li>

@@ -3,6 +3,8 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import { CAT_PALETTE } from '@/components/charts';
 import type { JobRow } from '@/lib/managementDashboard/types';
+import { CspSpan } from '@/components/security/Csp';
+
 
 const CATEGORY_COLOR: Record<JobRow['category'], string> = {
   DETAILING: CAT_PALETTE[1],
@@ -40,11 +42,11 @@ export default function JobRowsList({ rows }: { rows: JobRow[] }) {
         {rows.map((row) => (
           // Below 2xl the CCE stacks under the company so the company keeps its width.
           <li key={row.id} className={`${ROW_GRID} py-2.5 text-xs`}>
-            <span className="flex items-center gap-2 font-semibold text-charcoal">
-              <span className="size-2 shrink-0 rounded-full" style={{ background: CATEGORY_COLOR[row.category] }} aria-hidden />
+            <span className="flex items-center gap-2 font-semibold text-ink">
+              <CspSpan className="size-2 shrink-0 rounded-full" style={{ background: CATEGORY_COLOR[row.category] }} aria-hidden />
               <span className="truncate" title={row.ref ?? undefined}>{row.ref ?? '—'}</span>
             </span>
-            <span className="truncate tabular-nums text-charcoal" title={row.vehicle ?? undefined}>{row.vehicle ?? '—'}</span>
+            <span className="truncate tabular-nums text-ink" title={row.vehicle ?? undefined}>{row.vehicle ?? '—'}</span>
             <span className="flex min-w-0 flex-col gap-y-1 2xl:contents">
               <span className="truncate text-neutral-500" title={row.company ?? undefined}>{row.company ?? '—'}</span>
               <span className="truncate text-neutral-500" title={row.cce ?? undefined}>{row.cce ?? 'Unassigned'}</span>

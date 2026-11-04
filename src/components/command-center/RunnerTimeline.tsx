@@ -61,12 +61,12 @@ export default function RunnerTimeline({ jobId }: Props) {
 
   if (isError) {
     return (
-      <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
+      <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
         Could not load runner timeline.
         <button
           type="button"
           onClick={() => refetch()}
-          className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-white px-1.5 py-0.5 font-semibold text-[var(--color-gb-alert)] hover:bg-white/80"
+          className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-surface-raised px-1.5 py-0.5 font-semibold text-[var(--status-danger-fg)] hover:bg-surface-raised/80"
         >
           Retry
         </button>
@@ -88,7 +88,7 @@ export default function RunnerTimeline({ jobId }: Props) {
   const inactive = sorted.filter((t) => t.revokedAt || isExpired(t.expiresAt));
 
   return (
-    <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+    <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-surface-raised">
       {active.map((t) => (
         <TokenRow key={t.token} token={t} active />
       ))}
@@ -170,7 +170,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
       >
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotTone(status, active)}`} />
         <span className="min-w-0 flex-1 truncate">
-          <span className="text-sm font-semibold text-charcoal">
+          <span className="text-sm font-semibold text-ink">
             {token.runnerName || 'Unnamed runner'}
           </span>
           {token.runnerPhone && (
@@ -179,7 +179,7 @@ function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
           <span className="ml-2 hidden text-xs text-neutral-500 sm:inline">{summary}</span>
         </span>
         {token.revokedAt && (
-          <span className="shrink-0 rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 text-xs font-semibold text-[var(--color-gb-alert)]">
+          <span className="shrink-0 rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)]">
             Revoked
           </span>
         )}
@@ -265,10 +265,10 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
     <li className="relative text-xs">
       <span
         aria-hidden="true"
-        className="absolute -left-[1.05rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"
+        className="absolute -left-[1.05rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-surface-raised"
       />
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="font-semibold text-charcoal">{label}</span>
+        <span className="font-semibold text-ink">{label}</span>
         {event.remarks && <span className="text-neutral-500">· {event.remarks}</span>}
       </div>
       <p className="tabular-nums text-xs text-neutral-400">

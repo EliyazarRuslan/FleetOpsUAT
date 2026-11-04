@@ -73,13 +73,13 @@ export default function EmailStatementDialog({ caseId, reportId, driverEmail, ca
             : `Up to ${MAX_RECIPIENTS} addresses, separated by commas. Only the driver's address on this statement or a company address is accepted.`}
         />
         {canSendFull && (
-          <label htmlFor={`${formId}-full`} className="flex items-start gap-2 text-sm text-charcoal">
+          <label htmlFor={`${formId}-full`} className="flex items-start gap-2 text-sm text-ink">
             <input id={`${formId}-full`} type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-primary)]" />
             <span>Send the copy with full NRICs (insurer copy) — company addresses only</span>
           </label>
         )}
         <Textarea id={`${formId}-note`} label="Note" rows={3} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional message in the email" />
-        {error && <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
+        {error && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
       </form>
     </Modal>
   );

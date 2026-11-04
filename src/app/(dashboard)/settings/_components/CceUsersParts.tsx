@@ -22,7 +22,7 @@ const FIELDS: { key: keyof CceForm; label: string; type?: string; required?: boo
   { key: 'workPhone', label: 'Work phone', type: 'tel', placeholder: '+65 6xxx xxxx' },
 ];
 
-const inputClass = 'h-9 w-full rounded-md border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
+const inputClass = 'h-9 w-full rounded-md border border-neutral-200 px-3 text-xs focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20';
 
 type FieldChange = (k: keyof CceForm, v: string) => void;
 
@@ -32,7 +32,7 @@ function FieldGrid({ form, onChange, idPrefix }: { form: CceForm; onChange: Fiel
       {FIELDS.map((f) => (
         <div key={f.key} className={f.key === 'fullName' ? 'sm:col-span-2' : ''}>
           <label htmlFor={`${idPrefix}-${f.key}`} className="label-th block mb-1">
-            {f.label}{f.required && <span className="ml-0.5 text-red-500">*</span>}
+            {f.label}{f.required && <span className="ml-0.5 text-[var(--status-danger-fg)]">*</span>}
           </label>
           <input
             id={`${idPrefix}-${f.key}`}
@@ -48,6 +48,7 @@ function FieldGrid({ form, onChange, idPrefix }: { form: CceForm; onChange: Fiel
     </div>
   );
 }
+
 
 /** Populated roster — mobile card list plus desktop table. */
 function CceUsersTable({
@@ -66,7 +67,7 @@ function CceUsersTable({
         {users.map((u) => (
           <li key={u.id} className="px-4 py-3 space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-charcoal text-sm">{u.fullName}</span>
+              <span className="font-semibold text-ink text-sm">{u.fullName}</span>
               <div className="flex shrink-0 gap-1.5">
                 <Button variant="ghost" size="compact" onClick={() => onEdit(u)} aria-label={`Edit ${u.fullName}`}>Edit</Button>
                 <Button variant="danger" size="compact" onClick={() => onRemove(u)}>Remove</Button>
@@ -98,7 +99,7 @@ function CceUsersTable({
           <tbody className="divide-y divide-neutral-100">
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-neutral-50/50">
-                <td className="px-4 py-2.5 font-semibold text-charcoal">{u.fullName}</td>
+                <td className="px-4 py-2.5 font-semibold text-ink">{u.fullName}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.cce || <span className="text-neutral-300">—</span>}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.email || <span className="text-neutral-300">—</span>}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.mobile || <span className="text-neutral-300">—</span>}</td>

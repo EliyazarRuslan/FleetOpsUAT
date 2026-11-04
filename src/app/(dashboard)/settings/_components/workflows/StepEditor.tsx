@@ -84,7 +84,7 @@ export default function StepEditor({ step, steps, busy, onStage, onRemove }: Ste
             <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-xs font-semibold text-neutral-600">
               {step.sequence}
             </span>
-            <span className="break-words text-sm font-semibold text-charcoal">{step.name}</span>
+            <span className="break-words text-sm font-semibold text-ink">{step.name}</span>
             <StatusBadge tone="info" size="sm">{step.stepType}</StatusBadge>
           </div>
           <p className="mt-1 break-all text-xs text-neutral-500">{step.stepKey}</p>
@@ -129,7 +129,7 @@ export default function StepEditor({ step, steps, busy, onStage, onRemove }: Ste
           checked={step.requiresApproval}
           onChange={(e) => onStage({ requiresApproval: e.target.checked })}
           disabled={busy}
-          className="size-4 rounded border-neutral-300 text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+          className="size-4 rounded border-neutral-300 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
         />
         Requires approval
       </label>

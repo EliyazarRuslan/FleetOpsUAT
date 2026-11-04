@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 
 interface SignatureCanvasProps {
@@ -91,7 +91,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
 
   if (existingSignature) {
     return (
-      <div className="border border-neutral-200 rounded-lg p-4 bg-neutral-50">
+      <div className="light-surface border border-neutral-200 rounded-lg p-4 bg-[var(--color-white)]">
         <Image src={existingSignature} alt="Signature" width={320} height={128} unoptimized className="max-h-32 mx-auto w-auto h-auto" />
       </div>
     );
@@ -107,7 +107,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
 
   return (
     <div className="space-y-2">
-      <div className="border-2 border-dashed border-neutral-300 rounded-lg bg-white overflow-hidden">
+      <div className="light-surface border-2 border-dashed border-neutral-300 rounded-lg bg-[var(--color-white)] overflow-hidden">
         <canvas
           ref={canvasRef}
           className="w-full h-40 cursor-crosshair touch-none"
@@ -133,7 +133,7 @@ export default function SignatureCanvas({ onSave, existingSignature, disabled = 
           type="button"
           onClick={saveSignature}
           disabled={!hasDrawn}
-          className="interactive px-4 py-2 text-sm bg-primary text-charcoal rounded-md hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
+          className="interactive px-4 py-2 text-sm bg-primary text-[var(--color-on-primary)] rounded-md hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
         >
           Save Signature
         </button>

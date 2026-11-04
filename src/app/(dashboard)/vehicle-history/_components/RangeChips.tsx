@@ -69,8 +69,8 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
             className={cn(
               CHIP_BASE,
               active
-                ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-charcoal'
-                : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
+                ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
+                : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]',
             )}
           >
             {preset.label}
@@ -90,8 +90,8 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
           className={cn(
             CHIP_BASE,
             custom
-              ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-charcoal'
-              : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-ink'
+              : 'border-[var(--color-warm-border)] bg-surface-raised text-neutral-600 hover:bg-[var(--color-muted-bg)]',
           )}
         >
           {custom ? `${fmtDate(value.from, '…')} – ${fmtDate(value.to, 'now')}` : 'Custom'}
@@ -103,7 +103,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
           <div
             role="group"
             aria-label="Custom date range"
-            className="relative z-30 mt-2 w-64 max-w-full rounded-lg border border-[var(--color-warm-border)] bg-white p-4 shadow-lg sm:absolute sm:right-0 sm:top-full"
+            className="relative z-30 mt-2 w-64 max-w-full rounded-lg border border-[var(--color-warm-border)] bg-surface-raised p-4 shadow-lg sm:absolute sm:right-0 sm:top-full"
           >
             <div className="space-y-3">
               <div>
@@ -115,7 +115,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                   type="date"
                   value={draft.from}
                   onChange={(event) => setDraft((previous) => ({ ...previous, from: event.target.value }))}
-                  className="mt-1 h-9 w-full rounded-md border border-[var(--color-warm-border)] px-2 text-sm text-charcoal"
+                  className="mt-1 h-9 w-full rounded-md border border-[var(--color-warm-border)] px-2 text-sm text-ink"
                 />
               </div>
               <div>
@@ -127,12 +127,12 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                   type="date"
                   value={draft.to}
                   onChange={(event) => setDraft((previous) => ({ ...previous, to: event.target.value }))}
-                  className="mt-1 h-9 w-full rounded-md border border-[var(--color-warm-border)] px-2 text-sm text-charcoal"
+                  className="mt-1 h-9 w-full rounded-md border border-[var(--color-warm-border)] px-2 text-sm text-ink"
                 />
               </div>
 
               {draftInvalid && (
-                <p role="alert" className="text-xs text-[var(--color-danger)]">
+                <p role="alert" className="text-xs text-[var(--status-danger-fg)]">
                   The start date is after the end date.
                 </p>
               )}
@@ -141,7 +141,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
                 type="button"
                 onClick={applyCustom}
                 disabled={draftInvalid || (!draft.from && !draft.to)}
-                className="interactive h-9 w-full rounded-md bg-[var(--color-primary)] text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="interactive h-9 w-full rounded-md bg-[var(--color-primary)] text-sm font-semibold text-[var(--color-on-primary)] hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Apply range
               </button>

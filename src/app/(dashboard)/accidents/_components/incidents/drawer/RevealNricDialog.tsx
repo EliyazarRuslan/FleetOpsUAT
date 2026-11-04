@@ -23,7 +23,7 @@ function RevealedValue({ nric }: { nric: string }) {
   return (
     <div className="space-y-2">
       <p className="label-th">Full NRIC</p>
-      <p className="select-all font-mono text-2xl font-semibold tracking-wider text-charcoal" aria-live="polite">{nric}</p>
+      <p className="select-all font-mono text-2xl font-semibold tracking-wider text-ink" aria-live="polite">{nric}</p>
       <p className="text-xs text-neutral-500">It is hidden again when you close this dialog. Do not copy it into notes or messages.</p>
     </div>
   );
@@ -75,7 +75,7 @@ export default function RevealNricDialog({ caseId, reportId, person, onClose, re
             Masked as <span className="font-mono">{person.nricMasked}</span>. Each reveal is recorded with your name and reason.
           </p>
           <Textarea id={`${formId}-reason`} label="Reason" required rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Insurer asked to confirm the third party's identity" />
-          {error && <p role="alert" className="text-xs text-[var(--color-danger)]">{error}</p>}
+          {error && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
         </form>
       ) : (
         <RevealedValue nric={nric} />

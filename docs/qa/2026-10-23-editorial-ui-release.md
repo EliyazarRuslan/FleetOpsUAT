@@ -1,6 +1,6 @@
 # Desktop editorial UI release — 23 October 2026
 
-Target: uat/main, adapted against that target's existing head. The original local preview was behind both remotes, so this release applies the approved presentation to the current shared StatStrip/StatCard components instead of replacing newer planner/workflow code.
+Target: origin/main, adapted against that target's existing head. The original local preview was behind both remotes, so this release applies the approved presentation to the current shared StatStrip/StatCard components instead of replacing newer planner/workflow code.
 
 ## Changes
 
@@ -13,7 +13,7 @@ Target: uat/main, adapted against that target's existing head. The original loca
 ## Verification
 
 - Lint and TypeScript passed.
-- Full suite: 7,729 tests passed, 24 skipped.
+- Full suite: 5,742 tests passed, 1 skipped.
 - Final focused summary/status/zero-value/header contract checks: 27 tests passed.
 - Final production build passed with existing dynamic filesystem tracing warnings.
 - Cached React Doctor changed-file scan found no issues; online numeric score not used.

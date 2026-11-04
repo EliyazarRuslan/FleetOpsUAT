@@ -165,14 +165,14 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                 <tbody className="divide-y divide-neutral-100">
                   {rows.map((r) => (
                     <tr key={r.id} className="align-top">
-                      <td className="px-3 py-2.5 font-semibold text-charcoal">{r.driverName}</td>
+                      <td className="px-3 py-2.5 font-semibold text-ink">{r.driverName}</td>
                       <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{r.vehicleNo}</td>
                       <td className="px-3 py-2.5 text-neutral-600 whitespace-nowrap tabular-nums">{fmtDateTime(r.outAt, '—')}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         {r.inAt ? (
                           <span className="text-neutral-600 tabular-nums">{fmtDateTime(r.inAt, '—')}</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-sm bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
+                          <span className="inline-flex items-center gap-1 rounded-sm bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-warning-fg)]">
                             Out now
                           </span>
                         )}

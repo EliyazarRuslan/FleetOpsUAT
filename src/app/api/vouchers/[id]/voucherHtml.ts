@@ -46,31 +46,6 @@ function row(label: string, value: string | null | undefined, strong = false): s
   return `<tr><td class="lbl">${label}</td><td${strong ? ' class="val"' : ''}>${escapeHtml(text)}</td></tr>`;
 }
 
-const STYLE = `
-  @page { size: A4; margin: 20mm; }
-  body { font-family: 'Segoe UI', system-ui, sans-serif; color: #1c1c1e; margin: 0; padding: 40px; }
-  .toolbar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
-  .toolbar button { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 18px; border-radius: 4px; border: 0; background: #f5a623; color: #1c1c1e; cursor: pointer; }
-  .toolbar button:focus-visible { outline: 2px solid #1c1c1e; outline-offset: 2px; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1c1c1e; padding-bottom: 16px; margin-bottom: 24px; }
-  .logo { font-size: 20px; font-weight: 700; }
-  .logo small { display: block; font-size: 12px; color: #666; font-weight: 400; margin-top: 4px; }
-  .ref { text-align: right; }
-  .ref p { margin: 0; font-size: 12px; color: #666; }
-  .ref .num { font-size: 16px; font-weight: 700; color: #1c1c1e; }
-  h1 { font-size: 22px; margin: 0 0 24px; }
-  h2 { font-size: 18px; margin: 24px 0 12px; border-bottom: 1px solid #e8e0d8; padding-bottom: 8px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-  td { padding: 8px 0; font-size: 14px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
-  td.lbl { width: 180px; color: #555; }
-  td.val { font-weight: 600; }
-  .sig-row { display: flex; gap: 40px; margin-top: 48px; }
-  .sig-block { flex: 1; }
-  .sig-line { border-top: 1px solid #1c1c1e; margin-top: 60px; padding-top: 8px; font-size: 12px; color: #666; }
-  .footer { margin-top: 40px; text-align: center; font-size: 12px; color: #888; border-top: 1px solid #e8e0d8; padding-top: 12px; }
-  @media print { body { padding: 0; } .no-print { display: none; } }
-`;
-
 function caseTable(d: VoucherData): string {
   return [
     row('Vehicle', d.vehicle.vehicleNumber, true),
@@ -101,7 +76,8 @@ function replacementSection(r: VoucherData['replacement']): string {
 
 /**
  * Printable exchange / recovery voucher. Every user-entered value is escaped;
- * the Print button and toolbar are hidden on paper.
+ * the Print button and toolbar are hidden on paper. Styles and the Print
+ * handler are external files: the strict CSP blocks inline style and handlers.
  */
 export function renderVoucherHtml(d: VoucherData): string {
   const issued = `${fmtDay(d.issuedAt)} ${fmtClock(d.issuedAt)}`;
@@ -112,10 +88,11 @@ export function renderVoucherHtml(d: VoucherData): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vehicle exchange voucher — ${ref}</title>
-<style>${STYLE}</style>
+<link rel="stylesheet" href="/voucher-print.css">
+<script src="/voucher-print.js" defer></script>
 </head>
 <body>
-  <div class="toolbar no-print"><button type="button" onclick="window.print()">Print</button></div>
+  <div class="toolbar no-print"><button type="button" id="voucher-print">Print</button></div>
   <div class="header">
     <div class="logo">${escapeHtml(TENANT.tradingName)}<small>${escapeHtml(TENANT.productName)}</small></div>
     <div class="ref"><p class="num">${ref}</p><p>${issued}</p></div>

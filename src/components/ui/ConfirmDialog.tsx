@@ -71,7 +71,7 @@ const variantIcons: Record<ConfirmVariant, React.ReactNode> = {
 };
 
 const FIELD_CLASS =
-  'w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal';
+  'w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink';
 
 type BodyProps = Omit<ConfirmDialogProps, 'open'> & { titleId: string };
 
@@ -93,13 +93,13 @@ function ConfirmBody({
       <div className="flex gap-4">
         <div className={cn('shrink-0 mt-0.5', iconClasses[variant])}>{variantIcons[variant]}</div>
         <div className="min-w-0">
-          <h3 id={titleId} className="text-base font-semibold text-neutral-900">{title}</h3>
+          <h3 id={titleId} className="text-base font-semibold text-ink">{title}</h3>
           {description && <p className="mt-1.5 text-sm text-neutral-500 leading-relaxed">{description}</p>}
         </div>
       </div>
       {children}
       {reason && (
-        <label className="block space-y-1.5 text-sm font-medium text-charcoal">
+        <label className="block space-y-1.5 text-sm font-medium text-ink">
           <span>{reason.label}</span>
           <textarea
             rows={3}
@@ -112,7 +112,7 @@ function ConfirmBody({
         </label>
       )}
       {typedConfirmation && (
-        <label className="block space-y-1.5 text-sm font-medium text-charcoal">
+        <label className="block space-y-1.5 text-sm font-medium text-ink">
           <span>Type {typedConfirmation} to confirm</span>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className={FIELD_CLASS} />
         </label>

@@ -113,7 +113,7 @@ function ReplacementDecisionToggle({ decision, set, labelId }: { decision: strin
           }}
           aria-pressed={decision === 'NONE'}
           title="No replacement needed"
-          className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal ${decision === 'NONE' ? 'bg-charcoal text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}
+          className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${decision === 'NONE' ? 'bg-inverse text-on-inverse' : 'text-neutral-700 hover:bg-neutral-50'}`}
         >
           No
         </button>

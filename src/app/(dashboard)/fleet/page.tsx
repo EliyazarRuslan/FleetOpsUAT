@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Page from '@/components/ui/Page';
 import PageHeader from '@/components/ui/PageHeader';
@@ -19,6 +19,7 @@ import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
 import { GENERIC_FLEET_TABS } from '@/components/fleet/tabs/genericFleetTabs';
 import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
 import { hasUnsavedStagedEdits } from '@/hooks/useStagedEdits';
+import { hasUnsavedChanges } from '@/hooks/useUnsavedGuard';
 import MovementTabPanel from '@/components/fleet/tabs/MovementTabPanel';
 import { useMovementLogMoved } from '@/components/fleet/tabs/useMovementLogMoved';
 import { useFleetTabCounts } from '@/components/fleet/tabs/useFleetTabCounts';
@@ -47,15 +48,34 @@ function FleetPageInner() {
   // retired ids (fleet-listing) resolve to the tab that now shows them.
   const [activeTab, setActiveTab] = useState(() => canonicalFleetTab(tabParam) ?? DEFAULT_FLEET_TAB);
 
+  // Staged edits or unsaved view-layout (column) changes on the tab on screen.
+  const tabIsDirty = () => hasUnsavedStagedEdits() || hasUnsavedChanges();
+  // A tab switch waiting on the discard prompt; `fromUrl` = it came from a
+  // ?tab= navigation (e.g. the top-bar search), so cancel puts the URL back.
+  const [pendingTab, setPendingTab] = useState<{ id: string; fromUrl: boolean } | null>(null);
+
+  // The ?tab= sync reacts to URL changes only; it reads the tab on screen
+  // through this ref so a tab-button switch (state first, URL after) never
+  // looks like a pending URL switch.
+  const activeTabRef = useRef(activeTab);
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
   // Restore the last tab after a remount (e.g. leaving for Data Load and
   // coming back) — sessionStorage can't be read during SSR/hydration, so this
-  // runs post-mount. Also keeps ?tab= deep links working within the page.
+  // runs post-mount. Also keeps ?tab= deep links working within the page. A
+  // same-path navigation (/fleet?tab=…&q=…) would unmount a tab holding
+  // unsaved edits, so it asks first. Only a changed ?tab= value counts.
+  const seenTabParamRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe sessionStorage restore + ?tab= sync; no-op when already on the resolved tab
-    setActiveTab((current) => {
-      const resolved = resolveFleetTab(tabParam, readSavedFleetTab());
-      return resolved === current ? current : resolved;
-    });
+    if (seenTabParamRef.current === tabParam) return;
+    seenTabParamRef.current = tabParam;
+    const resolved = resolveFleetTab(tabParam, readSavedFleetTab());
+    if (resolved === activeTabRef.current) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe sessionStorage restore + ?tab= sync; runs once per changed ?tab= value
+    if (tabIsDirty()) setPendingTab({ id: resolved, fromUrl: true });
+    else setActiveTab(resolved);
   }, [tabParam]);
 
   const { hiddenTabIds } = useMovementLogMoved();
@@ -64,8 +84,7 @@ function FleetPageInner() {
   const tabItems = fleetTabItems([...hiddenTabIds, ...emptyRegisterTabIds(tabCounts, activeTab)]);
 
   // Switching tabs unmounts the active tab, which would silently drop staged
-  // edits — confirm first when the current tab has unsaved changes.
-  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  // edits or unsaved view-layout changes — confirm once first.
   const switchTab = (id: string) => {
     setActiveTab(id);
     saveFleetTab(id);
@@ -76,8 +95,23 @@ function FleetPageInner() {
   };
   const handleTabChange = (id: string) => {
     if (id === activeTab) return;
-    if (hasUnsavedStagedEdits()) setPendingTab(id);
+    if (tabIsDirty()) setPendingTab({ id, fromUrl: false });
     else switchTab(id);
+  };
+  const confirmPending = () => {
+    if (pendingTab?.fromUrl) {
+      // The URL already names the tab (and may carry ?q=): switch in place.
+      setActiveTab(pendingTab.id);
+      saveFleetTab(pendingTab.id);
+    } else if (pendingTab) {
+      switchTab(pendingTab.id);
+    }
+    setPendingTab(null);
+  };
+  const cancelPending = () => {
+    // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- same-route URL restore, not a redirect: the user kept unsaved edits, so the URL goes back to the tab still on screen
+    if (pendingTab?.fromUrl) router.replace(`/fleet?tab=${activeTab}`, { scroll: false });
+    setPendingTab(null);
   };
 
   return (
@@ -90,8 +124,8 @@ function FleetPageInner() {
       {activeTab === 'overdue-summary' ? <FleetDashboard /> : <FleetTabPanel tab={activeTab} />}
       <ConfirmDialog
         open={pendingTab !== null}
-        onClose={() => setPendingTab(null)}
-        onConfirm={() => { if (pendingTab) switchTab(pendingTab); setPendingTab(null); }}
+        onClose={cancelPending}
+        onConfirm={confirmPending}
         variant="warning"
         title="Switch tab without saving?"
         description="You have unsaved changes on this tab. They will be discarded."

@@ -19,7 +19,7 @@ export default function ValueChips({ value, tone }: { value: ParsedValue; tone: 
       <span
         className={cn(
           'font-mono text-xs break-words',
-          tone === 'old' ? 'text-neutral-500 line-through decoration-neutral-300' : 'text-charcoal',
+          tone === 'old' ? 'text-neutral-500 line-through decoration-neutral-300' : 'text-ink',
         )}
       >
         {value.text}
@@ -37,7 +37,7 @@ export default function ValueChips({ value, tone }: { value: ParsedValue; tone: 
               'inline-flex items-baseline gap-1 rounded-md border px-1.5 py-0.5',
               tone === 'old'
                 ? 'border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] text-neutral-500'
-                : 'border-[var(--color-warm-border)] bg-white text-charcoal',
+                : 'border-[var(--color-warm-border)] bg-surface-raised text-ink',
             )}
           >
             <span className="text-3xs uppercase tracking-[var(--tracking-label)] text-neutral-400">

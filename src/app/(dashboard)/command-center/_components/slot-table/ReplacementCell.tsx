@@ -35,7 +35,7 @@ function AssignedReplacement({ job, chain }: Pick<ReplacementCellProps, 'job' | 
     <div className="flex items-start gap-2">
       <div className="min-w-0 leading-tight">
         <span className="flex items-center gap-1">
-          <span className="whitespace-nowrap font-medium tabular-nums text-charcoal">{plate}</span>
+          <span className="whitespace-nowrap font-medium tabular-nums text-ink">{plate}</span>
           <ChainChip root={source} summary={chain} />
         </span>
         {s(job.replacementVehicleModel) && <TruncCell text={s(job.replacementVehicleModel)} className="max-w-[9rem] text-xs text-neutral-500" />}

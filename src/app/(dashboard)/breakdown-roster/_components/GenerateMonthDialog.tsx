@@ -84,9 +84,9 @@ export default function GenerateMonthDialog({ month, seed, crew, onClose }: Prop
     >
       <div className="space-y-5">
         <p className="text-sm text-neutral-600">
-          Each Wednesday the roles rotate: <span className="font-medium text-charcoal">Main ← Standby 2</span>,{' '}
-          <span className="font-medium text-charcoal">Standby 2 ← Standby 3</span>,{' '}
-          <span className="font-medium text-charcoal">Standby 3 ← Main</span>. Standby 3 is off on Saturday and Sunday.
+          Each Wednesday the roles rotate: <span className="font-medium text-ink">Main ← Standby 2</span>,{' '}
+          <span className="font-medium text-ink">Standby 2 ← Standby 3</span>,{' '}
+          <span className="font-medium text-ink">Standby 3 ← Main</span>. Standby 3 is off on Saturday and Sunday.
         </p>
         <Select
           id="gen-start"

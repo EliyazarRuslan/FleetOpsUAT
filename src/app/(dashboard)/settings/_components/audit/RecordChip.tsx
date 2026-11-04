@@ -28,7 +28,7 @@ export default function RecordChip({ recordId, table, label, href }: RecordChipP
           {text}
         </Link>
       ) : label ? (
-        <span className="truncate text-xs font-medium text-charcoal" title={recordId}>{label}</span>
+        <span className="truncate text-xs font-medium text-ink" title={recordId}>{label}</span>
       ) : null}
       <CopyIdButton recordId={recordId} table={table} showId={!label && !href} />
     </span>
@@ -59,15 +59,15 @@ function CopyIdButton({ recordId, table, showId }: { recordId: string; table?: s
       onClick={copy}
       title={table ? `${table} · ${recordId}` : recordId}
       aria-label={`Copy record id ${recordId}`}
-      className="interactive group inline-flex max-w-full items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2 py-1 hover:border-[var(--color-primary)] hover:bg-white"
+      className="interactive group inline-flex max-w-full items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2 py-1 hover:border-[var(--color-primary)] hover:bg-surface-raised"
     >
       {showId && (
-        <span className="truncate font-mono text-2xs text-neutral-500 group-hover:text-charcoal">
+        <span className="truncate font-mono text-2xs text-neutral-500 group-hover:text-ink">
           {shortRecordId(recordId)}
         </span>
       )}
       {copied ? (
-        <svg aria-hidden className="size-3 shrink-0 text-[var(--color-success)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+        <svg aria-hidden className="size-3 shrink-0 text-[var(--status-success-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
         </svg>
       ) : (

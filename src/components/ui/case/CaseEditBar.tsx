@@ -22,7 +22,7 @@ export default function CaseEditBar({ edit, sectionTitle }: { edit: CaseEditApi;
       <span
         role={failed ? 'alert' : 'status'}
         aria-live="polite"
-        className={`mr-auto text-xs font-semibold ${failed ? 'text-[var(--color-danger)]' : 'text-neutral-600'}`}
+        className={`mr-auto text-xs font-semibold ${failed ? 'text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}
       >
         {barLabel(edit)}
       </span>

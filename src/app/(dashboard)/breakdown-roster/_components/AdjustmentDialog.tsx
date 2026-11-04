@@ -20,6 +20,7 @@ interface Props {
   onClose: () => void;
 }
 
+
 /** One signed adjustment for a person in this payout month, with a reason (the workbook's hidden cells made explicit). */
 export default function AdjustmentDialog({ month, crew, onClose }: Props) {
   const queryClient = useQueryClient();

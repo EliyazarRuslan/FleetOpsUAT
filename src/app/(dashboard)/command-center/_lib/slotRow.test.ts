@@ -16,6 +16,6 @@ describe('carriedBadge', () => {
 
 describe('taskRowClass', () => {
   it('tints an expanded row without a task status', () => {
-    expect(taskRowClass(job({}), true)).toContain('bg-amber-50');
+    expect(taskRowClass(job({}), true)).toContain('bg-[var(--status-warning-bg)]');
   });
 });

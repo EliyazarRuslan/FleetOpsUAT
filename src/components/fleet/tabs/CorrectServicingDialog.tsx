@@ -9,7 +9,7 @@ import {
   MAX_REASON, MIN_REASON, odometerLine, useCorrectServicing, type ServicingVehicle,
 } from './useCorrectServicing';
 
-const INPUT = 'h-9 w-full rounded-md border border-[var(--color-warm-border)] bg-white px-3 text-sm';
+const INPUT = 'h-9 w-full rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-3 text-sm';
 
 function FigureInputs({ mileage, setMileage, date, setDate }: {
   mileage: string; setMileage: (v: string) => void; date: string; setDate: (v: string) => void;
@@ -41,7 +41,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
         rows={3}
         maxLength={MAX_REASON}
         placeholder="e.g. Workshop invoice shows 116,000 km on 20 Sep — sheet carried the wrong figure."
-        className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm"
+        className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm"
       />
       <span className={`text-right text-xs tabular-nums ${short ? 'text-neutral-400' : 'text-neutral-500'}`}>
         {short ? `${MIN_REASON - trimmed.length} more to go · ` : ''}{reason.length}/{MAX_REASON}
@@ -53,7 +53,7 @@ function ReasonField({ reason, trimmed, setReason }: { reason: string; trimmed: 
 /** The server refused the mileage as above the latest odometer; the CCE can override. */
 function ConflictNotice({ message }: { message: string }) {
   return (
-    <div role="alert" className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-cream)] px-3 py-2 text-sm text-[var(--color-warning)]">
+    <div role="alert" className="rounded-md border border-[var(--color-warning)]/40 bg-[var(--color-cream)] px-3 py-2 text-sm text-[var(--status-warning-fg)]">
       {message}
     </div>
   );
@@ -87,10 +87,10 @@ export default function CorrectServicingDialog({ vehicle, isOpen, onClose }: {
       <div className="space-y-4">
         <FigureInputs mileage={f.mileage} setMileage={f.setMileage} date={f.date} setDate={f.setDate} />
         <p className="text-xs text-neutral-500">{odometerLine(f.hint)}</p>
-        {f.fieldError && <p role="alert" className="text-xs text-[var(--color-danger)]">{f.fieldError}</p>}
+        {f.fieldError && <p role="alert" className="text-xs text-[var(--status-danger-fg)]">{f.fieldError}</p>}
         <ReasonField reason={f.reason} trimmed={f.trimmed} setReason={f.setReason} />
         {f.conflict && <ConflictNotice message={f.conflict} />}
-        {f.error && <p role="alert" className="text-sm text-[var(--color-danger)]">{f.error}</p>}
+        {f.error && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{f.error}</p>}
       </div>
     </Modal>
   );

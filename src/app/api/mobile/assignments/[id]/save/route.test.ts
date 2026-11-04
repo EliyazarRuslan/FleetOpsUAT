@@ -155,3 +155,9 @@ describe('POST /api/mobile/assignments/[id]/save - Early Job auto-tag', () => {
     expect(m.autoTagAfterSave).not.toHaveBeenCalled();
   });
 });
+
+it.each(['addressOfDetail', 'jobPic'])('rejects markup in saved %s before touching persistence', async (field) => {
+  const res = await POST(saveReq({ [field]: '<img src=x onerror=alert(1)>' }), { params });
+  expect(res.status).toBe(400);
+  expect(m.getPool).not.toHaveBeenCalled();
+});

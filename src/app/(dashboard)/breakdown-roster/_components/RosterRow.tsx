@@ -32,7 +32,7 @@ const SLOT_FIELDS: readonly { slot: RosterSlot; field: Exclude<RosterField, 'rem
 
 const CELL = 'px-3 py-1.5 align-middle';
 const INPUT =
-  'h-7 w-full min-w-[8rem] xl:min-w-48 rounded-md border border-neutral-200 bg-white px-2.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20 disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)]';
+  'h-7 w-full min-w-[8rem] xl:min-w-48 rounded-md border border-neutral-200 bg-surface-raised px-2.5 text-xs text-ink placeholder:text-neutral-400 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)]';
 
 interface SlotCellProps {
   row: RosterRowVm;
@@ -49,7 +49,7 @@ function SlotCell({ row, slot, field, crew, edit, clash }: SlotCellProps) {
   if (!edit) {
     const name = crewName(crew, value);
     return (
-      <td className={`${CELL} text-sm ${name ? 'text-charcoal' : 'text-neutral-400'}`}>
+      <td className={`${CELL} text-sm ${name ? 'text-ink' : 'text-neutral-400'}`}>
         <TruncCell text={name} className="max-w-[7.5rem] xl:max-w-[10rem] 2xl:max-w-[16rem]" />
       </td>
     );
@@ -98,7 +98,7 @@ function DayCell({ row }: { row: RosterRowVm }) {
           {row.dayName}
         </span>
         {/* The Date column only shows from xl. */}
-        <span className={`text-sm tabular-nums xl:hidden ${row.isToday ? 'font-semibold text-charcoal' : 'font-medium text-neutral-700'}`}>{row.dayNum}</span>
+        <span className={`text-sm tabular-nums xl:hidden ${row.isToday ? 'font-semibold text-ink' : 'font-medium text-neutral-700'}`}>{row.dayNum}</span>
         {row.tone === 'holiday' && <StatusBadge tone="warning" size="sm">PH</StatusBadge>}
       </div>
     </td>
@@ -110,7 +110,7 @@ function ClashRow({ row, crew, ids, colSpan }: { row: RosterRowVm; crew: readonl
   return (
     <tr className={rowClasses(row)}>
       <td colSpan={colSpan} className="px-3 pb-2 pt-0">
-        <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">
+        <p role="alert" className="text-xs font-medium text-[var(--status-danger-fg)]">
           {names} {ids.length === 1 ? 'is' : 'are'} in two slots on {row.dayName} {row.dayNum}. One person can hold only one slot a day — pick someone else.
         </p>
       </td>
@@ -126,7 +126,7 @@ export default function RosterRow({ row, crew, edit, colSpan }: RowProps) {
     <tr className={rowClasses(row)} aria-current={row.isToday ? 'date' : undefined}>
       <DayCell row={row} />
       <td className={`${CELL} hidden w-24 whitespace-nowrap tabular-nums xl:table-cell`}>
-        <span className={`text-sm ${row.isToday ? 'font-semibold text-charcoal' : 'font-medium text-neutral-700'}`}>{row.dayNum}</span>
+        <span className={`text-sm ${row.isToday ? 'font-semibold text-ink' : 'font-medium text-neutral-700'}`}>{row.dayNum}</span>
         {row.isToday && <span className="ml-1.5 text-xs font-semibold text-[var(--color-primary-accessible)]">Today</span>}
       </td>
       {SLOT_FIELDS.map(({ slot, field }) => (

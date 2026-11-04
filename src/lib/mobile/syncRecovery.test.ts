@@ -25,6 +25,13 @@ describe('workRecoveryHint — plain-language next step for queued work', () => 
     expect(workRecoveryHint('needs-retry', 'job-start', 403, true)).not.toMatch(/sign in/i);
   });
 
+  it('sends a mileage-refused write back to the job instead of a blind retry', () => {
+    expect(workRecoveryHint('needs-retry', 'detailing-save', 400, true, true)).toBe(
+      'Open the job, correct the Current Mileage, then submit again.',
+    );
+    expect(workRecoveryHint('needs-retry', 'detailing-save', 400, true)).toMatch(/office could not accept/);
+  });
+
   it('never suggests discarding first for a server error', () => {
     expect(workRecoveryHint('needs-retry', 'breakdown-report', 500, true)).toMatch(/^Tap Retry now/);
   });

@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { bindViewportClose, scrollOptionIntoMenu } from './listboxMenu';
+import { CspUl } from '@/components/security/Csp';
 import { menuGeometry, tooFewOptions, type MenuGeometry } from './selectModel';
 import FieldLabel from './form/FieldLabel';
 
@@ -67,15 +68,16 @@ function deriveSelection(
 
 function triggerStateClass(open: boolean, error: string | undefined): string {
   if (open) return 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]';
-  if (error) return 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]';
+  if (error) return 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]';
   return 'border-neutral-200 hover:border-[var(--color-warm-border)]';
 }
 
 function optionStateClass(selected: boolean, active: boolean): string {
-  if (selected) return 'bg-[var(--color-primary-50)] font-semibold text-charcoal';
-  if (active) return 'bg-[var(--color-muted-bg)] text-neutral-800';
+  if (selected) return 'bg-[var(--color-primary-50)] font-semibold text-ink';
+  if (active) return 'bg-[var(--color-muted-bg)] text-ink';
   return 'text-neutral-700';
 }
+
 
 
 interface SelectMenuProps {
@@ -114,7 +116,7 @@ function SelectMenu({
 }: SelectMenuProps) {
   return createPortal(
     // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; full keyboard support on trigger + options
-    <ul
+    <CspUl
       ref={menuRef}
       id={listboxId}
       role="listbox"
@@ -130,9 +132,9 @@ function SelectMenu({
         ...(pos.up ? { bottom: viewportHeight - pos.top } : { top: pos.top }),
       }}
       className={cn(
-        'z-[80] overflow-y-auto rounded-md bg-white p-1.5',
+        'z-[80] overflow-y-auto rounded-md bg-surface-overlay p-1.5',
         'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
-        'ring-1 ring-black/[0.04]',
+        'ring-1 ring-[var(--color-overlay-ring)]',
       )}
     >
       {options.map((opt, i) => {
@@ -163,7 +165,7 @@ function SelectMenu({
           </li>
         );
       })}
-    </ul>,
+    </CspUl>,
     container,
   );
 }
@@ -308,7 +310,7 @@ export default function Select({
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel ?? label}
         className={cn(
-          'dashboard-control w-full rounded-md border bg-white text-left transition-colors',
+          'dashboard-control w-full rounded-md border bg-surface-raised text-left transition-colors',
           'inline-flex items-center justify-between gap-2',
           'focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]',
           'disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)] disabled:text-neutral-400',
@@ -316,7 +318,7 @@ export default function Select({
           sizeClasses[selectSize],
         )}
       >
-        <span className={cn('truncate', selectedLabel ? 'text-neutral-900' : 'text-neutral-400')}>
+        <span className={cn('truncate', selectedLabel ? 'text-ink' : 'text-neutral-400')}>
           {selectedLabel || placeholder || 'Select…'}
         </span>
         <svg
@@ -344,7 +346,7 @@ export default function Select({
           onHover={setActiveIdx}
         />
       )}
-      {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
     </div>
   );
 }

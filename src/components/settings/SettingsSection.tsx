@@ -48,7 +48,7 @@ export default function SettingsSection({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           {eyebrow && <p className="label-eyebrow">{eyebrow}</p>}
-          <h2 className="mt-1 text-lg font-semibold text-charcoal">{title}</h2>
+          <h2 className="mt-1 text-lg font-semibold text-ink">{title}</h2>
           {description && (
             <p className="mt-1 text-xs text-neutral-500">{description}</p>
           )}

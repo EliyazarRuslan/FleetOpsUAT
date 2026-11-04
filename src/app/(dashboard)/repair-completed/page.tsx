@@ -72,7 +72,7 @@ function Field({ label, value, mono = false }: { label: string; value: unknown; 
   return (
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
-      <p className={`text-charcoal mt-0.5 text-xs ${mono ? 'tabular-nums' : ''} whitespace-pre-wrap break-words`}>
+      <p className={`text-ink mt-0.5 text-xs ${mono ? 'tabular-nums' : ''} whitespace-pre-wrap break-words`}>
         {str !== '' ? str : '—'}
       </p>
     </div>
@@ -83,7 +83,7 @@ function GroupCard({ title, children, span }: { title: string; children: React.R
   return (
     <div className={`rounded-lg border border-neutral-200 overflow-hidden ${span ?? ''}`}>
       <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-        <h4 className="text-xs font-semibold text-charcoal">{title}</h4>
+        <h4 className="text-xs font-semibold text-ink">{title}</h4>
       </div>
       <div className="px-4 py-3 grid grid-cols-2 gap-3">{children}</div>
     </div>
@@ -150,7 +150,7 @@ export default function RepairCompletedPage() {
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : r.id)}
                       aria-expanded={isExpanded}
-                      className={`w-full text-left px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                      className={`w-full text-left px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ export default function RepairCompletedPage() {
                       )}
                     </button>
                     {isExpanded && (
-                      <div className="border-t border-neutral-200 bg-white p-4">
+                      <div className="border-t border-neutral-200 bg-surface-raised p-4">
                         <ExpandedDetail row={r} />
                       </div>
                     )}
@@ -197,7 +197,7 @@ export default function RepairCompletedPage() {
                     return (
                       <Fragment key={r.id}>
                         <tr
-                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-[var(--status-warning-bg)]/30'}`}
                           {...rowClickProps(() => setExpandedId(isExpanded ? null : r.id))}
                         >
                           <td className="px-4 py-2.5">
@@ -215,7 +215,7 @@ export default function RepairCompletedPage() {
                         {isExpanded && (
                           <tr>
                             <td colSpan={6} className="p-0">
-                              <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
+                              <div className="border-t border-b-2 border-neutral-200 bg-surface-raised px-6 py-5">
                                 <ExpandedDetail row={r} />
                               </div>
                             </td>

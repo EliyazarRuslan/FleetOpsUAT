@@ -1155,3 +1155,10 @@ describe('PATCH /api/detailing — the Depart stamp is server-owned', () => {
     expect(saved[1]).not.toHaveProperty('departedAt');
   });
 });
+
+describe('VAPT plain-text field validation', () => {
+  it.each(['address', 'jobPic'])('rejects stored markup in POST %s before writes', async (field) => {
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: '0930', vehicleNumber: 'SBA8888X', [field]: '<img src=x onerror=alert(1)>' }));
+    expect(res.status).toBe(400);
+  });
+});

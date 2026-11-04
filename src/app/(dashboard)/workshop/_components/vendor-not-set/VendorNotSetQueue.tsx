@@ -39,7 +39,7 @@ function VendorNotSetRow({ job, vendors, canAssign }: RowProps) {
   const plate = job.vehicleNumber ?? 'Vehicle';
   return (
     <tr>
-      <td className="px-4 py-2.5 font-mono font-semibold text-charcoal">{plate}</td>
+      <td className="px-4 py-2.5 font-mono font-semibold text-ink">{plate}</td>
       <td className="px-4 py-2.5 text-neutral-600">{job.workshopName ?? <span className="text-neutral-400">Not given</span>}</td>
       <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-neutral-500">{fmtSgDateTime(job.checkedInAt)}</td>
       <td className="px-4 py-2.5">
@@ -91,7 +91,7 @@ export default function VendorNotSetQueue({ canAssign }: { canAssign: boolean })
           aria-pressed={open}
           aria-controls="vendor-not-set-queue"
           onClick={() => setQueue(open ? null : QUEUE_VALUE)}
-          className={`interactive inline-flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${open ? 'border-charcoal bg-charcoal text-white' : 'border-[var(--color-warning)] bg-[var(--status-warning-bg)] text-[var(--color-warning)] hover:border-charcoal'}`}
+          className={`interactive inline-flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${open ? 'border-inverse bg-inverse text-on-inverse' : 'border-[var(--color-warning)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] hover:border-ink'}`}
         >
           <span aria-hidden className={`size-1.5 rounded-full ${open ? 'bg-[var(--color-primary)]' : 'bg-[var(--color-warning)]'}`} />
           Vendor not set ({jobs.length})

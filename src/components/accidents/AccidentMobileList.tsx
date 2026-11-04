@@ -29,7 +29,7 @@ function MobileCard({ row, selected, onOpen, personName }: { row: AccidentRow; s
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={`Open details for ${row.vehicleNo}`}
-      className={`interactive block w-full px-4 py-3 text-left ${selected ? 'bg-amber-50/40' : ''}`}
+      className={`interactive block w-full px-4 py-3 text-left ${selected ? 'bg-[var(--status-warning-bg)]/40' : ''}`}
     >
       <span className="flex flex-wrap items-center gap-2">
         <PlateCell plate={row.vehicleNo} />

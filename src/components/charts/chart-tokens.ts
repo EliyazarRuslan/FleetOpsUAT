@@ -29,7 +29,9 @@ export const CHART_TEXT_MIN = 12;
 export const CHART = {
   primary: 'var(--color-primary-dark)',          // #D48E1A — Goldbell deep
   primaryLight: 'var(--color-primary)',          // #F5A623 — Goldbell gold
-  charcoal: 'var(--color-charcoal)',             // #1C1C1E
+  // Ink, not the charcoal surface token: chart marks/labels must flip light in
+  // dark mode (#1C1C1E in light, #ECEAE6 in dark).
+  charcoal: 'var(--color-ink)',
   emerald: 'var(--status-success-fg)',           // semantic success
   amber: 'var(--color-primary-dark)',            // warning → brand deep
   sky: 'var(--status-info-fg)',                  // semantic info
@@ -38,6 +40,12 @@ export const CHART = {
   neutral: 'var(--color-neutral-400)',
   grid: 'var(--color-neutral-200)',
   text: 'var(--color-neutral-500)',
+  /** Text on a CHART.charcoal fill (inverted tooltips). */
+  onCharcoal: 'var(--color-surface-raised)',
+  /** Card surface — masking fills that must match the chart background. */
+  surface: 'var(--color-surface-raised)',
+  /** Hover band behind the active category (Recharts Tooltip cursor). */
+  cursor: 'color-mix(in srgb, var(--color-ink) 5%, transparent)',
 };
 
 // Raw rgb triplet for the primary-dark token (#D48E1A) — used only for the
@@ -55,7 +63,14 @@ export const CHART_PRIMARY_RGB = '212, 142, 26';
 // six-check validator — lightness band, chroma floor, adjacent-pair CVD
 // separation (worst ΔE 13.0 deutan), normal-vision floor (worst ΔE 24.5) and
 // ≥3:1 contrast all pass. Re-run the validator before changing any value.
-export const CAT_PALETTE = ['#B45309', '#1D4ED8', '#047857', '#7C3AED', '#0891B2', '#BE185D'] as const;
+// Values live in CSS (--chart-cat-1…6 in globals.css; brighter dark-mode
+// slots in dark.css) so series stay ≥3:1 on dark cards. Light hex:
+// #B45309 #1D4ED8 #047857 #7C3AED #0891B2 #BE185D. Never append hex alpha to
+// these — use color-mix(in srgb, <slot> N%, transparent).
+export const CAT_PALETTE = [
+  'var(--chart-cat-1)', 'var(--chart-cat-2)', 'var(--chart-cat-3)',
+  'var(--chart-cat-4)', 'var(--chart-cat-5)', 'var(--chart-cat-6)',
+] as const;
 
 // Past the sixth slot we fold into one neutral bucket rather than inventing a
 // seventh hue (see foldSeries in the reports viz helpers).

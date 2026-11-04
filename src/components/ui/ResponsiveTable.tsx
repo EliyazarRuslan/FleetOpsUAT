@@ -106,7 +106,7 @@ function ExpandToggle({ expanded, onToggle, className }: { expanded: boolean; on
       onClick={onToggle}
       aria-expanded={expanded}
       aria-label={expanded ? 'Hide row details' : 'Show row details'}
-      className={cn('interactive -m-1 rounded p-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal', className)}
+      className={cn('interactive -m-1 rounded p-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink', className)}
     >
       <ChevronRightIcon className={cn(expanded && 'rotate-90')} />
     </button>
@@ -151,15 +151,15 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,white)] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,white)] px-6 py-10 text-center"
+      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,var(--color-surface-raised))] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,var(--color-surface-raised))] px-6 py-10 text-center"
     >
-      <div className="flex size-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--color-danger)]">
+      <div className="flex size-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]">
         <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 3h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
         </svg>
       </div>
       <div>
-        <p className="text-sm font-semibold text-charcoal">Failed to load</p>
+        <p className="text-sm font-semibold text-ink">Failed to load</p>
         <p className="mt-0.5 text-xs text-neutral-500">{message}</p>
       </div>
       {onRetry && (
@@ -287,7 +287,7 @@ export default function ResponsiveTable<T>({
             readers don't announce the placeholder rows as real data. */}
         <div
           className={cn(
-            'hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block',
+            'hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
             variantClass,
           )}
         >
@@ -345,7 +345,7 @@ export default function ResponsiveTable<T>({
   return (
     <div className={cn('w-full', className)}>
       {/* ── Mobile (<md): card stack ── */}
-      <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white md:hidden">
+      <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-surface-raised md:hidden">
         {data.map((row) => {
           const key = rowKey(row);
           const isExpanded = expandable && expandedKey === key;
@@ -379,7 +379,7 @@ export default function ResponsiveTable<T>({
                 className={cn(
                   'px-4 py-3',
                   clickable && 'cursor-pointer transition-colors active:bg-neutral-50',
-                  isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,white)]',
+                  isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,var(--color-surface-raised))]',
                 )}
               >
                 <div className="flex items-start gap-3">
@@ -390,7 +390,7 @@ export default function ResponsiveTable<T>({
                 </div>
               </div>
               {isExpanded && expandable && (
-                <div className="border-t border-neutral-100 bg-white p-4">
+                <div className="border-t border-neutral-100 bg-surface-raised p-4">
                   {expandable.content(row)}
                 </div>
               )}
@@ -402,7 +402,7 @@ export default function ResponsiveTable<T>({
       {/* ── md+: single table; per-cell visibility drops `hideOnMd` cols at md ── */}
       <div
         className={cn(
-          'hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block',
+          'hidden overflow-hidden rounded-xl border border-neutral-200 bg-surface-raised md:block',
           variantClass,
         )}
       >
@@ -487,9 +487,9 @@ export default function ResponsiveTable<T>({
                       className={cn(
                         'transition-colors',
                         clickable && (variant === 'list'
-                          ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--status-warning-bg)_20%,white)]'
+                          ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--status-warning-bg)_20%,var(--color-surface-raised))]'
                           : 'cursor-pointer hover:bg-neutral-50/60'),
-                        isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,white)]',
+                        isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,var(--color-surface-raised))]',
                       )}
                     >
                       {expandable && (
@@ -512,7 +512,7 @@ export default function ResponsiveTable<T>({
                       ))}
                     </tr>
                     {isExpanded && expandable && (
-                      <tr className="bg-white">
+                      <tr className="bg-surface-raised">
                         {/* colSpan needs to match md vs lg visible count. Use
                             the md count; extra cells at lg collapse harmlessly
                             because the expanded <td> is the only cell. */}
@@ -525,7 +525,7 @@ export default function ResponsiveTable<T>({
                               block and let the browser span naturally. */}
                           <div
                             data-md-colspan={mdVisibleCols}
-                            className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5"
+                            className="border-t border-b-2 border-neutral-200 bg-surface-raised px-6 py-5"
                           >
                             {expandable.content(row)}
                           </div>

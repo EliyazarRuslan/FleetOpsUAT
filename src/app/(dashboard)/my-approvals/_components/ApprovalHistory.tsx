@@ -83,7 +83,7 @@ export default function ApprovalHistory({ instanceId, enabled, requester = null 
         <button
           type="button"
           onClick={() => refetch()}
-          className="shrink-0 font-semibold underline-offset-2 hover:underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="shrink-0 font-semibold underline-offset-2 hover:underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Retry
         </button>
@@ -116,7 +116,7 @@ export default function ApprovalHistory({ instanceId, enabled, requester = null 
             <div className="flex-1 pb-0.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <StatusBadge tone={actionTone(rec.action)} size="sm">{actionLabel(rec.action)}</StatusBadge>
-                <span className="text-sm font-medium text-charcoal">
+                <span className="text-sm font-medium text-ink">
                   {historyActorName(rec, requester)}
                 </span>
                 <span className="text-xs tabular-nums text-neutral-500">
