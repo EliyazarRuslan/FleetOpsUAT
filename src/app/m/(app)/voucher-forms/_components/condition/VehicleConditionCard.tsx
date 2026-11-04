@@ -82,7 +82,7 @@ export default function VehicleConditionCard(props: VehicleConditionCardProps) {
   }, [capture, readOnly]);
 
   // Damage billing: the walk-around set (required on CHECK_IN, optional on CHECK_OUT).
-  const walkaroundOn = damageBillingEnabledInBrowserBundle() && walkaroundOffered(role);
+  const walkaroundOn = damageBillingEnabledInBrowserBundle() && walkaroundOffered({ role });
   const walkaround = useWalkaroundPhotos({ conditionId, initial: props.serverPhotos, queued: props.queuedWalkaround });
   const walkaroundGate = walkaroundGateOf(walkaroundOn && props.walkaroundRequired, walkaround);
 

@@ -3,8 +3,8 @@
 // client's clientPhotoId), so an offline replay of an already-linked photo is
 // a no-op even after the section locked or the voucher was signed.
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { damageBillingEnabled } from '@/lib/damageBilling/flag';
 import { isWalkaroundAngle } from '@/lib/damageBilling/walkaround';
+import { walkaroundSetEnabled } from '@/lib/preopen/walkaroundFlag';
 import { photoBudget, type PhotoBudget } from '@/lib/vehicleCondition/schemas';
 import type { PhotoKind } from '@/lib/vehicleCondition/types';
 import { rows } from '@/server/vendorPortal/sqlRows';
@@ -42,11 +42,12 @@ export interface LinkPhotoResult {
 }
 
 /**
- * Damage billing's walk-around set (spec 2026-10-26 §4): one photo per angle,
- * a retake replaces it. Flag off → WALKAROUND photos behave exactly as before.
+ * The walk-around set (damage billing spec 2026-10-26 §4, pre-open QC spec
+ * 2026-11-02 §3): one photo per angle, a retake replaces it. Both flags off →
+ * WALKAROUND photos behave exactly as before.
  */
 const walkaroundSet = (input: Pick<LinkPhotoInput, 'kind'>): boolean =>
-  input.kind === 'WALKAROUND' && damageBillingEnabled();
+  input.kind === 'WALKAROUND' && walkaroundSetEnabled();
 
 function assertWalkaroundShape(input: LinkPhotoInput): void {
   if (!walkaroundSet(input)) return;
@@ -84,7 +85,7 @@ export async function linkPhoto(tx: sql.Transaction, input: LinkPhotoInput, acce
   if (locked) throw new ConditionError('SECTION_LOCKED', MSG.locked);
   if (input.markId) await assertMarkOnCondition(exec, input.markId, input.conditionId);
   if (walkaroundSet(input)) await dropOtherShotsOfAngle(exec, input);
-  await assertRoomForPhoto(exec, input.conditionId, photoBudget(input.kind, damageBillingEnabled()));
+  await assertRoomForPhoto(exec, input.conditionId, photoBudget(input.kind, walkaroundSetEnabled()));
   await insertPhoto(exec, input);
   return { created: true };
 }

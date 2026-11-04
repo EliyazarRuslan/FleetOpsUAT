@@ -146,7 +146,17 @@ describe('buildConditionModel — walk-around set (damage billing)', () => {
     expect(m.hiddenPhotos).toBe(1);
   });
 
+  it('pre-open on alone: the set is ordered and captioned by angle, as with damage billing', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    expect(buildConditionModel(c(), null).photos.map((p) => p.caption)).toEqual([
+      'Mark 1', 'Walk-around - Front', 'Walk-around - Fuel / EV gauge', 'Walk-around - Boot / cargo', 'Dashboard',
+    ]);
+  });
+
   it('flag off: unchanged order and captions', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
     expect(buildConditionModel(c(), null).photos.map((p) => p.caption)).toEqual([
       'Mark 1', 'Dashboard', 'Walkaround - BOOT', 'Walkaround - FRONT', 'Walkaround - FUEL_GAUGE',
     ]);

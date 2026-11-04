@@ -8,7 +8,7 @@ import { FALLBACK_ZONES, getDiagram, resolveZone, type DiagramViewDef } from '@/
 import type { ConditionRole, DiagramView, MarkStatus, Severity } from '@/lib/vehicleCondition/types';
 import type { ConditionDetailDto, ConditionDto, ConditionMarkDto, ConditionPhotoDto } from '@/server/vehicleCondition/rows';
 import { formatStamp } from '@/server/pdf/houseStyle';
-import { damageBillingEnabled } from '@/lib/damageBilling/flag';
+import { walkaroundSetEnabled } from '@/lib/preopen/walkaroundFlag';
 import { WALKAROUND_ANGLES, walkaroundAngleLabel } from '@/lib/damageBilling/walkaround';
 
 /** A voucher is not an album: photos past this are summarised. */
@@ -156,12 +156,12 @@ const angleRank = (p: ConditionPhotoDto): number => ANGLE_ORDER.get(p.angle ?? '
 
 /**
  * Mark photos first (by mark number), then the rest — stamped urls only.
- * With damage billing on, the walk-around set follows the mark photos in
+ * With the walk-around set on (damage billing or pre-open), it follows the mark photos in
  * capture order (labelled by angle), ahead of dashboard / other photos; all
  * within the same MAX_CONDITION_PHOTOS cap.
  */
 function buildPhotos(c: ConditionDetailDto, numbers: Map<string, number>): { photos: ModelPhoto[]; hidden: number } {
-  const walkaroundSet = damageBillingEnabled();
+  const walkaroundSet = walkaroundSetEnabled();
   const isMark = (p: ConditionPhotoDto) => p.kind === 'MARK' && p.markId !== null && numbers.has(p.markId);
   const isSetShot = (p: ConditionPhotoDto) => walkaroundSet && p.kind === 'WALKAROUND';
   const ordered = [

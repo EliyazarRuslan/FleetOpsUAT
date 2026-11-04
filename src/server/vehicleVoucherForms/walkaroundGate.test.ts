@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PREOPEN_BODYWORK_SECTION } from '@/lib/preopen/types';
+import { PREOPEN_TEMPLATE } from '@/lib/vehicleVouchers/preopenTemplate';
 import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
 import { walkaroundGateApplies } from './walkaroundGate';
 
@@ -20,7 +22,45 @@ describe('walkaroundGateApplies', () => {
 
   it('holds nothing while damage billing is off', () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
     vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
     expect(legs.filter((l) => walkaroundGateApplies(l.template, l.key))).toEqual([]);
+  });
+});
+
+describe('walkaroundGateApplies — pre-open bodywork', () => {
+  const id = (l: (typeof legs)[number]) => `${l.template.id}/${l.key}`;
+  const closeLegs = legs.filter((l) => l.key === 'close').map(id);
+  const heldLegs = () => legs.filter((l) => walkaroundGateApplies(l.template, l.key)).map(id);
+
+  it('holds the pre-open bodywork leg with pre-open and condition capture on', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    expect(walkaroundGateApplies(PREOPEN_TEMPLATE, PREOPEN_BODYWORK_SECTION)).toBe(true);
+  });
+
+  it.each([
+    ['pre-open off', '', 'true'],
+    ['condition capture off', 'true', ''],
+  ])('holds nothing with %s', (_, preopen, condition) => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', preopen);
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', condition);
+    expect(walkaroundGateApplies(PREOPEN_TEMPLATE, PREOPEN_BODYWORK_SECTION)).toBe(false);
+  });
+
+  it('pre-open on alone does not change the rental legs: still only the close-rental check-ins', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    expect(heldLegs()).toEqual(closeLegs);
+  });
+
+  it('damage billing on and pre-open off: the rental close result is unchanged', () => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', 'true');
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
+    vi.stubEnv('VEHICLE_CONDITION_ENABLED', 'true');
+    expect(heldLegs()).toEqual(closeLegs);
   });
 });

@@ -13,9 +13,9 @@
 // after a partial failure converge on the same urls.
 import { NextResponse } from 'next/server';
 import { getReadPool } from '@/lib/db';
-import { damageBillingEnabled } from '@/lib/damageBilling/flag';
 import { isWalkaroundAngle } from '@/lib/damageBilling/walkaround';
 import { IMAGE_MAX_BYTES, isVideoMime } from '@/lib/mediaKind';
+import { walkaroundSetEnabled } from '@/lib/preopen/walkaroundFlag';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { photoInputSchema } from '@/lib/vehicleCondition/schemas';
@@ -110,8 +110,8 @@ export const PENDING_RETRY_AFTER_S = 2;
 type Input = NonNullable<ReturnType<typeof parseFields>['data']>;
 type Context = Awaited<ReturnType<typeof getConditionPhotoContext>>;
 
-/** Damage billing's walk-around set (spec 2026-10-26 §4); flag off → WALKAROUND is untouched. */
-const isWalkaroundSet = (input: Input): boolean => input.kind === 'WALKAROUND' && damageBillingEnabled();
+/** The walk-around set (damage billing or pre-open QC); both flags off → WALKAROUND is untouched. */
+const isWalkaroundSet = (input: Input): boolean => input.kind === 'WALKAROUND' && walkaroundSetEnabled();
 
 const badWalkaround = (input: Input): boolean =>
   isWalkaroundSet(input) && (!isWalkaroundAngle(input.angle) || Boolean(input.markId));

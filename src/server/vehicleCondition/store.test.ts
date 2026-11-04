@@ -510,11 +510,45 @@ describe('linkConditionPhoto — walk-around set (damage billing)', () => {
 
   it('flag off: WALKAROUND behaves as before (same id = no-op, one shared budget, any angle)', async () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
     expect(await linkConditionPhoto('u1', shot({ angle: 'ROOF' }))).toEqual({ created: true });
     expect(await linkConditionPhoto('u1', shot({ angle: 'ROOF', url: '/uploads/w2.jpg' }))).toEqual({ created: false });
     expect(m.photos.get('wa-front')).toMatchObject({ url: '/uploads/w1.jpg' });
     expect(count('UPDATE fc_vehicle_condition_photos')).toBe(0);
     expect(m.calls.find((c) => c.sql.includes('COUNT(*)'))!.sql).not.toContain('WALKAROUND');
+  });
+});
+
+describe('linkConditionPhoto — walk-around set (pre-open only)', () => {
+  const shot = (extra: Partial<LinkPhotoInput> = {}): LinkPhotoInput => ({
+    photoId: 'wa-front', conditionId: CID, markId: null, kind: 'WALKAROUND', angle: 'FRONT', url: '/uploads/w1.jpg',
+    originalUrl: '/uploads/w1o.jpg', takenAt: '2026-11-05T01:00:00.000Z', gpsLat: null, gpsLng: null, ...extra,
+  });
+  beforeEach(async () => {
+    await upsert();
+    m.calls = [];
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('400 for an unknown angle or a walk-around photo tied to a mark', async () => {
+    expect(await err(linkConditionPhoto('u1', shot({ angle: 'ROOF' })))).toMatchObject({ code: 'INVALID', status: 400 });
+    expect(await err(linkConditionPhoto('u1', shot({ markId: MA })))).toMatchObject({ code: 'INVALID' });
+  });
+
+  it('a retake under the same id replaces the stored image while the leg is open', async () => {
+    expect(await linkConditionPhoto('u1', shot())).toEqual({ created: true });
+    expect(await linkConditionPhoto('u1', shot({ url: '/uploads/w2.jpg', originalUrl: '/uploads/w2o.jpg' }))).toEqual({ created: false, replaced: true });
+    expect(m.photos.get('wa-front')).toMatchObject({ url: '/uploads/w2.jpg', original_url: '/uploads/w2o.jpg' });
+  });
+
+  it('counts against the walk-around budget of 8, not the mark-photo budget', async () => {
+    for (let n = 0; n < LIMITS.MAX_PHOTOS; n++) m.photos.set(`x${n}`, { id: `x${n}`, condition_id: CID, kind: 'MARK' });
+    expect(await linkConditionPhoto('u1', shot())).toEqual({ created: true });
+    expect(m.calls.find((c) => c.sql.includes('COUNT(*)'))!.sql).toContain(`kind = 'WALKAROUND'`);
+    for (let n = 0; n < 8; n++) m.photos.set(`w${n}`, { id: `w${n}`, condition_id: CID, kind: 'WALKAROUND', angle: `OLD${n}` });
+    expect(await err(linkConditionPhoto('u1', shot({ photoId: 'wa-rear', angle: 'REAR' })))).toMatchObject({ code: 'LIMIT' });
   });
 });
 

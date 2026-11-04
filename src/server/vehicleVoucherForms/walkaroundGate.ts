@@ -1,17 +1,20 @@
 /**
  * Damage billing (spec 2026-10-26 §4): the close-rental check-in leg may not
  * be signed until every walk-around angle has a WALKAROUND photo on that
- * leg's condition (a SWOP hand-back is offered the set, never held by it). Runs inside the sign
+ * leg's condition (a SWOP hand-back is offered the set, never held by it).
+ * Pre-open QC (spec 2026-11-02 §3) holds its bodywork CHECKLIST the same way
+ * (`walkaround: 'REQUIRED'` on the template section). Runs inside the sign
  * transaction after the voucher row lock (the photo link path takes the same
  * voucher lock first, so a photo landing concurrently is either seen or
  * blocked behind the sign).
  *
- * Off unless both DAMAGE_BILLING_ENABLED and VEHICLE_CONDITION_ENABLED: with
- * condition capture off there is no way to take the set.
+ * Off unless VEHICLE_CONDITION_ENABLED and the walk-around set is on
+ * (DAMAGE_BILLING_ENABLED or PREOPEN_QC_ENABLED): with condition capture off
+ * there is no way to take the set.
  */
 import { sql } from '@/lib/db';
-import { damageBillingEnabled } from '@/lib/damageBilling/flag';
 import { missingWalkaroundAngles, walkaroundAngleList, walkaroundRequired, type WalkaroundAngle } from '@/lib/damageBilling/walkaround';
+import { walkaroundSetEnabled } from '@/lib/preopen/walkaroundFlag';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import type { Exec } from '@/server/vehicleCondition/txn';
@@ -32,7 +35,7 @@ export class WalkaroundIncompleteError extends Error {
 
 /** Whether signing into `sectionKey` must check the walk-around set. */
 export function walkaroundGateApplies(template: VoucherTemplate, sectionKey: string): boolean {
-  if (!damageBillingEnabled() || !conditionEnabled()) return false;
+  if (!walkaroundSetEnabled() || !conditionEnabled()) return false;
   const spec = template.sections.find((s) => s.key === sectionKey)?.condition;
   return spec !== undefined && walkaroundRequired(spec);
 }

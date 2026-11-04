@@ -67,8 +67,16 @@ describe('walkaroundRequired / walkaroundOffered', () => {
     expect(walkaroundRequired({ role: 'CHECK_IN', baselineFrom: 'open' })).toBe(true);
     expect(walkaroundRequired({ role: 'CHECK_IN' })).toBe(false); // SWOP hand-back: optional
     expect(walkaroundRequired({ role: 'CHECK_OUT' })).toBe(false);
-    expect(walkaroundOffered('CHECK_OUT')).toBe(true);
-    expect(walkaroundOffered('CHECK_IN')).toBe(true);
-    expect(walkaroundOffered('CHECKLIST')).toBe(false);
+    expect(walkaroundOffered({ role: 'CHECK_OUT' })).toBe(true);
+    expect(walkaroundOffered({ role: 'CHECK_IN' })).toBe(true);
+    expect(walkaroundOffered({ role: 'CHECKLIST' })).toBe(false);
+  });
+
+  it('a CHECKLIST leg is held only when its template asks for the set (pre-open); the CCE checklist is unchanged', () => {
+    expect(walkaroundRequired({ role: 'CHECKLIST', walkaround: 'REQUIRED' })).toBe(true);
+    expect(walkaroundRequired({ role: 'CHECKLIST' })).toBe(false);
+    expect(walkaroundRequired({ role: 'CHECKLIST', walkaround: 'OFFERED' })).toBe(false);
+    expect(walkaroundOffered({ role: 'CHECKLIST', walkaround: 'REQUIRED' })).toBe(true);
+    expect(walkaroundOffered({ role: 'CHECKLIST', walkaround: 'OFFERED' })).toBe(true);
   });
 });

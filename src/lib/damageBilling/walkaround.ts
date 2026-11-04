@@ -2,8 +2,9 @@
 //
 // Eight fixed shots stored as fc_vehicle_condition_photos kind=WALKAROUND,
 // angle=<code> (NVARCHAR(30)). Required before the close-rental leg can be
-// signed; optional on every other check-in and check-out (e.g. a SWOP).
-import type { ConditionRole, SectionConditionSpec } from '@/lib/vehicleCondition/types';
+// signed; optional on every other check-in and check-out (e.g. a SWOP). A
+// template may ask for it on any leg with `walkaround` (the pre-open CHECKLIST).
+import type { SectionConditionSpec } from '@/lib/vehicleCondition/types';
 
 export const WALKAROUND_ANGLES = [
   { code: 'FRONT', label: 'Front' },
@@ -46,15 +47,18 @@ export function walkaroundAngleList(codes: readonly string[]): string {
 }
 
 /**
- * The set must be complete before this leg can be signed: the close-rental
- * check-in, the only check-in priced against a check-out on the same voucher
- * (`baselineFrom`). A SWOP hand-back is offered the set but not held by it.
+ * The set must be complete before this leg can be signed: a leg whose template
+ * says `walkaround: 'REQUIRED'` (the pre-open bodywork CHECKLIST), or the
+ * close-rental check-in, the only check-in priced against a check-out on the
+ * same voucher (`baselineFrom`). A SWOP hand-back is offered the set but not
+ * held by it; a bare CHECKLIST (CCE) is neither.
  */
-export const walkaroundRequired = (spec: Pick<SectionConditionSpec, 'role' | 'baselineFrom'>): boolean =>
-  spec.role === 'CHECK_IN' && Boolean(spec.baselineFrom);
+export const walkaroundRequired = (spec: Pick<SectionConditionSpec, 'role' | 'baselineFrom' | 'walkaround'>): boolean =>
+  spec.walkaround === 'REQUIRED' || (spec.role === 'CHECK_IN' && Boolean(spec.baselineFrom));
 
 /** The set is shown (required or optional) on this leg. */
-export const walkaroundOffered = (role: ConditionRole): boolean => role === 'CHECK_IN' || role === 'CHECK_OUT';
+export const walkaroundOffered = (spec: Pick<SectionConditionSpec, 'role' | 'walkaround'>): boolean =>
+  spec.walkaround !== undefined || spec.role === 'CHECK_IN' || spec.role === 'CHECK_OUT';
 
 /** cyrb128 — four 32-bit lanes of a fast non-cryptographic string hash. */
 function hash128(input: string): [number, number, number, number] {

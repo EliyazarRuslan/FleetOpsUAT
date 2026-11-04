@@ -214,8 +214,33 @@ describe('POST /api/mobile/photos — walk-around set (damage billing)', () => {
 
   it('flag off: a WALKAROUND upload is deduped and any angle is accepted, as before', async () => {
     vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', '');
     m.getContext.mockResolvedValue(ctx({ existing }));
     expect(await (await POST(walk({ angle: 'ROOF' }))).json()).toEqual({ success: true, data: existing.url });
     expect(m.putUpload).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/mobile/photos — walk-around set (pre-open only)', () => {
+  const existing = { conditionId: COND_ID, url: `/uploads/vehicle-condition/${COND_ID}/mu-1/${PHOTO_ID}.jpg`, originalUrl: '/uploads/o.jpg' };
+  const walk = (extra: Record<string, string> = {}) => upload({ kind: 'WALKAROUND', angle: 'FRONT', ...extra });
+  beforeEach(() => {
+    vi.stubEnv('DAMAGE_BILLING_ENABLED', '');
+    vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('400 for an unknown angle or a walk-around shot tied to a mark', async () => {
+    expect((await POST(walk({ angle: 'ROOF' }))).status).toBe(400);
+    expect((await POST(walk({ markId: MARK_ID }))).status).toBe(400);
+    expect(m.putUpload).not.toHaveBeenCalled();
+  });
+
+  it('a retake of a linked id on an open leg re-stamps and relinks (replace)', async () => {
+    m.getContext.mockResolvedValue(ctx({ existing }));
+    m.link.mockResolvedValue({ created: false, replaced: true });
+    const res = await POST(walk());
+    expect(res.status).toBe(200);
+    expect(m.putUpload.mock.calls[0][0].relativeKey).toMatch(new RegExp(`/mu-1/${PHOTO_ID}-r\\d+\\.jpg$`));
   });
 });
