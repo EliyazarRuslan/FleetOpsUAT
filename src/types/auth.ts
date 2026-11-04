@@ -16,7 +16,8 @@ export type Role =
   | 'sales_exec'
   | 'manager'
   | 'asset'
-  | 'admin_team';
+  | 'admin_team'
+  | 'qc_lead';
 
 export interface AuthUser {
   userId: number;

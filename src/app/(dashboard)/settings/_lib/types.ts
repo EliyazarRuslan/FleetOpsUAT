@@ -52,6 +52,7 @@ export const ROLE_TONE: Record<string, StatusTone> = {
   manager: 'info',
   asset: 'success',
   admin_team: 'warning',
+  qc_lead: 'success',
 };
 
 export const roleTone = (role: string): StatusTone => ROLE_TONE[role] ?? 'neutral';
@@ -72,6 +73,7 @@ const ROLE_LABEL_OVERRIDES: Record<string, string> = {
   manager: 'Manager',
   asset: 'Asset',
   admin_team: 'Admin Team',
+  qc_lead: 'QC Lead',
 };
 
 /** Humanize a role key for display, e.g. "customer_service" → "Customer Service",
@@ -88,7 +90,7 @@ export const ROLES = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
   'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
   'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt', 'sales_exec',
-  'manager', 'asset', 'admin_team',
+  'manager', 'asset', 'admin_team', 'qc_lead',
 ];
 
 /** Mobile-only roles — these accounts can ONLY use the mobile app (/m),
