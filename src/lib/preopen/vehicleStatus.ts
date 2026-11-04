@@ -4,6 +4,8 @@
  * (src/lib/availabilityStatus.ts); the CCE confirms the suggestion, which goes
  * through patchVehicleAvailability only (never changeVehicleStatus).
  */
+import { z } from 'zod';
+import { preopenRowVersionSchema } from './actionSchemas';
 import type { CheckStatus } from './types';
 
 export const PREOPEN_STATUS_CHOICES = ['Pending QC', 'Available'] as const;
@@ -23,3 +25,10 @@ const SUGGESTION: Readonly<Record<CheckStatus, PreopenStatusChoice | null>> = {
 export function suggestedPreopenStatus(status: CheckStatus): PreopenStatusChoice | null {
   return SUGGESTION[status] ?? null;
 }
+
+/** POST /api/pre-open/[id]/vehicle-status body (plan Task 3.7). */
+export const vehicleStatusSchema = z.strictObject({
+  rowVersion: preopenRowVersionSchema,
+  status: z.enum(PREOPEN_STATUS_CHOICES),
+});
+export type VehicleStatusInput = z.infer<typeof vehicleStatusSchema>;
