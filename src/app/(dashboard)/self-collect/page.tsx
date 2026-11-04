@@ -190,7 +190,7 @@ export default function SelfCollectPage() {
     <div>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate whitespace-nowrap text-sm font-bold tabular-nums text-neutral-900">
+          <p className="truncate whitespace-nowrap text-sm font-bold tabular-nums text-ink">
             {j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? j.title}
           </p>
           <p className="mt-0.5 text-xs text-neutral-500 truncate">{j.title}</p>

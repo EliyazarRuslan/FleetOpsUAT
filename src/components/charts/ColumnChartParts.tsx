@@ -3,6 +3,7 @@
 import { CHART, CHART_TEXT_MIN } from './chart-tokens';
 import { CHAR_W, PAD_R, type ColumnLayout } from './columnChartLayout';
 
+
 interface PeakLabelProps {
   layout: ColumnLayout;
   valueFormat: (value: number) => string;
@@ -33,3 +34,4 @@ export function PeakLabel({ layout, valueFormat }: PeakLabelProps) {
     </text>
   );
 }
+

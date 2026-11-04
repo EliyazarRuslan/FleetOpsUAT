@@ -78,7 +78,7 @@ export default function BookingFormModal({ onClose }: { onClose: () => void }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <BookingFields form={form} set={set} />
         {mutation.isError && (
-          <p role="alert" className="text-xs text-[var(--color-danger)] sm:col-span-2">{mutation.error.message}</p>
+          <p role="alert" className="text-xs text-[var(--status-danger-fg)] sm:col-span-2">{mutation.error.message}</p>
         )}
       </div>
     </Modal>

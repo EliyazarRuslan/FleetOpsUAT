@@ -56,7 +56,7 @@ function VehicleCell({ job, expanded, onToggle }: { job: ReturnedJob; expanded: 
   return (
     <span className="block leading-tight">
       <RowExpandButton expanded={expanded} onToggle={onToggle} label={job.vehicleNumber || 'job'}>
-        <span className="whitespace-nowrap text-sm font-medium tabular-nums text-charcoal">{job.vehicleNumber || '—'}</span>
+        <span className="whitespace-nowrap text-sm font-medium tabular-nums text-ink">{job.vehicleNumber || '—'}</span>
       </RowExpandButton>
       <span className="block min-w-0 pl-[18px]">
         {job.vehicleModel && <TruncCell text={job.vehicleModel} className="max-w-[9rem] text-xs text-neutral-500" />}
@@ -92,7 +92,7 @@ export default function ReturnJobRow({ job: j, date, expanded, onToggle, handleS
     <Fragment>
       <tr
         {...unit}
-        className={`cursor-pointer text-sm transition-colors ${expanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'} ${reorder?.row.motionClass ?? ''} ${reorder?.row.liftClass ?? ''}`}
+        className={`cursor-pointer text-sm transition-colors ${expanded ? 'bg-[var(--status-warning-bg)]/40' : 'hover:bg-neutral-50/50'} ${reorder?.row.motionClass ?? ''} ${reorder?.row.liftClass ?? ''}`}
         {...rowClickProps(onToggle)}
       >
         {reorder && <td className="w-10 py-1.5 pl-2 pr-0 align-top" onClick={stop}>{reorder.grip}</td>}

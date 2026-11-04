@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/security/CspImage';
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import Spinner from '@/components/ui/spinner';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -225,12 +225,12 @@ export default function PhotoCapture({
           </div>
         )}
         {(uploading || deleting) && (
-          <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
+          <div className="absolute inset-0 bg-surface-raised/80 flex items-center justify-center">
             <Spinner size="md" />
           </div>
         )}
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
       <input
         ref={inputRef}
         type="file"

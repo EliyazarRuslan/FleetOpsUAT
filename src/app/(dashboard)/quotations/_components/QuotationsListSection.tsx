@@ -35,7 +35,7 @@ function QuotationCard({ quotation: q, ...actions }: QuotationActionHandlers & {
         {q.wo_num && <><span className="text-neutral-300">|</span><span className="tabular-nums">WO {q.wo_num}</span></>}
       </div>
       <div className="mt-2 flex items-center justify-between">
-        <span className="text-sm font-semibold tabular-nums text-neutral-900">{formatCurrency(q.total_amount)}</span>
+        <span className="text-sm font-semibold tabular-nums text-ink">{formatCurrency(q.total_amount)}</span>
         <span className="text-xs tabular-nums text-neutral-500">{q.item_count} item{q.item_count !== 1 ? 's' : ''}</span>
       </div>
       <div className="mt-3 flex justify-end empty:hidden">

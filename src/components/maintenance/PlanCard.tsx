@@ -31,7 +31,7 @@ function PlanNotes({ plan }: { plan: AssessedPlan }) {
         )
       )}
       {plan.assessment.mileageNeedsUpdate && (
-        <p className="text-sm font-medium text-warning">
+        <p className="text-sm font-medium text-[var(--status-warning-fg)]">
           Mileage update needed
         </p>
       )}
@@ -65,7 +65,7 @@ export default function PlanCard({
   return (
     <article className="card flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-charcoal">
+        <h3 className="font-semibold text-ink">
           {CATEGORY_LABELS[plan.category]}
         </h3>
         <DueBadge status={plan.assessment.status} />

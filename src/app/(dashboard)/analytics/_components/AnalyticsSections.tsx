@@ -30,11 +30,11 @@ export function BusinessKpis({ data }: { data: AnalyticsData }) {
 
 export function FleetLinkLine() {
   return (
-    <p className="flex flex-wrap items-center gap-x-2 rounded-xl border border-[var(--color-warm-border)] bg-white px-4 py-3 text-sm text-neutral-700">
+    <p className="flex flex-wrap items-center gap-x-2 rounded-xl border border-[var(--color-warm-border)] bg-surface-raised px-4 py-3 text-sm text-neutral-700">
       <span>Fleet status lives on the Fleet dashboard</span>
       <Link
         href={FLEET_DASHBOARD_HREF}
-        className="rounded font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="rounded font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         Open Fleet →
       </Link>

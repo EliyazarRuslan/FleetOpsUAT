@@ -61,9 +61,9 @@ export default function IncentiveViewTable({
         </thead>
         <tbody>
           {views.map((v, i) => (
-            <tr key={v.row.incentiveType} className="bg-white">
+            <tr key={v.row.incentiveType} className="bg-surface-raised">
               <td className={`${CELL} text-center text-neutral-400`}>{i + 1}</td>
-              <td className={`${CELL} font-medium text-charcoal`}>{v.row.incentiveType}</td>
+              <td className={`${CELL} font-medium text-ink`}>{v.row.incentiveType}</td>
               <td className={`${CELL} text-right tabular-nums`}>
                 {v.auto ? <AutoAmount cell={v.auto} type={v.row.incentiveType} onWhy={() => setWhy(v)} /> : v.value != null ? fmtMoney(v.value) : ''}
               </td>
@@ -71,14 +71,14 @@ export default function IncentiveViewTable({
             </tr>
           ))}
           {otherDeductions > 0 && (
-            <tr className="bg-red-50/50 text-[var(--color-danger)]">
+            <tr className="bg-[var(--status-danger-bg)]/50 text-[var(--status-danger-fg)]">
               <td className={CELL} />
               <td className={`${CELL} text-xs font-semibold`}>Less job / day deductions</td>
               <td className={`${CELL} text-right font-semibold tabular-nums`}>−{fmtMoney(otherDeductions)}</td>
               <td className={CELL} />
             </tr>
           )}
-          <tr className="bg-[var(--color-cream)]/70 font-bold text-charcoal">
+          <tr className="bg-[var(--color-cream)]/70 font-bold text-ink">
             <td className={FOOT} />
             <td className={`${FOOT} text-right`}>Total</td>
             <td className={`${FOOT} text-right tabular-nums`}>{totalCcr ? fmtMoney(totalCcr) : ''}</td>
@@ -116,8 +116,8 @@ function AutoAmount({ cell, type, onWhy }: { cell: AutoCell; type: string; onWhy
       {cell.deduction > 0 ? (
         <>
           <span className="text-xs text-neutral-400 line-through">{fmtMoney(cell.gross)}</span>
-          <span className="text-xs font-semibold text-[var(--color-danger)]">−{fmtMoney(cell.deduction)}</span>
-          <span className="font-semibold text-charcoal">{fmtMoney(cell.net)}</span>
+          <span className="text-xs font-semibold text-[var(--status-danger-fg)]">−{fmtMoney(cell.deduction)}</span>
+          <span className="font-semibold text-ink">{fmtMoney(cell.net)}</span>
         </>
       ) : (
         <span>{fmtMoney(cell.net)}</span>

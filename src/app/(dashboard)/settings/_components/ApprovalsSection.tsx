@@ -147,7 +147,7 @@ export default function ApprovalsSection() {
             <tbody className="divide-y divide-neutral-100">
               {approvers.map((a) => (
                 <tr key={a.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal">
+                  <td className="px-4 py-2.5 font-semibold text-ink">
                     {a.name}
                     {a.isServiceAccount && <ServiceAccountBadge className="ml-2" />}
                   </td>

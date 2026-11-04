@@ -28,7 +28,7 @@ export function DamageSummary({ row }: { row: Pick<VehicleCheckRow, 'newMarks' |
 export function ComparisonCell({ row }: { row: VehicleCheckRow }) {
   const text = row.role === 'CHECK_IN' ? comparisonText(row) : null;
   return text
-    ? <span className="whitespace-nowrap text-xs tabular-nums text-charcoal">{text}</span>
+    ? <span className="whitespace-nowrap text-xs tabular-nums text-ink">{text}</span>
     : <span className="text-xs text-neutral-500">—</span>;
 }
 

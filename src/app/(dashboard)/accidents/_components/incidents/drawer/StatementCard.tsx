@@ -42,7 +42,7 @@ function Signatures({ signatures }: { signatures: StaffStatementDto['signatures'
       {signatures.map((s) => (
         <li key={`${s.role}-${s.signedAt}`} className="flex flex-wrap gap-x-2">
           <span className="text-neutral-500">{signatureRole(s.role)}</span>
-          <span className="text-charcoal">{s.name ?? '—'}</span>
+          <span className="text-ink">{s.name ?? '—'}</span>
           <span className="tabular-nums text-neutral-500">{fmtSgDateTime(s.signedAt)}</span>
         </li>
       ))}
@@ -72,8 +72,8 @@ export default function StatementCard({ caseId, statement, canDo, refresh }: Sta
       <Signatures signatures={statement.signatures} />
       <StatementFiles caseId={caseId} statement={statement} canReveal={actions.reveal} />
       <StatementActionBar caseId={caseId} reportId={statement.id} actions={actions} makingPdf={write.busy === 'pdf'} onMakePdf={makePdf} onEmail={() => open({ kind: 'email' })} onVoid={() => open({ kind: 'void' })} />
-      {notice && <p role="status" className="text-sm text-[var(--color-success)]">{notice}</p>}
-      {write.error && dialog?.kind !== 'void' && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
+      {notice && <p role="status" className="text-sm text-[var(--status-success-fg)]">{notice}</p>}
+      {write.error && dialog?.kind !== 'void' && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{write.error}</p>}
       {dialog?.kind === 'reveal' && <RevealNricDialog caseId={caseId} reportId={statement.id} person={dialog.person} onClose={() => setDialog(null)} refresh={refresh} />}
       {dialog?.kind === 'email' && (
         <EmailStatementDialog caseId={caseId} reportId={statement.id} driverEmail={facts.driverEmail} canSendFull={actions.emailFull} refresh={refresh} onClose={() => setDialog(null)} onSent={(to) => { setDialog(null); setNotice(`PDF sent to ${to.join(', ')}.`); }} />
@@ -89,7 +89,7 @@ export default function StatementCard({ caseId, statement, canDo, refresh }: Sta
         loading={write.busy === 'void'}
         reason={{ label: 'Reason', required: true, placeholder: 'e.g. Duplicate of the statement signed on mobile' }}
       >
-        {write.error && dialog?.kind === 'void' && <p role="alert" className="text-sm text-[var(--color-danger)]">{write.error}</p>}
+        {write.error && dialog?.kind === 'void' && <p role="alert" className="text-sm text-[var(--status-danger-fg)]">{write.error}</p>}
       </ConfirmDialog>
     </article>
   );

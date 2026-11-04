@@ -31,14 +31,14 @@ export default function Textarea({
         className={cn(
           // Textarea is multi-line — row height is driven by `rows`, but per-line text size
           // and horizontal padding match the md (36px) control token for visual parity.
-          'w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900',
+          'w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink',
           'placeholder:text-neutral-400 transition-colors resize-y',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]' : '',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
+          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,var(--color-surface-raised))]' : '',
         )}
         {...rest}
       />
-      {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
+      {error && <p className="text-xs text-[var(--status-danger-fg)]">{error}</p>}
     </div>
   );
 }

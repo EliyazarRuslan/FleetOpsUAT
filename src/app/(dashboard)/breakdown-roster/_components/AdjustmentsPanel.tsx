@@ -28,7 +28,7 @@ function AdjustmentLine({ adj, canAdjust, onDelete }: { adj: RosterAdjustment; c
         {fmtSigned(adj.amount, formatCurrency)}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-charcoal">{adj.reason}</p>
+        <p className="text-sm text-ink">{adj.reason}</p>
         <p className="text-xs text-neutral-500">{adj.createdBy ? `${adj.createdBy} · ` : ''}{fmtDate(adj.createdAt)}</p>
       </div>
       {canAdjust && (

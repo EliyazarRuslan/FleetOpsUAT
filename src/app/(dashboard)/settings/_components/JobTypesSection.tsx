@@ -25,13 +25,13 @@ const CATEGORY_TABS: { key: JobTypeCategory; label: string; hint: string }[] = [
 function JobTypeRow({ jobType: t, onRename, onRemove }: { jobType: JobType; onRename: () => void; onRemove: () => void }) {
   return (
     <li className="flex items-center gap-2 px-4 py-2.5">
-      <span className="min-w-0 flex-1 truncate text-xs font-medium text-charcoal">{t.label}</span>
+      <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">{t.label}</span>
       <button
         type="button"
         onClick={onRename}
         title={`Rename ${t.label}`}
         aria-label={`Rename ${t.label}`}
-        className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
+        className="interactive rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-ink"
       >
         <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
@@ -151,14 +151,15 @@ export default function JobTypesSection() {
                 onClick={() => switchCategory(t.key)}
                 className={`interactive rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                   category === t.key
-                    ? 'bg-[var(--color-charcoal)] text-white'
-                    : 'text-neutral-500 hover:text-charcoal'
+                    ? 'bg-inverse text-on-inverse'
+                    : 'text-neutral-500 hover:text-ink'
                 }`}
               >
                 {t.label}
               </button>
             ))}
           </div>
+
           <Button
             variant="primary"
             size="sm"
@@ -171,7 +172,7 @@ export default function JobTypesSection() {
           >
             Add job type
           </Button>
-          {error && <span role="alert" className="text-xs text-red-600 basis-full sm:basis-auto">{error}</span>}
+          {error && <span role="alert" className="text-xs text-[var(--status-danger-fg)] basis-full sm:basis-auto">{error}</span>}
         </div>
       }
     >

@@ -62,18 +62,18 @@ export default function AccountInfoCard({
         {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of server-provided ISO strings */}
         <div className={metaRow} suppressHydrationWarning>
           <span className="text-neutral-500">Last login</span>
-          <span className="font-medium text-charcoal">{formatLastLogin(target.last_login_at)}</span>
+          <span className="font-medium text-ink">{formatLastLogin(target.last_login_at)}</span>
         </div>
         {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of server-provided ISO strings */}
         <div className={metaRow} suppressHydrationWarning>
           <span className="text-neutral-500">Created</span>
-          <span className="font-medium text-charcoal">{formatLastLogin(target.created_at)}</span>
+          <span className="font-medium text-ink">{formatLastLogin(target.created_at)}</span>
         </div>
         {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- lock state compares a server ISO string with the client clock */}
         <div className={metaRow} suppressHydrationWarning>
           <span className="text-neutral-500">Sign-in lock</span>
           <span className="flex items-center gap-2">
-            {lock === 'none' && <span className="font-medium text-charcoal">None</span>}
+            {lock === 'none' && <span className="font-medium text-ink">None</span>}
             {lock === 'temporary' && (
               <StatusBadge tone="warning" size="sm">
                 Locked until {formatLastLogin(target.locked_until)}

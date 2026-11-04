@@ -1,4 +1,5 @@
 import { legendOrder, type ChartSeries } from './theme';
+import { CspSpan } from '@/components/security/Csp';
 
 export interface ChartLegendProps {
   series: readonly ChartSeries[];
@@ -20,7 +21,7 @@ export default function ChartLegend({ series, stacked = false, values, className
     <ul className={`flex flex-wrap gap-x-4 gap-y-1 ${className}`} role="list">
       {legendOrder(series, stacked).map((s) => (
         <li key={s.key} className="flex items-center gap-1.5 text-xs">
-          <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: s.color }} />
+          <CspSpan aria-hidden className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: s.color }} />
           <span className="font-medium text-current">{s.label}</span>
           {values?.[s.key] !== undefined && <span className="tabular-nums opacity-80">{values[s.key]}</span>}
         </li>

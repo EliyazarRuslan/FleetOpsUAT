@@ -27,7 +27,7 @@ function CcrSrtTable({ users }: { users: UserRow[] }) {
           <tbody className="divide-y divide-neutral-100">
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-neutral-50/50">
-                <td className="px-4 py-2.5 font-semibold text-charcoal">{displayName(u)}</td>
+                <td className="px-4 py-2.5 font-semibold text-ink">{displayName(u)}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.phone || '—'}</td>
                 <td className="px-4 py-2.5">
@@ -56,7 +56,7 @@ function CcrSrtTable({ users }: { users: UserRow[] }) {
           <div key={u.id} className="px-4 py-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-charcoal text-sm">{displayName(u)}</p>
+                <p className="font-semibold text-ink text-sm">{displayName(u)}</p>
                 <p className="text-xs text-neutral-500 truncate">{u.email}</p>
               </div>
               <StatusBadge tone={u.status === 'active' ? 'success' : 'danger'} size="sm" className="shrink-0">

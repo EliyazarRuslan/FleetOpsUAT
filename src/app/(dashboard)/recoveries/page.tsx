@@ -100,7 +100,7 @@ export default function RecoveriesPage() {
         reason={{ label: 'Reason for closing', placeholder: 'e.g. Fixed on site, towed to workshop, customer cancelled' }}
       >
         {resolve.error && (
-          <p role="alert" className="text-sm text-[var(--color-danger)]">
+          <p role="alert" className="text-sm text-[var(--status-danger-fg)]">
             Could not close the case. {resolve.error.message || 'Please try again.'}
           </p>
         )}
@@ -139,7 +139,7 @@ function RecoveryFeedback({ loadFailed, hasData, retrying, onRetry }: {
   return (
     <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 border-[var(--color-danger)]/30 p-4">
       <div>
-        <p className="text-sm font-semibold text-[var(--color-danger)]">Could not refresh recovery cases</p>
+        <p className="text-sm font-semibold text-[var(--status-danger-fg)]">Could not refresh recovery cases</p>
         <p className="mt-1 text-xs text-neutral-600">{hasData ? 'Showing the last available data. Case status may have changed.' : 'Check your connection and try again. No case status has been confirmed.'}</p>
       </div>
       <Button variant="outline" loading={retrying} onClick={onRetry}>Retry</Button>

@@ -31,7 +31,7 @@ export default function SlotPanelFallback({ state, isFetching, refetch }: SlotPa
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="text-sm font-medium text-charcoal underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
+          className="text-sm font-medium text-ink underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
         >
           {isFetching ? 'Retrying…' : 'Retry'}
         </button>

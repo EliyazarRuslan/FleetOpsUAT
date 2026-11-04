@@ -64,7 +64,7 @@ export default function IncentivesExportMenu({ items, disabled, title }: { items
         Export
       </Button>
       {open && (
-        <ul ref={panelRef} role="menu" aria-label="Export formats" className="absolute right-0 top-full z-50 mt-1 w-72 rounded-md border border-[var(--color-warm-border)] bg-white py-1 shadow-raised">
+        <ul ref={panelRef} role="menu" aria-label="Export formats" className="absolute right-0 top-full z-50 mt-1 w-72 rounded-md border border-[var(--color-warm-border)] bg-surface-raised py-1 shadow-raised">
           {items.map((item) => (
             <li key={item.id} role="none">
               <button
@@ -77,7 +77,7 @@ export default function IncentivesExportMenu({ items, disabled, title }: { items
                   triggerRef.current?.focus();
                   item.onSelect();
                 }}
-                className="block w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:text-neutral-300"
+                className="block w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-neutral-300"
               >
                 {item.label}
               </button>

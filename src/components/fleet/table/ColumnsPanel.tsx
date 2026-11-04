@@ -21,7 +21,7 @@ export default function ColumnsPanel({ id, columns, hidden, onToggle, onReset }:
             type="checkbox"
             checked={!hidden.has(col.key)}
             onChange={() => onToggle(col.key)}
-            className="size-3.5 accent-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-charcoal"
+            className="size-3.5 accent-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-ink"
           />
           {col.label}
         </label>
@@ -30,7 +30,7 @@ export default function ColumnsPanel({ id, columns, hidden, onToggle, onReset }:
         type="button"
         onClick={onReset}
         disabled={hidden.size === 0}
-        className={cn('interactive ml-auto rounded text-xs font-semibold text-[var(--color-primary-accessible)] hover:underline disabled:cursor-not-allowed disabled:text-neutral-400 disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal')}
+        className={cn('interactive ml-auto rounded text-xs font-semibold text-[var(--color-primary-accessible)] hover:underline disabled:cursor-not-allowed disabled:text-neutral-400 disabled:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink')}
       >
         Show all
       </button>

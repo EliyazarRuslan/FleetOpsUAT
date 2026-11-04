@@ -23,12 +23,23 @@ function failedHint(kind: string, status: number): string {
   return 'Tap Retry now. If it keeps failing, tell the office before you discard anything.';
 }
 
-/** Next step for one queued write. `lastStatus` 0/undefined = no response. */
-export function workRecoveryHint(state: WorkState, kind: string, lastStatus: number | undefined, online: boolean): string {
+/**
+ * Next step for one queued write. `lastStatus` 0/undefined = no response.
+ * `mileageRefused`: set aside for a Current Mileage below the last service
+ * reading (`QueuedItem.needsAttention`) — only a corrected form can succeed.
+ */
+export function workRecoveryHint(
+  state: WorkState,
+  kind: string,
+  lastStatus: number | undefined,
+  online: boolean,
+  mileageRefused = false,
+): string {
   if (state === 'sending') return 'Sending now — keep the app open.';
   if (state === 'saved-on-phone') {
     return online ? 'It sends automatically — or tap Retry now.' : 'It sends automatically when you are back online.';
   }
+  if (mileageRefused) return 'Open the job, correct the Current Mileage, then submit again.';
   return failedHint(kind, lastStatus ?? 0);
 }
 

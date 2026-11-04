@@ -51,7 +51,7 @@ function SortableTh({
         className="label-th interactive flex w-full items-center gap-1 p-3 text-left"
       >
         {label}
-        <span className={active ? 'text-amber-600' : 'text-neutral-300'} aria-hidden>
+        <span className={active ? 'text-[var(--status-warning-fg)]' : 'text-neutral-300'} aria-hidden>
           {active ? (sort.dir === 1 ? '▲' : '▼') : '⇅'}
         </span>
       </button>

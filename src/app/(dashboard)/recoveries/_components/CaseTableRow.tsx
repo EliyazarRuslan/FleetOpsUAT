@@ -43,7 +43,7 @@ const CELLS: Record<CaseColumnKey, CellRenderer> = {
   reported: (c) => (
     <span className="block whitespace-nowrap text-neutral-500">
       {fmtDateTime(c.reportedAt)}
-      <span className="mt-0.5 block text-xs font-medium text-charcoal">{timeAgo(c.minutesSinceReport)}</span>
+      <span className="mt-0.5 block text-xs font-medium text-ink">{timeAgo(c.minutesSinceReport)}</span>
     </span>
   ),
   summary: (c) => (
@@ -61,8 +61,8 @@ const CELLS: Record<CaseColumnKey, CellRenderer> = {
 
 /** Opaque row backgrounds, so the sticky Vehicle cell never shows rows sliding beneath it. */
 function rowBg(selected: boolean, urgent: boolean): string {
-  if (selected) return 'bg-amber-50';
-  if (urgent) return 'bg-red-50 group-hover:bg-red-100/70';
+  if (selected) return 'bg-[var(--status-warning-bg)]';
+  if (urgent) return 'bg-[var(--status-danger-bg)] group-hover:bg-[var(--status-danger-bg)]/70';
   return 'bg-[var(--color-surface-raised)] group-hover:bg-[var(--color-muted-bg)]';
 }
 

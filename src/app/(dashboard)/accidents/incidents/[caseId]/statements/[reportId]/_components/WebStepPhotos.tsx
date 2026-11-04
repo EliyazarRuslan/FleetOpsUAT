@@ -34,16 +34,16 @@ function Thumb({ file, href, disabled, onRemove }: ThumbProps) {
   const name = file.fileName ?? 'Attachment';
   return (
     <li className="flex flex-col gap-1">
-      <a href={href} target="_blank" rel="noopener noreferrer" className="interactive block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal" aria-label={`Open ${name}`}>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="interactive block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" aria-label={`Open ${name}`}>
         {file.contentType?.startsWith('image/') ? (
           // eslint-disable-next-line @next/next/no-img-element -- access-checked file route; next/image cannot proxy it
           <img src={href} alt={name} loading="lazy" className="aspect-square w-full rounded-lg border border-[var(--color-warm-border)] object-cover" />
         ) : (
-          <span className="flex aspect-square w-full items-center justify-center rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] text-sm font-semibold text-charcoal">PDF</span>
+          <span className="flex aspect-square w-full items-center justify-center rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-cream)] text-sm font-semibold text-ink">PDF</span>
         )}
       </a>
       {!disabled && (
-        <button type="button" onClick={() => onRemove(file)} className="interactive min-h-9 rounded-md text-xs font-semibold text-[var(--color-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal" aria-label={`Remove ${name}`}>
+        <button type="button" onClick={() => onRemove(file)} className="interactive min-h-9 rounded-md text-xs font-semibold text-[var(--status-danger-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink" aria-label={`Remove ${name}`}>
           Remove
         </button>
       )}
@@ -64,14 +64,14 @@ interface SlotProps {
 function Slot({ slot, files, hrefFor, disabled, busy, onAdd, onRemove }: SlotProps) {
   return (
     <section aria-label={slot.label} className="card flex flex-col gap-3 p-4">
-      <h3 className="m-0 text-sm font-semibold text-charcoal">{slot.label}</h3>
+      <h3 className="m-0 text-sm font-semibold text-ink">{slot.label}</h3>
       {files.length > 0 && (
         <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4">
           {files.map((f) => <Thumb key={f.id} file={f} href={hrefFor(f.id)} disabled={disabled} onRemove={onRemove} />)}
         </ul>
       )}
       {!disabled && (
-        <label className="interactive flex min-h-11 w-fit cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-white px-4 text-sm font-semibold text-charcoal focus-within:ring-2 focus-within:ring-charcoal">
+        <label className="interactive flex min-h-11 w-fit cursor-pointer items-center rounded-md border border-[var(--color-warm-border)] bg-surface-raised px-4 text-sm font-semibold text-ink focus-within:ring-2 focus-within:ring-ink">
           {busy ? 'Adding…' : `Add ${slot.label.toLowerCase()}`}
           <input
             type="file"

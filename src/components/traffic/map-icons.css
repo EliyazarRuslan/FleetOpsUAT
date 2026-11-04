@@ -1,0 +1,90 @@
+/* Leaflet divIcon markup for the live traffic map. Classes, not style
+   attributes: the strict CSP sets style-src-attr 'none'. */
+.traffic-map-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.traffic-map-incident {
+  position: relative;
+  width: 28px;
+  height: 28px;
+}
+
+.traffic-map-icon-incident {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--color-white);
+  border: 2px solid var(--color-danger);
+  box-shadow: var(--shadow-raised);
+  font-size: 14px;
+}
+
+.traffic-map-incident-label {
+  position: absolute;
+  left: 32px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-danger);
+  color: var(--color-white);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  box-shadow: var(--shadow-raised);
+}
+
+.traffic-map-icon-camera {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: var(--color-charcoal);
+  box-shadow: var(--shadow-raised);
+  font-size: 11px;
+}
+
+/* Field-staff marker: dot on the exact position, label beside it. Stale
+   positions turn slate instead of fading, so the label keeps its contrast. */
+.traffic-map-fleet {
+  /* Solid fills carry white text in both modes (the -fg tones flip light in dark). */
+  --traffic-map-fleet-fill: var(--status-info-solid);
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-7px, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.traffic-map-fleet-stale {
+  --traffic-map-fleet-fill: var(--color-charcoal-light);
+}
+
+.traffic-map-fleet-dot {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--traffic-map-fleet-fill);
+  border: 2px solid var(--color-white);
+  box-shadow: var(--shadow-raised);
+}
+
+.traffic-map-fleet-label {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--traffic-map-fleet-fill);
+  color: var(--color-white);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-raised);
+}

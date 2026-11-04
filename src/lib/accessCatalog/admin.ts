@@ -19,5 +19,9 @@ export const ADMIN_MODULES: AccessModule[] = [
   // /data-load and /settings stay hard super_admin (requireRole) — listed for
   // nav completeness only; grants here do NOT open them.
   { module: 'data-load', label: 'Data Load', group: 'admin', navHref: '/data-load', fields: [], actions: []},
-  { module: 'settings', label: 'Settings', group: 'admin', navHref: '/settings', fields: [], actions: []},
+  // `ai-providers` gates /api/settings/ai-providers* (sensitive: deny-by-default
+  // in v2). A grant opens the API only; the /settings page stays super_admin.
+  { module: 'settings', label: 'Settings', group: 'admin', navHref: '/settings', fields: [], actions: [
+    { key: 'ai-providers', label: 'Manage AI Providers (API only; page stays super_admin)', sensitive: true },
+  ]},
 ];

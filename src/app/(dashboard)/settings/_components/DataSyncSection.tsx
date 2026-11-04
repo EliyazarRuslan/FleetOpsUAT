@@ -94,14 +94,14 @@ export default function DataSyncSection() {
       title="Data Sync"
       description="Import and refresh data from external sources. Most jobs are safe to re-run."
     >
-      <div className="card p-5 flex items-start gap-4 border-amber-200 bg-amber-50/30">
-        <div className="size-10 flex items-center justify-center rounded-lg bg-amber-100 shrink-0">
-          <svg className="size-5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <div className="card p-5 flex items-start gap-4 border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/30">
+        <div className="size-10 flex items-center justify-center rounded-lg bg-[var(--status-warning-bg)] shrink-0">
+          <svg className="size-5 text-[var(--status-warning-fg)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z" />
           </svg>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-charcoal">Backfill Workshop from Detailing</p>
+          <p className="text-sm font-semibold text-ink">Backfill Workshop from Detailing</p>
           <p className="text-xs text-neutral-600 mt-0.5">
             Scan all detailing jobs with &ldquo;Send To Workshop&rdquo; set and create matching Workshop jobs. Safe to re-run.
           </p>
@@ -110,7 +110,7 @@ export default function DataSyncSection() {
               type="button"
               disabled={syncing !== null}
               onClick={runWorkshopBackfill}
-              className="h-8 rounded-md bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+              className="h-8 rounded-md bg-inverse px-3 text-xs font-medium text-on-inverse hover:bg-inverse disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
             </button>
@@ -163,16 +163,16 @@ export default function DataSyncSection() {
           return (
             <div key={item.id} className="card p-5 flex items-start gap-4">
               <div className="size-10 flex items-center justify-center rounded-lg bg-neutral-100 shrink-0">
-                <svg className="size-5 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d={item.icon} /></svg>
+                <svg className="size-5 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d={item.icon} /></svg>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-charcoal">{item.label}</p>
+                <p className="text-sm font-semibold text-ink">{item.label}</p>
                 <p className="text-xs text-neutral-500 mt-0.5">{item.desc}</p>
                 <button
                   type="button"
                   disabled={syncing !== null}
                   onClick={runImport}
-                  className="mt-3 h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
+                  className="mt-3 h-8 rounded-md border border-neutral-200 px-3 text-xs font-medium text-ink hover:bg-neutral-50 disabled:opacity-50"
                 >
                   {syncing === item.id ? 'Syncing…' : 'Run Import'}
                 </button>

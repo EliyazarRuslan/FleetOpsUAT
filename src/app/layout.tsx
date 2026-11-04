@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
+import { headers } from 'next/headers';
 import localFont from 'next/font/local';
 import './globals.css';
+import './csp-static.css';
+import { CspStyleProvider } from '@/components/security/CspStyleProvider';
 
 import { TENANT } from '@/lib/tenant';
-// Aligned with the GBCR CRM type system: Inter Tight (sans body) + Fraunces
-// (serif display/headings). Self-hosted (src/app/fonts) so builds have no
+// Shared desktop/mobile typography: Inter Tight, with JetBrains Mono for
+// technical readouts. Self-hosted (src/app/fonts) so builds have no
 // Google Fonts network dependency.
 const interTight = localFont({
   src: './fonts/InterTight-latin.woff2',
@@ -20,13 +24,6 @@ const jetbrainsMono = localFont({
   display: 'swap',
 });
 
-const fraunces = localFont({
-  src: './fonts/Fraunces-latin.woff2',
-  variable: '--font-fraunces',
-  weight: '100 900',
-  display: 'swap',
-});
-
 export const metadata: Metadata = {
   title: 'FleetOps Command Center',
   description: `Fleet management command center — ${TENANT.name}`,
@@ -39,18 +36,23 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Per-request CSP nonces cannot be attached to prerendered HTML.
+  await connection();
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html
       lang="en-GB"
-      className={`${interTight.variable} ${jetbrainsMono.variable} ${fraunces.variable} h-full antialiased`}
+      className={`${interTight.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <CspStyleProvider nonce={nonce}>{children}</CspStyleProvider>
+      </body>
     </html>
   );
 }

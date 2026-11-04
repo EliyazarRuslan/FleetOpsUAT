@@ -7,6 +7,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import StatStrip from '@/components/ui/stat/StatStrip';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
+import { CspDiv } from '@/components/security/Csp';
 import { PLATE_COL, PlateCell, TD, TH, TruncCell } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { type MaintenanceItem, SCORE_BAR_CLASS, asList, fetchAiJson, scoreBandCounts, scoreTone } from './aiInsights';
@@ -28,7 +29,7 @@ const COLUMNS: readonly { label: string; className?: string }[] = [
 ];
 const TEXT_CAP = 'max-w-[10rem] 2xl:max-w-[16rem]';
 const FLEET_SERVICING_HREF = '/fleet?tab=overdue-summary';
-const LINK_CLASS = 'rounded font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const LINK_CLASS = 'rounded font-semibold text-[var(--color-primary-accessible)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 function ScoreCell({ score }: { score: number }) {
   const tone = scoreTone(score);
@@ -36,7 +37,7 @@ function ScoreCell({ score }: { score: number }) {
     <div className="flex items-center gap-2">
       <StatusBadge tone={tone} size="sm">{score}</StatusBadge>
       <div className="h-1.5 w-16 rounded-xs bg-neutral-200" aria-hidden>
-        <div className={cn('h-1.5 rounded-xs', SCORE_BAR_CLASS[tone])} style={{ width: `${Math.min(100, Math.max(0, score))}%` }} />
+        <CspDiv className={cn('h-1.5 rounded-xs', SCORE_BAR_CLASS[tone])} style={{ width: `${Math.min(100, Math.max(0, score))}%` }} />
       </div>
     </div>
   );

@@ -56,23 +56,23 @@ export default function ClaimAllowanceCard({
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
           aria-controls={`claim-allowance-${jobId}`}
-          className="interactive flex min-w-0 items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+          className="interactive flex min-w-0 items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
         >
           <svg className={`size-3 shrink-0 self-center text-neutral-400 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
-          <h4 className="text-xs font-semibold text-charcoal">Claim / Allowance</h4>
+          <h4 className="text-xs font-semibold text-ink">Claim / Allowance</h4>
         </button>
       </div>
       {!collapsed && (
         <div id={`claim-allowance-${jobId}`} className="px-4 py-3">
           {isLoading && <p className="text-xs text-neutral-400">Loading claims…</p>}
-          {isError && <p className="text-xs text-red-600">Failed to load claim submissions.</p>}
+          {isError && <p className="text-xs text-[var(--status-danger-fg)]">Failed to load claim submissions.</p>}
           {!isLoading && !isError && subs.length === 0 && (
             <p className="text-xs text-neutral-400">No claim submitted yet — the CCR/SRT files it from the mobile form.</p>
           )}
           {subs.length > 0 && (
-            <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+            <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-surface-raised">
               {subs.map((s) => (
                 <ClaimSubmissionRow key={s.id} s={s} canAmend={canAmend} onAmend={setAmending} />
               ))}

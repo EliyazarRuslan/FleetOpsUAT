@@ -20,7 +20,7 @@ function PendingInfo() {
       tabIndex={0}
       title={PENDING_NOTE}
       aria-label={PENDING_NOTE}
-      className="inline-flex rounded-full text-neutral-400 hover:text-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+      className="inline-flex rounded-full text-neutral-400 hover:text-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
         <circle cx="12" cy="12" r="9" strokeWidth={2} />

@@ -68,7 +68,6 @@ const nextConfig: NextConfig = {
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
     ];
     return [
       // HTML/RSC documents must not sit in a proxy or browser cache across

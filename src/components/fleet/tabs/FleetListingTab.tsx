@@ -21,6 +21,8 @@ import DataTableToolbar from '../table/DataTableToolbar';
 import { hideableColumns, shownColumns } from '../table/dataTableModel';
 import { useHiddenColumns } from '../table/useHiddenColumns';
 import { useTableUrl } from '../table/useTableUrl';
+import TableViewManager from '@/components/table-views/TableViewManager';
+import { useFleetListingViews } from './useFleetListingViews';
 import FleetDetailDrawer from './FleetDetailDrawer';
 import FleetListingFilters, { type FleetFacets, type FleetFilterValues } from './FleetListingFilters';
 import { CceCell, CustomerCell, DispatchFor, FleetMobileCards, ServicingCell, VehicleCell } from './FleetListingRows';
@@ -98,6 +100,26 @@ function useListingState(variant: FleetListingVariant) {
   return { url, filters, scope, query, exportParams, setFilter, clearFilters };
 }
 
+/** Column picker + layout: saved views on the CCE listing, the session-only picker elsewhere. */
+function useListingColumns(url: ReturnType<typeof useTableUrl>, visible: FleetColumn[], viewsOn: boolean) {
+  const hidden = useHiddenColumns();
+  const saved = useFleetListingViews(url, visible, viewsOn);
+  if (!viewsOn) {
+    return {
+      shown: <T,>(cols: DataColumn<T>[]) => shownColumns(cols, hidden.hidden),
+      toolbar: { columns: hideableColumns(visible), hidden: hidden.hidden, onToggle: hidden.toggle, onReset: hidden.reset },
+      layout: undefined,
+      manager: undefined,
+    };
+  }
+  return {
+    shown: saved.order,
+    toolbar: saved.toolbarColumns,
+    layout: saved.layout,
+    manager: <TableViewManager views={saved.views} label="CCE fleet listing" />,
+  };
+}
+
 const CELLS: Record<FleetColumn['key'], (v: FleetVehicle, ctx: { open: (id: string) => void; mode: 'fleet' | 'idle' }) => ReactNode> = {
   vehicle: (v, ctx) => <VehicleCell v={v} onOpen={() => ctx.open(v.id)} />,
   customer: (v) => <CustomerCell v={v} />,
@@ -134,7 +156,6 @@ export default function FleetListingTab({ variant = 'cce' }: FleetListingTabProp
   const canEdit = (f: string) => editableFields === null || editableFields.has(f);
   const { canCreate } = useModulePermissions('fleet-listing');
   const { name } = usePeopleDirectory();
-  const hidden = useHiddenColumns();
   const list = useQuery<FleetResponse>({ queryKey: ['fleet-listing', qs], queryFn: () => getJson<FleetResponse>(`/api/fleet?${qs}`), placeholderData: keepPreviousData });
   const facets = useFleetFacets(scope);
   const staged = useFleetStaged();
@@ -142,7 +163,8 @@ export default function FleetListingTab({ variant = 'cce' }: FleetListingTabProp
   const total = list.data?.meta.total ?? 0;
   const mode = variant === 'idle' ? 'idle' : 'fleet';
   const visible = fleetColumnsFor(variant, vehicles);
-  const columns = shownColumns(toDataColumns(visible, { open: setDetailId, mode }), hidden.hidden);
+  const cols = useListingColumns(url, visible, variant === 'cce');
+  const columns = cols.shown(toDataColumns(visible, { open: setDetailId, mode }));
 
   return (
     <>
@@ -154,11 +176,12 @@ export default function FleetListingTab({ variant = 'cce' }: FleetListingTabProp
         saving={staged.saving}
         exportItem={{ type: 'fleet-listing', label: variant === 'idle' ? 'Idle vehicles' : 'Fleet listing', path: '/api/fleet/export/cce-fleet-listing', params: exportParams }}
         exportRows={list.data ? total : undefined}
-        columns={{ columns: hideableColumns(visible), hidden: hidden.hidden, onToggle: hidden.toggle, onReset: hidden.reset }}
+        columns={cols.toolbar}
+        views={cols.manager}
         actions={canCreate && variant === 'cce' && <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ New vehicle</Button>}
       />
       <QueryState query={list} what="vehicles" bare isEmpty={vehicles.length === 0} empty={{ title: 'No vehicles match', description: 'Adjust the search or filters.' }}>
-        <FleetDataTable columns={columns} rows={vehicles} rowKey={(v) => v.id} ariaLabel="Vehicles" sort={url.sort} onSort={url.onSort} onRowClick={(v) => setDetailId(v.id)} activeKey={detailId} />
+        <FleetDataTable columns={columns} rows={vehicles} rowKey={(v) => v.id} ariaLabel="Vehicles" sort={url.sort} onSort={url.onSort} onRowClick={(v) => setDetailId(v.id)} activeKey={detailId} layout={cols.layout} />
         <FleetMobileCards vehicles={vehicles} expandedId={expandedId} onExpand={setExpandedId} handleSave={staged.stage as FleetSaveFn} canEdit={canEdit} dispatchMode={mode} />
         <Pagination page={url.page} pageCount={list.data?.meta.totalPages ?? 1} total={total} pageSize={PAGE_SIZE} noun="vehicle" onPage={url.setPage} />
       </QueryState>

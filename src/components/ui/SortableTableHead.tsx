@@ -30,7 +30,7 @@ function SortButton<F>({ sort, field, label, onSort }: { sort: SortState<F> | nu
     <button
       type="button"
       onClick={() => onSort(field)}
-      className={`group inline-flex items-center gap-1 rounded-sm transition-colors hover:text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal ${sort?.field === field ? 'text-charcoal' : ''}`}
+      className={`group inline-flex items-center gap-1 rounded-sm transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${sort?.field === field ? 'text-ink' : ''}`}
       title={`Sort by ${label}`}
     >
       {label}

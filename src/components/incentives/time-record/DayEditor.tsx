@@ -88,7 +88,7 @@ export default function DayEditor({
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : 'Save failed'),
   });
 
-  const field = 'w-full rounded border border-[var(--color-warm-border)] bg-white px-2 py-1.5 text-sm';
+  const field = 'w-full rounded border border-[var(--color-warm-border)] bg-surface-raised px-2 py-1.5 text-sm';
   const label = 'mb-1 block text-xs font-medium text-neutral-600';
   const showLegacy = day.incentiveDeduction > 0 || deduction.trim() !== '';
 

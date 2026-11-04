@@ -3,6 +3,7 @@
 import { forwardRef, type PointerEventHandler } from 'react';
 import type { DiagramViewDef, DiagramZone } from '@/lib/vehicleCondition/diagrams';
 import type { Box } from './viewport';
+import { CspSvg } from '@/components/security/Csp';
 
 interface DiagramSvgProps {
   def: DiagramViewDef;
@@ -35,7 +36,7 @@ const DiagramSvg = forwardRef<SVGSVGElement, DiagramSvgProps>(function DiagramSv
   const { w, h } = def.viewBox;
   const [outline, ...details] = def.paths;
   return (
-    <svg
+    <CspSvg
       ref={ref}
       viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
       role="img"
@@ -69,7 +70,7 @@ const DiagramSvg = forwardRef<SVGSVGElement, DiagramSvgProps>(function DiagramSv
           <path key={d} d={d} vectorEffect="non-scaling-stroke" />
         ))}
       </g>
-    </svg>
+    </CspSvg>
   );
 });
 

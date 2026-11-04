@@ -42,7 +42,7 @@ export function RecoveryCards({ rows, openId, onOpen }: RowsProps) {
             aria-current={openId === r.id || undefined}
             aria-label={`Open details for ${r.vehicle_number || 'job'}`}
             onClick={() => onOpen(r.id)}
-            className="interactive block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            className="interactive block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <span className="flex items-baseline justify-between gap-2">
               <PlateCell plate={r.vehicle_number} className="font-semibold" />
@@ -62,7 +62,7 @@ export function RecoveryCards({ rows, openId, onOpen }: RowsProps) {
 function RecoveryRow({ row: r, selected, onOpen }: { row: CompletedRecovery; selected: boolean; onOpen: () => void }) {
   const crew = recoveryCrew(r);
   return (
-    <tr {...rowClickProps(onOpen)} aria-current={selected || undefined} className={cn('cursor-pointer hover:bg-neutral-50', selected ? 'bg-amber-50' : 'bg-white')}>
+    <tr {...rowClickProps(onOpen)} aria-current={selected || undefined} className={cn('cursor-pointer hover:bg-neutral-50', selected ? 'bg-[var(--status-warning-bg)]' : 'bg-surface-raised')}>
       <td className={cn(TD, PLATE_COL)}>
         <RowOpenButton onOpen={onOpen} label={r.vehicle_number || 'job'}>
           <PlateCell plate={r.vehicle_number} className="font-semibold" />

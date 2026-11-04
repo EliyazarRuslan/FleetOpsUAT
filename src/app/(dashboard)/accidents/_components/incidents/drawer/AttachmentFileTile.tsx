@@ -55,11 +55,11 @@ export default function AttachmentFileTile({ file, slotLabel, onEnlarge, onRemov
     <li className={`flex w-full items-start gap-3 sm:w-[calc(50%-0.375rem)] ${removing ? 'opacity-50' : ''}`}>
       <Preview file={file} slotLabel={slotLabel} onEnlarge={onEnlarge} />
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="truncate text-sm font-medium text-charcoal" title={view.name}>{view.name}</p>
+        <p className="truncate text-sm font-medium text-ink" title={view.name}>{view.name}</p>
         <p className="text-xs tabular-nums text-neutral-500">{fmtSgDateTime(attachment.createdAt)}</p>
         <p className="text-xs text-neutral-500">{fromStatement ? 'From a statement' : 'Added to the case'}</p>
         {onRemove && (
-          <button type="button" onClick={onRemove} disabled={removing} className={`interactive rounded text-xs font-medium text-[var(--color-danger)] underline-offset-2 hover:underline disabled:cursor-default ${FOCUS}`} aria-label={`Remove ${view.name}`}>
+          <button type="button" onClick={onRemove} disabled={removing} className={`interactive rounded text-xs font-medium text-[var(--status-danger-fg)] underline-offset-2 hover:underline disabled:cursor-default ${FOCUS}`} aria-label={`Remove ${view.name}`}>
             Remove
           </button>
         )}

@@ -26,7 +26,7 @@ function ClearButton({ onClear }: { onClear: () => void }) {
       type="button"
       onClick={onClear}
       aria-label="Clear search"
-      className="interactive absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+      className="interactive absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
     >
       <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -68,9 +68,9 @@ export default function SearchInput({ inputSize = 'sm', className, type = 'text'
       <input
         type={type}
         className={cn(
-          'w-full rounded-md border border-neutral-200 bg-white text-neutral-900',
+          'w-full rounded-md border border-neutral-200 bg-surface-raised text-ink',
           'placeholder:text-neutral-400 transition-all duration-200',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1',
           sizeClasses[inputSize],
           onClear && (inputSize === 'sm' ? 'pr-8' : 'pr-9'),
         )}

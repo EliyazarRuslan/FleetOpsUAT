@@ -60,7 +60,7 @@ vi.mock('@/server/imports/nameNormalization', () => ({
   loadSalesmanNormalizer: m.loadSalesmanNormalizer,
 }));
 
-import { POST } from './route';
+import { GET, POST } from './route';
 
 interface CapturedRequest {
   input: ReturnType<typeof vi.fn>;
@@ -175,5 +175,24 @@ describe('POST /api/fleet', () => {
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.success).toBe(true);
+  });
+});
+
+describe('GET /api/fleet sort whitelist', () => {
+  async function orderByFor(query: string): Promise<string> {
+    m.getUserFromRequest.mockResolvedValue({ userId: 1, email: 'a@x.com', role: 'super_admin' });
+    const { pool, requests } = makePool([[], [{ total: 0 }]]);
+    m.getReadPool.mockResolvedValue(pool);
+    await GET(new NextRequest(`http://localhost/api/fleet?${query}`));
+    const text = requests.flatMap((r) => r.query.mock.calls.map((c) => String(c[0]))).find((t) => t.includes('ORDER BY')) ?? '';
+    return text.match(/ORDER BY ([^\n]*)/)?.[1].trim() ?? '';
+  }
+
+  it('maps a whitelisted key to its column', async () => {
+    expect(await orderByFor('sort=customerName&dir=desc')).toMatch(/^customer_name DESC, vehicle_no ASC/);
+  });
+
+  it.each(['constructor', 'toString', '__proto__', 'vehicle_no; DROP TABLE x'])('falls back to vehicle_no for %s', async (sort) => {
+    expect(await orderByFor(`sort=${encodeURIComponent(sort)}`)).toMatch(/^vehicle_no ASC/);
   });
 });

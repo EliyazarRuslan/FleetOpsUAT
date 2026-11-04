@@ -24,7 +24,7 @@ function Claim({ row }: { row: IncidentRow }) {
 }
 
 const COLUMNS: ResponsiveColumn<IncidentRow>[] = [
-  { key: 'incidentNo', header: 'Incident no.', cell: (r) => <span className="font-semibold tabular-nums text-charcoal">{r.incidentNo}</span>, widthClass: 'whitespace-nowrap' },
+  { key: 'incidentNo', header: 'Incident no.', cell: (r) => <span className="font-semibold tabular-nums text-ink">{r.incidentNo}</span>, widthClass: 'whitespace-nowrap' },
   { key: 'vehicleNo', header: 'Plate', cell: (r) => <span className="font-semibold">{r.vehicleNo}</span>, widthClass: 'min-w-[7.5rem] whitespace-nowrap' },
   { key: 'status', header: 'Status', cell: (r) => <StatusChip row={r} /> },
   { key: 'severity', header: 'Severity', cell: (r) => <Severity row={r} /> },
@@ -40,7 +40,7 @@ function MobileCard({ row }: { row: IncidentRow }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-charcoal">{row.vehicleNo}</span>
+        <span className="font-semibold text-ink">{row.vehicleNo}</span>
         <StatusChip row={row} />
       </div>
       <p className="text-xs text-neutral-700">{row.incidentNo} · {row.daysDown ?? 0} days down</p>

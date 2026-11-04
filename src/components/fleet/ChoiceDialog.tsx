@@ -20,12 +20,12 @@ const TONE: Record<Choice<string>['tone'], { card: string; badge: string; label:
   },
   warning: {
     card: 'border-[var(--status-warning-fg)]/30 bg-[var(--status-warning-bg)]/50 hover:bg-[var(--status-warning-bg)]',
-    badge: 'bg-[var(--status-warning-fg)] text-white',
+    badge: 'bg-[var(--color-warning)] text-white',
     label: 'text-[var(--status-warning-fg)]',
   },
   primary: {
     card: 'border-[var(--color-primary)]/40 bg-[var(--color-primary-50)] hover:bg-[var(--color-primary)]/10',
-    badge: 'bg-[var(--color-primary)] text-charcoal',
+    badge: 'bg-[var(--color-primary)] text-[var(--color-on-primary)]',
     label: 'text-[var(--color-primary-accessible)]',
   },
 };
@@ -48,7 +48,7 @@ export default function ChoiceDialog<V extends string>({ title, description, cho
             key={c.value}
             type="button"
             onClick={() => onSelect(c.value)}
-            className={cn('interactive flex items-start gap-3 rounded-lg border px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal', TONE[c.tone].card)}
+            className={cn('interactive flex items-start gap-3 rounded-lg border px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink', TONE[c.tone].card)}
           >
             <span className={cn('mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md', TONE[c.tone].badge)} aria-hidden>{c.icon}</span>
             <span className="min-w-0 flex-1">

@@ -44,7 +44,7 @@ function ModeBadge({ canEdit, editing, editCount }: Pick<Props, 'canEdit' | 'edi
 
 function GridHeader({ month, holidayCount, ...mode }: Pick<Props, 'month' | 'holidayCount' | 'canEdit' | 'editing' | 'editCount'>) {
   return (
-    <div className="flex flex-col gap-2 border-b border-[var(--color-warm-border)] bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-2 border-b border-[var(--color-warm-border)] bg-surface-raised px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <h2 className="text-base font-semibold text-[var(--color-band-fg)]">{fmtMonth(month)}</h2>
       <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500">
         <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-sm border border-[var(--color-warm-border)] bg-[var(--color-cream)]" aria-hidden />Sat / Sun</span>

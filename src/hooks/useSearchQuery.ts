@@ -24,6 +24,18 @@ export function useSearchQuery({ initial = '', delay = 300, plate = true, onComm
   const normalise = useCallback((text: string) => (plate ? normalisePlateQuery(text) : text.trim()), [plate]);
   const [input, setInput] = useState(initial);
   const [query, setQuery] = useState(() => normalise(initial));
+  // `initial` usually tracks the URL (?q=). When it changes from outside —
+  // a same-route navigation such as the top-bar search's deep link — reseed
+  // in place (no remount, so a page's staged edits survive). Our own commits
+  // write the settled query back, so they never trigger a reseed.
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (initial !== seenInitial) {
+    setSeenInitial(initial);
+    if (normalise(initial) !== query) {
+      setInput(initial);
+      setQuery(normalise(initial));
+    }
+  }
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const commitRef = useRef(onCommit);
   useEffect(() => {

@@ -50,16 +50,16 @@ export function PlannerJobPanel({ jobId, handleSave, setSendTarget }: { jobId: s
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={bodyId}
-        className="interactive flex w-full items-center gap-2 bg-neutral-50 px-4 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+        className="interactive flex w-full items-center gap-2 bg-neutral-50 px-4 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
       >
         <svg className={`size-3 shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
-        <span className="text-xs font-semibold text-charcoal">Planner job detail</span>
+        <span className="text-xs font-semibold text-ink">Planner job detail</span>
         <span className="text-xs text-neutral-500">Workshop scopes, SRT progress, claim</span>
       </button>
       {open && (
-        <div id={bodyId} className="bg-white">
+        <div id={bodyId} className="bg-surface-raised">
           <JobDetailPanel jobId={jobId} handleSave={handleSave} setSendTarget={setSendTarget} />
         </div>
       )}

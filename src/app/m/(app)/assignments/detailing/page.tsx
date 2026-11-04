@@ -31,6 +31,7 @@ import { useFormRules } from '@/lib/mobile/useFormRules';
 import { findFieldSpec, isRequired, missingRequired } from '@/lib/formRules/catalog';
 import type { ReadingRole } from '@/lib/vehicleReadings';
 import { useStartMileage } from './_lib/useStartMileage';
+import { useMileageRejection } from './_lib/useMileageRejection';
 import { claimPayload, useClaimEligibility } from './_lib/claimEligibility';
 import { DETAIL_REASON_MESSAGE, detailReasonMissing } from './_lib/claimValidation';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
@@ -57,6 +58,7 @@ import VisitActionArea from './_components/DetailingActionBar';
 import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import DetailingFormBody from './_components/DetailingFormBody';
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
+import ReplacementArrivalCheck from './_components/mileage/ReplacementArrivalCheck';
 import { useVisitDepart } from './_lib/useEarlyJobDepart';
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
@@ -338,6 +340,7 @@ export default function DetailingFormPage() {
   const {
     guard: guardReplacement,
     guardDelivery: guardReplacementDelivery,
+    arrival: replacementArrival,
     sheet: replacementSheet,
     tracked: replacementTracked,
   } = useReplacementChecks({
@@ -502,6 +505,27 @@ export default function DetailingFormPage() {
   // Every visit Start needs an odometer reading except on the recovery lane,
   // where the SRT moves before reaching the vehicle.
   const mileageRequired = notStarted && !isRecoveryLane;
+  // …so on that lane the SRT types Current Mileage into the Vehicle section.
+  const mileageTyped = isRecoveryLane && !fieldsLocked && !reviewMode;
+  /** The typed recovery-lane reading; flags the form when it doesn't parse. */
+  function checkTypedMileage(): { ok: boolean; km: number | null } {
+    const typed = mileageTyped ? mileage.checkTyped() : { ok: true, km: null };
+    if (!typed.ok) setSubmitError('Check the Current Mileage in the Vehicle section.');
+    return typed;
+  }
+  // A Current Mileage the server refused — queued (banner + restore) or live (field).
+  const mileageRefusal = useMileageRejection({
+    clientReportId,
+    ready: !prefillLoading && mileageTyped,
+    onRestore: (patch) => {
+      setForm((prev) => {
+        const next = { ...prev, ...patch };
+        return { ...next, totalTripAllowance: deriveTripAllowance(next) };
+      });
+      if (patch.expenses) resetExpenseRows(patch.expenses.length);
+    },
+    flagField: mileage.flagRejected,
+  });
   // With a tracked replacement the CCR first picks which vehicle they are with.
   const openStart = () => (mileageRequired ? startVehicle.begin(replacementTracked, mileage.openSheet) : void handleStart());
   const startSheetVehicle = startSheetVehicleProps(startVehicle.role, {
@@ -641,6 +665,8 @@ export default function DetailingFormPage() {
   // back to fc_detailing_jobs so the Command Center planner reflects them.
   async function handleSave() {
     if (jobLockedForMe || saving || submitting) return;
+    const typedKm = checkTypedMileage();
+    if (!typedKm.ok) return;
     setSubmitError('');
     setSaving(true);
     try {
@@ -660,7 +686,7 @@ export default function DetailingFormPage() {
       const saveOutcome = await submitOrQueue({
         id: `${clientReportId}:save`,
         url: `/api/mobile/assignments/${assignmentId}/save`,
-        body: buildSavePayload({ form, expenseRows, photoUrls, checklistUploaded }),
+        body: buildSavePayload({ form, expenseRows, photoUrls, checklistUploaded, currentMileage: typedKm.km }),
         kind: 'detailing-save',
       });
       afterSaveUploads(photoUrls, rejectedPhotos);
@@ -675,6 +701,7 @@ export default function DetailingFormPage() {
       // 409 = the job (or our part of it) finished while the form was open.
       // Lock rather than invite a retry that can never succeed.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
+      mileageRefusal.flagLive(err);
       setSubmitError(err instanceof MobileApiError ? err.message : 'Save failed. Please try again.');
     } finally {
       setSaving(false);
@@ -744,6 +771,8 @@ export default function DetailingFormPage() {
     if (submitting) return;
     const autoOvertimeEnd = closeRecoveryOvertime();
     if (!submitChecksPass(autoOvertimeEnd)) return;
+    const typedKm = checkTypedMileage();
+    if (!typedKm.ok) return;
     setSubmitError('');
     setSubmitting(true);
     try {
@@ -767,6 +796,7 @@ export default function DetailingFormPage() {
         outcome: vehicleOutcome,
         photoUrls,
         checklistUploaded,
+        currentMileage: typedKm.km,
       });
       if (rejectedPhotos.length > 0) {
         console.warn(
@@ -782,6 +812,7 @@ export default function DetailingFormPage() {
       // 409 = already finished here (e.g. the report was filed on an earlier
       // visit to this page). Lock instead of offering another attempt.
       if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
+      mileageRefusal.flagLive(err);
       setSubmitError(err instanceof MobileApiError ? err.message : 'Submission failed. Please try again.');
     } finally {
       setSubmitting(false);
@@ -819,6 +850,8 @@ export default function DetailingFormPage() {
   // ── Presentation: identity, sections, next action ─────────────────────────
 
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
+  // The view's reading check uses the Start-sheet reading; the typed
+  // recovery-lane value only feeds the Vehicle section's editor.
   const mileageInfo = mileage.info(notStarted);
   const view = deriveDetailingView({
     form,
@@ -871,14 +904,14 @@ export default function DetailingFormPage() {
 
       <form onSubmit={submitGuarded} className="flex-1 overflow-y-auto pb-32" noValidate>
         <DetailingFormBody
-          notices={{ prefillError, scopeSubmitted, reviewMode }}
+          notices={{ prefillError, scopeSubmitted, reviewMode, mileageNotice: mileageRefusal.notice }}
           departResult={<DepartResult early={early} started={!notStarted} />}
           header={{ identity: view.identity, sharing: { attended: Boolean(attendedBy), active: locationActive, denied: locationDenied } }}
           sections={view.sections}
           amendPrompt={<AmendClaimPrompt amend={amend} />}
           state={{ form, set, fieldErrors, fieldsLocked, photosLocked, replacementDecision, workshopPairs, openCloseVisit, isRecoveryVisit, reviewMode }}
           jobTypes={jobTypes}
-          vehicle={{ mileage: { ...mileageInfo, required: view.readingNeeded, onEnter: mileage.openSheet } }}
+          vehicle={{ mileage: { ...mileage.info(notStarted, mileageTyped), required: view.readingNeeded, onEnter: mileage.openSheet, editable: mileageTyped ? mileage.editable() : undefined } }}
           claim={{ eligibility: claimEligibility }}
           expenses={expenses}
           busy={{ submitting, saving }}
@@ -919,6 +952,14 @@ export default function DetailingFormPage() {
           onFailed: milestones.handleFailedJob,
         }}
         departStatus={<DepartStatus early={early} started={!notStarted} />}
+        replacementArrival={
+          <ReplacementArrivalCheck
+            due={!notStarted && !reviewMode && replacementArrival.due}
+            replacementVehicle={form.replacementVehicle}
+            disabled={saving || submitting}
+            onOpen={replacementArrival.open}
+          />
+        }
       />
 
       <StartVehiclePicker

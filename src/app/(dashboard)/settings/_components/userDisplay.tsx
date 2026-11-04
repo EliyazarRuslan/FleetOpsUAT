@@ -8,7 +8,7 @@ export function RoleBadges({ roles }: { roles: string[] }) {
   const shown = roles.slice(0, 2);
   const rest = roles.slice(2);
   const chip =
-    'inline-flex max-w-full items-center truncate rounded-sm border border-[var(--color-warm-border)] bg-white px-2.5 py-0.5 text-xs font-medium text-neutral-700';
+    'inline-flex max-w-full items-center truncate rounded-sm border border-[var(--color-warm-border)] bg-surface-raised px-2.5 py-0.5 text-xs font-medium text-neutral-700';
   return (
     <>
       {shown.map((r) => (

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { CspDiv } from '@/components/security/Csp';
 
 export interface RowAction {
   label: string;
@@ -26,7 +27,7 @@ interface RowActionsProps {
 }
 
 const MENU_WIDTH = 200;
-const BUTTON = 'inline-flex h-7 items-center whitespace-nowrap rounded-md border border-neutral-200 bg-white text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:opacity-50';
+const BUTTON = 'inline-flex h-7 items-center whitespace-nowrap rounded-md border border-neutral-200 bg-surface-raised text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50';
 
 function KebabIcon() {
   return (
@@ -75,8 +76,8 @@ function MenuItem({ action, onPick }: { action: RowAction; onPick: (a: RowAction
         title={action.disabled ? action.ariaLabel : undefined}
         onClick={() => onPick(action)}
         className={cn(
-          'block w-full px-3 py-2 text-left text-sm focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-charcoal disabled:cursor-not-allowed disabled:text-neutral-300',
-          action.danger ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]' : 'text-neutral-600 hover:bg-neutral-50 hover:text-charcoal',
+          'block w-full px-3 py-2 text-left text-sm focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-neutral-300',
+          action.danger ? 'text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]' : 'text-neutral-600 hover:bg-neutral-50 hover:text-ink',
         )}
       >
         {action.label}
@@ -139,16 +140,16 @@ export default function RowActions({ primary, items = [], ariaLabel }: RowAction
         </button>
       )}
       {open && pos && createPortal(
-        <div
+        <CspDiv
           ref={menuRef}
           role="menu"
           aria-label={ariaLabel}
           onKeyDown={onMenuKey}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH }}
-          className="z-[80] rounded-md border border-neutral-200 bg-white py-1 shadow-[var(--shadow-raised)]"
+          className="z-[80] rounded-md border border-neutral-200 bg-surface-raised py-1 shadow-[var(--shadow-raised)]"
         >
           {items.map((action) => <MenuItem key={action.label} action={action} onPick={pick} />)}
-        </div>,
+        </CspDiv>,
         document.body,
       )}
     </div>

@@ -8,9 +8,11 @@
  *   updated    Updated 16:29
  *
  * Every instant renders in Singapore time (see `sgTime.ts` for why the zone
- * must always be named). Date-only 'yyyy-MM-dd' strings render exactly as
- * written. Legacy free-text dates ("2 Sept 2026") are parsed when possible
- * and otherwise shown verbatim rather than blanked.
+ * must always be named); a zone-less ISO / SQL timestamp is Singapore
+ * wall-clock time on every machine. Date-only 'yyyy-MM-dd' strings render
+ * exactly as written. Legacy named-month dates ("2 Sept 2026", "13-Mar-2024",
+ * "Mar 13, 2024", "18-Mar-26" → 2026) are parsed; anything else — partial ("Mar 2024"), numeric
+ * d/m/y (ambiguous), impossible (31 Feb) — is shown verbatim, never guessed.
  *
  * Months come from a fixed table: `Intl` in en-SG/en-GB emits "Sept", which
  * breaks the three-letter column rhythm.
@@ -23,6 +25,12 @@ const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?$/i;
+// "13 Mar 2024", "2 Sept 2026", "13-Mar-2024", "2 September 2026", "18-Mar-26"
+const DAY_MONTH_YEAR = /^(\d{1,2})[\s\-./]+([A-Za-z]{3,9})\.?[\s\-./,]+(\d{4}|\d{2})$/;
+// "Mar 13, 2024"
+const MONTH_DAY_YEAR = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/;
+const MONTH_NAMES = MONTHS_LONG.map((m) => m.toLowerCase());
 
 // Hoisted: Intl construction is the expensive part and these run per row.
 const SG_PARTS = new Intl.DateTimeFormat('en-US', {
@@ -51,22 +59,43 @@ function instantParts(date: Date): Parts {
   return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute') };
 }
 
+function monthIndex(word: string): number {
+  const w = word.toLowerCase();
+  if (w === 'sept') return 8;
+  return MONTH_NAMES.findIndex((name) => w.length >= 3 && name.startsWith(w));
+}
+
+/** A real calendar date (rejects 31 Feb instead of rolling it into March). */
+function calendarParts(year: number, month: number, day: number): Parts | null {
+  if (month < 1 || month > 12 || day < 1) return null;
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return null;
+  return { year, month, day, hour: null, minute: null };
+}
+
+/** Named-month free text only; numeric d/m/y is ambiguous and deliberately not parsed. */
 function freeTextParts(text: string): Parts | null {
-  // Free text has no zone of its own: Date parses it as local midnight, so
-  // read the local components back to reproduce the date as written.
-  const date = new Date(text.replace(/\bSept\b/gi, 'Sep'));
-  if (Number.isNaN(date.getTime())) return null;
-  return { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(), hour: null, minute: null };
+  const dmy = DAY_MONTH_YEAR.exec(text);
+  // A named month makes a 2-digit year unambiguous: 20yy, as the OBU sheet writes it.
+  if (dmy) return calendarParts(dmy[3].length === 2 ? 2000 + Number(dmy[3]) : Number(dmy[3]), monthIndex(dmy[2]) + 1, Number(dmy[1]));
+  const mdy = MONTH_DAY_YEAR.exec(text);
+  if (mdy) return calendarParts(Number(mdy[3]), monthIndex(mdy[1]) + 1, Number(mdy[2]));
+  return null;
+}
+
+/** ISO / SQL timestamp; a zone-less one is Singapore wall-clock time. */
+function timestampParts(text: string): Parts | null {
+  const m = ISO_DATE_TIME.exec(text);
+  if (!m) return null;
+  const zone = m[3] ? m[3].toUpperCase() : '+08:00';
+  const date = new Date(`${m[1]}T${m[2]}${zone}`);
+  return Number.isNaN(date.getTime()) ? null : instantParts(date);
 }
 
 function stringParts(text: string): Parts | null {
   const iso = ISO_DATE.exec(text);
-  if (iso) return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]), hour: null, minute: null };
-  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
-    const date = new Date(text);
-    return Number.isNaN(date.getTime()) ? null : instantParts(date);
-  }
-  return freeTextParts(text);
+  if (iso) return calendarParts(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  return timestampParts(text) ?? freeTextParts(text);
 }
 
 function toParts(value: DateInput): Parts | null {
@@ -74,6 +103,17 @@ function toParts(value: DateInput): Parts | null {
   if (typeof value === 'string') return stringParts(value.trim());
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : instantParts(date);
+}
+
+/**
+ * The strict calendar date behind every format here: ISO dates, instants and
+ * zone-less timestamps (in Singapore time) and named-month text. Null for
+ * anything partial, ambiguous (numeric d/m/y) or impossible — never a guess.
+ * Shared with the date-picker prefill (`dateField.toISODate`).
+ */
+export function parseDateParts(value: DateInput): { y: number; m: number; d: number } | null {
+  const p = toParts(value);
+  return p ? { y: p.year, m: p.month, d: p.day } : null;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');

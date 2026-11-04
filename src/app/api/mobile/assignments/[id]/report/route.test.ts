@@ -170,3 +170,10 @@ describe('POST /api/mobile/assignments/[id]/report', () => {
     expect((await POST(reportReq(PAYLOAD), { params })).status).toBe(404);
   });
 });
+
+it('rejects markup in rich-form location instead of completing with silently discarded form data', async () => {
+  const res = await POST(reportReq({ ...PAYLOAD, notes: JSON.stringify({ location: '<script>alert(0)</script>' }) }), { params });
+  expect(res.status).toBe(400);
+  expect(m.reportCreate).not.toHaveBeenCalled();
+  expect(m.caseUpdate).not.toHaveBeenCalled();
+});

@@ -24,6 +24,24 @@ describe('checkRateLimit — justTripped', () => {
   });
 });
 
+describe('checkRateLimit — custom { max, windowMs }', () => {
+  it('honours a larger max', async () => {
+    const key = `test:max:${Date.now()}:${Math.random()}`;
+    for (let i = 0; i < 15; i++) {
+      expect((await checkRateLimit(key, { max: 15 })).allowed).toBe(true);
+    }
+    const blocked = await checkRateLimit(key, { max: 15 });
+    expect(blocked).toMatchObject({ allowed: false, justTripped: true });
+  });
+
+  it('honours a custom window', async () => {
+    const key = `test:window:${Date.now()}:${Math.random()}`;
+    const first = await checkRateLimit(key, { max: 1, windowMs: 60_000 });
+    expect(first.resetIn).toBe(60_000);
+    expect((await checkRateLimit(key, { max: 1, windowMs: 60_000 })).allowed).toBe(false);
+  });
+});
+
 describe('checkRateLimit — custom limits', () => {
   it('honours a caller-supplied max per window', async () => {
     const key = `test:custom:${Date.now()}:${Math.random()}`;

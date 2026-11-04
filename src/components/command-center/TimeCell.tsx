@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MissingValue } from '@/components/ui/record/RecordField';
 import { editFieldLabel, readOnlyFieldLabel } from '@/lib/format/fieldLabel';
 
 export interface TimeCellProps {
@@ -48,7 +49,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
           ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs tabular-nums text-neutral-500'
           : 'inline-block cursor-not-allowed rounded px-1 text-xs tabular-nums text-neutral-500'}
       >
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </span>
     );
   }
@@ -59,12 +60,12 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         type="button"
         aria-label={editFieldLabel(field)}
         className={variant === 'box'
-          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs tabular-nums hover:border-charcoal'
-          : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200'}
+          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-md border border-neutral-200 bg-surface-raised px-2.5 py-1 text-left text-xs tabular-nums hover:border-ink'
+          : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-[var(--status-warning-bg)] hover:outline hover:outline-1 hover:outline-[var(--status-warning-border)]'}
         onClick={() => setEditing(true)}
         title="Click to pick a time"
       >
-        {value || <span className="text-neutral-300">-</span>}
+        {value || <MissingValue />}
       </button>
     );
   }
@@ -84,7 +85,7 @@ export default function TimeCell({ value, jobId, field, onSave, variant = 'inlin
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         if (e.key === 'Escape') setEditing(false);
       }}
-      className="rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
     />
   );
 }

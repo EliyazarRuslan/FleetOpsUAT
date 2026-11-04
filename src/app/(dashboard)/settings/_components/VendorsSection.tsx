@@ -175,10 +175,10 @@ export default function VendorsSection() {
               onKeyDown={tablistKeyDown(TYPE_TABS.map((x) => x.value), activeType, setActiveType)}
               onClick={() => setActiveType(t.value)}
               className={cn(
-                'rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+                'rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
                 activeType === t.value
-                  ? 'border-charcoal bg-charcoal text-white'
-                  : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50',
+                  ? 'border-inverse bg-inverse text-on-inverse'
+                  : 'border-neutral-200 bg-surface-raised text-neutral-600 hover:bg-neutral-50',
               )}
             >
               {t.label}
@@ -218,7 +218,7 @@ export default function VendorsSection() {
                 ) : (
                   vendors.map((v) => (
                     <tr key={v.id} className="hover:bg-neutral-50/50">
-                      <td className="px-4 py-2.5 font-medium text-charcoal">{v.name}</td>
+                      <td className="px-4 py-2.5 font-medium text-ink">{v.name}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.contactPerson || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{v.phone || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-600 max-w-[220px] truncate" title={v.services ?? ''}>{v.services || '—'}</td>
@@ -282,7 +282,7 @@ export default function VendorsSection() {
               <input aria-label="Services" value={form.services} onChange={(e) => setForm((f) => ({ ...f, services: e.target.value }))} placeholder="e.g. panel, spray, mechanical" className={inputCls} />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm text-charcoal sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-ink sm:col-span-2">
             <input type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} className="size-4 rounded border-neutral-300" />
             Active
           </label>
@@ -304,12 +304,12 @@ export default function VendorsSection() {
   );
 }
 
-const inputCls = 'w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal';
+const inputCls = 'w-full rounded-md border border-neutral-200 bg-surface-raised px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="label-th mb-1 block">{label}{required && <span className="text-red-500"> *</span>}</span>
+      <span className="label-th mb-1 block">{label}{required && <span className="text-[var(--status-danger-fg)]"> *</span>}</span>
       {children}
     </label>
   );

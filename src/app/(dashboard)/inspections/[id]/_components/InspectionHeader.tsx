@@ -16,11 +16,11 @@ interface InspectionHeaderProps {
 
 export default function InspectionHeader({ data, isEditable, submitting, onSubmit }: InspectionHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="signature-page-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 space-y-1">
         <Link
           href="/inspections"
-          className="inline-flex items-center gap-1 rounded-sm text-sm font-medium text-neutral-500 hover:text-primary-accessible transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="inline-flex items-center gap-1 rounded-sm text-sm font-medium text-neutral-500 hover:text-primary-accessible transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <svg className="size-4" aria-hidden fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -28,7 +28,7 @@ export default function InspectionHeader({ data, isEditable, submitting, onSubmi
           Back to inspections
         </Link>
         <div className="flex items-center gap-2 flex-wrap">
-          <h1 className="text-xl sm:text-2xl font-semibold text-neutral-900">
+          <h1 className="text-xl sm:text-2xl font-semibold text-ink">
             Inspection #{data.id}
           </h1>
           <StatusBadge tone={typeTone(data.inspection_type)} size="sm">

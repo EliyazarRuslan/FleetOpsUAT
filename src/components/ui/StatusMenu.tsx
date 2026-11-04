@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import Spinner from './spinner';
 import { bindViewportClose } from './listboxMenu';
+import { CspUl } from '@/components/security/Csp';
+
 
 interface MenuOption {
   value: string;
@@ -151,7 +153,7 @@ export default function StatusMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel ?? 'Change status'}
-        className="inline-flex items-center gap-1 rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        className="inline-flex items-center gap-1 rounded-sm hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         {trigger}
         <svg className="size-3 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -161,7 +163,7 @@ export default function StatusMenu({
 
       {open && mounted && pos && createPortal(
         // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; full keyboard support on trigger + options, no native drop-in element
-        <ul
+        <CspUl
           ref={menuRef}
           role="listbox"
           aria-label={ariaLabel ?? 'Status options'}
@@ -175,7 +177,7 @@ export default function StatusMenu({
             overflowY: 'auto',
             ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
           }}
-          className="z-[80] rounded-md bg-white p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-black/[0.04]"
+          className="z-[80] rounded-md bg-surface-overlay p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-[var(--color-overlay-ring)]"
         >
           {options.map((opt, i) => {
             const selected = opt.value === value;
@@ -203,9 +205,9 @@ export default function StatusMenu({
                 className={cn(
                   'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                   selected
-                    ? 'bg-[var(--color-primary-50)] font-semibold text-charcoal'
+                    ? 'bg-[var(--color-primary-50)] font-semibold text-ink'
                     : active
-                      ? 'bg-[var(--color-muted-bg)] text-neutral-800'
+                      ? 'bg-[var(--color-muted-bg)] text-ink'
                       : 'text-neutral-600',
                 )}
               >
@@ -218,7 +220,7 @@ export default function StatusMenu({
               </li>
             );
           })}
-        </ul>,
+        </CspUl>,
         document.body,
       )}
     </div>

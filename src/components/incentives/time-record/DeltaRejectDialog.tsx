@@ -50,7 +50,7 @@ export default function DeltaRejectDialog({
           rows={4}
           maxLength={500}
           placeholder="e.g. Second car is not on the job sheet — please raise a new job."
-          className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-white p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          className="w-full resize-y rounded-md border border-[var(--color-warm-border)] bg-surface-raised p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         />
       </label>
     </Modal>

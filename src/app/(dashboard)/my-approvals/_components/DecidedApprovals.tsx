@@ -29,7 +29,7 @@ function DecidedRow({ item }: { item: DecidedItem }) {
   return (
     <li className="card p-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <p className="min-w-0 truncate text-base font-semibold tabular-nums text-charcoal" title={item.objectId}>
+        <p className="min-w-0 truncate text-base font-semibold tabular-nums text-ink" title={item.objectId}>
           {itemTitle(item)}
         </p>
         <StatusBadge tone={actionTone(item.decision)} size="sm">{actionLabel(item.decision)}</StatusBadge>

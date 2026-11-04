@@ -22,7 +22,7 @@ function DaysInWs({ row }: { row: AccidentRow }) {
   if (row.daysInWs == null) return <Dash />;
   const danger = row.daysInWs > DAYS_IN_WS_DANGER;
   return (
-    <span className={`whitespace-nowrap tabular-nums ${danger ? 'font-semibold text-[var(--color-danger)]' : 'text-neutral-600'}`}>
+    <span className={`whitespace-nowrap tabular-nums ${danger ? 'font-semibold text-[var(--status-danger-fg)]' : 'text-neutral-600'}`}>
       {row.daysInWs}d{row.dateReturn ? ' · back' : ''}
     </span>
   );
@@ -35,7 +35,7 @@ export function DaysInWsCell({ row, withEstReady = false }: { row: AccidentRow; 
     <>
       <DaysInWs row={row} />
       <span
-        className={`mt-0.5 block whitespace-nowrap text-xs xl:hidden ${row.isOverdue ? 'font-semibold text-[var(--color-danger)]' : 'text-neutral-500'}`}
+        className={`mt-0.5 block whitespace-nowrap text-xs xl:hidden ${row.isOverdue ? 'font-semibold text-[var(--status-danger-fg)]' : 'text-neutral-500'}`}
         title={row.isOverdue ? 'Past the estimated ready date' : undefined}
       >
         Ready {fmtDate(String(row.estReadyDate).slice(0, 10), '—')}
@@ -50,7 +50,7 @@ export function EstReadyCell({ row }: { row: AccidentRow }) {
   const label = fmtDate(String(row.estReadyDate).slice(0, 10), '—');
   if (row.isOverdue) {
     return (
-      <span className="block whitespace-nowrap font-semibold text-[var(--color-danger)]" title="Past the estimated ready date">
+      <span className="block whitespace-nowrap font-semibold text-[var(--status-danger-fg)]" title="Past the estimated ready date">
         {label}
         <span className="block text-xs">Overdue</span>
       </span>

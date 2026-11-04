@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plainText';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
@@ -36,7 +37,7 @@ const prefillSchema = z
     company: z.string().max(255),
     callerName: z.string().max(200),
     callerPhone: z.string().max(50),
-    location: z.string().max(500),
+    location: plainText(500),
     breakdownDetails: z.string().max(4000),
     remarks: z.string().max(4000),
     replacementNeeded: z.boolean().nullable(),

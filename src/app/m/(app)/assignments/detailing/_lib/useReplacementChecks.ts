@@ -139,6 +139,16 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
     if (checkpoint !== 'HANDOVER' || a.card.replacementReadAtStartThisVisit) return action({ replacementStaysOut });
     return guard(action)();
   };
+  // On a swap the CCR reads the replacement on arrival, still sitting in it,
+  // before the keys change hands (field feedback 2026-10-26). Filing it here
+  // clears Delivered and Completed Job; closing the sheet unfiled leaves
+  // Completed Job asking as before.
+  const arrivalDue = isReplacementTracked(a) && checkpoint === 'HANDOVER' && handoverKm == null;
+  const openArrivalCheck = () => {
+    if (!arrivalDue) return;
+    setError('');
+    setPending({ checkpoint: 'HANDOVER', action: () => {} });
+  };
 
   /** The CCR brought back only the customer's vehicle: no RETURN reading on
    *  this visit. Runs the held action (if any) straight away. */
@@ -195,6 +205,7 @@ export function useReplacementChecks(a: UseReplacementChecksArgs) {
   return {
     guard,
     guardDelivery,
+    arrival: { due: arrivalDue, open: openArrivalCheck },
     sheet,
     tracked: isReplacementTracked(a),
     replacementStaysOut,

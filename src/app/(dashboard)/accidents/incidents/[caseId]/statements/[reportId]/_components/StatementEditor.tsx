@@ -15,8 +15,8 @@ function Gate({ caseId, text, role }: { caseId: string; text: string; role: 'ale
   return (
     <Page>
       <section className="card mx-auto flex max-w-xl flex-col items-start gap-3 p-6">
-        <p role={role} className="m-0 text-base text-charcoal">{text}</p>
-        <Link href={caseHref(caseId)} className="interactive rounded text-sm font-semibold text-charcoal underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">
+        <p role={role} className="m-0 text-base text-ink">{text}</p>
+        <Link href={caseHref(caseId)} className="interactive rounded text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
           Back to the case
         </Link>
       </section>
@@ -31,7 +31,7 @@ function StepFooter({ e }: { e: Editor }) {
   return (
     <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-warm-border)] pt-4">
       <Button variant="command" onClick={e.back} disabled={e.index === 0}>Back</Button>
-      {showOpen && <p role="status" className="m-0 text-sm text-[var(--color-warning)]">{open} to fix on this step — you can come back to it.</p>}
+      {showOpen && <p role="status" className="m-0 text-sm text-[var(--status-warning-fg)]">{open} to fix on this step — you can come back to it.</p>}
       {next && <Button variant="primary" onClick={e.next}>Next: {next.label}</Button>}
     </footer>
   );
@@ -51,7 +51,7 @@ export default function StatementEditor({ caseId, reportId }: { caseId: string; 
           <StepNav current={e.step} byStep={e.byStep} onGo={e.go} locked={e.locked} />
         </div>
         <section aria-labelledby="step-heading" className="flex max-w-3xl flex-col gap-4">
-          <h2 id="step-heading" className="m-0 text-lg font-semibold text-charcoal">
+          <h2 id="step-heading" className="m-0 text-lg font-semibold text-ink">
             {e.index + 1}. {STEPS[e.index].label}
           </h2>
           <StepPanel e={e} />

@@ -127,7 +127,7 @@ export default function WorkshopWorkspace() {
       <VendorNotSetQueue canAssign={canDo('status-change')} />
 
       {data?.truncated && (
-        <p role="status" className="text-xs text-[var(--color-warning)]">
+        <p role="status" className="text-xs text-[var(--status-warning-fg)]">
           Showing the first {jobs.length} of {data.total} matches — narrow the search to see the rest.
         </p>
       )}
