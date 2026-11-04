@@ -10,7 +10,7 @@ import { actionsEditable } from '@/lib/preopen/lifecycle';
 import { ACTION_CATEGORIES, PREOPEN_MODULE } from '@/lib/preopen/types';
 import { detailKey, isConflict, useActionMutations, type PreopenCheckDetail } from '../_lib/api';
 import { CATEGORY_LABEL } from '../_lib/format';
-import ActionRow, { type RowCan, type RunOp } from './ActionRow';
+import ActionRow, { isPickable, type RowCan, type RunOp } from './ActionRow';
 import AddActionForm, { type NewAction } from './AddActionForm';
 import PreopenSection from './PreopenSection';
 
@@ -83,6 +83,7 @@ export default function ActionsPanel({ view, selected, onSelectionChange }: Acti
     const next = new Set(picked.has(id) ? selected.filter((s) => s !== id) : [...selected, id]);
     onSelectionChange(view.actions.filter((a) => next.has(a.id)).map((a) => a.id));
   };
+  const pickColumn = view.actions.some((a) => isPickable(a, can));
   const groups = ACTION_CATEGORIES
     .map((category) => ({ category, items: view.actions.filter((a) => a.category === category) }))
     .filter((g) => g.items.length > 0);
@@ -102,6 +103,7 @@ export default function ActionsPanel({ view, selected, onSelectionChange }: Acti
                 can={can}
                 myUserId={myUserId}
                 picked={picked.has(a.id)}
+                pickColumn={pickColumn}
                 onPick={onPick}
                 run={run}
                 pending={op.isPending ? op.variables ?? null : null}

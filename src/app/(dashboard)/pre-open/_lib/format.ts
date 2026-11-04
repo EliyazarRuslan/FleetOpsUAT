@@ -44,7 +44,7 @@ export const ACTION_STATUS_TONE: Readonly<Record<ActionStatus, StatusTone>> = {
 export const SOURCE_LABEL: Readonly<Record<ActionSource, string>> = {
   DERIVED: 'Derived',
   MANUAL: 'Manual',
-  QC: 'QC',
+  QC: 'QC send-back',
 };
 
 export const CATEGORY_LABEL: Readonly<Record<ActionCategory, string>> = {

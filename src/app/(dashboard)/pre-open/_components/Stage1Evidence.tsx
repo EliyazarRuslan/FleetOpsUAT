@@ -144,35 +144,48 @@ function TyreTable({ view }: { view: PreopenCheckDetail }) {
   const rows = useMemo(() => tyreRows(view.formSections, view.actions), [view.formSections, view.actions]);
   return (
     <PreopenSection title="Tyres">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-[var(--color-muted-bg)]">
-            <tr>{['Wheel', 'DOT', 'Tread', 'Sidewall', 'Flags'].map((c) => <th key={c} scope="col" className={TH}>{c}</th>)}</tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.wheel} className="border-t border-[var(--color-warm-border)]">
-                <td className={cn(TD, 'whitespace-nowrap font-medium text-ink')}>{WHEEL_LABEL[r.wheel]}</td>
-                <td className={cn(TD, 'tabular-nums')}>{r.dot ?? '—'}</td>
-                <td className={cn(TD, 'whitespace-nowrap tabular-nums')}>{r.tread ? `${r.tread} mm` : '—'}</td>
-                <td className={TD}>
-                  {r.sidewall && r.sidewall.toUpperCase() !== 'OK'
-                    ? <StatusBadge tone="danger" size="sm">{humanize(r.sidewall.toUpperCase())}</StatusBadge>
-                    : r.sidewall ?? '—'}
-                </td>
-                <td className={TD}>
-                  {r.flags.length === 0 ? '—' : (
-                    <span className="flex flex-wrap gap-1">
-                      {r.flags.map((f) => <StatusBadge key={f} tone={FLAG_TONE[f]} size="sm">{FLAG_LABEL[f]}</StatusBadge>)}
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* Phones: the five columns run wider than the card. The table keeps its
+          width and scrolls (focusable, so the arrow keys pan it too); the fade
+          and the hint say so instead of slicing a column silently. */}
+      <div className="relative">
+        <div role="region" aria-label="Tyres table" tabIndex={0} className="overflow-x-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40">
+          <TyreRows rows={rows} />
+        </div>
+        <div data-testid="tyres-fade" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-surface-raised to-transparent sm:hidden" />
       </div>
+      <p className="text-xs text-neutral-500 sm:hidden">Scroll sideways for every column →</p>
     </PreopenSection>
+  );
+}
+
+function TyreRows({ rows }: { rows: readonly TyreRow[] }) {
+  return (
+    <table className="w-full min-w-[22rem] text-sm">
+      <thead className="bg-[var(--color-muted-bg)]">
+        <tr>{['Wheel', 'DOT', 'Tread', 'Sidewall', 'Flags'].map((c) => <th key={c} scope="col" className={TH}>{c}</th>)}</tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.wheel} className="border-t border-[var(--color-warm-border)]">
+            <td className={cn(TD, 'whitespace-nowrap font-medium text-ink')}>{WHEEL_LABEL[r.wheel]}</td>
+            <td className={cn(TD, 'tabular-nums')}>{r.dot ?? '—'}</td>
+            <td className={cn(TD, 'whitespace-nowrap tabular-nums')}>{r.tread ? `${r.tread} mm` : '—'}</td>
+            <td className={TD}>
+              {r.sidewall && r.sidewall.toUpperCase() !== 'OK'
+                ? <StatusBadge tone="danger" size="sm">{humanize(r.sidewall.toUpperCase())}</StatusBadge>
+                : r.sidewall ?? '—'}
+            </td>
+            <td className={TD}>
+              {r.flags.length === 0 ? '—' : (
+                <span className="flex flex-wrap gap-1">
+                  {r.flags.map((f) => <StatusBadge key={f} tone={FLAG_TONE[f]} size="sm">{FLAG_LABEL[f]}</StatusBadge>)}
+                </span>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

@@ -99,6 +99,18 @@ describe('PreopenQueue — table and cards', () => {
     expect(within(card).getByText('2/3 open')).toBeTruthy();
   });
 
+  it('says "No actions" for a check without any, in the table and on the card', async () => {
+    reply = () => ({ body: { success: true, data: page({ rows: [{ ...ROW, actionCount: 0, pendingCount: 0, workshopCount: 0 }] }) } });
+    renderQueue();
+    const table = await loadedTable();
+    const row = within(table).getAllByRole('row')[1];
+    expect(within(row).getByText('No actions')).toBeTruthy();
+    expect(within(row).queryByText('0/0')).toBeNull();
+    const card = within(screen.getByRole('list', { name: 'Pre-open checks' })).getByRole('button', { name: /SBZ1234A/ });
+    expect(within(card).getByText('No actions')).toBeTruthy();
+    expect(within(card).queryByText(/0\/0/)).toBeNull();
+  });
+
   it('a row click, the row button and a card all set ?check=<id>', async () => {
     renderQueue();
     const table = await loadedTable();

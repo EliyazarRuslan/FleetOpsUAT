@@ -99,6 +99,20 @@ describe('QcPanel — sign-off', () => {
     expect(signButton().title).toBe('1 actions not verified');
   });
 
+  it('shows why sign-off is disabled as visible text the button is described by', () => {
+    renderPanel(view({ qcSignState: { ok: false, reason: '4 actions not verified' } }));
+    const reason = screen.getByText('4 actions not verified');
+    expect(reason.id).toBeTruthy();
+    expect(signButton().getAttribute('aria-describedby')).toBe(reason.id);
+  });
+
+  it('shows no reason once the check can be signed', () => {
+    renderPanel(view({ qcSignState: { ok: true } }));
+    expect(signButton().disabled).toBe(false);
+    expect(signButton().getAttribute('aria-describedby')).toBeNull();
+    expect(screen.queryByText(/not verified/)).toBeNull();
+  });
+
   it('confirms with the typed-signature wording, posts PASS and toasts', async () => {
     const { qc } = renderPanel();
     const invalidate = vi.spyOn(qc, 'invalidateQueries');

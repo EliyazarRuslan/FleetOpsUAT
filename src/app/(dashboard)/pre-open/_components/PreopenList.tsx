@@ -20,8 +20,11 @@ const COLUMNS = [
   { label: 'Ref' }, { label: 'Plate' }, { label: 'Status' }, { label: 'Open actions' }, { label: 'Submitted' }, { label: 'Workshop' },
 ] as const;
 
-const openOf = (row: PreopenListRow) => `${row.pendingCount}/${row.actionCount}`;
-const openTitle = (row: PreopenListRow) => `${row.pendingCount} of ${row.actionCount} actions still open`;
+const NO_ACTIONS = 'No actions';
+const openOf = (row: PreopenListRow) => (row.actionCount === 0 ? NO_ACTIONS : `${row.pendingCount}/${row.actionCount}`);
+const openCardOf = (row: PreopenListRow) => (row.actionCount === 0 ? NO_ACTIONS : `${openOf(row)} open`);
+const openTitle = (row: PreopenListRow) =>
+  (row.actionCount === 0 ? 'This check raised no prep actions' : `${row.pendingCount} of ${row.actionCount} actions still open`);
 const workshopOf = (row: PreopenListRow) => (row.workshopCount > 0 ? `${row.workshopCount} sent` : '—');
 
 function Status({ row }: { row: PreopenListRow }) {
@@ -78,7 +81,7 @@ function Card({ row, onOpen }: Omit<RowProps, 'selected'>) {
         </span>
         <span className="flex flex-wrap items-center gap-2">
           <Status row={row} />
-          <span className="text-xs tabular-nums text-neutral-600" title={openTitle(row)}>{openOf(row)} open</span>
+          <span className="text-xs tabular-nums text-neutral-600" title={openTitle(row)}>{openCardOf(row)}</span>
           {row.workshopCount > 0 && <span className="text-xs text-neutral-600">· Workshop {workshopOf(row)}</span>}
         </span>
         <span className="text-xs tabular-nums text-neutral-500">

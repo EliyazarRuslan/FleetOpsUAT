@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -56,6 +56,8 @@ function QcDecision({ view }: QcPanelProps) {
   const [failing, setFailing] = useState(false);
   const [conflict, setConflict] = useState(false);
   const { signable, title } = signStateOf(view);
+  const reasonId = useId();
+  const reason = !signable && title ? title : null;
   const busy = pass.isPending || fail.isPending;
   const onError = (error: unknown) => {
     if (isConflict(error)) setConflict(true);
@@ -75,11 +77,22 @@ function QcDecision({ view }: QcPanelProps) {
       {failing ? (
         <QcFailForm pending={fail.isPending} onFail={onFail} onCancel={() => setFailing(false)} />
       ) : (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setFailing(true)}>QC fail</Button>
-          <Button variant="primary" size="sm" disabled={!signable || busy} loading={pass.isPending} title={title} onClick={() => setConfirming(true)}>
-            Ready for Delivery
-          </Button>
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+          {reason && <p id={reasonId} className="mr-auto text-sm text-neutral-600">{reason}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setFailing(true)}>QC fail</Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!signable || busy}
+              loading={pass.isPending}
+              title={title}
+              aria-describedby={reason ? reasonId : undefined}
+              onClick={() => setConfirming(true)}
+            >
+              Ready for Delivery
+            </Button>
+          </div>
         </div>
       )}
       <ConfirmDialog

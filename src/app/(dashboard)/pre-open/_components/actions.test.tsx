@@ -129,7 +129,7 @@ describe('ActionsPanel — rows', () => {
     expect(within(rowOf('Shampoo the rear seats')).getByText('In progress')).toBeTruthy();
     expect(within(rowOf('Shampoo the rear seats')).getByText('Manual')).toBeTruthy();
     expect(within(rowOf('Replace the jack')).getByText('Done')).toBeTruthy();
-    expect(within(rowOf('Replace the jack')).getByText('QC')).toBeTruthy();
+    expect(within(rowOf('Replace the jack')).getByText('QC send-back')).toBeTruthy();
   });
 
   it('shows an "n marks" chip on derived bodywork rows only', () => {
@@ -345,5 +345,19 @@ describe('ActionsPanel — workshop selection', () => {
     perms.allowed = new Set(['preopen:manage-actions']);
     renderPanel();
     expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(document.querySelectorAll('[data-testid="pick-spacer"]')).toHaveLength(0);
+  });
+
+  it('gives rows without a checkbox an equal-width spacer so the labels line up', () => {
+    renderPanel();
+    for (const label of ['Rear bumper respray', 'Replace the jack']) {
+      const spacer = rowOf(label).querySelector('[data-testid="pick-spacer"]');
+      expect(spacer?.getAttribute('aria-hidden')).toBe('true');
+      expect(spacer?.className).toMatch(/size-4/);
+    }
+    expect(rowOf('Front door (L) · scratch').querySelector('[data-testid="pick-spacer"]')).toBeNull();
+    cleanup();
+    renderPanel(QC_VIEW);
+    expect(document.querySelectorAll('[data-testid="pick-spacer"]')).toHaveLength(0);
   });
 });

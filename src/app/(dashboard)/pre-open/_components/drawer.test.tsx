@@ -171,6 +171,30 @@ describe('PreopenDrawer', () => {
     expect(within(body).getByRole('region', { name: 'Stage 1 answers' })).toBeTruthy();
   });
 
+  it('keeps the ref in the band on one line (never split at its hyphens)', async () => {
+    const { dialog } = await openDrawer();
+    await within(dialog).findByRole('heading', { name: 'SBZ1234A' });
+    const ref = within(dialog).getByText('POC-2026-00012');
+    expect(ref.tagName).toBe('SPAN');
+    expect(ref.className).toMatch(/whitespace-nowrap/);
+  });
+
+  it('tightens the body padding on phones', async () => {
+    const { dialog } = await openDrawer();
+    const body = await within(dialog).findByTestId('preopen-body');
+    expect(body.className.split(/\s+/)).toEqual(expect.arrayContaining(['p-4', 'sm:p-6']));
+    expect(body.className.split(/\s+/)).not.toContain('p-6');
+  });
+
+  it('puts the work before the evidence in reading order; at lg the evidence moves to the left column', async () => {
+    const { dialog } = await openDrawer();
+    const body = await within(dialog).findByTestId('preopen-body');
+    const [first, second] = Array.from(body.children);
+    expect(first.getAttribute('data-testid')).toBe('preopen-work');
+    expect(second.getAttribute('data-testid')).toBe('preopen-evidence');
+    expect(second.className).toMatch(/lg:order-first/);
+  });
+
   it('ignores a cached view for another check (stale guard)', async () => {
     reply = (url) => sideReply(url) ?? { body: { success: true, data: { ...VIEW, id: OTHER_ID } } };
     const { dialog } = await openDrawer();
@@ -233,6 +257,21 @@ describe('Stage1Evidence', () => {
     expect(within(rows[1]).getByText('Replace soon')).toBeTruthy();
     expect(within(rows[2]).getByText('Damaged')).toBeTruthy();
     expect(within(rows[4]).getAllByRole('cell').slice(1, 4).map((c) => c.textContent)).toEqual(['—', '—', '—']);
+  });
+
+  it('scrolls the tyre table sideways on phones, with a visible hint instead of silently slicing columns', () => {
+    renderEvidence();
+    const card = screen.getByRole('region', { name: 'Tyres' });
+    expect(card.className.split(/\s+/)).toEqual(expect.arrayContaining(['p-4', 'sm:p-5']));
+    const scroller = within(card).getByRole('region', { name: 'Tyres table' });
+    expect(scroller.tabIndex).toBe(0);
+    expect(scroller.className).toMatch(/overflow-x-auto/);
+    expect(within(scroller).getByRole('table').className).toMatch(/min-w-/);
+    const hint = within(card).getByText(/Scroll sideways/);
+    expect(hint.className).toMatch(/sm:hidden/);
+    const fade = card.querySelector('[data-testid="tyres-fade"]');
+    expect(fade?.getAttribute('aria-hidden')).toBe('true');
+    expect(fade?.className).toMatch(/from-surface-raised/);
   });
 
   it('embeds the bodywork check (diagram, marks, walk-around photos) from view.stage1', () => {

@@ -35,6 +35,8 @@ interface ActionRowProps {
   run: RunOp;
   /** The op in flight on this check (any row), or null. */
   pending: ActionOpArgs | null;
+  /** Some row on the check has a workshop checkbox: rows without one keep its width so labels align. */
+  pickColumn: boolean;
 }
 
 type Ask = 'done' | 'waive' | 'qc-reopen';
@@ -46,6 +48,9 @@ const ASK: Readonly<Record<Ask, { title: string; confirm: string; reason: string
 };
 
 const OPEN_WORK = (a: PreopenActionRow): boolean => a.status === 'OPEN' || a.status === 'IN_PROGRESS';
+/** May the caller pick this action for the workshop card (open work, not yet at a workshop)? */
+export const isPickable = (a: PreopenActionRow, can: Pick<RowCan, 'pick'>): boolean =>
+  can.pick && OPEN_WORK(a) && a.workshopJobId === null;
 const CLOSED_UNVERIFIED = (a: PreopenActionRow): boolean => !OPEN_WORK(a) && a.verifiedAt === null;
 const byLine = (...parts: Array<string | null>): string => parts.filter(Boolean).join(' · ');
 const at = (iso: string | null): string | null => (iso ? fmtSgDateTime(iso) : null);
@@ -81,7 +86,7 @@ function ActionMeta({ action: a }: { action: PreopenActionRow }) {
   );
 }
 
-interface ButtonsProps extends Omit<ActionRowProps, 'picked' | 'onPick'> {
+interface ButtonsProps extends Omit<ActionRowProps, 'picked' | 'onPick' | 'pickColumn'> {
   onAsk: (ask: Ask) => void;
 }
 
@@ -145,10 +150,10 @@ function ActionButtons({ myUserId, ...props }: ButtonsProps) {
 
 /** One prep action: label, source, status, notes and the ops the caller may run. */
 export default function ActionRow(props: ActionRowProps) {
-  const { action: a, can, picked, onPick, run, pending } = props;
+  const { action: a, can, myUserId, picked, onPick, run, pending, pickColumn } = props;
   const [ask, setAsk] = useState<Ask | null>(null);
   const spec = ask ? ASK[ask] : null;
-  const pickable = can.pick && OPEN_WORK(a) && a.workshopJobId === null;
+  const pickable = isPickable(a, can);
 
   return (
     <li className="flex flex-col gap-2 border-t border-[var(--color-warm-border)] py-3 first:border-t-0">
@@ -162,6 +167,7 @@ export default function ActionRow(props: ActionRowProps) {
             className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
           />
         )}
+        {!pickable && pickColumn && <span data-testid="pick-spacer" aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-sm font-medium text-ink">{a.label}</span>
           <ActionMeta action={a} />
@@ -169,7 +175,7 @@ export default function ActionRow(props: ActionRowProps) {
         </span>
         <StatusBadge tone={ACTION_STATUS_TONE[a.status]} size="sm">{ACTION_STATUS_LABEL[a.status]}</StatusBadge>
       </div>
-      <ActionButtons {...props} onAsk={setAsk} />
+      <ActionButtons action={a} can={can} myUserId={myUserId} run={run} pending={pending} onAsk={setAsk} />
       <ConfirmDialog
         open={spec !== null}
         onClose={() => setAsk(null)}
