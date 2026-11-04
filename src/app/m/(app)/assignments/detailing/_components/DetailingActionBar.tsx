@@ -54,6 +54,8 @@ interface DetailingActionBarProps {
   openRental: boolean;
   /** Early Job tag, Depart verdict (one steady live region) and Depart error. */
   departStatus?: ReactNode;
+  /** Swap jobs: the replacement handover check offered on arrival. */
+  replacementArrival?: ReactNode;
 }
 
 const PENDING_FLAG: Record<VisitActionKind, keyof ActionBusy> = {
@@ -185,7 +187,7 @@ const hasStatus = (plan: NextActionPlan, f: ActionFeedback) =>
  * rest of the state's actions as small chips. Action sets per state come
  * from `deriveNextAction` (which keeps `resolveFooterMode`'s states).
  */
-function DetailingActionBar({ plan, busy, handlers, feedback, openRental, departStatus }: DetailingActionBarProps) {
+function DetailingActionBar({ plan, busy, handlers, feedback, openRental, departStatus, replacementArrival }: DetailingActionBarProps) {
   const anyBusy = Object.values(busy).some(Boolean);
   const p = plan.primary;
   const pending = p ? busy[PENDING_FLAG[p.kind]] : false;
@@ -215,6 +217,7 @@ function DetailingActionBar({ plan, busy, handlers, feedback, openRental, depart
       status={hasStatus(plan, feedback) ? <StatusLines plan={plan} feedback={feedback} /> : null}
     >
       {departStatus}
+      {replacementArrival}
       <OtherActions plan={plan} busy={busy} anyBusy={anyBusy} handlers={handlers} />
       {plan.failed && <FailedJobControl busy={anyBusy} failing={busy.failing} onFailed={handlers.onFailed} />}
     </StickyActionBar>

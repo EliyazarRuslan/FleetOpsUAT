@@ -58,6 +58,7 @@ import VisitActionArea from './_components/DetailingActionBar';
 import StartAccidentButton from '@/components/mobile/StartAccidentButton';
 import DetailingFormBody from './_components/DetailingFormBody';
 import { DepartResult, DepartStatus } from './_components/EarlyJobBar';
+import ReplacementArrivalCheck from './_components/mileage/ReplacementArrivalCheck';
 import { useVisitDepart } from './_lib/useEarlyJobDepart';
 import type { EarlyJobView } from '@/lib/claims/earlyStart';
 
@@ -339,6 +340,7 @@ export default function DetailingFormPage() {
   const {
     guard: guardReplacement,
     guardDelivery: guardReplacementDelivery,
+    arrival: replacementArrival,
     sheet: replacementSheet,
     tracked: replacementTracked,
   } = useReplacementChecks({
@@ -950,6 +952,14 @@ export default function DetailingFormPage() {
           onFailed: milestones.handleFailedJob,
         }}
         departStatus={<DepartStatus early={early} started={!notStarted} />}
+        replacementArrival={
+          <ReplacementArrivalCheck
+            due={!notStarted && !reviewMode && replacementArrival.due}
+            replacementVehicle={form.replacementVehicle}
+            disabled={saving || submitting}
+            onOpen={replacementArrival.open}
+          />
+        }
       />
 
       <StartVehiclePicker
