@@ -23,7 +23,7 @@ import { getEnumSetting } from '@/server/appSettings';
 import { normalizePlate } from '@/server/vehicleCondition/rows';
 import type { AuthUser } from '@/types/auth';
 import { recordPreopenEvent, type PreopenActor } from './events';
-import { verifyHandoverJob, type HandoverAssignee } from './handoverJob';
+import { resolveHandoffDetailingJob, verifyHandoverJob, type HandoverAssignee } from './handoverJob';
 import { hasPreopenQcSchema } from './schema';
 import { inPreopenTransaction, type Exec } from './txn';
 
@@ -50,6 +50,8 @@ export interface PreOpenGuardOptions {
   jobId?: string | null;
   /** Phone caller: the job key is honoured only when they hold a pair on the job. */
   assignee?: HandoverAssignee | null;
+  /** Web Open Rentals: a Prisma `jobs.id` (OPEN_RENTAL_HANDOFF), resolved to its Command Center job, then verified. */
+  handoffJobId?: string | null;
 }
 
 /** Handover events that make a QC pass stale (owner decision Q1: any physical return too). */
@@ -135,7 +137,8 @@ async function evaluate(rawPlate: string | null, opts: PreOpenGuardOptions): Pro
   const plate = normalizePlate(normalizeVehiclePlate(rawPlate ?? ''));
   if (!plate) return null;
   if (!(await hasPreopenQcSchema(await getReadPool()))) return null;
-  const jobId = await verifyHandoverJob(opts.jobId, plate, opts.assignee ?? null);
+  const candidate = opts.handoffJobId ? await resolveHandoffDetailingJob(opts.handoffJobId, plate) : opts.jobId;
+  const jobId = await verifyHandoverJob(candidate, plate, opts.assignee ?? null);
   const handoverRef = jobId ? `job:${jobId}` : null;
   const state = classifyPreopen(plate, await readLatest(plate, jobId), handoverRef);
   return { state, handoverRef };

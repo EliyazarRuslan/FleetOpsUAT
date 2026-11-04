@@ -29,8 +29,11 @@ const checkOutSchema = z.object({
   voucherAmount: z.number().nonnegative().optional(),
 });
 
-// Command Center job id of this handover (CheckOutModal sends it only with the
-// pre-open flag on); parsed only when the flag is on, so off it is ignored.
+// The Open Rentals job (Prisma jobs.id, OPEN_RENTAL_HANDOFF) of this handover;
+// CheckOutModal sends it only with the pre-open flag on, and it is parsed only
+// when the flag is on, so off it is ignored. The guard resolves it to the
+// plate's Command Center job, so this check-out and the CCR's Delivered
+// consume on the same `job:<id>` (open question 12).
 const preOpenJobIdSchema = z.string().trim().min(1).max(100).optional();
 
 const WHERE = 'Rental check-out';
@@ -84,11 +87,13 @@ export async function POST(request: NextRequest) {
     if (!holdGuard.ok) return holdGuard.response;
 
     // Pre-open guard (flag-gated): the QC sign-off must cover this hand-out.
-    const jobId = preopenQcEnabled() ? preOpenJobIdSchema.safeParse(body.preOpenJobId) : null;
-    if (jobId && !jobId.success) {
+    const handoffJobId = preopenQcEnabled() ? preOpenJobIdSchema.safeParse(body.preOpenJobId) : null;
+    if (handoffJobId && !handoffJobId.success) {
       return NextResponse.json({ success: false, error: 'Invalid pre-open job id' }, { status: 400 });
     }
-    const preOpenGuard = await guardPreOpen(user, data.vehicleNumber, body.preOpenOverride, { jobId: jobId?.data ?? null });
+    const preOpenGuard = await guardPreOpen(
+      user, data.vehicleNumber, body.preOpenOverride, { handoffJobId: handoffJobId?.data ?? null },
+    );
     if (!preOpenGuard.ok) return preOpenGuard.response;
 
     const auditCtx = { where: WHERE, ref: data.bookingId ? `booking ${data.bookingId}` : null };

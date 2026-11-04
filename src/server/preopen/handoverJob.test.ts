@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
+  handoffRows: [] as Record<string, unknown>[],
   calls: [] as { sql: string; inputs: Record<string, unknown> }[],
   getReadPool: vi.fn(),
   getPool: vi.fn(),
@@ -12,7 +13,10 @@ const pool = {
     const inputs: Record<string, unknown> = {};
     const r = {
       input(name: string, _t: unknown, v: unknown) { inputs[name] = v; return r; },
-      query: async (q: string) => { m.calls.push({ sql: q, inputs }); return { recordset: m.rows }; },
+      query: async (q: string) => {
+        m.calls.push({ sql: q, inputs });
+        return { recordset: q.includes('FROM jobs j') ? m.handoffRows : m.rows };
+      },
     };
     return r;
   },
@@ -24,7 +28,7 @@ vi.mock('@/lib/db', () => ({
   sql: { NVarChar: () => 'NVarChar', VarChar: () => 'VarChar', Int: 'Int' },
 }));
 
-import { verifyHandoverJob } from './handoverJob';
+import { resolveHandoffDetailingJob, verifyHandoverJob } from './handoverJob';
 
 const PAIRS = JSON.stringify([
   { workshop: 'Customer', scope: 'Open Rental', ccr: 'Ali Bin Abu', ccrEmail: 'ali@x' },
@@ -38,6 +42,7 @@ const OPEN_RENTAL_JOB = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.rows = [];
+  m.handoffRows = [];
   m.calls.length = 0;
   m.getReadPool.mockResolvedValue(pool);
 });
@@ -140,5 +145,58 @@ describe('verifyHandoverJob', () => {
       m.rows = [{ ...OPEN_RENTAL_JOB, workshop_scopes: null }];
       expect(await verifyHandoverJob('job-1', 'SBA1234A', { fullName: 'Ali Bin Abu', email: 'ali@x' })).toBeNull();
     });
+  });
+});
+
+describe('resolveHandoffDetailingJob (web Open Rentals jobs.id → Command Center job)', () => {
+  const HANDOFF = { vehicle_number: 'SBA 1234A' };
+  const RENTAL = { id: 'cdet9', job_type: 'Open Rental', job_scope: 'Rental', time_slot: 'OPEN_RENTAL' };
+
+  it('blank, over-long id or blank plate: null with no query', async () => {
+    expect(await resolveHandoffDetailingJob(null, 'SBA1234A')).toBeNull();
+    expect(await resolveHandoffDetailingJob('  ', 'SBA1234A')).toBeNull();
+    expect(await resolveHandoffDetailingJob('x'.repeat(101), 'SBA1234A')).toBeNull();
+    expect(await resolveHandoffDetailingJob('jab12', ' ')).toBeNull();
+    expect(m.getReadPool).not.toHaveBeenCalled();
+  });
+
+  it('a live handoff on the plate with one live rental job: that job\'s id, via parameterised read-pool queries', async () => {
+    m.handoffRows = [HANDOFF];
+    m.rows = [RENTAL];
+    expect(await resolveHandoffDetailingJob(' jab12 ', 'SBA-1234A')).toBe('cdet9');
+    expect(m.getPool).not.toHaveBeenCalled();
+    expect(m.calls).toHaveLength(2);
+    const [h, d] = m.calls;
+    expect(h.inputs.id).toBe('jab12');
+    expect(h.sql).toContain("j.job_type = 'OPEN_RENTAL_HANDOFF'");
+    expect(h.sql).toContain("j.status IN ('PENDING','IN_PROGRESS')");
+    expect(h.sql).not.toContain('jab12');
+    expect(d.inputs.plate).toBe('SBA1234A');
+    expect(d.sql).toContain('FROM fc_detailing_jobs');
+    expect(d.sql).toContain("NOT IN ('COMPLETED', 'READY_RETURN', 'CANCELLED', 'FAILED')");
+  });
+
+  it('unknown or finished handoff: null, no detailing read', async () => {
+    m.rows = [RENTAL];
+    expect(await resolveHandoffDetailingJob('jab12', 'SBA1234A')).toBeNull();
+    expect(m.calls).toHaveLength(1);
+  });
+
+  it('a handoff on another plate: null', async () => {
+    m.handoffRows = [{ vehicle_number: 'SBZ9999Z' }];
+    m.rows = [RENTAL];
+    expect(await resolveHandoffDetailingJob('jab12', 'SBA1234A')).toBeNull();
+  });
+
+  it('no live rental job on the plate (only non-rental jobs): null', async () => {
+    m.handoffRows = [HANDOFF];
+    m.rows = [{ id: 'csvc', job_type: 'Servicing', job_scope: 'Full service', time_slot: '0930' }];
+    expect(await resolveHandoffDetailingJob('jab12', 'SBA1234A')).toBeNull();
+  });
+
+  it('two live rental jobs on the plate: ambiguous, null', async () => {
+    m.handoffRows = [HANDOFF];
+    m.rows = [RENTAL, { ...RENTAL, id: 'cdet8' }];
+    expect(await resolveHandoffDetailingJob('jab12', 'SBA1234A')).toBeNull();
   });
 });

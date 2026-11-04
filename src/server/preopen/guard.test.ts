@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   getPool: vi.fn(),
   getEnumSetting: vi.fn(),
   verifyHandoverJob: vi.fn(),
+  resolveHandoffDetailingJob: vi.fn(),
   inTx: vi.fn(),
 }));
 
@@ -35,7 +36,9 @@ vi.mock('@/lib/db', () => ({
 vi.mock('./schema', () => ({ hasPreopenQcSchema: m.hasSchema }));
 vi.mock('./events', () => ({ recordPreopenEvent: m.recordPreopenEvent }));
 vi.mock('./txn', () => ({ inPreopenTransaction: m.inTx }));
-vi.mock('./handoverJob', () => ({ verifyHandoverJob: m.verifyHandoverJob }));
+vi.mock('./handoverJob', () => ({
+  verifyHandoverJob: m.verifyHandoverJob, resolveHandoffDetailingJob: m.resolveHandoffDetailingJob,
+}));
 vi.mock('@/server/accessControl', () => ({ requirePrincipalAction: m.requirePrincipalAction }));
 vi.mock('@/server/appSettings', () => ({ getEnumSetting: m.getEnumSetting }));
 vi.mock('@/lib/auth', () => ({ AuthError: class AuthError extends Error { constructor(msg: string, public status = 403) { super(msg); } } }));
@@ -67,6 +70,7 @@ beforeEach(() => {
   m.recordPreopenEvent.mockResolvedValue(undefined);
   m.getEnumSetting.mockResolvedValue('warn');
   m.verifyHandoverJob.mockResolvedValue(null);
+  m.resolveHandoffDetailingJob.mockResolvedValue(null);
   m.inTx.mockImplementation((work: (exec: () => unknown) => Promise<unknown>) => work(() => pool.request()));
   vi.stubEnv('PREOPEN_QC_ENABLED', 'true');
 });
@@ -84,6 +88,7 @@ describe('guardPreOpen: off and clear paths', () => {
     expect(m.hasSchema).not.toHaveBeenCalled();
     expect(m.getEnumSetting).not.toHaveBeenCalled();
     expect(m.verifyHandoverJob).not.toHaveBeenCalled();
+    expect(m.resolveHandoffDetailingJob).not.toHaveBeenCalled();
     expect(preOpenResponseExtra(g)).toEqual({});
   });
 
@@ -221,6 +226,22 @@ describe('guardPreOpen: state query', () => {
     const g = await guardPreOpen(USER, 'SBA1234A', undefined, { jobId: 'job-1' });
     expect(stateQueries()[0].sql).not.toContain('@jobId');
     expect(g).toMatchObject({ ok: true, state: { kind: 'USED' }, handoverRef: null });
+  });
+
+  it('a web handoff id is resolved to its Command Center job before verifying', async () => {
+    m.resolveHandoffDetailingJob.mockResolvedValue('cdet9');
+    m.verifyHandoverJob.mockResolvedValue('cdet9');
+    m.rows = [row({ status: 'CONSUMED', consumed_at: new Date(), consumed_ref: 'job:cdet9' })];
+    const g = await guardPreOpen(USER, 'SBA1234A', undefined, { handoffJobId: 'jab12' });
+    expect(m.resolveHandoffDetailingJob).toHaveBeenCalledWith('jab12', 'SBA1234A');
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith('cdet9', 'SBA1234A', null);
+    expect(g).toMatchObject({ ok: true, state: { kind: 'SAME_HANDOVER' }, handoverRef: 'job:cdet9' });
+  });
+
+  it('schema missing: a web handoff id is never resolved', async () => {
+    m.hasSchema.mockResolvedValue(false);
+    await guardPreOpen(USER, 'SBA1234A', undefined, { handoffJobId: 'jab12' });
+    expect(m.resolveHandoffDetailingJob).not.toHaveBeenCalled();
   });
 
   it('a verified job with a valid check carries handoverRef job:<id>', async () => {

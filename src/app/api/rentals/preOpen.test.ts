@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   getPool: vi.fn(),
   hasSchema: vi.fn(),
   verifyHandoverJob: vi.fn(),
+  resolveHandoffDetailingJob: vi.fn(),
   getEnumSetting: vi.fn(),
   consumePreOpen: vi.fn(),
   latest: [] as Record<string, unknown>[],
@@ -46,7 +47,9 @@ vi.mock('@/server/voucherIssue', () => ({ issueVoucher: vi.fn() }));
 vi.mock('@/server/audit', () => ({ logActionAudit: vi.fn(async () => {}) }));
 vi.mock('@/server/appSettings', () => ({ getEnumSetting: m.getEnumSetting }));
 vi.mock('@/server/preopen/schema', () => ({ hasPreopenQcSchema: m.hasSchema }));
-vi.mock('@/server/preopen/handoverJob', () => ({ verifyHandoverJob: m.verifyHandoverJob }));
+vi.mock('@/server/preopen/handoverJob', () => ({
+  verifyHandoverJob: m.verifyHandoverJob, resolveHandoffDetailingJob: m.resolveHandoffDetailingJob,
+}));
 // The exchange's EXCHANGE_IN lapse (Task 4.8) is covered by rentals/preOpenLapse.test.ts.
 vi.mock('@/server/preopen/consume', () => ({ consumePreOpen: m.consumePreOpen, lapsePreOpen: vi.fn(async () => ({ lapsed: false })) }));
 vi.mock('@/server/accidents/bookingHold', async (importOriginal) => {
@@ -97,6 +100,7 @@ beforeEach(() => {
   m.getPool.mockResolvedValue(readPool);
   m.hasSchema.mockResolvedValue(true);
   m.verifyHandoverJob.mockResolvedValue(null);
+  m.resolveHandoffDetailingJob.mockResolvedValue(null);
   m.getEnumSetting.mockResolvedValue('block');
   m.consumePreOpen.mockResolvedValue({ consumed: true, checkId: CHECK });
 });
@@ -114,16 +118,44 @@ describe('POST /api/rentals/check-out — pre-open guard', () => {
     expect(await vi.mocked(guardPreOpen).mock.results[0].value).toBe(PREOPEN_CLEAR);
     expect(m.getReadPool).not.toHaveBeenCalled();
     expect(m.getPool).not.toHaveBeenCalled();
+    expect(m.resolveHandoffDetailingJob).not.toHaveBeenCalled();
     expect(m.consumePreOpen).not.toHaveBeenCalled();
     // Called with CLEAR, which carries no override, so it writes nothing.
     expect(vi.mocked(recordPreOpenOverride).mock.calls[0][0]).toBe(PREOPEN_CLEAR);
   });
 
-  it('guards the vehicle handed out with the body override and job id', async () => {
+  it('guards the vehicle handed out with the body override and the Open Rentals (jobs.id) handoff id', async () => {
     m.latest = [row()];
     const override = { reason: REASON };
-    await checkOut(post('check-out', { vehicleNumber: 'SBB2B', preOpenOverride: override, preOpenJobId: ' job-7 ' }));
-    expect(guardPreOpen).toHaveBeenCalledWith(USER, 'SBB2B', override, { jobId: 'job-7' });
+    await checkOut(post('check-out', { vehicleNumber: 'SBB2B', preOpenOverride: override, preOpenJobId: ' jab12 ' }));
+    expect(guardPreOpen).toHaveBeenCalledWith(USER, 'SBB2B', override, { handoffJobId: 'jab12' });
+  });
+
+  it('Q12: the jobs.id is resolved to the plate\'s Command Center job, then verified; consume keys on job:<detailing id>', async () => {
+    m.latest = [row()];
+    m.resolveHandoffDetailingJob.mockResolvedValue('cdet9');
+    m.verifyHandoverJob.mockResolvedValue('cdet9');
+    await checkOut(post('check-out', { vehicleNumber: 'SBB2B', preOpenJobId: 'jab12' }));
+    expect(m.resolveHandoffDetailingJob).toHaveBeenCalledWith('jab12', 'SBB2B');
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith('cdet9', 'SBB2B', null);
+    expect(m.consumePreOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'RENTAL_CHECK_OUT', ref: 'job:cdet9' }));
+  });
+
+  it('Q12: after Delivered on the Command Center job consumed the check, the web check-out of its handoff is clear', async () => {
+    m.latest = [row({ status: 'CONSUMED', consumed_at: new Date(), consumed_ref: 'job:cdet9' })];
+    m.resolveHandoffDetailingJob.mockResolvedValue('cdet9');
+    m.verifyHandoverJob.mockResolvedValue('cdet9');
+    const res = await checkOut(post('check-out', { vehicleNumber: 'SBB2B', preOpenJobId: 'jab12' }));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ success: true, data: { eventId: 41 } });
+    expect(m.consumePreOpen).not.toHaveBeenCalled();
+  });
+
+  it('an unresolvable handoff id keys nothing: falls back to event:<id>', async () => {
+    m.latest = [row()];
+    await checkOut(post('check-out', { vehicleNumber: 'SBB2B', preOpenJobId: 'jab12' }));
+    expect(m.verifyHandoverJob).toHaveBeenCalledWith(null, 'SBB2B', null);
+    expect(m.consumePreOpen).toHaveBeenCalledWith(expect.objectContaining({ ref: 'event:41' }));
   });
 
   it('flag on: a malformed preOpenJobId is a 400 before any write', async () => {
@@ -178,8 +210,9 @@ describe('POST /api/rentals/check-out — pre-open guard', () => {
 
   it('a verified job: consumes on job:<id>', async () => {
     m.latest = [row()];
+    m.resolveHandoffDetailingJob.mockResolvedValue('job-7');
     m.verifyHandoverJob.mockResolvedValue('job-7');
-    await checkOut(post('check-out', { vehicleNumber: 'SBB2B', preOpenJobId: 'job-7' }));
+    await checkOut(post('check-out', { vehicleNumber: 'SBB2B', preOpenJobId: 'jab12' }));
     expect(m.verifyHandoverJob).toHaveBeenCalledWith('job-7', 'SBB2B', null);
     expect(m.consumePreOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'RENTAL_CHECK_OUT', ref: 'job:job-7' }));
   });
