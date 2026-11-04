@@ -4,6 +4,7 @@ import { preopenQcEnabledInBrowserBundle } from '@/lib/preopen/flag';
 import { conditionEnabled } from '@/lib/vehicleCondition/flag';
 import { offeredTemplates } from '@/lib/vehicleVouchers/catalog';
 import type { VoucherCategory, VoucherTemplate } from '@/lib/vehicleVouchers/types';
+import { usePreopenConfig } from './preopen/usePreopenConfig';
 
 interface TemplatePickerProps {
   onPick: (template: VoucherTemplate) => void;
@@ -41,8 +42,11 @@ function VehicleClassBadge({ vehicleClass }: { vehicleClass: NonNullable<Voucher
  */
 export default function TemplatePicker({ onPick }: TemplatePickerProps) {
   // Pre-open QC: the pre-open template joins the checklist group only when the
-  // pre-open and vehicle-condition flags are both on; otherwise today's list.
-  const offered = offeredTemplates(preopenQcEnabledInBrowserBundle() && conditionEnabled());
+  // pre-open and vehicle-condition flags are both on AND the server reports the
+  // pre-open schema ready (HARD RULE 4); otherwise today's list. The config
+  // query is disabled with the pre-open flag off, so off stays request-free.
+  const { schemaReady } = usePreopenConfig();
+  const offered = offeredTemplates(preopenQcEnabledInBrowserBundle() && conditionEnabled() && schemaReady);
   return (
     <div className="space-y-6">
       {CATEGORY_ORDER.map((category) => {

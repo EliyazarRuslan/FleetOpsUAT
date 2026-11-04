@@ -5,9 +5,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VoucherTemplate } from '@/lib/vehicleVouchers/types';
 import TemplatePicker from './TemplatePicker';
 
+// The schema-ready signal comes from the mobile pre-open config (Task 2.3).
+const config = vi.hoisted(() => ({ schemaReady: true }));
+vi.mock('./preopen/usePreopenConfig', () => ({
+  usePreopenConfig: () => ({ tyreMaxAgeYears: 5, treadReplaceMm: 3, legalTreadMm: 1.6, schemaReady: config.schemaReady }),
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  config.schemaReady = true;
 });
 
 /** Today's picker, in rendered order (rentals, exchanges, checklists, undertakings). */
@@ -57,5 +64,12 @@ describe('TemplatePicker — pre-open gate', () => {
     const checklist = screen.getByRole('heading', { name: 'CCE Checklist' }).closest('section')!;
     expect(within(checklist).getByText('Pre-Open Check')).toBeInTheDocument();
     expect(screen.getAllByText('Pre-Open Check')).toHaveLength(1);
+  });
+
+  it('both public flags on but the schema is not ready (or unknown): the list is exactly today’s', () => {
+    stubFlags(true, true);
+    config.schemaReady = false;
+    expect(renderedIds()).toEqual(TODAY_IDS);
+    expect(screen.queryByText('Pre-Open Check')).toBeNull();
   });
 });

@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest';
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VOUCHER_TEMPLATES } from '@/lib/vehicleVouchers/registry';
@@ -35,7 +37,12 @@ const form = (over: Partial<VehicleVoucherForm>): VehicleVoucherForm =>
 
 describe('voucher names render in full', () => {
   it('shows every template title in the picker without truncation', () => {
-    const { container } = render(<TemplatePicker onPick={vi.fn()} />);
+    // The picker reads the pre-open config query (disabled with the flag off).
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { container } = render(<TemplatePicker onPick={vi.fn()} />, { wrapper });
     for (const t of VOUCHER_TEMPLATES) {
       expect(screen.getAllByText(t.title).length).toBeGreaterThan(0);
     }
